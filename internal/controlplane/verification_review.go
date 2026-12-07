@@ -20,7 +20,7 @@ import (
 // never saves approval or changes build/assignment state. Agent reads keep their
 // existing builder-safe contract; this result retains that same safe report.
 func (c *ControlPlane) ReviewVerification(
-	ctx context.Context, p *genhighbay.GetVerificationPayload,
+	ctx context.Context, p *genhighbay.ReviewVerificationPayload,
 ) (*genhighbay.VerificationReviewResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerUser {
@@ -75,37 +75,37 @@ func (c *ControlPlane) ReviewVerification(
 
 // runStoryContext renders only the accepted run's snapshot and owner's exact
 // test mapping. It never reads today's card or infers operator-test coverage.
-func runStoryContext(req verifyrun.Request) (genhighbay.StoryContext, error) {
+func runStoryContext(req verifyrun.Request) (genhighbay.RunStoryEvidence, error) {
 	context := req.StoryContext
 	if context.State == verifyrun.StoryNotRecorded {
-		return genhighbay.NewStoryContextNotRecorded(&genhighbay.RunStoryNotRecorded{}), nil
+		return genhighbay.NewRunStoryEvidenceNotRecorded(&genhighbay.RunStoryNotRecorded{}), nil
 	}
 	recorded := &genhighbay.RecordedRunStory{
 		BuildNumber:    context.BuildNumber,
 		BuildStartedAt: context.BuildStartedAt.UTC().Format(time.RFC3339Nano),
 		Stories:        storySummaryItems(context.Stories),
-		TestCoverage:   genhighbay.NewTestCoverageNotRecorded(&genhighbay.TestCoverageNotRecorded{}),
+		TestCoverage:   genhighbay.NewRunTestCoverageEvidenceNotRecorded(&genhighbay.TestCoverageNotRecorded{}),
 	}
 	if context.TestCoverage != nil {
-		recorded.TestCoverage = genhighbay.NewTestCoverageRecorded((*genhighbay.RecordedTestCoverage)(context.TestCoverage))
+		recorded.TestCoverage = genhighbay.NewRunTestCoverageEvidenceRecorded((*genhighbay.RecordedTestCoverage)(context.TestCoverage))
 	}
 	if req.Plan.Tests == verify.TestsEvaluator {
-		recorded.Mapping = genhighbay.NewMappingNotRecordedForEvaluator(&genhighbay.RunEvaluatorMappingUnknown{})
+		recorded.Mapping = genhighbay.NewRunStoryTestMappingNotRecordedForEvaluator(&genhighbay.RunEvaluatorMappingUnknown{})
 	} else {
 		required, err := requiredStoryTests(context.Stories)
 		if err != nil {
-			return genhighbay.StoryContext{}, err
+			return genhighbay.RunStoryEvidence{}, err
 		}
-		recorded.Mapping = genhighbay.NewMappingMapped(&genhighbay.RunStoryMapping{RequiredTests: required})
+		recorded.Mapping = genhighbay.NewRunStoryTestMappingMapped(&genhighbay.RunStoryMapping{RequiredTests: required})
 	}
-	return genhighbay.NewStoryContextRecorded(recorded), nil
+	return genhighbay.NewRunStoryEvidenceRecorded(recorded), nil
 }
 
 // reviewRunApproval preserves currentCard's saved-approval semantics and uses
 // the same report checks and locked rechecks as the approval write for offers.
 func (c *ControlPlane) reviewRunApproval(
 	ctx context.Context, principal Principal, req verifyrun.Request, state verifyrun.State,
-) (genhighbay.Approval, error) {
+) (genhighbay.RunApprovalObservation, error) {
 	if state.Kind != verifyrun.StateCompleted {
 		return blockedRunApproval("This run has no completed passed report. Read its progress or failure before checking again."), nil
 	}
@@ -134,18 +134,18 @@ func (c *ControlPlane) reviewRunApproval(
 	}
 	c.mu.RUnlock()
 	if err != nil {
-		return genhighbay.Approval{}, err
+		return genhighbay.RunApprovalObservation{}, err
 	}
 	if openErr != nil {
-		return genhighbay.Approval{}, openErr
+		return genhighbay.RunApprovalObservation{}, openErr
 	}
 	if studioRunCur {
 		card, err := c.currentCard(ctx, record)
 		if err != nil {
-			return genhighbay.Approval{}, err
+			return genhighbay.RunApprovalObservation{}, err
 		}
 		if card.RequestRevision == req.Plan.RequestRevision {
-			var saved *genhighbay.ApprovalItem
+			var saved *genhighbay.PromotionApproval
 			if card.Approval != nil {
 				saved = card.Approval
 			} else if card.UnverifiedApproval != nil {
@@ -183,15 +183,15 @@ func (c *ControlPlane) reviewRunApproval(
 					tests == saved.SuiteCommit
 				c.mu.RUnlock()
 				if readErr != nil && !expectedRequestRefusal(readErr) {
-					return genhighbay.Approval{}, readErr
+					return genhighbay.RunApprovalObservation{}, readErr
 				}
 				if !unchanged {
 					return blockedRunApproval("The agreement or tests changed while reading this approval. Refresh this result."), nil
 				}
 				if card.UnverifiedApproval != nil {
-					return genhighbay.NewApprovalUnverified(card.UnverifiedApproval), nil
+					return genhighbay.NewRunApprovalObservationUnverified(card.UnverifiedApproval), nil
 				}
-				return genhighbay.NewApprovalRecorded(saved), nil
+				return genhighbay.NewRunApprovalObservationRecorded(saved), nil
 			}
 		}
 	}
@@ -217,12 +217,12 @@ func (c *ControlPlane) reviewRunApproval(
 		if expectedRequestRefusal(err) {
 			return blockedRunApproval(fmt.Sprint(err)), nil
 		}
-		return genhighbay.Approval{}, err
+		return genhighbay.RunApprovalObservation{}, err
 	}
-	return genhighbay.NewApprovalAvailable(&genhighbay.RunApprovalAvailable{}), nil
+	return genhighbay.NewRunApprovalObservationAvailable(&genhighbay.RunApprovalAvailable{}), nil
 }
 
 // blockedRunApproval centralizes the required owner reason for unavailable offers.
-func blockedRunApproval(reason string) genhighbay.Approval {
-	return genhighbay.NewApprovalBlocked(&genhighbay.RunApprovalBlocked{Reason: reason})
+func blockedRunApproval(reason string) genhighbay.RunApprovalObservation {
+	return genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{Reason: reason})
 }

@@ -93,16 +93,16 @@ var TeamConversation = Type("TeamConversation", func() {
 	Required("team", "channel", "chorus_status", "messages")
 })
 
-// RefineChangeContext identifies an existing Change Card revision the user wants revised in free form.
-var RefineChangeContext = Type("RefineChangeContext", func() {
+// ChangeRevisionRef identifies an existing Change Card revision the user wants revised in free form.
+var ChangeRevisionRef = Type("ChangeRevisionRef", func() {
 	Description("Existing Change Card and latest request_revision that the user is asking the guide to update with revise_change.")
 	Attribute("change_id", String, "Change Card identifier being revised.", func() { MinLength(1) })
 	Attribute("request_revision", String, "Latest request_revision visible in the browser workspace.", func() { MinLength(1) })
 	Required("change_id", "request_revision")
 })
 
-// ReviseAnswersContext carries the user's chosen ambiguity answers when asking the guide to make the draft implement them.
-var ReviseAnswersContext = Type("ReviseAnswersContext", func() {
+// DraftAmbiguityAnswers carries the user's chosen ambiguity answers when asking the guide to make the draft implement them.
+var DraftAmbiguityAnswers = Type("DraftAmbiguityAnswers", func() {
 	Description("The answers the user currently chooses for the latest revision of a Change Card, sent when at least one of them needs the guide (the user's own text, or an option other than the question's draft_option) or takes such a request back. Highbay records them on the change, reports them back as draft_answers and pending_answers, and refuses a revise_change that does not implement the pending ones or that keeps a question without accepting its recorded answer.")
 	Attribute("change_id", String, "Change Card identifier being revised.", func() { MinLength(1) })
 	Attribute("request_revision", String, "request_revision of the change's latest revision, which the answers are for: the proposed revision's when one waits, otherwise the card's own.", func() { MinLength(1) })
@@ -112,8 +112,8 @@ var ReviseAnswersContext = Type("ReviseAnswersContext", func() {
 	Required("change_id", "request_revision", "answers")
 })
 
-// ArchitectureElementContext identifies a C4 diagram element the user is asking about or changing.
-var ArchitectureElementContext = Type("ArchitectureElementContext", func() {
+// ArchitectureElementRef identifies a C4 diagram element the user is asking about or changing.
+var ArchitectureElementRef = Type("ArchitectureElementRef", func() {
 	Description("Selected C4 architecture element referenced by the user's message to the guide.")
 	Attribute("change_id", String, "Change Card identifier when viewing a specific card's architecture.")
 	Attribute("element_id", String, "Stable C4 model element identifier.", func() { MinLength(1) })
@@ -121,8 +121,8 @@ var ArchitectureElementContext = Type("ArchitectureElementContext", func() {
 	Required("element_id", "element_name")
 })
 
-// StoryFlowContext identifies a Story flow referenced by the user's message to the guide.
-var StoryFlowContext = Type("StoryFlowContext", func() {
+// StoryFlowRef identifies a Story flow referenced by the user's message to the guide.
+var StoryFlowRef = Type("StoryFlowRef", func() {
 	Description("Selected Story and flow referenced by the user's message to the guide.")
 	Attribute("change_id", String, "Change Card identifier when viewing a saved card's Story.")
 	Attribute("story", String, "Story name.", func() { MinLength(1) })
@@ -169,10 +169,11 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		MaxLength(5)
 	})
 	OneOf("context", "Optional structured workspace context formatted into the Chorus message by the server.", func() {
-		Attribute("refine_change", RefineChangeContext)
-		Attribute("revise_answers", ReviseAnswersContext)
-		Attribute("architecture_element", ArchitectureElementContext)
-		Attribute("story_flow", StoryFlowContext)
+		TypeName("TeamMessageSubject")
+		Attribute("refine_change", ChangeRevisionRef)
+		Attribute("revise_answers", DraftAmbiguityAnswers)
+		Attribute("architecture_element", ArchitectureElementRef)
+		Attribute("story_flow", StoryFlowRef)
 	})
 	Required("to", "text")
 })
@@ -234,6 +235,7 @@ var TerminalOutputFrame = Type("TerminalOutputFrame", func() {
 var TerminalClientFrame = Type("TerminalClientFrame", func() {
 	Description("Client-to-server WebSocket message carrying user keystrokes, viewport resize, focus state, or flow-control credit.")
 	OneOf("client_frame", "Exactly one client terminal event.", func() {
+		TypeName("TerminalClientEvent")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("input", TerminalInputFrame)
@@ -248,6 +250,7 @@ var TerminalClientFrame = Type("TerminalClientFrame", func() {
 var TerminalServerFrame = Type("TerminalServerFrame", func() {
 	Description("Server-to-client WebSocket message carrying raw PTY output bytes, external grid resizes, or stream termination.")
 	OneOf("server_frame", "Exactly one server terminal event.", func() {
+		TypeName("TerminalServerEvent")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("output", TerminalOutputFrame)

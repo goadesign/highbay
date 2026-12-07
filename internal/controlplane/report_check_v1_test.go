@@ -156,13 +156,13 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 			before := productionBuildGit(t, workspace, "rev-parse", "refs/heads/highbay/tests-1")
 			close(release)
 			if want == "" {
-				accepted := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+				accepted := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 				assert.Equal(t, 1, accepted.TestWriter.Report)
 				assert.Equal(t, []string{checkedTip}, tests.recordedParents())
 				assert.Equal(t, 1, tests.recordCalls())
 				return
 			}
-			buildResult := waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+			buildResult := waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 			assert.Equal(t, 1, buildResult.TestWriter.Report)
 			assert.Zero(t, tests.recordCalls())
 			assert.Equal(t, before, productionBuildGit(t, workspace, "rev-parse", "refs/heads/highbay/tests-1"))
@@ -230,7 +230,7 @@ func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
 	_, err = cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 	require.NoError(t, err)
-	waitForNamedTests(t, cp, card.ChangeID, genhighbay.TestsKindNeedsChanges)
+	waitForNamedTests(t, cp, card.ChangeID, genhighbay.WrittenTestProgressKindNeedsChanges)
 	findings, err := cp.GetTestFindings(user, &genhighbay.GetTestFindingsPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	assert.Contains(t, strings.Join(findings.Findings, "\n"), "commit "+foreign+" on highbay/tests-1 merges work the user has not taken")
@@ -307,7 +307,7 @@ func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
 			readBothAssignments(t, cp)
 			base := mustOpenBuildFile(t, cp).Base
 			reportTests(t, cp, revision)
-			waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+			waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 			wantCalls := 1
 			if duringRetry {
 				wantCalls = 2
@@ -338,7 +338,7 @@ func TestReportV1OperationalTipReadFailure(t *testing.T) {
 	t.Setenv("HIGHBAY_REPORT_REAL_GIT", realGit)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	reportTests(t, cp, revision)
-	build := waitForTests(t, cp, genhighbay.TestsKindCouldNotRun)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 	failed, ok := build.TestWriter.Tests.AsCouldNotRun()
 	require.True(t, ok)
 	assert.Contains(t, failed.Reason, "tip_read_fault")
@@ -387,7 +387,7 @@ func TestReportV1PublishedCommitFailureIsTruthful(t *testing.T) {
 			readBothAssignments(t, cp)
 			reportTests(t, cp, revision)
 			commit := receive(t, published)
-			build := waitForTests(t, cp, genhighbay.TestsKindCouldNotRun)
+			build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 			failed, ok := build.TestWriter.Tests.AsCouldNotRun()
 			require.True(t, ok)
 			assert.Contains(t, failed.Reason, "recorded tests as commit "+commit)

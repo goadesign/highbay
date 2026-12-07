@@ -70,11 +70,11 @@ func TestBuildTeamOutcomeUsesTypedConditions(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
-		kind genhighbay.TeamKind
+		kind genhighbay.BuildTeamOutcomeKind
 	}{
-		{name: "ready", kind: genhighbay.TeamKindReady},
-		{name: "unavailable", err: genhighbay.MakeTeamUnavailable(errors.New(private)), kind: genhighbay.TeamKindUnavailable},
-		{name: "unexpected failure", err: errors.New(private), kind: genhighbay.TeamKindUnavailable},
+		{name: "ready", kind: genhighbay.BuildTeamOutcomeKindReady},
+		{name: "unavailable", err: genhighbay.MakeTeamUnavailable(errors.New(private)), kind: genhighbay.BuildTeamOutcomeKindUnavailable},
+		{name: "unexpected failure", err: errors.New(private), kind: genhighbay.BuildTeamOutcomeKindUnavailable},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestStartedBuildDerivesRequiredTestCount(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			build, err := startedBuild(heldBuild{file: buildFile{
 				Stories: tc.stories, TestWriter: testWriterAssignment{State: testsAssigned},
-			}}, genhighbay.NewBuildTakingBuilding(&genhighbay.BuildBuilding{}))
+			}}, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
 			require.NoError(t, err)
 			assert.NotNil(t, build.RequiredTests)
 			assert.Len(t, build.RequiredTests, tc.count)

@@ -1,4 +1,4 @@
-// This file tests StudioChangeItem Before and After summaries across recursive
+// This file tests StudioChange Before and After summaries across recursive
 // JSON Schema constructs (OneOf, MapOf, inline objects, Format, $ref/$defs,
 // rawjson), method security and renamed MCP tool declarations, step actor and
 // confirmation gates, decision option deltas, service Pulse bindings, consumer
@@ -60,33 +60,33 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 				"Service:alpha/Method:query": methodDecl,
 				"Type:AlertEvent":            typeDecl,
 			},
-			Flows: []*genhighbay.StudioFlowItem{{
+			Flows: []*genhighbay.StudioFlow{{
 				Key:      "f1",
 				Title:    "Flow 1",
 				Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{{
+				Steps: []*genhighbay.StudioFlowStep{{
 					Key:                  "s1",
 					Kind:                 "reaction",
 					Summary:              "Mitigate service",
 					RequiresConfirmation: confirmStep,
 					After:                []string{},
-					Calls:                []*genhighbay.StudioFlowCallItem{},
-					Publishes:            []*genhighbay.StudioFlowStreamEventItem{},
-					Dispatches:           []*genhighbay.StudioFlowPoolJobItem{},
-					Processes:            []*genhighbay.StudioFlowPoolJobItem{},
+					Calls:                []*genhighbay.StudioFlowCall{},
+					Publishes:            []*genhighbay.StudioFlowStreamEvent{},
+					Dispatches:           []*genhighbay.StudioFlowPoolJob{},
+					Processes:            []*genhighbay.StudioFlowPoolJob{},
 				}},
-				Branches: []*genhighbay.StudioFlowBranchItem{},
-				Decisions: []*genhighbay.StudioDecisionItem{{
+				Branches: []*genhighbay.StudioFlowBranch{},
+				Decisions: []*genhighbay.StudioDecision{{
 					Key:     "d1",
 					FlowKey: "f1",
 					Prompt:  "How should mitigation run?",
-					Options: []*genhighbay.StudioDecisionOptionItem{{
+					Options: []*genhighbay.StudioDecisionOption{{
 						Label:   "Option A",
 						Summary: &optSummary,
-						Deltas:  []*genhighbay.StudioProposedDeltaItem{},
+						Deltas:  []*genhighbay.StudioProposedDelta{},
 					}},
 				}},
-				Examples: []*genhighbay.StudioFlowExampleItem{{
+				Examples: []*genhighbay.StudioFlowExample{{
 					Key:              "ex1",
 					Title:            "Scenario 1",
 					Input:            "POST /alerts",
@@ -95,32 +95,32 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 					VerificationKind: "deterministic",
 				}},
 			}},
-			ServiceContracts: []*genhighbay.StudioServiceContractItem{{
+			ServiceContracts: []*genhighbay.StudioServiceContract{{
 				ServiceKey:   "alpha",
 				ContainerKey: &alphaKey,
 				Title:        "Alpha",
 				Transports:   []string{"http"},
-				Methods: []*genhighbay.StudioMethodItem{{
+				Methods: []*genhighbay.StudioMethod{{
 					Name:        "query",
 					Kind:        "http",
 					ExposureKey: "http/query", Payload: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{{Name: payloadSummary, Value: &genhighbay.StudioContractValue{Type: "string"}}}}, Errors: []*genhighbay.StudioContractError{},
 					DocSymbol: "@method:alpha.query",
 				}},
-				AgentTools: []*genhighbay.ToolContractItem{{
+				AgentTools: []*genhighbay.ToolContract{{
 					ID:          "alpha.agent/tools.spans",
 					Toolset:     "tools",
 					Name:        "spans",
 					Description: "Read spans",
 					ArgsSchema:  `{"type":"object","properties":{"tenant":{"type":"string"},"q":{"type":"string"}}}`,
-					InputBinding: &genhighbay.ToolInputBindingItem{
+					InputBinding: &genhighbay.ToolInputBinding{
 						ArgsSchema:     `{"type":"object","properties":{"q":{"type":"string","minLength":1}},"required":["q"]}`,
 						InjectedFields: []string{"tenant"},
 					},
 					ReturnSchema: returnSchema,
 				}},
-				Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "opened"}},
+				Publishes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "alerts", Topic: "opened"}},
 			}},
-			PulseStreams: []*genhighbay.StudioPulseStreamItem{{
+			PulseStreams: []*genhighbay.StudioPulseStream{{
 				Key:    "alerts",
 				MaxLen: 500,
 				Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "AlertEvent"}},
@@ -229,11 +229,11 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 			"MCPMethodTarget:alpha/search_logs": "raw_search",
 			"Service:alpha/Method:raw_search":   `{"name":"raw_search","payload":{"schema":` + untaggedOneOfV1 + `},"result":{"schema":{"type":"null"}},"security":[{"schemes":["jwt"],"scopes":["logs:read"]}]}`,
 		},
-		Flows: []*genhighbay.StudioFlowItem{{
+		Flows: []*genhighbay.StudioFlow{{
 			Key:      "f1",
 			Title:    "Flow 1",
 			Complete: true,
-			Steps: []*genhighbay.StudioFlowStepItem{
+			Steps: []*genhighbay.StudioFlowStep{
 				{
 					Key:      "t1",
 					Kind:     "trigger",
@@ -249,46 +249,46 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 					After:                []string{"t1"},
 				},
 			},
-			Branches: []*genhighbay.StudioFlowBranchItem{},
-			Decisions: []*genhighbay.StudioDecisionItem{{
+			Branches: []*genhighbay.StudioFlowBranch{},
+			Decisions: []*genhighbay.StudioDecision{{
 				Key:     "d_move",
 				FlowKey: "f1",
 				Prompt:  "Where should correlation state live?",
-				Options: []*genhighbay.StudioDecisionOptionItem{{
+				Options: []*genhighbay.StudioDecisionOption{{
 					Label: "Move correlation area",
-					Deltas: []*genhighbay.StudioProposedDeltaItem{
+					Deltas: []*genhighbay.StudioProposedDelta{
 						{Op: "moves_area", Target: "correlation", Detail: &deltaDstV1},
 						{Op: "changes_call", Target: "commander", Detail: &deltaDstV1, Transport: &transportHTTP},
 					},
 				}},
 			}},
-			Examples: []*genhighbay.StudioFlowExampleItem{},
+			Examples: []*genhighbay.StudioFlowExample{},
 		}},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{{
+		ServiceContracts: []*genhighbay.StudioServiceContract{{
 			ServiceKey:   "alpha",
 			ContainerKey: &alphaKey,
 			Title:        "Alpha",
 			Transports:   []string{"mcp", "pulse"},
-			Methods: []*genhighbay.StudioMethodItem{{
+			Methods: []*genhighbay.StudioMethod{{
 				Name:        "search_logs",
 				Kind:        "mcp_tool",
 				ExposureKey: "mcp_tool/search_logs", Payload: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{{Name: payloadSummary, Value: &genhighbay.StudioContractValue{Type: "string"}}}}, Errors: []*genhighbay.StudioContractError{},
 				DocSymbol: "@method:alpha.search_logs",
 			}},
-			AgentTools: []*genhighbay.ToolContractItem{{
+			AgentTools: []*genhighbay.ToolContract{{
 				ID:          "alpha.agent/tools.lookup_incident",
 				Toolset:     "tools",
 				Name:        "lookup_incident",
 				Description: "Lookup incident",
 				ArgsSchema:  `{"type":"object","properties":{"incident_id":{"type":"string"}}}`,
-				InputBinding: &genhighbay.ToolInputBindingItem{
+				InputBinding: &genhighbay.ToolInputBinding{
 					ArgsSchema:       `{"type":"object","properties":{}}`,
 					LookupArgsSchema: &lookupV1,
 					InjectedFields:   []string{"incident_id"},
 				},
 			}},
-			Publishes:  []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: "opened"}},
-			Subscribes: []*genhighbay.StudioFlowStreamEventItem{},
+			Publishes:  []*genhighbay.StudioFlowStreamEvent{{StreamKey: "events", Topic: "opened"}},
+			Subscribes: []*genhighbay.StudioFlowStreamEvent{},
 		}},
 	}
 	beforeDocs := studioDesignDocsFromAuthored(map[string]string{
@@ -302,11 +302,11 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 			"MCPMethodTarget:alpha/search_logs": "raw_search",
 			"Service:alpha/Method:raw_search":   `{"name":"raw_search","payload":{"schema":` + untaggedOneOfV2 + `},"result":{"schema":{"type":"null"}},"security":[{"schemes":["jwt"],"scopes":["logs:read","logs:admin"]}]}`,
 		},
-		Flows: []*genhighbay.StudioFlowItem{{
+		Flows: []*genhighbay.StudioFlow{{
 			Key:      "f1",
 			Title:    "Flow 1",
 			Complete: true,
-			Steps: []*genhighbay.StudioFlowStepItem{
+			Steps: []*genhighbay.StudioFlowStep{
 				{
 					Key:      "t1",
 					Kind:     "trigger",
@@ -322,46 +322,46 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 					After:                []string{"t1"},
 				},
 			},
-			Branches: []*genhighbay.StudioFlowBranchItem{},
-			Decisions: []*genhighbay.StudioDecisionItem{{
+			Branches: []*genhighbay.StudioFlowBranch{},
+			Decisions: []*genhighbay.StudioDecision{{
 				Key:     "d_move",
 				FlowKey: "f1",
 				Prompt:  "Where should correlation state live?",
-				Options: []*genhighbay.StudioDecisionOptionItem{{
+				Options: []*genhighbay.StudioDecisionOption{{
 					Label: "Move correlation area",
-					Deltas: []*genhighbay.StudioProposedDeltaItem{
+					Deltas: []*genhighbay.StudioProposedDelta{
 						{Op: "moves_area", Target: "correlation", Detail: &deltaDstV2},
 						{Op: "changes_call", Target: "commander", Detail: &deltaDstV2, Transport: &transportGRPC},
 					},
 				}},
 			}},
-			Examples: []*genhighbay.StudioFlowExampleItem{},
+			Examples: []*genhighbay.StudioFlowExample{},
 		}},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{{
+		ServiceContracts: []*genhighbay.StudioServiceContract{{
 			ServiceKey:   "alpha",
 			ContainerKey: &alphaKey,
 			Title:        "Alpha",
 			Transports:   []string{"mcp", "pulse"},
-			Methods: []*genhighbay.StudioMethodItem{{
+			Methods: []*genhighbay.StudioMethod{{
 				Name:        "search_logs",
 				Kind:        "mcp_tool",
 				ExposureKey: "mcp_tool/search_logs", Payload: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{{Name: payloadSummary, Value: &genhighbay.StudioContractValue{Type: "string"}}}}, Errors: []*genhighbay.StudioContractError{},
 				DocSymbol: "@method:alpha.search_logs",
 			}},
-			AgentTools: []*genhighbay.ToolContractItem{{
+			AgentTools: []*genhighbay.ToolContract{{
 				ID:          "alpha.agent/tools.lookup_incident",
 				Toolset:     "tools",
 				Name:        "lookup_incident",
 				Description: "Lookup incident",
 				ArgsSchema:  `{"type":"object","properties":{"incident_id":{"type":"string"}}}`,
-				InputBinding: &genhighbay.ToolInputBindingItem{
+				InputBinding: &genhighbay.ToolInputBinding{
 					ArgsSchema:       `{"type":"object","properties":{}}`,
 					LookupArgsSchema: &lookupV2,
 					InjectedFields:   []string{"incident_id"},
 				},
 			}},
-			Publishes:  []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: "opened"}},
-			Subscribes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: "mitigated"}},
+			Publishes:  []*genhighbay.StudioFlowStreamEvent{{StreamKey: "events", Topic: "opened"}},
+			Subscribes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "events", Topic: "mitigated"}},
 		}},
 	}
 	afterDocs := studioDesignDocsFromAuthored(map[string]string{
@@ -423,9 +423,9 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 	assert.NotEqual(t, derefStr(largeItem.Before), derefStr(largeItem.After))
 }
 
-// indexChangeItemsForSummaryTest maps "kind:parentKey/key" -> *StudioChangeItem.
-func indexChangeItemsForSummaryTest(changes []*genhighbay.StudioChangeItem) map[string]*genhighbay.StudioChangeItem {
-	out := make(map[string]*genhighbay.StudioChangeItem, len(changes))
+// indexChangeItemsForSummaryTest maps "kind:parentKey/key" -> *StudioChange.
+func indexChangeItemsForSummaryTest(changes []*genhighbay.StudioChange) map[string]*genhighbay.StudioChange {
+	out := make(map[string]*genhighbay.StudioChange, len(changes))
 	for _, item := range changes {
 		out[item.Kind+":"+derefStr(item.ParentKey)+"/"+item.Key] = item
 	}

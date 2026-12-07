@@ -173,10 +173,10 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 			architecture: &savedArchitecture{
 				DesignDigest:  strings.Repeat("a", 64),
 				SystemName:    "incidents",
-				Containers:    []*genhighbay.C4ContainerItem{},
-				Edges:         []*genhighbay.C4EdgeItem{},
-				AgentPolicies: []*genhighbay.AgentPolicyItem{},
-				Tools:         []*genhighbay.ToolContractItem{},
+				Containers:    []*genhighbay.C4Container{},
+				Edges:         []*genhighbay.C4Edge{},
+				AgentPolicies: []*genhighbay.AgentPolicy{},
+				Tools:         []*genhighbay.ToolContract{},
 			},
 			systemEval: day2Eval,
 			listWrite:  madeList.Write,
@@ -204,7 +204,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 			ChangeID:        day2Card.ChangeID,
 			RequestRevision: day2Card.RequestRevision,
 			DecisionKey:     dec.Key,
-			Answer:          genhighbay.NewAnswerSelectedOption(genhighbay.AnswerBranchSelectedOption(dec.Options[0].Label)),
+			Answer:          genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(dec.Options[0].Label)),
 		})
 		require.NoError(t, err)
 	}
@@ -253,10 +253,10 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		architecture: &savedArchitecture{
 			DesignDigest:  strings.Repeat("b", 64),
 			SystemName:    "incidents",
-			Containers:    []*genhighbay.C4ContainerItem{},
-			Edges:         []*genhighbay.C4EdgeItem{},
-			AgentPolicies: []*genhighbay.AgentPolicyItem{},
-			Tools:         []*genhighbay.ToolContractItem{},
+			Containers:    []*genhighbay.C4Container{},
+			Edges:         []*genhighbay.C4Edge{},
+			AgentPolicies: []*genhighbay.AgentPolicy{},
+			Tools:         []*genhighbay.ToolContract{},
 		},
 		systemEval: day2Eval,
 		listWrite:  brokenHeadList.Write,

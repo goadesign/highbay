@@ -33,9 +33,9 @@ type (
 		Stories      []designeval.StorySummary `json:"stories"`
 		DesignCommit string                    `json:"design_commit"`
 		// Answers, Examples and PreservedBehaviors are the terms tests must respect.
-		Answers            []*genhighbay.ConfirmedAnswer `json:"answers"`
-		Examples           []*genhighbay.ExampleItem     `json:"examples"`
-		PreservedBehaviors []string                      `json:"preserved_behaviors"`
+		Answers            []*genhighbay.ConfirmedAnswer   `json:"answers"`
+		Examples           []*genhighbay.AcceptanceExample `json:"examples"`
+		PreservedBehaviors []string                        `json:"preserved_behaviors"`
 		// Builder and TestWriter retain assignment reads and the current verdict.
 		Builder    builderAssignment    `json:"builder"`
 		TestWriter testWriterAssignment `json:"test_writer"`

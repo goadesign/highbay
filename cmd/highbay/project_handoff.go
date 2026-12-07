@@ -40,7 +40,7 @@ type (
 		// to those settings, by variable name.
 		ModelSettings map[string]map[string]string `json:"model_settings"`
 		// ModelConnection is the model choice; nil when none was chosen.
-		ModelConnection *genhighbay.Connection `json:"model_connection,omitempty"`
+		ModelConnection *genhighbay.ModelEndpoint `json:"model_connection,omitempty"`
 	}
 )
 
@@ -90,7 +90,7 @@ func newServerHandoff(sessions map[string]string, model controlplane.ModelState)
 		}
 		handoff.ModelSettings[settings.Provider()] = values
 	}
-	if kind := model.Connection.Kind(); kind != "" && kind != genhighbay.ConnectionKindNone {
+	if kind := model.Connection.Kind(); kind != "" && kind != genhighbay.ModelEndpointKindNone {
 		handoff.ModelConnection = &model.Connection
 	}
 	return handoff

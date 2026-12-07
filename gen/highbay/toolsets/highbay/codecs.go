@@ -2361,7 +2361,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -2473,7 +2473,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -4344,7 +4344,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -4456,7 +4456,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -6153,7 +6153,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -6265,7 +6265,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -9790,7 +9790,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -9902,7 +9902,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -16786,63 +16786,6 @@ var getVerificationResultFields = []tools.FieldMetadata{
 		Description: "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"evaluator",
-			"written_tests",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "evaluator",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("notice")},
-		JSONType:    "string",
-		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
 		JSONType:    "object",
 		Description: "Exactly one of running, completed or not_completed.",
@@ -17172,6 +17115,63 @@ var getVerificationResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
 			},
 		},
 	},
@@ -17956,63 +17956,6 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 		Description: "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"evaluator",
-			"written_tests",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "evaluator",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("notice")},
-		JSONType:    "string",
-		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state")},
 		JSONType:    "object",
 		Description: "Exactly one of running, completed or not_completed.",
@@ -18342,6 +18285,63 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
 			},
 		},
 	},
@@ -19208,7 +19208,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -19320,7 +19320,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -21436,8 +21436,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 }
 var reviewVerificationPayloadFields = []tools.FieldMetadata{
 	{
-		JSONType:    "object",
-		Description: "Identifies a verification run returned by verify_change.",
+		JSONType: "object",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("run_id")},
@@ -22614,7 +22613,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
@@ -22820,7 +22819,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
@@ -22952,63 +22951,6 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_binaries_dir")},
 		JSONType:    "string",
 		Description: "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"evaluator",
-			"written_tests",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "evaluator",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("notice")},
-		JSONType:    "string",
-		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
@@ -23340,6 +23282,63 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
 			},
 		},
 	},
@@ -23943,7 +23942,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -24055,7 +24054,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
 		JSONType:    "object",
-		Description: "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
@@ -25790,63 +25789,6 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		Description: "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"evaluator",
-			"written_tests",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "evaluator",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("notice")},
-		JSONType:    "string",
-		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
 		JSONType:    "object",
 		Description: "Exactly one of running, completed or not_completed.",
@@ -26176,6 +26118,63 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
 			},
 		},
 	},
@@ -30696,43 +30695,43 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+		out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
+		out.Approval = encodePromotionApprovalToPromotionApprovalTransport(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
+		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -30751,7 +30750,7 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
+		out.ProposedRevision = encodeProposedRevisionToProposedRevisionTransport(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
@@ -30810,43 +30809,43 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*StorySummaryItem, len(in.Stories))
+		out.Stories = make([]*StorySummary, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
+		out.Approval = decodePromotionApprovalTransportToPromotionApproval(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -30865,7 +30864,7 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
+		out.ProposedRevision = decodeProposedRevisionTransportToProposedRevision(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
@@ -31139,13 +31138,13 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		tv := val
 		out.Answers[tk] = tv
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	if in.BuildChoices != nil {
 		out.BuildChoices = make(map[string]*toolhttp.RoleAgentChoiceTransport, len(in.BuildChoices))
@@ -31194,13 +31193,13 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 		tv := val
 		out.Answers[tk] = tv
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	if in.WaiveSkeptic == nil {
 		out.WaiveSkeptic = false
@@ -31255,43 +31254,43 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+		out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
+		out.Approval = encodePromotionApprovalToPromotionApprovalTransport(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
+		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -31310,7 +31309,7 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
+		out.ProposedRevision = encodeProposedRevisionToProposedRevisionTransport(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
@@ -31369,43 +31368,43 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*StorySummaryItem, len(in.Stories))
+		out.Stories = make([]*StorySummary, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
+		out.Approval = decodePromotionApprovalTransportToPromotionApproval(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -31424,7 +31423,7 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
+		out.ProposedRevision = decodeProposedRevisionTransportToProposedRevision(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
@@ -31513,43 +31512,43 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+		out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
+		out.Approval = encodePromotionApprovalToPromotionApprovalTransport(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
+		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -31568,7 +31567,7 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
+		out.ProposedRevision = encodeProposedRevisionToProposedRevisionTransport(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
@@ -31627,43 +31626,43 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*StorySummaryItem, len(in.Stories))
+		out.Stories = make([]*StorySummary, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
+		out.Approval = decodePromotionApprovalTransportToPromotionApproval(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -31682,7 +31681,7 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
+		out.ProposedRevision = decodeProposedRevisionTransportToProposedRevision(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
@@ -32139,7 +32138,7 @@ func MarshalGetBuildResult(v *GetBuildResult) ([]byte, error) {
 		ChangeID:          &in.ChangeID,
 		DraftedBeforeDrop: &in.DraftedBeforeDrop,
 	}
-	var buildValue toolhttp.Build
+	var buildValue toolhttp.ChangeBuildState
 	switch string(in.Build.Kind()) {
 	case "not_started":
 		actual, _ := in.Build.AsNotStarted()
@@ -32270,7 +32269,7 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 		BaseGeneration:  in.BaseGeneration,
 		AssembledCommit: in.AssembledCommit,
 	}
-	var writtenTestsValue toolhttp.WrittenTests
+	var writtenTestsValue toolhttp.AcceptedTestSnapshot
 	switch string(in.WrittenTests.Kind()) {
 	case "not_used":
 		actual, _ := in.WrittenTests.AsNotUsed()
@@ -32455,43 +32454,43 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+		out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
+		out.Approval = encodePromotionApprovalToPromotionApprovalTransport(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
+		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -32510,7 +32509,7 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
+		out.ProposedRevision = encodeProposedRevisionToProposedRevisionTransport(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
@@ -32569,43 +32568,43 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*StorySummaryItem, len(in.Stories))
+		out.Stories = make([]*StorySummary, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
+		out.Approval = decodePromotionApprovalTransportToPromotionApproval(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -32624,7 +32623,7 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
+		out.ProposedRevision = decodeProposedRevisionTransportToProposedRevision(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
@@ -32676,7 +32675,7 @@ func MarshalGetLiveTargetResult(v *GetLiveTargetResult) ([]byte, error) {
 	_ = in
 	var out *toolhttp.GetLiveTargetResultTransport
 	out = &toolhttp.GetLiveTargetResultTransport{}
-	var liveTargetValue toolhttp.LiveTarget
+	var liveTargetValue toolhttp.LiveTargetLifecycle
 	switch string(in.LiveTarget.Kind()) {
 	case "none":
 		actual, _ := in.LiveTarget.AsNone()
@@ -32848,21 +32847,21 @@ func MarshalGetStoryRefreshResult(v *GetStoryRefreshResult) ([]byte, error) {
 		Diagnostic:     in.Diagnostic,
 		Message:        &in.Message,
 	}
-	out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+	out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 	for i, val := range in.Stories {
 		if val == nil {
 			out.Stories[i] = nil
 			continue
 		}
-		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+		out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 	}
-	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
 			out.Diagnostics[i] = nil
 			continue
 		}
-		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -32896,21 +32895,21 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 		Diagnostic:     in.Diagnostic,
 		Message:        *in.Message,
 	}
-	out.Stories = make([]*StorySummaryItem, len(in.Stories))
+	out.Stories = make([]*StorySummary, len(in.Stories))
 	for i, val := range in.Stories {
 		if val == nil {
 			out.Stories[i] = nil
 			continue
 		}
-		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+		out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 	}
-	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
 			out.Diagnostics[i] = nil
 			continue
 		}
-		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
 	}
 	return out, nil
 }
@@ -32976,73 +32975,73 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		ComparedWith:        &in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
-	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
 			out.Diagnostics[i] = nil
 			continue
 		}
-		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
-	out.SystemContextViews = make([]*toolhttp.StudioModelViewItemTransport, len(in.SystemContextViews))
+	out.SystemContextViews = make([]*toolhttp.StudioModelViewTransport, len(in.SystemContextViews))
 	for i, val := range in.SystemContextViews {
 		if val == nil {
 			out.SystemContextViews[i] = nil
 			continue
 		}
-		out.SystemContextViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
+		out.SystemContextViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
 	}
-	out.ServicesViews = make([]*toolhttp.StudioModelViewItemTransport, len(in.ServicesViews))
+	out.ServicesViews = make([]*toolhttp.StudioModelViewTransport, len(in.ServicesViews))
 	for i, val := range in.ServicesViews {
 		if val == nil {
 			out.ServicesViews[i] = nil
 			continue
 		}
-		out.ServicesViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
+		out.ServicesViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
 	}
-	out.Areas = make([]*toolhttp.StudioAreaItemTransport, len(in.Areas))
+	out.Areas = make([]*toolhttp.StudioAreaTransport, len(in.Areas))
 	for i, val := range in.Areas {
 		if val == nil {
 			out.Areas[i] = nil
 			continue
 		}
-		out.Areas[i] = encodeStudioAreaItemToStudioAreaItemTransport(val)
+		out.Areas[i] = encodeStudioAreaToStudioAreaTransport(val)
 	}
-	out.Flows = make([]*toolhttp.StudioFlowItemTransport, len(in.Flows))
+	out.Flows = make([]*toolhttp.StudioFlowTransport, len(in.Flows))
 	for i, val := range in.Flows {
 		if val == nil {
 			out.Flows[i] = nil
 			continue
 		}
-		out.Flows[i] = encodeStudioFlowItemToStudioFlowItemTransport(val)
+		out.Flows[i] = encodeStudioFlowToStudioFlowTransport(val)
 	}
 	out.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
 	for i, val := range in.ProposalFlowKeys {
 		out.ProposalFlowKeys[i] = val
 	}
-	out.Decisions = make([]*toolhttp.StudioDecisionItemTransport, len(in.Decisions))
+	out.Decisions = make([]*toolhttp.StudioDecisionTransport, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
 			out.Decisions[i] = nil
 			continue
 		}
-		out.Decisions[i] = encodeStudioDecisionItemToStudioDecisionItemTransport(val)
+		out.Decisions[i] = encodeStudioDecisionToStudioDecisionTransport(val)
 	}
-	out.DecisionAnswers = make([]*toolhttp.DecisionAnswerStateItemTransport, len(in.DecisionAnswers))
+	out.DecisionAnswers = make([]*toolhttp.DecisionAnswerStateTransport, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
 		if val == nil {
 			out.DecisionAnswers[i] = nil
 			continue
 		}
-		out.DecisionAnswers[i] = encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(val)
+		out.DecisionAnswers[i] = encodeDecisionAnswerStateToDecisionAnswerStateTransport(val)
 	}
-	out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+	out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 	for i, val := range in.SkepticFindings {
 		if val == nil {
 			out.SkepticFindings[i] = nil
 			continue
 		}
-		out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 	}
 	out.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
 	for i, val := range in.DefectsToRecheck {
@@ -33051,46 +33050,46 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 	if in.Agreement != nil {
 		out.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 	}
-	out.TraceTicks = make([]*toolhttp.TraceTickItemTransport, len(in.TraceTicks))
+	out.TraceTicks = make([]*toolhttp.TraceTickTransport, len(in.TraceTicks))
 	for i, val := range in.TraceTicks {
 		if val == nil {
 			out.TraceTicks[i] = nil
 			continue
 		}
-		out.TraceTicks[i] = encodeTraceTickItemToTraceTickItemTransport(val)
+		out.TraceTicks[i] = encodeTraceTickToTraceTickTransport(val)
 	}
-	out.ServiceContracts = make([]*toolhttp.StudioServiceContractItemTransport, len(in.ServiceContracts))
+	out.ServiceContracts = make([]*toolhttp.StudioServiceContractTransport, len(in.ServiceContracts))
 	for i, val := range in.ServiceContracts {
 		if val == nil {
 			out.ServiceContracts[i] = nil
 			continue
 		}
-		out.ServiceContracts[i] = encodeStudioServiceContractItemToStudioServiceContractItemTransport(val)
+		out.ServiceContracts[i] = encodeStudioServiceContractToStudioServiceContractTransport(val)
 	}
-	out.PulseStreams = make([]*toolhttp.StudioPulseStreamItemTransport, len(in.PulseStreams))
+	out.PulseStreams = make([]*toolhttp.StudioPulseStreamTransport, len(in.PulseStreams))
 	for i, val := range in.PulseStreams {
 		if val == nil {
 			out.PulseStreams[i] = nil
 			continue
 		}
-		out.PulseStreams[i] = encodeStudioPulseStreamItemToStudioPulseStreamItemTransport(val)
+		out.PulseStreams[i] = encodeStudioPulseStreamToStudioPulseStreamTransport(val)
 	}
-	out.PulsePools = make([]*toolhttp.StudioPulsePoolItemTransport, len(in.PulsePools))
+	out.PulsePools = make([]*toolhttp.StudioPulsePoolTransport, len(in.PulsePools))
 	for i, val := range in.PulsePools {
 		if val == nil {
 			out.PulsePools[i] = nil
 			continue
 		}
-		out.PulsePools[i] = encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(val)
+		out.PulsePools[i] = encodeStudioPulsePoolToStudioPulsePoolTransport(val)
 	}
-	out.DesignDocs = encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(in.DesignDocs)
-	out.Changes = make([]*toolhttp.StudioChangeItemTransport, len(in.Changes))
+	out.DesignDocs = encodeStudioDesignDocsToStudioDesignDocsTransport(in.DesignDocs)
+	out.Changes = make([]*toolhttp.StudioChangeTransport, len(in.Changes))
 	for i, val := range in.Changes {
 		if val == nil {
 			out.Changes[i] = nil
 			continue
 		}
-		out.Changes[i] = encodeStudioChangeItemToStudioChangeItemTransport(val)
+		out.Changes[i] = encodeStudioChangeToStudioChangeTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -33131,73 +33130,73 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		ComparedWith:        *in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
-	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
 			out.Diagnostics[i] = nil
 			continue
 		}
-		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
 	}
-	out.SystemContextViews = make([]*StudioModelViewItem, len(in.SystemContextViews))
+	out.SystemContextViews = make([]*StudioModelView, len(in.SystemContextViews))
 	for i, val := range in.SystemContextViews {
 		if val == nil {
 			out.SystemContextViews[i] = nil
 			continue
 		}
-		out.SystemContextViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
+		out.SystemContextViews[i] = decodeStudioModelViewTransportToStudioModelView(val)
 	}
-	out.ServicesViews = make([]*StudioModelViewItem, len(in.ServicesViews))
+	out.ServicesViews = make([]*StudioModelView, len(in.ServicesViews))
 	for i, val := range in.ServicesViews {
 		if val == nil {
 			out.ServicesViews[i] = nil
 			continue
 		}
-		out.ServicesViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
+		out.ServicesViews[i] = decodeStudioModelViewTransportToStudioModelView(val)
 	}
-	out.Areas = make([]*StudioAreaItem, len(in.Areas))
+	out.Areas = make([]*StudioArea, len(in.Areas))
 	for i, val := range in.Areas {
 		if val == nil {
 			out.Areas[i] = nil
 			continue
 		}
-		out.Areas[i] = decodeStudioAreaItemTransportToStudioAreaItem(val)
+		out.Areas[i] = decodeStudioAreaTransportToStudioArea(val)
 	}
-	out.Flows = make([]*StudioFlowItem, len(in.Flows))
+	out.Flows = make([]*StudioFlow, len(in.Flows))
 	for i, val := range in.Flows {
 		if val == nil {
 			out.Flows[i] = nil
 			continue
 		}
-		out.Flows[i] = decodeStudioFlowItemTransportToStudioFlowItem(val)
+		out.Flows[i] = decodeStudioFlowTransportToStudioFlow(val)
 	}
 	out.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
 	for i, val := range in.ProposalFlowKeys {
 		out.ProposalFlowKeys[i] = val
 	}
-	out.Decisions = make([]*StudioDecisionItem, len(in.Decisions))
+	out.Decisions = make([]*StudioDecision, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
 			out.Decisions[i] = nil
 			continue
 		}
-		out.Decisions[i] = decodeStudioDecisionItemTransportToStudioDecisionItem(val)
+		out.Decisions[i] = decodeStudioDecisionTransportToStudioDecision(val)
 	}
-	out.DecisionAnswers = make([]*DecisionAnswerStateItem, len(in.DecisionAnswers))
+	out.DecisionAnswers = make([]*DecisionAnswerState, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
 		if val == nil {
 			out.DecisionAnswers[i] = nil
 			continue
 		}
-		out.DecisionAnswers[i] = decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(val)
+		out.DecisionAnswers[i] = decodeDecisionAnswerStateTransportToDecisionAnswerState(val)
 	}
-	out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+	out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 	for i, val := range in.SkepticFindings {
 		if val == nil {
 			out.SkepticFindings[i] = nil
 			continue
 		}
-		out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 	}
 	out.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
 	for i, val := range in.DefectsToRecheck {
@@ -33206,46 +33205,46 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 	if in.Agreement != nil {
 		out.Agreement = decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(in.Agreement)
 	}
-	out.TraceTicks = make([]*TraceTickItem, len(in.TraceTicks))
+	out.TraceTicks = make([]*TraceTick, len(in.TraceTicks))
 	for i, val := range in.TraceTicks {
 		if val == nil {
 			out.TraceTicks[i] = nil
 			continue
 		}
-		out.TraceTicks[i] = decodeTraceTickItemTransportToTraceTickItem(val)
+		out.TraceTicks[i] = decodeTraceTickTransportToTraceTick(val)
 	}
-	out.ServiceContracts = make([]*StudioServiceContractItem, len(in.ServiceContracts))
+	out.ServiceContracts = make([]*StudioServiceContract, len(in.ServiceContracts))
 	for i, val := range in.ServiceContracts {
 		if val == nil {
 			out.ServiceContracts[i] = nil
 			continue
 		}
-		out.ServiceContracts[i] = decodeStudioServiceContractItemTransportToStudioServiceContractItem(val)
+		out.ServiceContracts[i] = decodeStudioServiceContractTransportToStudioServiceContract(val)
 	}
-	out.PulseStreams = make([]*StudioPulseStreamItem, len(in.PulseStreams))
+	out.PulseStreams = make([]*StudioPulseStream, len(in.PulseStreams))
 	for i, val := range in.PulseStreams {
 		if val == nil {
 			out.PulseStreams[i] = nil
 			continue
 		}
-		out.PulseStreams[i] = decodeStudioPulseStreamItemTransportToStudioPulseStreamItem(val)
+		out.PulseStreams[i] = decodeStudioPulseStreamTransportToStudioPulseStream(val)
 	}
-	out.PulsePools = make([]*StudioPulsePoolItem, len(in.PulsePools))
+	out.PulsePools = make([]*StudioPulsePool, len(in.PulsePools))
 	for i, val := range in.PulsePools {
 		if val == nil {
 			out.PulsePools[i] = nil
 			continue
 		}
-		out.PulsePools[i] = decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(val)
+		out.PulsePools[i] = decodeStudioPulsePoolTransportToStudioPulsePool(val)
 	}
-	out.DesignDocs = decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(in.DesignDocs)
-	out.Changes = make([]*StudioChangeItem, len(in.Changes))
+	out.DesignDocs = decodeStudioDesignDocsTransportToStudioDesignDocs(in.DesignDocs)
+	out.Changes = make([]*StudioChange, len(in.Changes))
 	for i, val := range in.Changes {
 		if val == nil {
 			out.Changes[i] = nil
 			continue
 		}
-		out.Changes[i] = decodeStudioChangeItemTransportToStudioChangeItem(val)
+		out.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
 	}
 	return out, nil
 }
@@ -33310,13 +33309,13 @@ func MarshalGetTestWriterAssignmentResult(v *GetTestWriterAssignmentResult) ([]b
 	for i, val := range in.Findings {
 		out.Findings[i] = val
 	}
-	out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+	out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 	for i, val := range in.Stories {
 		if val == nil {
 			out.Stories[i] = nil
 			continue
 		}
-		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+		out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 	}
 	out.RequiredTests = make([]*toolhttp.RequiredTestTransport, len(in.RequiredTests))
 	for i, val := range in.RequiredTests {
@@ -33334,13 +33333,13 @@ func MarshalGetTestWriterAssignmentResult(v *GetTestWriterAssignmentResult) ([]b
 		}
 		out.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
@@ -33389,13 +33388,13 @@ func UnmarshalGetTestWriterAssignmentResult(data []byte) (*GetTestWriterAssignme
 	for i, val := range in.Findings {
 		out.Findings[i] = val
 	}
-	out.Stories = make([]*StorySummaryItem, len(in.Stories))
+	out.Stories = make([]*StorySummary, len(in.Stories))
 	for i, val := range in.Stories {
 		if val == nil {
 			out.Stories[i] = nil
 			continue
 		}
-		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+		out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 	}
 	out.RequiredTests = make([]*RequiredTest, len(in.RequiredTests))
 	for i, val := range in.RequiredTests {
@@ -33413,13 +33412,13 @@ func UnmarshalGetTestWriterAssignmentResult(data []byte) (*GetTestWriterAssignme
 		}
 		out.Answers[i] = decodeConfirmedAnswerTransportToConfirmedAnswer(val)
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
@@ -33494,29 +33493,7 @@ func MarshalGetVerificationResult(v *GetVerificationResult) ([]byte, error) {
 		InputsCurrent:        &in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
-	var testSourceValue toolhttp.TestSource
-	switch string(in.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := in.TestSource.AsEvaluator()
-		var obj *toolhttp.OperatorEvaluatorTestsTransport
-		if actual != nil {
-			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
-		testSourceValue = u
-	case "written_tests":
-		actual, _ := in.TestSource.AsWrittenTests()
-		var obj *toolhttp.AgentWrittenTestsTransport
-		if actual != nil {
-			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
-		testSourceValue = u
-	}
-	out.TestSource = &testSourceValue
-	var stateValue toolhttp.State
+	var stateValue toolhttp.VerificationRunState
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -33547,6 +33524,28 @@ func MarshalGetVerificationResult(v *GetVerificationResult) ([]byte, error) {
 		stateValue = u
 	}
 	out.State = &stateValue
+	var testSourceValue toolhttp.VerificationTestSource
+	switch string(in.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := in.TestSource.AsEvaluator()
+		var obj *toolhttp.OperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := in.TestSource.AsWrittenTests()
+		var obj *toolhttp.AgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	out.TestSource = &testSourceValue
 	return json.Marshal(out)
 }
 
@@ -33580,26 +33579,6 @@ func UnmarshalGetVerificationResult(data []byte) (*GetVerificationResult, error)
 		InputsCurrent:        *in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
-	switch string(in.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := in.TestSource.AsEvaluator()
-		var obj *OperatorEvaluatorTests
-		if actual != nil {
-			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
-		}
-		u := out.TestSource
-		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
-		out.TestSource = u
-	case "written_tests":
-		actual, _ := in.TestSource.AsWrittenTests()
-		var obj *AgentWrittenTests
-		if actual != nil {
-			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
-		}
-		u := out.TestSource
-		u.SetWrittenTests((*AgentWrittenTests)(obj))
-		out.TestSource = u
-	}
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -33628,6 +33607,26 @@ func UnmarshalGetVerificationResult(data []byte) (*GetVerificationResult, error)
 		u := out.State
 		u.SetNotCompleted((*VerificationNotCompleted)(obj))
 		out.State = u
+	}
+	switch string(in.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := in.TestSource.AsEvaluator()
+		var obj *OperatorEvaluatorTests
+		if actual != nil {
+			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
+		}
+		u := out.TestSource
+		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
+		out.TestSource = u
+	case "written_tests":
+		actual, _ := in.TestSource.AsWrittenTests()
+		var obj *AgentWrittenTests
+		if actual != nil {
+			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
+		}
+		u := out.TestSource
+		u.SetWrittenTests((*AgentWrittenTests)(obj))
+		out.TestSource = u
 	}
 	return out, nil
 }
@@ -33859,13 +33858,13 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		TargetBranch:      in.TargetBranch,
 		BuildPaused:       &in.BuildPaused,
 	}
-	out.Changes = make([]*toolhttp.ChangeListItemTransport, len(in.Changes))
+	out.Changes = make([]*toolhttp.ChangeSummaryTransport, len(in.Changes))
 	for i, val := range in.Changes {
 		if val == nil {
 			out.Changes[i] = nil
 			continue
 		}
-		out.Changes[i] = encodeChangeListItemToChangeListItemTransport(val)
+		out.Changes[i] = encodeChangeSummaryToChangeSummaryTransport(val)
 	}
 	out.Designing = make([]*toolhttp.DesigningChangeTransport, len(in.Designing))
 	for i, val := range in.Designing {
@@ -33875,13 +33874,13 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		}
 		out.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
 	}
-	out.BuildQueue = make([]*toolhttp.QueuedBuildItemTransport, len(in.BuildQueue))
+	out.BuildQueue = make([]*toolhttp.QueuedBuildTransport, len(in.BuildQueue))
 	for i, val := range in.BuildQueue {
 		if val == nil {
 			out.BuildQueue[i] = nil
 			continue
 		}
-		out.BuildQueue[i] = encodeQueuedBuildItemToQueuedBuildItemTransport(val)
+		out.BuildQueue[i] = encodeQueuedBuildToQueuedBuildTransport(val)
 	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
@@ -33917,13 +33916,13 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 		TargetBranch:      in.TargetBranch,
 		BuildPaused:       *in.BuildPaused,
 	}
-	out.Changes = make([]*ChangeListItem, len(in.Changes))
+	out.Changes = make([]*ChangeSummary, len(in.Changes))
 	for i, val := range in.Changes {
 		if val == nil {
 			out.Changes[i] = nil
 			continue
 		}
-		out.Changes[i] = decodeChangeListItemTransportToChangeListItem(val)
+		out.Changes[i] = decodeChangeSummaryTransportToChangeSummary(val)
 	}
 	out.Designing = make([]*DesigningChange, len(in.Designing))
 	for i, val := range in.Designing {
@@ -33933,13 +33932,13 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 		}
 		out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
 	}
-	out.BuildQueue = make([]*QueuedBuildItem, len(in.BuildQueue))
+	out.BuildQueue = make([]*QueuedBuild, len(in.BuildQueue))
 	for i, val := range in.BuildQueue {
 		if val == nil {
 			out.BuildQueue[i] = nil
 			continue
 		}
-		out.BuildQueue[i] = decodeQueuedBuildItemTransportToQueuedBuildItem(val)
+		out.BuildQueue[i] = decodeQueuedBuildTransportToQueuedBuild(val)
 	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = decodeOpenBuildSummaryTransportToOpenBuildSummary(in.OpenBuild)
@@ -33988,13 +33987,13 @@ func MarshalListTestWriterAssignmentsResult(v *ListTestWriterAssignmentsResult) 
 	_ = in
 	var out *toolhttp.ListTestWriterAssignmentsResultTransport
 	out = &toolhttp.ListTestWriterAssignmentsResultTransport{}
-	out.Assignments = make([]*toolhttp.TestWriterAssignmentItemTransport, len(in.Assignments))
+	out.Assignments = make([]*toolhttp.TestWriterAssignmentSummaryTransport, len(in.Assignments))
 	for i, val := range in.Assignments {
 		if val == nil {
 			out.Assignments[i] = nil
 			continue
 		}
-		out.Assignments[i] = encodeTestWriterAssignmentItemToTestWriterAssignmentItemTransport(val)
+		out.Assignments[i] = encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -34020,13 +34019,13 @@ func UnmarshalListTestWriterAssignmentsResult(data []byte) (*ListTestWriterAssig
 	_ = in
 	var out *ListTestWriterAssignmentsResult
 	out = &ListTestWriterAssignmentsResult{}
-	out.Assignments = make([]*TestWriterAssignmentItem, len(in.Assignments))
+	out.Assignments = make([]*TestWriterAssignmentSummary, len(in.Assignments))
 	for i, val := range in.Assignments {
 		if val == nil {
 			out.Assignments[i] = nil
 			continue
 		}
-		out.Assignments[i] = decodeTestWriterAssignmentItemTransportToTestWriterAssignmentItem(val)
+		out.Assignments[i] = decodeTestWriterAssignmentSummaryTransportToTestWriterAssignmentSummary(val)
 	}
 	return out, nil
 }
@@ -34194,13 +34193,13 @@ func MarshalListVerificationsResult(v *ListVerificationsResult) ([]byte, error) 
 	out = &toolhttp.ListVerificationsResultTransport{
 		ChangeID: &in.ChangeID,
 	}
-	out.Runs = make([]*toolhttp.VerificationStatusResultTransport, len(in.Runs))
+	out.Runs = make([]*toolhttp.VerificationRunTransport, len(in.Runs))
 	for i, val := range in.Runs {
 		if val == nil {
 			out.Runs[i] = nil
 			continue
 		}
-		out.Runs[i] = encodeVerificationStatusResultToVerificationStatusResultTransport(val)
+		out.Runs[i] = encodeVerificationRunToVerificationRunTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -34228,13 +34227,13 @@ func UnmarshalListVerificationsResult(data []byte) (*ListVerificationsResult, er
 	out = &ListVerificationsResult{
 		ChangeID: *in.ChangeID,
 	}
-	out.Runs = make([]*VerificationStatusResult, len(in.Runs))
+	out.Runs = make([]*VerificationRun, len(in.Runs))
 	for i, val := range in.Runs {
 		if val == nil {
 			out.Runs[i] = nil
 			continue
 		}
-		out.Runs[i] = decodeVerificationStatusResultTransportToVerificationStatusResult(val)
+		out.Runs[i] = decodeVerificationRunTransportToVerificationRun(val)
 	}
 	return out, nil
 }
@@ -34376,37 +34375,37 @@ func MarshalPreviewArchitectureResult(v *PreviewArchitectureResult) ([]byte, err
 		SystemName:      &in.SystemName,
 		Banner:          &in.Banner,
 	}
-	out.Containers = make([]*toolhttp.C4ContainerItemTransport, len(in.Containers))
+	out.Containers = make([]*toolhttp.C4ContainerTransport, len(in.Containers))
 	for i, val := range in.Containers {
 		if val == nil {
 			out.Containers[i] = nil
 			continue
 		}
-		out.Containers[i] = encodeC4ContainerItemToC4ContainerItemTransport(val)
+		out.Containers[i] = encodeC4ContainerToC4ContainerTransport(val)
 	}
-	out.Edges = make([]*toolhttp.C4EdgeItemTransport, len(in.Edges))
+	out.Edges = make([]*toolhttp.C4EdgeTransport, len(in.Edges))
 	for i, val := range in.Edges {
 		if val == nil {
 			out.Edges[i] = nil
 			continue
 		}
-		out.Edges[i] = encodeC4EdgeItemToC4EdgeItemTransport(val)
+		out.Edges[i] = encodeC4EdgeToC4EdgeTransport(val)
 	}
-	out.AgentPolicies = make([]*toolhttp.AgentPolicyItemTransport, len(in.AgentPolicies))
+	out.AgentPolicies = make([]*toolhttp.AgentPolicyTransport, len(in.AgentPolicies))
 	for i, val := range in.AgentPolicies {
 		if val == nil {
 			out.AgentPolicies[i] = nil
 			continue
 		}
-		out.AgentPolicies[i] = encodeAgentPolicyItemToAgentPolicyItemTransport(val)
+		out.AgentPolicies[i] = encodeAgentPolicyToAgentPolicyTransport(val)
 	}
-	out.Tools = make([]*toolhttp.ToolContractItemTransport, len(in.Tools))
+	out.Tools = make([]*toolhttp.ToolContractTransport, len(in.Tools))
 	for i, val := range in.Tools {
 		if val == nil {
 			out.Tools[i] = nil
 			continue
 		}
-		out.Tools[i] = encodeToolContractItemToToolContractItemTransport(val)
+		out.Tools[i] = encodeToolContractToToolContractTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -34438,37 +34437,37 @@ func UnmarshalPreviewArchitectureResult(data []byte) (*PreviewArchitectureResult
 		SystemName:      *in.SystemName,
 		Banner:          *in.Banner,
 	}
-	out.Containers = make([]*C4ContainerItem, len(in.Containers))
+	out.Containers = make([]*C4Container, len(in.Containers))
 	for i, val := range in.Containers {
 		if val == nil {
 			out.Containers[i] = nil
 			continue
 		}
-		out.Containers[i] = decodeC4ContainerItemTransportToC4ContainerItem(val)
+		out.Containers[i] = decodeC4ContainerTransportToC4Container(val)
 	}
-	out.Edges = make([]*C4EdgeItem, len(in.Edges))
+	out.Edges = make([]*C4Edge, len(in.Edges))
 	for i, val := range in.Edges {
 		if val == nil {
 			out.Edges[i] = nil
 			continue
 		}
-		out.Edges[i] = decodeC4EdgeItemTransportToC4EdgeItem(val)
+		out.Edges[i] = decodeC4EdgeTransportToC4Edge(val)
 	}
-	out.AgentPolicies = make([]*AgentPolicyItem, len(in.AgentPolicies))
+	out.AgentPolicies = make([]*AgentPolicy, len(in.AgentPolicies))
 	for i, val := range in.AgentPolicies {
 		if val == nil {
 			out.AgentPolicies[i] = nil
 			continue
 		}
-		out.AgentPolicies[i] = decodeAgentPolicyItemTransportToAgentPolicyItem(val)
+		out.AgentPolicies[i] = decodeAgentPolicyTransportToAgentPolicy(val)
 	}
-	out.Tools = make([]*ToolContractItem, len(in.Tools))
+	out.Tools = make([]*ToolContract, len(in.Tools))
 	for i, val := range in.Tools {
 		if val == nil {
 			out.Tools[i] = nil
 			continue
 		}
-		out.Tools[i] = decodeToolContractItemTransportToToolContractItem(val)
+		out.Tools[i] = decodeToolContractTransportToToolContract(val)
 	}
 	return out, nil
 }
@@ -34555,43 +34554,43 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+		out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
+		out.Approval = encodePromotionApprovalToPromotionApprovalTransport(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
+		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -34610,7 +34609,7 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
+		out.ProposedRevision = encodeProposedRevisionToProposedRevisionTransport(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
@@ -34669,43 +34668,43 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*StorySummaryItem, len(in.Stories))
+		out.Stories = make([]*StorySummary, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
+		out.Approval = decodePromotionApprovalTransportToPromotionApproval(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -34724,7 +34723,7 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
+		out.ProposedRevision = decodeProposedRevisionTransportToProposedRevision(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
@@ -34974,13 +34973,13 @@ func MarshalRecordDissentResponseResult(v *RecordDissentResponseResult) ([]byte,
 	}
 	kind := toolhttp.SkepticFindingKindTransport(in.Kind)
 	out.Kind = &kind
-	out.Rechecks = make([]*toolhttp.SkepticRecheckItemTransport, len(in.Rechecks))
+	out.Rechecks = make([]*toolhttp.SkepticRecheckTransport, len(in.Rechecks))
 	for i, val := range in.Rechecks {
 		if val == nil {
 			out.Rechecks[i] = nil
 			continue
 		}
-		out.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+		out.Rechecks[i] = encodeSkepticRecheckToSkepticRecheckTransport(val)
 	}
 	if in.KeptAsDesigned != nil {
 		out.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(in.KeptAsDesigned)
@@ -35018,13 +35017,13 @@ func UnmarshalRecordDissentResponseResult(data []byte) (*RecordDissentResponseRe
 		AddressedByDecisionKey: in.AddressedByDecisionKey,
 		StaleTarget:            *in.StaleTarget,
 	}
-	out.Rechecks = make([]*SkepticRecheckItem, len(in.Rechecks))
+	out.Rechecks = make([]*SkepticRecheck, len(in.Rechecks))
 	for i, val := range in.Rechecks {
 		if val == nil {
 			out.Rechecks[i] = nil
 			continue
 		}
-		out.Rechecks[i] = decodeSkepticRecheckItemTransportToSkepticRecheckItem(val)
+		out.Rechecks[i] = decodeSkepticRecheckTransportToSkepticRecheck(val)
 	}
 	if in.KeptAsDesigned != nil {
 		out.KeptAsDesigned = decodeSkepticDissentResponseTransportToSkepticDissentResponse(in.KeptAsDesigned)
@@ -35081,21 +35080,21 @@ func MarshalRefreshStoryResult(v *RefreshStoryResult) ([]byte, error) {
 		Diagnostic:     in.Diagnostic,
 		Message:        &in.Message,
 	}
-	out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+	out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 	for i, val := range in.Stories {
 		if val == nil {
 			out.Stories[i] = nil
 			continue
 		}
-		out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+		out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 	}
-	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticItemTransport, len(in.Diagnostics))
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
 			out.Diagnostics[i] = nil
 			continue
 		}
-		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -35129,21 +35128,21 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 		Diagnostic:     in.Diagnostic,
 		Message:        *in.Message,
 	}
-	out.Stories = make([]*StorySummaryItem, len(in.Stories))
+	out.Stories = make([]*StorySummary, len(in.Stories))
 	for i, val := range in.Stories {
 		if val == nil {
 			out.Stories[i] = nil
 			continue
 		}
-		out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+		out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 	}
-	out.Diagnostics = make([]*StudioDesignDiagnosticItem, len(in.Diagnostics))
+	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
 			out.Diagnostics[i] = nil
 			continue
 		}
-		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
 	}
 	return out, nil
 }
@@ -35161,25 +35160,25 @@ func MarshalReportDesignUpdateAttentionPayload(v *ReportDesignUpdateAttentionPay
 		UpdateID:        &in.UpdateID,
 		RequestRevision: &in.RequestRevision,
 	}
-	var attentionValue toolhttp.DesignUpdateAttentionReport
+	var attentionValue toolhttp.ReportedDesignUpdateObstacle
 	switch string(in.Attention.Kind()) {
 	case "opened_question":
 		actual, _ := in.Attention.AsOpenedQuestion()
-		var obj *toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport
+		var obj *toolhttp.ReportedDesignUpdateObstacleOpenedQuestionTransport
 		if actual != nil {
-			obj = encodeDesignUpdateAttentionReportOpenedQuestionToDesignUpdateAttentionReportOpenedQuestionTransport(actual)
+			obj = encodeReportedDesignUpdateObstacleOpenedQuestionToReportedDesignUpdateObstacleOpenedQuestionTransport(actual)
 		}
 		u := attentionValue
-		u.SetOpenedQuestion((*toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport)(obj))
+		u.SetOpenedQuestion((*toolhttp.ReportedDesignUpdateObstacleOpenedQuestionTransport)(obj))
 		attentionValue = u
 	case "cannot_apply":
 		actual, _ := in.Attention.AsCannotApply()
-		var obj *toolhttp.DesignUpdateAttentionReportCannotApplyTransport
+		var obj *toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport
 		if actual != nil {
-			obj = encodeDesignUpdateAttentionReportCannotApplyToDesignUpdateAttentionReportCannotApplyTransport(actual)
+			obj = encodeReportedDesignUpdateObstacleCannotApplyToReportedDesignUpdateObstacleCannotApplyTransport(actual)
 		}
 		u := attentionValue
-		u.SetCannotApply((*toolhttp.DesignUpdateAttentionReportCannotApplyTransport)(obj))
+		u.SetCannotApply((*toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport)(obj))
 		attentionValue = u
 	}
 	out.Attention = &attentionValue
@@ -35214,21 +35213,21 @@ func UnmarshalReportDesignUpdateAttentionPayload(data []byte) (*ReportDesignUpda
 	switch string(in.Attention.Kind()) {
 	case "opened_question":
 		actual, _ := in.Attention.AsOpenedQuestion()
-		var obj *DesignUpdateAttentionReportOpenedQuestion
+		var obj *ReportedDesignUpdateObstacleOpenedQuestion
 		if actual != nil {
-			obj = decodeDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(actual)
+			obj = decodeReportedDesignUpdateObstacleOpenedQuestionTransportToReportedDesignUpdateObstacleOpenedQuestion(actual)
 		}
 		u := out.Attention
-		u.SetOpenedQuestion((*DesignUpdateAttentionReportOpenedQuestion)(obj))
+		u.SetOpenedQuestion((*ReportedDesignUpdateObstacleOpenedQuestion)(obj))
 		out.Attention = u
 	case "cannot_apply":
 		actual, _ := in.Attention.AsCannotApply()
-		var obj *DesignUpdateAttentionReportCannotApply
+		var obj *ReportedDesignUpdateObstacleCannotApply
 		if actual != nil {
-			obj = decodeDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(actual)
+			obj = decodeReportedDesignUpdateObstacleCannotApplyTransportToReportedDesignUpdateObstacleCannotApply(actual)
 		}
 		u := out.Attention
-		u.SetCannotApply((*DesignUpdateAttentionReportCannotApply)(obj))
+		u.SetCannotApply((*ReportedDesignUpdateObstacleCannotApply)(obj))
 		out.Attention = u
 	}
 	return out, nil
@@ -35437,29 +35436,7 @@ func MarshalReviewVerificationResult(v *ReviewVerificationResult) ([]byte, error
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
 	out.Review = encodeVerificationReviewToVerificationReviewTransport(in.Review)
-	var testSourceValue toolhttp.TestSource
-	switch string(in.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := in.TestSource.AsEvaluator()
-		var obj *toolhttp.OperatorEvaluatorTestsTransport
-		if actual != nil {
-			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
-		testSourceValue = u
-	case "written_tests":
-		actual, _ := in.TestSource.AsWrittenTests()
-		var obj *toolhttp.AgentWrittenTestsTransport
-		if actual != nil {
-			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
-		testSourceValue = u
-	}
-	out.TestSource = &testSourceValue
-	var stateValue toolhttp.State
+	var stateValue toolhttp.VerificationRunState
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -35490,6 +35467,28 @@ func MarshalReviewVerificationResult(v *ReviewVerificationResult) ([]byte, error
 		stateValue = u
 	}
 	out.State = &stateValue
+	var testSourceValue toolhttp.VerificationTestSource
+	switch string(in.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := in.TestSource.AsEvaluator()
+		var obj *toolhttp.OperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := in.TestSource.AsWrittenTests()
+		var obj *toolhttp.AgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	out.TestSource = &testSourceValue
 	return json.Marshal(out)
 }
 
@@ -35524,26 +35523,6 @@ func UnmarshalReviewVerificationResult(data []byte) (*ReviewVerificationResult, 
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
 	out.Review = decodeVerificationReviewTransportToVerificationReview(in.Review)
-	switch string(in.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := in.TestSource.AsEvaluator()
-		var obj *OperatorEvaluatorTests
-		if actual != nil {
-			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
-		}
-		u := out.TestSource
-		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
-		out.TestSource = u
-	case "written_tests":
-		actual, _ := in.TestSource.AsWrittenTests()
-		var obj *AgentWrittenTests
-		if actual != nil {
-			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
-		}
-		u := out.TestSource
-		u.SetWrittenTests((*AgentWrittenTests)(obj))
-		out.TestSource = u
-	}
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -35572,6 +35551,26 @@ func UnmarshalReviewVerificationResult(data []byte) (*ReviewVerificationResult, 
 		u := out.State
 		u.SetNotCompleted((*VerificationNotCompleted)(obj))
 		out.State = u
+	}
+	switch string(in.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := in.TestSource.AsEvaluator()
+		var obj *OperatorEvaluatorTests
+		if actual != nil {
+			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
+		}
+		u := out.TestSource
+		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
+		out.TestSource = u
+	case "written_tests":
+		actual, _ := in.TestSource.AsWrittenTests()
+		var obj *AgentWrittenTests
+		if actual != nil {
+			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
+		}
+		u := out.TestSource
+		u.SetWrittenTests((*AgentWrittenTests)(obj))
+		out.TestSource = u
 	}
 	return out, nil
 }
@@ -35664,43 +35663,43 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*toolhttp.ExampleItemTransport, len(in.Examples))
+	out.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*toolhttp.StorySummaryItemTransport, len(in.Stories))
+		out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			out.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = encodeApprovalItemToApprovalItemTransport(in.Approval)
+		out.Approval = encodePromotionApprovalToPromotionApprovalTransport(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(in.UnverifiedApproval)
+		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -35719,7 +35718,7 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = encodeProposedRevisionItemToProposedRevisionItemTransport(in.ProposedRevision)
+		out.ProposedRevision = encodeProposedRevisionToProposedRevisionTransport(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
@@ -35778,43 +35777,43 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 			out.Answers[tk] = tv
 		}
 	}
-	out.Examples = make([]*ExampleItem, len(in.Examples))
+	out.Examples = make([]*AcceptanceExample, len(in.Examples))
 	for i, val := range in.Examples {
 		if val == nil {
 			out.Examples[i] = nil
 			continue
 		}
-		out.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		out.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	out.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
 	for i, val := range in.PreservedBehaviors {
 		out.PreservedBehaviors[i] = val
 	}
 	if in.Stories != nil {
-		out.Stories = make([]*StorySummaryItem, len(in.Stories))
+		out.Stories = make([]*StorySummary, len(in.Stories))
 		for i, val := range in.Stories {
 			if val == nil {
 				out.Stories[i] = nil
 				continue
 			}
-			out.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if in.SkepticFindings != nil {
-		out.SkepticFindings = make([]*SkepticFindingItem, len(in.SkepticFindings))
+		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
 			if val == nil {
 				out.SkepticFindings[i] = nil
 				continue
 			}
-			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			out.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if in.Approval != nil {
-		out.Approval = decodeApprovalItemTransportToApprovalItem(in.Approval)
+		out.Approval = decodePromotionApprovalTransportToPromotionApproval(in.Approval)
 	}
 	if in.UnverifiedApproval != nil {
-		out.UnverifiedApproval = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(in.UnverifiedApproval)
+		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -35833,7 +35832,7 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 		}
 	}
 	if in.ProposedRevision != nil {
-		out.ProposedRevision = decodeProposedRevisionItemTransportToProposedRevisionItem(in.ProposedRevision)
+		out.ProposedRevision = decodeProposedRevisionTransportToProposedRevision(in.ProposedRevision)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
@@ -36016,21 +36015,21 @@ func MarshalSubmitDesignReviewPayload(v *SubmitDesignReviewPayload) ([]byte, err
 		ChangeID:         &in.ChangeID,
 		ReviewedRevision: &in.ReviewedRevision,
 	}
-	out.Findings = make([]*toolhttp.SkepticFindingInputTransport, len(in.Findings))
+	out.Findings = make([]*toolhttp.ReportedSkepticFindingTransport, len(in.Findings))
 	for i, val := range in.Findings {
 		if val == nil {
 			out.Findings[i] = nil
 			continue
 		}
-		out.Findings[i] = encodeSkepticFindingInputToSkepticFindingInputTransport(val)
+		out.Findings[i] = encodeReportedSkepticFindingToReportedSkepticFindingTransport(val)
 	}
-	out.Rechecks = make([]*toolhttp.SkepticRecheckInputTransport, len(in.Rechecks))
+	out.Rechecks = make([]*toolhttp.ReportedSkepticRecheckTransport, len(in.Rechecks))
 	for i, val := range in.Rechecks {
 		if val == nil {
 			out.Rechecks[i] = nil
 			continue
 		}
-		out.Rechecks[i] = encodeSkepticRecheckInputToSkepticRecheckInputTransport(val)
+		out.Rechecks[i] = encodeReportedSkepticRecheckToReportedSkepticRecheckTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -36059,21 +36058,21 @@ func UnmarshalSubmitDesignReviewPayload(data []byte) (*SubmitDesignReviewPayload
 		ChangeID:         *in.ChangeID,
 		ReviewedRevision: *in.ReviewedRevision,
 	}
-	out.Findings = make([]*SkepticFindingInput, len(in.Findings))
+	out.Findings = make([]*ReportedSkepticFinding, len(in.Findings))
 	for i, val := range in.Findings {
 		if val == nil {
 			out.Findings[i] = nil
 			continue
 		}
-		out.Findings[i] = decodeSkepticFindingInputTransportToSkepticFindingInput(val)
+		out.Findings[i] = decodeReportedSkepticFindingTransportToReportedSkepticFinding(val)
 	}
-	out.Rechecks = make([]*SkepticRecheckInput, len(in.Rechecks))
+	out.Rechecks = make([]*ReportedSkepticRecheck, len(in.Rechecks))
 	for i, val := range in.Rechecks {
 		if val == nil {
 			out.Rechecks[i] = nil
 			continue
 		}
-		out.Rechecks[i] = decodeSkepticRecheckInputTransportToSkepticRecheckInput(val)
+		out.Rechecks[i] = decodeReportedSkepticRecheckTransportToReportedSkepticRecheck(val)
 	}
 	return out, nil
 }
@@ -36091,13 +36090,13 @@ func MarshalSubmitDesignReviewResult(v *SubmitDesignReviewResult) ([]byte, error
 		RequestRevision: &in.RequestRevision,
 		SkepticStatus:   &in.SkepticStatus,
 	}
-	out.Findings = make([]*toolhttp.SkepticFindingItemTransport, len(in.Findings))
+	out.Findings = make([]*toolhttp.SkepticFindingTransport, len(in.Findings))
 	for i, val := range in.Findings {
 		if val == nil {
 			out.Findings[i] = nil
 			continue
 		}
-		out.Findings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		out.Findings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -36127,13 +36126,13 @@ func UnmarshalSubmitDesignReviewResult(data []byte) (*SubmitDesignReviewResult, 
 		RequestRevision: *in.RequestRevision,
 		SkepticStatus:   *in.SkepticStatus,
 	}
-	out.Findings = make([]*SkepticFindingItem, len(in.Findings))
+	out.Findings = make([]*SkepticFinding, len(in.Findings))
 	for i, val := range in.Findings {
 		if val == nil {
 			out.Findings[i] = nil
 			continue
 		}
-		out.Findings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		out.Findings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 	}
 	return out, nil
 }
@@ -36522,29 +36521,7 @@ func MarshalVerifyChangeResult(v *VerifyChangeResult) ([]byte, error) {
 		InputsCurrent:        &in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
-	var testSourceValue toolhttp.TestSource
-	switch string(in.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := in.TestSource.AsEvaluator()
-		var obj *toolhttp.OperatorEvaluatorTestsTransport
-		if actual != nil {
-			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
-		testSourceValue = u
-	case "written_tests":
-		actual, _ := in.TestSource.AsWrittenTests()
-		var obj *toolhttp.AgentWrittenTestsTransport
-		if actual != nil {
-			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
-		testSourceValue = u
-	}
-	out.TestSource = &testSourceValue
-	var stateValue toolhttp.State
+	var stateValue toolhttp.VerificationRunState
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -36575,6 +36552,28 @@ func MarshalVerifyChangeResult(v *VerifyChangeResult) ([]byte, error) {
 		stateValue = u
 	}
 	out.State = &stateValue
+	var testSourceValue toolhttp.VerificationTestSource
+	switch string(in.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := in.TestSource.AsEvaluator()
+		var obj *toolhttp.OperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := in.TestSource.AsWrittenTests()
+		var obj *toolhttp.AgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	out.TestSource = &testSourceValue
 	return json.Marshal(out)
 }
 
@@ -36608,26 +36607,6 @@ func UnmarshalVerifyChangeResult(data []byte) (*VerifyChangeResult, error) {
 		InputsCurrent:        *in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
-	switch string(in.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := in.TestSource.AsEvaluator()
-		var obj *OperatorEvaluatorTests
-		if actual != nil {
-			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
-		}
-		u := out.TestSource
-		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
-		out.TestSource = u
-	case "written_tests":
-		actual, _ := in.TestSource.AsWrittenTests()
-		var obj *AgentWrittenTests
-		if actual != nil {
-			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
-		}
-		u := out.TestSource
-		u.SetWrittenTests((*AgentWrittenTests)(obj))
-		out.TestSource = u
-	}
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -36656,6 +36635,26 @@ func UnmarshalVerifyChangeResult(data []byte) (*VerifyChangeResult, error) {
 		u := out.State
 		u.SetNotCompleted((*VerificationNotCompleted)(obj))
 		out.State = u
+	}
+	switch string(in.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := in.TestSource.AsEvaluator()
+		var obj *OperatorEvaluatorTests
+		if actual != nil {
+			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
+		}
+		u := out.TestSource
+		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
+		out.TestSource = u
+	case "written_tests":
+		actual, _ := in.TestSource.AsWrittenTests()
+		var obj *AgentWrittenTests
+		if actual != nil {
+			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
+		}
+		u := out.TestSource
+		u.SetWrittenTests((*AgentWrittenTests)(obj))
+		out.TestSource = u
 	}
 	return out, nil
 }
@@ -36807,13 +36806,13 @@ func MarshalWaitForTestWriterAssignmentResult(v *WaitForTestWriterAssignmentResu
 	out = &toolhttp.WaitForTestWriterAssignmentResultTransport{
 		Version: &in.Version,
 	}
-	out.Assignments = make([]*toolhttp.TestWriterAssignmentItemTransport, len(in.Assignments))
+	out.Assignments = make([]*toolhttp.TestWriterAssignmentSummaryTransport, len(in.Assignments))
 	for i, val := range in.Assignments {
 		if val == nil {
 			out.Assignments[i] = nil
 			continue
 		}
-		out.Assignments[i] = encodeTestWriterAssignmentItemToTestWriterAssignmentItemTransport(val)
+		out.Assignments[i] = encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(val)
 	}
 	return json.Marshal(out)
 }
@@ -36841,13 +36840,13 @@ func UnmarshalWaitForTestWriterAssignmentResult(data []byte) (*WaitForTestWriter
 	out = &WaitForTestWriterAssignmentResult{
 		Version: *in.Version,
 	}
-	out.Assignments = make([]*TestWriterAssignmentItem, len(in.Assignments))
+	out.Assignments = make([]*TestWriterAssignmentSummary, len(in.Assignments))
 	for i, val := range in.Assignments {
 		if val == nil {
 			out.Assignments[i] = nil
 			continue
 		}
-		out.Assignments[i] = decodeTestWriterAssignmentItemTransportToTestWriterAssignmentItem(val)
+		out.Assignments[i] = decodeTestWriterAssignmentSummaryTransportToTestWriterAssignmentSummary(val)
 	}
 	return out, nil
 }
@@ -37419,7 +37418,7 @@ func validateReportTestsFinishedResultJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return validateListTestWriterAssignmentsResultTestWriterAssignmentItemTransportJSONValue("", root, "")
+	return validateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransportJSONValue("", root, "")
 }
 
 // validateReviewVerificationResultJSON parses one JSON document and checks the exact value
@@ -37489,7 +37488,7 @@ func validateRecordDissentResponseResultJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return validateProposeChangeResultSkepticFindingItemTransportJSONValue("", root, "")
+	return validateProposeChangeResultSkepticFindingTransportJSONValue("", root, "")
 }
 
 // validateTakeDesignUpdatePayloadJSON parses one JSON document and checks the exact value
@@ -38017,7 +38016,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				return err
 			}
 		case "approval":
-			if err := validateProposeChangeResultApprovalItemTransportJSONValue(
+			if err := validateProposeChangeResultPromotionApprovalTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.",
 			); err != nil {
@@ -38087,7 +38086,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				return err
 			}
 		case "proposed_revision":
-			if err := validateProposeChangeResultProposedRevisionItemTransportJSONValue(
+			if err := validateProposeChangeResultProposedRevisionTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
 			); err != nil {
@@ -38129,7 +38128,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				return err
 			}
 		case "stories":
-			if err := validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(
+			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.",
 			); err != nil {
@@ -38143,7 +38142,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				return err
 			}
 		case "unverified_approval":
-			if err := validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue(
+			if err := validateProposeChangeResultUnverifiedApprovalTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.",
 			); err != nil {
@@ -38299,8 +38298,8 @@ func validateProposeChangeResultRootAnswersJSONValue(path string, value any, des
 	return nil
 }
 
-// validateProposeChangeResultApprovalItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultApprovalItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultPromotionApprovalTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultPromotionApprovalTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38376,9 +38375,9 @@ func validateProposeChangeResultApprovalItemTransportJSONValue(path string, valu
 				return err
 			}
 		case "test_source":
-			if err := validateProposeChangeResultApprovalItemTransportTestSourceJSONValue(
+			if err := validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.",
+				typed[key], "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 			); err != nil {
 				return err
 			}
@@ -38418,8 +38417,8 @@ func validateIntJSONValue(path string, value any, description string) error {
 	return nil
 }
 
-// validateProposeChangeResultApprovalItemTransportTestSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultApprovalItemTransportTestSourceJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38589,7 +38588,7 @@ func validateProposeChangeResultDesignUpdatesTransportItemsJSONValue(path string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultDesignUpdateItemTransportJSONValue(
+		if err := validateProposeChangeResultDesignUpdateTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -38599,8 +38598,8 @@ func validateProposeChangeResultDesignUpdatesTransportItemsJSONValue(path string
 	return nil
 }
 
-// validateProposeChangeResultDesignUpdateItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultDesignUpdateItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38627,14 +38626,14 @@ func validateProposeChangeResultDesignUpdateItemTransportJSONValue(path string, 
 				return err
 			}
 		case "base":
-			if err := validateProposeChangeResultDesignUpdateBaseTransportJSONValue(
+			if err := validateProposeChangeResultDesignTextOriginTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved text or revision which the input started from.",
 			); err != nil {
 				return err
 			}
 		case "input":
-			if err := validateProposeChangeResultDesignUpdateItemTransportInputJSONValue(
+			if err := validateProposeChangeResultDesignUpdateTransportInputJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The exact request Highbay accepted from the person.",
 			); err != nil {
@@ -38648,7 +38647,7 @@ func validateProposeChangeResultDesignUpdateItemTransportJSONValue(path string, 
 				return err
 			}
 		case "status":
-			if err := validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue(
+			if err := validateProposeChangeResultDesignUpdateTransportStatusJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The current outcome of the input.",
 			); err != nil {
@@ -38675,8 +38674,8 @@ func validateProposeChangeResultDesignUpdateItemTransportJSONValue(path string, 
 	return nil
 }
 
-// validateProposeChangeResultDesignUpdateBaseTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultDesignUpdateBaseTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignTextOriginTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignTextOriginTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38696,7 +38695,7 @@ func validateProposeChangeResultDesignUpdateBaseTransportJSONValue(path string, 
 	for _, key := range keys {
 		switch key {
 		case "from":
-			if err := validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue(
+			if err := validateProposeChangeResultDesignTextOriginTransportFromJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Select the recorded source of the original text.",
 			); err != nil {
@@ -38711,8 +38710,8 @@ func validateProposeChangeResultDesignUpdateBaseTransportJSONValue(path string, 
 	return nil
 }
 
-// validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignTextOriginTransportFromJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignTextOriginTransportFromJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38737,16 +38736,16 @@ func validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue(path stri
 	}
 	switch discriminator {
 	case "revision":
-		return validateProposeChangeResultFromRevisionTransportJSONValue(path, branch, "The evaluated revision from which the document was opened.")
+		return validateProposeChangeResultDesignTextSourceRevisionTransportJSONValue(path, branch, "The evaluated revision from which the document was opened.")
 	case "update":
-		return validateProposeChangeResultFromUpdateTransportJSONValue(path, branch, "The accepted words of an earlier edit to the same document.")
+		return validateProposeChangeResultDesignTextSourceUpdateTransportJSONValue(path, branch, "The accepted words of an earlier edit to the same document.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"revision", "update"})
 	}
 }
 
-// validateProposeChangeResultFromRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultFromRevisionTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignTextSourceRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignTextSourceRevisionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38781,8 +38780,8 @@ func validateProposeChangeResultFromRevisionTransportJSONValue(path string, valu
 	return nil
 }
 
-// validateProposeChangeResultFromUpdateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultFromUpdateTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignTextSourceUpdateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignTextSourceUpdateTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38817,8 +38816,8 @@ func validateProposeChangeResultFromUpdateTransportJSONValue(path string, value 
 	return nil
 }
 
-// validateProposeChangeResultDesignUpdateItemTransportInputJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultDesignUpdateItemTransportInputJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateTransportInputJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38843,20 +38842,20 @@ func validateProposeChangeResultDesignUpdateItemTransportInputJSONValue(path str
 	}
 	switch discriminator {
 	case "document_edit":
-		return validateProposeChangeResultInputDocumentEditTransportJSONValue(path, branch, "The text the person saved to a document.")
+		return validateProposeChangeResultDesignUpdateEditDocumentEditTransportJSONValue(path, branch, "The text the person saved to a document.")
 	case "answer":
-		return validateProposeChangeResultInputAnswerTransportJSONValue(path, branch, "An answer the person asked the Architect to implement.")
+		return validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path, branch, "An answer the person asked the Architect to implement.")
 	case "restore":
-		return validateProposeChangeResultInputRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
+		return validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
 	case "undo":
-		return validateProposeChangeResultInputUndoTransportJSONValue(path, branch, "An applied update the person wants to reverse while preserving later changes.")
+		return validateProposeChangeResultDesignUpdateEditUndoTransportJSONValue(path, branch, "An applied update the person wants to reverse while preserving later changes.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"document_edit", "answer", "restore", "undo"})
 	}
 }
 
-// validateProposeChangeResultInputDocumentEditTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultInputDocumentEditTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateEditDocumentEditTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditDocumentEditTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38899,8 +38898,8 @@ func validateProposeChangeResultInputDocumentEditTransportJSONValue(path string,
 	return nil
 }
 
-// validateProposeChangeResultInputAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultInputAnswerTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38951,8 +38950,8 @@ func validateProposeChangeResultInputAnswerTransportJSONValue(path string, value
 	return nil
 }
 
-// validateProposeChangeResultInputRestoreTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultInputRestoreTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -38987,8 +38986,8 @@ func validateProposeChangeResultInputRestoreTransportJSONValue(path string, valu
 	return nil
 }
 
-// validateProposeChangeResultInputUndoTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultInputUndoTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateEditUndoTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditUndoTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39023,8 +39022,8 @@ func validateProposeChangeResultInputUndoTransportJSONValue(path string, value a
 	return nil
 }
 
-// validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateTransportStatusJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateTransportStatusJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39055,7 +39054,7 @@ func validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue(path st
 	case "needs_attention":
 		return validateProposeChangeResultDesignUpdateAttentionTransportJSONValue(path, branch, "")
 	case "applied":
-		return validateProposeChangeResultStatusAppliedTransportJSONValue(path, branch, "The update produced an evaluated revision the person can reopen.")
+		return validateProposeChangeResultDesignUpdateStateAppliedTransportJSONValue(path, branch, "The update produced an evaluated revision the person can reopen.")
 	case "not_applied":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "cancelled":
@@ -39127,18 +39126,18 @@ func validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue
 	}
 	switch discriminator {
 	case "conflict":
-		return validateProposeChangeResultAttentionConflictTransportJSONValue(path, branch, "The person and the Architect changed overlapping parts of a document.")
+		return validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue(path, branch, "The person and the Architect changed overlapping parts of a document.")
 	case "opened_question":
-		return validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
+		return validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONValue(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
 	case "cannot_apply":
-		return validateProposeChangeResultAttentionCannotApplyTransportJSONValue(path, branch, "The Architect found a constraint that prevents applying the edit as supplied.")
+		return validateProposeChangeResultDesignUpdateObstacleCannotApplyTransportJSONValue(path, branch, "The Architect found a constraint that prevents applying the edit as supplied.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"conflict", "opened_question", "cannot_apply"})
 	}
 }
 
-// validateProposeChangeResultAttentionConflictTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultAttentionConflictTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39205,8 +39204,8 @@ func validateProposeChangeResultAttentionConflictTransportJSONValue(path string,
 	return nil
 }
 
-// validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39241,8 +39240,8 @@ func validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue(path s
 	return nil
 }
 
-// validateProposeChangeResultAttentionCannotApplyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultAttentionCannotApplyTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateObstacleCannotApplyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateObstacleCannotApplyTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39277,8 +39276,8 @@ func validateProposeChangeResultAttentionCannotApplyTransportJSONValue(path stri
 	return nil
 }
 
-// validateProposeChangeResultStatusAppliedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStatusAppliedTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateStateAppliedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateStateAppliedTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39298,7 +39297,7 @@ func validateProposeChangeResultStatusAppliedTransportJSONValue(path string, val
 	for _, key := range keys {
 		switch key {
 		case "changes":
-			if err := validateProposeChangeResultStatusAppliedTransportChangesJSONValue(
+			if err := validateProposeChangeResultDesignUpdateStateAppliedTransportChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
 			); err != nil {
@@ -39329,8 +39328,8 @@ func validateProposeChangeResultStatusAppliedTransportJSONValue(path string, val
 	return nil
 }
 
-// validateProposeChangeResultStatusAppliedTransportChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStatusAppliedTransportChangesJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignUpdateStateAppliedTransportChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateStateAppliedTransportChangesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39343,7 +39342,7 @@ func validateProposeChangeResultStatusAppliedTransportChangesJSONValue(path stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultStudioChangeItemTransportJSONValue(
+		if err := validateProposeChangeResultStudioChangeTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -39353,8 +39352,8 @@ func validateProposeChangeResultStatusAppliedTransportChangesJSONValue(path stri
 	return nil
 }
 
-// validateProposeChangeResultStudioChangeItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStudioChangeItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStudioChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStudioChangeTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39519,7 +39518,7 @@ func validateProposeChangeResultEarlyAgreementReviewTransportLateFindingsJSONVal
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultSkepticFindingItemTransportJSONValue(
+		if err := validateProposeChangeResultSkepticFindingTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -39529,8 +39528,8 @@ func validateProposeChangeResultEarlyAgreementReviewTransportLateFindingsJSONVal
 	return nil
 }
 
-// validateProposeChangeResultSkepticFindingItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultSkepticFindingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticFindingTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39578,7 +39577,7 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 				return err
 			}
 		case "rechecks":
-			if err := validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue(
+			if err := validateProposeChangeResultSkepticFindingTransportRechecksJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Results checked against the original defect, in the order the server saved them.",
 			); err != nil {
@@ -39681,8 +39680,8 @@ func validateProposeChangeResultSkepticDissentResponseTransportJSONValue(path st
 	return nil
 }
 
-// validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultSkepticFindingTransportRechecksJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticFindingTransportRechecksJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39695,7 +39694,7 @@ func validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue(pat
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultSkepticRecheckItemTransportJSONValue(
+		if err := validateProposeChangeResultSkepticRecheckTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -39705,8 +39704,8 @@ func validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue(pat
 	return nil
 }
 
-// validateProposeChangeResultSkepticRecheckItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultSkepticRecheckItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultSkepticRecheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticRecheckTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39771,7 +39770,7 @@ func validateProposeChangeResultRootExamplesJSONValue(path string, value any, de
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultExampleItemTransportJSONValue(
+		if err := validateProposeChangeResultAcceptanceExampleTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -39781,8 +39780,8 @@ func validateProposeChangeResultRootExamplesJSONValue(path string, value any, de
 	return nil
 }
 
-// validateProposeChangeResultExampleItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultExampleItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultAcceptanceExampleTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultAcceptanceExampleTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39849,8 +39848,8 @@ func validateProposeChangeResultExampleItemTransportJSONValue(path string, value
 	return nil
 }
 
-// validateProposeChangeResultProposedRevisionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultProposedRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39947,7 +39946,7 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 				return err
 			}
 		case "stories":
-			if err := validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(
+			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.",
 			); err != nil {
@@ -39981,8 +39980,8 @@ func validateProposeChangeResultProposedRevisionItemTransportJSONValue(path stri
 	return nil
 }
 
-// validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultProposedRevisionTransportStoriesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -39995,7 +39994,7 @@ func validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(pa
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultStorySummaryItemTransportJSONValue(
+		if err := validateProposeChangeResultStorySummaryTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -40005,8 +40004,8 @@ func validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(pa
 	return nil
 }
 
-// validateProposeChangeResultStorySummaryItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStorySummaryItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStorySummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStorySummaryTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40026,7 +40025,7 @@ func validateProposeChangeResultStorySummaryItemTransportJSONValue(path string, 
 	for _, key := range keys {
 		switch key {
 		case "actors":
-			if err := validateProposeChangeResultStorySummaryItemTransportActorsJSONValue(
+			if err := validateProposeChangeResultStorySummaryTransportActorsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Domain roles declared in the Story in declaration order.",
 			); err != nil {
@@ -40040,7 +40039,7 @@ func validateProposeChangeResultStorySummaryItemTransportJSONValue(path string, 
 				return err
 			}
 		case "flows":
-			if err := validateProposeChangeResultStorySummaryItemTransportFlowsJSONValue(
+			if err := validateProposeChangeResultStorySummaryTransportFlowsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Timeline paths declared in the Story in declaration order.",
 			); err != nil {
@@ -40065,8 +40064,8 @@ func validateProposeChangeResultStorySummaryItemTransportJSONValue(path string, 
 	return nil
 }
 
-// validateProposeChangeResultStorySummaryItemTransportActorsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStorySummaryItemTransportActorsJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStorySummaryTransportActorsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStorySummaryTransportActorsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40079,7 +40078,7 @@ func validateProposeChangeResultStorySummaryItemTransportActorsJSONValue(path st
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultStoryActorItemTransportJSONValue(
+		if err := validateProposeChangeResultStoryActorTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -40089,8 +40088,8 @@ func validateProposeChangeResultStorySummaryItemTransportActorsJSONValue(path st
 	return nil
 }
 
-// validateProposeChangeResultStoryActorItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryActorItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStoryActorTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStoryActorTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40141,8 +40140,8 @@ func validateProposeChangeResultStoryActorItemTransportJSONValue(path string, va
 	return nil
 }
 
-// validateProposeChangeResultStorySummaryItemTransportFlowsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStorySummaryItemTransportFlowsJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStorySummaryTransportFlowsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStorySummaryTransportFlowsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40155,7 +40154,7 @@ func validateProposeChangeResultStorySummaryItemTransportFlowsJSONValue(path str
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultStoryFlowItemTransportJSONValue(
+		if err := validateProposeChangeResultStoryFlowTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -40165,8 +40164,8 @@ func validateProposeChangeResultStorySummaryItemTransportFlowsJSONValue(path str
 	return nil
 }
 
-// validateProposeChangeResultStoryFlowItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryFlowItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStoryFlowTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStoryFlowTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40207,14 +40206,14 @@ func validateProposeChangeResultStoryFlowItemTransportJSONValue(path string, val
 				return err
 			}
 		case "questions":
-			if err := validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue(
+			if err := validateProposeChangeResultStoryFlowTransportQuestionsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unresolved flow-level decisions in declaration order.",
 			); err != nil {
 				return err
 			}
 		case "steps":
-			if err := validateProposeChangeResultStoryFlowItemTransportStepsJSONValue(
+			if err := validateProposeChangeResultStoryFlowTransportStepsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Starting, intermediate, and outcome steps in declaration order.",
 			); err != nil {
@@ -40241,8 +40240,8 @@ func validateProposeChangeResultStoryFlowItemTransportJSONValue(path string, val
 	return nil
 }
 
-// validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStoryFlowTransportQuestionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStoryFlowTransportQuestionsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40255,7 +40254,7 @@ func validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue(path st
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultStoryQuestionItemTransportJSONValue(
+		if err := validateProposeChangeResultStoryQuestionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -40265,8 +40264,8 @@ func validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue(path st
 	return nil
 }
 
-// validateProposeChangeResultStoryQuestionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryQuestionItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStoryQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStoryQuestionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40325,8 +40324,8 @@ func validateProposeChangeResultStoryQuestionItemTransportJSONValue(path string,
 	return nil
 }
 
-// validateProposeChangeResultStoryFlowItemTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryFlowItemTransportStepsJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStoryFlowTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStoryFlowTransportStepsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40339,7 +40338,7 @@ func validateProposeChangeResultStoryFlowItemTransportStepsJSONValue(path string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateProposeChangeResultStoryStepItemTransportJSONValue(
+		if err := validateProposeChangeResultStoryStepTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -40349,8 +40348,8 @@ func validateProposeChangeResultStoryFlowItemTransportStepsJSONValue(path string
 	return nil
 }
 
-// validateProposeChangeResultStoryStepItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryStepItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultStoryStepTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStoryStepTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40398,7 +40397,7 @@ func validateProposeChangeResultStoryStepItemTransportJSONValue(path string, val
 				return err
 			}
 		case "questions":
-			if err := validateProposeChangeResultStoryFlowItemTransportQuestionsJSONValue(
+			if err := validateProposeChangeResultStoryFlowTransportQuestionsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unresolved step-level decisions in declaration order.",
 			); err != nil {
@@ -40425,8 +40424,8 @@ func validateProposeChangeResultStoryStepItemTransportJSONValue(path string, val
 	return nil
 }
 
-// validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultUnverifiedApprovalTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultUnverifiedApprovalTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -40446,7 +40445,7 @@ func validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue(path st
 	for _, key := range keys {
 		switch key {
 		case "approval":
-			if err := validateProposeChangeResultApprovalItemTransportJSONValue(
+			if err := validateProposeChangeResultPromotionApprovalTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Recorded promotion approval from the Change Card.",
 			); err != nil {
@@ -41124,7 +41123,7 @@ func validatePreviewArchitectureResultRootAgentPoliciesJSONValue(path string, va
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validatePreviewArchitectureResultAgentPolicyItemTransportJSONValue(
+		if err := validatePreviewArchitectureResultAgentPolicyTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -41134,8 +41133,8 @@ func validatePreviewArchitectureResultRootAgentPoliciesJSONValue(path string, va
 	return nil
 }
 
-// validatePreviewArchitectureResultAgentPolicyItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validatePreviewArchitectureResultAgentPolicyItemTransportJSONValue(path string, value any, description string) error {
+// validatePreviewArchitectureResultAgentPolicyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePreviewArchitectureResultAgentPolicyTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -41240,7 +41239,7 @@ func validatePreviewArchitectureResultRootContainersJSONValue(path string, value
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validatePreviewArchitectureResultC4ContainerItemTransportJSONValue(
+		if err := validatePreviewArchitectureResultC4ContainerTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -41250,8 +41249,8 @@ func validatePreviewArchitectureResultRootContainersJSONValue(path string, value
 	return nil
 }
 
-// validatePreviewArchitectureResultC4ContainerItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validatePreviewArchitectureResultC4ContainerItemTransportJSONValue(path string, value any, description string) error {
+// validatePreviewArchitectureResultC4ContainerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePreviewArchitectureResultC4ContainerTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -41324,7 +41323,7 @@ func validatePreviewArchitectureResultRootEdgesJSONValue(path string, value any,
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validatePreviewArchitectureResultC4EdgeItemTransportJSONValue(
+		if err := validatePreviewArchitectureResultC4EdgeTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -41334,8 +41333,8 @@ func validatePreviewArchitectureResultRootEdgesJSONValue(path string, value any,
 	return nil
 }
 
-// validatePreviewArchitectureResultC4EdgeItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validatePreviewArchitectureResultC4EdgeItemTransportJSONValue(path string, value any, description string) error {
+// validatePreviewArchitectureResultC4EdgeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePreviewArchitectureResultC4EdgeTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -41400,7 +41399,7 @@ func validatePreviewArchitectureResultRootToolsJSONValue(path string, value any,
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validatePreviewArchitectureResultToolContractItemTransportJSONValue(
+		if err := validatePreviewArchitectureResultToolContractTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -41410,8 +41409,8 @@ func validatePreviewArchitectureResultRootToolsJSONValue(path string, value any,
 	return nil
 }
 
-// validatePreviewArchitectureResultToolContractItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validatePreviewArchitectureResultToolContractItemTransportJSONValue(path string, value any, description string) error {
+// validatePreviewArchitectureResultToolContractTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePreviewArchitectureResultToolContractTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -41466,7 +41465,7 @@ func validatePreviewArchitectureResultToolContractItemTransportJSONValue(path st
 				return err
 			}
 		case "input_binding":
-			if err := validatePreviewArchitectureResultToolInputBindingItemTransportJSONValue(
+			if err := validatePreviewArchitectureResultToolInputBindingTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled consumer input choices, when binding is declared.",
 			); err != nil {
@@ -41534,8 +41533,8 @@ func validatePreviewArchitectureResultToolContractItemTransportJSONValue(path st
 	return nil
 }
 
-// validatePreviewArchitectureResultToolInputBindingItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validatePreviewArchitectureResultToolInputBindingItemTransportJSONValue(path string, value any, description string) error {
+// validatePreviewArchitectureResultToolInputBindingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePreviewArchitectureResultToolInputBindingTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -42064,7 +42063,7 @@ func validateGetLiveTargetResultRunningLiveTargetTransportPromptsJSONValue(path 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetLiveTargetResultLivePromptItemTransportJSONValue(
+		if err := validateGetLiveTargetResultLivePromptTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -42074,8 +42073,8 @@ func validateGetLiveTargetResultRunningLiveTargetTransportPromptsJSONValue(path 
 	return nil
 }
 
-// validateGetLiveTargetResultLivePromptItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetLiveTargetResultLivePromptItemTransportJSONValue(path string, value any, description string) error {
+// validateGetLiveTargetResultLivePromptTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -42450,9 +42449,9 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 				return err
 			}
 		case "test_source":
-			if err := validateProposeChangeResultApprovalItemTransportTestSourceJSONValue(
+			if err := validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.",
+				typed[key], "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 			); err != nil {
 				return err
 			}
@@ -44113,7 +44112,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 				return err
 			}
 		case "stories":
-			if err := validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(
+			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).",
 			); err != nil {
@@ -44150,7 +44149,7 @@ func validateRefreshStoryResultRootDiagnosticsJSONValue(path string, value any, 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue(
+		if err := validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -44160,8 +44159,8 @@ func validateRefreshStoryResultRootDiagnosticsJSONValue(path string, value any, 
 	return nil
 }
 
-// validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue(path string, value any, description string) error {
+// validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -44562,7 +44561,7 @@ func validateListChangesResultRootBuildQueueJSONValue(path string, value any, de
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateListChangesResultQueuedBuildItemTransportJSONValue(
+		if err := validateListChangesResultQueuedBuildTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -44572,8 +44571,8 @@ func validateListChangesResultRootBuildQueueJSONValue(path string, value any, de
 	return nil
 }
 
-// validateListChangesResultQueuedBuildItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListChangesResultQueuedBuildItemTransportJSONValue(path string, value any, description string) error {
+// validateListChangesResultQueuedBuildTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultQueuedBuildTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -44638,7 +44637,7 @@ func validateListChangesResultRootChangesJSONValue(path string, value any, descr
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateListChangesResultChangeListItemTransportJSONValue(
+		if err := validateListChangesResultChangeSummaryTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -44648,8 +44647,8 @@ func validateListChangesResultRootChangesJSONValue(path string, value any, descr
 	return nil
 }
 
-// validateListChangesResultChangeListItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListChangesResultChangeListItemTransportJSONValue(path string, value any, description string) error {
+// validateListChangesResultChangeSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultChangeSummaryTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -44676,7 +44675,7 @@ func validateListChangesResultChangeListItemTransportJSONValue(path string, valu
 				return err
 			}
 		case "latest_verification":
-			if err := validateListChangesResultLatestVerificationItemTransportJSONValue(
+			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Change Card's most recently accepted verification run; absent when none was started.",
 			); err != nil {
@@ -44732,8 +44731,8 @@ func validateListChangesResultChangeListItemTransportJSONValue(path string, valu
 	return nil
 }
 
-// validateListChangesResultLatestVerificationItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListChangesResultLatestVerificationItemTransportJSONValue(path string, value any, description string) error {
+// validateListChangesResultVerificationRunSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultVerificationRunSummaryTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -45948,7 +45947,7 @@ func validateGetBuildResultStartedBuildTransportSlicesJSONValue(path string, val
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetBuildResultBuilderSliceProgressItemTransportJSONValue(
+		if err := validateGetBuildResultBuilderSliceProgressTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -45958,8 +45957,8 @@ func validateGetBuildResultStartedBuildTransportSlicesJSONValue(path string, val
 	return nil
 }
 
-// validateGetBuildResultBuilderSliceProgressItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuildResultBuilderSliceProgressItemTransportJSONValue(path string, value any, description string) error {
+// validateGetBuildResultBuilderSliceProgressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuilderSliceProgressTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -46898,7 +46897,7 @@ func validateListTestWriterAssignmentsResultRootAssignmentsJSONValue(path string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateListTestWriterAssignmentsResultTestWriterAssignmentItemTransportJSONValue(
+		if err := validateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -46908,8 +46907,8 @@ func validateListTestWriterAssignmentsResultRootAssignmentsJSONValue(path string
 	return nil
 }
 
-// validateListTestWriterAssignmentsResultTestWriterAssignmentItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListTestWriterAssignmentsResultTestWriterAssignmentItemTransportJSONValue(path string, value any, description string) error {
+// validateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -47182,7 +47181,7 @@ func validateGetTestWriterAssignmentResultJSONValue(path string, value any, desc
 				return err
 			}
 		case "stories":
-			if err := validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(
+			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Story as agreed at request_revision, in declaration order. It does not change when the change is revised later.",
 			); err != nil {
@@ -47359,9 +47358,9 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 				return err
 			}
 		case "test_source":
-			if err := validateProposeChangeResultApprovalItemTransportTestSourceJSONValue(
+			if err := validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.",
+				typed[key], "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
 			); err != nil {
 				return err
 			}
@@ -47458,9 +47457,9 @@ func validateReviewVerificationResultVerificationReviewTransportApprovalJSONValu
 	case "blocked":
 		return validateReviewVerificationResultRunApprovalBlockedTransportJSONValue(path, branch, "")
 	case "recorded":
-		return validateProposeChangeResultApprovalItemTransportJSONValue(path, branch, "")
+		return validateProposeChangeResultPromotionApprovalTransportJSONValue(path, branch, "")
 	case "unverified":
-		return validateProposeChangeResultUnverifiedApprovalItemTransportJSONValue(path, branch, "")
+		return validateProposeChangeResultUnverifiedApprovalTransportJSONValue(path, branch, "")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"available", "blocked", "recorded", "unverified"})
 	}
@@ -47578,7 +47577,7 @@ func validateReviewVerificationResultRecordedRunStoryTransportJSONValue(path str
 				return err
 			}
 		case "stories":
-			if err := validateProposeChangeResultProposedRevisionItemTransportStoriesJSONValue(
+			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Stories as agreed for this run, in declaration order; empty when the agreement declares none.",
 			); err != nil {
@@ -47868,7 +47867,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "changes":
-			if err := validateProposeChangeResultStatusAppliedTransportChangesJSONValue(
+			if err := validateProposeChangeResultDesignUpdateStateAppliedTransportChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -47903,7 +47902,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "design_docs":
-			if err := validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(
+			if err := validateGetStudioSnapshotResultStudioDesignDocsTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Modular docs/design/ specifications and read-only Go design source tree.",
 			); err != nil {
@@ -48146,7 +48145,7 @@ func validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSO
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioAgreementBlockerTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48156,8 +48155,8 @@ func validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSO
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioAgreementBlockerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioAgreementBlockerTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48222,7 +48221,7 @@ func validateGetStudioSnapshotResultRootAreasJSONValue(path string, value any, d
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioAreaTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48232,8 +48231,8 @@ func validateGetStudioSnapshotResultRootAreasJSONValue(path string, value any, d
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioAreaTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioAreaTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48314,7 +48313,7 @@ func validateGetStudioSnapshotResultRootDecisionAnswersJSONValue(path string, va
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultDecisionAnswerStateTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48324,8 +48323,8 @@ func validateGetStudioSnapshotResultRootDecisionAnswersJSONValue(path string, va
 	return nil
 }
 
-// validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultDecisionAnswerStateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultDecisionAnswerStateTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48422,7 +48421,7 @@ func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value an
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48432,8 +48431,8 @@ func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value an
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48481,7 +48480,7 @@ func validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(path st
 				return err
 			}
 		case "options":
-			if err := validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared options.",
 			); err != nil {
@@ -48516,8 +48515,8 @@ func validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(path st
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48530,7 +48529,7 @@ func validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue(
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48540,8 +48539,8 @@ func validateGetStudioSnapshotResultStudioDecisionItemTransportOptionsJSONValue(
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48568,7 +48567,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(p
 				return err
 			}
 		case "deltas":
-			if err := validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue(
+			if err := validateGetStudioSnapshotResultStudioDecisionOptionTransportDeltasJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
 			); err != nil {
@@ -48616,8 +48615,8 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(p
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDecisionOptionTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionOptionTransportDeltasJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48630,7 +48629,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONV
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioProposedDeltaTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48640,8 +48639,8 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONV
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioProposedDeltaTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioProposedDeltaTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48724,8 +48723,8 @@ func validateGetStudioSnapshotResultStudioProposedDeltaItemTransportJSONValue(pa
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDesignDocsTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDocsTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48773,7 +48772,7 @@ func validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(path 
 				return err
 			}
 		case "refs":
-			if err := validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioDesignDocsTransportRefsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Extracted @symbol references in file/line order.",
 			); err != nil {
@@ -48808,8 +48807,8 @@ func validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(path 
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDesignDocsTransportRefsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDocsTransportRefsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48822,7 +48821,7 @@ func validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue(p
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioDesignDocRefTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48832,8 +48831,8 @@ func validateGetStudioSnapshotResultStudioDesignDocsItemTransportRefsJSONValue(p
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDesignDocRefItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioDesignDocRefTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDesignDocRefTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48906,7 +48905,7 @@ func validateGetStudioSnapshotResultRootFlowsJSONValue(path string, value any, d
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -48916,8 +48915,8 @@ func validateGetStudioSnapshotResultRootFlowsJSONValue(path string, value any, d
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -48937,7 +48936,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 	for _, key := range keys {
 		switch key {
 		case "branches":
-			if err := validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowTransportBranchesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared alternate/failure branches.",
 			); err != nil {
@@ -48972,7 +48971,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 				return err
 			}
 		case "examples":
-			if err := validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete per-flow Examples.",
 			); err != nil {
@@ -48986,7 +48985,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 				return err
 			}
 		case "steps":
-			if err := validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowTransportStepsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All trunk and branch steps in declaration order.",
 			); err != nil {
@@ -49016,8 +49015,8 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowTransportBranchesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowTransportBranchesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49030,7 +49029,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue(pat
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowBranchTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49040,8 +49039,8 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportBranchesJSONValue(pat
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowBranchTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowBranchTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49092,8 +49091,8 @@ func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path 
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowTransportExamplesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowTransportExamplesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49106,7 +49105,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(pat
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowExampleTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49116,8 +49115,8 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(pat
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowExampleTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowExampleTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49208,8 +49207,8 @@ func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowTransportStepsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49222,7 +49221,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue(path s
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowStepTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49232,8 +49231,8 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportStepsJSONValue(path s
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowStepTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49295,7 +49294,7 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path st
 				return err
 			}
 		case "calls":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportCallsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Synchronous Goa RPC or MCP calls performed by this step.",
 			); err != nil {
@@ -49316,7 +49315,7 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path st
 				return err
 			}
 		case "dispatches":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportDispatchesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs dispatched by this step.",
 			); err != nil {
@@ -49344,14 +49343,14 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path st
 				return err
 			}
 		case "processes":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportDispatchesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs processed by this step.",
 			); err != nil {
 				return err
 			}
 		case "publishes":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportPublishesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse stream topics published by this step.",
 			); err != nil {
@@ -49412,8 +49411,8 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path st
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowStepTransportCallsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepTransportCallsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49426,7 +49425,7 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue(pa
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowCallTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49436,8 +49435,8 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportCallsJSONValue(pa
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowCallTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowCallTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49480,8 +49479,8 @@ func validateGetStudioSnapshotResultStudioFlowCallItemTransportJSONValue(path st
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowStepTransportDispatchesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepTransportDispatchesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49494,7 +49493,7 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONVal
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowPoolJobTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49504,8 +49503,8 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONVal
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowPoolJobTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowPoolJobTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49548,8 +49547,8 @@ func validateGetStudioSnapshotResultStudioFlowPoolJobItemTransportJSONValue(path
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowStepTransportPublishesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStepTransportPublishesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49562,7 +49561,7 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValu
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioFlowStreamEventItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioFlowStreamEventTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49572,8 +49571,8 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValu
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioFlowStreamEventItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioFlowStreamEventItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioFlowStreamEventTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowStreamEventTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49630,7 +49629,7 @@ func validateGetStudioSnapshotResultRootPulsePoolsJSONValue(path string, value a
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioPulsePoolTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -49640,8 +49639,8 @@ func validateGetStudioSnapshotResultRootPulsePoolsJSONValue(path string, value a
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioPulsePoolTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePoolTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49668,7 +49667,7 @@ func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path s
 				return err
 			}
 		case "jobs":
-			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolTransportJobsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated payload contract for each job type.",
 			); err != nil {
@@ -49696,7 +49695,7 @@ func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path s
 				return err
 			}
 		case "types":
-			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolTransportTypesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Named values in the pool's job payloads.",
 			); err != nil {
@@ -49716,8 +49715,8 @@ func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path s
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioPulsePoolTransportJobsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePoolTransportJobsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -49797,8 +49796,8 @@ func validateGetStudioSnapshotResultStudioPulsePayloadTransportJSONValue(path st
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioPulsePoolTransportTypesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePoolTransportTypesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50363,7 +50362,7 @@ func validateGetStudioSnapshotResultRootPulseStreamsJSONValue(path string, value
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioPulseStreamTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -50373,8 +50372,8 @@ func validateGetStudioSnapshotResultRootPulseStreamsJSONValue(path string, value
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioPulseStreamTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulseStreamTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50415,14 +50414,14 @@ func validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(path
 				return err
 			}
 		case "topics":
-			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolTransportJobsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated payload contract for each topic name.",
 			); err != nil {
 				return err
 			}
 		case "types":
-			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolTransportTypesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Named values in the stream's topic payloads.",
 			); err != nil {
@@ -50463,7 +50462,7 @@ func validateGetStudioSnapshotResultRootServiceContractsJSONValue(path string, v
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioServiceContractTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -50473,8 +50472,8 @@ func validateGetStudioSnapshotResultRootServiceContractsJSONValue(path string, v
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioServiceContractTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioServiceContractTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50515,7 +50514,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				return err
 			}
 		case "clients":
-			if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioServiceContractTransportClientsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Generated services/<service_key>/clients/<pkg> wrappers.",
 			); err != nil {
@@ -50536,7 +50535,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				return err
 			}
 		case "dispatches":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportDispatchesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs dispatched by this service.",
 			); err != nil {
@@ -50550,7 +50549,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				return err
 			}
 		case "methods":
-			if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioServiceContractTransportMethodsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared HTTP/gRPC methods and MCP tools and resources.",
 			); err != nil {
@@ -50564,14 +50563,14 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				return err
 			}
 		case "processes":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportDispatchesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportDispatchesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs processed by this service.",
 			); err != nil {
 				return err
 			}
 		case "publishes":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportPublishesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse stream topics published by this service.",
 			); err != nil {
@@ -50585,7 +50584,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				return err
 			}
 		case "subscribes":
-			if err := validateGetStudioSnapshotResultStudioFlowStepItemTransportPublishesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowStepTransportPublishesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse stream topics subscribed by this service.",
 			); err != nil {
@@ -50606,7 +50605,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				return err
 			}
 		case "types":
-			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolTransportTypesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Named types used by this service's method exposures.",
 			); err != nil {
@@ -50637,8 +50636,8 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioServiceContractTransportClientsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioServiceContractTransportClientsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50651,7 +50650,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSO
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioClientPackageTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -50661,8 +50660,8 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportClientsJSO
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioClientPackageTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioClientPackageTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50737,8 +50736,8 @@ func validateGetStudioSnapshotResultStudioClientPackageItemTransportJSONValue(pa
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioServiceContractTransportMethodsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioServiceContractTransportMethodsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50751,7 +50750,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSO
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioMethodTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -50761,8 +50760,8 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSO
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioMethodTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -50782,14 +50781,14 @@ func validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(path stri
 	for _, key := range keys {
 		switch key {
 		case "access":
-			if err := validateGetStudioSnapshotResultStudioMethodItemTransportAccessJSONValue(
+			if err := validateGetStudioSnapshotResultStudioMethodTransportAccessJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Alternative security requirements declared for this exposure.",
 			); err != nil {
 				return err
 			}
 		case "callers":
-			if err := validateGetStudioSnapshotResultStudioMethodItemTransportCallersJSONValue(
+			if err := validateGetStudioSnapshotResultStudioMethodTransportCallersJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Model relationships that call this operation on this transport.",
 			); err != nil {
@@ -50810,7 +50809,7 @@ func validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(path stri
 				return err
 			}
 		case "errors":
-			if err := validateGetStudioSnapshotResultStudioMethodItemTransportErrorsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioMethodTransportErrorsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared errors for this exposure.",
 			); err != nil {
@@ -50893,8 +50892,8 @@ func validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(path stri
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioMethodItemTransportAccessJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioMethodItemTransportAccessJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioMethodTransportAccessJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodTransportAccessJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51045,8 +51044,8 @@ func validateGetStudioSnapshotResultStudioContractSchemeTransportJSONValue(path 
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioMethodItemTransportCallersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioMethodItemTransportCallersJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioMethodTransportCallersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodTransportCallersJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51121,8 +51120,8 @@ func validateGetStudioSnapshotResultStudioMethodCallerTransportJSONValue(path st
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioMethodItemTransportErrorsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioMethodItemTransportErrorsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioMethodTransportErrorsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodTransportErrorsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51611,7 +51610,7 @@ func validateGetStudioSnapshotResultRootServicesViewsJSONValue(path string, valu
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioModelViewTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -51621,8 +51620,8 @@ func validateGetStudioSnapshotResultRootServicesViewsJSONValue(path string, valu
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioModelViewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioModelViewTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51679,7 +51678,7 @@ func validateGetStudioSnapshotResultRootTraceTicksJSONValue(path string, value a
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultTraceTickItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultTraceTickTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -51689,8 +51688,8 @@ func validateGetStudioSnapshotResultRootTraceTicksJSONValue(path string, value a
 	return nil
 }
 
-// validateGetStudioSnapshotResultTraceTickItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultTraceTickItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultTraceTickTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultTraceTickTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51731,7 +51730,7 @@ func validateGetStudioSnapshotResultTraceTickItemTransportJSONValue(path string,
 				return err
 			}
 		case "steps":
-			if err := validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue(
+			if err := validateGetStudioSnapshotResultTraceTickTransportStepsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -51757,8 +51756,8 @@ func validateGetStudioSnapshotResultTraceTickItemTransportJSONValue(path string,
 	return nil
 }
 
-// validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultTraceTickTransportStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultTraceTickTransportStepsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51771,7 +51770,7 @@ func validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue(path st
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultTraceStepCueItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultTraceStepCueTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -51781,8 +51780,8 @@ func validateGetStudioSnapshotResultTraceTickItemTransportStepsJSONValue(path st
 	return nil
 }
 
-// validateGetStudioSnapshotResultTraceStepCueItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultTraceStepCueItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultTraceStepCueTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultTraceStepCueTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -51939,7 +51938,7 @@ func validateSubmitDesignReviewPayloadRootFindingsJSONValue(path string, value a
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(
+		if err := validateSubmitDesignReviewPayloadReportedSkepticFindingTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -51949,8 +51948,8 @@ func validateSubmitDesignReviewPayloadRootFindingsJSONValue(path string, value a
 	return nil
 }
 
-// validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path string, value any, description string) error {
+// validateSubmitDesignReviewPayloadReportedSkepticFindingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadReportedSkepticFindingTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -52023,7 +52022,7 @@ func validateSubmitDesignReviewPayloadRootRechecksJSONValue(path string, value a
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateSubmitDesignReviewPayloadSkepticRecheckInputTransportJSONValue(
+		if err := validateSubmitDesignReviewPayloadReportedSkepticRecheckTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -52033,8 +52032,8 @@ func validateSubmitDesignReviewPayloadRootRechecksJSONValue(path string, value a
 	return nil
 }
 
-// validateSubmitDesignReviewPayloadSkepticRecheckInputTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSubmitDesignReviewPayloadSkepticRecheckInputTransportJSONValue(path string, value any, description string) error {
+// validateSubmitDesignReviewPayloadReportedSkepticRecheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadReportedSkepticRecheckTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -52495,16 +52494,16 @@ func validateReportDesignUpdateAttentionPayloadRootAttentionJSONValue(path strin
 	}
 	switch discriminator {
 	case "opened_question":
-		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue(path, branch, "An existing Decision the person needs to answer.")
+		return validateReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleOpenedQuestionTransportJSONValue(path, branch, "An existing Decision the person needs to answer.")
 	case "cannot_apply":
-		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue(path, branch, "A concrete constraint preventing the edit from being applied as asked.")
+		return validateReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleCannotApplyTransportJSONValue(path, branch, "A concrete constraint preventing the edit from being applied as asked.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"opened_question", "cannot_apply"})
 	}
 }
 
-// validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue(path string, value any, description string) error {
+// validateReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleOpenedQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleOpenedQuestionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -52539,8 +52538,8 @@ func validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpened
 	return nil
 }
 
-// validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue(path string, value any, description string) error {
+// validateReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleCannotApplyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleCannotApplyTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -52722,8 +52721,8 @@ func decodeAmbiguityQuestionTransportToAmbiguityQuestion(v *toolhttp.AmbiguityQu
 
 	return res
 }
-func decodeExampleItemTransportToExampleItem(v *toolhttp.ExampleItemTransport) *ExampleItem {
-	res := &ExampleItem{
+func decodeAcceptanceExampleTransportToAcceptanceExample(v *toolhttp.AcceptanceExampleTransport) *AcceptanceExample {
+	res := &AcceptanceExample{
 		ID:               *v.ID,
 		Scenario:         *v.Scenario,
 		InputSummary:     *v.InputSummary,
@@ -52733,32 +52732,32 @@ func decodeExampleItemTransportToExampleItem(v *toolhttp.ExampleItemTransport) *
 
 	return res
 }
-func decodeStorySummaryItemTransportToStorySummaryItem(v *toolhttp.StorySummaryItemTransport) *StorySummaryItem {
-	res := &StorySummaryItem{
+func decodeStorySummaryTransportToStorySummary(v *toolhttp.StorySummaryTransport) *StorySummary {
+	res := &StorySummary{
 		Name:        *v.Name,
 		Description: v.Description,
 	}
-	res.Actors = make([]*StoryActorItem, len(v.Actors))
+	res.Actors = make([]*StoryActor, len(v.Actors))
 	for i, val := range v.Actors {
 		if val == nil {
 			res.Actors[i] = nil
 			continue
 		}
-		res.Actors[i] = decodeStoryActorItemTransportToStoryActorItem(val)
+		res.Actors[i] = decodeStoryActorTransportToStoryActor(val)
 	}
-	res.Flows = make([]*StoryFlowItem, len(v.Flows))
+	res.Flows = make([]*StoryFlow, len(v.Flows))
 	for i, val := range v.Flows {
 		if val == nil {
 			res.Flows[i] = nil
 			continue
 		}
-		res.Flows[i] = decodeStoryFlowItemTransportToStoryFlowItem(val)
+		res.Flows[i] = decodeStoryFlowTransportToStoryFlow(val)
 	}
 
 	return res
 }
-func decodeStoryActorItemTransportToStoryActorItem(v *toolhttp.StoryActorItemTransport) *StoryActorItem {
-	res := &StoryActorItem{
+func decodeStoryActorTransportToStoryActor(v *toolhttp.StoryActorTransport) *StoryActor {
+	res := &StoryActor{
 		Key:         *v.Key,
 		Title:       *v.Title,
 		Description: v.Description,
@@ -52766,53 +52765,53 @@ func decodeStoryActorItemTransportToStoryActorItem(v *toolhttp.StoryActorItemTra
 
 	return res
 }
-func decodeStoryFlowItemTransportToStoryFlowItem(v *toolhttp.StoryFlowItemTransport) *StoryFlowItem {
-	res := &StoryFlowItem{
+func decodeStoryFlowTransportToStoryFlow(v *toolhttp.StoryFlowTransport) *StoryFlow {
+	res := &StoryFlow{
 		Key:         *v.Key,
 		Title:       *v.Title,
 		Description: v.Description,
 		Complete:    *v.Complete,
 	}
-	res.Steps = make([]*StoryStepItem, len(v.Steps))
+	res.Steps = make([]*StoryStep, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = decodeStoryStepItemTransportToStoryStepItem(val)
+		res.Steps[i] = decodeStoryStepTransportToStoryStep(val)
 	}
-	res.Questions = make([]*StoryQuestionItem, len(v.Questions))
+	res.Questions = make([]*StoryQuestion, len(v.Questions))
 	for i, val := range v.Questions {
 		if val == nil {
 			res.Questions[i] = nil
 			continue
 		}
-		res.Questions[i] = decodeStoryQuestionItemTransportToStoryQuestionItem(val)
+		res.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
 	}
 
 	return res
 }
-func decodeStoryStepItemTransportToStoryStepItem(v *toolhttp.StoryStepItemTransport) *StoryStepItem {
-	res := &StoryStepItem{
+func decodeStoryStepTransportToStoryStep(v *toolhttp.StoryStepTransport) *StoryStep {
+	res := &StoryStep{
 		Key:         *v.Key,
 		ActorKey:    *v.ActorKey,
 		Summary:     *v.Summary,
 		Description: v.Description,
 		Kind:        *v.Kind,
 	}
-	res.Questions = make([]*StoryQuestionItem, len(v.Questions))
+	res.Questions = make([]*StoryQuestion, len(v.Questions))
 	for i, val := range v.Questions {
 		if val == nil {
 			res.Questions[i] = nil
 			continue
 		}
-		res.Questions[i] = decodeStoryQuestionItemTransportToStoryQuestionItem(val)
+		res.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
 	}
 
 	return res
 }
-func decodeStoryQuestionItemTransportToStoryQuestionItem(v *toolhttp.StoryQuestionItemTransport) *StoryQuestionItem {
-	res := &StoryQuestionItem{
+func decodeStoryQuestionTransportToStoryQuestion(v *toolhttp.StoryQuestionTransport) *StoryQuestion {
+	res := &StoryQuestion{
 		Key:         *v.Key,
 		Prompt:      *v.Prompt,
 		Description: v.Description,
@@ -52824,8 +52823,8 @@ func decodeStoryQuestionItemTransportToStoryQuestionItem(v *toolhttp.StoryQuesti
 
 	return res
 }
-func decodeSkepticFindingItemTransportToSkepticFindingItem(v *toolhttp.SkepticFindingItemTransport) *SkepticFindingItem {
-	res := &SkepticFindingItem{
+func decodeSkepticFindingTransportToSkepticFinding(v *toolhttp.SkepticFindingTransport) *SkepticFinding {
+	res := &SkepticFinding{
 		ID:                     *v.ID,
 		TargetKey:              *v.TargetKey,
 		Kind:                   SkepticFindingKind(*v.Kind),
@@ -52835,13 +52834,13 @@ func decodeSkepticFindingItemTransportToSkepticFindingItem(v *toolhttp.SkepticFi
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            *v.StaleTarget,
 	}
-	res.Rechecks = make([]*SkepticRecheckItem, len(v.Rechecks))
+	res.Rechecks = make([]*SkepticRecheck, len(v.Rechecks))
 	for i, val := range v.Rechecks {
 		if val == nil {
 			res.Rechecks[i] = nil
 			continue
 		}
-		res.Rechecks[i] = decodeSkepticRecheckItemTransportToSkepticRecheckItem(val)
+		res.Rechecks[i] = decodeSkepticRecheckTransportToSkepticRecheck(val)
 	}
 	if v.KeptAsDesigned != nil {
 		res.KeptAsDesigned = decodeSkepticDissentResponseTransportToSkepticDissentResponse(v.KeptAsDesigned)
@@ -52849,8 +52848,8 @@ func decodeSkepticFindingItemTransportToSkepticFindingItem(v *toolhttp.SkepticFi
 
 	return res
 }
-func decodeSkepticRecheckItemTransportToSkepticRecheckItem(v *toolhttp.SkepticRecheckItemTransport) *SkepticRecheckItem {
-	res := &SkepticRecheckItem{
+func decodeSkepticRecheckTransportToSkepticRecheck(v *toolhttp.SkepticRecheckTransport) *SkepticRecheck {
+	res := &SkepticRecheck{
 		ReviewedRevision: *v.ReviewedRevision,
 		Outcome:          SkepticRecheckOutcome(*v.Outcome),
 		Observation:      *v.Observation,
@@ -52866,8 +52865,8 @@ func decodeSkepticDissentResponseTransportToSkepticDissentResponse(v *toolhttp.S
 
 	return res
 }
-func decodeApprovalItemTransportToApprovalItem(v *toolhttp.ApprovalItemTransport) *ApprovalItem {
-	res := &ApprovalItem{
+func decodePromotionApprovalTransportToPromotionApproval(v *toolhttp.PromotionApprovalTransport) *PromotionApproval {
+	res := &PromotionApproval{
 		ApprovedBy:      *v.ApprovedBy,
 		ReportDigest:    *v.ReportDigest,
 		CandidateCommit: *v.CandidateCommit,
@@ -52918,16 +52917,16 @@ func decodeAgentWrittenTestsTransportToAgentWrittenTests(v *toolhttp.AgentWritte
 
 	return res
 }
-func decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(v *toolhttp.UnverifiedApprovalItemTransport) *UnverifiedApprovalItem {
-	res := &UnverifiedApprovalItem{
+func decodeUnverifiedApprovalTransportToUnverifiedApproval(v *toolhttp.UnverifiedApprovalTransport) *UnverifiedApproval {
+	res := &UnverifiedApproval{
 		Reason: *v.Reason,
 	}
-	res.Approval = decodeApprovalItemTransportToApprovalItem(v.Approval)
+	res.Approval = decodePromotionApprovalTransportToPromotionApproval(v.Approval)
 
 	return res
 }
-func decodeProposedRevisionItemTransportToProposedRevisionItem(v *toolhttp.ProposedRevisionItemTransport) *ProposedRevisionItem {
-	res := &ProposedRevisionItem{
+func decodeProposedRevisionTransportToProposedRevision(v *toolhttp.ProposedRevisionTransport) *ProposedRevision {
+	res := &ProposedRevision{
 		Prompt:          *v.Prompt,
 		RevisionNote:    v.RevisionNote,
 		Summary:         *v.Summary,
@@ -52944,36 +52943,36 @@ func decodeProposedRevisionItemTransportToProposedRevisionItem(v *toolhttp.Propo
 			res.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
 	}
-	res.Examples = make([]*ExampleItem, len(v.Examples))
+	res.Examples = make([]*AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		res.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = val
 	}
 	if v.Stories != nil {
-		res.Stories = make([]*StorySummaryItem, len(v.Stories))
+		res.Stories = make([]*StorySummary, len(v.Stories))
 		for i, val := range v.Stories {
 			if val == nil {
 				res.Stories[i] = nil
 				continue
 			}
-			res.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+			res.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
 	}
 	if v.SkepticFindings != nil {
-		res.SkepticFindings = make([]*SkepticFindingItem, len(v.SkepticFindings))
+		res.SkepticFindings = make([]*SkepticFinding, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
 			if val == nil {
 				res.SkepticFindings[i] = nil
 				continue
 			}
-			res.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+			res.SkepticFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	if v.DraftAnswers != nil {
@@ -53004,13 +53003,13 @@ func decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v *toolhttp.Early
 		ProposalRevision: *v.ProposalRevision,
 		Reported:         *v.Reported,
 	}
-	res.LateFindings = make([]*SkepticFindingItem, len(v.LateFindings))
+	res.LateFindings = make([]*SkepticFinding, len(v.LateFindings))
 	for i, val := range v.LateFindings {
 		if val == nil {
 			res.LateFindings[i] = nil
 			continue
 		}
-		res.LateFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+		res.LateFindings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 	}
 
 	return res
@@ -53020,60 +53019,60 @@ func decodeDesignUpdatesTransportToDesignUpdates(v *toolhttp.DesignUpdatesTransp
 		PendingCount:   *v.PendingCount,
 		AttentionCount: *v.AttentionCount,
 	}
-	res.Items = make([]*DesignUpdateItem, len(v.Items))
+	res.Items = make([]*DesignUpdate, len(v.Items))
 	for i, val := range v.Items {
 		if val == nil {
 			res.Items[i] = nil
 			continue
 		}
-		res.Items[i] = decodeDesignUpdateItemTransportToDesignUpdateItem(val)
+		res.Items[i] = decodeDesignUpdateTransportToDesignUpdate(val)
 	}
 
 	return res
 }
-func decodeDesignUpdateItemTransportToDesignUpdateItem(v *toolhttp.DesignUpdateItemTransport) *DesignUpdateItem {
-	res := &DesignUpdateItem{
+func decodeDesignUpdateTransportToDesignUpdate(v *toolhttp.DesignUpdateTransport) *DesignUpdate {
+	res := &DesignUpdate{
 		UpdateID:   *v.UpdateID,
 		AcceptedAt: *v.AcceptedAt,
 		Source:     *v.Source,
 	}
-	res.Base = decodeDesignUpdateBaseTransportToDesignUpdateBase(v.Base)
+	res.Base = decodeDesignTextOriginTransportToDesignTextOrigin(v.Base)
 	switch string(v.Input.Kind()) {
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
-		var obj *InputDocumentEdit
+		var obj *DesignUpdateEditDocumentEdit
 		if actual != nil {
-			obj = decodeInputDocumentEditTransportToInputDocumentEdit(actual)
+			obj = decodeDesignUpdateEditDocumentEditTransportToDesignUpdateEditDocumentEdit(actual)
 		}
 		u := res.Input
-		u.SetDocumentEdit((*InputDocumentEdit)(obj))
+		u.SetDocumentEdit((*DesignUpdateEditDocumentEdit)(obj))
 		res.Input = u
 	case "answer":
 		actual, _ := v.Input.AsAnswer()
-		var obj *InputAnswer
+		var obj *DesignUpdateEditAnswer
 		if actual != nil {
-			obj = decodeInputAnswerTransportToInputAnswer(actual)
+			obj = decodeDesignUpdateEditAnswerTransportToDesignUpdateEditAnswer(actual)
 		}
 		u := res.Input
-		u.SetAnswer((*InputAnswer)(obj))
+		u.SetAnswer((*DesignUpdateEditAnswer)(obj))
 		res.Input = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
-		var obj *InputRestore
+		var obj *DesignUpdateEditRestore
 		if actual != nil {
-			obj = decodeInputRestoreTransportToInputRestore(actual)
+			obj = decodeDesignUpdateEditRestoreTransportToDesignUpdateEditRestore(actual)
 		}
 		u := res.Input
-		u.SetRestore((*InputRestore)(obj))
+		u.SetRestore((*DesignUpdateEditRestore)(obj))
 		res.Input = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
-		var obj *InputUndo
+		var obj *DesignUpdateEditUndo
 		if actual != nil {
-			obj = decodeInputUndoTransportToInputUndo(actual)
+			obj = decodeDesignUpdateEditUndoTransportToDesignUpdateEditUndo(actual)
 		}
 		u := res.Input
-		u.SetUndo((*InputUndo)(obj))
+		u.SetUndo((*DesignUpdateEditUndo)(obj))
 		res.Input = u
 	}
 	switch string(v.Status.Kind()) {
@@ -53106,12 +53105,12 @@ func decodeDesignUpdateItemTransportToDesignUpdateItem(v *toolhttp.DesignUpdateI
 		res.Status = u
 	case "applied":
 		actual, _ := v.Status.AsApplied()
-		var obj *StatusApplied
+		var obj *DesignUpdateStateApplied
 		if actual != nil {
-			obj = decodeStatusAppliedTransportToStatusApplied(actual)
+			obj = decodeDesignUpdateStateAppliedTransportToDesignUpdateStateApplied(actual)
 		}
 		u := res.Status
-		u.SetApplied((*StatusApplied)(obj))
+		u.SetApplied((*DesignUpdateStateApplied)(obj))
 		res.Status = u
 	case "not_applied":
 		actual, _ := v.Status.AsNotApplied()
@@ -53135,55 +53134,55 @@ func decodeDesignUpdateItemTransportToDesignUpdateItem(v *toolhttp.DesignUpdateI
 
 	return res
 }
-func decodeDesignUpdateBaseTransportToDesignUpdateBase(v *toolhttp.DesignUpdateBaseTransport) *DesignUpdateBase {
-	res := &DesignUpdateBase{}
+func decodeDesignTextOriginTransportToDesignTextOrigin(v *toolhttp.DesignTextOriginTransport) *DesignTextOrigin {
+	res := &DesignTextOrigin{}
 	switch string(v.From.Kind()) {
 	case "revision":
 		actual, _ := v.From.AsRevision()
-		var obj *FromRevision
+		var obj *DesignTextSourceRevision
 		if actual != nil {
-			obj = decodeFromRevisionTransportToFromRevision(actual)
+			obj = decodeDesignTextSourceRevisionTransportToDesignTextSourceRevision(actual)
 		}
 		u := res.From
-		u.SetRevision((*FromRevision)(obj))
+		u.SetRevision((*DesignTextSourceRevision)(obj))
 		res.From = u
 	case "update":
 		actual, _ := v.From.AsUpdate()
-		var obj *FromUpdate
+		var obj *DesignTextSourceUpdate
 		if actual != nil {
-			obj = decodeFromUpdateTransportToFromUpdate(actual)
+			obj = decodeDesignTextSourceUpdateTransportToDesignTextSourceUpdate(actual)
 		}
 		u := res.From
-		u.SetUpdate((*FromUpdate)(obj))
+		u.SetUpdate((*DesignTextSourceUpdate)(obj))
 		res.From = u
 	}
 
 	return res
 }
-func decodeFromRevisionTransportToFromRevision(v *toolhttp.FromRevisionTransport) *FromRevision {
-	res := &FromRevision{
+func decodeDesignTextSourceRevisionTransportToDesignTextSourceRevision(v *toolhttp.DesignTextSourceRevisionTransport) *DesignTextSourceRevision {
+	res := &DesignTextSourceRevision{
 		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
 }
-func decodeFromUpdateTransportToFromUpdate(v *toolhttp.FromUpdateTransport) *FromUpdate {
-	res := &FromUpdate{
+func decodeDesignTextSourceUpdateTransportToDesignTextSourceUpdate(v *toolhttp.DesignTextSourceUpdateTransport) *DesignTextSourceUpdate {
+	res := &DesignTextSourceUpdate{
 		UpdateID: *v.UpdateID,
 	}
 
 	return res
 }
-func decodeInputDocumentEditTransportToInputDocumentEdit(v *toolhttp.InputDocumentEditTransport) *InputDocumentEdit {
-	res := &InputDocumentEdit{
+func decodeDesignUpdateEditDocumentEditTransportToDesignUpdateEditDocumentEdit(v *toolhttp.DesignUpdateEditDocumentEditTransport) *DesignUpdateEditDocumentEdit {
+	res := &DesignUpdateEditDocumentEdit{
 		Path:     *v.Path,
 		Markdown: *v.Markdown,
 	}
 
 	return res
 }
-func decodeInputAnswerTransportToInputAnswer(v *toolhttp.InputAnswerTransport) *InputAnswer {
-	res := &InputAnswer{
+func decodeDesignUpdateEditAnswerTransportToDesignUpdateEditAnswer(v *toolhttp.DesignUpdateEditAnswerTransport) *DesignUpdateEditAnswer {
+	res := &DesignUpdateEditAnswer{
 		DecisionKey: *v.DecisionKey,
 		Answer:      *v.Answer,
 		Selection:   *v.Selection,
@@ -53191,15 +53190,15 @@ func decodeInputAnswerTransportToInputAnswer(v *toolhttp.InputAnswerTransport) *
 
 	return res
 }
-func decodeInputRestoreTransportToInputRestore(v *toolhttp.InputRestoreTransport) *InputRestore {
-	res := &InputRestore{
+func decodeDesignUpdateEditRestoreTransportToDesignUpdateEditRestore(v *toolhttp.DesignUpdateEditRestoreTransport) *DesignUpdateEditRestore {
+	res := &DesignUpdateEditRestore{
 		TargetRevision: *v.TargetRevision,
 	}
 
 	return res
 }
-func decodeInputUndoTransportToInputUndo(v *toolhttp.InputUndoTransport) *InputUndo {
-	res := &InputUndo{
+func decodeDesignUpdateEditUndoTransportToDesignUpdateEditUndo(v *toolhttp.DesignUpdateEditUndoTransport) *DesignUpdateEditUndo {
+	res := &DesignUpdateEditUndo{
 		TargetUpdateID: *v.TargetUpdateID,
 	}
 
@@ -53220,37 +53219,37 @@ func decodeDesignUpdateAttentionTransportToDesignUpdateAttention(v *toolhttp.Des
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *AttentionConflict
+		var obj *DesignUpdateObstacleConflict
 		if actual != nil {
-			obj = decodeAttentionConflictTransportToAttentionConflict(actual)
+			obj = decodeDesignUpdateObstacleConflictTransportToDesignUpdateObstacleConflict(actual)
 		}
 		u := res.Attention
-		u.SetConflict((*AttentionConflict)(obj))
+		u.SetConflict((*DesignUpdateObstacleConflict)(obj))
 		res.Attention = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
-		var obj *AttentionOpenedQuestion
+		var obj *DesignUpdateObstacleOpenedQuestion
 		if actual != nil {
-			obj = decodeAttentionOpenedQuestionTransportToAttentionOpenedQuestion(actual)
+			obj = decodeDesignUpdateObstacleOpenedQuestionTransportToDesignUpdateObstacleOpenedQuestion(actual)
 		}
 		u := res.Attention
-		u.SetOpenedQuestion((*AttentionOpenedQuestion)(obj))
+		u.SetOpenedQuestion((*DesignUpdateObstacleOpenedQuestion)(obj))
 		res.Attention = u
 	case "cannot_apply":
 		actual, _ := v.Attention.AsCannotApply()
-		var obj *AttentionCannotApply
+		var obj *DesignUpdateObstacleCannotApply
 		if actual != nil {
-			obj = decodeAttentionCannotApplyTransportToAttentionCannotApply(actual)
+			obj = decodeDesignUpdateObstacleCannotApplyTransportToDesignUpdateObstacleCannotApply(actual)
 		}
 		u := res.Attention
-		u.SetCannotApply((*AttentionCannotApply)(obj))
+		u.SetCannotApply((*DesignUpdateObstacleCannotApply)(obj))
 		res.Attention = u
 	}
 
 	return res
 }
-func decodeAttentionConflictTransportToAttentionConflict(v *toolhttp.AttentionConflictTransport) *AttentionConflict {
-	res := &AttentionConflict{
+func decodeDesignUpdateObstacleConflictTransportToDesignUpdateObstacleConflict(v *toolhttp.DesignUpdateObstacleConflictTransport) *DesignUpdateObstacleConflict {
+	res := &DesignUpdateObstacleConflict{
 		Path:          *v.Path,
 		SectionID:     v.SectionID,
 		BaseText:      *v.BaseText,
@@ -53260,38 +53259,38 @@ func decodeAttentionConflictTransportToAttentionConflict(v *toolhttp.AttentionCo
 
 	return res
 }
-func decodeAttentionOpenedQuestionTransportToAttentionOpenedQuestion(v *toolhttp.AttentionOpenedQuestionTransport) *AttentionOpenedQuestion {
-	res := &AttentionOpenedQuestion{
+func decodeDesignUpdateObstacleOpenedQuestionTransportToDesignUpdateObstacleOpenedQuestion(v *toolhttp.DesignUpdateObstacleOpenedQuestionTransport) *DesignUpdateObstacleOpenedQuestion {
+	res := &DesignUpdateObstacleOpenedQuestion{
 		QuestionID: *v.QuestionID,
 	}
 
 	return res
 }
-func decodeAttentionCannotApplyTransportToAttentionCannotApply(v *toolhttp.AttentionCannotApplyTransport) *AttentionCannotApply {
-	res := &AttentionCannotApply{
+func decodeDesignUpdateObstacleCannotApplyTransportToDesignUpdateObstacleCannotApply(v *toolhttp.DesignUpdateObstacleCannotApplyTransport) *DesignUpdateObstacleCannotApply {
+	res := &DesignUpdateObstacleCannotApply{
 		Reason: *v.Reason,
 	}
 
 	return res
 }
-func decodeStatusAppliedTransportToStatusApplied(v *toolhttp.StatusAppliedTransport) *StatusApplied {
-	res := &StatusApplied{
+func decodeDesignUpdateStateAppliedTransportToDesignUpdateStateApplied(v *toolhttp.DesignUpdateStateAppliedTransport) *DesignUpdateStateApplied {
+	res := &DesignUpdateStateApplied{
 		RequestRevision: *v.RequestRevision,
 		Reworded:        *v.Reworded,
 	}
-	res.Changes = make([]*StudioChangeItem, len(v.Changes))
+	res.Changes = make([]*StudioChange, len(v.Changes))
 	for i, val := range v.Changes {
 		if val == nil {
 			res.Changes[i] = nil
 			continue
 		}
-		res.Changes[i] = decodeStudioChangeItemTransportToStudioChangeItem(val)
+		res.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
 	}
 
 	return res
 }
-func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeItemTransport) *StudioChangeItem {
-	res := &StudioChangeItem{
+func decodeStudioChangeTransportToStudioChange(v *toolhttp.StudioChangeTransport) *StudioChange {
+	res := &StudioChange{
 		Kind:      *v.Kind,
 		Key:       *v.Key,
 		ParentKey: v.ParentKey,
@@ -53327,8 +53326,8 @@ func encodeAmbiguityQuestionToAmbiguityQuestionTransport(v *AmbiguityQuestion) *
 
 	return res
 }
-func encodeExampleItemToExampleItemTransport(v *ExampleItem) *toolhttp.ExampleItemTransport {
-	res := &toolhttp.ExampleItemTransport{
+func encodeAcceptanceExampleToAcceptanceExampleTransport(v *AcceptanceExample) *toolhttp.AcceptanceExampleTransport {
+	res := &toolhttp.AcceptanceExampleTransport{
 		ID:               &v.ID,
 		Scenario:         &v.Scenario,
 		InputSummary:     &v.InputSummary,
@@ -53338,32 +53337,32 @@ func encodeExampleItemToExampleItemTransport(v *ExampleItem) *toolhttp.ExampleIt
 
 	return res
 }
-func encodeStorySummaryItemToStorySummaryItemTransport(v *StorySummaryItem) *toolhttp.StorySummaryItemTransport {
-	res := &toolhttp.StorySummaryItemTransport{
+func encodeStorySummaryToStorySummaryTransport(v *StorySummary) *toolhttp.StorySummaryTransport {
+	res := &toolhttp.StorySummaryTransport{
 		Name:        &v.Name,
 		Description: v.Description,
 	}
-	res.Actors = make([]*toolhttp.StoryActorItemTransport, len(v.Actors))
+	res.Actors = make([]*toolhttp.StoryActorTransport, len(v.Actors))
 	for i, val := range v.Actors {
 		if val == nil {
 			res.Actors[i] = nil
 			continue
 		}
-		res.Actors[i] = encodeStoryActorItemToStoryActorItemTransport(val)
+		res.Actors[i] = encodeStoryActorToStoryActorTransport(val)
 	}
-	res.Flows = make([]*toolhttp.StoryFlowItemTransport, len(v.Flows))
+	res.Flows = make([]*toolhttp.StoryFlowTransport, len(v.Flows))
 	for i, val := range v.Flows {
 		if val == nil {
 			res.Flows[i] = nil
 			continue
 		}
-		res.Flows[i] = encodeStoryFlowItemToStoryFlowItemTransport(val)
+		res.Flows[i] = encodeStoryFlowToStoryFlowTransport(val)
 	}
 
 	return res
 }
-func encodeStoryActorItemToStoryActorItemTransport(v *StoryActorItem) *toolhttp.StoryActorItemTransport {
-	res := &toolhttp.StoryActorItemTransport{
+func encodeStoryActorToStoryActorTransport(v *StoryActor) *toolhttp.StoryActorTransport {
+	res := &toolhttp.StoryActorTransport{
 		Key:         &v.Key,
 		Title:       &v.Title,
 		Description: v.Description,
@@ -53371,53 +53370,53 @@ func encodeStoryActorItemToStoryActorItemTransport(v *StoryActorItem) *toolhttp.
 
 	return res
 }
-func encodeStoryFlowItemToStoryFlowItemTransport(v *StoryFlowItem) *toolhttp.StoryFlowItemTransport {
-	res := &toolhttp.StoryFlowItemTransport{
+func encodeStoryFlowToStoryFlowTransport(v *StoryFlow) *toolhttp.StoryFlowTransport {
+	res := &toolhttp.StoryFlowTransport{
 		Key:         &v.Key,
 		Title:       &v.Title,
 		Description: v.Description,
 		Complete:    &v.Complete,
 	}
-	res.Steps = make([]*toolhttp.StoryStepItemTransport, len(v.Steps))
+	res.Steps = make([]*toolhttp.StoryStepTransport, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = encodeStoryStepItemToStoryStepItemTransport(val)
+		res.Steps[i] = encodeStoryStepToStoryStepTransport(val)
 	}
-	res.Questions = make([]*toolhttp.StoryQuestionItemTransport, len(v.Questions))
+	res.Questions = make([]*toolhttp.StoryQuestionTransport, len(v.Questions))
 	for i, val := range v.Questions {
 		if val == nil {
 			res.Questions[i] = nil
 			continue
 		}
-		res.Questions[i] = encodeStoryQuestionItemToStoryQuestionItemTransport(val)
+		res.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
 	}
 
 	return res
 }
-func encodeStoryStepItemToStoryStepItemTransport(v *StoryStepItem) *toolhttp.StoryStepItemTransport {
-	res := &toolhttp.StoryStepItemTransport{
+func encodeStoryStepToStoryStepTransport(v *StoryStep) *toolhttp.StoryStepTransport {
+	res := &toolhttp.StoryStepTransport{
 		Key:         &v.Key,
 		ActorKey:    &v.ActorKey,
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*toolhttp.StoryQuestionItemTransport, len(v.Questions))
+	res.Questions = make([]*toolhttp.StoryQuestionTransport, len(v.Questions))
 	for i, val := range v.Questions {
 		if val == nil {
 			res.Questions[i] = nil
 			continue
 		}
-		res.Questions[i] = encodeStoryQuestionItemToStoryQuestionItemTransport(val)
+		res.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
 	}
 
 	return res
 }
-func encodeStoryQuestionItemToStoryQuestionItemTransport(v *StoryQuestionItem) *toolhttp.StoryQuestionItemTransport {
-	res := &toolhttp.StoryQuestionItemTransport{
+func encodeStoryQuestionToStoryQuestionTransport(v *StoryQuestion) *toolhttp.StoryQuestionTransport {
+	res := &toolhttp.StoryQuestionTransport{
 		Key:         &v.Key,
 		Prompt:      &v.Prompt,
 		Description: v.Description,
@@ -53429,8 +53428,8 @@ func encodeStoryQuestionItemToStoryQuestionItemTransport(v *StoryQuestionItem) *
 
 	return res
 }
-func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem) *toolhttp.SkepticFindingItemTransport {
-	res := &toolhttp.SkepticFindingItemTransport{
+func encodeSkepticFindingToSkepticFindingTransport(v *SkepticFinding) *toolhttp.SkepticFindingTransport {
+	res := &toolhttp.SkepticFindingTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
 		Title:                  &v.Title,
@@ -53441,13 +53440,13 @@ func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem
 	}
 	kind := toolhttp.SkepticFindingKindTransport(v.Kind)
 	res.Kind = &kind
-	res.Rechecks = make([]*toolhttp.SkepticRecheckItemTransport, len(v.Rechecks))
+	res.Rechecks = make([]*toolhttp.SkepticRecheckTransport, len(v.Rechecks))
 	for i, val := range v.Rechecks {
 		if val == nil {
 			res.Rechecks[i] = nil
 			continue
 		}
-		res.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+		res.Rechecks[i] = encodeSkepticRecheckToSkepticRecheckTransport(val)
 	}
 	if v.KeptAsDesigned != nil {
 		res.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(v.KeptAsDesigned)
@@ -53455,8 +53454,8 @@ func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem
 
 	return res
 }
-func encodeSkepticRecheckItemToSkepticRecheckItemTransport(v *SkepticRecheckItem) *toolhttp.SkepticRecheckItemTransport {
-	res := &toolhttp.SkepticRecheckItemTransport{
+func encodeSkepticRecheckToSkepticRecheckTransport(v *SkepticRecheck) *toolhttp.SkepticRecheckTransport {
+	res := &toolhttp.SkepticRecheckTransport{
 		ReviewedRevision: &v.ReviewedRevision,
 		Observation:      &v.Observation,
 	}
@@ -53473,8 +53472,8 @@ func encodeSkepticDissentResponseToSkepticDissentResponseTransport(v *SkepticDis
 
 	return res
 }
-func encodeApprovalItemToApprovalItemTransport(v *ApprovalItem) *toolhttp.ApprovalItemTransport {
-	res := &toolhttp.ApprovalItemTransport{
+func encodePromotionApprovalToPromotionApprovalTransport(v *PromotionApproval) *toolhttp.PromotionApprovalTransport {
+	res := &toolhttp.PromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
@@ -53489,7 +53488,7 @@ func encodeApprovalItemToApprovalItemTransport(v *ApprovalItem) *toolhttp.Approv
 		tv := val
 		res.Artifacts[tk] = tv
 	}
-	var testSourceValue toolhttp.ApprovalTestSource
+	var testSourceValue toolhttp.VerificationTestSource
 	switch string(v.TestSource.Kind()) {
 	case "evaluator":
 		actual, _ := v.TestSource.AsEvaluator()
@@ -53527,16 +53526,16 @@ func encodeAgentWrittenTestsToAgentWrittenTestsTransport(v *AgentWrittenTests) *
 
 	return res
 }
-func encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(v *UnverifiedApprovalItem) *toolhttp.UnverifiedApprovalItemTransport {
-	res := &toolhttp.UnverifiedApprovalItemTransport{
+func encodeUnverifiedApprovalToUnverifiedApprovalTransport(v *UnverifiedApproval) *toolhttp.UnverifiedApprovalTransport {
+	res := &toolhttp.UnverifiedApprovalTransport{
 		Reason: &v.Reason,
 	}
-	res.Approval = encodeApprovalItemToApprovalItemTransport(v.Approval)
+	res.Approval = encodePromotionApprovalToPromotionApprovalTransport(v.Approval)
 
 	return res
 }
-func encodeProposedRevisionItemToProposedRevisionItemTransport(v *ProposedRevisionItem) *toolhttp.ProposedRevisionItemTransport {
-	res := &toolhttp.ProposedRevisionItemTransport{
+func encodeProposedRevisionToProposedRevisionTransport(v *ProposedRevision) *toolhttp.ProposedRevisionTransport {
+	res := &toolhttp.ProposedRevisionTransport{
 		Prompt:          &v.Prompt,
 		RevisionNote:    v.RevisionNote,
 		Summary:         &v.Summary,
@@ -53553,36 +53552,36 @@ func encodeProposedRevisionItemToProposedRevisionItemTransport(v *ProposedRevisi
 			res.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
-	res.Examples = make([]*toolhttp.ExampleItemTransport, len(v.Examples))
+	res.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = val
 	}
 	if v.Stories != nil {
-		res.Stories = make([]*toolhttp.StorySummaryItemTransport, len(v.Stories))
+		res.Stories = make([]*toolhttp.StorySummaryTransport, len(v.Stories))
 		for i, val := range v.Stories {
 			if val == nil {
 				res.Stories[i] = nil
 				continue
 			}
-			res.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+			res.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
 	if v.SkepticFindings != nil {
-		res.SkepticFindings = make([]*toolhttp.SkepticFindingItemTransport, len(v.SkepticFindings))
+		res.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
 			if val == nil {
 				res.SkepticFindings[i] = nil
 				continue
 			}
-			res.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+			res.SkepticFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 		}
 	}
 	if v.DraftAnswers != nil {
@@ -53613,13 +53612,13 @@ func encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(v *EarlyAgreement
 		ProposalRevision: &v.ProposalRevision,
 		Reported:         &v.Reported,
 	}
-	res.LateFindings = make([]*toolhttp.SkepticFindingItemTransport, len(v.LateFindings))
+	res.LateFindings = make([]*toolhttp.SkepticFindingTransport, len(v.LateFindings))
 	for i, val := range v.LateFindings {
 		if val == nil {
 			res.LateFindings[i] = nil
 			continue
 		}
-		res.LateFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		res.LateFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
 	}
 
 	return res
@@ -53629,65 +53628,65 @@ func encodeDesignUpdatesToDesignUpdatesTransport(v *DesignUpdates) *toolhttp.Des
 		PendingCount:   &v.PendingCount,
 		AttentionCount: &v.AttentionCount,
 	}
-	res.Items = make([]*toolhttp.DesignUpdateItemTransport, len(v.Items))
+	res.Items = make([]*toolhttp.DesignUpdateTransport, len(v.Items))
 	for i, val := range v.Items {
 		if val == nil {
 			res.Items[i] = nil
 			continue
 		}
-		res.Items[i] = encodeDesignUpdateItemToDesignUpdateItemTransport(val)
+		res.Items[i] = encodeDesignUpdateToDesignUpdateTransport(val)
 	}
 
 	return res
 }
-func encodeDesignUpdateItemToDesignUpdateItemTransport(v *DesignUpdateItem) *toolhttp.DesignUpdateItemTransport {
-	res := &toolhttp.DesignUpdateItemTransport{
+func encodeDesignUpdateToDesignUpdateTransport(v *DesignUpdate) *toolhttp.DesignUpdateTransport {
+	res := &toolhttp.DesignUpdateTransport{
 		UpdateID:   &v.UpdateID,
 		AcceptedAt: &v.AcceptedAt,
 		Source:     &v.Source,
 	}
-	res.Base = encodeDesignUpdateBaseToDesignUpdateBaseTransport(v.Base)
-	var inputValue toolhttp.Input
+	res.Base = encodeDesignTextOriginToDesignTextOriginTransport(v.Base)
+	var inputValue toolhttp.DesignUpdateEdit
 	switch string(v.Input.Kind()) {
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
-		var obj *toolhttp.InputDocumentEditTransport
+		var obj *toolhttp.DesignUpdateEditDocumentEditTransport
 		if actual != nil {
-			obj = encodeInputDocumentEditToInputDocumentEditTransport(actual)
+			obj = encodeDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditTransport(actual)
 		}
 		u := inputValue
-		u.SetDocumentEdit((*toolhttp.InputDocumentEditTransport)(obj))
+		u.SetDocumentEdit((*toolhttp.DesignUpdateEditDocumentEditTransport)(obj))
 		inputValue = u
 	case "answer":
 		actual, _ := v.Input.AsAnswer()
-		var obj *toolhttp.InputAnswerTransport
+		var obj *toolhttp.DesignUpdateEditAnswerTransport
 		if actual != nil {
-			obj = encodeInputAnswerToInputAnswerTransport(actual)
+			obj = encodeDesignUpdateEditAnswerToDesignUpdateEditAnswerTransport(actual)
 		}
 		u := inputValue
-		u.SetAnswer((*toolhttp.InputAnswerTransport)(obj))
+		u.SetAnswer((*toolhttp.DesignUpdateEditAnswerTransport)(obj))
 		inputValue = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
-		var obj *toolhttp.InputRestoreTransport
+		var obj *toolhttp.DesignUpdateEditRestoreTransport
 		if actual != nil {
-			obj = encodeInputRestoreToInputRestoreTransport(actual)
+			obj = encodeDesignUpdateEditRestoreToDesignUpdateEditRestoreTransport(actual)
 		}
 		u := inputValue
-		u.SetRestore((*toolhttp.InputRestoreTransport)(obj))
+		u.SetRestore((*toolhttp.DesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
-		var obj *toolhttp.InputUndoTransport
+		var obj *toolhttp.DesignUpdateEditUndoTransport
 		if actual != nil {
-			obj = encodeInputUndoToInputUndoTransport(actual)
+			obj = encodeDesignUpdateEditUndoToDesignUpdateEditUndoTransport(actual)
 		}
 		u := inputValue
-		u.SetUndo((*toolhttp.InputUndoTransport)(obj))
+		u.SetUndo((*toolhttp.DesignUpdateEditUndoTransport)(obj))
 		inputValue = u
 	}
 	res.Input = &inputValue
-	var statusValue toolhttp.Status
+	var statusValue toolhttp.DesignUpdateState
 	switch string(v.Status.Kind()) {
 	case "pending":
 		actual, _ := v.Status.AsPending()
@@ -53718,12 +53717,12 @@ func encodeDesignUpdateItemToDesignUpdateItemTransport(v *DesignUpdateItem) *too
 		statusValue = u
 	case "applied":
 		actual, _ := v.Status.AsApplied()
-		var obj *toolhttp.StatusAppliedTransport
+		var obj *toolhttp.DesignUpdateStateAppliedTransport
 		if actual != nil {
-			obj = encodeStatusAppliedToStatusAppliedTransport(actual)
+			obj = encodeDesignUpdateStateAppliedToDesignUpdateStateAppliedTransport(actual)
 		}
 		u := statusValue
-		u.SetApplied((*toolhttp.StatusAppliedTransport)(obj))
+		u.SetApplied((*toolhttp.DesignUpdateStateAppliedTransport)(obj))
 		statusValue = u
 	case "not_applied":
 		actual, _ := v.Status.AsNotApplied()
@@ -53748,57 +53747,57 @@ func encodeDesignUpdateItemToDesignUpdateItemTransport(v *DesignUpdateItem) *too
 
 	return res
 }
-func encodeDesignUpdateBaseToDesignUpdateBaseTransport(v *DesignUpdateBase) *toolhttp.DesignUpdateBaseTransport {
-	res := &toolhttp.DesignUpdateBaseTransport{}
-	var fromValue toolhttp.From
+func encodeDesignTextOriginToDesignTextOriginTransport(v *DesignTextOrigin) *toolhttp.DesignTextOriginTransport {
+	res := &toolhttp.DesignTextOriginTransport{}
+	var fromValue toolhttp.DesignTextSource
 	switch string(v.From.Kind()) {
 	case "revision":
 		actual, _ := v.From.AsRevision()
-		var obj *toolhttp.FromRevisionTransport
+		var obj *toolhttp.DesignTextSourceRevisionTransport
 		if actual != nil {
-			obj = encodeFromRevisionToFromRevisionTransport(actual)
+			obj = encodeDesignTextSourceRevisionToDesignTextSourceRevisionTransport(actual)
 		}
 		u := fromValue
-		u.SetRevision((*toolhttp.FromRevisionTransport)(obj))
+		u.SetRevision((*toolhttp.DesignTextSourceRevisionTransport)(obj))
 		fromValue = u
 	case "update":
 		actual, _ := v.From.AsUpdate()
-		var obj *toolhttp.FromUpdateTransport
+		var obj *toolhttp.DesignTextSourceUpdateTransport
 		if actual != nil {
-			obj = encodeFromUpdateToFromUpdateTransport(actual)
+			obj = encodeDesignTextSourceUpdateToDesignTextSourceUpdateTransport(actual)
 		}
 		u := fromValue
-		u.SetUpdate((*toolhttp.FromUpdateTransport)(obj))
+		u.SetUpdate((*toolhttp.DesignTextSourceUpdateTransport)(obj))
 		fromValue = u
 	}
 	res.From = &fromValue
 
 	return res
 }
-func encodeFromRevisionToFromRevisionTransport(v *FromRevision) *toolhttp.FromRevisionTransport {
-	res := &toolhttp.FromRevisionTransport{
+func encodeDesignTextSourceRevisionToDesignTextSourceRevisionTransport(v *DesignTextSourceRevision) *toolhttp.DesignTextSourceRevisionTransport {
+	res := &toolhttp.DesignTextSourceRevisionTransport{
 		RequestRevision: &v.RequestRevision,
 	}
 
 	return res
 }
-func encodeFromUpdateToFromUpdateTransport(v *FromUpdate) *toolhttp.FromUpdateTransport {
-	res := &toolhttp.FromUpdateTransport{
+func encodeDesignTextSourceUpdateToDesignTextSourceUpdateTransport(v *DesignTextSourceUpdate) *toolhttp.DesignTextSourceUpdateTransport {
+	res := &toolhttp.DesignTextSourceUpdateTransport{
 		UpdateID: &v.UpdateID,
 	}
 
 	return res
 }
-func encodeInputDocumentEditToInputDocumentEditTransport(v *InputDocumentEdit) *toolhttp.InputDocumentEditTransport {
-	res := &toolhttp.InputDocumentEditTransport{
+func encodeDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditTransport(v *DesignUpdateEditDocumentEdit) *toolhttp.DesignUpdateEditDocumentEditTransport {
+	res := &toolhttp.DesignUpdateEditDocumentEditTransport{
 		Path:     &v.Path,
 		Markdown: &v.Markdown,
 	}
 
 	return res
 }
-func encodeInputAnswerToInputAnswerTransport(v *InputAnswer) *toolhttp.InputAnswerTransport {
-	res := &toolhttp.InputAnswerTransport{
+func encodeDesignUpdateEditAnswerToDesignUpdateEditAnswerTransport(v *DesignUpdateEditAnswer) *toolhttp.DesignUpdateEditAnswerTransport {
+	res := &toolhttp.DesignUpdateEditAnswerTransport{
 		DecisionKey: &v.DecisionKey,
 		Answer:      &v.Answer,
 		Selection:   &v.Selection,
@@ -53806,15 +53805,15 @@ func encodeInputAnswerToInputAnswerTransport(v *InputAnswer) *toolhttp.InputAnsw
 
 	return res
 }
-func encodeInputRestoreToInputRestoreTransport(v *InputRestore) *toolhttp.InputRestoreTransport {
-	res := &toolhttp.InputRestoreTransport{
+func encodeDesignUpdateEditRestoreToDesignUpdateEditRestoreTransport(v *DesignUpdateEditRestore) *toolhttp.DesignUpdateEditRestoreTransport {
+	res := &toolhttp.DesignUpdateEditRestoreTransport{
 		TargetRevision: &v.TargetRevision,
 	}
 
 	return res
 }
-func encodeInputUndoToInputUndoTransport(v *InputUndo) *toolhttp.InputUndoTransport {
-	res := &toolhttp.InputUndoTransport{
+func encodeDesignUpdateEditUndoToDesignUpdateEditUndoTransport(v *DesignUpdateEditUndo) *toolhttp.DesignUpdateEditUndoTransport {
+	res := &toolhttp.DesignUpdateEditUndoTransport{
 		TargetUpdateID: &v.TargetUpdateID,
 	}
 
@@ -53832,42 +53831,42 @@ func encodeDesignUpdateApplyingToDesignUpdateApplyingTransport(v *DesignUpdateAp
 }
 func encodeDesignUpdateAttentionToDesignUpdateAttentionTransport(v *DesignUpdateAttention) *toolhttp.DesignUpdateAttentionTransport {
 	res := &toolhttp.DesignUpdateAttentionTransport{}
-	var attentionValue toolhttp.Attention
+	var attentionValue toolhttp.DesignUpdateObstacle
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *toolhttp.AttentionConflictTransport
+		var obj *toolhttp.DesignUpdateObstacleConflictTransport
 		if actual != nil {
-			obj = encodeAttentionConflictToAttentionConflictTransport(actual)
+			obj = encodeDesignUpdateObstacleConflictToDesignUpdateObstacleConflictTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*toolhttp.AttentionConflictTransport)(obj))
+		u.SetConflict((*toolhttp.DesignUpdateObstacleConflictTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
-		var obj *toolhttp.AttentionOpenedQuestionTransport
+		var obj *toolhttp.DesignUpdateObstacleOpenedQuestionTransport
 		if actual != nil {
-			obj = encodeAttentionOpenedQuestionToAttentionOpenedQuestionTransport(actual)
+			obj = encodeDesignUpdateObstacleOpenedQuestionToDesignUpdateObstacleOpenedQuestionTransport(actual)
 		}
 		u := attentionValue
-		u.SetOpenedQuestion((*toolhttp.AttentionOpenedQuestionTransport)(obj))
+		u.SetOpenedQuestion((*toolhttp.DesignUpdateObstacleOpenedQuestionTransport)(obj))
 		attentionValue = u
 	case "cannot_apply":
 		actual, _ := v.Attention.AsCannotApply()
-		var obj *toolhttp.AttentionCannotApplyTransport
+		var obj *toolhttp.DesignUpdateObstacleCannotApplyTransport
 		if actual != nil {
-			obj = encodeAttentionCannotApplyToAttentionCannotApplyTransport(actual)
+			obj = encodeDesignUpdateObstacleCannotApplyToDesignUpdateObstacleCannotApplyTransport(actual)
 		}
 		u := attentionValue
-		u.SetCannotApply((*toolhttp.AttentionCannotApplyTransport)(obj))
+		u.SetCannotApply((*toolhttp.DesignUpdateObstacleCannotApplyTransport)(obj))
 		attentionValue = u
 	}
 	res.Attention = &attentionValue
 
 	return res
 }
-func encodeAttentionConflictToAttentionConflictTransport(v *AttentionConflict) *toolhttp.AttentionConflictTransport {
-	res := &toolhttp.AttentionConflictTransport{
+func encodeDesignUpdateObstacleConflictToDesignUpdateObstacleConflictTransport(v *DesignUpdateObstacleConflict) *toolhttp.DesignUpdateObstacleConflictTransport {
+	res := &toolhttp.DesignUpdateObstacleConflictTransport{
 		Path:          &v.Path,
 		SectionID:     v.SectionID,
 		BaseText:      &v.BaseText,
@@ -53877,38 +53876,38 @@ func encodeAttentionConflictToAttentionConflictTransport(v *AttentionConflict) *
 
 	return res
 }
-func encodeAttentionOpenedQuestionToAttentionOpenedQuestionTransport(v *AttentionOpenedQuestion) *toolhttp.AttentionOpenedQuestionTransport {
-	res := &toolhttp.AttentionOpenedQuestionTransport{
+func encodeDesignUpdateObstacleOpenedQuestionToDesignUpdateObstacleOpenedQuestionTransport(v *DesignUpdateObstacleOpenedQuestion) *toolhttp.DesignUpdateObstacleOpenedQuestionTransport {
+	res := &toolhttp.DesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
 	}
 
 	return res
 }
-func encodeAttentionCannotApplyToAttentionCannotApplyTransport(v *AttentionCannotApply) *toolhttp.AttentionCannotApplyTransport {
-	res := &toolhttp.AttentionCannotApplyTransport{
+func encodeDesignUpdateObstacleCannotApplyToDesignUpdateObstacleCannotApplyTransport(v *DesignUpdateObstacleCannotApply) *toolhttp.DesignUpdateObstacleCannotApplyTransport {
+	res := &toolhttp.DesignUpdateObstacleCannotApplyTransport{
 		Reason: &v.Reason,
 	}
 
 	return res
 }
-func encodeStatusAppliedToStatusAppliedTransport(v *StatusApplied) *toolhttp.StatusAppliedTransport {
-	res := &toolhttp.StatusAppliedTransport{
+func encodeDesignUpdateStateAppliedToDesignUpdateStateAppliedTransport(v *DesignUpdateStateApplied) *toolhttp.DesignUpdateStateAppliedTransport {
+	res := &toolhttp.DesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
 	}
-	res.Changes = make([]*toolhttp.StudioChangeItemTransport, len(v.Changes))
+	res.Changes = make([]*toolhttp.StudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
 		if val == nil {
 			res.Changes[i] = nil
 			continue
 		}
-		res.Changes[i] = encodeStudioChangeItemToStudioChangeItemTransport(val)
+		res.Changes[i] = encodeStudioChangeToStudioChangeTransport(val)
 	}
 
 	return res
 }
-func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *toolhttp.StudioChangeItemTransport {
-	res := &toolhttp.StudioChangeItemTransport{
+func encodeStudioChangeToStudioChangeTransport(v *StudioChange) *toolhttp.StudioChangeTransport {
+	res := &toolhttp.StudioChangeTransport{
 		Kind:      &v.Kind,
 		Key:       &v.Key,
 		ParentKey: v.ParentKey,
@@ -54082,13 +54081,13 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		RequiredTestCount: *v.RequiredTestCount,
 	}
 	if v.Slices != nil {
-		res.Slices = make([]*BuilderSliceProgressItem, len(v.Slices))
+		res.Slices = make([]*BuilderSliceProgress, len(v.Slices))
 		for i, val := range v.Slices {
 			if val == nil {
 				res.Slices[i] = nil
 				continue
 			}
-			res.Slices[i] = decodeBuilderSliceProgressItemTransportToBuilderSliceProgressItem(val)
+			res.Slices[i] = decodeBuilderSliceProgressTransportToBuilderSliceProgress(val)
 		}
 	}
 	res.Builder = decodeBuilderProgressTransportToBuilderProgress(v.Builder)
@@ -54109,13 +54108,13 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		}
 		res.Answers[i] = decodeConfirmedAnswerTransportToConfirmedAnswer(val)
 	}
-	res.Examples = make([]*ExampleItem, len(v.Examples))
+	res.Examples = make([]*AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		res.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	res.CoverageStatements = make([]*TestCoverageStatement, len(v.CoverageStatements))
 	for i, val := range v.CoverageStatements {
@@ -54169,8 +54168,8 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 
 	return res
 }
-func decodeBuilderSliceProgressItemTransportToBuilderSliceProgressItem(v *toolhttp.BuilderSliceProgressItemTransport) *BuilderSliceProgressItem {
-	res := &BuilderSliceProgressItem{
+func decodeBuilderSliceProgressTransportToBuilderSliceProgress(v *toolhttp.BuilderSliceProgressTransport) *BuilderSliceProgress {
+	res := &BuilderSliceProgress{
 		ServiceKey:      *v.ServiceKey,
 		State:           *v.State,
 		WorkerHandle:    v.WorkerHandle,
@@ -54412,13 +54411,13 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		RequiredTestCount: &v.RequiredTestCount,
 	}
 	if v.Slices != nil {
-		res.Slices = make([]*toolhttp.BuilderSliceProgressItemTransport, len(v.Slices))
+		res.Slices = make([]*toolhttp.BuilderSliceProgressTransport, len(v.Slices))
 		for i, val := range v.Slices {
 			if val == nil {
 				res.Slices[i] = nil
 				continue
 			}
-			res.Slices[i] = encodeBuilderSliceProgressItemToBuilderSliceProgressItemTransport(val)
+			res.Slices[i] = encodeBuilderSliceProgressToBuilderSliceProgressTransport(val)
 		}
 	}
 	res.Builder = encodeBuilderProgressToBuilderProgressTransport(v.Builder)
@@ -54439,13 +54438,13 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		}
 		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
 	}
-	res.Examples = make([]*toolhttp.ExampleItemTransport, len(v.Examples))
+	res.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	res.CoverageStatements = make([]*toolhttp.TestCoverageStatementTransport, len(v.CoverageStatements))
 	for i, val := range v.CoverageStatements {
@@ -54458,7 +54457,7 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(v.EarlyAgreementReview)
 	}
-	var takingValue toolhttp.BuildTaking
+	var takingValue toolhttp.BuildDisposition
 	switch string(v.Taking.Kind()) {
 	case "building":
 		actual, _ := v.Taking.AsBuilding()
@@ -54501,8 +54500,8 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 
 	return res
 }
-func encodeBuilderSliceProgressItemToBuilderSliceProgressItemTransport(v *BuilderSliceProgressItem) *toolhttp.BuilderSliceProgressItemTransport {
-	res := &toolhttp.BuilderSliceProgressItemTransport{
+func encodeBuilderSliceProgressToBuilderSliceProgressTransport(v *BuilderSliceProgress) *toolhttp.BuilderSliceProgressTransport {
+	res := &toolhttp.BuilderSliceProgressTransport{
 		ServiceKey:      &v.ServiceKey,
 		State:           &v.State,
 		WorkerHandle:    v.WorkerHandle,
@@ -54532,7 +54531,7 @@ func encodeTestWriterProgressToTestWriterProgressTransport(v *TestWriterProgress
 		Read:   &v.Read,
 		Report: &v.Report,
 	}
-	var testsValue toolhttp.Tests
+	var testsValue toolhttp.WrittenTestProgress
 	switch string(v.Tests.Kind()) {
 	case "not_used":
 		actual, _ := v.Tests.AsNotUsed()
@@ -54694,7 +54693,7 @@ func encodeBuildPassedToBuildPassedTransport(v *BuildPassed) *toolhttp.BuildPass
 		CandidateBranch: &v.CandidateBranch,
 		BaseInBranch:    &v.BaseInBranch,
 	}
-	var testsValue toolhttp.BuildPassedTestSource
+	var testsValue toolhttp.MergeableTestSuite
 	switch string(v.Tests.Kind()) {
 	case "evaluator":
 		actual, _ := v.Tests.AsEvaluator()
@@ -54770,13 +54769,13 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
 	}
-	res.Prompts = make([]*LivePromptItem, len(v.Prompts))
+	res.Prompts = make([]*LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
 		if val == nil {
 			res.Prompts[i] = nil
 			continue
 		}
-		res.Prompts[i] = decodeLivePromptItemTransportToLivePromptItem(val)
+		res.Prompts[i] = decodeLivePromptTransportToLivePrompt(val)
 	}
 	if v.Services != nil {
 		res.Services = make([]*LiveServiceTarget, len(v.Services))
@@ -54791,8 +54790,8 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 
 	return res
 }
-func decodeLivePromptItemTransportToLivePromptItem(v *toolhttp.LivePromptItemTransport) *LivePromptItem {
-	res := &LivePromptItem{
+func decodeLivePromptTransportToLivePrompt(v *toolhttp.LivePromptTransport) *LivePrompt {
+	res := &LivePrompt{
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
@@ -54850,13 +54849,13 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 		URL:             &v.URL,
 		StartedAt:       &v.StartedAt,
 	}
-	res.Prompts = make([]*toolhttp.LivePromptItemTransport, len(v.Prompts))
+	res.Prompts = make([]*toolhttp.LivePromptTransport, len(v.Prompts))
 	for i, val := range v.Prompts {
 		if val == nil {
 			res.Prompts[i] = nil
 			continue
 		}
-		res.Prompts[i] = encodeLivePromptItemToLivePromptItemTransport(val)
+		res.Prompts[i] = encodeLivePromptToLivePromptTransport(val)
 	}
 	if v.Services != nil {
 		res.Services = make([]*toolhttp.LiveServiceTargetTransport, len(v.Services))
@@ -54871,8 +54870,8 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 
 	return res
 }
-func encodeLivePromptItemToLivePromptItemTransport(v *LivePromptItem) *toolhttp.LivePromptItemTransport {
-	res := &toolhttp.LivePromptItemTransport{
+func encodeLivePromptToLivePromptTransport(v *LivePrompt) *toolhttp.LivePromptTransport {
+	res := &toolhttp.LivePromptTransport{
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
@@ -54911,8 +54910,8 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 
 	return res
 }
-func decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(v *toolhttp.StudioDesignDiagnosticItemTransport) *StudioDesignDiagnosticItem {
-	res := &StudioDesignDiagnosticItem{
+func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.StudioDesignDiagnosticTransport) *StudioDesignDiagnostic {
+	res := &StudioDesignDiagnostic{
 		Code:      *v.Code,
 		File:      v.File,
 		Line:      v.Line,
@@ -54923,8 +54922,8 @@ func decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(v *to
 
 	return res
 }
-func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *StudioDesignDiagnosticItem) *toolhttp.StudioDesignDiagnosticItemTransport {
-	res := &toolhttp.StudioDesignDiagnosticItemTransport{
+func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesignDiagnostic) *toolhttp.StudioDesignDiagnosticTransport {
+	res := &toolhttp.StudioDesignDiagnosticTransport{
 		Code:      &v.Code,
 		File:      v.File,
 		Line:      v.Line,
@@ -54935,16 +54934,16 @@ func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *St
 
 	return res
 }
-func decodeStudioModelViewItemTransportToStudioModelViewItem(v *toolhttp.StudioModelViewItemTransport) *StudioModelViewItem {
-	res := &StudioModelViewItem{
+func decodeStudioModelViewTransportToStudioModelView(v *toolhttp.StudioModelViewTransport) *StudioModelView {
+	res := &StudioModelView{
 		ViewKey: *v.ViewKey,
 		Title:   v.Title,
 	}
 
 	return res
 }
-func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTransport) *StudioAreaItem {
-	res := &StudioAreaItem{
+func decodeStudioAreaTransportToStudioArea(v *toolhttp.StudioAreaTransport) *StudioArea {
+	res := &StudioArea{
 		Key:          *v.Key,
 		Title:        *v.Title,
 		Description:  v.Description,
@@ -54957,51 +54956,51 @@ func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTra
 
 	return res
 }
-func decodeStudioFlowItemTransportToStudioFlowItem(v *toolhttp.StudioFlowItemTransport) *StudioFlowItem {
-	res := &StudioFlowItem{
+func decodeStudioFlowTransportToStudioFlow(v *toolhttp.StudioFlowTransport) *StudioFlow {
+	res := &StudioFlow{
 		Key:            *v.Key,
 		Title:          *v.Title,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       *v.Complete,
 	}
-	res.Steps = make([]*StudioFlowStepItem, len(v.Steps))
+	res.Steps = make([]*StudioFlowStep, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = decodeStudioFlowStepItemTransportToStudioFlowStepItem(val)
+		res.Steps[i] = decodeStudioFlowStepTransportToStudioFlowStep(val)
 	}
-	res.Branches = make([]*StudioFlowBranchItem, len(v.Branches))
+	res.Branches = make([]*StudioFlowBranch, len(v.Branches))
 	for i, val := range v.Branches {
 		if val == nil {
 			res.Branches[i] = nil
 			continue
 		}
-		res.Branches[i] = decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(val)
+		res.Branches[i] = decodeStudioFlowBranchTransportToStudioFlowBranch(val)
 	}
-	res.Examples = make([]*StudioFlowExampleItem, len(v.Examples))
+	res.Examples = make([]*StudioFlowExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(val)
+		res.Examples[i] = decodeStudioFlowExampleTransportToStudioFlowExample(val)
 	}
-	res.Decisions = make([]*StudioDecisionItem, len(v.Decisions))
+	res.Decisions = make([]*StudioDecision, len(v.Decisions))
 	for i, val := range v.Decisions {
 		if val == nil {
 			res.Decisions[i] = nil
 			continue
 		}
-		res.Decisions[i] = decodeStudioDecisionItemTransportToStudioDecisionItem(val)
+		res.Decisions[i] = decodeStudioDecisionTransportToStudioDecision(val)
 	}
 
 	return res
 }
-func decodeStudioFlowStepItemTransportToStudioFlowStepItem(v *toolhttp.StudioFlowStepItemTransport) *StudioFlowStepItem {
-	res := &StudioFlowStepItem{
+func decodeStudioFlowStepTransportToStudioFlowStep(v *toolhttp.StudioFlowStepTransport) *StudioFlowStep {
+	res := &StudioFlowStep{
 		Key:                  *v.Key,
 		Kind:                 *v.Kind,
 		ActorKey:             v.ActorKey,
@@ -55024,67 +55023,67 @@ func decodeStudioFlowStepItemTransportToStudioFlowStepItem(v *toolhttp.StudioFlo
 	for i, val := range v.After {
 		res.After[i] = val
 	}
-	res.Calls = make([]*StudioFlowCallItem, len(v.Calls))
+	res.Calls = make([]*StudioFlowCall, len(v.Calls))
 	for i, val := range v.Calls {
 		if val == nil {
 			res.Calls[i] = nil
 			continue
 		}
-		res.Calls[i] = decodeStudioFlowCallItemTransportToStudioFlowCallItem(val)
+		res.Calls[i] = decodeStudioFlowCallTransportToStudioFlowCall(val)
 	}
-	res.Publishes = make([]*StudioFlowStreamEventItem, len(v.Publishes))
+	res.Publishes = make([]*StudioFlowStreamEvent, len(v.Publishes))
 	for i, val := range v.Publishes {
 		if val == nil {
 			res.Publishes[i] = nil
 			continue
 		}
-		res.Publishes[i] = decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(val)
+		res.Publishes[i] = decodeStudioFlowStreamEventTransportToStudioFlowStreamEvent(val)
 	}
-	res.Dispatches = make([]*StudioFlowPoolJobItem, len(v.Dispatches))
+	res.Dispatches = make([]*StudioFlowPoolJob, len(v.Dispatches))
 	for i, val := range v.Dispatches {
 		if val == nil {
 			res.Dispatches[i] = nil
 			continue
 		}
-		res.Dispatches[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+		res.Dispatches[i] = decodeStudioFlowPoolJobTransportToStudioFlowPoolJob(val)
 	}
-	res.Processes = make([]*StudioFlowPoolJobItem, len(v.Processes))
+	res.Processes = make([]*StudioFlowPoolJob, len(v.Processes))
 	for i, val := range v.Processes {
 		if val == nil {
 			res.Processes[i] = nil
 			continue
 		}
-		res.Processes[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+		res.Processes[i] = decodeStudioFlowPoolJobTransportToStudioFlowPoolJob(val)
 	}
 
 	return res
 }
-func decodeStudioFlowCallItemTransportToStudioFlowCallItem(v *toolhttp.StudioFlowCallItemTransport) *StudioFlowCallItem {
-	res := &StudioFlowCallItem{
+func decodeStudioFlowCallTransportToStudioFlowCall(v *toolhttp.StudioFlowCallTransport) *StudioFlowCall {
+	res := &StudioFlowCall{
 		ServiceKey: *v.ServiceKey,
 		Operation:  *v.Operation,
 	}
 
 	return res
 }
-func decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(v *toolhttp.StudioFlowStreamEventItemTransport) *StudioFlowStreamEventItem {
-	res := &StudioFlowStreamEventItem{
+func decodeStudioFlowStreamEventTransportToStudioFlowStreamEvent(v *toolhttp.StudioFlowStreamEventTransport) *StudioFlowStreamEvent {
+	res := &StudioFlowStreamEvent{
 		StreamKey: *v.StreamKey,
 		Topic:     *v.Topic,
 	}
 
 	return res
 }
-func decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(v *toolhttp.StudioFlowPoolJobItemTransport) *StudioFlowPoolJobItem {
-	res := &StudioFlowPoolJobItem{
+func decodeStudioFlowPoolJobTransportToStudioFlowPoolJob(v *toolhttp.StudioFlowPoolJobTransport) *StudioFlowPoolJob {
+	res := &StudioFlowPoolJob{
 		PoolKey: *v.PoolKey,
 		JobType: *v.JobType,
 	}
 
 	return res
 }
-func decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(v *toolhttp.StudioFlowBranchItemTransport) *StudioFlowBranchItem {
-	res := &StudioFlowBranchItem{
+func decodeStudioFlowBranchTransportToStudioFlowBranch(v *toolhttp.StudioFlowBranchTransport) *StudioFlowBranch {
+	res := &StudioFlowBranch{
 		Label:          *v.Label,
 		DiagramViewKey: v.DiagramViewKey,
 	}
@@ -55095,8 +55094,8 @@ func decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(v *toolhttp.Studi
 
 	return res
 }
-func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *toolhttp.StudioFlowExampleItemTransport) *StudioFlowExampleItem {
-	res := &StudioFlowExampleItem{
+func decodeStudioFlowExampleTransportToStudioFlowExample(v *toolhttp.StudioFlowExampleTransport) *StudioFlowExample {
+	res := &StudioFlowExample{
 		Key:              *v.Key,
 		Title:            *v.Title,
 		Input:            *v.Input,
@@ -55114,8 +55113,8 @@ func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *toolhttp.Stu
 
 	return res
 }
-func decodeStudioDecisionItemTransportToStudioDecisionItem(v *toolhttp.StudioDecisionItemTransport) *StudioDecisionItem {
-	res := &StudioDecisionItem{
+func decodeStudioDecisionTransportToStudioDecision(v *toolhttp.StudioDecisionTransport) *StudioDecision {
+	res := &StudioDecision{
 		Key:                *v.Key,
 		FlowKey:            *v.FlowKey,
 		StepKey:            v.StepKey,
@@ -55123,38 +55122,38 @@ func decodeStudioDecisionItemTransportToStudioDecisionItem(v *toolhttp.StudioDec
 		ArchitectView:      v.ArchitectView,
 		AddressesFindingID: v.AddressesFindingID,
 	}
-	res.Options = make([]*StudioDecisionOptionItem, len(v.Options))
+	res.Options = make([]*StudioDecisionOption, len(v.Options))
 	for i, val := range v.Options {
 		if val == nil {
 			res.Options[i] = nil
 			continue
 		}
-		res.Options[i] = decodeStudioDecisionOptionItemTransportToStudioDecisionOptionItem(val)
+		res.Options[i] = decodeStudioDecisionOptionTransportToStudioDecisionOption(val)
 	}
 
 	return res
 }
-func decodeStudioDecisionOptionItemTransportToStudioDecisionOptionItem(v *toolhttp.StudioDecisionOptionItemTransport) *StudioDecisionOptionItem {
-	res := &StudioDecisionOptionItem{
+func decodeStudioDecisionOptionTransportToStudioDecisionOption(v *toolhttp.StudioDecisionOptionTransport) *StudioDecisionOption {
+	res := &StudioDecisionOption{
 		Label:              *v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              *v.Draft,
 		NoStructuralChange: *v.NoStructuralChange,
 	}
-	res.Deltas = make([]*StudioProposedDeltaItem, len(v.Deltas))
+	res.Deltas = make([]*StudioProposedDelta, len(v.Deltas))
 	for i, val := range v.Deltas {
 		if val == nil {
 			res.Deltas[i] = nil
 			continue
 		}
-		res.Deltas[i] = decodeStudioProposedDeltaItemTransportToStudioProposedDeltaItem(val)
+		res.Deltas[i] = decodeStudioProposedDeltaTransportToStudioProposedDelta(val)
 	}
 
 	return res
 }
-func decodeStudioProposedDeltaItemTransportToStudioProposedDeltaItem(v *toolhttp.StudioProposedDeltaItemTransport) *StudioProposedDeltaItem {
-	res := &StudioProposedDeltaItem{
+func decodeStudioProposedDeltaTransportToStudioProposedDelta(v *toolhttp.StudioProposedDeltaTransport) *StudioProposedDelta {
+	res := &StudioProposedDelta{
 		Op:            *v.Op,
 		Target:        *v.Target,
 		Detail:        v.Detail,
@@ -55166,8 +55165,8 @@ func decodeStudioProposedDeltaItemTransportToStudioProposedDeltaItem(v *toolhttp
 
 	return res
 }
-func decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(v *toolhttp.DecisionAnswerStateItemTransport) *DecisionAnswerStateItem {
-	res := &DecisionAnswerStateItem{
+func decodeDecisionAnswerStateTransportToDecisionAnswerState(v *toolhttp.DecisionAnswerStateTransport) *DecisionAnswerState {
+	res := &DecisionAnswerState{
 		DecisionKey:        *v.DecisionKey,
 		Answer:             *v.Answer,
 		Commitment:         v.Commitment,
@@ -55183,19 +55182,19 @@ func decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(v *toolht
 	res := &StudioAgreementReadiness{
 		State: *v.State,
 	}
-	res.Blockers = make([]*StudioAgreementBlockerItem, len(v.Blockers))
+	res.Blockers = make([]*StudioAgreementBlocker, len(v.Blockers))
 	for i, val := range v.Blockers {
 		if val == nil {
 			res.Blockers[i] = nil
 			continue
 		}
-		res.Blockers[i] = decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(val)
+		res.Blockers[i] = decodeStudioAgreementBlockerTransportToStudioAgreementBlocker(val)
 	}
 
 	return res
 }
-func decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(v *toolhttp.StudioAgreementBlockerItemTransport) *StudioAgreementBlockerItem {
-	res := &StudioAgreementBlockerItem{
+func decodeStudioAgreementBlockerTransportToStudioAgreementBlocker(v *toolhttp.StudioAgreementBlockerTransport) *StudioAgreementBlocker {
+	res := &StudioAgreementBlocker{
 		Kind:      *v.Kind,
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
@@ -55203,26 +55202,26 @@ func decodeStudioAgreementBlockerItemTransportToStudioAgreementBlockerItem(v *to
 
 	return res
 }
-func decodeTraceTickItemTransportToTraceTickItem(v *toolhttp.TraceTickItemTransport) *TraceTickItem {
-	res := &TraceTickItem{
+func decodeTraceTickTransportToTraceTick(v *toolhttp.TraceTickTransport) *TraceTick {
+	res := &TraceTick{
 		FlowKey:     *v.FlowKey,
 		BranchLabel: v.BranchLabel,
 		ExampleKey:  v.ExampleKey,
 		TickIndex:   *v.TickIndex,
 	}
-	res.Steps = make([]*TraceStepCueItem, len(v.Steps))
+	res.Steps = make([]*TraceStepCue, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = decodeTraceStepCueItemTransportToTraceStepCueItem(val)
+		res.Steps[i] = decodeTraceStepCueTransportToTraceStepCue(val)
 	}
 
 	return res
 }
-func decodeTraceStepCueItemTransportToTraceStepCueItem(v *toolhttp.TraceStepCueItemTransport) *TraceStepCueItem {
-	res := &TraceStepCueItem{
+func decodeTraceStepCueTransportToTraceStepCue(v *toolhttp.TraceStepCueTransport) *TraceStepCue {
+	res := &TraceStepCue{
 		StepKey:      *v.StepKey,
 		AreaKey:      v.AreaKey,
 		ContainerKey: v.ContainerKey,
@@ -55237,8 +55236,8 @@ func decodeTraceStepCueItemTransportToTraceStepCueItem(v *toolhttp.TraceStepCueI
 
 	return res
 }
-func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *toolhttp.StudioServiceContractItemTransport) *StudioServiceContractItem {
-	res := &StudioServiceContractItem{
+func decodeStudioServiceContractTransportToStudioServiceContract(v *toolhttp.StudioServiceContractTransport) *StudioServiceContract {
+	res := &StudioServiceContract{
 		ServiceKey:   *v.ServiceKey,
 		ContainerKey: v.ContainerKey,
 		Title:        *v.Title,
@@ -55257,13 +55256,13 @@ func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *tool
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*StudioMethodItem, len(v.Methods))
+	res.Methods = make([]*StudioMethod, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = decodeStudioMethodItemTransportToStudioMethodItem(val)
+		res.Methods[i] = decodeStudioMethodTransportToStudioMethod(val)
 	}
 	res.Types = make([]*StudioContractType, len(v.Types))
 	for i, val := range v.Types {
@@ -55273,67 +55272,67 @@ func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *tool
 		}
 		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 	}
-	res.Agents = make([]*AgentPolicyItem, len(v.Agents))
+	res.Agents = make([]*AgentPolicy, len(v.Agents))
 	for i, val := range v.Agents {
 		if val == nil {
 			res.Agents[i] = nil
 			continue
 		}
-		res.Agents[i] = decodeAgentPolicyItemTransportToAgentPolicyItem(val)
+		res.Agents[i] = decodeAgentPolicyTransportToAgentPolicy(val)
 	}
-	res.AgentTools = make([]*ToolContractItem, len(v.AgentTools))
+	res.AgentTools = make([]*ToolContract, len(v.AgentTools))
 	for i, val := range v.AgentTools {
 		if val == nil {
 			res.AgentTools[i] = nil
 			continue
 		}
-		res.AgentTools[i] = decodeToolContractItemTransportToToolContractItem(val)
+		res.AgentTools[i] = decodeToolContractTransportToToolContract(val)
 	}
-	res.Publishes = make([]*StudioFlowStreamEventItem, len(v.Publishes))
+	res.Publishes = make([]*StudioFlowStreamEvent, len(v.Publishes))
 	for i, val := range v.Publishes {
 		if val == nil {
 			res.Publishes[i] = nil
 			continue
 		}
-		res.Publishes[i] = decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(val)
+		res.Publishes[i] = decodeStudioFlowStreamEventTransportToStudioFlowStreamEvent(val)
 	}
-	res.Subscribes = make([]*StudioFlowStreamEventItem, len(v.Subscribes))
+	res.Subscribes = make([]*StudioFlowStreamEvent, len(v.Subscribes))
 	for i, val := range v.Subscribes {
 		if val == nil {
 			res.Subscribes[i] = nil
 			continue
 		}
-		res.Subscribes[i] = decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(val)
+		res.Subscribes[i] = decodeStudioFlowStreamEventTransportToStudioFlowStreamEvent(val)
 	}
-	res.Dispatches = make([]*StudioFlowPoolJobItem, len(v.Dispatches))
+	res.Dispatches = make([]*StudioFlowPoolJob, len(v.Dispatches))
 	for i, val := range v.Dispatches {
 		if val == nil {
 			res.Dispatches[i] = nil
 			continue
 		}
-		res.Dispatches[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+		res.Dispatches[i] = decodeStudioFlowPoolJobTransportToStudioFlowPoolJob(val)
 	}
-	res.Processes = make([]*StudioFlowPoolJobItem, len(v.Processes))
+	res.Processes = make([]*StudioFlowPoolJob, len(v.Processes))
 	for i, val := range v.Processes {
 		if val == nil {
 			res.Processes[i] = nil
 			continue
 		}
-		res.Processes[i] = decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(val)
+		res.Processes[i] = decodeStudioFlowPoolJobTransportToStudioFlowPoolJob(val)
 	}
-	res.Clients = make([]*StudioClientPackageItem, len(v.Clients))
+	res.Clients = make([]*StudioClientPackage, len(v.Clients))
 	for i, val := range v.Clients {
 		if val == nil {
 			res.Clients[i] = nil
 			continue
 		}
-		res.Clients[i] = decodeStudioClientPackageItemTransportToStudioClientPackageItem(val)
+		res.Clients[i] = decodeStudioClientPackageTransportToStudioClientPackage(val)
 	}
 
 	return res
 }
-func decodeStudioMethodItemTransportToStudioMethodItem(v *toolhttp.StudioMethodItemTransport) *StudioMethodItem {
-	res := &StudioMethodItem{
+func decodeStudioMethodTransportToStudioMethod(v *toolhttp.StudioMethodTransport) *StudioMethod {
+	res := &StudioMethod{
 		Name:        *v.Name,
 		ExposureKey: *v.ExposureKey,
 		Kind:        *v.Kind,
@@ -55623,8 +55622,8 @@ func decodeStudioContractTypeTransportToStudioContractType(v *toolhttp.StudioCon
 
 	return res
 }
-func decodeAgentPolicyItemTransportToAgentPolicyItem(v *toolhttp.AgentPolicyItemTransport) *AgentPolicyItem {
-	res := &AgentPolicyItem{
+func decodeAgentPolicyTransportToAgentPolicy(v *toolhttp.AgentPolicyTransport) *AgentPolicy {
+	res := &AgentPolicy{
 		AgentID:             *v.AgentID,
 		MaxExecutionSeconds: *v.MaxExecutionSeconds,
 		MaxToolCalls:        *v.MaxToolCalls,
@@ -55637,8 +55636,8 @@ func decodeAgentPolicyItemTransportToAgentPolicyItem(v *toolhttp.AgentPolicyItem
 
 	return res
 }
-func decodeToolContractItemTransportToToolContractItem(v *toolhttp.ToolContractItemTransport) *ToolContractItem {
-	res := &ToolContractItem{
+func decodeToolContractTransportToToolContract(v *toolhttp.ToolContractTransport) *ToolContract {
+	res := &ToolContract{
 		ID:                   *v.ID,
 		Toolset:              *v.Toolset,
 		Name:                 *v.Name,
@@ -55651,7 +55650,7 @@ func decodeToolContractItemTransportToToolContractItem(v *toolhttp.ToolContractI
 		BoundedResult:        *v.BoundedResult,
 	}
 	if v.InputBinding != nil {
-		res.InputBinding = decodeToolInputBindingItemTransportToToolInputBindingItem(v.InputBinding)
+		res.InputBinding = decodeToolInputBindingTransportToToolInputBinding(v.InputBinding)
 	}
 	res.InjectedFields = make([]string, len(v.InjectedFields))
 	for i, val := range v.InjectedFields {
@@ -55660,8 +55659,8 @@ func decodeToolContractItemTransportToToolContractItem(v *toolhttp.ToolContractI
 
 	return res
 }
-func decodeToolInputBindingItemTransportToToolInputBindingItem(v *toolhttp.ToolInputBindingItemTransport) *ToolInputBindingItem {
-	res := &ToolInputBindingItem{
+func decodeToolInputBindingTransportToToolInputBinding(v *toolhttp.ToolInputBindingTransport) *ToolInputBinding {
+	res := &ToolInputBinding{
 		ArgsSchema:               *v.ArgsSchema,
 		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
 		LookupArgsSchema:         v.LookupArgsSchema,
@@ -55674,8 +55673,8 @@ func decodeToolInputBindingItemTransportToToolInputBindingItem(v *toolhttp.ToolI
 
 	return res
 }
-func decodeStudioClientPackageItemTransportToStudioClientPackageItem(v *toolhttp.StudioClientPackageItemTransport) *StudioClientPackageItem {
-	res := &StudioClientPackageItem{
+func decodeStudioClientPackageTransportToStudioClientPackage(v *toolhttp.StudioClientPackageTransport) *StudioClientPackage {
+	res := &StudioClientPackage{
 		CallerService: *v.CallerService,
 		PackageName:   *v.PackageName,
 		TargetKey:     *v.TargetKey,
@@ -55689,8 +55688,8 @@ func decodeStudioClientPackageItemTransportToStudioClientPackageItem(v *toolhttp
 
 	return res
 }
-func decodeStudioPulseStreamItemTransportToStudioPulseStreamItem(v *toolhttp.StudioPulseStreamItemTransport) *StudioPulseStreamItem {
-	res := &StudioPulseStreamItem{
+func decodeStudioPulseStreamTransportToStudioPulseStream(v *toolhttp.StudioPulseStreamTransport) *StudioPulseStream {
+	res := &StudioPulseStream{
 		Key:         *v.Key,
 		Description: v.Description,
 		MaxLen:      *v.MaxLen,
@@ -55725,8 +55724,8 @@ func decodeStudioPulsePayloadTransportToStudioPulsePayload(v *toolhttp.StudioPul
 
 	return res
 }
-func decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(v *toolhttp.StudioPulsePoolItemTransport) *StudioPulsePoolItem {
-	res := &StudioPulsePoolItem{
+func decodeStudioPulsePoolTransportToStudioPulsePool(v *toolhttp.StudioPulsePoolTransport) *StudioPulsePool {
+	res := &StudioPulsePool{
 		Key:           *v.Key,
 		Description:   v.Description,
 		MaxQueuedJobs: *v.MaxQueuedJobs,
@@ -55752,8 +55751,8 @@ func decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(v *toolhttp.StudioP
 
 	return res
 }
-func decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(v *toolhttp.StudioDesignDocsItemTransport) *StudioDesignDocsItem {
-	res := &StudioDesignDocsItem{
+func decodeStudioDesignDocsTransportToStudioDesignDocs(v *toolhttp.StudioDesignDocsTransport) *StudioDesignDocs {
+	res := &StudioDesignDocs{
 		HasModularIndex: *v.HasModularIndex,
 	}
 	res.Files = make([]string, len(v.Files))
@@ -55772,13 +55771,13 @@ func decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(v *toolhttp.Studi
 		tv := val
 		res.DecisionDocs[tk] = tv
 	}
-	res.Refs = make([]*StudioDesignDocRefItem, len(v.Refs))
+	res.Refs = make([]*StudioDesignDocRef, len(v.Refs))
 	for i, val := range v.Refs {
 		if val == nil {
 			res.Refs[i] = nil
 			continue
 		}
-		res.Refs[i] = decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(val)
+		res.Refs[i] = decodeStudioDesignDocRefTransportToStudioDesignDocRef(val)
 	}
 	res.MarkdownFiles = make(map[string]string, len(v.MarkdownFiles))
 	for key, val := range v.MarkdownFiles {
@@ -55795,8 +55794,8 @@ func decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(v *toolhttp.Studi
 
 	return res
 }
-func decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(v *toolhttp.StudioDesignDocRefItemTransport) *StudioDesignDocRefItem {
-	res := &StudioDesignDocRefItem{
+func decodeStudioDesignDocRefTransportToStudioDesignDocRef(v *toolhttp.StudioDesignDocRefTransport) *StudioDesignDocRef {
+	res := &StudioDesignDocRef{
 		File:   *v.File,
 		Line:   *v.Line,
 		Kind:   *v.Kind,
@@ -55805,16 +55804,16 @@ func decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(v *toolhttp.S
 
 	return res
 }
-func encodeStudioModelViewItemToStudioModelViewItemTransport(v *StudioModelViewItem) *toolhttp.StudioModelViewItemTransport {
-	res := &toolhttp.StudioModelViewItemTransport{
+func encodeStudioModelViewToStudioModelViewTransport(v *StudioModelView) *toolhttp.StudioModelViewTransport {
+	res := &toolhttp.StudioModelViewTransport{
 		ViewKey: &v.ViewKey,
 		Title:   v.Title,
 	}
 
 	return res
 }
-func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.StudioAreaItemTransport {
-	res := &toolhttp.StudioAreaItemTransport{
+func encodeStudioAreaToStudioAreaTransport(v *StudioArea) *toolhttp.StudioAreaTransport {
+	res := &toolhttp.StudioAreaTransport{
 		Key:          &v.Key,
 		Title:        &v.Title,
 		Description:  v.Description,
@@ -55827,51 +55826,51 @@ func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.
 
 	return res
 }
-func encodeStudioFlowItemToStudioFlowItemTransport(v *StudioFlowItem) *toolhttp.StudioFlowItemTransport {
-	res := &toolhttp.StudioFlowItemTransport{
+func encodeStudioFlowToStudioFlowTransport(v *StudioFlow) *toolhttp.StudioFlowTransport {
+	res := &toolhttp.StudioFlowTransport{
 		Key:            &v.Key,
 		Title:          &v.Title,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       &v.Complete,
 	}
-	res.Steps = make([]*toolhttp.StudioFlowStepItemTransport, len(v.Steps))
+	res.Steps = make([]*toolhttp.StudioFlowStepTransport, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = encodeStudioFlowStepItemToStudioFlowStepItemTransport(val)
+		res.Steps[i] = encodeStudioFlowStepToStudioFlowStepTransport(val)
 	}
-	res.Branches = make([]*toolhttp.StudioFlowBranchItemTransport, len(v.Branches))
+	res.Branches = make([]*toolhttp.StudioFlowBranchTransport, len(v.Branches))
 	for i, val := range v.Branches {
 		if val == nil {
 			res.Branches[i] = nil
 			continue
 		}
-		res.Branches[i] = encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(val)
+		res.Branches[i] = encodeStudioFlowBranchToStudioFlowBranchTransport(val)
 	}
-	res.Examples = make([]*toolhttp.StudioFlowExampleItemTransport, len(v.Examples))
+	res.Examples = make([]*toolhttp.StudioFlowExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(val)
+		res.Examples[i] = encodeStudioFlowExampleToStudioFlowExampleTransport(val)
 	}
-	res.Decisions = make([]*toolhttp.StudioDecisionItemTransport, len(v.Decisions))
+	res.Decisions = make([]*toolhttp.StudioDecisionTransport, len(v.Decisions))
 	for i, val := range v.Decisions {
 		if val == nil {
 			res.Decisions[i] = nil
 			continue
 		}
-		res.Decisions[i] = encodeStudioDecisionItemToStudioDecisionItemTransport(val)
+		res.Decisions[i] = encodeStudioDecisionToStudioDecisionTransport(val)
 	}
 
 	return res
 }
-func encodeStudioFlowStepItemToStudioFlowStepItemTransport(v *StudioFlowStepItem) *toolhttp.StudioFlowStepItemTransport {
-	res := &toolhttp.StudioFlowStepItemTransport{
+func encodeStudioFlowStepToStudioFlowStepTransport(v *StudioFlowStep) *toolhttp.StudioFlowStepTransport {
+	res := &toolhttp.StudioFlowStepTransport{
 		Key:                  &v.Key,
 		Kind:                 &v.Kind,
 		ActorKey:             v.ActorKey,
@@ -55894,67 +55893,67 @@ func encodeStudioFlowStepItemToStudioFlowStepItemTransport(v *StudioFlowStepItem
 	for i, val := range v.After {
 		res.After[i] = val
 	}
-	res.Calls = make([]*toolhttp.StudioFlowCallItemTransport, len(v.Calls))
+	res.Calls = make([]*toolhttp.StudioFlowCallTransport, len(v.Calls))
 	for i, val := range v.Calls {
 		if val == nil {
 			res.Calls[i] = nil
 			continue
 		}
-		res.Calls[i] = encodeStudioFlowCallItemToStudioFlowCallItemTransport(val)
+		res.Calls[i] = encodeStudioFlowCallToStudioFlowCallTransport(val)
 	}
-	res.Publishes = make([]*toolhttp.StudioFlowStreamEventItemTransport, len(v.Publishes))
+	res.Publishes = make([]*toolhttp.StudioFlowStreamEventTransport, len(v.Publishes))
 	for i, val := range v.Publishes {
 		if val == nil {
 			res.Publishes[i] = nil
 			continue
 		}
-		res.Publishes[i] = encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(val)
+		res.Publishes[i] = encodeStudioFlowStreamEventToStudioFlowStreamEventTransport(val)
 	}
-	res.Dispatches = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Dispatches))
+	res.Dispatches = make([]*toolhttp.StudioFlowPoolJobTransport, len(v.Dispatches))
 	for i, val := range v.Dispatches {
 		if val == nil {
 			res.Dispatches[i] = nil
 			continue
 		}
-		res.Dispatches[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+		res.Dispatches[i] = encodeStudioFlowPoolJobToStudioFlowPoolJobTransport(val)
 	}
-	res.Processes = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Processes))
+	res.Processes = make([]*toolhttp.StudioFlowPoolJobTransport, len(v.Processes))
 	for i, val := range v.Processes {
 		if val == nil {
 			res.Processes[i] = nil
 			continue
 		}
-		res.Processes[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+		res.Processes[i] = encodeStudioFlowPoolJobToStudioFlowPoolJobTransport(val)
 	}
 
 	return res
 }
-func encodeStudioFlowCallItemToStudioFlowCallItemTransport(v *StudioFlowCallItem) *toolhttp.StudioFlowCallItemTransport {
-	res := &toolhttp.StudioFlowCallItemTransport{
+func encodeStudioFlowCallToStudioFlowCallTransport(v *StudioFlowCall) *toolhttp.StudioFlowCallTransport {
+	res := &toolhttp.StudioFlowCallTransport{
 		ServiceKey: &v.ServiceKey,
 		Operation:  &v.Operation,
 	}
 
 	return res
 }
-func encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(v *StudioFlowStreamEventItem) *toolhttp.StudioFlowStreamEventItemTransport {
-	res := &toolhttp.StudioFlowStreamEventItemTransport{
+func encodeStudioFlowStreamEventToStudioFlowStreamEventTransport(v *StudioFlowStreamEvent) *toolhttp.StudioFlowStreamEventTransport {
+	res := &toolhttp.StudioFlowStreamEventTransport{
 		StreamKey: &v.StreamKey,
 		Topic:     &v.Topic,
 	}
 
 	return res
 }
-func encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(v *StudioFlowPoolJobItem) *toolhttp.StudioFlowPoolJobItemTransport {
-	res := &toolhttp.StudioFlowPoolJobItemTransport{
+func encodeStudioFlowPoolJobToStudioFlowPoolJobTransport(v *StudioFlowPoolJob) *toolhttp.StudioFlowPoolJobTransport {
+	res := &toolhttp.StudioFlowPoolJobTransport{
 		PoolKey: &v.PoolKey,
 		JobType: &v.JobType,
 	}
 
 	return res
 }
-func encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(v *StudioFlowBranchItem) *toolhttp.StudioFlowBranchItemTransport {
-	res := &toolhttp.StudioFlowBranchItemTransport{
+func encodeStudioFlowBranchToStudioFlowBranchTransport(v *StudioFlowBranch) *toolhttp.StudioFlowBranchTransport {
+	res := &toolhttp.StudioFlowBranchTransport{
 		Label:          &v.Label,
 		DiagramViewKey: v.DiagramViewKey,
 	}
@@ -55965,8 +55964,8 @@ func encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(v *StudioFlowBran
 
 	return res
 }
-func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowExampleItem) *toolhttp.StudioFlowExampleItemTransport {
-	res := &toolhttp.StudioFlowExampleItemTransport{
+func encodeStudioFlowExampleToStudioFlowExampleTransport(v *StudioFlowExample) *toolhttp.StudioFlowExampleTransport {
+	res := &toolhttp.StudioFlowExampleTransport{
 		Key:              &v.Key,
 		Title:            &v.Title,
 		Input:            &v.Input,
@@ -55984,8 +55983,8 @@ func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowEx
 
 	return res
 }
-func encodeStudioDecisionItemToStudioDecisionItemTransport(v *StudioDecisionItem) *toolhttp.StudioDecisionItemTransport {
-	res := &toolhttp.StudioDecisionItemTransport{
+func encodeStudioDecisionToStudioDecisionTransport(v *StudioDecision) *toolhttp.StudioDecisionTransport {
+	res := &toolhttp.StudioDecisionTransport{
 		Key:                &v.Key,
 		FlowKey:            &v.FlowKey,
 		StepKey:            v.StepKey,
@@ -55993,38 +55992,38 @@ func encodeStudioDecisionItemToStudioDecisionItemTransport(v *StudioDecisionItem
 		ArchitectView:      v.ArchitectView,
 		AddressesFindingID: v.AddressesFindingID,
 	}
-	res.Options = make([]*toolhttp.StudioDecisionOptionItemTransport, len(v.Options))
+	res.Options = make([]*toolhttp.StudioDecisionOptionTransport, len(v.Options))
 	for i, val := range v.Options {
 		if val == nil {
 			res.Options[i] = nil
 			continue
 		}
-		res.Options[i] = encodeStudioDecisionOptionItemToStudioDecisionOptionItemTransport(val)
+		res.Options[i] = encodeStudioDecisionOptionToStudioDecisionOptionTransport(val)
 	}
 
 	return res
 }
-func encodeStudioDecisionOptionItemToStudioDecisionOptionItemTransport(v *StudioDecisionOptionItem) *toolhttp.StudioDecisionOptionItemTransport {
-	res := &toolhttp.StudioDecisionOptionItemTransport{
+func encodeStudioDecisionOptionToStudioDecisionOptionTransport(v *StudioDecisionOption) *toolhttp.StudioDecisionOptionTransport {
+	res := &toolhttp.StudioDecisionOptionTransport{
 		Label:              &v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              &v.Draft,
 		NoStructuralChange: &v.NoStructuralChange,
 	}
-	res.Deltas = make([]*toolhttp.StudioProposedDeltaItemTransport, len(v.Deltas))
+	res.Deltas = make([]*toolhttp.StudioProposedDeltaTransport, len(v.Deltas))
 	for i, val := range v.Deltas {
 		if val == nil {
 			res.Deltas[i] = nil
 			continue
 		}
-		res.Deltas[i] = encodeStudioProposedDeltaItemToStudioProposedDeltaItemTransport(val)
+		res.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
 	}
 
 	return res
 }
-func encodeStudioProposedDeltaItemToStudioProposedDeltaItemTransport(v *StudioProposedDeltaItem) *toolhttp.StudioProposedDeltaItemTransport {
-	res := &toolhttp.StudioProposedDeltaItemTransport{
+func encodeStudioProposedDeltaToStudioProposedDeltaTransport(v *StudioProposedDelta) *toolhttp.StudioProposedDeltaTransport {
+	res := &toolhttp.StudioProposedDeltaTransport{
 		Op:            &v.Op,
 		Target:        &v.Target,
 		Detail:        v.Detail,
@@ -56036,8 +56035,8 @@ func encodeStudioProposedDeltaItemToStudioProposedDeltaItemTransport(v *StudioPr
 
 	return res
 }
-func encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(v *DecisionAnswerStateItem) *toolhttp.DecisionAnswerStateItemTransport {
-	res := &toolhttp.DecisionAnswerStateItemTransport{
+func encodeDecisionAnswerStateToDecisionAnswerStateTransport(v *DecisionAnswerState) *toolhttp.DecisionAnswerStateTransport {
+	res := &toolhttp.DecisionAnswerStateTransport{
 		DecisionKey:        &v.DecisionKey,
 		Answer:             &v.Answer,
 		Commitment:         v.Commitment,
@@ -56053,19 +56052,19 @@ func encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(v *Studio
 	res := &toolhttp.StudioAgreementReadinessTransport{
 		State: &v.State,
 	}
-	res.Blockers = make([]*toolhttp.StudioAgreementBlockerItemTransport, len(v.Blockers))
+	res.Blockers = make([]*toolhttp.StudioAgreementBlockerTransport, len(v.Blockers))
 	for i, val := range v.Blockers {
 		if val == nil {
 			res.Blockers[i] = nil
 			continue
 		}
-		res.Blockers[i] = encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(val)
+		res.Blockers[i] = encodeStudioAgreementBlockerToStudioAgreementBlockerTransport(val)
 	}
 
 	return res
 }
-func encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(v *StudioAgreementBlockerItem) *toolhttp.StudioAgreementBlockerItemTransport {
-	res := &toolhttp.StudioAgreementBlockerItemTransport{
+func encodeStudioAgreementBlockerToStudioAgreementBlockerTransport(v *StudioAgreementBlocker) *toolhttp.StudioAgreementBlockerTransport {
+	res := &toolhttp.StudioAgreementBlockerTransport{
 		Kind:      &v.Kind,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
@@ -56073,26 +56072,26 @@ func encodeStudioAgreementBlockerItemToStudioAgreementBlockerItemTransport(v *St
 
 	return res
 }
-func encodeTraceTickItemToTraceTickItemTransport(v *TraceTickItem) *toolhttp.TraceTickItemTransport {
-	res := &toolhttp.TraceTickItemTransport{
+func encodeTraceTickToTraceTickTransport(v *TraceTick) *toolhttp.TraceTickTransport {
+	res := &toolhttp.TraceTickTransport{
 		FlowKey:     &v.FlowKey,
 		BranchLabel: v.BranchLabel,
 		ExampleKey:  v.ExampleKey,
 		TickIndex:   &v.TickIndex,
 	}
-	res.Steps = make([]*toolhttp.TraceStepCueItemTransport, len(v.Steps))
+	res.Steps = make([]*toolhttp.TraceStepCueTransport, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = encodeTraceStepCueItemToTraceStepCueItemTransport(val)
+		res.Steps[i] = encodeTraceStepCueToTraceStepCueTransport(val)
 	}
 
 	return res
 }
-func encodeTraceStepCueItemToTraceStepCueItemTransport(v *TraceStepCueItem) *toolhttp.TraceStepCueItemTransport {
-	res := &toolhttp.TraceStepCueItemTransport{
+func encodeTraceStepCueToTraceStepCueTransport(v *TraceStepCue) *toolhttp.TraceStepCueTransport {
+	res := &toolhttp.TraceStepCueTransport{
 		StepKey:      &v.StepKey,
 		AreaKey:      v.AreaKey,
 		ContainerKey: v.ContainerKey,
@@ -56107,8 +56106,8 @@ func encodeTraceStepCueItemToTraceStepCueItemTransport(v *TraceStepCueItem) *too
 
 	return res
 }
-func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *StudioServiceContractItem) *toolhttp.StudioServiceContractItemTransport {
-	res := &toolhttp.StudioServiceContractItemTransport{
+func encodeStudioServiceContractToStudioServiceContractTransport(v *StudioServiceContract) *toolhttp.StudioServiceContractTransport {
+	res := &toolhttp.StudioServiceContractTransport{
 		ServiceKey:   &v.ServiceKey,
 		ContainerKey: v.ContainerKey,
 		Title:        &v.Title,
@@ -56127,13 +56126,13 @@ func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *Stud
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*toolhttp.StudioMethodItemTransport, len(v.Methods))
+	res.Methods = make([]*toolhttp.StudioMethodTransport, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = encodeStudioMethodItemToStudioMethodItemTransport(val)
+		res.Methods[i] = encodeStudioMethodToStudioMethodTransport(val)
 	}
 	res.Types = make([]*toolhttp.StudioContractTypeTransport, len(v.Types))
 	for i, val := range v.Types {
@@ -56143,67 +56142,67 @@ func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *Stud
 		}
 		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 	}
-	res.Agents = make([]*toolhttp.AgentPolicyItemTransport, len(v.Agents))
+	res.Agents = make([]*toolhttp.AgentPolicyTransport, len(v.Agents))
 	for i, val := range v.Agents {
 		if val == nil {
 			res.Agents[i] = nil
 			continue
 		}
-		res.Agents[i] = encodeAgentPolicyItemToAgentPolicyItemTransport(val)
+		res.Agents[i] = encodeAgentPolicyToAgentPolicyTransport(val)
 	}
-	res.AgentTools = make([]*toolhttp.ToolContractItemTransport, len(v.AgentTools))
+	res.AgentTools = make([]*toolhttp.ToolContractTransport, len(v.AgentTools))
 	for i, val := range v.AgentTools {
 		if val == nil {
 			res.AgentTools[i] = nil
 			continue
 		}
-		res.AgentTools[i] = encodeToolContractItemToToolContractItemTransport(val)
+		res.AgentTools[i] = encodeToolContractToToolContractTransport(val)
 	}
-	res.Publishes = make([]*toolhttp.StudioFlowStreamEventItemTransport, len(v.Publishes))
+	res.Publishes = make([]*toolhttp.StudioFlowStreamEventTransport, len(v.Publishes))
 	for i, val := range v.Publishes {
 		if val == nil {
 			res.Publishes[i] = nil
 			continue
 		}
-		res.Publishes[i] = encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(val)
+		res.Publishes[i] = encodeStudioFlowStreamEventToStudioFlowStreamEventTransport(val)
 	}
-	res.Subscribes = make([]*toolhttp.StudioFlowStreamEventItemTransport, len(v.Subscribes))
+	res.Subscribes = make([]*toolhttp.StudioFlowStreamEventTransport, len(v.Subscribes))
 	for i, val := range v.Subscribes {
 		if val == nil {
 			res.Subscribes[i] = nil
 			continue
 		}
-		res.Subscribes[i] = encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(val)
+		res.Subscribes[i] = encodeStudioFlowStreamEventToStudioFlowStreamEventTransport(val)
 	}
-	res.Dispatches = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Dispatches))
+	res.Dispatches = make([]*toolhttp.StudioFlowPoolJobTransport, len(v.Dispatches))
 	for i, val := range v.Dispatches {
 		if val == nil {
 			res.Dispatches[i] = nil
 			continue
 		}
-		res.Dispatches[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+		res.Dispatches[i] = encodeStudioFlowPoolJobToStudioFlowPoolJobTransport(val)
 	}
-	res.Processes = make([]*toolhttp.StudioFlowPoolJobItemTransport, len(v.Processes))
+	res.Processes = make([]*toolhttp.StudioFlowPoolJobTransport, len(v.Processes))
 	for i, val := range v.Processes {
 		if val == nil {
 			res.Processes[i] = nil
 			continue
 		}
-		res.Processes[i] = encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(val)
+		res.Processes[i] = encodeStudioFlowPoolJobToStudioFlowPoolJobTransport(val)
 	}
-	res.Clients = make([]*toolhttp.StudioClientPackageItemTransport, len(v.Clients))
+	res.Clients = make([]*toolhttp.StudioClientPackageTransport, len(v.Clients))
 	for i, val := range v.Clients {
 		if val == nil {
 			res.Clients[i] = nil
 			continue
 		}
-		res.Clients[i] = encodeStudioClientPackageItemToStudioClientPackageItemTransport(val)
+		res.Clients[i] = encodeStudioClientPackageToStudioClientPackageTransport(val)
 	}
 
 	return res
 }
-func encodeStudioMethodItemToStudioMethodItemTransport(v *StudioMethodItem) *toolhttp.StudioMethodItemTransport {
-	res := &toolhttp.StudioMethodItemTransport{
+func encodeStudioMethodToStudioMethodTransport(v *StudioMethod) *toolhttp.StudioMethodTransport {
+	res := &toolhttp.StudioMethodTransport{
 		Name:        &v.Name,
 		ExposureKey: &v.ExposureKey,
 		Kind:        &v.Kind,
@@ -56493,8 +56492,8 @@ func encodeStudioContractTypeToStudioContractTypeTransport(v *StudioContractType
 
 	return res
 }
-func encodeAgentPolicyItemToAgentPolicyItemTransport(v *AgentPolicyItem) *toolhttp.AgentPolicyItemTransport {
-	res := &toolhttp.AgentPolicyItemTransport{
+func encodeAgentPolicyToAgentPolicyTransport(v *AgentPolicy) *toolhttp.AgentPolicyTransport {
+	res := &toolhttp.AgentPolicyTransport{
 		AgentID:             &v.AgentID,
 		MaxExecutionSeconds: &v.MaxExecutionSeconds,
 		MaxToolCalls:        &v.MaxToolCalls,
@@ -56507,8 +56506,8 @@ func encodeAgentPolicyItemToAgentPolicyItemTransport(v *AgentPolicyItem) *toolht
 
 	return res
 }
-func encodeToolContractItemToToolContractItemTransport(v *ToolContractItem) *toolhttp.ToolContractItemTransport {
-	res := &toolhttp.ToolContractItemTransport{
+func encodeToolContractToToolContractTransport(v *ToolContract) *toolhttp.ToolContractTransport {
+	res := &toolhttp.ToolContractTransport{
 		ID:                   &v.ID,
 		Toolset:              &v.Toolset,
 		Name:                 &v.Name,
@@ -56521,7 +56520,7 @@ func encodeToolContractItemToToolContractItemTransport(v *ToolContractItem) *too
 		BoundedResult:        &v.BoundedResult,
 	}
 	if v.InputBinding != nil {
-		res.InputBinding = encodeToolInputBindingItemToToolInputBindingItemTransport(v.InputBinding)
+		res.InputBinding = encodeToolInputBindingToToolInputBindingTransport(v.InputBinding)
 	}
 	res.InjectedFields = make([]string, len(v.InjectedFields))
 	for i, val := range v.InjectedFields {
@@ -56530,8 +56529,8 @@ func encodeToolContractItemToToolContractItemTransport(v *ToolContractItem) *too
 
 	return res
 }
-func encodeToolInputBindingItemToToolInputBindingItemTransport(v *ToolInputBindingItem) *toolhttp.ToolInputBindingItemTransport {
-	res := &toolhttp.ToolInputBindingItemTransport{
+func encodeToolInputBindingToToolInputBindingTransport(v *ToolInputBinding) *toolhttp.ToolInputBindingTransport {
+	res := &toolhttp.ToolInputBindingTransport{
 		ArgsSchema:               &v.ArgsSchema,
 		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
 		LookupArgsSchema:         v.LookupArgsSchema,
@@ -56544,8 +56543,8 @@ func encodeToolInputBindingItemToToolInputBindingItemTransport(v *ToolInputBindi
 
 	return res
 }
-func encodeStudioClientPackageItemToStudioClientPackageItemTransport(v *StudioClientPackageItem) *toolhttp.StudioClientPackageItemTransport {
-	res := &toolhttp.StudioClientPackageItemTransport{
+func encodeStudioClientPackageToStudioClientPackageTransport(v *StudioClientPackage) *toolhttp.StudioClientPackageTransport {
+	res := &toolhttp.StudioClientPackageTransport{
 		CallerService: &v.CallerService,
 		PackageName:   &v.PackageName,
 		TargetKey:     &v.TargetKey,
@@ -56559,8 +56558,8 @@ func encodeStudioClientPackageItemToStudioClientPackageItemTransport(v *StudioCl
 
 	return res
 }
-func encodeStudioPulseStreamItemToStudioPulseStreamItemTransport(v *StudioPulseStreamItem) *toolhttp.StudioPulseStreamItemTransport {
-	res := &toolhttp.StudioPulseStreamItemTransport{
+func encodeStudioPulseStreamToStudioPulseStreamTransport(v *StudioPulseStream) *toolhttp.StudioPulseStreamTransport {
+	res := &toolhttp.StudioPulseStreamTransport{
 		Key:         &v.Key,
 		Description: v.Description,
 		MaxLen:      &v.MaxLen,
@@ -56595,8 +56594,8 @@ func encodeStudioPulsePayloadToStudioPulsePayloadTransport(v *StudioPulsePayload
 
 	return res
 }
-func encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(v *StudioPulsePoolItem) *toolhttp.StudioPulsePoolItemTransport {
-	res := &toolhttp.StudioPulsePoolItemTransport{
+func encodeStudioPulsePoolToStudioPulsePoolTransport(v *StudioPulsePool) *toolhttp.StudioPulsePoolTransport {
+	res := &toolhttp.StudioPulsePoolTransport{
 		Key:           &v.Key,
 		Description:   v.Description,
 		MaxQueuedJobs: &v.MaxQueuedJobs,
@@ -56622,8 +56621,8 @@ func encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(v *StudioPulsePoolI
 
 	return res
 }
-func encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(v *StudioDesignDocsItem) *toolhttp.StudioDesignDocsItemTransport {
-	res := &toolhttp.StudioDesignDocsItemTransport{
+func encodeStudioDesignDocsToStudioDesignDocsTransport(v *StudioDesignDocs) *toolhttp.StudioDesignDocsTransport {
+	res := &toolhttp.StudioDesignDocsTransport{
 		HasModularIndex: &v.HasModularIndex,
 	}
 	res.Files = make([]string, len(v.Files))
@@ -56642,13 +56641,13 @@ func encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(v *StudioDesignDo
 		tv := val
 		res.DecisionDocs[tk] = tv
 	}
-	res.Refs = make([]*toolhttp.StudioDesignDocRefItemTransport, len(v.Refs))
+	res.Refs = make([]*toolhttp.StudioDesignDocRefTransport, len(v.Refs))
 	for i, val := range v.Refs {
 		if val == nil {
 			res.Refs[i] = nil
 			continue
 		}
-		res.Refs[i] = encodeStudioDesignDocRefItemToStudioDesignDocRefItemTransport(val)
+		res.Refs[i] = encodeStudioDesignDocRefToStudioDesignDocRefTransport(val)
 	}
 	res.MarkdownFiles = make(map[string]string, len(v.MarkdownFiles))
 	for key, val := range v.MarkdownFiles {
@@ -56665,8 +56664,8 @@ func encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(v *StudioDesignDo
 
 	return res
 }
-func encodeStudioDesignDocRefItemToStudioDesignDocRefItemTransport(v *StudioDesignDocRefItem) *toolhttp.StudioDesignDocRefItemTransport {
-	res := &toolhttp.StudioDesignDocRefItemTransport{
+func encodeStudioDesignDocRefToStudioDesignDocRefTransport(v *StudioDesignDocRef) *toolhttp.StudioDesignDocRefTransport {
+	res := &toolhttp.StudioDesignDocRefTransport{
 		File:   &v.File,
 		Line:   &v.Line,
 		Kind:   &v.Kind,
@@ -56901,7 +56900,7 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		BaseGeneration:  v.BaseGeneration,
 		AssembledCommit: v.AssembledCommit,
 	}
-	var writtenTestsValue toolhttp.WrittenTests
+	var writtenTestsValue toolhttp.AcceptedTestSnapshot
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
 		actual, _ := v.WrittenTests.AsNotUsed()
@@ -56941,8 +56940,8 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 
 	return res
 }
-func decodeChangeListItemTransportToChangeListItem(v *toolhttp.ChangeListItemTransport) *ChangeListItem {
-	res := &ChangeListItem{
+func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransport) *ChangeSummary {
+	res := &ChangeSummary{
 		ChangeID:         *v.ChangeID,
 		Summary:          *v.Summary,
 		Status:           *v.Status,
@@ -56951,13 +56950,13 @@ func decodeChangeListItemTransportToChangeListItem(v *toolhttp.ChangeListItemTra
 		SavedAt:          *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
-		res.LatestVerification = decodeLatestVerificationItemTransportToLatestVerificationItem(v.LatestVerification)
+		res.LatestVerification = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestVerification)
 	}
 
 	return res
 }
-func decodeLatestVerificationItemTransportToLatestVerificationItem(v *toolhttp.LatestVerificationItemTransport) *LatestVerificationItem {
-	res := &LatestVerificationItem{
+func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.VerificationRunSummaryTransport) *VerificationRunSummary {
+	res := &VerificationRunSummary{
 		RunID:         *v.RunID,
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
@@ -56975,8 +56974,8 @@ func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChange
 
 	return res
 }
-func decodeQueuedBuildItemTransportToQueuedBuildItem(v *toolhttp.QueuedBuildItemTransport) *QueuedBuildItem {
-	res := &QueuedBuildItem{
+func decodeQueuedBuildTransportToQueuedBuild(v *toolhttp.QueuedBuildTransport) *QueuedBuild {
+	res := &QueuedBuild{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		LastError:       v.LastError,
@@ -56993,8 +56992,8 @@ func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSumm
 
 	return res
 }
-func encodeChangeListItemToChangeListItemTransport(v *ChangeListItem) *toolhttp.ChangeListItemTransport {
-	res := &toolhttp.ChangeListItemTransport{
+func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.ChangeSummaryTransport {
+	res := &toolhttp.ChangeSummaryTransport{
 		ChangeID:         &v.ChangeID,
 		Summary:          &v.Summary,
 		Status:           &v.Status,
@@ -57003,13 +57002,13 @@ func encodeChangeListItemToChangeListItemTransport(v *ChangeListItem) *toolhttp.
 		SavedAt:          &v.SavedAt,
 	}
 	if v.LatestVerification != nil {
-		res.LatestVerification = encodeLatestVerificationItemToLatestVerificationItemTransport(v.LatestVerification)
+		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)
 	}
 
 	return res
 }
-func encodeLatestVerificationItemToLatestVerificationItemTransport(v *LatestVerificationItem) *toolhttp.LatestVerificationItemTransport {
-	res := &toolhttp.LatestVerificationItemTransport{
+func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *VerificationRunSummary) *toolhttp.VerificationRunSummaryTransport {
+	res := &toolhttp.VerificationRunSummaryTransport{
 		RunID:         &v.RunID,
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
@@ -57027,8 +57026,8 @@ func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *toolht
 
 	return res
 }
-func encodeQueuedBuildItemToQueuedBuildItemTransport(v *QueuedBuildItem) *toolhttp.QueuedBuildItemTransport {
-	res := &toolhttp.QueuedBuildItemTransport{
+func encodeQueuedBuildToQueuedBuildTransport(v *QueuedBuild) *toolhttp.QueuedBuildTransport {
+	res := &toolhttp.QueuedBuildTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 		LastError:       v.LastError,
@@ -57045,8 +57044,8 @@ func encodeOpenBuildSummaryToOpenBuildSummaryTransport(v *OpenBuildSummary) *too
 
 	return res
 }
-func decodeTestWriterAssignmentItemTransportToTestWriterAssignmentItem(v *toolhttp.TestWriterAssignmentItemTransport) *TestWriterAssignmentItem {
-	res := &TestWriterAssignmentItem{
+func decodeTestWriterAssignmentSummaryTransportToTestWriterAssignmentSummary(v *toolhttp.TestWriterAssignmentSummaryTransport) *TestWriterAssignmentSummary {
+	res := &TestWriterAssignmentSummary{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		InForce:         *v.InForce,
@@ -57055,8 +57054,8 @@ func decodeTestWriterAssignmentItemTransportToTestWriterAssignmentItem(v *toolht
 
 	return res
 }
-func encodeTestWriterAssignmentItemToTestWriterAssignmentItemTransport(v *TestWriterAssignmentItem) *toolhttp.TestWriterAssignmentItemTransport {
-	res := &toolhttp.TestWriterAssignmentItemTransport{
+func encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(v *TestWriterAssignmentSummary) *toolhttp.TestWriterAssignmentSummaryTransport {
+	res := &toolhttp.TestWriterAssignmentSummaryTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 		InForce:         &v.InForce,
@@ -57109,8 +57108,8 @@ func encodeTraceSpanToTraceSpanTransport(v *TraceSpan) *toolhttp.TraceSpanTransp
 
 	return res
 }
-func decodeVerificationStatusResultTransportToVerificationStatusResult(v *toolhttp.VerificationStatusResultTransport) *VerificationStatusResult {
-	res := &VerificationStatusResult{
+func decodeVerificationRunTransportToVerificationRun(v *toolhttp.VerificationRunTransport) *VerificationRun {
+	res := &VerificationRun{
 		RunID:                *v.RunID,
 		ChangeID:             *v.ChangeID,
 		RequestRevision:      *v.RequestRevision,
@@ -57119,26 +57118,6 @@ func decodeVerificationStatusResultTransportToVerificationStatusResult(v *toolht
 		AcceptedAt:           *v.AcceptedAt,
 		InputsCurrent:        *v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
-	}
-	switch string(v.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := v.TestSource.AsEvaluator()
-		var obj *OperatorEvaluatorTests
-		if actual != nil {
-			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
-		}
-		u := res.TestSource
-		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
-		res.TestSource = u
-	case "written_tests":
-		actual, _ := v.TestSource.AsWrittenTests()
-		var obj *AgentWrittenTests
-		if actual != nil {
-			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
-		}
-		u := res.TestSource
-		u.SetWrittenTests((*AgentWrittenTests)(obj))
-		res.TestSource = u
 	}
 	switch string(v.State.Kind()) {
 	case "running":
@@ -57169,11 +57148,31 @@ func decodeVerificationStatusResultTransportToVerificationStatusResult(v *toolht
 		u.SetNotCompleted((*VerificationNotCompleted)(obj))
 		res.State = u
 	}
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *OperatorEvaluatorTests
+		if actual != nil {
+			obj = decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(actual)
+		}
+		u := res.TestSource
+		u.SetEvaluator((*OperatorEvaluatorTests)(obj))
+		res.TestSource = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *AgentWrittenTests
+		if actual != nil {
+			obj = decodeAgentWrittenTestsTransportToAgentWrittenTests(actual)
+		}
+		u := res.TestSource
+		u.SetWrittenTests((*AgentWrittenTests)(obj))
+		res.TestSource = u
+	}
 
 	return res
 }
-func encodeVerificationStatusResultToVerificationStatusResultTransport(v *VerificationStatusResult) *toolhttp.VerificationStatusResultTransport {
-	res := &toolhttp.VerificationStatusResultTransport{
+func encodeVerificationRunToVerificationRunTransport(v *VerificationRun) *toolhttp.VerificationRunTransport {
+	res := &toolhttp.VerificationRunTransport{
 		RunID:                &v.RunID,
 		ChangeID:             &v.ChangeID,
 		RequestRevision:      &v.RequestRevision,
@@ -57183,29 +57182,7 @@ func encodeVerificationStatusResultToVerificationStatusResultTransport(v *Verifi
 		InputsCurrent:        &v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
 	}
-	var testSourceValue toolhttp.TestSource
-	switch string(v.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := v.TestSource.AsEvaluator()
-		var obj *toolhttp.OperatorEvaluatorTestsTransport
-		if actual != nil {
-			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
-		testSourceValue = u
-	case "written_tests":
-		actual, _ := v.TestSource.AsWrittenTests()
-		var obj *toolhttp.AgentWrittenTestsTransport
-		if actual != nil {
-			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
-		}
-		u := testSourceValue
-		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
-		testSourceValue = u
-	}
-	res.TestSource = &testSourceValue
-	var stateValue toolhttp.State
+	var stateValue toolhttp.VerificationRunState
 	switch string(v.State.Kind()) {
 	case "running":
 		actual, _ := v.State.AsRunning()
@@ -57236,11 +57213,33 @@ func encodeVerificationStatusResultToVerificationStatusResultTransport(v *Verifi
 		stateValue = u
 	}
 	res.State = &stateValue
+	var testSourceValue toolhttp.VerificationTestSource
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *toolhttp.OperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*toolhttp.OperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *toolhttp.AgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToAgentWrittenTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*toolhttp.AgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
 
 	return res
 }
-func decodeC4ContainerItemTransportToC4ContainerItem(v *toolhttp.C4ContainerItemTransport) *C4ContainerItem {
-	res := &C4ContainerItem{
+func decodeC4ContainerTransportToC4Container(v *toolhttp.C4ContainerTransport) *C4Container {
+	res := &C4Container{
 		ID:          *v.ID,
 		Name:        *v.Name,
 		Kind:        *v.Kind,
@@ -57249,8 +57248,8 @@ func decodeC4ContainerItemTransportToC4ContainerItem(v *toolhttp.C4ContainerItem
 
 	return res
 }
-func decodeC4EdgeItemTransportToC4EdgeItem(v *toolhttp.C4EdgeItemTransport) *C4EdgeItem {
-	res := &C4EdgeItem{
+func decodeC4EdgeTransportToC4Edge(v *toolhttp.C4EdgeTransport) *C4Edge {
+	res := &C4Edge{
 		FromID:   *v.FromID,
 		ToID:     *v.ToID,
 		Protocol: *v.Protocol,
@@ -57258,8 +57257,8 @@ func decodeC4EdgeItemTransportToC4EdgeItem(v *toolhttp.C4EdgeItemTransport) *C4E
 
 	return res
 }
-func encodeC4ContainerItemToC4ContainerItemTransport(v *C4ContainerItem) *toolhttp.C4ContainerItemTransport {
-	res := &toolhttp.C4ContainerItemTransport{
+func encodeC4ContainerToC4ContainerTransport(v *C4Container) *toolhttp.C4ContainerTransport {
+	res := &toolhttp.C4ContainerTransport{
 		ID:          &v.ID,
 		Name:        &v.Name,
 		Kind:        &v.Kind,
@@ -57268,8 +57267,8 @@ func encodeC4ContainerItemToC4ContainerItemTransport(v *C4ContainerItem) *toolht
 
 	return res
 }
-func encodeC4EdgeItemToC4EdgeItemTransport(v *C4EdgeItem) *toolhttp.C4EdgeItemTransport {
-	res := &toolhttp.C4EdgeItemTransport{
+func encodeC4EdgeToC4EdgeTransport(v *C4Edge) *toolhttp.C4EdgeTransport {
+	res := &toolhttp.C4EdgeTransport{
 		FromID:   &v.FromID,
 		ToID:     &v.ToID,
 		Protocol: &v.Protocol,
@@ -57381,29 +57380,29 @@ func encodeCP1AnalysisExampleToCP1AnalysisExampleTransport(v *CP1AnalysisExample
 
 	return res
 }
-func decodeDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(v *toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport) *DesignUpdateAttentionReportOpenedQuestion {
-	res := &DesignUpdateAttentionReportOpenedQuestion{
+func decodeReportedDesignUpdateObstacleOpenedQuestionTransportToReportedDesignUpdateObstacleOpenedQuestion(v *toolhttp.ReportedDesignUpdateObstacleOpenedQuestionTransport) *ReportedDesignUpdateObstacleOpenedQuestion {
+	res := &ReportedDesignUpdateObstacleOpenedQuestion{
 		QuestionID: *v.QuestionID,
 	}
 
 	return res
 }
-func decodeDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(v *toolhttp.DesignUpdateAttentionReportCannotApplyTransport) *DesignUpdateAttentionReportCannotApply {
-	res := &DesignUpdateAttentionReportCannotApply{
+func decodeReportedDesignUpdateObstacleCannotApplyTransportToReportedDesignUpdateObstacleCannotApply(v *toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport) *ReportedDesignUpdateObstacleCannotApply {
+	res := &ReportedDesignUpdateObstacleCannotApply{
 		Reason: *v.Reason,
 	}
 
 	return res
 }
-func encodeDesignUpdateAttentionReportOpenedQuestionToDesignUpdateAttentionReportOpenedQuestionTransport(v *DesignUpdateAttentionReportOpenedQuestion) *toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport {
-	res := &toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport{
+func encodeReportedDesignUpdateObstacleOpenedQuestionToReportedDesignUpdateObstacleOpenedQuestionTransport(v *ReportedDesignUpdateObstacleOpenedQuestion) *toolhttp.ReportedDesignUpdateObstacleOpenedQuestionTransport {
+	res := &toolhttp.ReportedDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
 	}
 
 	return res
 }
-func encodeDesignUpdateAttentionReportCannotApplyToDesignUpdateAttentionReportCannotApplyTransport(v *DesignUpdateAttentionReportCannotApply) *toolhttp.DesignUpdateAttentionReportCannotApplyTransport {
-	res := &toolhttp.DesignUpdateAttentionReportCannotApplyTransport{
+func encodeReportedDesignUpdateObstacleCannotApplyToReportedDesignUpdateObstacleCannotApplyTransport(v *ReportedDesignUpdateObstacleCannotApply) *toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport {
+	res := &toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport{
 		Reason: &v.Reason,
 	}
 
@@ -57452,21 +57451,21 @@ func decodeVerificationReviewTransportToVerificationReview(v *toolhttp.Verificat
 		res.Approval = u
 	case "recorded":
 		actual, _ := v.Approval.AsRecorded()
-		var obj *ApprovalItem
+		var obj *PromotionApproval
 		if actual != nil {
-			obj = decodeApprovalItemTransportToApprovalItem(actual)
+			obj = decodePromotionApprovalTransportToPromotionApproval(actual)
 		}
 		u := res.Approval
-		u.SetRecorded((*ApprovalItem)(obj))
+		u.SetRecorded((*PromotionApproval)(obj))
 		res.Approval = u
 	case "unverified":
 		actual, _ := v.Approval.AsUnverified()
-		var obj *UnverifiedApprovalItem
+		var obj *UnverifiedApproval
 		if actual != nil {
-			obj = decodeUnverifiedApprovalItemTransportToUnverifiedApprovalItem(actual)
+			obj = decodeUnverifiedApprovalTransportToUnverifiedApproval(actual)
 		}
 		u := res.Approval
-		u.SetUnverified((*UnverifiedApprovalItem)(obj))
+		u.SetUnverified((*UnverifiedApproval)(obj))
 		res.Approval = u
 	}
 
@@ -57477,13 +57476,13 @@ func decodeRecordedRunStoryTransportToRecordedRunStory(v *toolhttp.RecordedRunSt
 		BuildNumber:    *v.BuildNumber,
 		BuildStartedAt: *v.BuildStartedAt,
 	}
-	res.Stories = make([]*StorySummaryItem, len(v.Stories))
+	res.Stories = make([]*StorySummary, len(v.Stories))
 	for i, val := range v.Stories {
 		if val == nil {
 			res.Stories[i] = nil
 			continue
 		}
-		res.Stories[i] = decodeStorySummaryItemTransportToStorySummaryItem(val)
+		res.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 	}
 	switch string(v.Mapping.Kind()) {
 	case "mapped":
@@ -57558,13 +57557,13 @@ func decodeRecordedTestCoverageTransportToRecordedTestCoverage(v *toolhttp.Recor
 		}
 		res.Answers[i] = decodeConfirmedAnswerTransportToConfirmedAnswer(val)
 	}
-	res.Examples = make([]*ExampleItem, len(v.Examples))
+	res.Examples = make([]*AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = decodeExampleItemTransportToExampleItem(val)
+		res.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
 	}
 	res.CoverageStatements = make([]*TestCoverageStatement, len(v.CoverageStatements))
 	for i, val := range v.CoverageStatements {
@@ -57601,7 +57600,7 @@ func decodeRunApprovalBlockedTransportToRunApprovalBlocked(v *toolhttp.RunApprov
 }
 func encodeVerificationReviewToVerificationReviewTransport(v *VerificationReview) *toolhttp.VerificationReviewTransport {
 	res := &toolhttp.VerificationReviewTransport{}
-	var storyContextValue toolhttp.StoryContext
+	var storyContextValue toolhttp.RunStoryEvidence
 	switch string(v.StoryContext.Kind()) {
 	case "recorded":
 		actual, _ := v.StoryContext.AsRecorded()
@@ -57623,7 +57622,7 @@ func encodeVerificationReviewToVerificationReviewTransport(v *VerificationReview
 		storyContextValue = u
 	}
 	res.StoryContext = &storyContextValue
-	var approvalValue toolhttp.Approval
+	var approvalValue toolhttp.RunApprovalObservation
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()
@@ -57645,21 +57644,21 @@ func encodeVerificationReviewToVerificationReviewTransport(v *VerificationReview
 		approvalValue = u
 	case "recorded":
 		actual, _ := v.Approval.AsRecorded()
-		var obj *toolhttp.ApprovalItemTransport
+		var obj *toolhttp.PromotionApprovalTransport
 		if actual != nil {
-			obj = encodeApprovalItemToApprovalItemTransport(actual)
+			obj = encodePromotionApprovalToPromotionApprovalTransport(actual)
 		}
 		u := approvalValue
-		u.SetRecorded((*toolhttp.ApprovalItemTransport)(obj))
+		u.SetRecorded((*toolhttp.PromotionApprovalTransport)(obj))
 		approvalValue = u
 	case "unverified":
 		actual, _ := v.Approval.AsUnverified()
-		var obj *toolhttp.UnverifiedApprovalItemTransport
+		var obj *toolhttp.UnverifiedApprovalTransport
 		if actual != nil {
-			obj = encodeUnverifiedApprovalItemToUnverifiedApprovalItemTransport(actual)
+			obj = encodeUnverifiedApprovalToUnverifiedApprovalTransport(actual)
 		}
 		u := approvalValue
-		u.SetUnverified((*toolhttp.UnverifiedApprovalItemTransport)(obj))
+		u.SetUnverified((*toolhttp.UnverifiedApprovalTransport)(obj))
 		approvalValue = u
 	}
 	res.Approval = &approvalValue
@@ -57671,15 +57670,15 @@ func encodeRecordedRunStoryToRecordedRunStoryTransport(v *RecordedRunStory) *too
 		BuildNumber:    &v.BuildNumber,
 		BuildStartedAt: &v.BuildStartedAt,
 	}
-	res.Stories = make([]*toolhttp.StorySummaryItemTransport, len(v.Stories))
+	res.Stories = make([]*toolhttp.StorySummaryTransport, len(v.Stories))
 	for i, val := range v.Stories {
 		if val == nil {
 			res.Stories[i] = nil
 			continue
 		}
-		res.Stories[i] = encodeStorySummaryItemToStorySummaryItemTransport(val)
+		res.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 	}
-	var mappingValue toolhttp.Mapping
+	var mappingValue toolhttp.RunStoryTestMapping
 	switch string(v.Mapping.Kind()) {
 	case "mapped":
 		actual, _ := v.Mapping.AsMapped()
@@ -57701,7 +57700,7 @@ func encodeRecordedRunStoryToRecordedRunStoryTransport(v *RecordedRunStory) *too
 		mappingValue = u
 	}
 	res.Mapping = &mappingValue
-	var testCoverageValue toolhttp.TestCoverage
+	var testCoverageValue toolhttp.RunTestCoverageEvidence
 	switch string(v.TestCoverage.Kind()) {
 	case "recorded":
 		actual, _ := v.TestCoverage.AsRecorded()
@@ -57756,13 +57755,13 @@ func encodeRecordedTestCoverageToRecordedTestCoverageTransport(v *RecordedTestCo
 		}
 		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
 	}
-	res.Examples = make([]*toolhttp.ExampleItemTransport, len(v.Examples))
+	res.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
 	res.CoverageStatements = make([]*toolhttp.TestCoverageStatementTransport, len(v.CoverageStatements))
 	for i, val := range v.CoverageStatements {
@@ -57885,8 +57884,8 @@ func encodeCP1RevisionAnalysisExampleToCP1RevisionAnalysisExampleTransport(v *CP
 
 	return res
 }
-func decodeSkepticFindingInputTransportToSkepticFindingInput(v *toolhttp.SkepticFindingInputTransport) *SkepticFindingInput {
-	res := &SkepticFindingInput{
+func decodeReportedSkepticFindingTransportToReportedSkepticFinding(v *toolhttp.ReportedSkepticFindingTransport) *ReportedSkepticFinding {
+	res := &ReportedSkepticFinding{
 		TargetKey:   *v.TargetKey,
 		Kind:        SkepticFindingKind(*v.Kind),
 		Title:       *v.Title,
@@ -57895,8 +57894,8 @@ func decodeSkepticFindingInputTransportToSkepticFindingInput(v *toolhttp.Skeptic
 
 	return res
 }
-func decodeSkepticRecheckInputTransportToSkepticRecheckInput(v *toolhttp.SkepticRecheckInputTransport) *SkepticRecheckInput {
-	res := &SkepticRecheckInput{
+func decodeReportedSkepticRecheckTransportToReportedSkepticRecheck(v *toolhttp.ReportedSkepticRecheckTransport) *ReportedSkepticRecheck {
+	res := &ReportedSkepticRecheck{
 		FindingID:   *v.FindingID,
 		Outcome:     SkepticRecheckOutcome(*v.Outcome),
 		Observation: *v.Observation,
@@ -57904,8 +57903,8 @@ func decodeSkepticRecheckInputTransportToSkepticRecheckInput(v *toolhttp.Skeptic
 
 	return res
 }
-func encodeSkepticFindingInputToSkepticFindingInputTransport(v *SkepticFindingInput) *toolhttp.SkepticFindingInputTransport {
-	res := &toolhttp.SkepticFindingInputTransport{
+func encodeReportedSkepticFindingToReportedSkepticFindingTransport(v *ReportedSkepticFinding) *toolhttp.ReportedSkepticFindingTransport {
+	res := &toolhttp.ReportedSkepticFindingTransport{
 		TargetKey:   &v.TargetKey,
 		Title:       &v.Title,
 		SkepticView: &v.SkepticView,
@@ -57915,8 +57914,8 @@ func encodeSkepticFindingInputToSkepticFindingInputTransport(v *SkepticFindingIn
 
 	return res
 }
-func encodeSkepticRecheckInputToSkepticRecheckInputTransport(v *SkepticRecheckInput) *toolhttp.SkepticRecheckInputTransport {
-	res := &toolhttp.SkepticRecheckInputTransport{
+func encodeReportedSkepticRecheckToReportedSkepticRecheckTransport(v *ReportedSkepticRecheck) *toolhttp.ReportedSkepticRecheckTransport {
+	res := &toolhttp.ReportedSkepticRecheckTransport{
 		FindingID:   &v.FindingID,
 		Observation: &v.Observation,
 	}

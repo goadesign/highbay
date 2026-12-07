@@ -399,16 +399,16 @@ func startModelGateway(t *testing.T, provider model.Provider) string {
 }
 
 // noChoice returns the declared choice of no model.
-func noChoice() genhighbay.Connection {
-	return genhighbay.NewConnectionNone(&genhighbay.ModelNone{})
+func noChoice() genhighbay.ModelEndpoint {
+	return genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})
 }
 
 // directChoice returns the declared choice of a direct provider and model.
-func directChoice(provider, name string) genhighbay.Connection {
-	return genhighbay.NewConnectionDirect(&genhighbay.ModelDirect{Provider: provider, ModelName: name})
+func directChoice(provider, name string) genhighbay.ModelEndpoint {
+	return genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{Provider: provider, ModelName: name})
 }
 
 // gatewayChoice returns the declared choice of a model gateway.
-func gatewayChoice(addr string) genhighbay.Connection {
-	return genhighbay.NewConnectionGateway(&genhighbay.ModelGateway{GatewayAddr: addr})
+func gatewayChoice(addr string) genhighbay.ModelEndpoint {
+	return genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: addr})
 }

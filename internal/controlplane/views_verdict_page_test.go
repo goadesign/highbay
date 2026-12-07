@@ -33,7 +33,7 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhig
 		return nil, err
 	}
 	held := heldBuild{file: fixture.build, record: record, inForce: buildInForce(fixture.build, record)}
-	view, err := startedBuild(held, genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "passed-build"}))
+	view, err := startedBuild(held, genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passed-build"}))
 	if err != nil {
 		return nil, err
 	}
@@ -51,13 +51,13 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 	t.Parallel()
 	for _, check := range []struct {
 		name     string
-		findings []*genhighbay.SkepticFindingInput
+		findings []*genhighbay.ReportedSkepticFinding
 		want     string
 	}{
 		{name: "empty", want: "The independent review finished after you agreed and reported no issues."},
 		{
 			name: "finding",
-			findings: []*genhighbay.SkepticFindingInput{{
+			findings: []*genhighbay.ReportedSkepticFinding{{
 				TargetKey: "commander", Kind: "defect", Title: "Approval can expire while rollback is queued",
 				SkepticView: "The receiver checks expiry on receipt and then queues the command.",
 			}},
@@ -65,7 +65,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 		},
 		{
 			name: "dissent",
-			findings: []*genhighbay.SkepticFindingInput{{
+			findings: []*genhighbay.ReportedSkepticFinding{{
 				TargetKey: "commander", Kind: "dissent", Title: "Approval history would be easier to audit in one place",
 				SkepticView: "The design works, but a single history would make approvals easier to trace.",
 			}},
@@ -97,7 +97,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			ps.act("file-late-review", func() {
 				_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
-					Findings: nonNilSlice(check.findings), Rechecks: []*genhighbay.SkepticRecheckInput{},
+					Findings: nonNilSlice(check.findings), Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 				})
 				assert.NoError(t, err)
 			})

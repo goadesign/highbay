@@ -27,7 +27,7 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 			card := buildableChange(t, cp, "chg")
 			saved := fixtureOpenBuild(t, cp, card, roles)
 			require.NoError(t, cp.cards.saveOpenBuild(saved))
-			assert.Equal(t, genhighbay.TestsKindNotUsed,
+			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed,
 				mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
 			writersWithStored, err := cp.ListTestWriterAssignments(asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 			owed, err := reopened.assignmentGenerations(t.Context())
 			require.NoError(t, err)
 			if roles == buildRolesBuilderOnly {
-				assert.Equal(t, genhighbay.BuildKindNotStarted, read.Build.Kind())
+				assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
 				assert.Empty(t, builders.Assignments)
 				assert.Empty(t, writers.Assignments)
 				assert.False(t, owed.BuilderHasWork)
@@ -74,7 +74,7 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 				assertRefused(t, err, "not_found")
 				return
 			}
-			assert.Equal(t, genhighbay.BuildKindStarted, read.Build.Kind())
+			assert.Equal(t, genhighbay.ChangeBuildStateKindStarted, read.Build.Kind())
 			require.Len(t, builders.Assignments, 1)
 			require.Len(t, writers.Assignments, 1)
 			assert.True(t, owed.BuilderHasWork)
@@ -86,7 +86,7 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 			require.NoError(t, err)
 			workspace, _, _ := reopened.currentWorkspaceTarget()
 			assert.Equal(t, filepath.Join(workspace, testwriter.Folder), assignment.WorkingFolder)
-			assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind())
+			assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, assignment.Progress.Tests.Kind())
 		})
 	}
 }

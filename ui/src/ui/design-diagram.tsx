@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ModelViewer, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
 import type { Outcome } from "../transport";
-import type { Operations, StudioSnapshotResult } from "../types";
+import type { Operations, StudioSnapshot } from "../types";
 import { Button } from "./primitives";
 import { WorkspaceLink } from "./workspace-bar";
 
@@ -16,7 +16,7 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   "presentation" | "highlightedKeys" | "dimUnhighlighted" | "diffMarks" | "proposed"> {
   scope: string;
   viewKey: string;
-  snapshot: Pick<StudioSnapshotResult, "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision">;
+  snapshot: Pick<StudioSnapshot, "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision">;
   exportAgreed?: AgreedDiagramExport;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -147,8 +147,8 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
 function DiagramSelection({ itemKey, record, service, contracts, address, onNavigate, onClear }: {
   itemKey: string;
   record: ReturnType<typeof selectionRecord>;
-  service: StudioSnapshotResult["service_contracts"][number] | undefined;
-  contracts: StudioSnapshotResult["service_contracts"];
+  service: StudioSnapshot["service_contracts"][number] | undefined;
+  contracts: StudioSnapshot["service_contracts"];
   address: DesignDiagramProps["address"];
   onNavigate: DesignDiagramProps["onNavigate"];
   onClear: () => void;

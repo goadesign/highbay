@@ -177,7 +177,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 		}
 	}()
 	type result struct {
-		target *genhighbay.LiveTargetResult
+		target *genhighbay.LiveTargetRecord
 		err    error
 	}
 	started := make(chan result, 1)
@@ -318,7 +318,7 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 	if response, err := http.Post(started.URL+"/exit", "text/plain", nil); err == nil {
 		require.NoError(t, response.Body.Close())
 	}
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindEnded },
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	read, err := cp.GetLiveTarget(builder)
 	require.NoError(t, err)
@@ -367,7 +367,7 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, stopped.Stopped)
 	assert.Contains(t, stopped.Message, "cleared")
-	assert.Equal(t, genhighbay.LiveTargetKindNone, cp.liveTargetState().Kind())
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind())
 	_, err = draft(builder, cp, fakePromptID, "After clearing.")
 	assert.Equal(t, "no_live_target", goaErrorName(err))
 	// End another launch and restart while its notice is still present, so
@@ -379,13 +379,13 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 	if response, err := http.Post(started.URL+"/exit", "text/plain", nil); err == nil {
 		require.NoError(t, response.Body.Close())
 	}
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindEnded },
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	require.NoError(t, cp.Close())
 	reopened, err := New(Options{CardsDir: filepath.Dir(root), WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
-	assert.Equal(t, genhighbay.LiveTargetKindNone, reopened.liveTargetState().Kind(), "an ended notice is not durable history")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, reopened.liveTargetState().Kind(), "an ended notice is not durable history")
 }
 
 // TestEndedPublicationNeverLooksLikeNoTarget coordinates output EOF with
@@ -416,7 +416,7 @@ func TestEndedPublicationNeverLooksLikeNoTarget(t *testing.T) {
 	}
 	read, err := cp.GetLiveTarget(builder)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.LiveTargetKindRunning, read.LiveTarget.Kind(), "cleanup is still waiting for liveMu")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindRunning, read.LiveTarget.Kind(), "cleanup is still waiting for liveMu")
 	_, err = draft(builder, cp, fakePromptID, "After output ended.")
 	assert.Equal(t, "live_target_ended", goaErrorName(err))
 	cp.liveMu.Unlock()
@@ -425,11 +425,11 @@ func TestEndedPublicationNeverLooksLikeNoTarget(t *testing.T) {
 	for time.Now().Before(deadline) {
 		read, err = cp.GetLiveTarget(builder)
 		require.NoError(t, err)
-		assert.Contains(t, []genhighbay.LiveTargetKind{genhighbay.LiveTargetKindRunning, genhighbay.LiveTargetKindEnded}, read.LiveTarget.Kind(),
+		assert.Contains(t, []genhighbay.LiveTargetLifecycleKind{genhighbay.LiveTargetLifecycleKindRunning, genhighbay.LiveTargetLifecycleKindEnded}, read.LiveTarget.Kind(),
 			"confirmed cleanup publishes ended atomically, without an intermediate none")
 		_, err = draft(builder, cp, fakePromptID, "During cleanup.")
 		assert.Equal(t, "live_target_ended", goaErrorName(err), "the end is never mistaken for a target that never ran")
-		if read.LiveTarget.Kind() == genhighbay.LiveTargetKindEnded {
+		if read.LiveTarget.Kind() == genhighbay.LiveTargetLifecycleKindEnded {
 			return
 		}
 	}
@@ -449,7 +449,7 @@ func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 	if response, err := http.Post(started.URL+"/exit", "text/plain", nil); err == nil {
 		require.NoError(t, response.Body.Close())
 	}
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindEnded },
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	cp.liveMu.Lock()
 	cp.liveCommand = []string{filepath.Join(t.TempDir(), "missing-executor")}
@@ -458,7 +458,7 @@ func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 		ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40),
 	})
 	assert.Equal(t, "live_target_failed", goaErrorName(err))
-	assert.Equal(t, genhighbay.LiveTargetKindNone, cp.liveTargetState().Kind(), "an older end cannot describe the new failed launch")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "an older end cannot describe the new failed launch")
 	_, err = draft(builder, cp, fakePromptID, "After a refused launch.")
 	assert.Equal(t, "no_live_target", goaErrorName(err))
 }

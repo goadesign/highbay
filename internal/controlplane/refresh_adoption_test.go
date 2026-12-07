@@ -118,7 +118,7 @@ func TestADropBetweenSelectionAndSaveRejectsTheSnapshot(t *testing.T) {
 			cp := newControlPlane(t, Options{WorkspaceDir: project, TracerProvider: provider})
 			guide := asCaller("alice@example.com", CallerGuide)
 			opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-			var card *genhighbay.ChangeCardResult
+			var card *genhighbay.ChangeCard
 			var before []byte
 			if operation == "revise_change" {
 				var err error

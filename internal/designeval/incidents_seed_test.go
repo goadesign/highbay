@@ -87,7 +87,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.Contains(t, sysEval.ParsedDocs.DecisionDocs, "rollback_gate")
 	assert.GreaterOrEqual(t, len(sysEval.ParsedDocs.Refs), 10)
 	require.Len(t, sysEval.ServiceContracts, 3)
-	contracts := make(map[string]*genhighbay.StudioServiceContractItem, len(sysEval.ServiceContracts))
+	contracts := make(map[string]*genhighbay.StudioServiceContract, len(sysEval.ServiceContracts))
 	for _, svc := range sysEval.ServiceContracts {
 		contracts[svc.ServiceKey] = svc
 	}
@@ -108,7 +108,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.True(t, slices.ContainsFunc(correlation.Wire.Responses, func(response *genhighbay.StudioWireResponse) bool {
 		return response.Code != nil && *response.Code == 5 && studioValue(response.ErrorName) == "not_found"
 	}))
-	timeline := slices.IndexFunc(contracts["intake"].Methods, func(method *genhighbay.StudioMethodItem) bool {
+	timeline := slices.IndexFunc(contracts["intake"].Methods, func(method *genhighbay.StudioMethod) bool {
 		return method.ExposureKey == "http_sse/stream_timeline"
 	})
 	require.NotEqual(t, -1, timeline)
@@ -118,7 +118,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.Equal(t, "path", stream.Wire.RequestFields[0].Location)
 	assert.Equal(t, "incident_id", stream.Wire.RequestFields[0].WireName)
 	assert.NotNil(t, stream.StreamingResult.TypeKey)
-	spans := slices.IndexFunc(contracts["intake"].Methods, func(method *genhighbay.StudioMethodItem) bool {
+	spans := slices.IndexFunc(contracts["intake"].Methods, func(method *genhighbay.StudioMethod) bool {
 		return method.ExposureKey == "mcp_tool/read_error_spans"
 	})
 	require.NotEqual(t, -1, spans)
@@ -133,7 +133,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.Len(t, contracts["correlator"].Subscribes, 1)
 	require.NotNil(t, contracts["commander"].DocFile)
 	assert.Equal(t, "docs/design/commander.md", *contracts["commander"].DocFile)
-	assert.True(t, slices.ContainsFunc(contracts["commander"].AgentTools, func(tool *genhighbay.ToolContractItem) bool {
+	assert.True(t, slices.ContainsFunc(contracts["commander"].AgentTools, func(tool *genhighbay.ToolContract) bool {
 		return tool.Name == "execute_canary_rollback" && tool.RequiresConfirmation
 	}), "the commander contract includes the tool's compiled confirmation requirement")
 	assert.True(t, sysEval.Structural.Confirmations[ConfirmationSnapKey("auto_triage_and_rollback", "execute_rollback")])
@@ -285,7 +285,7 @@ var _ = Story("Early intake draft", func() {
 		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
 		require.Len(t, result.Flows, 1)
 		assert.True(t, result.Flows[0].Complete)
-		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnosticItem) bool {
+		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnostic) bool {
 			return diagnostic.Code == "missing_c4_edge" && studioValue(diagnostic.FlowKey) == "auto_triage_and_rollback" &&
 				strings.Contains(diagnostic.Message, "read_error_spans")
 		}))
@@ -368,7 +368,7 @@ var _ = Story("Early intake draft", func() {
 		draft[path] = replaceFixture(t, draft[path], "Key(\"watch_timeline\")\n\t\t\tTransport(\"http\")", "Key(\"watch_timeline\")\n\t\t\tTransport(\"grpc\")")
 		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
 		require.NoError(t, err)
-		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnosticItem) bool {
+		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnostic) bool {
 			return item.Code == "unresolved_key" && studioValue(item.TargetKey) == "watch_timeline"
 		}), "the visual relationship explicitly names a transport that does not serve this operation")
 		assert.NotContains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
@@ -380,7 +380,7 @@ var _ = Story("Early intake draft", func() {
 		draft[path] = replaceFixture(t, draft[path], "Key(\"deploy_controller\")\n\t\tExternal()", `Key("deploy_controller")`)
 		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
 		require.NoError(t, err)
-		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnosticItem) bool {
+		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnostic) bool {
 			return item.Code == "unresolved_key" && studioValue(item.TargetKey) == "exec_rollback"
 		}), "an edge with Calls needs a callable target")
 	})
@@ -521,7 +521,7 @@ var _ = Story("A handoff in progress", func() {
 		}
 		require.Len(t, result.Decisions, 1)
 		for _, key := range []string{"unused", "mode"} {
-			assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnosticItem) bool {
+			assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnostic) bool {
 				return item.Code == "unresolved_key" && studioValue(item.TargetKey) == key
 			}), "diagnostic for %s", key)
 		}

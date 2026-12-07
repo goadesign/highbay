@@ -75,7 +75,7 @@ func TestConfirmingQueuesTheChangeAndResumingStartsIt(t *testing.T) {
 
 	list, err := cp.ListChanges(user)
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.QueuedBuildItem{{ChangeID: "chg", RequestRevision: agreed.RequestRevision}}, list.BuildQueue)
+	assert.Equal(t, []*genhighbay.QueuedBuild{{ChangeID: "chg", RequestRevision: agreed.RequestRevision}}, list.BuildQueue)
 	assert.True(t, list.BuildPaused)
 	assert.Nil(t, list.OpenBuild)
 	assert.False(t, cp.startNextQueued(t.Context()), "a paused queue starts nothing")
@@ -110,7 +110,7 @@ func TestUserOrdersTheQueue(t *testing.T) {
 
 	reordered, err := cp.SetBuildQueue(user, &genhighbay.SetBuildQueuePayload{ChangeIds: []string{"chg-b", "chg-a"}})
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.QueuedBuildItem{
+	assert.Equal(t, []*genhighbay.QueuedBuild{
 		{ChangeID: "chg-b", RequestRevision: second.RequestRevision},
 		{ChangeID: "chg-a", RequestRevision: first.RequestRevision},
 	}, reordered.BuildQueue)
@@ -174,7 +174,7 @@ func TestAnOpenBuildHoldsTheQueueForItsOwnChange(t *testing.T) {
 		ChangeID:        "chg",
 		RequestRevision: agreed.RequestRevision,
 		Answers:         confirmedAnswerMap(agreed),
-		Examples:        append([]*genhighbay.ExampleItem{&edited}, agreed.Examples[1:]...),
+		Examples:        append([]*genhighbay.AcceptanceExample{&edited}, agreed.Examples[1:]...),
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
@@ -183,7 +183,7 @@ func TestAnOpenBuildHoldsTheQueueForItsOwnChange(t *testing.T) {
 	assert.False(t, cp.startNextQueued(t.Context()), "an open build holds the queue")
 	list, err := cp.ListChanges(user)
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.QueuedBuildItem{{ChangeID: "chg", RequestRevision: refined.RequestRevision}}, list.BuildQueue,
+	assert.Equal(t, []*genhighbay.QueuedBuild{{ChangeID: "chg", RequestRevision: refined.RequestRevision}}, list.BuildQueue,
 		"the new revision waits without an error")
 	require.NotNil(t, list.OpenBuild)
 	assert.Equal(t, agreed.RequestRevision, list.OpenBuild.RequestRevision, "the open build is not replaced")
@@ -461,7 +461,7 @@ func TestAQueuedStartRechecksTheProjectAfterABranchSwitch(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, after.OpenBuild)
 	assert.Equal(t, first.ChangeID, after.OpenBuild.ChangeID, "the previous build holds the queue on the switched branch")
-	assert.Equal(t, []*genhighbay.QueuedBuildItem{
+	assert.Equal(t, []*genhighbay.QueuedBuild{
 		{ChangeID: next.ChangeID, RequestRevision: next.RequestRevision},
 	}, after.BuildQueue, "the next change stays queued, without an error")
 }
@@ -647,7 +647,7 @@ func newBuildQueueHarness(t *testing.T, configure ...func(*Options)) (string, Op
 
 // proposeQueueChange proposes an evaluated one-service Studio Change Card at
 // repo's HEAD commit and leaves it unconfirmed.
-func proposeQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCardResult {
+func proposeQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	initBuildQueueSeed(t)
 	files := maps.Clone(buildQueueSeed.files)
@@ -753,7 +753,7 @@ func proposeQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *
 
 // confirmQueueChange proposes and confirms an evaluated one-service Studio
 // Change Card at repo's HEAD commit.
-func confirmQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCardResult {
+func confirmQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	card := proposeQueueChange(t, cp, repo, changeID)
 	userCtx := asCaller(studioOwner, CallerUser)
@@ -790,9 +790,9 @@ func awaitOpenBuild(t *testing.T, cp *ControlPlane, changeID string) *genhighbay
 }
 
 // awaitQueuedError waits for the runner to record a refusal on changeID.
-func awaitQueuedError(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.QueuedBuildItem {
+func awaitQueuedError(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.QueuedBuild {
 	t.Helper()
-	var entry *genhighbay.QueuedBuildItem
+	var entry *genhighbay.QueuedBuild
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		list, err := cp.ListChanges(asCaller(studioOwner, CallerUser))
 		if !assert.NoError(c, err) {
@@ -849,7 +849,7 @@ func queuedChanges(list *genhighbay.ChangeList) []string {
 }
 
 // confirmedAnswerMap re-sends card's confirmed answers unchanged.
-func confirmedAnswerMap(card *genhighbay.ChangeCardResult) map[string]string {
+func confirmedAnswerMap(card *genhighbay.ChangeCard) map[string]string {
 	answers := make(map[string]string, len(card.Answers))
 	for id, answer := range card.Answers {
 		answers[id] = answer

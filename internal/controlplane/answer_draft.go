@@ -55,7 +55,7 @@ type (
 // reportLatest completes the caller's copy of the revision in force with its
 // review record, any waiting proposal, and the answers the user has chosen
 // on the latest revision. A proposal's design comparison reads its saved commits.
-func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard, out *genhighbay.ChangeCardResult) error {
+func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard, out *genhighbay.ChangeCard) error {
 	out.EarlyAgreementReview = earlyAgreementReviewItem(record.earlyAgreementReview)
 	if record.skepticStatus != "" {
 		s := record.skepticStatus
@@ -87,7 +87,7 @@ func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard
 // still reword or remove that question. The error lists every such answer in
 // question order.
 func checkRecordedAnswers(
-	base *genhighbay.ChangeCardResult, draft *answerDraft, next []*genhighbay.AmbiguityQuestion,
+	base *genhighbay.ChangeCard, draft *answerDraft, next []*genhighbay.AmbiguityQuestion,
 ) error {
 	if draft == nil {
 		return nil
@@ -136,7 +136,7 @@ func checkRecordedAnswers(
 // that answer. A question that gained other options stays open, so the user
 // decides again with them in view. It returns nil when none carries over.
 func carriedAnswers(
-	base *genhighbay.ChangeCardResult, draft *answerDraft, next *genhighbay.ChangeCardResult,
+	base *genhighbay.ChangeCard, draft *answerDraft, next *genhighbay.ChangeCard,
 ) *answerDraft {
 	chosen := maps.Clone(base.Answers)
 	if chosen == nil {
@@ -209,7 +209,7 @@ func questionByID(
 // question of that revision. It changes nothing: SendTeamMessage records the
 // answers with recordAnswers once their message is posted.
 func (c *ControlPlane) requestedAnswers(
-	principal Principal, p *genhighbay.ReviseAnswersContext,
+	principal Principal, p *genhighbay.DraftAmbiguityAnswers,
 ) (requested []RequestedAnswer, answers map[string]string, err error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -265,7 +265,7 @@ func (c *ControlPlane) requestedAnswers(
 // the user chooses again on the new one. A save that fails says that the
 // message was sent, so the user knows to send the answers again.
 func (c *ControlPlane) recordAnswers(
-	p *genhighbay.ReviseAnswersContext, answers map[string]string,
+	p *genhighbay.DraftAmbiguityAnswers, answers map[string]string,
 ) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

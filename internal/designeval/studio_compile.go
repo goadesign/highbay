@@ -18,14 +18,14 @@ type (
 		// out owns all the result rows published to Studio.
 		out *SystemEvaluation
 		// services indexes the service contract rows by their authored Goa name.
-		services map[string]*genhighbay.StudioServiceContractItem
+		services map[string]*genhighbay.StudioServiceContract
 		// methods selects the exposure mounted for a named callable operation.
 		methods map[studioMethodKey]*evaluatedMethod
 		// clients assigns a single transport and target to each service import path.
 		clients studioClients
 		// streams and pools resolve Pulse declarations in separate namespaces.
-		streams map[string]*genhighbay.StudioPulseStreamItem
-		pools   map[string]*genhighbay.StudioPulsePoolItem
+		streams map[string]*genhighbay.StudioPulseStream
+		pools   map[string]*genhighbay.StudioPulsePool
 	}
 
 	// studioMethodKey names one callable exposure rather than the underlying
@@ -41,11 +41,11 @@ type (
 func compileStudio(out *SystemEvaluation, design evaluatedDesign) error {
 	c := studioCompiler{
 		out:      out,
-		services: make(map[string]*genhighbay.StudioServiceContractItem, len(design.Services)),
+		services: make(map[string]*genhighbay.StudioServiceContract, len(design.Services)),
 		methods:  make(map[studioMethodKey]*evaluatedMethod),
 		clients:  make(studioClients),
-		streams:  make(map[string]*genhighbay.StudioPulseStreamItem, len(out.PulseStreams)),
-		pools:    make(map[string]*genhighbay.StudioPulsePoolItem, len(out.PulsePools)),
+		streams:  make(map[string]*genhighbay.StudioPulseStream, len(out.PulseStreams)),
+		pools:    make(map[string]*genhighbay.StudioPulsePool, len(out.PulsePools)),
 	}
 	out.Bindings = CrossLayerBindings{
 		AreaContainers:    map[string]string{},
@@ -96,13 +96,13 @@ func fingerprint(value string) string {
 // agent/tool catalog to the service that owns each agent.
 func (c *studioCompiler) readServices(services []evaluatedService) {
 	for _, service := range services {
-		item := &genhighbay.StudioServiceContractItem{
+		item := &genhighbay.StudioServiceContract{
 			ServiceKey: service.ServiceKey, Title: service.Title, Description: service.Description,
 			Transports: service.Transports, AreaKeys: []string{}, OwnedState: []string{},
-			Methods: []*genhighbay.StudioMethodItem{}, Types: service.Types, Agents: []*genhighbay.AgentPolicyItem{},
-			AgentTools: []*genhighbay.ToolContractItem{}, Clients: []*genhighbay.StudioClientPackageItem{},
-			Publishes: []*genhighbay.StudioFlowStreamEventItem{}, Subscribes: []*genhighbay.StudioFlowStreamEventItem{},
-			Dispatches: []*genhighbay.StudioFlowPoolJobItem{}, Processes: []*genhighbay.StudioFlowPoolJobItem{},
+			Methods: []*genhighbay.StudioMethod{}, Types: service.Types, Agents: []*genhighbay.AgentPolicy{},
+			AgentTools: []*genhighbay.ToolContract{}, Clients: []*genhighbay.StudioClientPackage{},
+			Publishes: []*genhighbay.StudioFlowStreamEvent{}, Subscribes: []*genhighbay.StudioFlowStreamEvent{},
+			Dispatches: []*genhighbay.StudioFlowPoolJob{}, Processes: []*genhighbay.StudioFlowPoolJob{},
 		}
 		for _, method := range service.Methods {
 			method.Callers = []*genhighbay.StudioMethodCaller{}
@@ -112,7 +112,7 @@ func (c *studioCompiler) readServices(services []evaluatedService) {
 				c.methods[key] = &method
 				c.out.Bindings.Operations[contractOperationKey("call", service.ServiceKey, method.Name)] = true
 			}
-			item.Methods = append(item.Methods, &method.StudioMethodItem)
+			item.Methods = append(item.Methods, &method.StudioMethod)
 		}
 		for _, agent := range c.out.AgentPolicies {
 			name, owns := strings.CutPrefix(agent.AgentID, "agent:"+service.ServiceKey+".")
@@ -134,8 +134,8 @@ func (c *studioCompiler) readServices(services []evaluatedService) {
 
 // diagnostic records a resolvable cross-layer problem without discarding
 // the pieces the Studio can already display.
-func (c *studioCompiler) diagnostic(code, target, message string) *genhighbay.StudioDesignDiagnosticItem {
-	item := &genhighbay.StudioDesignDiagnosticItem{
+func (c *studioCompiler) diagnostic(code, target, message string) *genhighbay.StudioDesignDiagnostic {
+	item := &genhighbay.StudioDesignDiagnostic{
 		Code: code, TargetKey: optionalStudioText(target), Message: message,
 	}
 	c.out.Diagnostics = append(c.out.Diagnostics, item)

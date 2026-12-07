@@ -81,8 +81,8 @@ var WorkspaceDesignUpdate = Type("WorkspaceDesignUpdate", func() {
 	Required("update_id")
 })
 
-// WorkspaceWaitingItem carries one actual request for the user's attention.
-var WorkspaceWaitingItem = Type("WorkspaceWaitingItem", func() {
+// WorkspaceAttention carries one actual request for the user's attention.
+var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
 	OneOf("request", "The proposal, design question, Design update, agent request, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
@@ -103,7 +103,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes whose first agreement is still being designed or reviewed.")
 	Attribute("building", ArrayOf(WorkspaceChange), "The open build, queued changes, and other agreed changes waiting to build, in that order.")
 	Attribute("merged", ArrayOf(WorkspaceChange), "The held build, if its passing result is present in the checked-out branch.")
-	Attribute("waiting", ArrayOf(WorkspaceWaitingItem), "Actual requests requiring the project owner's attention, drawn from readable project state.")
+	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build holding the queue, when it can be read.")
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")

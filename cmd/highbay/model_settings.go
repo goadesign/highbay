@@ -27,7 +27,7 @@ func handOverModelSettings(ctx context.Context, state *project.State, sel models
 	if err != nil {
 		return err
 	}
-	result, ok := raw.(*genhighbay.ModelSettingsResult)
+	result, ok := raw.(*genhighbay.ModelSettings)
 	if !ok {
 		return errors.New("project server returned no model settings result; try again")
 	}
@@ -51,7 +51,7 @@ func handOverModelSettings(ctx context.Context, state *project.State, sel models
 // ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent:
 // ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6.
 // highbay stop makes the project server forget them."
-func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSettingsResult) string {
+func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSettings) string {
 	type group struct {
 		names  []string
 		source string
@@ -116,7 +116,7 @@ func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSett
 // liveModelSentence reports the model live targets use or how to supply a key.
 // The model name and gateway address come from the server, so only their
 // printable text is shown.
-func liveModelSentence(choice genhighbay.Connection) string {
+func liveModelSentence(choice genhighbay.ModelEndpoint) string {
 	if direct, ok := choice.AsDirect(); ok {
 		return "Live targets use " + printableTerminalText(direct.Provider+"/"+direct.ModelName) + "."
 	}

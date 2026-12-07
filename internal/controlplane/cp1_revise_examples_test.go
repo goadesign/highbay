@@ -115,7 +115,7 @@ func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
 		ChangeID:        "search-feature",
 		RequestRevision: card1.RequestRevision,
 		Answers:         map[string]string{card1.Ambiguities[0].ID: "yes"},
-		Examples: []*genhighbay.ExampleItem{
+		Examples: []*genhighbay.AcceptanceExample{
 			card1.Examples[0],
 			{
 				ID:               "ex-search",
@@ -184,7 +184,7 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 			ChangeID:        "chg-gap",
 			RequestRevision: card1.RequestRevision,
 			Answers:         map[string]string{},
-			Examples: []*genhighbay.ExampleItem{
+			Examples: []*genhighbay.AcceptanceExample{
 				card1.Examples[0],
 				{
 					ID:               "check_05",
@@ -499,7 +499,7 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 		ChangeID:        "chg-ws-ids",
 		RequestRevision: r1.RequestRevision,
 		Answers:         map[string]string{},
-		Examples: []*genhighbay.ExampleItem{
+		Examples: []*genhighbay.AcceptanceExample{
 			{
 				ID:               " check_01 ",
 				Scenario:         "First check",

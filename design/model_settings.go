@@ -19,8 +19,8 @@ var HandOverModelSettingsPayload = Type("HandOverModelSettingsPayload", func() {
 	}
 })
 
-// ModelSettingsResult names what the project server holds after a hand-over.
-var ModelSettingsResult = Type("ModelSettingsResult", func() {
+// ModelSettings names what the project server holds after a hand-over.
+var ModelSettings = Type("ModelSettings", func() {
 	Description("The provider request settings the project server holds, by variable name only, and the model live targets started afterwards use, as get_model_connection reports it. It never carries a value.")
 	Extend(ModelConnection)
 	Attribute("held", MapOf(String, ArrayOf(String)), "Names of the request settings held for each provider, sorted; a provider holds nothing until its settings are handed over.", func() {

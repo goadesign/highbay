@@ -69,10 +69,11 @@ var UnsubmittedBrief = Type("UnsubmittedBrief", func() {
 	Description("No brief has been accepted for this submission key.")
 })
 
-// BriefSubmissionLookup lets a browser recover an already saved submission after losing the reply.
-var BriefSubmissionLookup = Type("BriefSubmissionLookup", func() {
+// BriefSubmissionRecord lets a browser recover an already saved submission after losing the reply.
+var BriefSubmissionRecord = Type("BriefSubmissionRecord", func() {
 	Description("Whether the owner's submission key has already produced a saved brief.")
 	OneOf("submission", "The saved brief or confirmation that the key has not been accepted.", func() {
+		TypeName("BriefSubmissionState")
 		Attribute("saved", SubmittedBrief)
 		Attribute("unsubmitted", UnsubmittedBrief)
 	})
@@ -134,7 +135,7 @@ func briefMethods() {
 			Attribute("submission_key", String, "The UUID kept with the submitted browser draft.", func() { Format(FormatUUID) })
 			Required("submission_key")
 		})
-		Result(BriefSubmissionLookup)
+		Result(BriefSubmissionRecord)
 		HTTP(func() {
 			GET("/changes/brief-submissions/{submission_key}")
 			Response(StatusOK)

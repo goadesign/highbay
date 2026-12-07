@@ -29,7 +29,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 		},
 		inForce: true,
 	}
-	taking := genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "passing-build"})
+	taking := genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passing-build"})
 	verdict := func() *genhighbay.WorkspaceVerdict {
 		t.Helper()
 		held.record = loadMetadataRecord(t, cp, agreed.ChangeID)
@@ -74,11 +74,11 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{{
 			TargetKey: "commander", Kind: "defect", Title: "Approval can expire while rollback is queued",
 			SkepticView: "The receiver checks expiry on receipt and then queues the command.",
 		}},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	late, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
@@ -147,7 +147,7 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NotNil(t, next.ProposedRevision)
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: agreed.ChangeID, ReviewedRevision: next.ProposedRevision.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{}, Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	_, err = cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
@@ -162,7 +162,7 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	// The late report may inform a future proposal. It cannot become review
 	// evidence for the different agreement now in force.
 	report.ReviewedRevision = proposal.RequestRevision
-	report.Findings = []*genhighbay.SkepticFindingInput{{
+	report.Findings = []*genhighbay.ReportedSkepticFinding{{
 		TargetKey: "autonomous_mitigation", Kind: "defect", Title: "Queued approval might expire",
 		SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
 	}}
@@ -177,7 +177,7 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	record := loadMetadataRecord(t, cp, replacement.ChangeID)
 	file := buildFile{ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now()}
 	view, err := startedBuild(heldBuild{file: file, record: record, inForce: buildInForce(file, record)},
-		genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "replacement-passed"}))
+		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "replacement-passed"}))
 	require.NoError(t, err)
 	require.True(t, view.InForce)
 	assert.Nil(t, view.EarlyAgreementReview)
@@ -206,15 +206,15 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	require.NoError(t, err)
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	saved, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
 	assert.Empty(t, saved.Findings)
 	record := loadMetadataRecord(t, cp, agreed.ChangeID)
 	view, err := startedBuild(heldBuild{record: record, inForce: true},
-		genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "passing-build"}))
+		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passing-build"}))
 	require.NoError(t, err)
 	require.NotNil(t, view.EarlyAgreementReview)
 	assert.True(t, view.EarlyAgreementReview.Reported)
@@ -225,7 +225,7 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	retry, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
 	assert.Equal(t, saved, retry)
-	report.Findings = []*genhighbay.SkepticFindingInput{{
+	report.Findings = []*genhighbay.ReportedSkepticFinding{{
 		TargetKey: "commander", Kind: "reviewed", Title: "Approval checked", SkepticView: "Approval was checked.",
 	}}
 	_, err = cp.SubmitDesignReview(skeptic, report)
@@ -265,11 +265,11 @@ func TestSkepticCompletesWaivedReviewBeforeReplacement(t *testing.T) {
 
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: agreed.ChangeID, ReviewedRevision: agreed.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{{
 			TargetKey: "commander", Kind: "defect", Title: "Queued rollback can outlast approval",
 			SkepticView: "The receiver needs to check approval before dispatching the command.",
 		}},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	_, err = cp.SubmitDesignReview(skeptic, report)
 	require.ErrorContains(t, err, early.ProposalRevision)
@@ -316,8 +316,8 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.NotEqual(t, first.RequestRevision, second.RequestRevision)
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: first.ChangeID, ReviewedRevision: second.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	_, err = cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
@@ -329,7 +329,7 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.Nil(t, agreed.EarlyAgreementReview)
 
 	report.ReviewedRevision = first.RequestRevision
-	report.Findings = []*genhighbay.SkepticFindingInput{{
+	report.Findings = []*genhighbay.ReportedSkepticFinding{{
 		TargetKey: target.Key, Kind: "defect", Title: "A queued rollback needs a fresh approval check",
 		SkepticView: "Approval can expire before the queued rollback is sent.",
 	}}
@@ -357,7 +357,7 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 // its independent review is still pending.
 func agreementBeforeReviewFixture(
 	t *testing.T, owner string,
-) (*ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.ChangeCardResult) {
+) (*ControlPlane, *genhighbay.ChangeCard, *genhighbay.ChangeCard) {
 	t.Helper()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}})
 	guide := asCaller(owner, CallerGuide)

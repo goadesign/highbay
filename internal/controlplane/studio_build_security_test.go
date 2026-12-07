@@ -238,7 +238,7 @@ func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
 	saved.Base = strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	saved.Answers = []*genhighbay.ConfirmedAnswer{}
-	saved.Examples = []*genhighbay.ExampleItem{}
+	saved.Examples = []*genhighbay.AcceptanceExample{}
 	saved.PreservedBehaviors = []string{}
 	saved.StudioBuild = true
 	saved.AttemptID = "replay"
@@ -515,7 +515,7 @@ func TestStudioBuildTestWriterOnlyTriggerVerification(t *testing.T) {
 	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	reportTests(t, cp, revision)
-	waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	span := waitForSpan(t, exporter, "highbay.controlplane.trigger_test_writer_only_verification")
 	assert.Equal(t, "highbay.controlplane.trigger_test_writer_only_verification", span.Name)
 }

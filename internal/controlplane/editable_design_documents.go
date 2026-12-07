@@ -27,7 +27,7 @@ type editableDesignCopy struct {
 	// Path identifies the authored document the file edits.
 	Path string `json:"path"`
 	// Base names the exact words Highbay last accepted for this copy.
-	Base *genhighbay.DesignUpdateBase `json:"base"`
+	Base *genhighbay.DesignTextOrigin `json:"base"`
 }
 
 // editableDesignDirectory keeps unagreed edits outside the project's Git tree.
@@ -38,7 +38,7 @@ const editableDesignDirectory = "editable-design"
 // so that an editor still using one can save its work.
 func (c *ControlPlane) OpenDesignDocument(
 	ctx context.Context, p *genhighbay.OpenDesignDocumentPayload,
-) (_ *genhighbay.OpenDesignDocumentResult, retErr error) {
+) (_ *genhighbay.EditableDesignDocument, retErr error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -77,7 +77,7 @@ func (c *ControlPlane) OpenDesignDocument(
 	_, readErr := designeval.ReadRegularFile(root, path, maxLayoutFileBytes)
 	switch {
 	case readErr == nil && !newCopy:
-		return &genhighbay.OpenDesignDocumentResult{EditablePath: filepath.Join(c.cards.dir, path), Base: base}, nil
+		return &genhighbay.EditableDesignDocument{EditablePath: filepath.Join(c.cards.dir, path), Base: base}, nil
 	case readErr == nil:
 		return nil, genhighbay.MakeConflict(errors.New("an editable copy exists without its saved base; preserve that file before opening another"))
 	case !errors.Is(readErr, fs.ErrNotExist):
@@ -107,7 +107,7 @@ func (c *ControlPlane) OpenDesignDocument(
 	if _, err := writeAtomic(int(directory.Fd()), filepath.Base(path), []byte(text), true); err != nil {
 		return nil, err
 	}
-	return &genhighbay.OpenDesignDocumentResult{EditablePath: filepath.Join(c.cards.dir, path), Base: base}, nil
+	return &genhighbay.EditableDesignDocument{EditablePath: filepath.Join(c.cards.dir, path), Base: base}, nil
 }
 
 // editableDesignPath uses the store's hashed change filename to place each
@@ -118,7 +118,7 @@ func (s *cardStore) editableDesignPath(changeID, copyID, path string) string {
 
 // editableDesignBase finds the newest accepted words for the document the
 // person is now editing. A terminal update uses the new evaluated proposal.
-func (record storedChangeCard) editableDesignBase(path string) *genhighbay.DesignUpdateBase {
+func (record storedChangeCard) editableDesignBase(path string) *genhighbay.DesignTextOrigin {
 	for i := len(record.designUpdates) - 1; i >= 0; i-- {
 		update := record.designUpdates[i].Item
 		edit, ok := update.Input.AsDocumentEdit()
@@ -126,9 +126,9 @@ func (record storedChangeCard) editableDesignBase(path string) *genhighbay.Desig
 			continue
 		}
 		switch update.Status.Kind() {
-		case genhighbay.StatusKindPending, genhighbay.StatusKindApplying, genhighbay.StatusKindNeedsAttention:
-			return &genhighbay.DesignUpdateBase{
-				From: genhighbay.NewFromUpdate(&genhighbay.FromBranchUpdate{UpdateID: update.UpdateID}),
+		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying, genhighbay.DesignUpdateStateKindNeedsAttention:
+			return &genhighbay.DesignTextOrigin{
+				From: genhighbay.NewDesignTextSourceUpdate(&genhighbay.DesignTextSourceBranchUpdate{UpdateID: update.UpdateID}),
 			}
 		}
 	}
@@ -239,15 +239,15 @@ func (c *ControlPlane) captureEditableDesign(
 	if !reflect.DeepEqual(copy, latest.editableDocuments[copyID]) {
 		return nil
 	}
-	row, _, err := c.addDesignUpdate(ctx, &latest, key, genhighbay.DesignUpdateItem{
+	row, _, err := c.addDesignUpdate(ctx, &latest, key, genhighbay.DesignUpdate{
 		Source: "outside_file", Base: copy.Base,
-		Input: genhighbay.NewInputDocumentEdit(&genhighbay.InputBranchDocumentEdit{Path: copy.Path, Markdown: text}),
+		Input: genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{Path: copy.Path, Markdown: text}),
 	})
 	if err != nil {
 		return err
 	}
-	copy.Base = &genhighbay.DesignUpdateBase{
-		From: genhighbay.NewFromUpdate(&genhighbay.FromBranchUpdate{UpdateID: row.UpdateID}),
+	copy.Base = &genhighbay.DesignTextOrigin{
+		From: genhighbay.NewDesignTextSourceUpdate(&genhighbay.DesignTextSourceBranchUpdate{UpdateID: row.UpdateID}),
 	}
 	latest.editableDocuments[copyID] = copy
 	if err := c.cards.save(latest); err != nil {

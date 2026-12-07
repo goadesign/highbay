@@ -47,7 +47,7 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		sel    modelsettings.Selection
-		result *genhighbay.ModelSettingsResult
+		result *genhighbay.ModelSettings
 		want   string
 	}{
 		{
@@ -56,14 +56,14 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 				Send:    map[string]map[string]string{"anthropic": {"ANTHROPIC_API_KEY": "k", "ANTHROPIC_BASE_URL": "u"}},
 				NotSent: []modelsettings.Unsent{{Name: "ANTHROPIC_ADMIN_KEY"}},
 			},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent: ANTHROPIC_ADMIN_KEY. " +
 				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
 		{
 			name:   "an earlier highbay",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from an earlier highbay). " +
 				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
@@ -73,7 +73,7 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 				Send:    map[string]map[string]string{"openai": {"OPENAI_API_KEY": "k"}},
 				NotSent: []modelsettings.Unsent{{Name: "ANTHROPIC_AUTH_TOKEN", MissingKey: "ANTHROPIC_API_KEY"}, {Name: "ANTHROPIC_BASE_URL", MissingKey: "ANTHROPIC_API_KEY"}, {Name: "OPENAI_ADMIN_KEY"}},
 			},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: anthropicDefault},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: anthropicDefault},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY (from an earlier highbay), OPENAI_API_KEY (from this shell); " +
 				"not sent: ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not set), OPENAI_ADMIN_KEY. " +
 				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
@@ -81,27 +81,27 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 		{
 			name:   "both from this shell",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{"anthropic": {"ANTHROPIC_API_KEY": "k"}, "openai": {"OPENAI_API_KEY": "k"}}},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: directChoice("openai", "gpt-5.4-mini")},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: directChoice("openai", "gpt-5.4-mini")},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY, OPENAI_API_KEY (from this shell). " +
 				"Live targets use openai/gpt-5.4-mini. highbay stop makes the project server forget them.",
 		},
 		{
 			name:   "nothing held, a setting without its key",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}, NotSent: []modelsettings.Unsent{{Name: "ANTHROPIC_BASE_URL", MissingKey: "ANTHROPIC_API_KEY"}}},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{}, Connection: noChoice()},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{}, Connection: noChoice()},
 			want: "No model settings are held by the project server; not sent: ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not set). " +
 				"Live targets need a model. Export a provider key in the shell that starts your coding agent, then restart the agent. You can also run highbay from a shell with the key.",
 		},
 		{
 			name:   "nothing held, nothing unsent, a gateway",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{}, Connection: gatewayChoice("127.0.0.1:9090")},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{}, Connection: gatewayChoice("127.0.0.1:9090")},
 			want:   "",
 		},
 		{
 			name:   "a gateway and settings; a model text from the server is shown printable",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
-			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"openai": {"OPENAI_API_KEY"}}, Connection: gatewayChoice("127.0.0.1:9090\x1b[2J")},
+			result: &genhighbay.ModelSettings{Held: map[string][]string{"openai": {"OPENAI_API_KEY"}}, Connection: gatewayChoice("127.0.0.1:9090\x1b[2J")},
 			want: "Model settings held by the project server: OPENAI_API_KEY (from an earlier highbay). " +
 				"Live targets use the model gateway at 127.0.0.1:9090. highbay stop makes the project server forget them.",
 		},

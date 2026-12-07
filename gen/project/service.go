@@ -53,11 +53,11 @@ type Service interface {
 	BrowserLink(context.Context) (res *BrowserLinkResult, err error)
 	// The browser exchanges a single-use launch link once for an origin-scoped
 	// Bearer session credential and project folder name.
-	ExchangeBrowserLink(context.Context, *ExchangeBrowserLinkPayload) (res *BrowserSessionResult, err error)
+	ExchangeBrowserLink(context.Context, *ExchangeBrowserLinkPayload) (res *BrowserSession, err error)
 	// Validate an existing origin-scoped Bearer browser session credential across
 	// page reloads and sibling tabs and return its project folder name, server
 	// version, and UI bundle digest.
-	GetBrowserSession(context.Context) (res *BrowserSessionResult, err error)
+	GetBrowserSession(context.Context) (res *BrowserSession, err error)
 	// Check GitHub Releases for a newer stable Highbay version and report whether
 	// this running server can self-update and restart in place.
 	GetUpdateStatus(context.Context) (res *UpdateStatusResult, err error)
@@ -132,9 +132,9 @@ type BrowserLinkResult struct {
 	ExpiresAt string
 }
 
-// BrowserSessionResult is the result type of the project service
+// BrowserSession is the result type of the project service
 // exchange_browser_link method.
-type BrowserSessionResult struct {
+type BrowserSession struct {
 	// Bearer session credential stored in origin-scoped localStorage and sent in
 	// Authorization: Bearer.
 	Session string
@@ -397,8 +397,8 @@ func validatejsonApplyUpdateResultTransport(value *jsonApplyUpdateResultTranspor
 	return err
 }
 
-// jsonBrowserSessionResultTransport stores JSON fields until they have been validated.
-type jsonBrowserSessionResultTransport struct {
+// jsonBrowserSessionTransport stores JSON fields until they have been validated.
+type jsonBrowserSessionTransport struct {
 	// Bearer session credential stored in origin-scoped localStorage and sent in
 	// Authorization: Bearer.
 	Session *string `json:"session"`
@@ -413,8 +413,8 @@ type jsonBrowserSessionResultTransport struct {
 	UIBuild *string `json:"ui_build"`
 }
 
-// validatejsonBrowserSessionResultTransport checks decoded JSON before it becomes a service value.
-func validatejsonBrowserSessionResultTransport(value *jsonBrowserSessionResultTransport) (err error) {
+// validatejsonBrowserSessionTransport checks decoded JSON before it becomes a service value.
+func validatejsonBrowserSessionTransport(value *jsonBrowserSessionTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -941,8 +941,8 @@ func validateApplyUpdateResultOriginal(value *ApplyUpdateResult) (err error) {
 	return err
 }
 
-// validateBrowserSessionResultOriginal checks the original typed value before JSON conversion.
-func validateBrowserSessionResultOriginal(value *BrowserSessionResult) (err error) {
+// validateBrowserSessionOriginal checks the original typed value before JSON conversion.
+func validateBrowserSessionOriginal(value *BrowserSession) (err error) {
 	if utf8.RuneCountInString(value.Session) < 16 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.session", value.Session, utf8.RuneCountInString(value.Session), 16, true))
 	}
@@ -1198,89 +1198,89 @@ func DecodeApplyUpdateResult(data []byte) (out *ApplyUpdateResult, err error) {
 	return out, nil
 }
 
-// EncodeBrowserSessionResult turns a service value into JSON using the field names in the Goa design.
-func EncodeBrowserSessionResult(in *BrowserSessionResult) ([]byte, error) {
-	if err := checkBrowserSessionResultValue(in); err != nil {
-		return nil, fmt.Errorf("encode BrowserSessionResult JSON: %w", err)
+// EncodeBrowserSession turns a service value into JSON using the field names in the Goa design.
+func EncodeBrowserSession(in *BrowserSession) ([]byte, error) {
+	if err := checkBrowserSessionValue(in); err != nil {
+		return nil, fmt.Errorf("encode BrowserSession JSON: %w", err)
 	}
-	if err := validateBrowserSessionResultOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate BrowserSessionResult value: %w", err)
+	if err := validateBrowserSessionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BrowserSession value: %w", err)
 	}
-	var body *jsonBrowserSessionResultTransport
+	var body *jsonBrowserSessionTransport
 	{
-		body = &jsonBrowserSessionResultTransport{
+		body = &jsonBrowserSessionTransport{
 			Session:     &in.Session,
 			ProjectName: &in.ProjectName,
 			Version:     &in.Version,
 			UIBuild:     &in.UIBuild,
 		}
 	}
-	if err := validatejsonBrowserSessionResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate BrowserSessionResult JSON: %w", err)
+	if err := validatejsonBrowserSessionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BrowserSession JSON: %w", err)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode BrowserSessionResult JSON: %w", err)
+		return nil, fmt.Errorf("encode BrowserSession JSON: %w", err)
 	}
 	return data, nil
 }
 
-// ValidateBrowserSessionResultValue checks the original Go fields against their declared constraints.
+// ValidateBrowserSessionValue checks the original Go fields against their declared constraints.
 // It returns validation errors without encoding the value as JSON.
 
-func ValidateBrowserSessionResultValue(in *BrowserSessionResult) error {
-	if err := checkBrowserSessionResultValue(in); err != nil {
-		return fmt.Errorf("validate BrowserSessionResult value: %w", err)
+func ValidateBrowserSessionValue(in *BrowserSession) error {
+	if err := checkBrowserSessionValue(in); err != nil {
+		return fmt.Errorf("validate BrowserSession value: %w", err)
 	}
-	if err := validateBrowserSessionResultOriginal(in); err != nil {
-		return fmt.Errorf("validate BrowserSessionResult value: %w", err)
+	if err := validateBrowserSessionOriginal(in); err != nil {
+		return fmt.Errorf("validate BrowserSession value: %w", err)
 	}
 
 	if in == nil {
-		return goa.MissingFieldError("result", "BrowserSessionResult")
+		return goa.MissingFieldError("result", "BrowserSession")
 	}
 
-	var body *jsonBrowserSessionResultTransport
+	var body *jsonBrowserSessionTransport
 	{
-		body = &jsonBrowserSessionResultTransport{
+		body = &jsonBrowserSessionTransport{
 			Session:     &in.Session,
 			ProjectName: &in.ProjectName,
 			Version:     &in.Version,
 			UIBuild:     &in.UIBuild,
 		}
 	}
-	if err := validatejsonBrowserSessionResultTransport(body); err != nil {
-		return fmt.Errorf("validate BrowserSessionResult value: %w", err)
+	if err := validatejsonBrowserSessionTransport(body); err != nil {
+		return fmt.Errorf("validate BrowserSession value: %w", err)
 	}
 	return nil
 }
 
-// DecodeBrowserSessionResult checks JSON field names from the Goa design and returns a service value.
-func DecodeBrowserSessionResult(data []byte) (out *BrowserSessionResult, err error) {
+// DecodeBrowserSession checks JSON field names from the Goa design and returns a service value.
+func DecodeBrowserSession(data []byte) (out *BrowserSession, err error) {
 	root, err := readStrictJSON(data)
 	if err != nil {
-		return out, fmt.Errorf("decode BrowserSessionResult JSON: %w", err)
+		return out, fmt.Errorf("decode BrowserSession JSON: %w", err)
 	}
-	if err := validateBrowserSessionResultJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode BrowserSessionResult JSON: %w", err)
+	if err := validateBrowserSessionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BrowserSession JSON: %w", err)
 	}
-	var body *jsonBrowserSessionResultTransport
+	var body *jsonBrowserSessionTransport
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode BrowserSessionResult JSON: %w", err)
+		return out, fmt.Errorf("decode BrowserSession JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
-			return out, fmt.Errorf("decode BrowserSessionResult JSON: multiple JSON values")
+			return out, fmt.Errorf("decode BrowserSession JSON: multiple JSON values")
 		}
-		return out, fmt.Errorf("decode BrowserSessionResult JSON after first value: %w", err)
+		return out, fmt.Errorf("decode BrowserSession JSON after first value: %w", err)
 	}
-	if err := validatejsonBrowserSessionResultTransport(body); err != nil {
-		return out, fmt.Errorf("validate BrowserSessionResult JSON: %w", err)
+	if err := validatejsonBrowserSessionTransport(body); err != nil {
+		return out, fmt.Errorf("validate BrowserSession JSON: %w", err)
 	}
 	{
-		out = &BrowserSessionResult{
+		out = &BrowserSession{
 			Session:     *body.Session,
 			ProjectName: *body.ProjectName,
 			Version:     *body.Version,
@@ -2395,8 +2395,8 @@ func validateApplyUpdateResultJSONValue2(path string, value any, description str
 	return nil
 }
 
-// validateBrowserSessionResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBrowserSessionResultJSONValue(path string, value any, description string) error {
+// validateBrowserSessionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBrowserSessionJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -3375,20 +3375,20 @@ func checkApplyUpdateResultApplyUpdateResultValue(in *ApplyUpdateResult, field s
 	return nil
 }
 
-// checkBrowserSessionResultValue checks text and cycles before conversion.
-func checkBrowserSessionResultValue(in *BrowserSessionResult) error {
+// checkBrowserSessionValue checks text and cycles before conversion.
+func checkBrowserSessionValue(in *BrowserSession) error {
 	if in == nil {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkBrowserSessionResultBrowserSessionResultValue(in, "$", active); err != nil {
+	if err := checkBrowserSessionBrowserSessionValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
 }
 
-// checkBrowserSessionResultBrowserSessionResultValue checks one generated value on the active path.
-func checkBrowserSessionResultBrowserSessionResultValue(in *BrowserSessionResult, field string, active map[any]bool) error {
+// checkBrowserSessionBrowserSessionValue checks one generated value on the active path.
+func checkBrowserSessionBrowserSessionValue(in *BrowserSession, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}

@@ -6,8 +6,8 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// StoryQuestionItem describes an unresolved decision attached to a Story flow or step.
-var StoryQuestionItem = Type("StoryQuestionItem", func() {
+// StoryQuestion describes an unresolved decision attached to a Story flow or step.
+var StoryQuestion = Type("StoryQuestion", func() {
 	Description("Unresolved decision attached to a Story flow or step in declaration order.")
 	Attribute("key", String, "Flow-scoped question key.")
 	Attribute("prompt", String, "Human-facing question text.")
@@ -16,8 +16,8 @@ var StoryQuestionItem = Type("StoryQuestionItem", func() {
 	Required("key", "prompt", "options")
 })
 
-// StoryStepItem describes one starting event, intermediate action, or outcome in a Story flow.
-var StoryStepItem = Type("StoryStepItem", func() {
+// StoryStep describes one starting event, intermediate action, or outcome in a Story flow.
+var StoryStep = Type("StoryStep", func() {
 	Description("Starting event, intermediate action, or outcome in a Story flow in declaration order.")
 	Attribute("key", String, "Flow-scoped step key.")
 	Attribute("actor_key", String, "Story-scoped key of the actor performing or observing the step.")
@@ -26,24 +26,24 @@ var StoryStepItem = Type("StoryStepItem", func() {
 	Attribute("kind", String, "Step position in the flow: start, step, or outcome.", func() {
 		Enum("start", "step", "outcome")
 	})
-	Attribute("questions", ArrayOf(StoryQuestionItem), "Unresolved step-level decisions in declaration order.")
+	Attribute("questions", ArrayOf(StoryQuestion), "Unresolved step-level decisions in declaration order.")
 	Required("key", "actor_key", "summary", "kind", "questions")
 })
 
-// StoryFlowItem describes one ordered timeline path through a domain Story.
-var StoryFlowItem = Type("StoryFlowItem", func() {
+// StoryFlow describes one ordered timeline path through a domain Story.
+var StoryFlow = Type("StoryFlow", func() {
 	Description("Ordered timeline path through a domain Story in declaration order.")
 	Attribute("key", String, "Story-scoped flow key.")
 	Attribute("title", String, "Human-facing flow title.")
 	Attribute("description", String, "Optional longer explanation of the flow.")
 	Attribute("complete", Boolean, "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.")
-	Attribute("steps", ArrayOf(StoryStepItem), "Starting, intermediate, and outcome steps in declaration order.")
-	Attribute("questions", ArrayOf(StoryQuestionItem), "Unresolved flow-level decisions in declaration order.")
+	Attribute("steps", ArrayOf(StoryStep), "Starting, intermediate, and outcome steps in declaration order.")
+	Attribute("questions", ArrayOf(StoryQuestion), "Unresolved flow-level decisions in declaration order.")
 	Required("key", "title", "complete", "steps", "questions")
 })
 
-// StoryActorItem describes one domain role declared in a Story.
-var StoryActorItem = Type("StoryActorItem", func() {
+// StoryActor describes one domain role declared in a Story.
+var StoryActor = Type("StoryActor", func() {
 	Description("Domain role declared in a Story in declaration order.")
 	Attribute("key", String, "Story-scoped actor key.")
 	Attribute("title", String, "Human-facing actor label.")
@@ -51,18 +51,18 @@ var StoryActorItem = Type("StoryActorItem", func() {
 	Required("key", "title")
 })
 
-// StorySummaryItem describes one evaluated domain Story in declaration order.
-var StorySummaryItem = Type("StorySummaryItem", func() {
+// StorySummary describes one evaluated domain Story in declaration order.
+var StorySummary = Type("StorySummary", func() {
 	Description("Evaluated domain Story extracted from the bound workspace design in declaration order.")
 	Attribute("name", String, "Human-facing Story title.")
 	Attribute("description", String, "Optional longer explanation of the Story.")
-	Attribute("actors", ArrayOf(StoryActorItem), "Domain roles declared in the Story in declaration order.")
-	Attribute("flows", ArrayOf(StoryFlowItem), "Timeline paths declared in the Story in declaration order.")
+	Attribute("actors", ArrayOf(StoryActor), "Domain roles declared in the Story in declaration order.")
+	Attribute("flows", ArrayOf(StoryFlow), "Timeline paths declared in the Story in declaration order.")
 	Required("name", "actors", "flows")
 })
 
-// StoryRefreshResult reports the project owner's current Story refresh operation for the guide's draft.
-var StoryRefreshResult = Type("StoryRefreshResult", func() {
+// StoryRefresh reports the project owner's current Story refresh operation for the guide's draft.
+var StoryRefresh = Type("StoryRefresh", func() {
 	Description("Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.")
 	Attribute("draft_folder", String, "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.")
 	Attribute("op_id", String, "Identifier of the owner's current Story refresh operation for the guide's draft; present when state is running, succeeded, or failed. Pass it as story_refresh_op_id to propose_change or revise_change once state is succeeded to adopt the evaluated Story into a Change Card.")
@@ -73,8 +73,8 @@ var StoryRefreshResult = Type("StoryRefreshResult", func() {
 		Enum("succeeded", "succeeded_with_diagnostics", "failed")
 	})
 	Attribute("snapshot_digest", String, "Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.")
-	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
-	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
+	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
+	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
 	Attribute("diagnostic", String, "Safe failure or timeout diagnostic when state is failed; omitted otherwise.")
 	Attribute("message", String, "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.")
 	Required("state", "stories", "diagnostics", "message", "draft_folder")
@@ -106,7 +106,7 @@ var DraftUpdateResult = Type("DraftUpdateResult", func() {
 func storyRefreshMethods() {
 	Method("refresh_story", func() {
 		Description("Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.")
-		Result(StoryRefreshResult)
+		Result(StoryRefresh)
 		Error("unprocessable", ErrorResult, "The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.")
 		Error("unavailable", ErrorResult, "The control plane is shutting down and is no longer starting Story refresh operations.")
 		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/) and return op_id, state, snapshot_digest and draft_folder promptly. The design runs as an ordinary process with the user's file and network access. Takes no input. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. Poll get_story_refresh until state is succeeded or failed, and resolve any blocking diagnostics before the user confirms Agreement (unresolved keys and missing C4 edges inside unfinished Story flows remain advisory).")
@@ -120,7 +120,7 @@ func storyRefreshMethods() {
 
 	Method("get_story_refresh", func() {
 		Description("Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.")
-		Result(StoryRefreshResult)
+		Result(StoryRefresh)
 		Tool("get_story_refresh", "Read the current Story refresh operation for the guide's draft: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, stories, structured diagnostics, or failure diagnostic. Takes no input. When state is none, call refresh_story first.")
 		HTTP(func() {
 			GET("/workspace/story/refresh")

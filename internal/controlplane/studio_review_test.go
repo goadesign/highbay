@@ -47,7 +47,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	review := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "commander",
 				Kind:        "defect",
@@ -61,7 +61,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 				SkepticView: "A longer summary could help incident responders revisit old alerts.",
 			},
 		},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	filed, err := cp.SubmitDesignReview(skeptic, review)
 	require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	_, err = cp.RecordDissentResponse(guide, reply)
 	require.ErrorContains(t, err, "is not a dissent")
 
-	agree := func(proposal *genhighbay.ChangeCardResult, waive bool) error {
+	agree := func(proposal *genhighbay.ChangeCard, waive bool) error {
 		t.Helper()
 		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
@@ -103,7 +103,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 
 	// The Architect cannot turn an open defect into a choice for the person.
 	linked := *design
-	linked.Decisions = []*genhighbay.StudioDecisionItem{{
+	linked.Decisions = []*genhighbay.StudioDecision{{
 		Key: "keep_late_approval", FlowKey: "auto_triage_and_rollback",
 		Prompt: "Should a late approval still run the rollback?", AddressesFindingID: &defect.ID,
 	}}
@@ -115,7 +115,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "only needs_decision findings accept a user answer")
 
-	revise := func(prior *genhighbay.ChangeCardResult, op *string, summary string) *genhighbay.ChangeCardResult {
+	revise := func(prior *genhighbay.ChangeCard, op *string, summary string) *genhighbay.ChangeCard {
 		t.Helper()
 		analysis := studioCP1RevisionAnalysis(prior.Examples)
 		analysis.Summary = summary
@@ -149,8 +149,8 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 
 	recheck := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: card.ChangeID, ReviewedRevision: first.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{},
-		Rechecks: []*genhighbay.SkepticRecheckInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{{
 			FindingID: defect.ID, Outcome: "passed", Observation: "The old receiver rejected it.",
 		}},
 	}
@@ -228,16 +228,16 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 	first := work()
 	originalReview := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: original.ChangeID, ReviewedRevision: original.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{{
 			TargetKey: "commander", Kind: "reviewed", Title: "Approval gates rollback",
 			SkepticView: "The design checks for a current approval before rollback.",
 		}},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	reviewed, err := cp.SubmitDesignReview(skeptic, originalReview)
 	require.NoError(t, err)
 
-	revise := func(prior *genhighbay.ChangeCardResult, op, note string) *genhighbay.ChangeCardResult {
+	revise := func(prior *genhighbay.ChangeCard, op, note string) *genhighbay.ChangeCard {
 		t.Helper()
 		analysis := studioCP1RevisionAnalysis(prior.Examples)
 		analysis.Summary = original.Summary
@@ -258,11 +258,11 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 	assert.NotEqual(t, first.Generation, work().Generation)
 	defectReport := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: changed.ChangeID, ReviewedRevision: changed.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{{
 			TargetKey: "commander", Kind: "defect", Title: "A rollback can bypass approval",
 			SkepticView: "The new path can start rollback before checking approval.",
 		}},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	filed, err := cp.SubmitDesignReview(skeptic, defectReport)
 	require.NoError(t, err)
@@ -277,8 +277,8 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 
 	recheck := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: restored.ChangeID, ReviewedRevision: restored.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{},
-		Rechecks: []*genhighbay.SkepticRecheckInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{{
 			FindingID: filed.Findings[1].ID, Outcome: "passed",
 			Observation: "The restored path checks approval before starting rollback.",
 		}},
@@ -319,11 +319,11 @@ func TestSkepticLateReviewRetryRetainsOriginalEvidence(t *testing.T) {
 
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: first.ChangeID, ReviewedRevision: first.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{{
 			TargetKey: "commander", Kind: "reviewed", Title: "Rollback checks the user's approval",
 			SkepticView: "The controller checks approval before sending the rollback request.",
 		}},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	saved, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
@@ -364,11 +364,11 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 	require.NoError(t, err)
 	report := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: first.ChangeID, ReviewedRevision: first.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{{
+		Findings: []*genhighbay.ReportedSkepticFinding{{
 			TargetKey: "commander", Kind: "reviewed", Title: "Approval gates rollback",
 			SkepticView: "The design checks for a current approval before rollback.",
 		}},
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
 	saved, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)

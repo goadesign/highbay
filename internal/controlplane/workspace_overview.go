@@ -40,7 +40,7 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
 		Designing: []*genhighbay.WorkspaceChange{}, Building: []*genhighbay.WorkspaceChange{},
-		Merged: []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceWaitingItem{},
+		Merged: []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
 		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase, BuildPaused: list.BuildPaused,
 	}
 	for _, brief := range list.Designing {
@@ -61,11 +61,11 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		card := record.card
 		row := &genhighbay.WorkspaceChange{ChangeID: card.ChangeID, Summary: card.Summary}
 		for _, update := range record.designUpdates {
-			if update.Item.Status.Kind() != genhighbay.StatusKindNeedsAttention {
+			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindNeedsAttention {
 				continue
 			}
 			latest := record.latest().card
-			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
 					ChangeID: card.ChangeID, RequestRevision: latest.RequestRevision,
 					Summary: latest.Summary, UpdateID: update.Item.UpdateID,
@@ -79,7 +79,7 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		case list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID:
 			active = row
 			addWorkspaceBuild(overview, row, list.OpenBuild, state.held)
-		case state.held != nil && state.held.Taking.Kind() == genhighbay.BuildTakingKindMerged &&
+		case state.held != nil && state.held.Taking.Kind() == genhighbay.BuildDispositionKindMerged &&
 			state.heldID == card.ChangeID:
 			row.State = "merged"
 			overview.Merged = append(overview.Merged, row)
@@ -117,7 +117,7 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		default:
 			continue
 		}
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
 				Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey, Kind: role.Attention, Summary: summary,
 			}),
@@ -147,7 +147,7 @@ func addWorkspaceBuild(
 	overview.OpenBuild = build
 	if passed, ok := held.Taking.AsPassed(); ok && held.InForce {
 		row.State = "verified"
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: row.Summary, RequestRevision: open.RequestRevision,
 				StartedAt: open.StartedAt, RunID: passed.RunID,
@@ -165,7 +165,7 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 	card := revision.card
 	first := record.firstUnfinishedDesignUpdate()
 	if first == nil && !slices.ContainsFunc(revision.skepticFindings, openDefect) {
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
 			}),
@@ -176,7 +176,7 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 	handled := make(map[string]bool)
 	for _, update := range record.designUpdates {
 		switch update.Item.Status.Kind() {
-		case genhighbay.StatusKindPending, genhighbay.StatusKindApplying, genhighbay.StatusKindNeedsAttention:
+		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying, genhighbay.DesignUpdateStateKindNeedsAttention:
 		default:
 			continue
 		}
@@ -193,7 +193,7 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 		if handled[key] {
 			return
 		}
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
 				DecisionKey: key, Prompt: prompt,

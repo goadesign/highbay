@@ -15,179 +15,145 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
-// Approval holds exactly one of its branch values.
-type Approval struct {
-	kind       ApprovalKind
-	available  *RunApprovalAvailable
-	blocked    *RunApprovalBlocked
-	recorded   *ApprovalItem
-	unverified *UnverifiedApprovalItem
+// AcceptedTestSnapshot holds exactly one of its branch values.
+type AcceptedTestSnapshot struct {
+	kind           AcceptedTestSnapshotKind
+	notUsed        *TestsNotUsed
+	notYetAccepted *TestsNotYetAccepted
+	accepted       *TestsAccepted
 }
 
-// ApprovalKind records which Approval branch is selected.
-type ApprovalKind string
+// AcceptedTestSnapshotKind records which AcceptedTestSnapshot branch is selected.
+type AcceptedTestSnapshotKind string
 
 const (
-	// ApprovalKindAvailable identifies the available branch.
-	ApprovalKindAvailable ApprovalKind = "available"
-	// ApprovalKindBlocked identifies the blocked branch.
-	ApprovalKindBlocked ApprovalKind = "blocked"
-	// ApprovalKindRecorded identifies the recorded branch.
-	ApprovalKindRecorded ApprovalKind = "recorded"
-	// ApprovalKindUnverified identifies the unverified branch.
-	ApprovalKindUnverified ApprovalKind = "unverified"
+	// AcceptedTestSnapshotKindNotUsed identifies the not_used branch.
+	AcceptedTestSnapshotKindNotUsed AcceptedTestSnapshotKind = "not_used"
+	// AcceptedTestSnapshotKindNotYetAccepted identifies the not_yet_accepted branch.
+	AcceptedTestSnapshotKindNotYetAccepted AcceptedTestSnapshotKind = "not_yet_accepted"
+	// AcceptedTestSnapshotKindAccepted identifies the accepted branch.
+	AcceptedTestSnapshotKindAccepted AcceptedTestSnapshotKind = "accepted"
 )
 
 // Kind returns the selected branch.
-func (u Approval) Kind() ApprovalKind {
+func (u AcceptedTestSnapshot) Kind() AcceptedTestSnapshotKind {
 	return u.kind
 }
 
-// NewApprovalAvailable constructs Approval with the available branch set.
-func NewApprovalAvailable(v *RunApprovalAvailable) Approval {
-	return Approval{
-		kind:      ApprovalKindAvailable,
-		available: v,
+// NewAcceptedTestSnapshotNotUsed constructs AcceptedTestSnapshot with the not_used branch set.
+func NewAcceptedTestSnapshotNotUsed(v *TestsNotUsed) AcceptedTestSnapshot {
+	return AcceptedTestSnapshot{
+		kind:    AcceptedTestSnapshotKindNotUsed,
+		notUsed: v,
 	}
 }
 
-// AsAvailable returns the value when the available branch is selected.
-func (u Approval) AsAvailable() (_ *RunApprovalAvailable, ok bool) {
-	if u.kind != ApprovalKindAvailable {
+// AsNotUsed returns the value when the not_used branch is selected.
+func (u AcceptedTestSnapshot) AsNotUsed() (_ *TestsNotUsed, ok bool) {
+	if u.kind != AcceptedTestSnapshotKindNotUsed {
 		return
 	}
-	return u.available, true
+	return u.notUsed, true
 }
 
-// SetAvailable selects the available branch and stores v.
-func (u *Approval) SetAvailable(v *RunApprovalAvailable) {
-	*u = Approval{
-		kind:      ApprovalKindAvailable,
-		available: v,
+// SetNotUsed selects the not_used branch and stores v.
+func (u *AcceptedTestSnapshot) SetNotUsed(v *TestsNotUsed) {
+	*u = AcceptedTestSnapshot{
+		kind:    AcceptedTestSnapshotKindNotUsed,
+		notUsed: v,
 	}
 }
 
-// NewApprovalBlocked constructs Approval with the blocked branch set.
-func NewApprovalBlocked(v *RunApprovalBlocked) Approval {
-	return Approval{
-		kind:    ApprovalKindBlocked,
-		blocked: v,
+// NewAcceptedTestSnapshotNotYetAccepted constructs AcceptedTestSnapshot with the not_yet_accepted branch set.
+func NewAcceptedTestSnapshotNotYetAccepted(v *TestsNotYetAccepted) AcceptedTestSnapshot {
+	return AcceptedTestSnapshot{
+		kind:           AcceptedTestSnapshotKindNotYetAccepted,
+		notYetAccepted: v,
 	}
 }
 
-// AsBlocked returns the value when the blocked branch is selected.
-func (u Approval) AsBlocked() (_ *RunApprovalBlocked, ok bool) {
-	if u.kind != ApprovalKindBlocked {
+// AsNotYetAccepted returns the value when the not_yet_accepted branch is selected.
+func (u AcceptedTestSnapshot) AsNotYetAccepted() (_ *TestsNotYetAccepted, ok bool) {
+	if u.kind != AcceptedTestSnapshotKindNotYetAccepted {
 		return
 	}
-	return u.blocked, true
+	return u.notYetAccepted, true
 }
 
-// SetBlocked selects the blocked branch and stores v.
-func (u *Approval) SetBlocked(v *RunApprovalBlocked) {
-	*u = Approval{
-		kind:    ApprovalKindBlocked,
-		blocked: v,
+// SetNotYetAccepted selects the not_yet_accepted branch and stores v.
+func (u *AcceptedTestSnapshot) SetNotYetAccepted(v *TestsNotYetAccepted) {
+	*u = AcceptedTestSnapshot{
+		kind:           AcceptedTestSnapshotKindNotYetAccepted,
+		notYetAccepted: v,
 	}
 }
 
-// NewApprovalRecorded constructs Approval with the recorded branch set.
-func NewApprovalRecorded(v *ApprovalItem) Approval {
-	return Approval{
-		kind:     ApprovalKindRecorded,
-		recorded: v,
+// NewAcceptedTestSnapshotAccepted constructs AcceptedTestSnapshot with the accepted branch set.
+func NewAcceptedTestSnapshotAccepted(v *TestsAccepted) AcceptedTestSnapshot {
+	return AcceptedTestSnapshot{
+		kind:     AcceptedTestSnapshotKindAccepted,
+		accepted: v,
 	}
 }
 
-// AsRecorded returns the value when the recorded branch is selected.
-func (u Approval) AsRecorded() (_ *ApprovalItem, ok bool) {
-	if u.kind != ApprovalKindRecorded {
+// AsAccepted returns the value when the accepted branch is selected.
+func (u AcceptedTestSnapshot) AsAccepted() (_ *TestsAccepted, ok bool) {
+	if u.kind != AcceptedTestSnapshotKindAccepted {
 		return
 	}
-	return u.recorded, true
+	return u.accepted, true
 }
 
-// SetRecorded selects the recorded branch and stores v.
-func (u *Approval) SetRecorded(v *ApprovalItem) {
-	*u = Approval{
-		kind:     ApprovalKindRecorded,
-		recorded: v,
-	}
-}
-
-// NewApprovalUnverified constructs Approval with the unverified branch set.
-func NewApprovalUnverified(v *UnverifiedApprovalItem) Approval {
-	return Approval{
-		kind:       ApprovalKindUnverified,
-		unverified: v,
-	}
-}
-
-// AsUnverified returns the value when the unverified branch is selected.
-func (u Approval) AsUnverified() (_ *UnverifiedApprovalItem, ok bool) {
-	if u.kind != ApprovalKindUnverified {
-		return
-	}
-	return u.unverified, true
-}
-
-// SetUnverified selects the unverified branch and stores v.
-func (u *Approval) SetUnverified(v *UnverifiedApprovalItem) {
-	*u = Approval{
-		kind:       ApprovalKindUnverified,
-		unverified: v,
+// SetAccepted selects the accepted branch and stores v.
+func (u *AcceptedTestSnapshot) SetAccepted(v *TestsAccepted) {
+	*u = AcceptedTestSnapshot{
+		kind:     AcceptedTestSnapshotKindAccepted,
+		accepted: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u Approval) Validate() error {
+func (u AcceptedTestSnapshot) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u Approval) Value() (any, error) {
+func (u AcceptedTestSnapshot) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(ApprovalKindAvailable),
-			string(ApprovalKindBlocked),
-			string(ApprovalKindRecorded),
-			string(ApprovalKindUnverified),
+			string(AcceptedTestSnapshotKindNotUsed),
+			string(AcceptedTestSnapshotKindNotYetAccepted),
+			string(AcceptedTestSnapshotKindAccepted),
 		})
-	case ApprovalKindAvailable:
-		if u.available == nil {
-			return nil, goa.MissingFieldError("value", "Approval")
+	case AcceptedTestSnapshotKindNotUsed:
+		if u.notUsed == nil {
+			return nil, goa.MissingFieldError("value", "AcceptedTestSnapshot")
 		}
-		return u.available, nil
-	case ApprovalKindBlocked:
-		if u.blocked == nil {
-			return nil, goa.MissingFieldError("value", "Approval")
+		return u.notUsed, nil
+	case AcceptedTestSnapshotKindNotYetAccepted:
+		if u.notYetAccepted == nil {
+			return nil, goa.MissingFieldError("value", "AcceptedTestSnapshot")
 		}
-		return u.blocked, nil
-	case ApprovalKindRecorded:
-		if u.recorded == nil {
-			return nil, goa.MissingFieldError("value", "Approval")
+		return u.notYetAccepted, nil
+	case AcceptedTestSnapshotKindAccepted:
+		if u.accepted == nil {
+			return nil, goa.MissingFieldError("value", "AcceptedTestSnapshot")
 		}
-		return u.recorded, nil
-	case ApprovalKindUnverified:
-		if u.unverified == nil {
-			return nil, goa.MissingFieldError("value", "Approval")
-		}
-		return u.unverified, nil
+		return u.accepted, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(ApprovalKindAvailable),
-			string(ApprovalKindBlocked),
-			string(ApprovalKindRecorded),
-			string(ApprovalKindUnverified),
+			string(AcceptedTestSnapshotKindNotUsed),
+			string(AcceptedTestSnapshotKindNotYetAccepted),
+			string(AcceptedTestSnapshotKindAccepted),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u Approval) MarshalJSON() ([]byte, error) {
+func (u AcceptedTestSnapshot) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -204,7 +170,7 @@ func (u Approval) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("Approval branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("AcceptedTestSnapshot branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -215,14 +181,14 @@ func (u Approval) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Approval) UnmarshalJSON(data []byte) error {
+func (u *AcceptedTestSnapshot) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "Approval")
+		return goa.MissingFieldError("state", "AcceptedTestSnapshot")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -241,986 +207,210 @@ func (u *Approval) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(ApprovalKindAvailable):
-		var v *RunApprovalAvailable
+	case string(AcceptedTestSnapshotKindNotUsed):
+		var v *TestsNotUsed
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetAvailable(v)
-	case string(ApprovalKindBlocked):
-		var v *RunApprovalBlocked
+		u.SetNotUsed(v)
+	case string(AcceptedTestSnapshotKindNotYetAccepted):
+		var v *TestsNotYetAccepted
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetBlocked(v)
-	case string(ApprovalKindRecorded):
-		var v *ApprovalItem
+		u.SetNotYetAccepted(v)
+	case string(AcceptedTestSnapshotKindAccepted):
+		var v *TestsAccepted
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetRecorded(v)
-	case string(ApprovalKindUnverified):
-		var v *UnverifiedApprovalItem
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnverified(v)
+		u.SetAccepted(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "Approval")
+			return goa.MissingFieldError("state", "AcceptedTestSnapshot")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(ApprovalKindAvailable),
-			string(ApprovalKindBlocked),
-			string(ApprovalKindRecorded),
-			string(ApprovalKindUnverified),
+			string(AcceptedTestSnapshotKindNotUsed),
+			string(AcceptedTestSnapshotKindNotYetAccepted),
+			string(AcceptedTestSnapshotKindAccepted),
 		})
 	}
 	return nil
 }
 
-// ApprovalTestSource holds exactly one of its branch values.
-type ApprovalTestSource struct {
-	kind         ApprovalTestSourceKind
-	evaluator    *OperatorEvaluatorTests
-	writtenTests *AgentWrittenTests
-}
-
-// ApprovalTestSourceKind records which ApprovalTestSource branch is selected.
-type ApprovalTestSourceKind string
-
-const (
-	// ApprovalTestSourceKindEvaluator identifies the evaluator branch.
-	ApprovalTestSourceKindEvaluator ApprovalTestSourceKind = "evaluator"
-	// ApprovalTestSourceKindWrittenTests identifies the written_tests branch.
-	ApprovalTestSourceKindWrittenTests ApprovalTestSourceKind = "written_tests"
-)
-
-// Kind returns the selected branch.
-func (u ApprovalTestSource) Kind() ApprovalTestSourceKind {
-	return u.kind
-}
-
-// NewApprovalTestSourceEvaluator constructs ApprovalTestSource with the evaluator branch set.
-func NewApprovalTestSourceEvaluator(v *OperatorEvaluatorTests) ApprovalTestSource {
-	return ApprovalTestSource{
-		kind:      ApprovalTestSourceKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// AsEvaluator returns the value when the evaluator branch is selected.
-func (u ApprovalTestSource) AsEvaluator() (_ *OperatorEvaluatorTests, ok bool) {
-	if u.kind != ApprovalTestSourceKindEvaluator {
-		return
-	}
-	return u.evaluator, true
-}
-
-// SetEvaluator selects the evaluator branch and stores v.
-func (u *ApprovalTestSource) SetEvaluator(v *OperatorEvaluatorTests) {
-	*u = ApprovalTestSource{
-		kind:      ApprovalTestSourceKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// NewApprovalTestSourceWrittenTests constructs ApprovalTestSource with the written_tests branch set.
-func NewApprovalTestSourceWrittenTests(v *AgentWrittenTests) ApprovalTestSource {
-	return ApprovalTestSource{
-		kind:         ApprovalTestSourceKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// AsWrittenTests returns the value when the written_tests branch is selected.
-func (u ApprovalTestSource) AsWrittenTests() (_ *AgentWrittenTests, ok bool) {
-	if u.kind != ApprovalTestSourceKindWrittenTests {
-		return
-	}
-	return u.writtenTests, true
-}
-
-// SetWrittenTests selects the written_tests branch and stores v.
-func (u *ApprovalTestSource) SetWrittenTests(v *AgentWrittenTests) {
-	*u = ApprovalTestSource{
-		kind:         ApprovalTestSourceKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u ApprovalTestSource) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u ApprovalTestSource) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("source", "", []any{
-			string(ApprovalTestSourceKindEvaluator),
-			string(ApprovalTestSourceKindWrittenTests),
-		})
-	case ApprovalTestSourceKindEvaluator:
-		if u.evaluator == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalTestSource")
-		}
-		return u.evaluator, nil
-	case ApprovalTestSourceKindWrittenTests:
-		if u.writtenTests == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalTestSource")
-		}
-		return u.writtenTests, nil
-	default:
-		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
-			string(ApprovalTestSourceKindEvaluator),
-			string(ApprovalTestSourceKindWrittenTests),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u ApprovalTestSource) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
-	}
-	if _, exists := fields["source"]; exists {
-		return nil, fmt.Errorf("ApprovalTestSource branch already contains discriminator %q", "source")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["source"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *ApprovalTestSource) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["source"]
-	if !exists {
-		return goa.MissingFieldError("source", "ApprovalTestSource")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("source", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "source")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(ApprovalTestSourceKindEvaluator):
-		var v *OperatorEvaluatorTests
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetEvaluator(v)
-	case string(ApprovalTestSourceKindWrittenTests):
-		var v *AgentWrittenTests
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetWrittenTests(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("source", "ApprovalTestSource")
-		}
-		return goa.InvalidEnumValueError("source", raw.Type, []any{
-			string(ApprovalTestSourceKindEvaluator),
-			string(ApprovalTestSourceKindWrittenTests),
-		})
-	}
-	return nil
-}
-
-// Attention holds exactly one of its branch values.
-type Attention struct {
-	kind           AttentionKind
-	conflict       *AttentionConflict
-	openedQuestion *AttentionOpenedQuestion
-	cannotApply    *AttentionCannotApply
-}
-
-// AttentionKind records which Attention branch is selected.
-type AttentionKind string
-
-const (
-	// AttentionKindConflict identifies the conflict branch.
-	AttentionKindConflict AttentionKind = "conflict"
-	// AttentionKindOpenedQuestion identifies the opened_question branch.
-	AttentionKindOpenedQuestion AttentionKind = "opened_question"
-	// AttentionKindCannotApply identifies the cannot_apply branch.
-	AttentionKindCannotApply AttentionKind = "cannot_apply"
-)
-
-// Kind returns the selected branch.
-func (u Attention) Kind() AttentionKind {
-	return u.kind
-}
-
-// NewAttentionConflict constructs Attention with the conflict branch set.
-func NewAttentionConflict(v *AttentionConflict) Attention {
-	return Attention{
-		kind:     AttentionKindConflict,
-		conflict: v,
-	}
-}
-
-// AsConflict returns the value when the conflict branch is selected.
-func (u Attention) AsConflict() (_ *AttentionConflict, ok bool) {
-	if u.kind != AttentionKindConflict {
-		return
-	}
-	return u.conflict, true
-}
-
-// SetConflict selects the conflict branch and stores v.
-func (u *Attention) SetConflict(v *AttentionConflict) {
-	*u = Attention{
-		kind:     AttentionKindConflict,
-		conflict: v,
-	}
-}
-
-// NewAttentionOpenedQuestion constructs Attention with the opened_question branch set.
-func NewAttentionOpenedQuestion(v *AttentionOpenedQuestion) Attention {
-	return Attention{
-		kind:           AttentionKindOpenedQuestion,
-		openedQuestion: v,
-	}
-}
-
-// AsOpenedQuestion returns the value when the opened_question branch is selected.
-func (u Attention) AsOpenedQuestion() (_ *AttentionOpenedQuestion, ok bool) {
-	if u.kind != AttentionKindOpenedQuestion {
-		return
-	}
-	return u.openedQuestion, true
-}
-
-// SetOpenedQuestion selects the opened_question branch and stores v.
-func (u *Attention) SetOpenedQuestion(v *AttentionOpenedQuestion) {
-	*u = Attention{
-		kind:           AttentionKindOpenedQuestion,
-		openedQuestion: v,
-	}
-}
-
-// NewAttentionCannotApply constructs Attention with the cannot_apply branch set.
-func NewAttentionCannotApply(v *AttentionCannotApply) Attention {
-	return Attention{
-		kind:        AttentionKindCannotApply,
-		cannotApply: v,
-	}
-}
-
-// AsCannotApply returns the value when the cannot_apply branch is selected.
-func (u Attention) AsCannotApply() (_ *AttentionCannotApply, ok bool) {
-	if u.kind != AttentionKindCannotApply {
-		return
-	}
-	return u.cannotApply, true
-}
-
-// SetCannotApply selects the cannot_apply branch and stores v.
-func (u *Attention) SetCannotApply(v *AttentionCannotApply) {
-	*u = Attention{
-		kind:        AttentionKindCannotApply,
-		cannotApply: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u Attention) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u Attention) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(AttentionKindConflict),
-			string(AttentionKindOpenedQuestion),
-			string(AttentionKindCannotApply),
-		})
-	case AttentionKindConflict:
-		if u.conflict == nil {
-			return nil, goa.MissingFieldError("value", "Attention")
-		}
-		return u.conflict, nil
-	case AttentionKindOpenedQuestion:
-		if u.openedQuestion == nil {
-			return nil, goa.MissingFieldError("value", "Attention")
-		}
-		return u.openedQuestion, nil
-	case AttentionKindCannotApply:
-		if u.cannotApply == nil {
-			return nil, goa.MissingFieldError("value", "Attention")
-		}
-		return u.cannotApply, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(AttentionKindConflict),
-			string(AttentionKindOpenedQuestion),
-			string(AttentionKindCannotApply),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u Attention) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("Attention branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Attention) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "Attention")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(AttentionKindConflict):
-		var v *AttentionConflict
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetConflict(v)
-	case string(AttentionKindOpenedQuestion):
-		var v *AttentionOpenedQuestion
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOpenedQuestion(v)
-	case string(AttentionKindCannotApply):
-		var v *AttentionCannotApply
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCannotApply(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "Attention")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(AttentionKindConflict),
-			string(AttentionKindOpenedQuestion),
-			string(AttentionKindCannotApply),
-		})
-	}
-	return nil
-}
-
-// Build holds exactly one of its branch values.
-type Build struct {
-	kind       BuildKind
-	notStarted *BuildNotStarted
-	started    *StartedBuild
-}
-
-// BuildKind records which Build branch is selected.
-type BuildKind string
-
-const (
-	// BuildKindNotStarted identifies the not_started branch.
-	BuildKindNotStarted BuildKind = "not_started"
-	// BuildKindStarted identifies the started branch.
-	BuildKindStarted BuildKind = "started"
-)
-
-// Kind returns the selected branch.
-func (u Build) Kind() BuildKind {
-	return u.kind
-}
-
-// NewBuildNotStarted constructs Build with the not_started branch set.
-func NewBuildNotStarted(v *BuildNotStarted) Build {
-	return Build{
-		kind:       BuildKindNotStarted,
-		notStarted: v,
-	}
-}
-
-// AsNotStarted returns the value when the not_started branch is selected.
-func (u Build) AsNotStarted() (_ *BuildNotStarted, ok bool) {
-	if u.kind != BuildKindNotStarted {
-		return
-	}
-	return u.notStarted, true
-}
-
-// SetNotStarted selects the not_started branch and stores v.
-func (u *Build) SetNotStarted(v *BuildNotStarted) {
-	*u = Build{
-		kind:       BuildKindNotStarted,
-		notStarted: v,
-	}
-}
-
-// NewBuildStarted constructs Build with the started branch set.
-func NewBuildStarted(v *StartedBuild) Build {
-	return Build{
-		kind:    BuildKindStarted,
-		started: v,
-	}
-}
-
-// AsStarted returns the value when the started branch is selected.
-func (u Build) AsStarted() (_ *StartedBuild, ok bool) {
-	if u.kind != BuildKindStarted {
-		return
-	}
-	return u.started, true
-}
-
-// SetStarted selects the started branch and stores v.
-func (u *Build) SetStarted(v *StartedBuild) {
-	*u = Build{
-		kind:    BuildKindStarted,
-		started: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u Build) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u Build) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(BuildKindNotStarted),
-			string(BuildKindStarted),
-		})
-	case BuildKindNotStarted:
-		if u.notStarted == nil {
-			return nil, goa.MissingFieldError("value", "Build")
-		}
-		return u.notStarted, nil
-	case BuildKindStarted:
-		if u.started == nil {
-			return nil, goa.MissingFieldError("value", "Build")
-		}
-		return u.started, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(BuildKindNotStarted),
-			string(BuildKindStarted),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u Build) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("Build branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Build) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "Build")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(BuildKindNotStarted):
-		var v *BuildNotStarted
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotStarted(v)
-	case string(BuildKindStarted):
-		var v *StartedBuild
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetStarted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "Build")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(BuildKindNotStarted),
-			string(BuildKindStarted),
-		})
-	}
-	return nil
-}
-
-// BuildPassedTestSource holds exactly one of its branch values.
-type BuildPassedTestSource struct {
-	kind         BuildPassedTestSourceKind
-	evaluator    *OperatorEvaluatorTests
-	writtenTests *BuildPassedTests
-}
-
-// BuildPassedTestSourceKind records which BuildPassedTestSource branch is selected.
-type BuildPassedTestSourceKind string
-
-const (
-	// BuildPassedTestSourceKindEvaluator identifies the evaluator branch.
-	BuildPassedTestSourceKindEvaluator BuildPassedTestSourceKind = "evaluator"
-	// BuildPassedTestSourceKindWrittenTests identifies the written_tests branch.
-	BuildPassedTestSourceKindWrittenTests BuildPassedTestSourceKind = "written_tests"
-)
-
-// Kind returns the selected branch.
-func (u BuildPassedTestSource) Kind() BuildPassedTestSourceKind {
-	return u.kind
-}
-
-// NewBuildPassedTestSourceEvaluator constructs BuildPassedTestSource with the evaluator branch set.
-func NewBuildPassedTestSourceEvaluator(v *OperatorEvaluatorTests) BuildPassedTestSource {
-	return BuildPassedTestSource{
-		kind:      BuildPassedTestSourceKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// AsEvaluator returns the value when the evaluator branch is selected.
-func (u BuildPassedTestSource) AsEvaluator() (_ *OperatorEvaluatorTests, ok bool) {
-	if u.kind != BuildPassedTestSourceKindEvaluator {
-		return
-	}
-	return u.evaluator, true
-}
-
-// SetEvaluator selects the evaluator branch and stores v.
-func (u *BuildPassedTestSource) SetEvaluator(v *OperatorEvaluatorTests) {
-	*u = BuildPassedTestSource{
-		kind:      BuildPassedTestSourceKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// NewBuildPassedTestSourceWrittenTests constructs BuildPassedTestSource with the written_tests branch set.
-func NewBuildPassedTestSourceWrittenTests(v *BuildPassedTests) BuildPassedTestSource {
-	return BuildPassedTestSource{
-		kind:         BuildPassedTestSourceKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// AsWrittenTests returns the value when the written_tests branch is selected.
-func (u BuildPassedTestSource) AsWrittenTests() (_ *BuildPassedTests, ok bool) {
-	if u.kind != BuildPassedTestSourceKindWrittenTests {
-		return
-	}
-	return u.writtenTests, true
-}
-
-// SetWrittenTests selects the written_tests branch and stores v.
-func (u *BuildPassedTestSource) SetWrittenTests(v *BuildPassedTests) {
-	*u = BuildPassedTestSource{
-		kind:         BuildPassedTestSourceKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u BuildPassedTestSource) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u BuildPassedTestSource) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("source", "", []any{
-			string(BuildPassedTestSourceKindEvaluator),
-			string(BuildPassedTestSourceKindWrittenTests),
-		})
-	case BuildPassedTestSourceKindEvaluator:
-		if u.evaluator == nil {
-			return nil, goa.MissingFieldError("value", "BuildPassedTestSource")
-		}
-		return u.evaluator, nil
-	case BuildPassedTestSourceKindWrittenTests:
-		if u.writtenTests == nil {
-			return nil, goa.MissingFieldError("value", "BuildPassedTestSource")
-		}
-		return u.writtenTests, nil
-	default:
-		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
-			string(BuildPassedTestSourceKindEvaluator),
-			string(BuildPassedTestSourceKindWrittenTests),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u BuildPassedTestSource) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
-	}
-	if _, exists := fields["source"]; exists {
-		return nil, fmt.Errorf("BuildPassedTestSource branch already contains discriminator %q", "source")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["source"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *BuildPassedTestSource) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["source"]
-	if !exists {
-		return goa.MissingFieldError("source", "BuildPassedTestSource")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("source", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "source")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(BuildPassedTestSourceKindEvaluator):
-		var v *OperatorEvaluatorTests
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetEvaluator(v)
-	case string(BuildPassedTestSourceKindWrittenTests):
-		var v *BuildPassedTests
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetWrittenTests(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("source", "BuildPassedTestSource")
-		}
-		return goa.InvalidEnumValueError("source", raw.Type, []any{
-			string(BuildPassedTestSourceKindEvaluator),
-			string(BuildPassedTestSourceKindWrittenTests),
-		})
-	}
-	return nil
-}
-
-// BuildTaking holds exactly one of its branch values.
-type BuildTaking struct {
-	kind     BuildTakingKind
+// BuildDisposition holds exactly one of its branch values.
+type BuildDisposition struct {
+	kind     BuildDispositionKind
 	building *BuildBuilding
 	passed   *BuildPassed
 	merged   *BuildMerged
 	dropped  *BuildDropped
 }
 
-// BuildTakingKind records which BuildTaking branch is selected.
-type BuildTakingKind string
+// BuildDispositionKind records which BuildDisposition branch is selected.
+type BuildDispositionKind string
 
 const (
-	// BuildTakingKindBuilding identifies the building branch.
-	BuildTakingKindBuilding BuildTakingKind = "building"
-	// BuildTakingKindPassed identifies the passed branch.
-	BuildTakingKindPassed BuildTakingKind = "passed"
-	// BuildTakingKindMerged identifies the merged branch.
-	BuildTakingKindMerged BuildTakingKind = "merged"
-	// BuildTakingKindDropped identifies the dropped branch.
-	BuildTakingKindDropped BuildTakingKind = "dropped"
+	// BuildDispositionKindBuilding identifies the building branch.
+	BuildDispositionKindBuilding BuildDispositionKind = "building"
+	// BuildDispositionKindPassed identifies the passed branch.
+	BuildDispositionKindPassed BuildDispositionKind = "passed"
+	// BuildDispositionKindMerged identifies the merged branch.
+	BuildDispositionKindMerged BuildDispositionKind = "merged"
+	// BuildDispositionKindDropped identifies the dropped branch.
+	BuildDispositionKindDropped BuildDispositionKind = "dropped"
 )
 
 // Kind returns the selected branch.
-func (u BuildTaking) Kind() BuildTakingKind {
+func (u BuildDisposition) Kind() BuildDispositionKind {
 	return u.kind
 }
 
-// NewBuildTakingBuilding constructs BuildTaking with the building branch set.
-func NewBuildTakingBuilding(v *BuildBuilding) BuildTaking {
-	return BuildTaking{
-		kind:     BuildTakingKindBuilding,
+// NewBuildDispositionBuilding constructs BuildDisposition with the building branch set.
+func NewBuildDispositionBuilding(v *BuildBuilding) BuildDisposition {
+	return BuildDisposition{
+		kind:     BuildDispositionKindBuilding,
 		building: v,
 	}
 }
 
 // AsBuilding returns the value when the building branch is selected.
-func (u BuildTaking) AsBuilding() (_ *BuildBuilding, ok bool) {
-	if u.kind != BuildTakingKindBuilding {
+func (u BuildDisposition) AsBuilding() (_ *BuildBuilding, ok bool) {
+	if u.kind != BuildDispositionKindBuilding {
 		return
 	}
 	return u.building, true
 }
 
 // SetBuilding selects the building branch and stores v.
-func (u *BuildTaking) SetBuilding(v *BuildBuilding) {
-	*u = BuildTaking{
-		kind:     BuildTakingKindBuilding,
+func (u *BuildDisposition) SetBuilding(v *BuildBuilding) {
+	*u = BuildDisposition{
+		kind:     BuildDispositionKindBuilding,
 		building: v,
 	}
 }
 
-// NewBuildTakingPassed constructs BuildTaking with the passed branch set.
-func NewBuildTakingPassed(v *BuildPassed) BuildTaking {
-	return BuildTaking{
-		kind:   BuildTakingKindPassed,
+// NewBuildDispositionPassed constructs BuildDisposition with the passed branch set.
+func NewBuildDispositionPassed(v *BuildPassed) BuildDisposition {
+	return BuildDisposition{
+		kind:   BuildDispositionKindPassed,
 		passed: v,
 	}
 }
 
 // AsPassed returns the value when the passed branch is selected.
-func (u BuildTaking) AsPassed() (_ *BuildPassed, ok bool) {
-	if u.kind != BuildTakingKindPassed {
+func (u BuildDisposition) AsPassed() (_ *BuildPassed, ok bool) {
+	if u.kind != BuildDispositionKindPassed {
 		return
 	}
 	return u.passed, true
 }
 
 // SetPassed selects the passed branch and stores v.
-func (u *BuildTaking) SetPassed(v *BuildPassed) {
-	*u = BuildTaking{
-		kind:   BuildTakingKindPassed,
+func (u *BuildDisposition) SetPassed(v *BuildPassed) {
+	*u = BuildDisposition{
+		kind:   BuildDispositionKindPassed,
 		passed: v,
 	}
 }
 
-// NewBuildTakingMerged constructs BuildTaking with the merged branch set.
-func NewBuildTakingMerged(v *BuildMerged) BuildTaking {
-	return BuildTaking{
-		kind:   BuildTakingKindMerged,
+// NewBuildDispositionMerged constructs BuildDisposition with the merged branch set.
+func NewBuildDispositionMerged(v *BuildMerged) BuildDisposition {
+	return BuildDisposition{
+		kind:   BuildDispositionKindMerged,
 		merged: v,
 	}
 }
 
 // AsMerged returns the value when the merged branch is selected.
-func (u BuildTaking) AsMerged() (_ *BuildMerged, ok bool) {
-	if u.kind != BuildTakingKindMerged {
+func (u BuildDisposition) AsMerged() (_ *BuildMerged, ok bool) {
+	if u.kind != BuildDispositionKindMerged {
 		return
 	}
 	return u.merged, true
 }
 
 // SetMerged selects the merged branch and stores v.
-func (u *BuildTaking) SetMerged(v *BuildMerged) {
-	*u = BuildTaking{
-		kind:   BuildTakingKindMerged,
+func (u *BuildDisposition) SetMerged(v *BuildMerged) {
+	*u = BuildDisposition{
+		kind:   BuildDispositionKindMerged,
 		merged: v,
 	}
 }
 
-// NewBuildTakingDropped constructs BuildTaking with the dropped branch set.
-func NewBuildTakingDropped(v *BuildDropped) BuildTaking {
-	return BuildTaking{
-		kind:    BuildTakingKindDropped,
+// NewBuildDispositionDropped constructs BuildDisposition with the dropped branch set.
+func NewBuildDispositionDropped(v *BuildDropped) BuildDisposition {
+	return BuildDisposition{
+		kind:    BuildDispositionKindDropped,
 		dropped: v,
 	}
 }
 
 // AsDropped returns the value when the dropped branch is selected.
-func (u BuildTaking) AsDropped() (_ *BuildDropped, ok bool) {
-	if u.kind != BuildTakingKindDropped {
+func (u BuildDisposition) AsDropped() (_ *BuildDropped, ok bool) {
+	if u.kind != BuildDispositionKindDropped {
 		return
 	}
 	return u.dropped, true
 }
 
 // SetDropped selects the dropped branch and stores v.
-func (u *BuildTaking) SetDropped(v *BuildDropped) {
-	*u = BuildTaking{
-		kind:    BuildTakingKindDropped,
+func (u *BuildDisposition) SetDropped(v *BuildDropped) {
+	*u = BuildDisposition{
+		kind:    BuildDispositionKindDropped,
 		dropped: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u BuildTaking) Validate() error {
+func (u BuildDisposition) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u BuildTaking) Value() (any, error) {
+func (u BuildDisposition) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(BuildTakingKindBuilding),
-			string(BuildTakingKindPassed),
-			string(BuildTakingKindMerged),
-			string(BuildTakingKindDropped),
+			string(BuildDispositionKindBuilding),
+			string(BuildDispositionKindPassed),
+			string(BuildDispositionKindMerged),
+			string(BuildDispositionKindDropped),
 		})
-	case BuildTakingKindBuilding:
+	case BuildDispositionKindBuilding:
 		if u.building == nil {
-			return nil, goa.MissingFieldError("value", "BuildTaking")
+			return nil, goa.MissingFieldError("value", "BuildDisposition")
 		}
 		return u.building, nil
-	case BuildTakingKindPassed:
+	case BuildDispositionKindPassed:
 		if u.passed == nil {
-			return nil, goa.MissingFieldError("value", "BuildTaking")
+			return nil, goa.MissingFieldError("value", "BuildDisposition")
 		}
 		return u.passed, nil
-	case BuildTakingKindMerged:
+	case BuildDispositionKindMerged:
 		if u.merged == nil {
-			return nil, goa.MissingFieldError("value", "BuildTaking")
+			return nil, goa.MissingFieldError("value", "BuildDisposition")
 		}
 		return u.merged, nil
-	case BuildTakingKindDropped:
+	case BuildDispositionKindDropped:
 		if u.dropped == nil {
-			return nil, goa.MissingFieldError("value", "BuildTaking")
+			return nil, goa.MissingFieldError("value", "BuildDisposition")
 		}
 		return u.dropped, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(BuildTakingKindBuilding),
-			string(BuildTakingKindPassed),
-			string(BuildTakingKindMerged),
-			string(BuildTakingKindDropped),
+			string(BuildDispositionKindBuilding),
+			string(BuildDispositionKindPassed),
+			string(BuildDispositionKindMerged),
+			string(BuildDispositionKindDropped),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u BuildTaking) MarshalJSON() ([]byte, error) {
+func (u BuildDisposition) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -1237,7 +427,7 @@ func (u BuildTaking) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("BuildTaking branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("BuildDisposition branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -1248,14 +438,14 @@ func (u BuildTaking) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *BuildTaking) UnmarshalJSON(data []byte) error {
+func (u *BuildDisposition) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "BuildTaking")
+		return goa.MissingFieldError("state", "BuildDisposition")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -1274,25 +464,25 @@ func (u *BuildTaking) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(BuildTakingKindBuilding):
+	case string(BuildDispositionKindBuilding):
 		var v *BuildBuilding
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetBuilding(v)
-	case string(BuildTakingKindPassed):
+	case string(BuildDispositionKindPassed):
 		var v *BuildPassed
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetPassed(v)
-	case string(BuildTakingKindMerged):
+	case string(BuildDispositionKindMerged):
 		var v *BuildMerged
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetMerged(v)
-	case string(BuildTakingKindDropped):
+	case string(BuildDispositionKindDropped):
 		var v *BuildDropped
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -1300,123 +490,305 @@ func (u *BuildTaking) UnmarshalJSON(data []byte) error {
 		u.SetDropped(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "BuildTaking")
+			return goa.MissingFieldError("state", "BuildDisposition")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(BuildTakingKindBuilding),
-			string(BuildTakingKindPassed),
-			string(BuildTakingKindMerged),
-			string(BuildTakingKindDropped),
+			string(BuildDispositionKindBuilding),
+			string(BuildDispositionKindPassed),
+			string(BuildDispositionKindMerged),
+			string(BuildDispositionKindDropped),
 		})
 	}
 	return nil
 }
 
-// DesignUpdateAttentionReport holds exactly one of its branch values.
-type DesignUpdateAttentionReport struct {
-	kind           DesignUpdateAttentionReportKind
-	openedQuestion *DesignUpdateAttentionReportOpenedQuestion
-	cannotApply    *DesignUpdateAttentionReportCannotApply
+// ChangeBuildState holds exactly one of its branch values.
+type ChangeBuildState struct {
+	kind       ChangeBuildStateKind
+	notStarted *BuildNotStarted
+	started    *StartedBuild
 }
 
-// DesignUpdateAttentionReportKind records which DesignUpdateAttentionReport branch is selected.
-type DesignUpdateAttentionReportKind string
+// ChangeBuildStateKind records which ChangeBuildState branch is selected.
+type ChangeBuildStateKind string
 
 const (
-	// DesignUpdateAttentionReportKindOpenedQuestion identifies the opened_question branch.
-	DesignUpdateAttentionReportKindOpenedQuestion DesignUpdateAttentionReportKind = "opened_question"
-	// DesignUpdateAttentionReportKindCannotApply identifies the cannot_apply branch.
-	DesignUpdateAttentionReportKindCannotApply DesignUpdateAttentionReportKind = "cannot_apply"
+	// ChangeBuildStateKindNotStarted identifies the not_started branch.
+	ChangeBuildStateKindNotStarted ChangeBuildStateKind = "not_started"
+	// ChangeBuildStateKindStarted identifies the started branch.
+	ChangeBuildStateKindStarted ChangeBuildStateKind = "started"
 )
 
 // Kind returns the selected branch.
-func (u DesignUpdateAttentionReport) Kind() DesignUpdateAttentionReportKind {
+func (u ChangeBuildState) Kind() ChangeBuildStateKind {
 	return u.kind
 }
 
-// NewDesignUpdateAttentionReportOpenedQuestion constructs DesignUpdateAttentionReport with the opened_question branch set.
-func NewDesignUpdateAttentionReportOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestion) DesignUpdateAttentionReport {
-	return DesignUpdateAttentionReport{
-		kind:           DesignUpdateAttentionReportKindOpenedQuestion,
-		openedQuestion: v,
+// NewChangeBuildStateNotStarted constructs ChangeBuildState with the not_started branch set.
+func NewChangeBuildStateNotStarted(v *BuildNotStarted) ChangeBuildState {
+	return ChangeBuildState{
+		kind:       ChangeBuildStateKindNotStarted,
+		notStarted: v,
 	}
 }
 
-// AsOpenedQuestion returns the value when the opened_question branch is selected.
-func (u DesignUpdateAttentionReport) AsOpenedQuestion() (_ *DesignUpdateAttentionReportOpenedQuestion, ok bool) {
-	if u.kind != DesignUpdateAttentionReportKindOpenedQuestion {
+// AsNotStarted returns the value when the not_started branch is selected.
+func (u ChangeBuildState) AsNotStarted() (_ *BuildNotStarted, ok bool) {
+	if u.kind != ChangeBuildStateKindNotStarted {
 		return
 	}
-	return u.openedQuestion, true
+	return u.notStarted, true
 }
 
-// SetOpenedQuestion selects the opened_question branch and stores v.
-func (u *DesignUpdateAttentionReport) SetOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestion) {
-	*u = DesignUpdateAttentionReport{
-		kind:           DesignUpdateAttentionReportKindOpenedQuestion,
-		openedQuestion: v,
+// SetNotStarted selects the not_started branch and stores v.
+func (u *ChangeBuildState) SetNotStarted(v *BuildNotStarted) {
+	*u = ChangeBuildState{
+		kind:       ChangeBuildStateKindNotStarted,
+		notStarted: v,
 	}
 }
 
-// NewDesignUpdateAttentionReportCannotApply constructs DesignUpdateAttentionReport with the cannot_apply branch set.
-func NewDesignUpdateAttentionReportCannotApply(v *DesignUpdateAttentionReportCannotApply) DesignUpdateAttentionReport {
-	return DesignUpdateAttentionReport{
-		kind:        DesignUpdateAttentionReportKindCannotApply,
-		cannotApply: v,
+// NewChangeBuildStateStarted constructs ChangeBuildState with the started branch set.
+func NewChangeBuildStateStarted(v *StartedBuild) ChangeBuildState {
+	return ChangeBuildState{
+		kind:    ChangeBuildStateKindStarted,
+		started: v,
 	}
 }
 
-// AsCannotApply returns the value when the cannot_apply branch is selected.
-func (u DesignUpdateAttentionReport) AsCannotApply() (_ *DesignUpdateAttentionReportCannotApply, ok bool) {
-	if u.kind != DesignUpdateAttentionReportKindCannotApply {
+// AsStarted returns the value when the started branch is selected.
+func (u ChangeBuildState) AsStarted() (_ *StartedBuild, ok bool) {
+	if u.kind != ChangeBuildStateKindStarted {
 		return
 	}
-	return u.cannotApply, true
+	return u.started, true
 }
 
-// SetCannotApply selects the cannot_apply branch and stores v.
-func (u *DesignUpdateAttentionReport) SetCannotApply(v *DesignUpdateAttentionReportCannotApply) {
-	*u = DesignUpdateAttentionReport{
-		kind:        DesignUpdateAttentionReportKindCannotApply,
-		cannotApply: v,
+// SetStarted selects the started branch and stores v.
+func (u *ChangeBuildState) SetStarted(v *StartedBuild) {
+	*u = ChangeBuildState{
+		kind:    ChangeBuildStateKindStarted,
+		started: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u DesignUpdateAttentionReport) Validate() error {
+func (u ChangeBuildState) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u DesignUpdateAttentionReport) Value() (any, error) {
+func (u ChangeBuildState) Value() (any, error) {
 	switch u.kind {
 	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(DesignUpdateAttentionReportKindOpenedQuestion),
-			string(DesignUpdateAttentionReportKindCannotApply),
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(ChangeBuildStateKindNotStarted),
+			string(ChangeBuildStateKindStarted),
 		})
-	case DesignUpdateAttentionReportKindOpenedQuestion:
-		if u.openedQuestion == nil {
-			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReport")
+	case ChangeBuildStateKindNotStarted:
+		if u.notStarted == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildState")
 		}
-		return u.openedQuestion, nil
-	case DesignUpdateAttentionReportKindCannotApply:
-		if u.cannotApply == nil {
-			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReport")
+		return u.notStarted, nil
+	case ChangeBuildStateKindStarted:
+		if u.started == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildState")
 		}
-		return u.cannotApply, nil
+		return u.started, nil
 	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(DesignUpdateAttentionReportKindOpenedQuestion),
-			string(DesignUpdateAttentionReportKindCannotApply),
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(ChangeBuildStateKindNotStarted),
+			string(ChangeBuildStateKindStarted),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u DesignUpdateAttentionReport) MarshalJSON() ([]byte, error) {
+func (u ChangeBuildState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ChangeBuildState branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ChangeBuildState) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "ChangeBuildState")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ChangeBuildStateKindNotStarted):
+		var v *BuildNotStarted
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotStarted(v)
+	case string(ChangeBuildStateKindStarted):
+		var v *StartedBuild
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStarted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "ChangeBuildState")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(ChangeBuildStateKindNotStarted),
+			string(ChangeBuildStateKindStarted),
+		})
+	}
+	return nil
+}
+
+// DesignTextSource holds exactly one of its branch values.
+type DesignTextSource struct {
+	kind     DesignTextSourceKind
+	revision *DesignTextSourceRevision
+	update   *DesignTextSourceUpdate
+}
+
+// DesignTextSourceKind records which DesignTextSource branch is selected.
+type DesignTextSourceKind string
+
+const (
+	// DesignTextSourceKindRevision identifies the revision branch.
+	DesignTextSourceKindRevision DesignTextSourceKind = "revision"
+	// DesignTextSourceKindUpdate identifies the update branch.
+	DesignTextSourceKindUpdate DesignTextSourceKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u DesignTextSource) Kind() DesignTextSourceKind {
+	return u.kind
+}
+
+// NewDesignTextSourceRevision constructs DesignTextSource with the revision branch set.
+func NewDesignTextSourceRevision(v *DesignTextSourceRevision) DesignTextSource {
+	return DesignTextSource{
+		kind:     DesignTextSourceKindRevision,
+		revision: v,
+	}
+}
+
+// AsRevision returns the value when the revision branch is selected.
+func (u DesignTextSource) AsRevision() (_ *DesignTextSourceRevision, ok bool) {
+	if u.kind != DesignTextSourceKindRevision {
+		return
+	}
+	return u.revision, true
+}
+
+// SetRevision selects the revision branch and stores v.
+func (u *DesignTextSource) SetRevision(v *DesignTextSourceRevision) {
+	*u = DesignTextSource{
+		kind:     DesignTextSourceKindRevision,
+		revision: v,
+	}
+}
+
+// NewDesignTextSourceUpdate constructs DesignTextSource with the update branch set.
+func NewDesignTextSourceUpdate(v *DesignTextSourceUpdate) DesignTextSource {
+	return DesignTextSource{
+		kind:   DesignTextSourceKindUpdate,
+		update: v,
+	}
+}
+
+// AsUpdate returns the value when the update branch is selected.
+func (u DesignTextSource) AsUpdate() (_ *DesignTextSourceUpdate, ok bool) {
+	if u.kind != DesignTextSourceKindUpdate {
+		return
+	}
+	return u.update, true
+}
+
+// SetUpdate selects the update branch and stores v.
+func (u *DesignTextSource) SetUpdate(v *DesignTextSourceUpdate) {
+	*u = DesignTextSource{
+		kind:   DesignTextSourceKindUpdate,
+		update: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignTextSource) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignTextSource) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignTextSourceKindRevision),
+			string(DesignTextSourceKindUpdate),
+		})
+	case DesignTextSourceKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "DesignTextSource")
+		}
+		return u.revision, nil
+	case DesignTextSourceKindUpdate:
+		if u.update == nil {
+			return nil, goa.MissingFieldError("value", "DesignTextSource")
+		}
+		return u.update, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignTextSourceKindRevision),
+			string(DesignTextSourceKindUpdate),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignTextSource) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -1433,7 +805,7 @@ func (u DesignUpdateAttentionReport) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
 	}
 	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("DesignUpdateAttentionReport branch already contains discriminator %q", "kind")
+		return nil, fmt.Errorf("DesignTextSource branch already contains discriminator %q", "kind")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -1444,14 +816,14 @@ func (u DesignUpdateAttentionReport) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *DesignUpdateAttentionReport) UnmarshalJSON(data []byte) error {
+func (u *DesignTextSource) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["kind"]
 	if !exists {
-		return goa.MissingFieldError("kind", "DesignUpdateAttentionReport")
+		return goa.MissingFieldError("kind", "DesignTextSource")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
@@ -1470,25 +842,858 @@ func (u *DesignUpdateAttentionReport) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(DesignUpdateAttentionReportKindOpenedQuestion):
-		var v *DesignUpdateAttentionReportOpenedQuestion
+	case string(DesignTextSourceKindRevision):
+		var v *DesignTextSourceRevision
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(DesignTextSourceKindUpdate):
+		var v *DesignTextSourceUpdate
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUpdate(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignTextSource")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignTextSourceKindRevision),
+			string(DesignTextSourceKindUpdate),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateEdit holds exactly one of its branch values.
+type DesignUpdateEdit struct {
+	kind         DesignUpdateEditKind
+	documentEdit *DesignUpdateEditDocumentEdit
+	answer       *DesignUpdateEditAnswer
+	restore      *DesignUpdateEditRestore
+	undo         *DesignUpdateEditUndo
+}
+
+// DesignUpdateEditKind records which DesignUpdateEdit branch is selected.
+type DesignUpdateEditKind string
+
+const (
+	// DesignUpdateEditKindDocumentEdit identifies the document_edit branch.
+	DesignUpdateEditKindDocumentEdit DesignUpdateEditKind = "document_edit"
+	// DesignUpdateEditKindAnswer identifies the answer branch.
+	DesignUpdateEditKindAnswer DesignUpdateEditKind = "answer"
+	// DesignUpdateEditKindRestore identifies the restore branch.
+	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
+	// DesignUpdateEditKindUndo identifies the undo branch.
+	DesignUpdateEditKindUndo DesignUpdateEditKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateEdit) Kind() DesignUpdateEditKind {
+	return u.kind
+}
+
+// NewDesignUpdateEditDocumentEdit constructs DesignUpdateEdit with the document_edit branch set.
+func NewDesignUpdateEditDocumentEdit(v *DesignUpdateEditDocumentEdit) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:         DesignUpdateEditKindDocumentEdit,
+		documentEdit: v,
+	}
+}
+
+// AsDocumentEdit returns the value when the document_edit branch is selected.
+func (u DesignUpdateEdit) AsDocumentEdit() (_ *DesignUpdateEditDocumentEdit, ok bool) {
+	if u.kind != DesignUpdateEditKindDocumentEdit {
+		return
+	}
+	return u.documentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch and stores v.
+func (u *DesignUpdateEdit) SetDocumentEdit(v *DesignUpdateEditDocumentEdit) {
+	*u = DesignUpdateEdit{
+		kind:         DesignUpdateEditKindDocumentEdit,
+		documentEdit: v,
+	}
+}
+
+// NewDesignUpdateEditAnswer constructs DesignUpdateEdit with the answer branch set.
+func NewDesignUpdateEditAnswer(v *DesignUpdateEditAnswer) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:   DesignUpdateEditKindAnswer,
+		answer: v,
+	}
+}
+
+// AsAnswer returns the value when the answer branch is selected.
+func (u DesignUpdateEdit) AsAnswer() (_ *DesignUpdateEditAnswer, ok bool) {
+	if u.kind != DesignUpdateEditKindAnswer {
+		return
+	}
+	return u.answer, true
+}
+
+// SetAnswer selects the answer branch and stores v.
+func (u *DesignUpdateEdit) SetAnswer(v *DesignUpdateEditAnswer) {
+	*u = DesignUpdateEdit{
+		kind:   DesignUpdateEditKindAnswer,
+		answer: v,
+	}
+}
+
+// NewDesignUpdateEditRestore constructs DesignUpdateEdit with the restore branch set.
+func NewDesignUpdateEditRestore(v *DesignUpdateEditRestore) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:    DesignUpdateEditKindRestore,
+		restore: v,
+	}
+}
+
+// AsRestore returns the value when the restore branch is selected.
+func (u DesignUpdateEdit) AsRestore() (_ *DesignUpdateEditRestore, ok bool) {
+	if u.kind != DesignUpdateEditKindRestore {
+		return
+	}
+	return u.restore, true
+}
+
+// SetRestore selects the restore branch and stores v.
+func (u *DesignUpdateEdit) SetRestore(v *DesignUpdateEditRestore) {
+	*u = DesignUpdateEdit{
+		kind:    DesignUpdateEditKindRestore,
+		restore: v,
+	}
+}
+
+// NewDesignUpdateEditUndo constructs DesignUpdateEdit with the undo branch set.
+func NewDesignUpdateEditUndo(v *DesignUpdateEditUndo) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind: DesignUpdateEditKindUndo,
+		undo: v,
+	}
+}
+
+// AsUndo returns the value when the undo branch is selected.
+func (u DesignUpdateEdit) AsUndo() (_ *DesignUpdateEditUndo, ok bool) {
+	if u.kind != DesignUpdateEditKindUndo {
+		return
+	}
+	return u.undo, true
+}
+
+// SetUndo selects the undo branch and stores v.
+func (u *DesignUpdateEdit) SetUndo(v *DesignUpdateEditUndo) {
+	*u = DesignUpdateEdit{
+		kind: DesignUpdateEditKindUndo,
+		undo: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateEdit) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateEdit) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateEditKindDocumentEdit),
+			string(DesignUpdateEditKindAnswer),
+			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindUndo),
+		})
+	case DesignUpdateEditKindDocumentEdit:
+		if u.documentEdit == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.documentEdit, nil
+	case DesignUpdateEditKindAnswer:
+		if u.answer == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.answer, nil
+	case DesignUpdateEditKindRestore:
+		if u.restore == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.restore, nil
+	case DesignUpdateEditKindUndo:
+		if u.undo == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.undo, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateEditKindDocumentEdit),
+			string(DesignUpdateEditKindAnswer),
+			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindUndo),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateEdit) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignUpdateEdit branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignUpdateEdit")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateEditKindDocumentEdit):
+		var v *DesignUpdateEditDocumentEdit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDocumentEdit(v)
+	case string(DesignUpdateEditKindAnswer):
+		var v *DesignUpdateEditAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAnswer(v)
+	case string(DesignUpdateEditKindRestore):
+		var v *DesignUpdateEditRestore
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestore(v)
+	case string(DesignUpdateEditKindUndo):
+		var v *DesignUpdateEditUndo
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUndo(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignUpdateEdit")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignUpdateEditKindDocumentEdit),
+			string(DesignUpdateEditKindAnswer),
+			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindUndo),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateObstacle holds exactly one of its branch values.
+type DesignUpdateObstacle struct {
+	kind           DesignUpdateObstacleKind
+	conflict       *DesignUpdateObstacleConflict
+	openedQuestion *DesignUpdateObstacleOpenedQuestion
+	cannotApply    *DesignUpdateObstacleCannotApply
+}
+
+// DesignUpdateObstacleKind records which DesignUpdateObstacle branch is selected.
+type DesignUpdateObstacleKind string
+
+const (
+	// DesignUpdateObstacleKindConflict identifies the conflict branch.
+	DesignUpdateObstacleKindConflict DesignUpdateObstacleKind = "conflict"
+	// DesignUpdateObstacleKindOpenedQuestion identifies the opened_question branch.
+	DesignUpdateObstacleKindOpenedQuestion DesignUpdateObstacleKind = "opened_question"
+	// DesignUpdateObstacleKindCannotApply identifies the cannot_apply branch.
+	DesignUpdateObstacleKindCannotApply DesignUpdateObstacleKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateObstacle) Kind() DesignUpdateObstacleKind {
+	return u.kind
+}
+
+// NewDesignUpdateObstacleConflict constructs DesignUpdateObstacle with the conflict branch set.
+func NewDesignUpdateObstacleConflict(v *DesignUpdateObstacleConflict) DesignUpdateObstacle {
+	return DesignUpdateObstacle{
+		kind:     DesignUpdateObstacleKindConflict,
+		conflict: v,
+	}
+}
+
+// AsConflict returns the value when the conflict branch is selected.
+func (u DesignUpdateObstacle) AsConflict() (_ *DesignUpdateObstacleConflict, ok bool) {
+	if u.kind != DesignUpdateObstacleKindConflict {
+		return
+	}
+	return u.conflict, true
+}
+
+// SetConflict selects the conflict branch and stores v.
+func (u *DesignUpdateObstacle) SetConflict(v *DesignUpdateObstacleConflict) {
+	*u = DesignUpdateObstacle{
+		kind:     DesignUpdateObstacleKindConflict,
+		conflict: v,
+	}
+}
+
+// NewDesignUpdateObstacleOpenedQuestion constructs DesignUpdateObstacle with the opened_question branch set.
+func NewDesignUpdateObstacleOpenedQuestion(v *DesignUpdateObstacleOpenedQuestion) DesignUpdateObstacle {
+	return DesignUpdateObstacle{
+		kind:           DesignUpdateObstacleKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u DesignUpdateObstacle) AsOpenedQuestion() (_ *DesignUpdateObstacleOpenedQuestion, ok bool) {
+	if u.kind != DesignUpdateObstacleKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *DesignUpdateObstacle) SetOpenedQuestion(v *DesignUpdateObstacleOpenedQuestion) {
+	*u = DesignUpdateObstacle{
+		kind:           DesignUpdateObstacleKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewDesignUpdateObstacleCannotApply constructs DesignUpdateObstacle with the cannot_apply branch set.
+func NewDesignUpdateObstacleCannotApply(v *DesignUpdateObstacleCannotApply) DesignUpdateObstacle {
+	return DesignUpdateObstacle{
+		kind:        DesignUpdateObstacleKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u DesignUpdateObstacle) AsCannotApply() (_ *DesignUpdateObstacleCannotApply, ok bool) {
+	if u.kind != DesignUpdateObstacleKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *DesignUpdateObstacle) SetCannotApply(v *DesignUpdateObstacleCannotApply) {
+	*u = DesignUpdateObstacle{
+		kind:        DesignUpdateObstacleKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateObstacle) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateObstacle) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindOpenedQuestion),
+			string(DesignUpdateObstacleKindCannotApply),
+		})
+	case DesignUpdateObstacleKindConflict:
+		if u.conflict == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
+		}
+		return u.conflict, nil
+	case DesignUpdateObstacleKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
+		}
+		return u.openedQuestion, nil
+	case DesignUpdateObstacleKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindOpenedQuestion),
+			string(DesignUpdateObstacleKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateObstacle) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignUpdateObstacle branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateObstacle) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignUpdateObstacle")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateObstacleKindConflict):
+		var v *DesignUpdateObstacleConflict
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConflict(v)
+	case string(DesignUpdateObstacleKindOpenedQuestion):
+		var v *DesignUpdateObstacleOpenedQuestion
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetOpenedQuestion(v)
-	case string(DesignUpdateAttentionReportKindCannotApply):
-		var v *DesignUpdateAttentionReportCannotApply
+	case string(DesignUpdateObstacleKindCannotApply):
+		var v *DesignUpdateObstacleCannotApply
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetCannotApply(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "DesignUpdateAttentionReport")
+			return goa.MissingFieldError("kind", "DesignUpdateObstacle")
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(DesignUpdateAttentionReportKindOpenedQuestion),
-			string(DesignUpdateAttentionReportKindCannotApply),
+			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindOpenedQuestion),
+			string(DesignUpdateObstacleKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateState holds exactly one of its branch values.
+type DesignUpdateState struct {
+	kind           DesignUpdateStateKind
+	pending        *DesignUpdatePending
+	applying       *DesignUpdateApplying
+	needsAttention *DesignUpdateAttention
+	applied        *DesignUpdateStateApplied
+	notApplied     *DesignUpdateNotApplied
+	cancelled      *DesignUpdateCancelled
+}
+
+// DesignUpdateStateKind records which DesignUpdateState branch is selected.
+type DesignUpdateStateKind string
+
+const (
+	// DesignUpdateStateKindPending identifies the pending branch.
+	DesignUpdateStateKindPending DesignUpdateStateKind = "pending"
+	// DesignUpdateStateKindApplying identifies the applying branch.
+	DesignUpdateStateKindApplying DesignUpdateStateKind = "applying"
+	// DesignUpdateStateKindNeedsAttention identifies the needs_attention branch.
+	DesignUpdateStateKindNeedsAttention DesignUpdateStateKind = "needs_attention"
+	// DesignUpdateStateKindApplied identifies the applied branch.
+	DesignUpdateStateKindApplied DesignUpdateStateKind = "applied"
+	// DesignUpdateStateKindNotApplied identifies the not_applied branch.
+	DesignUpdateStateKindNotApplied DesignUpdateStateKind = "not_applied"
+	// DesignUpdateStateKindCancelled identifies the cancelled branch.
+	DesignUpdateStateKindCancelled DesignUpdateStateKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateState) Kind() DesignUpdateStateKind {
+	return u.kind
+}
+
+// NewDesignUpdateStatePending constructs DesignUpdateState with the pending branch set.
+func NewDesignUpdateStatePending(v *DesignUpdatePending) DesignUpdateState {
+	return DesignUpdateState{
+		kind:    DesignUpdateStateKindPending,
+		pending: v,
+	}
+}
+
+// AsPending returns the value when the pending branch is selected.
+func (u DesignUpdateState) AsPending() (_ *DesignUpdatePending, ok bool) {
+	if u.kind != DesignUpdateStateKindPending {
+		return
+	}
+	return u.pending, true
+}
+
+// SetPending selects the pending branch and stores v.
+func (u *DesignUpdateState) SetPending(v *DesignUpdatePending) {
+	*u = DesignUpdateState{
+		kind:    DesignUpdateStateKindPending,
+		pending: v,
+	}
+}
+
+// NewDesignUpdateStateApplying constructs DesignUpdateState with the applying branch set.
+func NewDesignUpdateStateApplying(v *DesignUpdateApplying) DesignUpdateState {
+	return DesignUpdateState{
+		kind:     DesignUpdateStateKindApplying,
+		applying: v,
+	}
+}
+
+// AsApplying returns the value when the applying branch is selected.
+func (u DesignUpdateState) AsApplying() (_ *DesignUpdateApplying, ok bool) {
+	if u.kind != DesignUpdateStateKindApplying {
+		return
+	}
+	return u.applying, true
+}
+
+// SetApplying selects the applying branch and stores v.
+func (u *DesignUpdateState) SetApplying(v *DesignUpdateApplying) {
+	*u = DesignUpdateState{
+		kind:     DesignUpdateStateKindApplying,
+		applying: v,
+	}
+}
+
+// NewDesignUpdateStateNeedsAttention constructs DesignUpdateState with the needs_attention branch set.
+func NewDesignUpdateStateNeedsAttention(v *DesignUpdateAttention) DesignUpdateState {
+	return DesignUpdateState{
+		kind:           DesignUpdateStateKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// AsNeedsAttention returns the value when the needs_attention branch is selected.
+func (u DesignUpdateState) AsNeedsAttention() (_ *DesignUpdateAttention, ok bool) {
+	if u.kind != DesignUpdateStateKindNeedsAttention {
+		return
+	}
+	return u.needsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch and stores v.
+func (u *DesignUpdateState) SetNeedsAttention(v *DesignUpdateAttention) {
+	*u = DesignUpdateState{
+		kind:           DesignUpdateStateKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// NewDesignUpdateStateApplied constructs DesignUpdateState with the applied branch set.
+func NewDesignUpdateStateApplied(v *DesignUpdateStateApplied) DesignUpdateState {
+	return DesignUpdateState{
+		kind:    DesignUpdateStateKindApplied,
+		applied: v,
+	}
+}
+
+// AsApplied returns the value when the applied branch is selected.
+func (u DesignUpdateState) AsApplied() (_ *DesignUpdateStateApplied, ok bool) {
+	if u.kind != DesignUpdateStateKindApplied {
+		return
+	}
+	return u.applied, true
+}
+
+// SetApplied selects the applied branch and stores v.
+func (u *DesignUpdateState) SetApplied(v *DesignUpdateStateApplied) {
+	*u = DesignUpdateState{
+		kind:    DesignUpdateStateKindApplied,
+		applied: v,
+	}
+}
+
+// NewDesignUpdateStateNotApplied constructs DesignUpdateState with the not_applied branch set.
+func NewDesignUpdateStateNotApplied(v *DesignUpdateNotApplied) DesignUpdateState {
+	return DesignUpdateState{
+		kind:       DesignUpdateStateKindNotApplied,
+		notApplied: v,
+	}
+}
+
+// AsNotApplied returns the value when the not_applied branch is selected.
+func (u DesignUpdateState) AsNotApplied() (_ *DesignUpdateNotApplied, ok bool) {
+	if u.kind != DesignUpdateStateKindNotApplied {
+		return
+	}
+	return u.notApplied, true
+}
+
+// SetNotApplied selects the not_applied branch and stores v.
+func (u *DesignUpdateState) SetNotApplied(v *DesignUpdateNotApplied) {
+	*u = DesignUpdateState{
+		kind:       DesignUpdateStateKindNotApplied,
+		notApplied: v,
+	}
+}
+
+// NewDesignUpdateStateCancelled constructs DesignUpdateState with the cancelled branch set.
+func NewDesignUpdateStateCancelled(v *DesignUpdateCancelled) DesignUpdateState {
+	return DesignUpdateState{
+		kind:      DesignUpdateStateKindCancelled,
+		cancelled: v,
+	}
+}
+
+// AsCancelled returns the value when the cancelled branch is selected.
+func (u DesignUpdateState) AsCancelled() (_ *DesignUpdateCancelled, ok bool) {
+	if u.kind != DesignUpdateStateKindCancelled {
+		return
+	}
+	return u.cancelled, true
+}
+
+// SetCancelled selects the cancelled branch and stores v.
+func (u *DesignUpdateState) SetCancelled(v *DesignUpdateCancelled) {
+	*u = DesignUpdateState{
+		kind:      DesignUpdateStateKindCancelled,
+		cancelled: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(DesignUpdateStateKindPending),
+			string(DesignUpdateStateKindApplying),
+			string(DesignUpdateStateKindNeedsAttention),
+			string(DesignUpdateStateKindApplied),
+			string(DesignUpdateStateKindNotApplied),
+			string(DesignUpdateStateKindCancelled),
+		})
+	case DesignUpdateStateKindPending:
+		if u.pending == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateState")
+		}
+		return u.pending, nil
+	case DesignUpdateStateKindApplying:
+		if u.applying == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateState")
+		}
+		return u.applying, nil
+	case DesignUpdateStateKindNeedsAttention:
+		if u.needsAttention == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateState")
+		}
+		return u.needsAttention, nil
+	case DesignUpdateStateKindApplied:
+		if u.applied == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateState")
+		}
+		return u.applied, nil
+	case DesignUpdateStateKindNotApplied:
+		if u.notApplied == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateState")
+		}
+		return u.notApplied, nil
+	case DesignUpdateStateKindCancelled:
+		if u.cancelled == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateState")
+		}
+		return u.cancelled, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(DesignUpdateStateKindPending),
+			string(DesignUpdateStateKindApplying),
+			string(DesignUpdateStateKindNeedsAttention),
+			string(DesignUpdateStateKindApplied),
+			string(DesignUpdateStateKindNotApplied),
+			string(DesignUpdateStateKindCancelled),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("DesignUpdateState branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateState) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "DesignUpdateState")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateStateKindPending):
+		var v *DesignUpdatePending
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPending(v)
+	case string(DesignUpdateStateKindApplying):
+		var v *DesignUpdateApplying
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplying(v)
+	case string(DesignUpdateStateKindNeedsAttention):
+		var v *DesignUpdateAttention
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsAttention(v)
+	case string(DesignUpdateStateKindApplied):
+		var v *DesignUpdateStateApplied
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplied(v)
+	case string(DesignUpdateStateKindNotApplied):
+		var v *DesignUpdateNotApplied
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotApplied(v)
+	case string(DesignUpdateStateKindCancelled):
+		var v *DesignUpdateCancelled
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCancelled(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "DesignUpdateState")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(DesignUpdateStateKindPending),
+			string(DesignUpdateStateKindApplying),
+			string(DesignUpdateStateKindNeedsAttention),
+			string(DesignUpdateStateKindApplied),
+			string(DesignUpdateStateKindNotApplied),
+			string(DesignUpdateStateKindCancelled),
 		})
 	}
 	return nil
@@ -1717,455 +1922,9 @@ func (u *DesignUpdateWork) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// From holds exactly one of its branch values.
-type From struct {
-	kind     FromKind
-	revision *FromRevision
-	update   *FromUpdate
-}
-
-// FromKind records which From branch is selected.
-type FromKind string
-
-const (
-	// FromKindRevision identifies the revision branch.
-	FromKindRevision FromKind = "revision"
-	// FromKindUpdate identifies the update branch.
-	FromKindUpdate FromKind = "update"
-)
-
-// Kind returns the selected branch.
-func (u From) Kind() FromKind {
-	return u.kind
-}
-
-// NewFromRevision constructs From with the revision branch set.
-func NewFromRevision(v *FromRevision) From {
-	return From{
-		kind:     FromKindRevision,
-		revision: v,
-	}
-}
-
-// AsRevision returns the value when the revision branch is selected.
-func (u From) AsRevision() (_ *FromRevision, ok bool) {
-	if u.kind != FromKindRevision {
-		return
-	}
-	return u.revision, true
-}
-
-// SetRevision selects the revision branch and stores v.
-func (u *From) SetRevision(v *FromRevision) {
-	*u = From{
-		kind:     FromKindRevision,
-		revision: v,
-	}
-}
-
-// NewFromUpdate constructs From with the update branch set.
-func NewFromUpdate(v *FromUpdate) From {
-	return From{
-		kind:   FromKindUpdate,
-		update: v,
-	}
-}
-
-// AsUpdate returns the value when the update branch is selected.
-func (u From) AsUpdate() (_ *FromUpdate, ok bool) {
-	if u.kind != FromKindUpdate {
-		return
-	}
-	return u.update, true
-}
-
-// SetUpdate selects the update branch and stores v.
-func (u *From) SetUpdate(v *FromUpdate) {
-	*u = From{
-		kind:   FromKindUpdate,
-		update: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u From) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u From) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(FromKindRevision),
-			string(FromKindUpdate),
-		})
-	case FromKindRevision:
-		if u.revision == nil {
-			return nil, goa.MissingFieldError("value", "From")
-		}
-		return u.revision, nil
-	case FromKindUpdate:
-		if u.update == nil {
-			return nil, goa.MissingFieldError("value", "From")
-		}
-		return u.update, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(FromKindRevision),
-			string(FromKindUpdate),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u From) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("From branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *From) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "From")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(FromKindRevision):
-		var v *FromRevision
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRevision(v)
-	case string(FromKindUpdate):
-		var v *FromUpdate
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUpdate(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "From")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(FromKindRevision),
-			string(FromKindUpdate),
-		})
-	}
-	return nil
-}
-
-// Input holds exactly one of its branch values.
-type Input struct {
-	kind         InputKind
-	documentEdit *InputDocumentEdit
-	answer       *InputAnswer
-	restore      *InputRestore
-	undo         *InputUndo
-}
-
-// InputKind records which Input branch is selected.
-type InputKind string
-
-const (
-	// InputKindDocumentEdit identifies the document_edit branch.
-	InputKindDocumentEdit InputKind = "document_edit"
-	// InputKindAnswer identifies the answer branch.
-	InputKindAnswer InputKind = "answer"
-	// InputKindRestore identifies the restore branch.
-	InputKindRestore InputKind = "restore"
-	// InputKindUndo identifies the undo branch.
-	InputKindUndo InputKind = "undo"
-)
-
-// Kind returns the selected branch.
-func (u Input) Kind() InputKind {
-	return u.kind
-}
-
-// NewInputDocumentEdit constructs Input with the document_edit branch set.
-func NewInputDocumentEdit(v *InputDocumentEdit) Input {
-	return Input{
-		kind:         InputKindDocumentEdit,
-		documentEdit: v,
-	}
-}
-
-// AsDocumentEdit returns the value when the document_edit branch is selected.
-func (u Input) AsDocumentEdit() (_ *InputDocumentEdit, ok bool) {
-	if u.kind != InputKindDocumentEdit {
-		return
-	}
-	return u.documentEdit, true
-}
-
-// SetDocumentEdit selects the document_edit branch and stores v.
-func (u *Input) SetDocumentEdit(v *InputDocumentEdit) {
-	*u = Input{
-		kind:         InputKindDocumentEdit,
-		documentEdit: v,
-	}
-}
-
-// NewInputAnswer constructs Input with the answer branch set.
-func NewInputAnswer(v *InputAnswer) Input {
-	return Input{
-		kind:   InputKindAnswer,
-		answer: v,
-	}
-}
-
-// AsAnswer returns the value when the answer branch is selected.
-func (u Input) AsAnswer() (_ *InputAnswer, ok bool) {
-	if u.kind != InputKindAnswer {
-		return
-	}
-	return u.answer, true
-}
-
-// SetAnswer selects the answer branch and stores v.
-func (u *Input) SetAnswer(v *InputAnswer) {
-	*u = Input{
-		kind:   InputKindAnswer,
-		answer: v,
-	}
-}
-
-// NewInputRestore constructs Input with the restore branch set.
-func NewInputRestore(v *InputRestore) Input {
-	return Input{
-		kind:    InputKindRestore,
-		restore: v,
-	}
-}
-
-// AsRestore returns the value when the restore branch is selected.
-func (u Input) AsRestore() (_ *InputRestore, ok bool) {
-	if u.kind != InputKindRestore {
-		return
-	}
-	return u.restore, true
-}
-
-// SetRestore selects the restore branch and stores v.
-func (u *Input) SetRestore(v *InputRestore) {
-	*u = Input{
-		kind:    InputKindRestore,
-		restore: v,
-	}
-}
-
-// NewInputUndo constructs Input with the undo branch set.
-func NewInputUndo(v *InputUndo) Input {
-	return Input{
-		kind: InputKindUndo,
-		undo: v,
-	}
-}
-
-// AsUndo returns the value when the undo branch is selected.
-func (u Input) AsUndo() (_ *InputUndo, ok bool) {
-	if u.kind != InputKindUndo {
-		return
-	}
-	return u.undo, true
-}
-
-// SetUndo selects the undo branch and stores v.
-func (u *Input) SetUndo(v *InputUndo) {
-	*u = Input{
-		kind: InputKindUndo,
-		undo: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u Input) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u Input) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(InputKindDocumentEdit),
-			string(InputKindAnswer),
-			string(InputKindRestore),
-			string(InputKindUndo),
-		})
-	case InputKindDocumentEdit:
-		if u.documentEdit == nil {
-			return nil, goa.MissingFieldError("value", "Input")
-		}
-		return u.documentEdit, nil
-	case InputKindAnswer:
-		if u.answer == nil {
-			return nil, goa.MissingFieldError("value", "Input")
-		}
-		return u.answer, nil
-	case InputKindRestore:
-		if u.restore == nil {
-			return nil, goa.MissingFieldError("value", "Input")
-		}
-		return u.restore, nil
-	case InputKindUndo:
-		if u.undo == nil {
-			return nil, goa.MissingFieldError("value", "Input")
-		}
-		return u.undo, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(InputKindDocumentEdit),
-			string(InputKindAnswer),
-			string(InputKindRestore),
-			string(InputKindUndo),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u Input) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("Input branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Input) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "Input")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(InputKindDocumentEdit):
-		var v *InputDocumentEdit
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetDocumentEdit(v)
-	case string(InputKindAnswer):
-		var v *InputAnswer
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetAnswer(v)
-	case string(InputKindRestore):
-		var v *InputRestore
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRestore(v)
-	case string(InputKindUndo):
-		var v *InputUndo
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUndo(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "Input")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(InputKindDocumentEdit),
-			string(InputKindAnswer),
-			string(InputKindRestore),
-			string(InputKindUndo),
-		})
-	}
-	return nil
-}
-
-// LiveTarget holds exactly one of its branch values.
-type LiveTarget struct {
-	kind                LiveTargetKind
+// LiveTargetLifecycle holds exactly one of its branch values.
+type LiveTargetLifecycle struct {
+	kind                LiveTargetLifecycleKind
 	none                *LiveTargetNone
 	starting            *LiveTargetStarting
 	running             *RunningLiveTarget
@@ -2173,203 +1932,203 @@ type LiveTarget struct {
 	ended               *LiveTargetEnded
 }
 
-// LiveTargetKind records which LiveTarget branch is selected.
-type LiveTargetKind string
+// LiveTargetLifecycleKind records which LiveTargetLifecycle branch is selected.
+type LiveTargetLifecycleKind string
 
 const (
-	// LiveTargetKindNone identifies the none branch.
-	LiveTargetKindNone LiveTargetKind = "none"
-	// LiveTargetKindStarting identifies the starting branch.
-	LiveTargetKindStarting LiveTargetKind = "starting"
-	// LiveTargetKindRunning identifies the running branch.
-	LiveTargetKindRunning LiveTargetKind = "running"
-	// LiveTargetKindNotConfirmedStopped identifies the not_confirmed_stopped branch.
-	LiveTargetKindNotConfirmedStopped LiveTargetKind = "not_confirmed_stopped"
-	// LiveTargetKindEnded identifies the ended branch.
-	LiveTargetKindEnded LiveTargetKind = "ended"
+	// LiveTargetLifecycleKindNone identifies the none branch.
+	LiveTargetLifecycleKindNone LiveTargetLifecycleKind = "none"
+	// LiveTargetLifecycleKindStarting identifies the starting branch.
+	LiveTargetLifecycleKindStarting LiveTargetLifecycleKind = "starting"
+	// LiveTargetLifecycleKindRunning identifies the running branch.
+	LiveTargetLifecycleKindRunning LiveTargetLifecycleKind = "running"
+	// LiveTargetLifecycleKindNotConfirmedStopped identifies the not_confirmed_stopped branch.
+	LiveTargetLifecycleKindNotConfirmedStopped LiveTargetLifecycleKind = "not_confirmed_stopped"
+	// LiveTargetLifecycleKindEnded identifies the ended branch.
+	LiveTargetLifecycleKindEnded LiveTargetLifecycleKind = "ended"
 )
 
 // Kind returns the selected branch.
-func (u LiveTarget) Kind() LiveTargetKind {
+func (u LiveTargetLifecycle) Kind() LiveTargetLifecycleKind {
 	return u.kind
 }
 
-// NewLiveTargetNone constructs LiveTarget with the none branch set.
-func NewLiveTargetNone(v *LiveTargetNone) LiveTarget {
-	return LiveTarget{
-		kind: LiveTargetKindNone,
+// NewLiveTargetLifecycleNone constructs LiveTargetLifecycle with the none branch set.
+func NewLiveTargetLifecycleNone(v *LiveTargetNone) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind: LiveTargetLifecycleKindNone,
 		none: v,
 	}
 }
 
 // AsNone returns the value when the none branch is selected.
-func (u LiveTarget) AsNone() (_ *LiveTargetNone, ok bool) {
-	if u.kind != LiveTargetKindNone {
+func (u LiveTargetLifecycle) AsNone() (_ *LiveTargetNone, ok bool) {
+	if u.kind != LiveTargetLifecycleKindNone {
 		return
 	}
 	return u.none, true
 }
 
 // SetNone selects the none branch and stores v.
-func (u *LiveTarget) SetNone(v *LiveTargetNone) {
-	*u = LiveTarget{
-		kind: LiveTargetKindNone,
+func (u *LiveTargetLifecycle) SetNone(v *LiveTargetNone) {
+	*u = LiveTargetLifecycle{
+		kind: LiveTargetLifecycleKindNone,
 		none: v,
 	}
 }
 
-// NewLiveTargetStarting constructs LiveTarget with the starting branch set.
-func NewLiveTargetStarting(v *LiveTargetStarting) LiveTarget {
-	return LiveTarget{
-		kind:     LiveTargetKindStarting,
+// NewLiveTargetLifecycleStarting constructs LiveTargetLifecycle with the starting branch set.
+func NewLiveTargetLifecycleStarting(v *LiveTargetStarting) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind:     LiveTargetLifecycleKindStarting,
 		starting: v,
 	}
 }
 
 // AsStarting returns the value when the starting branch is selected.
-func (u LiveTarget) AsStarting() (_ *LiveTargetStarting, ok bool) {
-	if u.kind != LiveTargetKindStarting {
+func (u LiveTargetLifecycle) AsStarting() (_ *LiveTargetStarting, ok bool) {
+	if u.kind != LiveTargetLifecycleKindStarting {
 		return
 	}
 	return u.starting, true
 }
 
 // SetStarting selects the starting branch and stores v.
-func (u *LiveTarget) SetStarting(v *LiveTargetStarting) {
-	*u = LiveTarget{
-		kind:     LiveTargetKindStarting,
+func (u *LiveTargetLifecycle) SetStarting(v *LiveTargetStarting) {
+	*u = LiveTargetLifecycle{
+		kind:     LiveTargetLifecycleKindStarting,
 		starting: v,
 	}
 }
 
-// NewLiveTargetRunning constructs LiveTarget with the running branch set.
-func NewLiveTargetRunning(v *RunningLiveTarget) LiveTarget {
-	return LiveTarget{
-		kind:    LiveTargetKindRunning,
+// NewLiveTargetLifecycleRunning constructs LiveTargetLifecycle with the running branch set.
+func NewLiveTargetLifecycleRunning(v *RunningLiveTarget) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind:    LiveTargetLifecycleKindRunning,
 		running: v,
 	}
 }
 
 // AsRunning returns the value when the running branch is selected.
-func (u LiveTarget) AsRunning() (_ *RunningLiveTarget, ok bool) {
-	if u.kind != LiveTargetKindRunning {
+func (u LiveTargetLifecycle) AsRunning() (_ *RunningLiveTarget, ok bool) {
+	if u.kind != LiveTargetLifecycleKindRunning {
 		return
 	}
 	return u.running, true
 }
 
 // SetRunning selects the running branch and stores v.
-func (u *LiveTarget) SetRunning(v *RunningLiveTarget) {
-	*u = LiveTarget{
-		kind:    LiveTargetKindRunning,
+func (u *LiveTargetLifecycle) SetRunning(v *RunningLiveTarget) {
+	*u = LiveTargetLifecycle{
+		kind:    LiveTargetLifecycleKindRunning,
 		running: v,
 	}
 }
 
-// NewLiveTargetNotConfirmedStopped constructs LiveTarget with the not_confirmed_stopped branch set.
-func NewLiveTargetNotConfirmedStopped(v *LiveTargetNotConfirmedStopped) LiveTarget {
-	return LiveTarget{
-		kind:                LiveTargetKindNotConfirmedStopped,
+// NewLiveTargetLifecycleNotConfirmedStopped constructs LiveTargetLifecycle with the not_confirmed_stopped branch set.
+func NewLiveTargetLifecycleNotConfirmedStopped(v *LiveTargetNotConfirmedStopped) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind:                LiveTargetLifecycleKindNotConfirmedStopped,
 		notConfirmedStopped: v,
 	}
 }
 
 // AsNotConfirmedStopped returns the value when the not_confirmed_stopped branch is selected.
-func (u LiveTarget) AsNotConfirmedStopped() (_ *LiveTargetNotConfirmedStopped, ok bool) {
-	if u.kind != LiveTargetKindNotConfirmedStopped {
+func (u LiveTargetLifecycle) AsNotConfirmedStopped() (_ *LiveTargetNotConfirmedStopped, ok bool) {
+	if u.kind != LiveTargetLifecycleKindNotConfirmedStopped {
 		return
 	}
 	return u.notConfirmedStopped, true
 }
 
 // SetNotConfirmedStopped selects the not_confirmed_stopped branch and stores v.
-func (u *LiveTarget) SetNotConfirmedStopped(v *LiveTargetNotConfirmedStopped) {
-	*u = LiveTarget{
-		kind:                LiveTargetKindNotConfirmedStopped,
+func (u *LiveTargetLifecycle) SetNotConfirmedStopped(v *LiveTargetNotConfirmedStopped) {
+	*u = LiveTargetLifecycle{
+		kind:                LiveTargetLifecycleKindNotConfirmedStopped,
 		notConfirmedStopped: v,
 	}
 }
 
-// NewLiveTargetEnded constructs LiveTarget with the ended branch set.
-func NewLiveTargetEnded(v *LiveTargetEnded) LiveTarget {
-	return LiveTarget{
-		kind:  LiveTargetKindEnded,
+// NewLiveTargetLifecycleEnded constructs LiveTargetLifecycle with the ended branch set.
+func NewLiveTargetLifecycleEnded(v *LiveTargetEnded) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind:  LiveTargetLifecycleKindEnded,
 		ended: v,
 	}
 }
 
 // AsEnded returns the value when the ended branch is selected.
-func (u LiveTarget) AsEnded() (_ *LiveTargetEnded, ok bool) {
-	if u.kind != LiveTargetKindEnded {
+func (u LiveTargetLifecycle) AsEnded() (_ *LiveTargetEnded, ok bool) {
+	if u.kind != LiveTargetLifecycleKindEnded {
 		return
 	}
 	return u.ended, true
 }
 
 // SetEnded selects the ended branch and stores v.
-func (u *LiveTarget) SetEnded(v *LiveTargetEnded) {
-	*u = LiveTarget{
-		kind:  LiveTargetKindEnded,
+func (u *LiveTargetLifecycle) SetEnded(v *LiveTargetEnded) {
+	*u = LiveTargetLifecycle{
+		kind:  LiveTargetLifecycleKindEnded,
 		ended: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u LiveTarget) Validate() error {
+func (u LiveTargetLifecycle) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u LiveTarget) Value() (any, error) {
+func (u LiveTargetLifecycle) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(LiveTargetKindNone),
-			string(LiveTargetKindStarting),
-			string(LiveTargetKindRunning),
-			string(LiveTargetKindNotConfirmedStopped),
-			string(LiveTargetKindEnded),
+			string(LiveTargetLifecycleKindNone),
+			string(LiveTargetLifecycleKindStarting),
+			string(LiveTargetLifecycleKindRunning),
+			string(LiveTargetLifecycleKindNotConfirmedStopped),
+			string(LiveTargetLifecycleKindEnded),
 		})
-	case LiveTargetKindNone:
+	case LiveTargetLifecycleKindNone:
 		if u.none == nil {
-			return nil, goa.MissingFieldError("value", "LiveTarget")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.none, nil
-	case LiveTargetKindStarting:
+	case LiveTargetLifecycleKindStarting:
 		if u.starting == nil {
-			return nil, goa.MissingFieldError("value", "LiveTarget")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.starting, nil
-	case LiveTargetKindRunning:
+	case LiveTargetLifecycleKindRunning:
 		if u.running == nil {
-			return nil, goa.MissingFieldError("value", "LiveTarget")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.running, nil
-	case LiveTargetKindNotConfirmedStopped:
+	case LiveTargetLifecycleKindNotConfirmedStopped:
 		if u.notConfirmedStopped == nil {
-			return nil, goa.MissingFieldError("value", "LiveTarget")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.notConfirmedStopped, nil
-	case LiveTargetKindEnded:
+	case LiveTargetLifecycleKindEnded:
 		if u.ended == nil {
-			return nil, goa.MissingFieldError("value", "LiveTarget")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.ended, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(LiveTargetKindNone),
-			string(LiveTargetKindStarting),
-			string(LiveTargetKindRunning),
-			string(LiveTargetKindNotConfirmedStopped),
-			string(LiveTargetKindEnded),
+			string(LiveTargetLifecycleKindNone),
+			string(LiveTargetLifecycleKindStarting),
+			string(LiveTargetLifecycleKindRunning),
+			string(LiveTargetLifecycleKindNotConfirmedStopped),
+			string(LiveTargetLifecycleKindEnded),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u LiveTarget) MarshalJSON() ([]byte, error) {
+func (u LiveTargetLifecycle) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -2386,7 +2145,7 @@ func (u LiveTarget) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("LiveTarget branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("LiveTargetLifecycle branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -2397,14 +2156,14 @@ func (u LiveTarget) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *LiveTarget) UnmarshalJSON(data []byte) error {
+func (u *LiveTargetLifecycle) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "LiveTarget")
+		return goa.MissingFieldError("state", "LiveTargetLifecycle")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -2423,31 +2182,31 @@ func (u *LiveTarget) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(LiveTargetKindNone):
+	case string(LiveTargetLifecycleKindNone):
 		var v *LiveTargetNone
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNone(v)
-	case string(LiveTargetKindStarting):
+	case string(LiveTargetLifecycleKindStarting):
 		var v *LiveTargetStarting
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetStarting(v)
-	case string(LiveTargetKindRunning):
+	case string(LiveTargetLifecycleKindRunning):
 		var v *RunningLiveTarget
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetRunning(v)
-	case string(LiveTargetKindNotConfirmedStopped):
+	case string(LiveTargetLifecycleKindNotConfirmedStopped):
 		var v *LiveTargetNotConfirmedStopped
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNotConfirmedStopped(v)
-	case string(LiveTargetKindEnded):
+	case string(LiveTargetLifecycleKindEnded):
 		var v *LiveTargetEnded
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -2455,1215 +2214,124 @@ func (u *LiveTarget) UnmarshalJSON(data []byte) error {
 		u.SetEnded(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "LiveTarget")
+			return goa.MissingFieldError("state", "LiveTargetLifecycle")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(LiveTargetKindNone),
-			string(LiveTargetKindStarting),
-			string(LiveTargetKindRunning),
-			string(LiveTargetKindNotConfirmedStopped),
-			string(LiveTargetKindEnded),
+			string(LiveTargetLifecycleKindNone),
+			string(LiveTargetLifecycleKindStarting),
+			string(LiveTargetLifecycleKindRunning),
+			string(LiveTargetLifecycleKindNotConfirmedStopped),
+			string(LiveTargetLifecycleKindEnded),
 		})
 	}
 	return nil
 }
 
-// Mapping holds exactly one of its branch values.
-type Mapping struct {
-	kind                    MappingKind
-	mapped                  *RunStoryMapping
-	notRecordedForEvaluator *RunEvaluatorMappingUnknown
-}
-
-// MappingKind records which Mapping branch is selected.
-type MappingKind string
-
-const (
-	// MappingKindMapped identifies the mapped branch.
-	MappingKindMapped MappingKind = "mapped"
-	// MappingKindNotRecordedForEvaluator identifies the not_recorded_for_evaluator branch.
-	MappingKindNotRecordedForEvaluator MappingKind = "not_recorded_for_evaluator"
-)
-
-// Kind returns the selected branch.
-func (u Mapping) Kind() MappingKind {
-	return u.kind
-}
-
-// NewMappingMapped constructs Mapping with the mapped branch set.
-func NewMappingMapped(v *RunStoryMapping) Mapping {
-	return Mapping{
-		kind:   MappingKindMapped,
-		mapped: v,
-	}
-}
-
-// AsMapped returns the value when the mapped branch is selected.
-func (u Mapping) AsMapped() (_ *RunStoryMapping, ok bool) {
-	if u.kind != MappingKindMapped {
-		return
-	}
-	return u.mapped, true
-}
-
-// SetMapped selects the mapped branch and stores v.
-func (u *Mapping) SetMapped(v *RunStoryMapping) {
-	*u = Mapping{
-		kind:   MappingKindMapped,
-		mapped: v,
-	}
-}
-
-// NewMappingNotRecordedForEvaluator constructs Mapping with the not_recorded_for_evaluator branch set.
-func NewMappingNotRecordedForEvaluator(v *RunEvaluatorMappingUnknown) Mapping {
-	return Mapping{
-		kind:                    MappingKindNotRecordedForEvaluator,
-		notRecordedForEvaluator: v,
-	}
-}
-
-// AsNotRecordedForEvaluator returns the value when the not_recorded_for_evaluator branch is selected.
-func (u Mapping) AsNotRecordedForEvaluator() (_ *RunEvaluatorMappingUnknown, ok bool) {
-	if u.kind != MappingKindNotRecordedForEvaluator {
-		return
-	}
-	return u.notRecordedForEvaluator, true
-}
-
-// SetNotRecordedForEvaluator selects the not_recorded_for_evaluator branch and stores v.
-func (u *Mapping) SetNotRecordedForEvaluator(v *RunEvaluatorMappingUnknown) {
-	*u = Mapping{
-		kind:                    MappingKindNotRecordedForEvaluator,
-		notRecordedForEvaluator: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u Mapping) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u Mapping) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(MappingKindMapped),
-			string(MappingKindNotRecordedForEvaluator),
-		})
-	case MappingKindMapped:
-		if u.mapped == nil {
-			return nil, goa.MissingFieldError("value", "Mapping")
-		}
-		return u.mapped, nil
-	case MappingKindNotRecordedForEvaluator:
-		if u.notRecordedForEvaluator == nil {
-			return nil, goa.MissingFieldError("value", "Mapping")
-		}
-		return u.notRecordedForEvaluator, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(MappingKindMapped),
-			string(MappingKindNotRecordedForEvaluator),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u Mapping) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("Mapping branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Mapping) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "Mapping")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(MappingKindMapped):
-		var v *RunStoryMapping
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetMapped(v)
-	case string(MappingKindNotRecordedForEvaluator):
-		var v *RunEvaluatorMappingUnknown
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotRecordedForEvaluator(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "Mapping")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(MappingKindMapped),
-			string(MappingKindNotRecordedForEvaluator),
-		})
-	}
-	return nil
-}
-
-// State holds exactly one of its branch values.
-type State struct {
-	kind         StateKind
-	running      *VerificationRunning
-	completed    *VerificationCompleted
-	notCompleted *VerificationNotCompleted
-}
-
-// StateKind records which State branch is selected.
-type StateKind string
-
-const (
-	// StateKindRunning identifies the running branch.
-	StateKindRunning StateKind = "running"
-	// StateKindCompleted identifies the completed branch.
-	StateKindCompleted StateKind = "completed"
-	// StateKindNotCompleted identifies the not_completed branch.
-	StateKindNotCompleted StateKind = "not_completed"
-)
-
-// Kind returns the selected branch.
-func (u State) Kind() StateKind {
-	return u.kind
-}
-
-// NewStateRunning constructs State with the running branch set.
-func NewStateRunning(v *VerificationRunning) State {
-	return State{
-		kind:    StateKindRunning,
-		running: v,
-	}
-}
-
-// AsRunning returns the value when the running branch is selected.
-func (u State) AsRunning() (_ *VerificationRunning, ok bool) {
-	if u.kind != StateKindRunning {
-		return
-	}
-	return u.running, true
-}
-
-// SetRunning selects the running branch and stores v.
-func (u *State) SetRunning(v *VerificationRunning) {
-	*u = State{
-		kind:    StateKindRunning,
-		running: v,
-	}
-}
-
-// NewStateCompleted constructs State with the completed branch set.
-func NewStateCompleted(v *VerificationCompleted) State {
-	return State{
-		kind:      StateKindCompleted,
-		completed: v,
-	}
-}
-
-// AsCompleted returns the value when the completed branch is selected.
-func (u State) AsCompleted() (_ *VerificationCompleted, ok bool) {
-	if u.kind != StateKindCompleted {
-		return
-	}
-	return u.completed, true
-}
-
-// SetCompleted selects the completed branch and stores v.
-func (u *State) SetCompleted(v *VerificationCompleted) {
-	*u = State{
-		kind:      StateKindCompleted,
-		completed: v,
-	}
-}
-
-// NewStateNotCompleted constructs State with the not_completed branch set.
-func NewStateNotCompleted(v *VerificationNotCompleted) State {
-	return State{
-		kind:         StateKindNotCompleted,
-		notCompleted: v,
-	}
-}
-
-// AsNotCompleted returns the value when the not_completed branch is selected.
-func (u State) AsNotCompleted() (_ *VerificationNotCompleted, ok bool) {
-	if u.kind != StateKindNotCompleted {
-		return
-	}
-	return u.notCompleted, true
-}
-
-// SetNotCompleted selects the not_completed branch and stores v.
-func (u *State) SetNotCompleted(v *VerificationNotCompleted) {
-	*u = State{
-		kind:         StateKindNotCompleted,
-		notCompleted: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u State) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u State) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(StateKindRunning),
-			string(StateKindCompleted),
-			string(StateKindNotCompleted),
-		})
-	case StateKindRunning:
-		if u.running == nil {
-			return nil, goa.MissingFieldError("value", "State")
-		}
-		return u.running, nil
-	case StateKindCompleted:
-		if u.completed == nil {
-			return nil, goa.MissingFieldError("value", "State")
-		}
-		return u.completed, nil
-	case StateKindNotCompleted:
-		if u.notCompleted == nil {
-			return nil, goa.MissingFieldError("value", "State")
-		}
-		return u.notCompleted, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(StateKindRunning),
-			string(StateKindCompleted),
-			string(StateKindNotCompleted),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u State) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *State) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "State")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(StateKindRunning):
-		var v *VerificationRunning
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRunning(v)
-	case string(StateKindCompleted):
-		var v *VerificationCompleted
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCompleted(v)
-	case string(StateKindNotCompleted):
-		var v *VerificationNotCompleted
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotCompleted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "State")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(StateKindRunning),
-			string(StateKindCompleted),
-			string(StateKindNotCompleted),
-		})
-	}
-	return nil
-}
-
-// Status holds exactly one of its branch values.
-type Status struct {
-	kind           StatusKind
-	pending        *DesignUpdatePending
-	applying       *DesignUpdateApplying
-	needsAttention *DesignUpdateAttention
-	applied        *StatusApplied
-	notApplied     *DesignUpdateNotApplied
-	cancelled      *DesignUpdateCancelled
-}
-
-// StatusKind records which Status branch is selected.
-type StatusKind string
-
-const (
-	// StatusKindPending identifies the pending branch.
-	StatusKindPending StatusKind = "pending"
-	// StatusKindApplying identifies the applying branch.
-	StatusKindApplying StatusKind = "applying"
-	// StatusKindNeedsAttention identifies the needs_attention branch.
-	StatusKindNeedsAttention StatusKind = "needs_attention"
-	// StatusKindApplied identifies the applied branch.
-	StatusKindApplied StatusKind = "applied"
-	// StatusKindNotApplied identifies the not_applied branch.
-	StatusKindNotApplied StatusKind = "not_applied"
-	// StatusKindCancelled identifies the cancelled branch.
-	StatusKindCancelled StatusKind = "cancelled"
-)
-
-// Kind returns the selected branch.
-func (u Status) Kind() StatusKind {
-	return u.kind
-}
-
-// NewStatusPending constructs Status with the pending branch set.
-func NewStatusPending(v *DesignUpdatePending) Status {
-	return Status{
-		kind:    StatusKindPending,
-		pending: v,
-	}
-}
-
-// AsPending returns the value when the pending branch is selected.
-func (u Status) AsPending() (_ *DesignUpdatePending, ok bool) {
-	if u.kind != StatusKindPending {
-		return
-	}
-	return u.pending, true
-}
-
-// SetPending selects the pending branch and stores v.
-func (u *Status) SetPending(v *DesignUpdatePending) {
-	*u = Status{
-		kind:    StatusKindPending,
-		pending: v,
-	}
-}
-
-// NewStatusApplying constructs Status with the applying branch set.
-func NewStatusApplying(v *DesignUpdateApplying) Status {
-	return Status{
-		kind:     StatusKindApplying,
-		applying: v,
-	}
-}
-
-// AsApplying returns the value when the applying branch is selected.
-func (u Status) AsApplying() (_ *DesignUpdateApplying, ok bool) {
-	if u.kind != StatusKindApplying {
-		return
-	}
-	return u.applying, true
-}
-
-// SetApplying selects the applying branch and stores v.
-func (u *Status) SetApplying(v *DesignUpdateApplying) {
-	*u = Status{
-		kind:     StatusKindApplying,
-		applying: v,
-	}
-}
-
-// NewStatusNeedsAttention constructs Status with the needs_attention branch set.
-func NewStatusNeedsAttention(v *DesignUpdateAttention) Status {
-	return Status{
-		kind:           StatusKindNeedsAttention,
-		needsAttention: v,
-	}
-}
-
-// AsNeedsAttention returns the value when the needs_attention branch is selected.
-func (u Status) AsNeedsAttention() (_ *DesignUpdateAttention, ok bool) {
-	if u.kind != StatusKindNeedsAttention {
-		return
-	}
-	return u.needsAttention, true
-}
-
-// SetNeedsAttention selects the needs_attention branch and stores v.
-func (u *Status) SetNeedsAttention(v *DesignUpdateAttention) {
-	*u = Status{
-		kind:           StatusKindNeedsAttention,
-		needsAttention: v,
-	}
-}
-
-// NewStatusApplied constructs Status with the applied branch set.
-func NewStatusApplied(v *StatusApplied) Status {
-	return Status{
-		kind:    StatusKindApplied,
-		applied: v,
-	}
-}
-
-// AsApplied returns the value when the applied branch is selected.
-func (u Status) AsApplied() (_ *StatusApplied, ok bool) {
-	if u.kind != StatusKindApplied {
-		return
-	}
-	return u.applied, true
-}
-
-// SetApplied selects the applied branch and stores v.
-func (u *Status) SetApplied(v *StatusApplied) {
-	*u = Status{
-		kind:    StatusKindApplied,
-		applied: v,
-	}
-}
-
-// NewStatusNotApplied constructs Status with the not_applied branch set.
-func NewStatusNotApplied(v *DesignUpdateNotApplied) Status {
-	return Status{
-		kind:       StatusKindNotApplied,
-		notApplied: v,
-	}
-}
-
-// AsNotApplied returns the value when the not_applied branch is selected.
-func (u Status) AsNotApplied() (_ *DesignUpdateNotApplied, ok bool) {
-	if u.kind != StatusKindNotApplied {
-		return
-	}
-	return u.notApplied, true
-}
-
-// SetNotApplied selects the not_applied branch and stores v.
-func (u *Status) SetNotApplied(v *DesignUpdateNotApplied) {
-	*u = Status{
-		kind:       StatusKindNotApplied,
-		notApplied: v,
-	}
-}
-
-// NewStatusCancelled constructs Status with the cancelled branch set.
-func NewStatusCancelled(v *DesignUpdateCancelled) Status {
-	return Status{
-		kind:      StatusKindCancelled,
-		cancelled: v,
-	}
-}
-
-// AsCancelled returns the value when the cancelled branch is selected.
-func (u Status) AsCancelled() (_ *DesignUpdateCancelled, ok bool) {
-	if u.kind != StatusKindCancelled {
-		return
-	}
-	return u.cancelled, true
-}
-
-// SetCancelled selects the cancelled branch and stores v.
-func (u *Status) SetCancelled(v *DesignUpdateCancelled) {
-	*u = Status{
-		kind:      StatusKindCancelled,
-		cancelled: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u Status) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u Status) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(StatusKindPending),
-			string(StatusKindApplying),
-			string(StatusKindNeedsAttention),
-			string(StatusKindApplied),
-			string(StatusKindNotApplied),
-			string(StatusKindCancelled),
-		})
-	case StatusKindPending:
-		if u.pending == nil {
-			return nil, goa.MissingFieldError("value", "Status")
-		}
-		return u.pending, nil
-	case StatusKindApplying:
-		if u.applying == nil {
-			return nil, goa.MissingFieldError("value", "Status")
-		}
-		return u.applying, nil
-	case StatusKindNeedsAttention:
-		if u.needsAttention == nil {
-			return nil, goa.MissingFieldError("value", "Status")
-		}
-		return u.needsAttention, nil
-	case StatusKindApplied:
-		if u.applied == nil {
-			return nil, goa.MissingFieldError("value", "Status")
-		}
-		return u.applied, nil
-	case StatusKindNotApplied:
-		if u.notApplied == nil {
-			return nil, goa.MissingFieldError("value", "Status")
-		}
-		return u.notApplied, nil
-	case StatusKindCancelled:
-		if u.cancelled == nil {
-			return nil, goa.MissingFieldError("value", "Status")
-		}
-		return u.cancelled, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(StatusKindPending),
-			string(StatusKindApplying),
-			string(StatusKindNeedsAttention),
-			string(StatusKindApplied),
-			string(StatusKindNotApplied),
-			string(StatusKindCancelled),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u Status) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("Status branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Status) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "Status")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(StatusKindPending):
-		var v *DesignUpdatePending
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetPending(v)
-	case string(StatusKindApplying):
-		var v *DesignUpdateApplying
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetApplying(v)
-	case string(StatusKindNeedsAttention):
-		var v *DesignUpdateAttention
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNeedsAttention(v)
-	case string(StatusKindApplied):
-		var v *StatusApplied
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetApplied(v)
-	case string(StatusKindNotApplied):
-		var v *DesignUpdateNotApplied
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotApplied(v)
-	case string(StatusKindCancelled):
-		var v *DesignUpdateCancelled
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCancelled(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "Status")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(StatusKindPending),
-			string(StatusKindApplying),
-			string(StatusKindNeedsAttention),
-			string(StatusKindApplied),
-			string(StatusKindNotApplied),
-			string(StatusKindCancelled),
-		})
-	}
-	return nil
-}
-
-// StoryContext holds exactly one of its branch values.
-type StoryContext struct {
-	kind        StoryContextKind
-	recorded    *RecordedRunStory
-	notRecorded *RunStoryNotRecorded
-}
-
-// StoryContextKind records which StoryContext branch is selected.
-type StoryContextKind string
-
-const (
-	// StoryContextKindRecorded identifies the recorded branch.
-	StoryContextKindRecorded StoryContextKind = "recorded"
-	// StoryContextKindNotRecorded identifies the not_recorded branch.
-	StoryContextKindNotRecorded StoryContextKind = "not_recorded"
-)
-
-// Kind returns the selected branch.
-func (u StoryContext) Kind() StoryContextKind {
-	return u.kind
-}
-
-// NewStoryContextRecorded constructs StoryContext with the recorded branch set.
-func NewStoryContextRecorded(v *RecordedRunStory) StoryContext {
-	return StoryContext{
-		kind:     StoryContextKindRecorded,
-		recorded: v,
-	}
-}
-
-// AsRecorded returns the value when the recorded branch is selected.
-func (u StoryContext) AsRecorded() (_ *RecordedRunStory, ok bool) {
-	if u.kind != StoryContextKindRecorded {
-		return
-	}
-	return u.recorded, true
-}
-
-// SetRecorded selects the recorded branch and stores v.
-func (u *StoryContext) SetRecorded(v *RecordedRunStory) {
-	*u = StoryContext{
-		kind:     StoryContextKindRecorded,
-		recorded: v,
-	}
-}
-
-// NewStoryContextNotRecorded constructs StoryContext with the not_recorded branch set.
-func NewStoryContextNotRecorded(v *RunStoryNotRecorded) StoryContext {
-	return StoryContext{
-		kind:        StoryContextKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// AsNotRecorded returns the value when the not_recorded branch is selected.
-func (u StoryContext) AsNotRecorded() (_ *RunStoryNotRecorded, ok bool) {
-	if u.kind != StoryContextKindNotRecorded {
-		return
-	}
-	return u.notRecorded, true
-}
-
-// SetNotRecorded selects the not_recorded branch and stores v.
-func (u *StoryContext) SetNotRecorded(v *RunStoryNotRecorded) {
-	*u = StoryContext{
-		kind:        StoryContextKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u StoryContext) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u StoryContext) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(StoryContextKindRecorded),
-			string(StoryContextKindNotRecorded),
-		})
-	case StoryContextKindRecorded:
-		if u.recorded == nil {
-			return nil, goa.MissingFieldError("value", "StoryContext")
-		}
-		return u.recorded, nil
-	case StoryContextKindNotRecorded:
-		if u.notRecorded == nil {
-			return nil, goa.MissingFieldError("value", "StoryContext")
-		}
-		return u.notRecorded, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(StoryContextKindRecorded),
-			string(StoryContextKindNotRecorded),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u StoryContext) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("StoryContext branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *StoryContext) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "StoryContext")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(StoryContextKindRecorded):
-		var v *RecordedRunStory
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRecorded(v)
-	case string(StoryContextKindNotRecorded):
-		var v *RunStoryNotRecorded
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotRecorded(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "StoryContext")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(StoryContextKindRecorded),
-			string(StoryContextKindNotRecorded),
-		})
-	}
-	return nil
-}
-
-// TestCoverage holds exactly one of its branch values.
-type TestCoverage struct {
-	kind        TestCoverageKind
-	recorded    *RecordedTestCoverage
-	notRecorded *TestCoverageNotRecorded
-}
-
-// TestCoverageKind records which TestCoverage branch is selected.
-type TestCoverageKind string
-
-const (
-	// TestCoverageKindRecorded identifies the recorded branch.
-	TestCoverageKindRecorded TestCoverageKind = "recorded"
-	// TestCoverageKindNotRecorded identifies the not_recorded branch.
-	TestCoverageKindNotRecorded TestCoverageKind = "not_recorded"
-)
-
-// Kind returns the selected branch.
-func (u TestCoverage) Kind() TestCoverageKind {
-	return u.kind
-}
-
-// NewTestCoverageRecorded constructs TestCoverage with the recorded branch set.
-func NewTestCoverageRecorded(v *RecordedTestCoverage) TestCoverage {
-	return TestCoverage{
-		kind:     TestCoverageKindRecorded,
-		recorded: v,
-	}
-}
-
-// AsRecorded returns the value when the recorded branch is selected.
-func (u TestCoverage) AsRecorded() (_ *RecordedTestCoverage, ok bool) {
-	if u.kind != TestCoverageKindRecorded {
-		return
-	}
-	return u.recorded, true
-}
-
-// SetRecorded selects the recorded branch and stores v.
-func (u *TestCoverage) SetRecorded(v *RecordedTestCoverage) {
-	*u = TestCoverage{
-		kind:     TestCoverageKindRecorded,
-		recorded: v,
-	}
-}
-
-// NewTestCoverageNotRecorded constructs TestCoverage with the not_recorded branch set.
-func NewTestCoverageNotRecorded(v *TestCoverageNotRecorded) TestCoverage {
-	return TestCoverage{
-		kind:        TestCoverageKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// AsNotRecorded returns the value when the not_recorded branch is selected.
-func (u TestCoverage) AsNotRecorded() (_ *TestCoverageNotRecorded, ok bool) {
-	if u.kind != TestCoverageKindNotRecorded {
-		return
-	}
-	return u.notRecorded, true
-}
-
-// SetNotRecorded selects the not_recorded branch and stores v.
-func (u *TestCoverage) SetNotRecorded(v *TestCoverageNotRecorded) {
-	*u = TestCoverage{
-		kind:        TestCoverageKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u TestCoverage) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u TestCoverage) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(TestCoverageKindRecorded),
-			string(TestCoverageKindNotRecorded),
-		})
-	case TestCoverageKindRecorded:
-		if u.recorded == nil {
-			return nil, goa.MissingFieldError("value", "TestCoverage")
-		}
-		return u.recorded, nil
-	case TestCoverageKindNotRecorded:
-		if u.notRecorded == nil {
-			return nil, goa.MissingFieldError("value", "TestCoverage")
-		}
-		return u.notRecorded, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(TestCoverageKindRecorded),
-			string(TestCoverageKindNotRecorded),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u TestCoverage) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("TestCoverage branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *TestCoverage) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "TestCoverage")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(TestCoverageKindRecorded):
-		var v *RecordedTestCoverage
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRecorded(v)
-	case string(TestCoverageKindNotRecorded):
-		var v *TestCoverageNotRecorded
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotRecorded(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "TestCoverage")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(TestCoverageKindRecorded),
-			string(TestCoverageKindNotRecorded),
-		})
-	}
-	return nil
-}
-
-// TestSource holds exactly one of its branch values.
-type TestSource struct {
-	kind         TestSourceKind
+// MergeableTestSuite holds exactly one of its branch values.
+type MergeableTestSuite struct {
+	kind         MergeableTestSuiteKind
 	evaluator    *OperatorEvaluatorTests
-	writtenTests *AgentWrittenTests
+	writtenTests *BuildPassedTests
 }
 
-// TestSourceKind records which TestSource branch is selected.
-type TestSourceKind string
+// MergeableTestSuiteKind records which MergeableTestSuite branch is selected.
+type MergeableTestSuiteKind string
 
 const (
-	// TestSourceKindEvaluator identifies the evaluator branch.
-	TestSourceKindEvaluator TestSourceKind = "evaluator"
-	// TestSourceKindWrittenTests identifies the written_tests branch.
-	TestSourceKindWrittenTests TestSourceKind = "written_tests"
+	// MergeableTestSuiteKindEvaluator identifies the evaluator branch.
+	MergeableTestSuiteKindEvaluator MergeableTestSuiteKind = "evaluator"
+	// MergeableTestSuiteKindWrittenTests identifies the written_tests branch.
+	MergeableTestSuiteKindWrittenTests MergeableTestSuiteKind = "written_tests"
 )
 
 // Kind returns the selected branch.
-func (u TestSource) Kind() TestSourceKind {
+func (u MergeableTestSuite) Kind() MergeableTestSuiteKind {
 	return u.kind
 }
 
-// NewTestSourceEvaluator constructs TestSource with the evaluator branch set.
-func NewTestSourceEvaluator(v *OperatorEvaluatorTests) TestSource {
-	return TestSource{
-		kind:      TestSourceKindEvaluator,
+// NewMergeableTestSuiteEvaluator constructs MergeableTestSuite with the evaluator branch set.
+func NewMergeableTestSuiteEvaluator(v *OperatorEvaluatorTests) MergeableTestSuite {
+	return MergeableTestSuite{
+		kind:      MergeableTestSuiteKindEvaluator,
 		evaluator: v,
 	}
 }
 
 // AsEvaluator returns the value when the evaluator branch is selected.
-func (u TestSource) AsEvaluator() (_ *OperatorEvaluatorTests, ok bool) {
-	if u.kind != TestSourceKindEvaluator {
+func (u MergeableTestSuite) AsEvaluator() (_ *OperatorEvaluatorTests, ok bool) {
+	if u.kind != MergeableTestSuiteKindEvaluator {
 		return
 	}
 	return u.evaluator, true
 }
 
 // SetEvaluator selects the evaluator branch and stores v.
-func (u *TestSource) SetEvaluator(v *OperatorEvaluatorTests) {
-	*u = TestSource{
-		kind:      TestSourceKindEvaluator,
+func (u *MergeableTestSuite) SetEvaluator(v *OperatorEvaluatorTests) {
+	*u = MergeableTestSuite{
+		kind:      MergeableTestSuiteKindEvaluator,
 		evaluator: v,
 	}
 }
 
-// NewTestSourceWrittenTests constructs TestSource with the written_tests branch set.
-func NewTestSourceWrittenTests(v *AgentWrittenTests) TestSource {
-	return TestSource{
-		kind:         TestSourceKindWrittenTests,
+// NewMergeableTestSuiteWrittenTests constructs MergeableTestSuite with the written_tests branch set.
+func NewMergeableTestSuiteWrittenTests(v *BuildPassedTests) MergeableTestSuite {
+	return MergeableTestSuite{
+		kind:         MergeableTestSuiteKindWrittenTests,
 		writtenTests: v,
 	}
 }
 
 // AsWrittenTests returns the value when the written_tests branch is selected.
-func (u TestSource) AsWrittenTests() (_ *AgentWrittenTests, ok bool) {
-	if u.kind != TestSourceKindWrittenTests {
+func (u MergeableTestSuite) AsWrittenTests() (_ *BuildPassedTests, ok bool) {
+	if u.kind != MergeableTestSuiteKindWrittenTests {
 		return
 	}
 	return u.writtenTests, true
 }
 
 // SetWrittenTests selects the written_tests branch and stores v.
-func (u *TestSource) SetWrittenTests(v *AgentWrittenTests) {
-	*u = TestSource{
-		kind:         TestSourceKindWrittenTests,
+func (u *MergeableTestSuite) SetWrittenTests(v *BuildPassedTests) {
+	*u = MergeableTestSuite{
+		kind:         MergeableTestSuiteKindWrittenTests,
 		writtenTests: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u TestSource) Validate() error {
+func (u MergeableTestSuite) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u TestSource) Value() (any, error) {
+func (u MergeableTestSuite) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("source", "", []any{
-			string(TestSourceKindEvaluator),
-			string(TestSourceKindWrittenTests),
+			string(MergeableTestSuiteKindEvaluator),
+			string(MergeableTestSuiteKindWrittenTests),
 		})
-	case TestSourceKindEvaluator:
+	case MergeableTestSuiteKindEvaluator:
 		if u.evaluator == nil {
-			return nil, goa.MissingFieldError("value", "TestSource")
+			return nil, goa.MissingFieldError("value", "MergeableTestSuite")
 		}
 		return u.evaluator, nil
-	case TestSourceKindWrittenTests:
+	case MergeableTestSuiteKindWrittenTests:
 		if u.writtenTests == nil {
-			return nil, goa.MissingFieldError("value", "TestSource")
+			return nil, goa.MissingFieldError("value", "MergeableTestSuite")
 		}
 		return u.writtenTests, nil
 	default:
 		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
-			string(TestSourceKindEvaluator),
-			string(TestSourceKindWrittenTests),
+			string(MergeableTestSuiteKindEvaluator),
+			string(MergeableTestSuiteKindWrittenTests),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u TestSource) MarshalJSON() ([]byte, error) {
+func (u MergeableTestSuite) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -3680,7 +2348,7 @@ func (u TestSource) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
 	}
 	if _, exists := fields["source"]; exists {
-		return nil, fmt.Errorf("TestSource branch already contains discriminator %q", "source")
+		return nil, fmt.Errorf("MergeableTestSuite branch already contains discriminator %q", "source")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -3691,14 +2359,14 @@ func (u TestSource) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *TestSource) UnmarshalJSON(data []byte) error {
+func (u *MergeableTestSuite) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["source"]
 	if !exists {
-		return goa.MissingFieldError("source", "TestSource")
+		return goa.MissingFieldError("source", "MergeableTestSuite")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("source", nil, "JSON string")
@@ -3717,13 +2385,1386 @@ func (u *TestSource) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(TestSourceKindEvaluator):
+	case string(MergeableTestSuiteKindEvaluator):
 		var v *OperatorEvaluatorTests
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetEvaluator(v)
-	case string(TestSourceKindWrittenTests):
+	case string(MergeableTestSuiteKindWrittenTests):
+		var v *BuildPassedTests
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWrittenTests(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("source", "MergeableTestSuite")
+		}
+		return goa.InvalidEnumValueError("source", raw.Type, []any{
+			string(MergeableTestSuiteKindEvaluator),
+			string(MergeableTestSuiteKindWrittenTests),
+		})
+	}
+	return nil
+}
+
+// ReportedDesignUpdateObstacle holds exactly one of its branch values.
+type ReportedDesignUpdateObstacle struct {
+	kind           ReportedDesignUpdateObstacleKind
+	openedQuestion *ReportedDesignUpdateObstacleOpenedQuestion
+	cannotApply    *ReportedDesignUpdateObstacleCannotApply
+}
+
+// ReportedDesignUpdateObstacleKind records which ReportedDesignUpdateObstacle branch is selected.
+type ReportedDesignUpdateObstacleKind string
+
+const (
+	// ReportedDesignUpdateObstacleKindOpenedQuestion identifies the opened_question branch.
+	ReportedDesignUpdateObstacleKindOpenedQuestion ReportedDesignUpdateObstacleKind = "opened_question"
+	// ReportedDesignUpdateObstacleKindCannotApply identifies the cannot_apply branch.
+	ReportedDesignUpdateObstacleKindCannotApply ReportedDesignUpdateObstacleKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ReportedDesignUpdateObstacle) Kind() ReportedDesignUpdateObstacleKind {
+	return u.kind
+}
+
+// NewReportedDesignUpdateObstacleOpenedQuestion constructs ReportedDesignUpdateObstacle with the opened_question branch set.
+func NewReportedDesignUpdateObstacleOpenedQuestion(v *ReportedDesignUpdateObstacleOpenedQuestion) ReportedDesignUpdateObstacle {
+	return ReportedDesignUpdateObstacle{
+		kind:           ReportedDesignUpdateObstacleKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u ReportedDesignUpdateObstacle) AsOpenedQuestion() (_ *ReportedDesignUpdateObstacleOpenedQuestion, ok bool) {
+	if u.kind != ReportedDesignUpdateObstacleKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *ReportedDesignUpdateObstacle) SetOpenedQuestion(v *ReportedDesignUpdateObstacleOpenedQuestion) {
+	*u = ReportedDesignUpdateObstacle{
+		kind:           ReportedDesignUpdateObstacleKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewReportedDesignUpdateObstacleCannotApply constructs ReportedDesignUpdateObstacle with the cannot_apply branch set.
+func NewReportedDesignUpdateObstacleCannotApply(v *ReportedDesignUpdateObstacleCannotApply) ReportedDesignUpdateObstacle {
+	return ReportedDesignUpdateObstacle{
+		kind:        ReportedDesignUpdateObstacleKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u ReportedDesignUpdateObstacle) AsCannotApply() (_ *ReportedDesignUpdateObstacleCannotApply, ok bool) {
+	if u.kind != ReportedDesignUpdateObstacleKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *ReportedDesignUpdateObstacle) SetCannotApply(v *ReportedDesignUpdateObstacleCannotApply) {
+	*u = ReportedDesignUpdateObstacle{
+		kind:        ReportedDesignUpdateObstacleKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ReportedDesignUpdateObstacle) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ReportedDesignUpdateObstacle) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ReportedDesignUpdateObstacleKindOpenedQuestion),
+			string(ReportedDesignUpdateObstacleKindCannotApply),
+		})
+	case ReportedDesignUpdateObstacleKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "ReportedDesignUpdateObstacle")
+		}
+		return u.openedQuestion, nil
+	case ReportedDesignUpdateObstacleKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "ReportedDesignUpdateObstacle")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ReportedDesignUpdateObstacleKindOpenedQuestion),
+			string(ReportedDesignUpdateObstacleKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ReportedDesignUpdateObstacle) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReportedDesignUpdateObstacle branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ReportedDesignUpdateObstacle) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReportedDesignUpdateObstacle")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReportedDesignUpdateObstacleKindOpenedQuestion):
+		var v *ReportedDesignUpdateObstacleOpenedQuestion
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpenedQuestion(v)
+	case string(ReportedDesignUpdateObstacleKindCannotApply):
+		var v *ReportedDesignUpdateObstacleCannotApply
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCannotApply(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ReportedDesignUpdateObstacle")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ReportedDesignUpdateObstacleKindOpenedQuestion),
+			string(ReportedDesignUpdateObstacleKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// RunApprovalObservation holds exactly one of its branch values.
+type RunApprovalObservation struct {
+	kind       RunApprovalObservationKind
+	available  *RunApprovalAvailable
+	blocked    *RunApprovalBlocked
+	recorded   *PromotionApproval
+	unverified *UnverifiedApproval
+}
+
+// RunApprovalObservationKind records which RunApprovalObservation branch is selected.
+type RunApprovalObservationKind string
+
+const (
+	// RunApprovalObservationKindAvailable identifies the available branch.
+	RunApprovalObservationKindAvailable RunApprovalObservationKind = "available"
+	// RunApprovalObservationKindBlocked identifies the blocked branch.
+	RunApprovalObservationKindBlocked RunApprovalObservationKind = "blocked"
+	// RunApprovalObservationKindRecorded identifies the recorded branch.
+	RunApprovalObservationKindRecorded RunApprovalObservationKind = "recorded"
+	// RunApprovalObservationKindUnverified identifies the unverified branch.
+	RunApprovalObservationKindUnverified RunApprovalObservationKind = "unverified"
+)
+
+// Kind returns the selected branch.
+func (u RunApprovalObservation) Kind() RunApprovalObservationKind {
+	return u.kind
+}
+
+// NewRunApprovalObservationAvailable constructs RunApprovalObservation with the available branch set.
+func NewRunApprovalObservationAvailable(v *RunApprovalAvailable) RunApprovalObservation {
+	return RunApprovalObservation{
+		kind:      RunApprovalObservationKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u RunApprovalObservation) AsAvailable() (_ *RunApprovalAvailable, ok bool) {
+	if u.kind != RunApprovalObservationKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *RunApprovalObservation) SetAvailable(v *RunApprovalAvailable) {
+	*u = RunApprovalObservation{
+		kind:      RunApprovalObservationKindAvailable,
+		available: v,
+	}
+}
+
+// NewRunApprovalObservationBlocked constructs RunApprovalObservation with the blocked branch set.
+func NewRunApprovalObservationBlocked(v *RunApprovalBlocked) RunApprovalObservation {
+	return RunApprovalObservation{
+		kind:    RunApprovalObservationKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u RunApprovalObservation) AsBlocked() (_ *RunApprovalBlocked, ok bool) {
+	if u.kind != RunApprovalObservationKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *RunApprovalObservation) SetBlocked(v *RunApprovalBlocked) {
+	*u = RunApprovalObservation{
+		kind:    RunApprovalObservationKindBlocked,
+		blocked: v,
+	}
+}
+
+// NewRunApprovalObservationRecorded constructs RunApprovalObservation with the recorded branch set.
+func NewRunApprovalObservationRecorded(v *PromotionApproval) RunApprovalObservation {
+	return RunApprovalObservation{
+		kind:     RunApprovalObservationKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u RunApprovalObservation) AsRecorded() (_ *PromotionApproval, ok bool) {
+	if u.kind != RunApprovalObservationKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *RunApprovalObservation) SetRecorded(v *PromotionApproval) {
+	*u = RunApprovalObservation{
+		kind:     RunApprovalObservationKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewRunApprovalObservationUnverified constructs RunApprovalObservation with the unverified branch set.
+func NewRunApprovalObservationUnverified(v *UnverifiedApproval) RunApprovalObservation {
+	return RunApprovalObservation{
+		kind:       RunApprovalObservationKindUnverified,
+		unverified: v,
+	}
+}
+
+// AsUnverified returns the value when the unverified branch is selected.
+func (u RunApprovalObservation) AsUnverified() (_ *UnverifiedApproval, ok bool) {
+	if u.kind != RunApprovalObservationKindUnverified {
+		return
+	}
+	return u.unverified, true
+}
+
+// SetUnverified selects the unverified branch and stores v.
+func (u *RunApprovalObservation) SetUnverified(v *UnverifiedApproval) {
+	*u = RunApprovalObservation{
+		kind:       RunApprovalObservationKindUnverified,
+		unverified: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunApprovalObservation) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunApprovalObservation) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunApprovalObservationKindAvailable),
+			string(RunApprovalObservationKindBlocked),
+			string(RunApprovalObservationKindRecorded),
+			string(RunApprovalObservationKindUnverified),
+		})
+	case RunApprovalObservationKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservation")
+		}
+		return u.available, nil
+	case RunApprovalObservationKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservation")
+		}
+		return u.blocked, nil
+	case RunApprovalObservationKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservation")
+		}
+		return u.recorded, nil
+	case RunApprovalObservationKindUnverified:
+		if u.unverified == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservation")
+		}
+		return u.unverified, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunApprovalObservationKindAvailable),
+			string(RunApprovalObservationKindBlocked),
+			string(RunApprovalObservationKindRecorded),
+			string(RunApprovalObservationKindUnverified),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunApprovalObservation) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunApprovalObservation branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunApprovalObservation) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunApprovalObservation")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunApprovalObservationKindAvailable):
+		var v *RunApprovalAvailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(RunApprovalObservationKindBlocked):
+		var v *RunApprovalBlocked
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBlocked(v)
+	case string(RunApprovalObservationKindRecorded):
+		var v *PromotionApproval
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(RunApprovalObservationKindUnverified):
+		var v *UnverifiedApproval
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnverified(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunApprovalObservation")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunApprovalObservationKindAvailable),
+			string(RunApprovalObservationKindBlocked),
+			string(RunApprovalObservationKindRecorded),
+			string(RunApprovalObservationKindUnverified),
+		})
+	}
+	return nil
+}
+
+// RunStoryEvidence holds exactly one of its branch values.
+type RunStoryEvidence struct {
+	kind        RunStoryEvidenceKind
+	recorded    *RecordedRunStory
+	notRecorded *RunStoryNotRecorded
+}
+
+// RunStoryEvidenceKind records which RunStoryEvidence branch is selected.
+type RunStoryEvidenceKind string
+
+const (
+	// RunStoryEvidenceKindRecorded identifies the recorded branch.
+	RunStoryEvidenceKindRecorded RunStoryEvidenceKind = "recorded"
+	// RunStoryEvidenceKindNotRecorded identifies the not_recorded branch.
+	RunStoryEvidenceKindNotRecorded RunStoryEvidenceKind = "not_recorded"
+)
+
+// Kind returns the selected branch.
+func (u RunStoryEvidence) Kind() RunStoryEvidenceKind {
+	return u.kind
+}
+
+// NewRunStoryEvidenceRecorded constructs RunStoryEvidence with the recorded branch set.
+func NewRunStoryEvidenceRecorded(v *RecordedRunStory) RunStoryEvidence {
+	return RunStoryEvidence{
+		kind:     RunStoryEvidenceKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u RunStoryEvidence) AsRecorded() (_ *RecordedRunStory, ok bool) {
+	if u.kind != RunStoryEvidenceKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *RunStoryEvidence) SetRecorded(v *RecordedRunStory) {
+	*u = RunStoryEvidence{
+		kind:     RunStoryEvidenceKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewRunStoryEvidenceNotRecorded constructs RunStoryEvidence with the not_recorded branch set.
+func NewRunStoryEvidenceNotRecorded(v *RunStoryNotRecorded) RunStoryEvidence {
+	return RunStoryEvidence{
+		kind:        RunStoryEvidenceKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// AsNotRecorded returns the value when the not_recorded branch is selected.
+func (u RunStoryEvidence) AsNotRecorded() (_ *RunStoryNotRecorded, ok bool) {
+	if u.kind != RunStoryEvidenceKindNotRecorded {
+		return
+	}
+	return u.notRecorded, true
+}
+
+// SetNotRecorded selects the not_recorded branch and stores v.
+func (u *RunStoryEvidence) SetNotRecorded(v *RunStoryNotRecorded) {
+	*u = RunStoryEvidence{
+		kind:        RunStoryEvidenceKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunStoryEvidence) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunStoryEvidence) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunStoryEvidenceKindRecorded),
+			string(RunStoryEvidenceKindNotRecorded),
+		})
+	case RunStoryEvidenceKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryEvidence")
+		}
+		return u.recorded, nil
+	case RunStoryEvidenceKindNotRecorded:
+		if u.notRecorded == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryEvidence")
+		}
+		return u.notRecorded, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunStoryEvidenceKindRecorded),
+			string(RunStoryEvidenceKindNotRecorded),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunStoryEvidence) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunStoryEvidence branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunStoryEvidence) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunStoryEvidence")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunStoryEvidenceKindRecorded):
+		var v *RecordedRunStory
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(RunStoryEvidenceKindNotRecorded):
+		var v *RunStoryNotRecorded
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotRecorded(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunStoryEvidence")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunStoryEvidenceKindRecorded),
+			string(RunStoryEvidenceKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// RunStoryTestMapping holds exactly one of its branch values.
+type RunStoryTestMapping struct {
+	kind                    RunStoryTestMappingKind
+	mapped                  *RunStoryMapping
+	notRecordedForEvaluator *RunEvaluatorMappingUnknown
+}
+
+// RunStoryTestMappingKind records which RunStoryTestMapping branch is selected.
+type RunStoryTestMappingKind string
+
+const (
+	// RunStoryTestMappingKindMapped identifies the mapped branch.
+	RunStoryTestMappingKindMapped RunStoryTestMappingKind = "mapped"
+	// RunStoryTestMappingKindNotRecordedForEvaluator identifies the not_recorded_for_evaluator branch.
+	RunStoryTestMappingKindNotRecordedForEvaluator RunStoryTestMappingKind = "not_recorded_for_evaluator"
+)
+
+// Kind returns the selected branch.
+func (u RunStoryTestMapping) Kind() RunStoryTestMappingKind {
+	return u.kind
+}
+
+// NewRunStoryTestMappingMapped constructs RunStoryTestMapping with the mapped branch set.
+func NewRunStoryTestMappingMapped(v *RunStoryMapping) RunStoryTestMapping {
+	return RunStoryTestMapping{
+		kind:   RunStoryTestMappingKindMapped,
+		mapped: v,
+	}
+}
+
+// AsMapped returns the value when the mapped branch is selected.
+func (u RunStoryTestMapping) AsMapped() (_ *RunStoryMapping, ok bool) {
+	if u.kind != RunStoryTestMappingKindMapped {
+		return
+	}
+	return u.mapped, true
+}
+
+// SetMapped selects the mapped branch and stores v.
+func (u *RunStoryTestMapping) SetMapped(v *RunStoryMapping) {
+	*u = RunStoryTestMapping{
+		kind:   RunStoryTestMappingKindMapped,
+		mapped: v,
+	}
+}
+
+// NewRunStoryTestMappingNotRecordedForEvaluator constructs RunStoryTestMapping with the not_recorded_for_evaluator branch set.
+func NewRunStoryTestMappingNotRecordedForEvaluator(v *RunEvaluatorMappingUnknown) RunStoryTestMapping {
+	return RunStoryTestMapping{
+		kind:                    RunStoryTestMappingKindNotRecordedForEvaluator,
+		notRecordedForEvaluator: v,
+	}
+}
+
+// AsNotRecordedForEvaluator returns the value when the not_recorded_for_evaluator branch is selected.
+func (u RunStoryTestMapping) AsNotRecordedForEvaluator() (_ *RunEvaluatorMappingUnknown, ok bool) {
+	if u.kind != RunStoryTestMappingKindNotRecordedForEvaluator {
+		return
+	}
+	return u.notRecordedForEvaluator, true
+}
+
+// SetNotRecordedForEvaluator selects the not_recorded_for_evaluator branch and stores v.
+func (u *RunStoryTestMapping) SetNotRecordedForEvaluator(v *RunEvaluatorMappingUnknown) {
+	*u = RunStoryTestMapping{
+		kind:                    RunStoryTestMappingKindNotRecordedForEvaluator,
+		notRecordedForEvaluator: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunStoryTestMapping) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunStoryTestMapping) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunStoryTestMappingKindMapped),
+			string(RunStoryTestMappingKindNotRecordedForEvaluator),
+		})
+	case RunStoryTestMappingKindMapped:
+		if u.mapped == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryTestMapping")
+		}
+		return u.mapped, nil
+	case RunStoryTestMappingKindNotRecordedForEvaluator:
+		if u.notRecordedForEvaluator == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryTestMapping")
+		}
+		return u.notRecordedForEvaluator, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunStoryTestMappingKindMapped),
+			string(RunStoryTestMappingKindNotRecordedForEvaluator),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunStoryTestMapping) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunStoryTestMapping branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunStoryTestMapping) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunStoryTestMapping")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunStoryTestMappingKindMapped):
+		var v *RunStoryMapping
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMapped(v)
+	case string(RunStoryTestMappingKindNotRecordedForEvaluator):
+		var v *RunEvaluatorMappingUnknown
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotRecordedForEvaluator(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunStoryTestMapping")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunStoryTestMappingKindMapped),
+			string(RunStoryTestMappingKindNotRecordedForEvaluator),
+		})
+	}
+	return nil
+}
+
+// RunTestCoverageEvidence holds exactly one of its branch values.
+type RunTestCoverageEvidence struct {
+	kind        RunTestCoverageEvidenceKind
+	recorded    *RecordedTestCoverage
+	notRecorded *TestCoverageNotRecorded
+}
+
+// RunTestCoverageEvidenceKind records which RunTestCoverageEvidence branch is selected.
+type RunTestCoverageEvidenceKind string
+
+const (
+	// RunTestCoverageEvidenceKindRecorded identifies the recorded branch.
+	RunTestCoverageEvidenceKindRecorded RunTestCoverageEvidenceKind = "recorded"
+	// RunTestCoverageEvidenceKindNotRecorded identifies the not_recorded branch.
+	RunTestCoverageEvidenceKindNotRecorded RunTestCoverageEvidenceKind = "not_recorded"
+)
+
+// Kind returns the selected branch.
+func (u RunTestCoverageEvidence) Kind() RunTestCoverageEvidenceKind {
+	return u.kind
+}
+
+// NewRunTestCoverageEvidenceRecorded constructs RunTestCoverageEvidence with the recorded branch set.
+func NewRunTestCoverageEvidenceRecorded(v *RecordedTestCoverage) RunTestCoverageEvidence {
+	return RunTestCoverageEvidence{
+		kind:     RunTestCoverageEvidenceKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u RunTestCoverageEvidence) AsRecorded() (_ *RecordedTestCoverage, ok bool) {
+	if u.kind != RunTestCoverageEvidenceKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *RunTestCoverageEvidence) SetRecorded(v *RecordedTestCoverage) {
+	*u = RunTestCoverageEvidence{
+		kind:     RunTestCoverageEvidenceKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewRunTestCoverageEvidenceNotRecorded constructs RunTestCoverageEvidence with the not_recorded branch set.
+func NewRunTestCoverageEvidenceNotRecorded(v *TestCoverageNotRecorded) RunTestCoverageEvidence {
+	return RunTestCoverageEvidence{
+		kind:        RunTestCoverageEvidenceKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// AsNotRecorded returns the value when the not_recorded branch is selected.
+func (u RunTestCoverageEvidence) AsNotRecorded() (_ *TestCoverageNotRecorded, ok bool) {
+	if u.kind != RunTestCoverageEvidenceKindNotRecorded {
+		return
+	}
+	return u.notRecorded, true
+}
+
+// SetNotRecorded selects the not_recorded branch and stores v.
+func (u *RunTestCoverageEvidence) SetNotRecorded(v *TestCoverageNotRecorded) {
+	*u = RunTestCoverageEvidence{
+		kind:        RunTestCoverageEvidenceKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunTestCoverageEvidence) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunTestCoverageEvidence) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunTestCoverageEvidenceKindRecorded),
+			string(RunTestCoverageEvidenceKindNotRecorded),
+		})
+	case RunTestCoverageEvidenceKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "RunTestCoverageEvidence")
+		}
+		return u.recorded, nil
+	case RunTestCoverageEvidenceKindNotRecorded:
+		if u.notRecorded == nil {
+			return nil, goa.MissingFieldError("value", "RunTestCoverageEvidence")
+		}
+		return u.notRecorded, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunTestCoverageEvidenceKindRecorded),
+			string(RunTestCoverageEvidenceKindNotRecorded),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunTestCoverageEvidence) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunTestCoverageEvidence branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunTestCoverageEvidence")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunTestCoverageEvidenceKindRecorded):
+		var v *RecordedTestCoverage
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(RunTestCoverageEvidenceKindNotRecorded):
+		var v *TestCoverageNotRecorded
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotRecorded(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunTestCoverageEvidence")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunTestCoverageEvidenceKindRecorded),
+			string(RunTestCoverageEvidenceKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// VerificationRunState holds exactly one of its branch values.
+type VerificationRunState struct {
+	kind         VerificationRunStateKind
+	running      *VerificationRunning
+	completed    *VerificationCompleted
+	notCompleted *VerificationNotCompleted
+}
+
+// VerificationRunStateKind records which VerificationRunState branch is selected.
+type VerificationRunStateKind string
+
+const (
+	// VerificationRunStateKindRunning identifies the running branch.
+	VerificationRunStateKindRunning VerificationRunStateKind = "running"
+	// VerificationRunStateKindCompleted identifies the completed branch.
+	VerificationRunStateKindCompleted VerificationRunStateKind = "completed"
+	// VerificationRunStateKindNotCompleted identifies the not_completed branch.
+	VerificationRunStateKindNotCompleted VerificationRunStateKind = "not_completed"
+)
+
+// Kind returns the selected branch.
+func (u VerificationRunState) Kind() VerificationRunStateKind {
+	return u.kind
+}
+
+// NewVerificationRunStateRunning constructs VerificationRunState with the running branch set.
+func NewVerificationRunStateRunning(v *VerificationRunning) VerificationRunState {
+	return VerificationRunState{
+		kind:    VerificationRunStateKindRunning,
+		running: v,
+	}
+}
+
+// AsRunning returns the value when the running branch is selected.
+func (u VerificationRunState) AsRunning() (_ *VerificationRunning, ok bool) {
+	if u.kind != VerificationRunStateKindRunning {
+		return
+	}
+	return u.running, true
+}
+
+// SetRunning selects the running branch and stores v.
+func (u *VerificationRunState) SetRunning(v *VerificationRunning) {
+	*u = VerificationRunState{
+		kind:    VerificationRunStateKindRunning,
+		running: v,
+	}
+}
+
+// NewVerificationRunStateCompleted constructs VerificationRunState with the completed branch set.
+func NewVerificationRunStateCompleted(v *VerificationCompleted) VerificationRunState {
+	return VerificationRunState{
+		kind:      VerificationRunStateKindCompleted,
+		completed: v,
+	}
+}
+
+// AsCompleted returns the value when the completed branch is selected.
+func (u VerificationRunState) AsCompleted() (_ *VerificationCompleted, ok bool) {
+	if u.kind != VerificationRunStateKindCompleted {
+		return
+	}
+	return u.completed, true
+}
+
+// SetCompleted selects the completed branch and stores v.
+func (u *VerificationRunState) SetCompleted(v *VerificationCompleted) {
+	*u = VerificationRunState{
+		kind:      VerificationRunStateKindCompleted,
+		completed: v,
+	}
+}
+
+// NewVerificationRunStateNotCompleted constructs VerificationRunState with the not_completed branch set.
+func NewVerificationRunStateNotCompleted(v *VerificationNotCompleted) VerificationRunState {
+	return VerificationRunState{
+		kind:         VerificationRunStateKindNotCompleted,
+		notCompleted: v,
+	}
+}
+
+// AsNotCompleted returns the value when the not_completed branch is selected.
+func (u VerificationRunState) AsNotCompleted() (_ *VerificationNotCompleted, ok bool) {
+	if u.kind != VerificationRunStateKindNotCompleted {
+		return
+	}
+	return u.notCompleted, true
+}
+
+// SetNotCompleted selects the not_completed branch and stores v.
+func (u *VerificationRunState) SetNotCompleted(v *VerificationNotCompleted) {
+	*u = VerificationRunState{
+		kind:         VerificationRunStateKindNotCompleted,
+		notCompleted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationRunState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationRunState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(VerificationRunStateKindRunning),
+			string(VerificationRunStateKindCompleted),
+			string(VerificationRunStateKindNotCompleted),
+		})
+	case VerificationRunStateKindRunning:
+		if u.running == nil {
+			return nil, goa.MissingFieldError("value", "VerificationRunState")
+		}
+		return u.running, nil
+	case VerificationRunStateKindCompleted:
+		if u.completed == nil {
+			return nil, goa.MissingFieldError("value", "VerificationRunState")
+		}
+		return u.completed, nil
+	case VerificationRunStateKindNotCompleted:
+		if u.notCompleted == nil {
+			return nil, goa.MissingFieldError("value", "VerificationRunState")
+		}
+		return u.notCompleted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(VerificationRunStateKindRunning),
+			string(VerificationRunStateKindCompleted),
+			string(VerificationRunStateKindNotCompleted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u VerificationRunState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *VerificationRunState) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "VerificationRunState")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(VerificationRunStateKindRunning):
+		var v *VerificationRunning
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunning(v)
+	case string(VerificationRunStateKindCompleted):
+		var v *VerificationCompleted
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompleted(v)
+	case string(VerificationRunStateKindNotCompleted):
+		var v *VerificationNotCompleted
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotCompleted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "VerificationRunState")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(VerificationRunStateKindRunning),
+			string(VerificationRunStateKindCompleted),
+			string(VerificationRunStateKindNotCompleted),
+		})
+	}
+	return nil
+}
+
+// VerificationTestSource holds exactly one of its branch values.
+type VerificationTestSource struct {
+	kind         VerificationTestSourceKind
+	evaluator    *OperatorEvaluatorTests
+	writtenTests *AgentWrittenTests
+}
+
+// VerificationTestSourceKind records which VerificationTestSource branch is selected.
+type VerificationTestSourceKind string
+
+const (
+	// VerificationTestSourceKindEvaluator identifies the evaluator branch.
+	VerificationTestSourceKindEvaluator VerificationTestSourceKind = "evaluator"
+	// VerificationTestSourceKindWrittenTests identifies the written_tests branch.
+	VerificationTestSourceKindWrittenTests VerificationTestSourceKind = "written_tests"
+)
+
+// Kind returns the selected branch.
+func (u VerificationTestSource) Kind() VerificationTestSourceKind {
+	return u.kind
+}
+
+// NewVerificationTestSourceEvaluator constructs VerificationTestSource with the evaluator branch set.
+func NewVerificationTestSourceEvaluator(v *OperatorEvaluatorTests) VerificationTestSource {
+	return VerificationTestSource{
+		kind:      VerificationTestSourceKindEvaluator,
+		evaluator: v,
+	}
+}
+
+// AsEvaluator returns the value when the evaluator branch is selected.
+func (u VerificationTestSource) AsEvaluator() (_ *OperatorEvaluatorTests, ok bool) {
+	if u.kind != VerificationTestSourceKindEvaluator {
+		return
+	}
+	return u.evaluator, true
+}
+
+// SetEvaluator selects the evaluator branch and stores v.
+func (u *VerificationTestSource) SetEvaluator(v *OperatorEvaluatorTests) {
+	*u = VerificationTestSource{
+		kind:      VerificationTestSourceKindEvaluator,
+		evaluator: v,
+	}
+}
+
+// NewVerificationTestSourceWrittenTests constructs VerificationTestSource with the written_tests branch set.
+func NewVerificationTestSourceWrittenTests(v *AgentWrittenTests) VerificationTestSource {
+	return VerificationTestSource{
+		kind:         VerificationTestSourceKindWrittenTests,
+		writtenTests: v,
+	}
+}
+
+// AsWrittenTests returns the value when the written_tests branch is selected.
+func (u VerificationTestSource) AsWrittenTests() (_ *AgentWrittenTests, ok bool) {
+	if u.kind != VerificationTestSourceKindWrittenTests {
+		return
+	}
+	return u.writtenTests, true
+}
+
+// SetWrittenTests selects the written_tests branch and stores v.
+func (u *VerificationTestSource) SetWrittenTests(v *AgentWrittenTests) {
+	*u = VerificationTestSource{
+		kind:         VerificationTestSourceKindWrittenTests,
+		writtenTests: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationTestSource) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationTestSource) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("source", "", []any{
+			string(VerificationTestSourceKindEvaluator),
+			string(VerificationTestSourceKindWrittenTests),
+		})
+	case VerificationTestSourceKindEvaluator:
+		if u.evaluator == nil {
+			return nil, goa.MissingFieldError("value", "VerificationTestSource")
+		}
+		return u.evaluator, nil
+	case VerificationTestSourceKindWrittenTests:
+		if u.writtenTests == nil {
+			return nil, goa.MissingFieldError("value", "VerificationTestSource")
+		}
+		return u.writtenTests, nil
+	default:
+		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
+			string(VerificationTestSourceKindEvaluator),
+			string(VerificationTestSourceKindWrittenTests),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u VerificationTestSource) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
+	}
+	if _, exists := fields["source"]; exists {
+		return nil, fmt.Errorf("VerificationTestSource branch already contains discriminator %q", "source")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["source"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["source"]
+	if !exists {
+		return goa.MissingFieldError("source", "VerificationTestSource")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("source", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "source")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(VerificationTestSourceKindEvaluator):
+		var v *OperatorEvaluatorTests
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEvaluator(v)
+	case string(VerificationTestSourceKindWrittenTests):
 		var v *AgentWrittenTests
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -3731,19 +3772,19 @@ func (u *TestSource) UnmarshalJSON(data []byte) error {
 		u.SetWrittenTests(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("source", "TestSource")
+			return goa.MissingFieldError("source", "VerificationTestSource")
 		}
 		return goa.InvalidEnumValueError("source", raw.Type, []any{
-			string(TestSourceKindEvaluator),
-			string(TestSourceKindWrittenTests),
+			string(VerificationTestSourceKindEvaluator),
+			string(VerificationTestSourceKindWrittenTests),
 		})
 	}
 	return nil
 }
 
-// Tests holds exactly one of its branch values.
-type Tests struct {
-	kind         TestsKind
+// WrittenTestProgress holds exactly one of its branch values.
+type WrittenTestProgress struct {
+	kind         WrittenTestProgressKind
 	notUsed      *TestsNotUsed
 	assigned     *TestsAssigned
 	reported     *TestsReported
@@ -3752,236 +3793,236 @@ type Tests struct {
 	couldNotRun  *TestsCouldNotRun
 }
 
-// TestsKind records which Tests branch is selected.
-type TestsKind string
+// WrittenTestProgressKind records which WrittenTestProgress branch is selected.
+type WrittenTestProgressKind string
 
 const (
-	// TestsKindNotUsed identifies the not_used branch.
-	TestsKindNotUsed TestsKind = "not_used"
-	// TestsKindAssigned identifies the assigned branch.
-	TestsKindAssigned TestsKind = "assigned"
-	// TestsKindReported identifies the reported branch.
-	TestsKindReported TestsKind = "reported"
-	// TestsKindNeedsChanges identifies the needs_changes branch.
-	TestsKindNeedsChanges TestsKind = "needs_changes"
-	// TestsKindAccepted identifies the accepted branch.
-	TestsKindAccepted TestsKind = "accepted"
-	// TestsKindCouldNotRun identifies the could_not_run branch.
-	TestsKindCouldNotRun TestsKind = "could_not_run"
+	// WrittenTestProgressKindNotUsed identifies the not_used branch.
+	WrittenTestProgressKindNotUsed WrittenTestProgressKind = "not_used"
+	// WrittenTestProgressKindAssigned identifies the assigned branch.
+	WrittenTestProgressKindAssigned WrittenTestProgressKind = "assigned"
+	// WrittenTestProgressKindReported identifies the reported branch.
+	WrittenTestProgressKindReported WrittenTestProgressKind = "reported"
+	// WrittenTestProgressKindNeedsChanges identifies the needs_changes branch.
+	WrittenTestProgressKindNeedsChanges WrittenTestProgressKind = "needs_changes"
+	// WrittenTestProgressKindAccepted identifies the accepted branch.
+	WrittenTestProgressKindAccepted WrittenTestProgressKind = "accepted"
+	// WrittenTestProgressKindCouldNotRun identifies the could_not_run branch.
+	WrittenTestProgressKindCouldNotRun WrittenTestProgressKind = "could_not_run"
 )
 
 // Kind returns the selected branch.
-func (u Tests) Kind() TestsKind {
+func (u WrittenTestProgress) Kind() WrittenTestProgressKind {
 	return u.kind
 }
 
-// NewTestsNotUsed constructs Tests with the not_used branch set.
-func NewTestsNotUsed(v *TestsNotUsed) Tests {
-	return Tests{
-		kind:    TestsKindNotUsed,
+// NewWrittenTestProgressNotUsed constructs WrittenTestProgress with the not_used branch set.
+func NewWrittenTestProgressNotUsed(v *TestsNotUsed) WrittenTestProgress {
+	return WrittenTestProgress{
+		kind:    WrittenTestProgressKindNotUsed,
 		notUsed: v,
 	}
 }
 
 // AsNotUsed returns the value when the not_used branch is selected.
-func (u Tests) AsNotUsed() (_ *TestsNotUsed, ok bool) {
-	if u.kind != TestsKindNotUsed {
+func (u WrittenTestProgress) AsNotUsed() (_ *TestsNotUsed, ok bool) {
+	if u.kind != WrittenTestProgressKindNotUsed {
 		return
 	}
 	return u.notUsed, true
 }
 
 // SetNotUsed selects the not_used branch and stores v.
-func (u *Tests) SetNotUsed(v *TestsNotUsed) {
-	*u = Tests{
-		kind:    TestsKindNotUsed,
+func (u *WrittenTestProgress) SetNotUsed(v *TestsNotUsed) {
+	*u = WrittenTestProgress{
+		kind:    WrittenTestProgressKindNotUsed,
 		notUsed: v,
 	}
 }
 
-// NewTestsAssigned constructs Tests with the assigned branch set.
-func NewTestsAssigned(v *TestsAssigned) Tests {
-	return Tests{
-		kind:     TestsKindAssigned,
+// NewWrittenTestProgressAssigned constructs WrittenTestProgress with the assigned branch set.
+func NewWrittenTestProgressAssigned(v *TestsAssigned) WrittenTestProgress {
+	return WrittenTestProgress{
+		kind:     WrittenTestProgressKindAssigned,
 		assigned: v,
 	}
 }
 
 // AsAssigned returns the value when the assigned branch is selected.
-func (u Tests) AsAssigned() (_ *TestsAssigned, ok bool) {
-	if u.kind != TestsKindAssigned {
+func (u WrittenTestProgress) AsAssigned() (_ *TestsAssigned, ok bool) {
+	if u.kind != WrittenTestProgressKindAssigned {
 		return
 	}
 	return u.assigned, true
 }
 
 // SetAssigned selects the assigned branch and stores v.
-func (u *Tests) SetAssigned(v *TestsAssigned) {
-	*u = Tests{
-		kind:     TestsKindAssigned,
+func (u *WrittenTestProgress) SetAssigned(v *TestsAssigned) {
+	*u = WrittenTestProgress{
+		kind:     WrittenTestProgressKindAssigned,
 		assigned: v,
 	}
 }
 
-// NewTestsReported constructs Tests with the reported branch set.
-func NewTestsReported(v *TestsReported) Tests {
-	return Tests{
-		kind:     TestsKindReported,
+// NewWrittenTestProgressReported constructs WrittenTestProgress with the reported branch set.
+func NewWrittenTestProgressReported(v *TestsReported) WrittenTestProgress {
+	return WrittenTestProgress{
+		kind:     WrittenTestProgressKindReported,
 		reported: v,
 	}
 }
 
 // AsReported returns the value when the reported branch is selected.
-func (u Tests) AsReported() (_ *TestsReported, ok bool) {
-	if u.kind != TestsKindReported {
+func (u WrittenTestProgress) AsReported() (_ *TestsReported, ok bool) {
+	if u.kind != WrittenTestProgressKindReported {
 		return
 	}
 	return u.reported, true
 }
 
 // SetReported selects the reported branch and stores v.
-func (u *Tests) SetReported(v *TestsReported) {
-	*u = Tests{
-		kind:     TestsKindReported,
+func (u *WrittenTestProgress) SetReported(v *TestsReported) {
+	*u = WrittenTestProgress{
+		kind:     WrittenTestProgressKindReported,
 		reported: v,
 	}
 }
 
-// NewTestsNeedsChanges constructs Tests with the needs_changes branch set.
-func NewTestsNeedsChanges(v *TestsNeedChanges) Tests {
-	return Tests{
-		kind:         TestsKindNeedsChanges,
+// NewWrittenTestProgressNeedsChanges constructs WrittenTestProgress with the needs_changes branch set.
+func NewWrittenTestProgressNeedsChanges(v *TestsNeedChanges) WrittenTestProgress {
+	return WrittenTestProgress{
+		kind:         WrittenTestProgressKindNeedsChanges,
 		needsChanges: v,
 	}
 }
 
 // AsNeedsChanges returns the value when the needs_changes branch is selected.
-func (u Tests) AsNeedsChanges() (_ *TestsNeedChanges, ok bool) {
-	if u.kind != TestsKindNeedsChanges {
+func (u WrittenTestProgress) AsNeedsChanges() (_ *TestsNeedChanges, ok bool) {
+	if u.kind != WrittenTestProgressKindNeedsChanges {
 		return
 	}
 	return u.needsChanges, true
 }
 
 // SetNeedsChanges selects the needs_changes branch and stores v.
-func (u *Tests) SetNeedsChanges(v *TestsNeedChanges) {
-	*u = Tests{
-		kind:         TestsKindNeedsChanges,
+func (u *WrittenTestProgress) SetNeedsChanges(v *TestsNeedChanges) {
+	*u = WrittenTestProgress{
+		kind:         WrittenTestProgressKindNeedsChanges,
 		needsChanges: v,
 	}
 }
 
-// NewTestsAccepted constructs Tests with the accepted branch set.
-func NewTestsAccepted(v *TestsAccepted) Tests {
-	return Tests{
-		kind:     TestsKindAccepted,
+// NewWrittenTestProgressAccepted constructs WrittenTestProgress with the accepted branch set.
+func NewWrittenTestProgressAccepted(v *TestsAccepted) WrittenTestProgress {
+	return WrittenTestProgress{
+		kind:     WrittenTestProgressKindAccepted,
 		accepted: v,
 	}
 }
 
 // AsAccepted returns the value when the accepted branch is selected.
-func (u Tests) AsAccepted() (_ *TestsAccepted, ok bool) {
-	if u.kind != TestsKindAccepted {
+func (u WrittenTestProgress) AsAccepted() (_ *TestsAccepted, ok bool) {
+	if u.kind != WrittenTestProgressKindAccepted {
 		return
 	}
 	return u.accepted, true
 }
 
 // SetAccepted selects the accepted branch and stores v.
-func (u *Tests) SetAccepted(v *TestsAccepted) {
-	*u = Tests{
-		kind:     TestsKindAccepted,
+func (u *WrittenTestProgress) SetAccepted(v *TestsAccepted) {
+	*u = WrittenTestProgress{
+		kind:     WrittenTestProgressKindAccepted,
 		accepted: v,
 	}
 }
 
-// NewTestsCouldNotRun constructs Tests with the could_not_run branch set.
-func NewTestsCouldNotRun(v *TestsCouldNotRun) Tests {
-	return Tests{
-		kind:        TestsKindCouldNotRun,
+// NewWrittenTestProgressCouldNotRun constructs WrittenTestProgress with the could_not_run branch set.
+func NewWrittenTestProgressCouldNotRun(v *TestsCouldNotRun) WrittenTestProgress {
+	return WrittenTestProgress{
+		kind:        WrittenTestProgressKindCouldNotRun,
 		couldNotRun: v,
 	}
 }
 
 // AsCouldNotRun returns the value when the could_not_run branch is selected.
-func (u Tests) AsCouldNotRun() (_ *TestsCouldNotRun, ok bool) {
-	if u.kind != TestsKindCouldNotRun {
+func (u WrittenTestProgress) AsCouldNotRun() (_ *TestsCouldNotRun, ok bool) {
+	if u.kind != WrittenTestProgressKindCouldNotRun {
 		return
 	}
 	return u.couldNotRun, true
 }
 
 // SetCouldNotRun selects the could_not_run branch and stores v.
-func (u *Tests) SetCouldNotRun(v *TestsCouldNotRun) {
-	*u = Tests{
-		kind:        TestsKindCouldNotRun,
+func (u *WrittenTestProgress) SetCouldNotRun(v *TestsCouldNotRun) {
+	*u = WrittenTestProgress{
+		kind:        WrittenTestProgressKindCouldNotRun,
 		couldNotRun: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u Tests) Validate() error {
+func (u WrittenTestProgress) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u Tests) Value() (any, error) {
+func (u WrittenTestProgress) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(TestsKindNotUsed),
-			string(TestsKindAssigned),
-			string(TestsKindReported),
-			string(TestsKindNeedsChanges),
-			string(TestsKindAccepted),
-			string(TestsKindCouldNotRun),
+			string(WrittenTestProgressKindNotUsed),
+			string(WrittenTestProgressKindAssigned),
+			string(WrittenTestProgressKindReported),
+			string(WrittenTestProgressKindNeedsChanges),
+			string(WrittenTestProgressKindAccepted),
+			string(WrittenTestProgressKindCouldNotRun),
 		})
-	case TestsKindNotUsed:
+	case WrittenTestProgressKindNotUsed:
 		if u.notUsed == nil {
-			return nil, goa.MissingFieldError("value", "Tests")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgress")
 		}
 		return u.notUsed, nil
-	case TestsKindAssigned:
+	case WrittenTestProgressKindAssigned:
 		if u.assigned == nil {
-			return nil, goa.MissingFieldError("value", "Tests")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgress")
 		}
 		return u.assigned, nil
-	case TestsKindReported:
+	case WrittenTestProgressKindReported:
 		if u.reported == nil {
-			return nil, goa.MissingFieldError("value", "Tests")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgress")
 		}
 		return u.reported, nil
-	case TestsKindNeedsChanges:
+	case WrittenTestProgressKindNeedsChanges:
 		if u.needsChanges == nil {
-			return nil, goa.MissingFieldError("value", "Tests")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgress")
 		}
 		return u.needsChanges, nil
-	case TestsKindAccepted:
+	case WrittenTestProgressKindAccepted:
 		if u.accepted == nil {
-			return nil, goa.MissingFieldError("value", "Tests")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgress")
 		}
 		return u.accepted, nil
-	case TestsKindCouldNotRun:
+	case WrittenTestProgressKindCouldNotRun:
 		if u.couldNotRun == nil {
-			return nil, goa.MissingFieldError("value", "Tests")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgress")
 		}
 		return u.couldNotRun, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(TestsKindNotUsed),
-			string(TestsKindAssigned),
-			string(TestsKindReported),
-			string(TestsKindNeedsChanges),
-			string(TestsKindAccepted),
-			string(TestsKindCouldNotRun),
+			string(WrittenTestProgressKindNotUsed),
+			string(WrittenTestProgressKindAssigned),
+			string(WrittenTestProgressKindReported),
+			string(WrittenTestProgressKindNeedsChanges),
+			string(WrittenTestProgressKindAccepted),
+			string(WrittenTestProgressKindCouldNotRun),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u Tests) MarshalJSON() ([]byte, error) {
+func (u WrittenTestProgress) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -3998,7 +4039,7 @@ func (u Tests) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("Tests branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("WrittenTestProgress branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -4009,14 +4050,14 @@ func (u Tests) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *Tests) UnmarshalJSON(data []byte) error {
+func (u *WrittenTestProgress) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "Tests")
+		return goa.MissingFieldError("state", "WrittenTestProgress")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -4035,37 +4076,37 @@ func (u *Tests) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(TestsKindNotUsed):
+	case string(WrittenTestProgressKindNotUsed):
 		var v *TestsNotUsed
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNotUsed(v)
-	case string(TestsKindAssigned):
+	case string(WrittenTestProgressKindAssigned):
 		var v *TestsAssigned
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetAssigned(v)
-	case string(TestsKindReported):
+	case string(WrittenTestProgressKindReported):
 		var v *TestsReported
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetReported(v)
-	case string(TestsKindNeedsChanges):
+	case string(WrittenTestProgressKindNeedsChanges):
 		var v *TestsNeedChanges
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNeedsChanges(v)
-	case string(TestsKindAccepted):
+	case string(WrittenTestProgressKindAccepted):
 		var v *TestsAccepted
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetAccepted(v)
-	case string(TestsKindCouldNotRun):
+	case string(WrittenTestProgressKindCouldNotRun):
 		var v *TestsCouldNotRun
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -4073,238 +4114,15 @@ func (u *Tests) UnmarshalJSON(data []byte) error {
 		u.SetCouldNotRun(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "Tests")
+			return goa.MissingFieldError("state", "WrittenTestProgress")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(TestsKindNotUsed),
-			string(TestsKindAssigned),
-			string(TestsKindReported),
-			string(TestsKindNeedsChanges),
-			string(TestsKindAccepted),
-			string(TestsKindCouldNotRun),
-		})
-	}
-	return nil
-}
-
-// WrittenTests holds exactly one of its branch values.
-type WrittenTests struct {
-	kind           WrittenTestsKind
-	notUsed        *TestsNotUsed
-	notYetAccepted *TestsNotYetAccepted
-	accepted       *TestsAccepted
-}
-
-// WrittenTestsKind records which WrittenTests branch is selected.
-type WrittenTestsKind string
-
-const (
-	// WrittenTestsKindNotUsed identifies the not_used branch.
-	WrittenTestsKindNotUsed WrittenTestsKind = "not_used"
-	// WrittenTestsKindNotYetAccepted identifies the not_yet_accepted branch.
-	WrittenTestsKindNotYetAccepted WrittenTestsKind = "not_yet_accepted"
-	// WrittenTestsKindAccepted identifies the accepted branch.
-	WrittenTestsKindAccepted WrittenTestsKind = "accepted"
-)
-
-// Kind returns the selected branch.
-func (u WrittenTests) Kind() WrittenTestsKind {
-	return u.kind
-}
-
-// NewWrittenTestsNotUsed constructs WrittenTests with the not_used branch set.
-func NewWrittenTestsNotUsed(v *TestsNotUsed) WrittenTests {
-	return WrittenTests{
-		kind:    WrittenTestsKindNotUsed,
-		notUsed: v,
-	}
-}
-
-// AsNotUsed returns the value when the not_used branch is selected.
-func (u WrittenTests) AsNotUsed() (_ *TestsNotUsed, ok bool) {
-	if u.kind != WrittenTestsKindNotUsed {
-		return
-	}
-	return u.notUsed, true
-}
-
-// SetNotUsed selects the not_used branch and stores v.
-func (u *WrittenTests) SetNotUsed(v *TestsNotUsed) {
-	*u = WrittenTests{
-		kind:    WrittenTestsKindNotUsed,
-		notUsed: v,
-	}
-}
-
-// NewWrittenTestsNotYetAccepted constructs WrittenTests with the not_yet_accepted branch set.
-func NewWrittenTestsNotYetAccepted(v *TestsNotYetAccepted) WrittenTests {
-	return WrittenTests{
-		kind:           WrittenTestsKindNotYetAccepted,
-		notYetAccepted: v,
-	}
-}
-
-// AsNotYetAccepted returns the value when the not_yet_accepted branch is selected.
-func (u WrittenTests) AsNotYetAccepted() (_ *TestsNotYetAccepted, ok bool) {
-	if u.kind != WrittenTestsKindNotYetAccepted {
-		return
-	}
-	return u.notYetAccepted, true
-}
-
-// SetNotYetAccepted selects the not_yet_accepted branch and stores v.
-func (u *WrittenTests) SetNotYetAccepted(v *TestsNotYetAccepted) {
-	*u = WrittenTests{
-		kind:           WrittenTestsKindNotYetAccepted,
-		notYetAccepted: v,
-	}
-}
-
-// NewWrittenTestsAccepted constructs WrittenTests with the accepted branch set.
-func NewWrittenTestsAccepted(v *TestsAccepted) WrittenTests {
-	return WrittenTests{
-		kind:     WrittenTestsKindAccepted,
-		accepted: v,
-	}
-}
-
-// AsAccepted returns the value when the accepted branch is selected.
-func (u WrittenTests) AsAccepted() (_ *TestsAccepted, ok bool) {
-	if u.kind != WrittenTestsKindAccepted {
-		return
-	}
-	return u.accepted, true
-}
-
-// SetAccepted selects the accepted branch and stores v.
-func (u *WrittenTests) SetAccepted(v *TestsAccepted) {
-	*u = WrittenTests{
-		kind:     WrittenTestsKindAccepted,
-		accepted: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u WrittenTests) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u WrittenTests) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(WrittenTestsKindNotUsed),
-			string(WrittenTestsKindNotYetAccepted),
-			string(WrittenTestsKindAccepted),
-		})
-	case WrittenTestsKindNotUsed:
-		if u.notUsed == nil {
-			return nil, goa.MissingFieldError("value", "WrittenTests")
-		}
-		return u.notUsed, nil
-	case WrittenTestsKindNotYetAccepted:
-		if u.notYetAccepted == nil {
-			return nil, goa.MissingFieldError("value", "WrittenTests")
-		}
-		return u.notYetAccepted, nil
-	case WrittenTestsKindAccepted:
-		if u.accepted == nil {
-			return nil, goa.MissingFieldError("value", "WrittenTests")
-		}
-		return u.accepted, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(WrittenTestsKindNotUsed),
-			string(WrittenTestsKindNotYetAccepted),
-			string(WrittenTestsKindAccepted),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u WrittenTests) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("WrittenTests branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *WrittenTests) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "WrittenTests")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(WrittenTestsKindNotUsed):
-		var v *TestsNotUsed
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotUsed(v)
-	case string(WrittenTestsKindNotYetAccepted):
-		var v *TestsNotYetAccepted
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotYetAccepted(v)
-	case string(WrittenTestsKindAccepted):
-		var v *TestsAccepted
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetAccepted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "WrittenTests")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(WrittenTestsKindNotUsed),
-			string(WrittenTestsKindNotYetAccepted),
-			string(WrittenTestsKindAccepted),
+			string(WrittenTestProgressKindNotUsed),
+			string(WrittenTestProgressKindAssigned),
+			string(WrittenTestProgressKindReported),
+			string(WrittenTestProgressKindNeedsChanges),
+			string(WrittenTestProgressKindAccepted),
+			string(WrittenTestProgressKindCouldNotRun),
 		})
 	}
 	return nil

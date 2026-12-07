@@ -25,7 +25,7 @@ import (
 // reviewFixture binds a real build/candidate and saved run to a promotion stub.
 type reviewFixture struct {
 	cp     *ControlPlane
-	card   *genhighbay.ChangeCardResult
+	card   *genhighbay.ChangeCard
 	cfg    *VerificationConfig
 	req    verifyrun.Request
 	report verify.Report
@@ -81,28 +81,28 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		change func(*testing.T, reviewFixture)
-		want   genhighbay.ApprovalKind
+		want   genhighbay.RunApprovalObservationKind
 	}{
-		{name: "passed and current", want: genhighbay.ApprovalKindAvailable},
-		{name: "tests changed", want: genhighbay.ApprovalKindBlocked, change: func(t *testing.T, f reviewFixture) {
+		{name: "passed and current", want: genhighbay.RunApprovalObservationKindAvailable},
+		{name: "tests changed", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
 			f.cp.mu.Lock()
 			f.cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = strings.Repeat("c", 40)
 			f.cp.mu.Unlock()
 		}},
-		{name: "agreement changed", want: genhighbay.ApprovalKindBlocked, change: func(t *testing.T, f reviewFixture) {
+		{name: "agreement changed", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
 			changeReviewAgreement(t, f)
 		}},
-		{name: "artifacts changed", want: genhighbay.ApprovalKindBlocked, change: func(t *testing.T, f reviewFixture) {
+		{name: "artifacts changed", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
 			f.target.artifacts = map[string]string{"orders": "other"}
 		}},
-		{name: "target report unreadable", want: genhighbay.ApprovalKindBlocked, change: func(t *testing.T, f reviewFixture) {
+		{name: "target report unreadable", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
 			f.target.loadErr = errors.New("promotion report could not be read")
 		}},
-		{name: "approved", want: genhighbay.ApprovalKindRecorded, change: func(t *testing.T, f reviewFixture) {
+		{name: "approved", want: genhighbay.RunApprovalObservationKindRecorded, change: func(t *testing.T, f reviewFixture) {
 			_, err := f.cp.ApproveMerge(asCaller("alice@example.com", CallerUser), reviewApprovalPayload(f))
 			require.NoError(t, err)
 		}},
-		{name: "saved approval unreadable artifacts", want: genhighbay.ApprovalKindUnverified, change: func(t *testing.T, f reviewFixture) {
+		{name: "saved approval unreadable artifacts", want: genhighbay.RunApprovalObservationKindUnverified, change: func(t *testing.T, f reviewFixture) {
 			_, err := f.cp.ApproveMerge(asCaller("alice@example.com", CallerUser), reviewApprovalPayload(f))
 			require.NoError(t, err)
 			f.target.artifactsErr = errors.New("release binaries could not be read")
@@ -114,7 +114,7 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 				tc.change(t, f)
 			}
 			before := savedProjectFiles(t, f.cp.cards.dir, f.cp.currentWorkspaceDir())
-			got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+			got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got.Review.Approval.Kind())
 			assert.Equal(t, before, savedProjectFiles(t, f.cp.cards.dir, f.cp.currentWorkspaceDir()), "review writes no workflow state")
@@ -144,7 +144,7 @@ func TestReviewVerificationRechecksAgreementDuringArtifacts(t *testing.T) {
 	result := make(chan *genhighbay.VerificationReviewResult, 1)
 	resultErrors := make(chan error, 1)
 	go func() {
-		got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+		got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 		result <- got
 		resultErrors <- err
 	}()
@@ -159,7 +159,7 @@ func TestReviewVerificationRechecksAgreementDuringArtifacts(t *testing.T) {
 	select {
 	case got := <-result:
 		require.NoError(t, <-resultErrors)
-		assert.Equal(t, genhighbay.ApprovalKindBlocked, got.Review.Approval.Kind())
+		assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, got.Review.Approval.Kind())
 	case <-time.After(10 * time.Second):
 		t.Fatal("review did not finish after artifact read")
 	}
@@ -229,7 +229,7 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 		CardsDir: f.cp.cards.dir, WorkspaceDir: f.cp.currentWorkspaceDir(),
 		BuildCacheDir: f.cp.buildCacheDir, Verification: f.cfg,
 	})
-	got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
 	recorded, ok := got.Review.StoryContext.AsRecorded()
 	require.True(t, ok)
@@ -240,14 +240,14 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	assert.Equal(t, f.req.StoryContext.TestCoverage.CoverageStatements, coverage.CoverageStatements)
 	assert.Equal(t, 1, coverage.Report)
 	assert.Equal(t, f.req.Plan.RequestRevision, got.RequestRevision)
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, got.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, got.Review.Approval.Kind())
 
 	// Older Story snapshots without this new field remain explicitly unknown.
 	f.req.StoryContext.TestCoverage = nil
 	oldCoverage, err := json.Marshal(f.req)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(requestFile, oldCoverage, 0o600))
-	got, err = f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	got, err = f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
 	recorded, ok = got.Review.StoryContext.AsRecorded()
 	require.True(t, ok)
@@ -262,7 +262,7 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	raw, err = json.Marshal(old)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(requestFile, raw, 0o600))
-	got, err = f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	got, err = f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
 	_, missing := got.Review.StoryContext.AsNotRecorded()
 	assert.True(t, missing)
@@ -282,15 +282,16 @@ func TestReviewVerificationUsesCurrentApprovalReportStore(t *testing.T) {
 	})
 	user := asCaller("alice@example.com", CallerUser)
 	get := &genhighbay.GetVerificationPayload{RunID: f.req.RunID}
+	reviewReq := &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID}
 	evidence, err := cp.GetVerification(user, get)
 	require.NoError(t, err, "the run's own saved report remains readable")
 	completed, ok := evidence.State.AsCompleted()
 	require.True(t, ok)
 	assert.Equal(t, f.report.Digest, completed.Report.ReportDigest)
-	reviewed, err := cp.ReviewVerification(user, get)
+	reviewed, err := cp.ReviewVerification(user, reviewReq)
 	require.NoError(t, err)
 	assert.Equal(t, evidence.State, reviewed.State, "approval lookup must not replace historical evidence")
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewed.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewed.Review.Approval.Kind())
 	_, err = cp.ApproveMerge(user, reviewApprovalPayload(f))
 	assert.ErrorIs(t, err, fs.ErrNotExist)
 	assert.ErrorContains(t, err, "load verification report "+f.report.Digest)
@@ -303,9 +304,9 @@ func TestReviewVerificationUsesCurrentApprovalReportStore(t *testing.T) {
 	raw, err := json.Marshal(f.report)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(current.Plan.ReportDir, f.report.Digest+".json"), raw, 0o600))
-	reviewed, err = cp.ReviewVerification(user, get)
+	reviewed, err = cp.ReviewVerification(user, reviewReq)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.ApprovalKindAvailable, reviewed.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindAvailable, reviewed.Review.Approval.Kind())
 	approved, err := cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
@@ -334,9 +335,9 @@ func TestReviewVerificationDoesNotOfferFailedOrIncompleteRuns(t *testing.T) {
 			raw, err := json.Marshal(result)
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, f.req.RunID, "result.json"), raw, 0o600))
-			got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+			got, err := f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.ApprovalKindBlocked, got.Review.Approval.Kind())
+			assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, got.Review.Approval.Kind())
 			if kind == "failed" {
 				completed, ok := got.State.AsCompleted()
 				require.True(t, ok)
@@ -406,7 +407,7 @@ func changeReviewAgreement(t *testing.T, f reviewFixture) {
 	example.ExpectedOutcome = "Manager reviews the refund"
 	_, err := f.cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
-		Answers: map[string]string{}, Examples: []*genhighbay.ExampleItem{&example},
+		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{&example},
 	})
 	require.NoError(t, err)
 }

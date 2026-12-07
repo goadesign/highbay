@@ -84,7 +84,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		},
 	})
 	require.NoError(t, err)
-	card, err := genhighbay.DecodeChangeCardResult(
+	card, err := genhighbay.DecodeChangeCard(
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "propose_change", args))
 	require.NoError(t, err)
 	j.reviewStudioJourney(t, card.RequestRevision)
@@ -98,7 +98,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.Len(t, snapshot.Decisions, 1)
 	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
 		ChangeID: change, RequestRevision: revision, DecisionKey: snapshot.Decisions[0].Key,
-		Answer: genhighbay.NewAnswerSelectedOption("Routed"),
+		Answer: genhighbay.NewDecisionChoiceSelectedOption("Routed"),
 	})
 	require.NoError(t, err)
 
@@ -123,19 +123,19 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		},
 	})
 	require.NoError(t, err)
-	revised, err := genhighbay.DecodeChangeCardResult(
+	revised, err := genhighbay.DecodeChangeCard(
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
 	require.NoError(t, err)
 	require.NotEqual(t, revision, revised.RequestRevision)
 	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision, DecisionKey: snapshot.Decisions[0].Key,
-		Answer: genhighbay.NewAnswerSelectedOption("Routed"),
+		Answer: genhighbay.NewDecisionChoiceSelectedOption("Routed"),
 	})
 	require.NoError(t, err)
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
-		Answers: map[string]string{}, Examples: []*genhighbay.ExampleItem{},
+		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{},
 	})
 	require.NoError(t, err)
 	return confirmed.RequestRevision
@@ -161,8 +161,8 @@ func (j *wholeJourney) reviewStudioJourney(t *testing.T, revision string) {
 	require.NoError(t, err)
 	skeptic, _ := journeyAgentByHandle(t, state, handle)
 	args, err := genhighbay.EncodeSubmitDesignReviewPayload(&genhighbay.SubmitDesignReviewPayload{
-		Rechecks: []*genhighbay.SkepticRecheckInput{},
-		ChangeID: j.changeID, ReviewedRevision: revision, Findings: []*genhighbay.SkepticFindingInput{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		ChangeID: j.changeID, ReviewedRevision: revision, Findings: []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	result, err := genhighbay.DecodeSubmitDesignReviewResult(
@@ -253,10 +253,10 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 		}},
 	})
 	require.NoError(t, err)
-	item, err := genhighbay.DecodeTestWriterAssignmentItem(
+	item, err := genhighbay.DecodeTestWriterAssignmentSummary(
 		trustedSuiteCall(t, ctx, j.testWriter, "report_tests_finished", args))
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.TestsKindReported, item.Progress.Tests.Kind())
+	require.Equal(t, genhighbay.WrittenTestProgressKindReported, item.Progress.Tests.Kind())
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -275,7 +275,7 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 		if couldNotRun, stopped := build.TestWriter.Tests.AsCouldNotRun(); stopped {
 			t.Fatalf("the Tester's report could not run: %s. %s", couldNotRun.Reason, couldNotRun.Step)
 		}
-		require.Equal(t, genhighbay.TestsKindReported, build.TestWriter.Tests.Kind(), "%+v", build.TestWriter.Tests)
+		require.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "%+v", build.TestWriter.Tests)
 		select {
 		case <-ctx.Done():
 			t.Fatalf("the Tester's report did not get a verdict: %v", ctx.Err())
@@ -296,20 +296,20 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	candidate := *assignment.AssembledCommit
 
 	ctx := stepContext(t, journeyStepWait)
-	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(
+	run, err := genhighbay.DecodeVerificationRun(trustedSuiteCall(
 		t, ctx, j.builder, "verify_change", journeyVerifyArgs(t, j.changeID, j.confirmed, candidate),
 	))
 	require.NoError(t, err)
 	require.NotEmpty(t, run.RunID)
 	runsDir := filepath.Join(j.state.Dir, "runs")
 	t.Cleanup(func() { drainTrustedSuiteRun(runsDir, run.RunID, j.state.Dir, j.dir) })
-	req := &genhighbay.GetVerificationPayload{RunID: run.RunID}
+	req := &genhighbay.ReviewVerificationPayload{RunID: run.RunID}
 	var review *genhighbay.VerificationReviewResult
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		var err error
 		review, err = j.user.ReviewVerification(ctx, req)
 		if assert.NoError(c, err) {
-			assert.NotEqual(c, genhighbay.StateKindRunning, review.State.Kind())
+			assert.NotEqual(c, genhighbay.VerificationRunStateKindRunning, review.State.Kind())
 		}
 	}, journeyStepWait, 200*time.Millisecond)
 	if stopped, ended := review.State.AsNotCompleted(); ended {

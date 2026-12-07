@@ -7,8 +7,8 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// LatestVerificationItem summarizes the newest verification run of a Change Card.
-var LatestVerificationItem = Type("LatestVerificationItem", func() {
+// VerificationRunSummary summarizes the newest verification run of a Change Card.
+var VerificationRunSummary = Type("VerificationRunSummary", func() {
 	Description("The most recently accepted Checkpoint 4 verification run of a Change Card.")
 	Attribute("run_id", String, "Verification run identifier; get_verification takes it.")
 	Attribute("state", String, "running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.", func() {
@@ -18,8 +18,8 @@ var LatestVerificationItem = Type("LatestVerificationItem", func() {
 	Required("run_id", "state", "inputs_current")
 })
 
-// ChangeListItem summarizes one saved Change Card for finding work.
-var ChangeListItem = Type("ChangeListItem", func() {
+// ChangeSummary summarizes one saved Change Card for finding work.
+var ChangeSummary = Type("ChangeSummary", func() {
 	Description("One saved Change Card of the project as list_changes reports it.")
 	Attribute("change_id", String, "Change Card identifier; get_change takes it.")
 	Attribute("summary", String, "Plain-English summary of the current revision.")
@@ -27,7 +27,7 @@ var ChangeListItem = Type("ChangeListItem", func() {
 		Enum("needs_confirmation", "confirmed")
 	})
 	Attribute("request_revision", String, "Current request_revision of the Change Card.")
-	Attribute("latest_verification", LatestVerificationItem, "The Change Card's most recently accepted verification run; absent when none was started.")
+	Attribute("latest_verification", VerificationRunSummary, "The Change Card's most recently accepted verification run; absent when none was started.")
 	Attribute("proposed_revision", String, "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.")
 	Attribute("saved_at", String, "When the Change Card was last saved. It is not part of request_revision.", func() {
 		Format(FormatDateTime)
@@ -38,7 +38,7 @@ var ChangeListItem = Type("ChangeListItem", func() {
 // ChangeList is the project's change list at one moment.
 var ChangeList = Type("ChangeList", func() {
 	Description("The project's saved Change Cards, most recently saved first (tie-broken by change_id).")
-	Attribute("changes", ArrayOf(ChangeListItem), "Saved Change Cards, most recently saved first.")
+	Attribute("changes", ArrayOf(ChangeSummary), "Saved Change Cards, most recently saved first.")
 	Attribute("designing", ArrayOf(DesigningChange), "Saved briefs without a Change Card, most recently submitted first.")
 	Attribute("version", String, "Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.")
 	Attribute("approval_available", Boolean, "Whether approve_merge can record approvals on this server: true when the server runs Checkpoint 4 verification, as every server highbay starts does, and any stored promotion settings could be resolved; false when the server runs no verification or resolving the promotion target fails.")
@@ -47,7 +47,7 @@ var ChangeList = Type("ChangeList", func() {
 		Enum("initialized", "editing", "evaluating_story", "story_ready", "story_failed")
 	})
 	Attribute("target_branch", String, "Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build's approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.")
-	Attribute("build_queue", ArrayOf(QueuedBuildItem), "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.")
+	Attribute("build_queue", ArrayOf(QueuedBuild), "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.")
 	Attribute("build_paused", Boolean, "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.")
 	Attribute("open_build", OpenBuildSummary, "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.")
 	Required("changes", "designing", "version", "approval_available", "build_queue", "build_paused")

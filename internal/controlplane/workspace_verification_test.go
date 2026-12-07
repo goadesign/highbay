@@ -125,7 +125,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	}
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
-	writtenTests := genhighbay.NewTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: repo.tests, Notice: writtenTestsNotice})
+	writtenTests := genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: repo.tests, Notice: writtenTestsNotice})
 
 	// Its Close at the test's end is idempotent, so the explicit Close below
 	// can reopen the card store.
@@ -344,7 +344,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				Live:            &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve"), StartTimeout: time.Minute},
 			}
 			var cp *ControlPlane
-			var card *genhighbay.ChangeCardResult
+			var card *genhighbay.ChangeCard
 			if tc.build == withoutTestWriter {
 				cp, card = builtWithoutTestWriter(t, opts)
 			} else {
@@ -604,7 +604,7 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 				opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: realTempDir(t), Command: exit, Timeout: time.Hour}
 			}
 			var cp *ControlPlane
-			var card *genhighbay.ChangeCardResult
+			var card *genhighbay.ChangeCard
 			if tc.builder {
 				cp, card = builtWithoutTestWriter(t, opts)
 			} else {
@@ -708,7 +708,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	builderProject = readBuilderCandidateFixture(t, cp, card1, repo.candidate)
 	// A marking test-writer read joins its numbered branch. The established
 	// buildCopyFixture owns preparation here, so no generator runs.
-	readTests := func(card *genhighbay.ChangeCardResult) string {
+	readTests := func(card *genhighbay.ChangeCard) string {
 		cp.mu.RLock()
 		build, found, err := cp.cards.loadOpenBuild()
 		cp.mu.RUnlock()
@@ -1232,7 +1232,7 @@ func gitForLayoutTest(t *testing.T, dir string, args ...string) string {
 // while the project has stored verification settings, which saves the build
 // without a test writer, and then returns a control plane on the same card
 // store with opts, which has none, together with the change.
-func builtWithoutTestWriter(t *testing.T, opts Options) (*ControlPlane, *genhighbay.ChangeCardResult) {
+func builtWithoutTestWriter(t *testing.T, opts Options) (*ControlPlane, *genhighbay.ChangeCard) {
 	t.Helper()
 	opts.CardsDir = filepath.Join(realTempDir(t), "cards")
 	stored := opts
@@ -1302,7 +1302,7 @@ func saveTestWriter(t *testing.T, cp *ControlPlane, changeID string, tw testWrit
 // startRunFor starts a verification run of card for its owner and returns its
 // run ID: through verify_change when verifiable, or, for a change without a
 // build, by saving the run directly, since verify_change refuses it.
-func startRunFor(t *testing.T, cp *ControlPlane, verifiable bool, card *genhighbay.ChangeCardResult, repo layoutRepo, runsDir string) string {
+func startRunFor(t *testing.T, cp *ControlPlane, verifiable bool, card *genhighbay.ChangeCard, repo layoutRepo, runsDir string) string {
 	t.Helper()
 	if verifiable {
 		run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{

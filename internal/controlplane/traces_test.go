@@ -615,8 +615,8 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		historyPanic = "history-read-panic"
 	)
 	// get returns a call sending a GET for path with token.
-	get := func(path, token string) func(*testing.T, *ControlPlane, *httptest.Server, *genhighbay.ChangeCardResult) int {
-		return func(t *testing.T, _ *ControlPlane, srv *httptest.Server, _ *genhighbay.ChangeCardResult) int {
+	get := func(path, token string) func(*testing.T, *ControlPlane, *httptest.Server, *genhighbay.ChangeCard) int {
+		return func(t *testing.T, _ *ControlPlane, srv *httptest.Server, _ *genhighbay.ChangeCard) int {
 			return sendHistoryRequest(t, t.Context(), srv, http.MethodGet, path, token, nil)
 		}
 	}
@@ -627,7 +627,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		panics bool
 		// call sends the request and returns its HTTP status, or 0 when no
 		// answer arrived.
-		call       func(*testing.T, *ControlPlane, *httptest.Server, *genhighbay.ChangeCardResult) int
+		call       func(*testing.T, *ControlPlane, *httptest.Server, *genhighbay.ChangeCard) int
 		wantStatus int
 		// saved lists the records the call adds as "name caller_kind status".
 		saved []string
@@ -661,7 +661,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		},
 		{
 			name: "user read faults",
-			call: func(t *testing.T, cp *ControlPlane, srv *httptest.Server, _ *genhighbay.ChangeCardResult) int {
+			call: func(t *testing.T, cp *ControlPlane, srv *httptest.Server, _ *genhighbay.ChangeCard) int {
 				require.NoError(t, os.WriteFile(cp.cards.path("chg-broken"), []byte("{"), 0o600))
 				return sendHistoryRequest(t, t.Context(), srv, http.MethodGet, "/changes/chg-broken", user, nil)
 			},
@@ -678,7 +678,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		},
 		{
 			name: "user confirms a change",
-			call: func(t *testing.T, _ *ControlPlane, srv *httptest.Server, card *genhighbay.ChangeCardResult) int {
+			call: func(t *testing.T, _ *ControlPlane, srv *httptest.Server, card *genhighbay.ChangeCard) int {
 				raw, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 				})
@@ -696,7 +696,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		},
 		{
 			name: "builder reads a change over MCP",
-			call: func(t *testing.T, _ *ControlPlane, srv *httptest.Server, card *genhighbay.ChangeCardResult) int {
+			call: func(t *testing.T, _ *ControlPlane, srv *httptest.Server, card *genhighbay.ChangeCard) int {
 				origin, err := url.Parse(srv.URL)
 				require.NoError(t, err)
 				transport := genmcpclient.NewClient(origin.Scheme, origin.Host, generationDoer{client: srv.Client()},
@@ -712,7 +712,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		},
 		{
 			name: "user's waiting read ends with an error",
-			call: func(t *testing.T, cp *ControlPlane, srv *httptest.Server, _ *genhighbay.ChangeCardResult) int {
+			call: func(t *testing.T, cp *ControlPlane, srv *httptest.Server, _ *genhighbay.ChangeCard) int {
 				// The current version keeps the read waiting; reading it starts no span.
 				list, err := cp.changeList(t.Context(), trace.SpanFromContext(t.Context()), owner)
 				require.NoError(t, err)

@@ -333,7 +333,7 @@ func (s *Server) OpenViews(ctx context.Context) error {
 // ExchangeBrowserLink atomically consumes one valid link and creates a random
 // session that exists only in this server's memory. The page stores the
 // returned credential and sends it as a bearer header.
-func (s *Server) ExchangeBrowserLink(_ context.Context, p *genproject.ExchangeBrowserLinkPayload) (*genproject.BrowserSessionResult, error) {
+func (s *Server) ExchangeBrowserLink(_ context.Context, p *genproject.ExchangeBrowserLinkPayload) (*genproject.BrowserSession, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var expires time.Time
@@ -365,7 +365,7 @@ func (s *Server) ExchangeBrowserLink(_ context.Context, p *genproject.ExchangeBr
 // credential it stored is still valid, returning that credential and the
 // project's name. Any other caller, and a credential this server does not
 // know (every one issued before a restart), is unauthorized.
-func (s *Server) GetBrowserSession(ctx context.Context) (*genproject.BrowserSessionResult, error) {
+func (s *Server) GetBrowserSession(ctx context.Context) (*genproject.BrowserSession, error) {
 	principal, ok := controlplane.PrincipalFromContext(ctx)
 	if ok && controlplane.OperationAllowed(principal.Kind, "get_browser_session") {
 		s.mu.Lock()
@@ -458,8 +458,8 @@ func (s *Server) newBrowserLink() (*genproject.BrowserLinkResult, error) {
 // sessionResult is what a page learns with its session credential: the
 // project's name, and the server's version and page build, which let an open
 // page notice that the server was replaced by a newer one.
-func (s *Server) sessionResult(credential string) *genproject.BrowserSessionResult {
-	return &genproject.BrowserSessionResult{
+func (s *Server) sessionResult(credential string) *genproject.BrowserSession {
+	return &genproject.BrowserSession{
 		Session:     credential,
 		ProjectName: filepath.Base(s.state.Record.Directory),
 		Version:     s.version(),

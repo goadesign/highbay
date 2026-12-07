@@ -85,7 +85,7 @@ type (
 		testsCommit string
 		// passed is the newest verification run of the builder's commit against
 		// the tests at testsCommit, as it finished with its passed report.
-		passed *genhighbay.VerificationStatusResult
+		passed *genhighbay.VerificationRun
 		// muffin and bagel are the agreed revisions of the second and the third
 		// change.
 		muffin, bagel string
@@ -331,7 +331,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	})
 	require.NoError(t, err)
 	header := j.pageHeader()
-	header.Set("Authorization", "Bearer "+exchanged.(*genproject.BrowserSessionResult).Session)
+	header.Set("Authorization", "Bearer "+exchanged.(*genproject.BrowserSession).Session)
 	transport := genhttpclient.NewClient("http", state.Address(),
 		credentialDoer{client: &http.Client{}, header: header},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
@@ -400,7 +400,7 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.Equal(t, j.confirmed, started.RequestRevision)
 	assert.True(t, started.InForce)
 	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")
-	assert.Equal(t, genhighbay.TestsKindAssigned, started.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, started.TestWriter.Tests.Kind())
 	j.startedAt = started.StartedAt
 	j.required = started.RequiredTests
 	base := journeyBranchTip(t, j.dir, testwriter.BaseBranch(1, 0))
@@ -453,7 +453,7 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.Equal(t, j.confirmed, built.RequestRevision)
 	assert.True(t, built.InForce)
 	assert.True(t, built.Read)
-	assert.Equal(t, genhighbay.WrittenTestsKindNotYetAccepted, built.WrittenTests.Kind(),
+	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotYetAccepted, built.WrittenTests.Kind(),
 		"the builder sees that no tests are accepted yet")
 
 	tests, err := genhighbay.DecodeTestWriterAssignmentList(
@@ -483,7 +483,7 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.Equal(t, "prices_cookie", assignment.RequiredTests[0].Scenario)
 	assert.Equal(t, "prices_scone", assignment.RequiredTests[1].Scenario)
 	assert.NotEmpty(t, assignment.RequiredTests[1].ExampleIds)
-	assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, assignment.Progress.Tests.Kind())
 	assert.True(t, assignment.Progress.Read)
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"),
 		"the workers' reads leave the project's git status empty")
@@ -499,7 +499,7 @@ func (j *wholeJourney) refuseEarlierReport(t *testing.T) {
 		j.journeyReportArgs(t, j.changeID, j.proposed))
 	assert.Contains(t, refused, fmt.Sprintf("is for request_revision %q, not %q", j.confirmed, j.proposed))
 	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
-	assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind(),
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, assignment.Progress.Tests.Kind(),
 		"a refused report changes nothing")
 }
 
@@ -639,7 +639,7 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 	ctx := stepContext(t, journeyQuickWait)
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: run.RunID})
 	require.NoError(t, err)
-	read, err := genhighbay.DecodeVerificationStatusResult(
+	read, err := genhighbay.DecodeVerificationRun(
 		trustedSuiteCall(t, ctx, j.testWriter, "get_verification", args))
 	require.NoError(t, err)
 	assert.Equal(t, run, read, "the test writer reads the run of its assignment's change")
@@ -657,7 +657,7 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 	require.ErrorAs(t, err, &refused, "the management credential may not read a run")
 	assert.Equal(t, "forbidden", refused.Name)
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
-		assert.Equal(t, &genhighbay.LatestVerificationItem{RunID: run.RunID, State: "passed", InputsCurrent: true},
+		assert.Equal(t, &genhighbay.VerificationRunSummary{RunID: run.RunID, State: "passed", InputsCurrent: true},
 			latest, "the %s sees the run passed, for the revision and tests selected now", who)
 	}
 	j.passed = run
@@ -685,7 +685,7 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 	require.NoError(t, err)
 	completed, ok := j.passed.State.AsCompleted()
 	require.True(t, ok)
-	want := &genhighbay.ApprovalItem{
+	want := &genhighbay.PromotionApproval{
 		ApprovedBy:      j.state.Record.Owner,
 		ReportDigest:    completed.Report.ReportDigest,
 		CandidateCommit: j.passed.CandidateCommit,
@@ -694,7 +694,7 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 		Environment:     completed.Environment,
 		Artifacts:       map[string]string{},
 		ScenarioCount:   len(journeyScenarios),
-		TestSource: genhighbay.NewApprovalTestSourceWrittenTests(&genhighbay.AgentWrittenTests{
+		TestSource: genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{
 			Commit: j.testsCommit, Notice: journeyWrittenTestsNotice,
 		}),
 	}
@@ -740,14 +740,14 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: j.passed.RunID})
 	require.NoError(t, err)
-	earlier, err := genhighbay.DecodeVerificationStatusResult(
+	earlier, err := genhighbay.DecodeVerificationRun(
 		trustedSuiteCall(t, ctx, j.builder, "get_verification", args))
 	require.NoError(t, err)
 	completed, ok := earlier.State.AsCompleted()
 	require.True(t, ok)
 	assert.True(t, completed.Report.Passed, "the earlier run still reads passed")
 	assert.Equal(t, j.testsCommit, earlier.SuiteCommit, "it ran the earlier tests")
-	notCurrent := &genhighbay.LatestVerificationItem{RunID: j.passed.RunID, State: "passed", InputsCurrent: false}
+	notCurrent := &genhighbay.VerificationRunSummary{RunID: j.passed.RunID, State: "passed", InputsCurrent: false}
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
 		assert.Equal(t, notCurrent, latest, "the %s sees the earlier run passed, for tests no longer selected", who)
 	}

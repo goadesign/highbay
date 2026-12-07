@@ -211,7 +211,7 @@ func journeyBuild(
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCardResult(journeyCall(t, client, "propose_change", args, journeyCallTimeout))
+	proposed, err := genhighbay.DecodeChangeCard(journeyCall(t, client, "propose_change", args, journeyCallTimeout))
 	require.NoError(t, err)
 	confirmCtx, cancelConfirm := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelConfirm()

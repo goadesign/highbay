@@ -112,7 +112,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 	}
 	progress, err := startedBuild(heldBuild{
 		file: current, inForce: buildInForce(current, record), storedEvaluator: c.storedEvaluator(),
-	}, genhighbay.NewBuildTakingDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
+	}, genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
 	if err != nil {
 		c.mu.Unlock()
 		c.draftMu.Unlock()
@@ -136,7 +136,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 	c.wakeBuildQueue()
 	return &genhighbay.ChangeBuild{
 		ChangeID: current.ChangeID, DraftedBeforeDrop: draftedBeforeDrop(record, provenance),
-		Build: genhighbay.NewBuildStarted(progress),
+		Build: genhighbay.NewChangeBuildStateStarted(progress),
 	}, nil
 }
 

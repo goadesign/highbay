@@ -6,10 +6,11 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// DesignUpdateBase declares which exact words an edit started from.
-var DesignUpdateBase = Type("DesignUpdateBase", func() {
+// DesignTextOrigin declares which exact words an edit started from.
+var DesignTextOrigin = Type("DesignTextOrigin", func() {
 	Description("The saved revision or previously accepted edit that supplied the document's text.")
 	OneOf("from", "Select the recorded source of the original text.", func() {
+		TypeName("DesignTextSource")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("revision", func() {
@@ -30,6 +31,7 @@ var DesignUpdateBase = Type("DesignUpdateBase", func() {
 var DesignUpdateAttention = Type("DesignUpdateAttention", func() {
 	Description("An edit the Architect could not apply without the person's input.")
 	OneOf("attention", "The reason the queue is waiting for a specific response.", func() {
+		TypeName("DesignUpdateObstacle")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("conflict", func() {
@@ -75,16 +77,17 @@ var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
 	Description("The person cancelled the pending update before the Architect took it.")
 })
 
-// DesignUpdateItem records the words a person saved and the result they reached.
-var DesignUpdateItem = Type("DesignUpdateItem", func() {
+// DesignUpdate records the words a person saved and the result they reached.
+var DesignUpdate = Type("DesignUpdate", func() {
 	Description("One saved input in a change's ordered Design updates history.")
 	Attribute("update_id", String, "Identifier issued when Highbay saved the input.")
 	Attribute("accepted_at", String, "Time Highbay saved the input.", func() { Format(FormatDateTime) })
 	Attribute("source", String, "Where the accepted input came from.", func() {
 		Enum("document", "outside_file", "answer", "restore", "undo")
 	})
-	Attribute("base", DesignUpdateBase, "Saved text or revision which the input started from.")
+	Attribute("base", DesignTextOrigin, "Saved text or revision which the input started from.")
 	OneOf("input", "The exact request Highbay accepted from the person.", func() {
+		TypeName("DesignUpdateEdit")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("document_edit", func() {
@@ -114,6 +117,7 @@ var DesignUpdateItem = Type("DesignUpdateItem", func() {
 		})
 	})
 	OneOf("status", "The current outcome of the input.", func() {
+		TypeName("DesignUpdateState")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("pending", DesignUpdatePending)
@@ -122,7 +126,7 @@ var DesignUpdateItem = Type("DesignUpdateItem", func() {
 		Attribute("applied", func() {
 			Description("The update produced an evaluated revision the person can reopen.")
 			Attribute("request_revision", String, "New proposal produced by this update.")
-			Attribute("changes", ArrayOf(StudioChangeItem), "Changed design targets beyond the person's edited words. Empty for wording-only changes.")
+			Attribute("changes", ArrayOf(StudioChange), "Changed design targets beyond the person's edited words. Empty for wording-only changes.")
 			Attribute("reworded", Boolean, "Whether the resulting authored document differs from the prepared merge of the person's edit.")
 			Required("request_revision", "changes", "reworded")
 		})
@@ -135,17 +139,17 @@ var DesignUpdateItem = Type("DesignUpdateItem", func() {
 // DesignUpdates contains the saved items visible on the change's current read.
 var DesignUpdates = Type("DesignUpdates", func() {
 	Description("The Design updates saved for one change, ordered by acceptance.")
-	Attribute("items", ArrayOf(DesignUpdateItem), "Saved edits and their current outcomes.")
+	Attribute("items", ArrayOf(DesignUpdate), "Saved edits and their current outcomes.")
 	Attribute("pending_count", Int, "Number of pending and applying updates.", func() { Minimum(0) })
 	Attribute("attention_count", Int, "Number of updates waiting for input from the person.", func() { Minimum(0) })
 	Required("items", "pending_count", "attention_count")
 })
 
-// OpenDesignDocumentResult describes the local file the person can edit.
-var OpenDesignDocumentResult = Type("OpenDesignDocumentResult", func() {
+// EditableDesignDocument describes the local file the person can edit.
+var EditableDesignDocument = Type("EditableDesignDocument", func() {
 	Description("The change's editable document copy on the computer running Highbay.")
 	Attribute("editable_path", String, "Local path to copy into the person's editor.")
-	Attribute("base", DesignUpdateBase, "Source of the accepted text the editable copy was made from.")
+	Attribute("base", DesignTextOrigin, "Source of the accepted text the editable copy was made from.")
 	Required("editable_path", "base")
 })
 
@@ -188,13 +192,13 @@ func designUpdateMethods() {
 		Description("Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card receiving the edit.", func() { MinLength(1) })
-			Attribute("base", DesignUpdateBase, "Saved text that the person edited.")
+			Attribute("base", DesignTextOrigin, "Saved text that the person edited.")
 			Attribute("path", String, "Repository-relative path of the authored design document.", func() { MinLength(1) })
 			Attribute("markdown", String, "Full replacement Markdown with generated blocks kept intact.")
 			Attribute("idempotency_key", String, "Retry key for these exact accepted words.", func() { MinLength(1); MaxLength(128) })
 			Required("change_id", "base", "path", "markdown", "idempotency_key")
 		})
-		Result(DesignUpdateItem)
+		Result(DesignUpdate)
 		designUpdateWriteErrors()
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates")
@@ -210,7 +214,7 @@ func designUpdateMethods() {
 			Attribute("path", String, "Repository-relative path of the authored design document.", func() { MinLength(1) })
 			Required("change_id", "request_revision", "path")
 		})
-		Result(OpenDesignDocumentResult)
+		Result(EditableDesignDocument)
 		designUpdateWriteErrors()
 		HTTP(func() {
 			POST("/changes/{change_id}/design-document/open")
@@ -224,7 +228,7 @@ func designUpdateMethods() {
 			designUpdateIdentity()
 			Required("change_id", "update_id")
 		})
-		Result(DesignUpdateItem)
+		Result(DesignUpdate)
 		designUpdateWriteErrors()
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/{update_id}/cancel")
@@ -241,7 +245,7 @@ func designUpdateMethods() {
 			})
 			Required("change_id", "update_id", "resolution")
 		})
-		Result(DesignUpdateItem)
+		Result(DesignUpdate)
 		designUpdateWriteErrors()
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/{update_id}/resolve")
@@ -256,7 +260,7 @@ func designUpdateMethods() {
 			Attribute("idempotency_key", String, "Retry key for this reversal.", func() { MinLength(1); MaxLength(128) })
 			Required("change_id", "update_id", "idempotency_key")
 		})
-		Result(DesignUpdateItem)
+		Result(DesignUpdate)
 		designUpdateWriteErrors()
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/{update_id}/undo")
@@ -273,7 +277,7 @@ func designUpdateMethods() {
 			Attribute("idempotency_key", String, "Retry key for this restore.", func() { MinLength(1); MaxLength(128) })
 			Required("change_id", "base_revision", "target_revision", "idempotency_key")
 		})
-		Result(DesignUpdateItem)
+		Result(DesignUpdate)
 		designUpdateWriteErrors()
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/restore")
@@ -302,7 +306,7 @@ func designUpdateMethods() {
 			designUpdateIdentity()
 			Attribute("request_revision", String, "Revision named by the assignment.", func() { MinLength(1) })
 			OneOf("attention", "Why the assigned update is waiting for the person.", func() {
-				TypeName("DesignUpdateAttentionReport")
+				TypeName("ReportedDesignUpdateObstacle")
 				Meta("oneof:json:flatten")
 				Meta("oneof:type:field", "kind")
 				Attribute("opened_question", func() {

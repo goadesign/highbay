@@ -54,18 +54,18 @@ func (c *ControlPlane) ExportAgreedDesignView(
 
 // studioExportView checks the diagram keys exposed to the reader. Only flow
 // and branch views have a sequence presentation.
-func studioExportView(snapshot *genhighbay.StudioSnapshotResult, key string, sequence bool) bool {
+func studioExportView(snapshot *genhighbay.StudioSnapshot, key string, sequence bool) bool {
 	if key == "" {
 		return false
 	}
-	hasKey := func(view *genhighbay.StudioModelViewItem) bool { return view.ViewKey == key }
+	hasKey := func(view *genhighbay.StudioModelView) bool { return view.ViewKey == key }
 	if !sequence && (derefStr(snapshot.ProposalViewKey) == key ||
 		slices.ContainsFunc(snapshot.SystemContextViews, hasKey) || slices.ContainsFunc(snapshot.ServicesViews, hasKey)) {
 		return true
 	}
 	for _, flow := range snapshot.Flows {
 		if derefStr(flow.DiagramViewKey) == key ||
-			slices.ContainsFunc(flow.Branches, func(branch *genhighbay.StudioFlowBranchItem) bool {
+			slices.ContainsFunc(flow.Branches, func(branch *genhighbay.StudioFlowBranch) bool {
 				return derefStr(branch.DiagramViewKey) == key
 			}) {
 			return true

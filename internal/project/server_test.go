@@ -127,7 +127,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	cardRaw, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	require.NoError(t, response.Body.Close())
-	card, err := genhighbay.DecodeChangeCardResult(cardRaw)
+	card, err := genhighbay.DecodeChangeCard(cardRaw)
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, card.Status)
 	assert.Nil(t, card.ConfirmedBy)
@@ -148,7 +148,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	confirmedRaw, err := io.ReadAll(accepted.Body)
 	require.NoError(t, err)
 	require.NoError(t, accepted.Body.Close())
-	confirmed, err := genhighbay.DecodeChangeCardResult(confirmedRaw)
+	confirmed, err := genhighbay.DecodeChangeCard(confirmedRaw)
 	require.NoError(t, err)
 	require.NotNil(t, confirmed.ConfirmedBy)
 	assert.Equal(t, state.Record.Owner, *confirmed.ConfirmedBy)
@@ -371,7 +371,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				require.Nil(t, envelope.Error)
 				require.NotNil(t, envelope.Result)
 				assert.False(t, envelope.Result.IsError != nil && *envelope.Result.IsError)
-				saved, err := genhighbay.DecodeChangeCardResult(envelope.Result.StructuredContent)
+				saved, err := genhighbay.DecodeChangeCard(envelope.Result.StructuredContent)
 				require.NoError(t, err)
 				assert.Equal(t, confirmed.ChangeID, saved.ChangeID)
 				assert.Equal(t, confirmed.RequestRevision, saved.RequestRevision)
@@ -529,7 +529,7 @@ func testRequest(t *testing.T, client *http.Client, method, target, body, token 
 type policyHTTPRequest struct{ operation, method, path, body string }
 
 // policyHTTPRequests covers every generated control-plane route without executing forbidden work.
-func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm string) []policyHTTPRequest {
+func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []policyHTTPRequest {
 	commit := strings.Repeat("a", 40)
 	revision := card.RequestRevision
 	revise := fmt.Sprintf(`{"change_id":"change","request_revision":%q,"prompt":"Keep refunds bounded","revision_note":"Revise the change.","analysis":{"summary":"Bound refunds","ambiguities":[],"examples":[{"prior_id":"check_01","scenario":"refund","input_summary":"refund 10","expected_outcome":"refund 10","verification_kind":"deterministic"}],"removed_example_ids":[],"preserved_behaviors":[]}}`, revision)

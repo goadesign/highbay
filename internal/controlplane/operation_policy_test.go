@@ -34,7 +34,7 @@ func TestOperationActivity(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, new("Preparing the proposal"), snapshot.Roles[0].Activity)
 		assert.Nil(t, snapshot.Roles[0].ActiveChangeID, "the proposal has not saved yet")
-		return &genhighbay.ChangeCardResult{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
+		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
 	}, recorder, cp.beginOperationActivity)
 	p := &genhighbay.ProposeChangePayload{ChangeID: "proposal-1"}
 	_, err := propose(asCaller(owner, CallerUser), p)

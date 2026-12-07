@@ -35,11 +35,11 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 	ps.act("file-defect", func() {
 		_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 			ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision,
-			Findings: []*genhighbay.SkepticFindingInput{{
+			Findings: []*genhighbay.ReportedSkepticFinding{{
 				TargetKey: "commander", Kind: "defect", Title: "Expired approval can trigger rollback",
 				SkepticView: "The receiver accepts approval after it expires.",
 			}},
-			Rechecks: []*genhighbay.SkepticRecheckInput{},
+			Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 		})
 		assert.NoError(t, err)
 	})

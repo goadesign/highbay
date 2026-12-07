@@ -58,7 +58,7 @@ const (
 // tests' commit chosen for this revision and its binary digests still match
 // the promotion target's current binaries, or in UnverifiedApproval when
 // current binaries cannot be verified.
-func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmIntentPayload) (*genhighbay.ChangeCardResult, error) {
+func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmIntentPayload) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -90,7 +90,7 @@ func proposedCardContent(
 	changeID string,
 	in *genhighbay.CP1Analysis,
 	allowEmptyExamples bool,
-) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
+) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.AcceptanceExample, []string, error) {
 	if !allowEmptyExamples && len(in.Examples) == 0 {
 		return nil, nil, nil, errors.New("examples: at least one example is required")
 	}
@@ -98,9 +98,9 @@ func proposedCardContent(
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	examples := make([]*genhighbay.ExampleItem, 0, len(in.Examples))
+	examples := make([]*genhighbay.AcceptanceExample, 0, len(in.Examples))
 	for i, item := range in.Examples {
-		examples = append(examples, &genhighbay.ExampleItem{
+		examples = append(examples, &genhighbay.AcceptanceExample{
 			ID:               fmt.Sprintf("check_%02d", i+1),
 			Scenario:         item.Scenario,
 			InputSummary:     item.InputSummary,
@@ -125,10 +125,10 @@ func proposedCardContent(
 // returned as a new non-nil slice. The error names the first broken rule.
 func revisedCardContent(
 	changeID string,
-	prior *genhighbay.ChangeCardResult,
+	prior *genhighbay.ChangeCard,
 	in *genhighbay.CP1RevisionAnalysis,
 	allowEmptyExamples bool,
-) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
+) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.AcceptanceExample, []string, error) {
 	if !allowEmptyExamples && len(in.Examples) == 0 {
 		return nil, nil, nil, errors.New("examples: at least one example is required")
 	}
@@ -192,7 +192,7 @@ func revisedCardContent(
 		reserved[strings.TrimSpace(id)] = true
 	}
 
-	examples := make([]*genhighbay.ExampleItem, 0, len(in.Examples))
+	examples := make([]*genhighbay.AcceptanceExample, 0, len(in.Examples))
 	for _, item := range in.Examples {
 		var id string
 		if item.PriorID != nil {
@@ -200,7 +200,7 @@ func revisedCardContent(
 		} else {
 			id = allocateExampleID(reserved)
 		}
-		examples = append(examples, &genhighbay.ExampleItem{
+		examples = append(examples, &genhighbay.AcceptanceExample{
 			ID:               id,
 			Scenario:         item.Scenario,
 			InputSummary:     item.InputSummary,
@@ -363,11 +363,11 @@ func validateAmbiguityAnswers(questions []*genhighbay.AmbiguityQuestion, answers
 	return errors.New(msg)
 }
 
-// validateConfirmedExamples validates that every confirmed ExampleItem has a
+// validateConfirmedExamples validates that every confirmed AcceptanceExample has a
 // unique non-empty ID and valid fields. Studio revisions (allowEmpty == true)
 // may confirm an empty card example table because concrete examples live on
 // evaluated Story Flows; non-Studio revisions require at least one example.
-func validateConfirmedExamples(in []*genhighbay.ExampleItem, allowEmpty bool) ([]*genhighbay.ExampleItem, error) {
+func validateConfirmedExamples(in []*genhighbay.AcceptanceExample, allowEmpty bool) ([]*genhighbay.AcceptanceExample, error) {
 	if in == nil {
 		return nil, errors.New("examples is required")
 	}
@@ -375,7 +375,7 @@ func validateConfirmedExamples(in []*genhighbay.ExampleItem, allowEmpty bool) ([
 		return nil, errors.New("at least one example is required")
 	}
 	seenIDs := make(map[string]bool, len(in)*2)
-	out := make([]*genhighbay.ExampleItem, 0, len(in))
+	out := make([]*genhighbay.AcceptanceExample, 0, len(in))
 	for i, item := range in {
 		if item == nil {
 			return nil, fmt.Errorf("examples[%d] is nil", i)
@@ -395,7 +395,7 @@ func validateConfirmedExamples(in []*genhighbay.ExampleItem, allowEmpty bool) ([
 		}
 		seenIDs[item.ID] = true
 		seenIDs[trimmedID] = true
-		out = append(out, &genhighbay.ExampleItem{
+		out = append(out, &genhighbay.AcceptanceExample{
 			ID:               item.ID,
 			Scenario:         item.Scenario,
 			InputSummary:     item.InputSummary,
@@ -542,7 +542,7 @@ func (c *ControlPlane) confirmLocked(
 	// Changed answers or examples produce a new revision; an unchanged
 	// submission returns existing below.
 	confirmedBy := principal.ID
-	confirmed := &genhighbay.ChangeCardResult{
+	confirmed := &genhighbay.ChangeCard{
 		ChangeID:           existing.ChangeID,
 		Status:             StatusConfirmed,
 		Prompt:             existing.Prompt,
@@ -562,7 +562,7 @@ func (c *ControlPlane) confirmLocked(
 	if len(base.skepticFindings) > 0 || effectiveSkepticStatus != "" {
 		confirmed.SkepticFindings = cloneSkepticFindings(base.skepticFindings)
 		if confirmed.SkepticFindings == nil {
-			confirmed.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+			confirmed.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
 	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designCommit, base.designDeps)

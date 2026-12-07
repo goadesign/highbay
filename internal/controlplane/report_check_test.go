@@ -160,11 +160,11 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 	readBothAssignments(t, cp)
 
 	first := reportTests(t, cp, revision)
-	assert.Equal(t, genhighbay.TestsKindReported, first.Progress.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, first.Progress.Tests.Kind())
 	assert.Equal(t, 1, first.Progress.Report)
 	assert.Equal(t, 1, receive(t, checking), "the report woke the check, which is still running")
 	close(release)
-	build := waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	needs, _ := build.TestWriter.Tests.AsNeedsChanges()
 	assert.Equal(t, 1, needs.FindingCount)
 	assert.False(t, build.TestWriter.Read, "a verdict marks the test writer's assignment unread")
@@ -176,7 +176,7 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 	second := reportTests(t, cp, revision)
 	assert.Equal(t, 2, second.Progress.Report)
 	assert.Equal(t, 2, receive(t, checking))
-	build = waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	accepted, _ := build.TestWriter.Tests.AsAccepted()
 	assert.Equal(t, standInCommit, accepted.Commit)
 	assert.Equal(t, testsNotJudged, accepted.NotJudged)
@@ -227,13 +227,13 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			release <- struct{}{}
 			require.Equal(t, 2, receive(t, checking), "the second report is checked after the first")
 			build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
-			assert.Equal(t, genhighbay.TestsKindReported, build.TestWriter.Tests.Kind(), "nothing was saved for the first report")
+			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "nothing was saved for the first report")
 			assert.Equal(t, 2, build.TestWriter.Report)
 			assert.Empty(t, tests.recorded(), "nothing was recorded for the first report")
 			assert.Empty(t, build.CoverageStatements, "pending statements are not accepted coverage")
 			release <- struct{}{}
 			if accept {
-				build = waitForTests(t, cp, genhighbay.TestsKindAccepted)
+				build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 				assert.Equal(t, 2, build.TestWriter.Report)
 				assert.Equal(t, []string{"Add the tests Highbay accepted for change chg, report 2"}, tests.recorded(),
 					"only the second report's tests are recorded")
@@ -244,7 +244,7 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				assert.Equal(t, "Statement from report two", build.CoverageStatements[0].Explanation)
 				return
 			}
-			waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+			waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 			findings, err := cp.GetTestFindings(asCaller("alice@example.com", CallerUser), &genhighbay.GetTestFindingsPayload{ChangeID: "chg"})
 			require.NoError(t, err)
 			assert.Equal(t, 2, findings.Report)
@@ -275,7 +275,7 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 
 	reportTests(t, cp, revision)
 	require.Equal(t, 1, receive(t, recording))
-	reported := make(chan *genhighbay.TestWriterAssignmentItem, 1)
+	reported := make(chan *genhighbay.TestWriterAssignmentSummary, 1)
 	go func() {
 		item, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 			ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
@@ -290,9 +290,9 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 	close(release)
 	second := receive(t, reported)
 	assert.Equal(t, 2, second.Progress.Report, "the waiting report keeps its number")
-	assert.Equal(t, genhighbay.TestsKindReported, second.Progress.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, second.Progress.Tests.Kind())
 	require.Equal(t, 2, receive(t, recording), "report 2 is judged next")
-	build := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, 2, build.TestWriter.Report)
 	assert.Equal(t, []string{
 		"Add the tests Highbay accepted for change chg, report 1",
@@ -323,11 +323,11 @@ func TestAVerdictThatCannotBeSavedIsJudgedAgain(t *testing.T) {
 	require.NoError(t, os.Mkdir(staging, 0o700))
 	release <- struct{}{}
 	require.Equal(t, 2, receive(t, checking), "the checker judges the build again by itself")
-	assert.Equal(t, genhighbay.TestsKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind(),
+	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind(),
 		"the first verdict was not saved")
 	require.NoError(t, os.Remove(staging))
 	release <- struct{}{}
-	build := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, 1, build.TestWriter.Report, "no other report was needed")
 }
 
@@ -360,7 +360,7 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	require.Eventually(t, func() bool { return tests.checked() == judgments }, 10*time.Second, 10*time.Millisecond)
 	time.Sleep(10 * cp.reports.retry)
 	assert.Equal(t, judgments, tests.checked(), "no judgment after the last retry")
-	assert.Equal(t, genhighbay.TestsKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
 	var failed int
 	for _, span := range exporter.GetSpans() {
 		if span.Name == "highbay.controlplane.check_reported_tests" && span.Status.Code == codes.Error {
@@ -371,7 +371,7 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 
 	require.NoError(t, os.Remove(staging))
 	second := reportTests(t, cp, revision)
-	build := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, second.Progress.Report, build.TestWriter.Report)
 }
 
@@ -418,7 +418,7 @@ func TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe(t *testing.T) {
 			assert.Zero(t, tests.checked(), "an unreadable build is not judged")
 
 			require.NoError(t, os.WriteFile(file, reported, 0o600))
-			build := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+			build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 			assert.Equal(t, 1, build.TestWriter.Report, "no other report was needed")
 		})
 	}
@@ -462,7 +462,7 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(file, reported, 0o600))
 	cp.reportWake <- struct{}{}
-	waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 1, tests.checked())
 
 	// A round that read everything started the count again.
@@ -502,7 +502,7 @@ func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
 	_, err = cp.StartBuild(user, start)
 	assertRefused(t, err, "working_copy_busy")
 	close(release)
-	waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	_, err = startBuildAgain(t, cp, user, start.ChangeID, start.RequestRevision)
 	require.NoError(t, err, "the check released the turn")
 }
@@ -545,7 +545,7 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(opts.WorkspaceDir, "eval", "go.mod")))
 	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
 	restarted := newControlPlane(t, opts)
-	build := waitForTests(t, restarted, genhighbay.TestsKindCouldNotRun)
+	build := waitForTests(t, restarted, genhighbay.WrittenTestProgressKindCouldNotRun)
 	assert.Equal(t, 1, build.TestWriter.Report)
 	failed, _ := build.TestWriter.Tests.AsCouldNotRun()
 	assert.Contains(t, failed.Reason, "could not open the test writer's working copy")
@@ -564,15 +564,15 @@ func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 		ChangeID: "chg", RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.TestsKindAssigned, started.Build.TestWriter.Tests.Kind())
+	require.Equal(t, genhighbay.WrittenTestProgressKindAssigned, started.Build.TestWriter.Tests.Kind())
 	initial, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.TestsKindNeedsChanges, initial.Progress.Tests.Kind(), "the marking read found the module's problem")
+	require.Equal(t, genhighbay.WrittenTestProgressKindNeedsChanges, initial.Progress.Tests.Kind(), "the marking read found the module's problem")
 	assert.Equal(t, 0, initial.Progress.Report)
 
 	reported := reportTests(t, cp, card.RequestRevision)
 	assert.Equal(t, 1, reported.Progress.Report)
-	build := waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 1, build.TestWriter.Report, "the verdict answers the report")
 	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
@@ -591,7 +591,7 @@ func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 	runGitForTest(t, testsDir, "switch", "--quiet", "-c", "mine")
 	runGitForTest(t, testsDir, "commit", "--quiet", "--allow-empty", "-m", "side commit")
 	<-cp.workingCopyTurn
-	build = waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 2, build.TestWriter.Report)
 	runGitForTest(t, testsDir, "switch", "--quiet", testwriter.TestsRole.Branch(1))
 	assignment, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
@@ -620,17 +620,17 @@ func TestTheWholeCheckLimit(t *testing.T) {
 		name  string
 		limit time.Duration
 		check func(context.Context, int) (testwriter.Verdict, error)
-		want  genhighbay.TestsKind
+		want  genhighbay.WrittenTestProgressKind
 	}{
-		{name: "below", limit: checkLimit, check: accepting, want: genhighbay.TestsKindAccepted},
-		{name: "at", limit: limit, check: sleepThen(limit, testwriter.Verdict{}), want: genhighbay.TestsKindCouldNotRun},
-		{name: "just above", limit: limit, check: sleepThen(limit+200*time.Millisecond, testwriter.Verdict{}), want: genhighbay.TestsKindCouldNotRun},
+		{name: "below", limit: checkLimit, check: accepting, want: genhighbay.WrittenTestProgressKindAccepted},
+		{name: "at", limit: limit, check: sleepThen(limit, testwriter.Verdict{}), want: genhighbay.WrittenTestProgressKindCouldNotRun},
+		{name: "just above", limit: limit, check: sleepThen(limit+200*time.Millisecond, testwriter.Verdict{}), want: genhighbay.WrittenTestProgressKindCouldNotRun},
 		{name: "ended with its context", limit: limit, check: func(ctx context.Context, int2 int) (testwriter.Verdict, error) {
 			<-ctx.Done()
 			return testwriter.Verdict{}, ctx.Err()
-		}, want: genhighbay.TestsKindCouldNotRun},
+		}, want: genhighbay.WrittenTestProgressKindCouldNotRun},
 		{name: "findings at the limit", limit: limit, check: sleepThen(limit, needsChanges("The suite command did not finish building within 10 minutes.")),
-			want: genhighbay.TestsKindNeedsChanges},
+			want: genhighbay.WrittenTestProgressKindNeedsChanges},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -660,33 +660,33 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 		name       string
 		copyErr    error
 		tests      *standInCopy
-		wantKind   genhighbay.TestsKind
+		wantKind   genhighbay.WrittenTestProgressKind
 		wantReason []string
 		wantStep   string
 	}{
 		{name: "the working copy cannot be opened", copyErr: errors.New("open /Users/someone/shop/.highbay-tests: permission denied"),
-			tests: &standInCopy{check: accepting}, wantKind: genhighbay.TestsKindCouldNotRun,
+			tests: &standInCopy{check: accepting}, wantKind: genhighbay.WrittenTestProgressKindCouldNotRun,
 			wantReason: []string{"could not open the test writer's working copy", "open <absolute path>: permission denied"}, wantStep: stepOpenCopy},
 		{name: "the required tests cannot be written", tests: &standInCopy{prepareErr: fmt.Errorf(
 			"%w: create staging directory: mkdirat /Users/someone/shop/.highbay-tests/eval/.highbay-gen-abc: permission denied", testwriter.ErrWriteGenerated)},
-			wantKind: genhighbay.TestsKindCouldNotRun, wantReason: []string{"could not write the required tests", "permission denied"},
+			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not write the required tests", "permission denied"},
 			wantStep: stepWriteCopy + ", then ask the test writer to report again."},
 		{name: "the dependencies cannot be downloaded where Highbay runs", tests: &standInCopy{check: failing(fmt.Errorf(
 			"%w, and its go.mod and go.sum are those of the project's commit %s, so the cause is not in the test writer's changes",
 			testwriter.ErrDependencies, standInCommit))},
-			wantKind: genhighbay.TestsKindCouldNotRun, wantReason: []string{
+			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{
 				"check could not run", "dependencies could not be downloaded where Highbay runs", "commit " + standInCommit},
 			wantStep: stepDependencies + ", then ask the test writer to report again."},
 		{name: "git fails", tests: &standInCopy{check: failing(errors.New("git write-tree in /private/var/folders/x/check: exit status 128"))},
-			wantKind: genhighbay.TestsKindCouldNotRun, wantReason: []string{"check could not run", "git write-tree in <absolute path>: exit status 128"}, wantStep: stepFailure},
+			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"check could not run", "git write-tree in <absolute path>: exit status 128"}, wantStep: stepFailure},
 		{name: "recording fails", tests: &standInCopy{check: accepting, record: func(context.Context, int, string) (string, error) {
 			return "", errors.New("git commit-tree: exit status 1")
-		}}, wantKind: genhighbay.TestsKindCouldNotRun, wantReason: []string{"could not record the accepted tests", "exit status 1"}, wantStep: stepFailure},
+		}}, wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not record the accepted tests", "exit status 1"}, wantStep: stepFailure},
 		{name: "a long failure", tests: &standInCopy{check: failing(errors.New(strings.Repeat("é", 2*maxCheckReason)))},
-			wantKind: genhighbay.TestsKindCouldNotRun, wantReason: []string{"…"}, wantStep: stepFailure},
+			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"…"}, wantStep: stepFailure},
 		{name: "the author's design does not compile", tests: &standInCopy{prepareErr: &testwriter.AuthorError{Finding: testwriter.Finding{
 			Kind: testwriter.FindingGeneration, Message: "Code generation failed while compiling the design.",
-		}}}, wantKind: genhighbay.TestsKindNeedsChanges},
+		}}}, wantKind: genhighbay.WrittenTestProgressKindNeedsChanges},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -855,7 +855,7 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	assert.Empty(t, owed.Unread)
 
 	reportTests(t, cp, revision)
-	waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	afterFindings, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterFindings.BuilderHasWork)
@@ -866,7 +866,7 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 
 	readBothAssignments(t, cp)
 	reportTests(t, cp, revision)
-	waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	afterAcceptance, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterAcceptance.BuilderHasWork)
@@ -935,7 +935,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		require.NoError(t, os.WriteFile(lockFile, []byte("transient\n"), 0o600))
 		<-cp.workingCopyTurn
 
-		build := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+		build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 		assert.Equal(t, 1, standIn.checked(), "Check must not be rerun when Record retries on index.lock")
 		assert.Equal(t, 2, standIn.recordCalls(), "Record succeeded on the second attempt after the lock cleared")
 		assert.Equal(t, []string{tip, tip}, standIn.recordedParents(), "every retry stays bound to the same checked parent")
@@ -984,7 +984,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		require.NoError(t, os.WriteFile(lockFile, []byte("stale\n"), 0o600))
 		<-cp.workingCopyTurn
 
-		build := waitForTests(t, cp, genhighbay.TestsKindCouldNotRun)
+		build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 		require.NoError(t, os.Remove(lockFile))
 		assert.Equal(t, 1, standIn.checked(), "Check ran once")
 		assert.Equal(t, 1+recordLockRetries, standIn.recordCalls(), "Record retried recordLockRetries times")
@@ -1010,7 +1010,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		readBothAssignments(t, cp)
 		reportTests(t, cp, revision)
 
-		build := waitForTests(t, cp, genhighbay.TestsKindCouldNotRun)
+		build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 		assert.Equal(t, 1, tests.checked())
 		assert.Equal(t, 1, tests.recordCalls(), "non-lock Record failure must not be retried")
 		failed, ok := build.TestWriter.Tests.AsCouldNotRun()
@@ -1067,7 +1067,7 @@ func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPl
 
 // reportTests reports alice's change "chg" finished at revision as its test
 // writer.
-func reportTests(t *testing.T, cp *ControlPlane, revision string) *genhighbay.TestWriterAssignmentItem {
+func reportTests(t *testing.T, cp *ControlPlane, revision string) *genhighbay.TestWriterAssignmentSummary {
 	t.Helper()
 	item, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 		ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
@@ -1088,14 +1088,14 @@ func readBothAssignments(t *testing.T, cp *ControlPlane) {
 
 // waitForTests reads alice's build of "chg" until its tests are in state
 // want, for at most ten seconds, and returns it.
-func waitForTests(t *testing.T, cp *ControlPlane, want genhighbay.TestsKind) *genhighbay.StartedBuild {
+func waitForTests(t *testing.T, cp *ControlPlane, want genhighbay.WrittenTestProgressKind) *genhighbay.StartedBuild {
 	t.Helper()
 	return waitForNamedTests(t, cp, "chg", want)
 }
 
 // waitForNamedTests waits for the selected change without changing an
 // assignment read or assuming the old change still owns the open build.
-func waitForNamedTests(t *testing.T, cp *ControlPlane, changeID string, want genhighbay.TestsKind) *genhighbay.StartedBuild {
+func waitForNamedTests(t *testing.T, cp *ControlPlane, changeID string, want genhighbay.WrittenTestProgressKind) *genhighbay.StartedBuild {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {

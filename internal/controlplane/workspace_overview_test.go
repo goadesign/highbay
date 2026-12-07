@@ -144,8 +144,8 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 	}
 	held := &genhighbay.StartedBuild{
 		InForce: true,
-		Taking:  genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "passed-run"}),
-		Slices:  []*genhighbay.BuilderSliceProgressItem{{State: "checked"}, {State: "active"}},
+		Taking:  genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passed-run"}),
+		Slices:  []*genhighbay.BuilderSliceProgress{{State: "checked"}, {State: "active"}},
 	}
 	addWorkspaceBuild(overview, row, open, held)
 	require.Len(t, overview.Waiting, 1)

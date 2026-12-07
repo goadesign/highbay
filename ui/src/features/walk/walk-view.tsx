@@ -3,14 +3,14 @@ import React from "react";
 import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { Button, DesignDiagram, LinkButton, Textarea, WorkspaceLink, renderMessageMarkdown, type AgreedDiagramExport } from "../../ui";
-import type { StudioFlowItem, StudioSnapshotResult } from "../../types";
+import type { StudioFlow, StudioSnapshot } from "../../types";
 
 interface WalkViewProps {
   changeID: string;
   revision: string;
   position: WalkPosition;
-  flows: StudioFlowItem[];
-  snapshot: StudioSnapshotResult;
+  flows: StudioFlow[];
+  snapshot: StudioSnapshot;
   agreement: React.ReactNode;
   note?: React.ReactNode;
   disabled: boolean;
@@ -80,9 +80,9 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
 function WalkFlow({ flow, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }: {
-  flow: StudioFlowItem;
+  flow: StudioFlow;
   position: Extract<WalkPosition, { kind: "flow" }>;
-  snapshot: StudioSnapshotResult;
+  snapshot: StudioSnapshot;
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
   navigation: React.ReactNode;
@@ -215,7 +215,7 @@ export function SentWalkCorrection({ words, onOpenChannel }: { words: string; on
 }
 
 // joinDescription names the steps that must finish before this one starts.
-function joinDescription(flow: StudioFlowItem, dependencies: string[], previous: StudioSnapshotResult["trace_ticks"][number] | undefined): string {
+function joinDescription(flow: StudioFlow, dependencies: string[], previous: StudioSnapshot["trace_ticks"][number] | undefined): string {
   if (previous?.steps.length === dependencies.length && previous.steps.every((step) => dependencies.includes(step.step_key))) {
     return dependencies.length === 2 ? "After both preceding steps" : `After all ${dependencies.length} preceding steps`;
   }

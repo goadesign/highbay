@@ -32,7 +32,7 @@ func saveBriefFixture(t *testing.T, cp *ControlPlane, owner, changeID, words str
 // then passes the input unchanged to the real proposal operation.
 func proposeWithBriefFixture(
 	t *testing.T, cp *ControlPlane, ctx context.Context, payload *genhighbay.ProposeChangePayload,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	t.Helper()
 	principal, signedIn := PrincipalFromContext(ctx)
 	if signedIn && genhighbay.ValidateProposeChangePayloadValue(payload) == nil &&
@@ -48,11 +48,11 @@ func proposeWithBriefFixture(
 // confirmation. Existing cards are never overwritten.
 func saveProposedCardFixture(
 	t *testing.T, cp *ControlPlane, owner, changeID, prompt string, analysis *genhighbay.CP1Analysis,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	ambiguities, examples, preserved, err := proposedCardContent(changeID, analysis, false)
 	require.NoError(t, err)
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID: changeID, Status: StatusNeedsConfirmation, Prompt: prompt,
 		Summary: analysis.Summary, Ambiguities: ambiguities, Examples: examples,
 		PreservedBehaviors: preserved,

@@ -91,10 +91,10 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 			PreservedBehaviors: []string{"private-preserved-secret"},
 		}
 	}
-	propose := func(changeID string, analysis *genhighbay.CP1Analysis) (*genhighbay.ChangeCardResult, error) {
+	propose := func(changeID string, analysis *genhighbay.CP1Analysis) (*genhighbay.ChangeCard, error) {
 		return proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: "private-prompt-secret", Analysis: analysis})
 	}
-	revise := func(changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCardResult, error) {
+	revise := func(changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCard, error) {
 		return cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{ChangeID: changeID, RequestRevision: rev, Prompt: "private-prompt-secret", RevisionNote: "Revise the change.", Analysis: analysis})
 	}
 
@@ -232,7 +232,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		cp   *ControlPlane
 		exp  *tracetest.InMemoryExporter
 		hold *spanHold
-		card *genhighbay.ChangeCardResult
+		card *genhighbay.ChangeCard
 	}
 	newSetup := func(t *testing.T, held string) setup {
 		t.Helper()
@@ -320,7 +320,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 				ex := *s.card.Examples[0]
 				ex.ExpectedOutcome = "Instant store credit within a minute"
 				_, err := s.cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
-					ChangeID: "chg", RequestRevision: s.card.RequestRevision, Answers: map[string]string{}, Examples: []*genhighbay.ExampleItem{&ex},
+					ChangeID: "chg", RequestRevision: s.card.RequestRevision, Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{&ex},
 				})
 				require.NoError(t, err)
 			},

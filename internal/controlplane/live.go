@@ -225,7 +225,7 @@ const (
 // preserve the running target; an accepted replacement stops it first. The build belongs to the server: it continues if the
 // caller disconnects and ends when the server closes or StartTimeout passes.
 // Starts are serialized, and none starts once Close has begun.
-func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartLiveTargetPayload) (*genhighbay.LiveTargetResult, error) {
+func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartLiveTargetPayload) (*genhighbay.LiveTargetRecord, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -348,7 +348,7 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	c.bindMu.Unlock()
 	go c.watchLive(lt)
 	span.AddEvent("live target ready")
-	return &genhighbay.LiveTargetResult{
+	return &genhighbay.LiveTargetRecord{
 		CandidateCommit: p.CandidateCommit,
 		URL:             proc.URL,
 		Message: fmt.Sprintf("Live target for commit %s is running at %s, a loopback address on the Highbay server's host; draft_override now sends prompt text to it.",
@@ -648,24 +648,24 @@ func (c *ControlPlane) boundLive() (*liveTarget, error) {
 
 // liveTargetState returns the shown target as get_live_target reports it,
 // with the prompts in force sorted by identifier.
-func (c *ControlPlane) liveTargetState() genhighbay.LiveTarget {
+func (c *ControlPlane) liveTargetState() genhighbay.LiveTargetLifecycle {
 	c.bindMu.RLock()
 	defer c.bindMu.RUnlock()
 	if c.ended != nil {
 		ended := *c.ended
-		return genhighbay.NewLiveTargetEnded(&ended)
+		return genhighbay.NewLiveTargetLifecycleEnded(&ended)
 	}
 	lt := c.shown
 	switch c.shownPhase {
 	case livePhaseStarting:
-		return genhighbay.NewLiveTargetStarting(&genhighbay.LiveTargetStarting{
+		return genhighbay.NewLiveTargetLifecycleStarting(&genhighbay.LiveTargetStarting{
 			CandidateCommit: lt.commit,
 			Since:           liveTime(lt.launchedAt),
 		})
 	case livePhaseRunning:
-		prompts := make([]*genhighbay.LivePromptItem, 0, len(lt.drafts))
+		prompts := make([]*genhighbay.LivePrompt, 0, len(lt.drafts))
 		for k, d := range lt.drafts {
-			item := &genhighbay.LivePromptItem{
+			item := &genhighbay.LivePrompt{
 				PromptID:   k.promptID,
 				Version:    d.version,
 				AcceptedAt: liveTime(d.acceptedAt),
@@ -676,7 +676,7 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTarget {
 			}
 			prompts = append(prompts, item)
 		}
-		slices.SortFunc(prompts, func(a, b *genhighbay.LivePromptItem) int {
+		slices.SortFunc(prompts, func(a, b *genhighbay.LivePrompt) int {
 			var as, bs string
 			if a.ServiceKey != nil {
 				as = *a.ServiceKey
@@ -703,7 +703,7 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTarget {
 				})
 			}
 		}
-		return genhighbay.NewLiveTargetRunning(&genhighbay.RunningLiveTarget{
+		return genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 			CandidateCommit: lt.commit,
 			URL:             lt.proc.URL,
 			StartedAt:       liveTime(lt.readyAt),
@@ -711,12 +711,12 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTarget {
 			Services:        services,
 		})
 	case livePhaseNotStopped:
-		return genhighbay.NewLiveTargetNotConfirmedStopped(&genhighbay.LiveTargetNotConfirmedStopped{
+		return genhighbay.NewLiveTargetLifecycleNotConfirmedStopped(&genhighbay.LiveTargetNotConfirmedStopped{
 			CandidateCommit: lt.commit,
 			Message:         msgStopFailed,
 		})
 	default:
-		return genhighbay.NewLiveTargetNone(&genhighbay.LiveTargetNone{})
+		return genhighbay.NewLiveTargetLifecycleNone(&genhighbay.LiveTargetNone{})
 	}
 }
 

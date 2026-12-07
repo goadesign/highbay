@@ -35,7 +35,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	readChange := &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID}
 	initial, err := cp.GetChange(user, readChange)
 	require.NoError(t, err)
-	require.Equal(t, &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdateItem{}}, initial.DesignUpdates)
+	require.Equal(t, &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdate{}}, initial.DesignUpdates)
 	guideCard, err := cp.GetChange(guide, readChange)
 	require.NoError(t, err)
 	require.Nil(t, guideCard.DesignUpdates)
@@ -58,7 +58,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	secondText := strings.ReplaceAll(strings.Replace(firstText, "10 minutes", "15 minutes", 1), "Retry once", "Retry twice")
 	secondRequest := &genhighbay.SubmitDesignUpdatePayload{
 		ChangeID: agreed.ChangeID, Path: document, Markdown: secondText, IdempotencyKey: "second-save",
-		Base: &genhighbay.DesignUpdateBase{From: genhighbay.NewFromUpdate(&genhighbay.FromBranchUpdate{UpdateID: first.UpdateID})},
+		Base: &genhighbay.DesignTextOrigin{From: genhighbay.NewDesignTextSourceUpdate(&genhighbay.DesignTextSourceBranchUpdate{UpdateID: first.UpdateID})},
 	}
 	second, err := cp.SubmitDesignUpdate(user, secondRequest)
 	require.NoError(t, err)
@@ -79,7 +79,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	reopened, err := New(options)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
-	var third *genhighbay.DesignUpdateItem
+	var third *genhighbay.DesignUpdate
 	require.Eventually(t, func() bool {
 		card, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 		if err != nil || card.DesignUpdates == nil || len(card.DesignUpdates.Items) != 3 {
@@ -130,7 +130,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	workspace, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Contains(t, waitingDesignUpdateIDs(workspace.Waiting), third.UpdateID)
-	assert.False(t, slices.ContainsFunc(workspace.Waiting, func(item *genhighbay.WorkspaceWaitingItem) bool {
+	assert.False(t, slices.ContainsFunc(workspace.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
 		proposal, ok := item.Request.AsProposal()
 		return ok && proposal.ChangeID == agreed.ChangeID
 	}))
@@ -152,7 +152,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, appliedThird.RequestRevision, applied.RequestRevision)
 	assert.False(t, applied.Reworded)
-	assert.False(t, slices.ContainsFunc(applied.Changes, func(change *genhighbay.StudioChangeItem) bool {
+	assert.False(t, slices.ContainsFunc(applied.Changes, func(change *genhighbay.StudioChange) bool {
 		return change.Kind == "doc" && change.Key == document
 	}))
 	editable, err := os.ReadFile(opener.EditablePath)
@@ -184,7 +184,7 @@ func TestDesignUpdateKeepsLaterEditAfterCancellation(t *testing.T) {
 	require.NoError(t, err)
 	second, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
 		ChangeID: agreed.ChangeID,
-		Base:     &genhighbay.DesignUpdateBase{From: genhighbay.NewFromUpdate(&genhighbay.FromBranchUpdate{UpdateID: first.UpdateID})},
+		Base:     &genhighbay.DesignTextOrigin{From: genhighbay.NewDesignTextSourceUpdate(&genhighbay.DesignTextSourceBranchUpdate{UpdateID: first.UpdateID})},
 		Path:     document, Markdown: strings.Replace(firstText, "Retry once", "Retry twice", 1),
 		IdempotencyKey: "second-save",
 	})
@@ -244,7 +244,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 
 	answer := &genhighbay.AnswerDecisionPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, DecisionKey: decision,
-		Answer: genhighbay.NewAnswerCustomAnswer(words),
+		Answer: genhighbay.NewDecisionChoiceCustomAnswer(words),
 	}
 	snapshot, err := cp.AnswerDecision(user, answer)
 	require.NoError(t, err)
@@ -257,8 +257,8 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	queued := saved.DesignUpdates.Items[1]
 	choice, ok := queued.Input.AsAnswer()
 	require.True(t, ok)
-	assert.Equal(t, &genhighbay.InputBranchAnswer{DecisionKey: decision, Answer: words, Selection: "custom_answer"}, choice)
-	assert.Equal(t, genhighbay.StatusKindPending, queued.Status.Kind())
+	assert.Equal(t, &genhighbay.DesignUpdateEditBranchAnswer{DecisionKey: decision, Answer: words, Selection: "custom_answer"}, choice)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, queued.Status.Kind())
 
 	first := applyAssignedDesignFixture(t, cp, repo, agreed, work)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
@@ -293,14 +293,14 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.True(t, ok)
 	pause := &genhighbay.ReportDesignUpdateAttentionPayload{
 		ChangeID: agreed.ChangeID, UpdateID: waiting.UpdateID, RequestRevision: work.RequestRevision,
-		Attention: genhighbay.NewDesignUpdateAttentionReportOpenedQuestion(
-			&genhighbay.DesignUpdateAttentionReportBranchOpenedQuestion{QuestionID: "missing"},
+		Attention: genhighbay.NewReportedDesignUpdateObstacleOpenedQuestion(
+			&genhighbay.ReportedDesignUpdateObstacleBranchOpenedQuestion{QuestionID: "missing"},
 		),
 	}
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.ErrorContains(t, err, "existing Decision")
-	pause.Attention = genhighbay.NewDesignUpdateAttentionReportOpenedQuestion(
-		&genhighbay.DesignUpdateAttentionReportBranchOpenedQuestion{QuestionID: decision},
+	pause.Attention = genhighbay.NewReportedDesignUpdateObstacleOpenedQuestion(
+		&genhighbay.ReportedDesignUpdateObstacleBranchOpenedQuestion{QuestionID: decision},
 	)
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.NoError(t, err)
@@ -308,7 +308,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 
 	const reply = "Also notify the requester's supervisor."
 	answer.RequestRevision = applied.RequestRevision
-	answer.Answer = genhighbay.NewAnswerCustomAnswer(reply)
+	answer.Answer = genhighbay.NewDecisionChoiceCustomAnswer(reply)
 	_, err = cp.AnswerDecision(user, answer)
 	require.NoError(t, err)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
@@ -327,9 +327,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 // applyAssignedDesignFixture uses the Architect's normal draft, refresh, and
 // revision operations to publish the prepared source for one update.
 func applyAssignedDesignFixture(
-	t *testing.T, cp *ControlPlane, repo string, card *genhighbay.ChangeCardResult, work *genhighbay.DesignUpdateWorkBranchApplying,
+	t *testing.T, cp *ControlPlane, repo string, card *genhighbay.ChangeCard, work *genhighbay.DesignUpdateWorkBranchApplying,
 	edit ...func(map[string]string),
-) *genhighbay.ProposedRevisionItem {
+) *genhighbay.ProposedRevision {
 	t.Helper()
 	guide := asCaller(studioOwner, CallerGuide)
 	readDraftForTest(t, cp)
@@ -345,7 +345,7 @@ func applyAssignedDesignFixture(
 	op, err := cp.RefreshStory(guide)
 	require.NoError(t, err)
 	require.NotNil(t, op.OpID)
-	var last *genhighbay.StoryRefreshResult
+	var last *genhighbay.StoryRefresh
 	require.Eventually(t, func() bool {
 		var err error
 		last, err = cp.GetStoryRefresh(guide)
@@ -374,7 +374,7 @@ func readDesignUpdateDocument(t *testing.T, cp *ControlPlane, changeID, revision
 }
 
 // waitingDesignUpdateIDs identifies the queued edits listed in Needs you.
-func waitingDesignUpdateIDs(waiting []*genhighbay.WorkspaceWaitingItem) []string {
+func waitingDesignUpdateIDs(waiting []*genhighbay.WorkspaceAttention) []string {
 	var ids []string
 	for _, item := range waiting {
 		if update, ok := item.Request.AsDesignUpdate(); ok {

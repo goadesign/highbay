@@ -18,12 +18,12 @@ type studioContainerFacts struct {
 	// AreaState is the state declared by each Area hosted in the container.
 	AreaState map[string][]string
 	// Service includes contract rows, agent policies and selected tools.
-	Service *genhighbay.StudioServiceContractItem
+	Service *genhighbay.StudioServiceContract
 	// Declarations holds the exact service, method, and Pulse payload schemas.
 	Declarations map[string]string
 	// Streams and Pools describe the stream retention and worker pool policies.
-	Streams map[string]*genhighbay.StudioPulseStreamItem
-	Pools   map[string]*genhighbay.StudioPulsePoolItem
+	Streams map[string]*genhighbay.StudioPulseStream
+	Pools   map[string]*genhighbay.StudioPulsePool
 }
 
 // finishContainerSnapshots fingerprints the contracts that actually run
@@ -78,12 +78,12 @@ func (c *studioCompiler) finishContainerSnapshots(services []evaluatedService) e
 // addContainerPulseFacts includes the contracts of the topics and jobs that
 // the service declares it produces or consumes.
 func (c *studioCompiler) addContainerPulseFacts(
-	entry *studioContainerFacts, service *genhighbay.StudioServiceContractItem,
+	entry *studioContainerFacts, service *genhighbay.StudioServiceContract,
 ) {
-	for _, events := range [][]*genhighbay.StudioFlowStreamEventItem{service.Publishes, service.Subscribes} {
+	for _, events := range [][]*genhighbay.StudioFlowStreamEvent{service.Publishes, service.Subscribes} {
 		for _, event := range events {
 			if entry.Streams == nil {
-				entry.Streams = make(map[string]*genhighbay.StudioPulseStreamItem)
+				entry.Streams = make(map[string]*genhighbay.StudioPulseStream)
 			}
 			stream := c.streams[event.StreamKey]
 			entry.Streams[event.StreamKey] = stream
@@ -91,10 +91,10 @@ func (c *studioCompiler) addContainerPulseFacts(
 			entry.Declarations[decl] = c.out.Declarations[decl]
 		}
 	}
-	for _, jobs := range [][]*genhighbay.StudioFlowPoolJobItem{service.Dispatches, service.Processes} {
+	for _, jobs := range [][]*genhighbay.StudioFlowPoolJob{service.Dispatches, service.Processes} {
 		for _, job := range jobs {
 			if entry.Pools == nil {
-				entry.Pools = make(map[string]*genhighbay.StudioPulsePoolItem)
+				entry.Pools = make(map[string]*genhighbay.StudioPulsePool)
 			}
 			pool := c.pools[job.PoolKey]
 			entry.Pools[job.PoolKey] = pool

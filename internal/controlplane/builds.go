@@ -130,7 +130,7 @@ func (c *ControlPlane) GetTestFindings(ctx context.Context, p *genhighbay.GetTes
 		return nil, err
 	}
 	saved := held.file
-	if state := testWriterProgress(held).Tests.Kind(); state != genhighbay.TestsKindNeedsChanges {
+	if state := testWriterProgress(held).Tests.Kind(); state != genhighbay.WrittenTestProgressKindNeedsChanges {
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"the tests of change %q do not need changes: their state is %s, which get_build shows", p.ChangeID, state))
 	}
@@ -220,7 +220,7 @@ func (c *ControlPlane) ListTestWriterAssignments(ctx context.Context) (*genhighb
 	if err != nil {
 		return nil, err
 	}
-	items := make([]*genhighbay.TestWriterAssignmentItem, 0, len(builds))
+	items := make([]*genhighbay.TestWriterAssignmentSummary, 0, len(builds))
 	for _, held := range builds {
 		if testWriterHasWork(held) {
 			items = append(items, testWriterAssignmentItem(held))
@@ -240,7 +240,7 @@ func (c *ControlPlane) changeBuild(
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return &genhighbay.ChangeBuild{
 			ChangeID: changeID, DraftedBeforeDrop: draftPredatesDrop,
-			Build: genhighbay.NewBuildNotStarted(&genhighbay.BuildNotStarted{}),
+			Build: genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
 		}, nil
 	}
 	held := heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
@@ -262,7 +262,7 @@ func (c *ControlPlane) changeBuild(
 	}
 	return &genhighbay.ChangeBuild{
 		ChangeID: changeID, DraftedBeforeDrop: draftPredatesDrop,
-		Build: genhighbay.NewBuildStarted(build),
+		Build: genhighbay.NewChangeBuildStateStarted(build),
 	}, nil
 }
 
@@ -275,7 +275,7 @@ func buildInForce(saved buildFile, record storedChangeCard) bool {
 
 // startedBuild converts a held build into its transport form, rejecting a
 // saved Story whose required tests cannot be named by the generator.
-func startedBuild(held heldBuild, taking genhighbay.BuildTaking) (*genhighbay.StartedBuild, error) {
+func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighbay.StartedBuild, error) {
 	required, err := requiredStoryTests(held.file.Stories)
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
@@ -343,8 +343,8 @@ func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderA
 
 // testWriterAssignmentItem converts a held build into the test writer's
 // assignment summary.
-func testWriterAssignmentItem(held heldBuild) *genhighbay.TestWriterAssignmentItem {
-	return &genhighbay.TestWriterAssignmentItem{
+func testWriterAssignmentItem(held heldBuild) *genhighbay.TestWriterAssignmentSummary {
+	return &genhighbay.TestWriterAssignmentSummary{
 		ChangeID:        held.file.ChangeID,
 		RequestRevision: held.file.RequestRevision,
 		InForce:         held.inForce,
@@ -396,23 +396,23 @@ func (c *ControlPlane) builderBranchHead(ctx context.Context, saved buildFile) (
 // its fields.
 func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 	saved := held.file.TestWriter
-	var tests genhighbay.Tests
+	var tests genhighbay.WrittenTestProgress
 	switch {
 	case held.storedEvaluator:
-		tests = genhighbay.NewTestsNotUsed(&genhighbay.TestsNotUsed{})
+		tests = genhighbay.NewWrittenTestProgressNotUsed(&genhighbay.TestsNotUsed{})
 	case saved.State == testsAssigned:
-		tests = genhighbay.NewTestsAssigned(&genhighbay.TestsAssigned{})
+		tests = genhighbay.NewWrittenTestProgressAssigned(&genhighbay.TestsAssigned{})
 	case saved.State == testsReported:
-		tests = genhighbay.NewTestsReported(&genhighbay.TestsReported{})
+		tests = genhighbay.NewWrittenTestProgressReported(&genhighbay.TestsReported{})
 	case saved.State == testsNeedChanges:
-		tests = genhighbay.NewTestsNeedsChanges(&genhighbay.TestsNeedChanges{
+		tests = genhighbay.NewWrittenTestProgressNeedsChanges(&genhighbay.TestsNeedChanges{
 			FindingCount: len(saved.Findings),
 			CheckedAt:    verdictTime(saved.CheckedAt),
 		})
 	case saved.State == testsAccepted:
-		tests = genhighbay.NewTestsAccepted(acceptedTests(saved))
+		tests = genhighbay.NewWrittenTestProgressAccepted(acceptedTests(saved))
 	case saved.State == testsCouldNotRun:
-		tests = genhighbay.NewTestsCouldNotRun(&genhighbay.TestsCouldNotRun{
+		tests = genhighbay.NewWrittenTestProgressCouldNotRun(&genhighbay.TestsCouldNotRun{
 			Reason:    saved.Reason,
 			Step:      saved.Step,
 			CheckedAt: verdictTime(saved.CheckedAt),
@@ -424,15 +424,15 @@ func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 // writtenTests renders, for the builder, where the test writer's tests for
 // held stand: not used, not yet accepted, or accepted at a commit. It reads
 // the same saved state and stored-evaluator answer as testWriterProgress.
-func writtenTests(held heldBuild) genhighbay.WrittenTests {
+func writtenTests(held heldBuild) genhighbay.AcceptedTestSnapshot {
 	saved := held.file.TestWriter
 	switch {
 	case held.storedEvaluator:
-		return genhighbay.NewWrittenTestsNotUsed(&genhighbay.TestsNotUsed{})
+		return genhighbay.NewAcceptedTestSnapshotNotUsed(&genhighbay.TestsNotUsed{})
 	case saved.State == testsAccepted:
-		return genhighbay.NewWrittenTestsAccepted(acceptedTests(saved))
+		return genhighbay.NewAcceptedTestSnapshotAccepted(acceptedTests(saved))
 	default:
-		return genhighbay.NewWrittenTestsNotYetAccepted(&genhighbay.TestsNotYetAccepted{})
+		return genhighbay.NewAcceptedTestSnapshotNotYetAccepted(&genhighbay.TestsNotYetAccepted{})
 	}
 }
 
@@ -641,14 +641,14 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		if err != nil {
 			return nil, err
 		}
-		return startedBuild(held, genhighbay.NewBuildTakingDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
+		return startedBuild(held, genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
 	}
 	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
 	if err != nil {
 		return nil, err
 	}
 	if len(runs) == 0 {
-		return startedBuild(held, genhighbay.NewBuildTakingBuilding(&genhighbay.BuildBuilding{}))
+		return startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
 	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -670,15 +670,15 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 			return nil, err
 		}
 		if merged {
-			return startedBuild(held, genhighbay.NewBuildTakingMerged(&genhighbay.BuildMerged{}))
+			return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}))
 		}
 	}
 	run := runs[0]
 	candidateBranch := testwriter.BuilderRole.Branch(held.file.Number)
-	tests := genhighbay.NewBuildPassedTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
+	tests := genhighbay.NewMergeableTestSuiteEvaluator(&genhighbay.OperatorEvaluatorTests{})
 	if run.Request.Plan.Tests == verify.TestsWritten {
 		branch := testwriter.TestsRole.Branch(held.file.Number)
-		tests = genhighbay.NewBuildPassedTestSourceWrittenTests(&genhighbay.BuildPassedTests{
+		tests = genhighbay.NewMergeableTestSuiteWrittenTests(&genhighbay.BuildPassedTests{
 			Commit: run.Request.Plan.SuiteCommit, Branch: branch,
 		})
 	}
@@ -686,7 +686,7 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 	if err != nil {
 		return nil, err
 	}
-	return startedBuild(held, genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{
+	return startedBuild(held, genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{
 		RunID: run.Request.RunID, CandidateCommit: run.Request.Plan.CandidateCommit,
 		CandidateBranch: candidateBranch, Tests: tests, BaseInBranch: baseInBranch,
 	}))

@@ -56,7 +56,7 @@ func TestStartBuildUsesTheProductionCopy(t *testing.T) {
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.TestsKindAssigned, ready.Build.TestWriter.Tests.Kind())
+			assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, ready.Build.TestWriter.Tests.Kind())
 			saved := mustOpenBuildFile(t, cp)
 			g0 := saved.BaseCommits[0]
 			builder := filepath.Join(project, testwriter.BuilderSlotRole(0).Folder, subdir)
@@ -170,7 +170,7 @@ func TestBuildAgainMakesMissingCopiesAtTheSavedBase(t *testing.T) {
 
 	restarted, err := startBuildAgain(t, cp, user, card.ChangeID, card.RequestRevision)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TeamKindReady, restarted.Team.Kind())
+	assert.Equal(t, genhighbay.BuildTeamOutcomeKindReady, restarted.Team.Kind())
 	next := mustOpenBuildFile(t, cp)
 	assert.NotEqual(t, original.AttemptID, next.AttemptID)
 	assert.Greater(t, next.Number, original.Number)
@@ -254,7 +254,7 @@ func TestMakeCopyFailsAfterTheSave(t *testing.T) {
 // studioProjectWithoutEvaluatorSums provides the agreed system and a test
 // module that cannot prepare or check until its author adds go.sum.
 func studioProjectWithoutEvaluatorSums(t *testing.T, subdir, owner string) (
-	string, string, *ControlPlane, *genhighbay.ChangeCardResult,
+	string, string, *ControlPlane, *genhighbay.ChangeCard,
 ) {
 	t.Helper()
 	files, system, deps, goMod := studioTwoServiceDesign(t)

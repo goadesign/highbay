@@ -1,17 +1,17 @@
 // The browser keeps unsent text and the exact retry until the server accepts it.
 import type { Outcome } from "../../transport";
-import { isDesignUpdateBase, isPlainObject, type DesignUpdateBase, type DesignUpdateItem, type Operations } from "../../types";
+import { isDesignTextOrigin, isPlainObject, type DesignTextOrigin, type DesignUpdate, type Operations } from "../../types";
 
 type SubmitDocument = Operations["submit_design_update"]["request"];
 
 interface Draft {
   changeID: string;
   path: string;
-  base: DesignUpdateBase;
+  base: DesignTextOrigin;
   markdown: string;
   attempt?: { key: string; markdown: string };
   accepted?: string;
-  advance?: (base: DesignUpdateBase) => void;
+  advance?: (base: DesignTextOrigin) => void;
 }
 
 const storageKey = "highbay.document-drafts";
@@ -21,7 +21,7 @@ const quietEditMS = 600;
 export function keepDocumentDrafts({
   submit, available, changed, refresh,
 }: {
-  submit: (input: SubmitDocument) => Promise<Outcome<DesignUpdateItem>>;
+  submit: (input: SubmitDocument) => Promise<Outcome<DesignUpdate>>;
   available: () => boolean;
   changed: () => void;
   refresh: () => void;
@@ -68,11 +68,11 @@ export function keepDocumentDrafts({
     changed();
   }
 
-  function read(changeID: string, path: string, base: DesignUpdateBase, markdown: string) {
+  function read(changeID: string, path: string, base: DesignTextOrigin, markdown: string) {
     const key = draftKey(changeID, path);
     const draft = drafts.get(key);
     let nextBase = draft?.base ?? base;
-    const advance = (accepted: DesignUpdateBase) => { nextBase = accepted; };
+    const advance = (accepted: DesignTextOrigin) => { nextBase = accepted; };
     return {
       markdown: draft?.markdown ?? markdown,
       finish: () => {
@@ -97,7 +97,7 @@ export function keepDocumentDrafts({
   }
 
   /** observe drops the local copy after the saved update is present in the change read. */
-  function observe(changeID: string, updates: readonly DesignUpdateItem[]) {
+  function observe(changeID: string, updates: readonly DesignUpdate[]) {
     for (const [key, draft] of drafts) {
       if (draft.changeID === changeID && updates.some((item) => item.update_id === draft.accepted)) {
         drafts.delete(key);
@@ -158,7 +158,7 @@ function readDrafts(): Map<string, Draft> {
     if (!Array.isArray(stored)) return drafts;
     for (const raw of stored) {
       if (!isPlainObject(raw) || typeof raw.changeID !== "string" || typeof raw.path !== "string" ||
-        typeof raw.markdown !== "string" || !isDesignUpdateBase(raw.base)) continue;
+        typeof raw.markdown !== "string" || !isDesignTextOrigin(raw.base)) continue;
       const attempt = isPlainObject(raw.attempt) && typeof raw.attempt.key === "string" && typeof raw.attempt.markdown === "string" ?
         { key: raw.attempt.key, markdown: raw.attempt.markdown } : undefined;
       drafts.set(draftKey(raw.changeID, raw.path), {

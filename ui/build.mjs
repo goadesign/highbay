@@ -522,7 +522,7 @@ export function generateTypesModule(openApi) {
       tsName(ERROR_SCHEMA),
       // The saved browser drafts restore launch choices and exact edit bases.
       "RoleAgentChoice",
-      "DesignUpdateBase",
+      "DesignTextOrigin",
     ]),
   ].sort();
 

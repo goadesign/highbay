@@ -326,7 +326,7 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 // builderCopyV1Fixture supplies a real current build, readable builder copy and
 // immutable committed candidate. Its supervisor exits without building code.
 func builderCopyV1Fixture(t *testing.T, stored bool) (
-	*ControlPlane, *genhighbay.ChangeCardResult, buildFile, string, string,
+	*ControlPlane, *genhighbay.ChangeCard, buildFile, string, string,
 ) {
 	t.Helper()
 	cp, card, _ := verificationSetupForSource(t, stored)

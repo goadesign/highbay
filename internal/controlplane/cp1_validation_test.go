@@ -151,11 +151,11 @@ func TestValidateAmbiguitiesKeepsTheDraftOption(t *testing.T) {
 func TestRequestRevisionIgnoresAnAbsentDraftOption(t *testing.T) {
 	t.Parallel()
 	by := "user"
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID: "orders", Status: StatusConfirmed, Prompt: "p", Summary: "s",
 		Ambiguities: []*genhighbay.AmbiguityQuestion{{ID: "orders-ambiguity-01", Question: "q?", Options: []string{"a", "b"}}},
 		Answers:     map[string]string{"orders-ambiguity-01": "a"},
-		Examples:    []*genhighbay.ExampleItem{{ID: "check_01", Scenario: "sc", InputSummary: "in", ExpectedOutcome: "out", VerificationKind: "deterministic"}},
+		Examples:    []*genhighbay.AcceptanceExample{{ID: "check_01", Scenario: "sc", InputSummary: "in", ExpectedOutcome: "out", VerificationKind: "deterministic"}},
 		ConfirmedBy: &by,
 	}
 	designCommit := strings.Repeat("a", 40)
@@ -199,7 +199,7 @@ func TestConfirmIntentRefusesAnAnswerTheDraftDoesNotImplement(t *testing.T) {
 	require.NotNil(t, read.Ambiguities[0].DraftOption)
 	assert.Equal(t, drafted, *read.Ambiguities[0].DraftOption)
 
-	confirm := func(answer string) (*genhighbay.ChangeCardResult, error) {
+	confirm := func(answer string) (*genhighbay.ChangeCard, error) {
 		return cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 			ChangeID: "chg", RequestRevision: proposed.RequestRevision,
 			Answers: map[string]string{read.Ambiguities[0].ID: answer}, Examples: proposed.Examples,
@@ -620,7 +620,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 
 // assertCardTexts checks that card holds, byte for byte, the analysis texts
 // TestAnalysisTextsMustHoldMoreThanWhitespace sent through text.
-func assertCardTexts(t *testing.T, card *genhighbay.ChangeCardResult, text func(string) string) {
+func assertCardTexts(t *testing.T, card *genhighbay.ChangeCard, text func(string) string) {
 	t.Helper()
 	assert.Equal(t, text("Refunds up to $50 are instant."), card.Summary)
 	require.Len(t, card.Ambiguities, 1)

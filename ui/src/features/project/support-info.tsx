@@ -1,13 +1,13 @@
 // Support info presents the observed project state and recent operations.
 import React, { useState } from "react";
 import { describeRoleChip } from "../../domain/roles";
-import type { BrowserSessionResult, TraceSpan, WorkspaceOverview } from "../../types";
+import type { BrowserSession, TraceSpan, WorkspaceOverview } from "../../types";
 import { Button, ModalDialog } from "../../ui";
 
 /** SupportInfo copies the same named facts and operations shown in its report. */
 export function SupportInfo({ open, session, workspace, traces, refreshing, refreshed, error, disabled, onClose, onRefresh }: {
   open: boolean;
-  session: BrowserSessionResult;
+  session: BrowserSession;
   workspace: WorkspaceOverview;
   traces: TraceSpan[];
   refreshing: boolean;

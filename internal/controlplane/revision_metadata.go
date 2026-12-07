@@ -19,13 +19,13 @@ type savedArchitecture struct {
 	// SystemName is the evaluated API, model system or primary service name.
 	SystemName string `json:"system_name"`
 	// Containers are the evaluated C4 nodes, in their declared order.
-	Containers []*genhighbay.C4ContainerItem `json:"containers"`
+	Containers []*genhighbay.C4Container `json:"containers"`
 	// Edges are the evaluated directed relationships between those nodes.
-	Edges []*genhighbay.C4EdgeItem `json:"edges"`
+	Edges []*genhighbay.C4Edge `json:"edges"`
 	// AgentPolicies are the policies the evaluated design declares.
-	AgentPolicies []*genhighbay.AgentPolicyItem `json:"agent_policies"`
+	AgentPolicies []*genhighbay.AgentPolicy `json:"agent_policies"`
 	// Tools are the evaluated model-facing tool contracts.
-	Tools []*genhighbay.ToolContractItem `json:"tools"`
+	Tools []*genhighbay.ToolContract `json:"tools"`
 }
 
 // validateRevisionMetadata accepts an intent saved before design evaluation

@@ -167,7 +167,7 @@ func TestChangeVersionUsesRenderedBuild(t *testing.T) {
 	assert.Equal(t, missing, unusable)
 	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildKindNotStarted, read.Build.Kind())
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
 
 	saved.Roles = buildRolesBuilderAndTestWriter
 

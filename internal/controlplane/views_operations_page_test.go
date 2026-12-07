@@ -63,7 +63,7 @@ func TestViewsPageSupportsProjectOperations(t *testing.T) {
 	flow := evaluation.Flows[0]
 	flow.Steps[0].Summary = "An alert arrived."
 	flow.Steps[1].Summary, flow.Steps[1].IsOutcome = "The team saw the resolved incident.", true
-	flow.Examples = []*genhighbay.StudioFlowExampleItem{{
+	flow.Examples = []*genhighbay.StudioFlowExample{{
 		Key: "response", Title: "Review the mitigation", Input: "An incident was reported.",
 		Expect: "The team sees the result.", VerificationKind: "deterministic", StepValues: map[string]string{},
 	}}

@@ -37,7 +37,7 @@ import (
 func (c *ControlPlane) HandOverModelSettings(
 	ctx context.Context,
 	p *genhighbay.HandOverModelSettingsPayload,
-) (*genhighbay.ModelSettingsResult, error) {
+) (*genhighbay.ModelSettings, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
@@ -63,10 +63,10 @@ func (c *ControlPlane) HandOverModelSettings(
 
 	c.modelMu.Lock()
 	maps.Copy(c.heldSettings, arrived)
-	if c.liveModel.Kind() == genhighbay.ConnectionKindNone {
+	if c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
 		for _, provider := range modelsettings.Providers() {
 			if _, held := c.heldSettings[provider.Name]; held {
-				c.liveModel = genhighbay.NewConnectionDirect(&genhighbay.ModelDirect{Provider: provider.Name, ModelName: provider.DefaultModel})
+				c.liveModel = genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{Provider: provider.Name, ModelName: provider.DefaultModel})
 				break
 			}
 		}
@@ -80,7 +80,7 @@ func (c *ControlPlane) HandOverModelSettings(
 		attribute.StringSlice("highbay.model.providers_held", slices.Sorted(maps.Keys(held))),
 		attribute.String("highbay.model.connection_kind", string(choice.Kind())),
 	))
-	return &genhighbay.ModelSettingsResult{Held: held, Connection: choice}, nil
+	return &genhighbay.ModelSettings{Held: held, Connection: choice}, nil
 }
 
 // ConfigureModel switches, without restarting the server, the model choice
@@ -95,7 +95,7 @@ func (c *ControlPlane) HandOverModelSettings(
 func (c *ControlPlane) ConfigureModel(
 	ctx context.Context,
 	p *genhighbay.ConfigureModelPayload,
-) (*genhighbay.ModelConfigResult, error) {
+) (*genhighbay.ModelConfig, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
@@ -124,7 +124,7 @@ func (c *ControlPlane) ConfigureModel(
 			"model_configured",
 			trace.WithAttributes(attribute.String("highbay.model.connection_kind", "gateway")),
 		)
-		return &genhighbay.ModelConfigResult{GatewayAddr: &gateway.GatewayAddr}, nil
+		return &genhighbay.ModelConfig{GatewayAddr: &gateway.GatewayAddr}, nil
 	}
 	direct, _ := choice.AsDirect()
 	span.AddEvent(
@@ -134,7 +134,7 @@ func (c *ControlPlane) ConfigureModel(
 			attribute.String("highbay.model.provider", direct.Provider),
 		),
 	)
-	return &genhighbay.ModelConfigResult{
+	return &genhighbay.ModelConfig{
 		Provider:  &direct.Provider,
 		ModelName: &direct.ModelName,
 	}, nil
@@ -200,7 +200,7 @@ func (c *ControlPlane) startWithModel(state ModelState) error {
 // chooseModel makes choice the one live targets started afterwards receive,
 // after checking, under the same lock, that a direct provider's settings are
 // held. It returns the unprocessable refusal configure_model reports.
-func (c *ControlPlane) chooseModel(choice genhighbay.Connection) error {
+func (c *ControlPlane) chooseModel(choice genhighbay.ModelEndpoint) error {
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
 	if direct, ok := choice.AsDirect(); ok {
@@ -223,7 +223,7 @@ func (c *ControlPlane) chooseModel(choice genhighbay.Connection) error {
 func (c *ControlPlane) liveLaunch(requireModel bool) ([]string, []modelsettings.Settings, error) {
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
-	if requireModel && c.liveModel.Kind() == genhighbay.ConnectionKindNone {
+	if requireModel && c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
 		return nil, nil, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
 	}
 	env := liveTargetEnv(c.liveBaseEnv, c.liveModel)
@@ -240,7 +240,7 @@ func (c *ControlPlane) liveLaunch(requireModel bool) ([]string, []modelsettings.
 func (c *ControlPlane) hasLiveModel() bool {
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
-	return c.liveModel.Kind() != genhighbay.ConnectionKindNone
+	return c.liveModel.Kind() != genhighbay.ModelEndpointKindNone
 }
 
 // evaluatorSettings returns, in one modelMu section, the held request
@@ -262,9 +262,9 @@ func (c *ControlPlane) evaluatorSettings() []modelsettings.Settings {
 // modelChoice validates configure_model's mutually exclusive direct-provider
 // and gateway fields at the boundary and returns them as the declared choice:
 // direct with both a provider and a model name, or gateway with an address.
-func modelChoice(p *genhighbay.ConfigureModelPayload) (genhighbay.Connection, error) {
+func modelChoice(p *genhighbay.ConfigureModelPayload) (genhighbay.ModelEndpoint, error) {
 	if p == nil {
-		return genhighbay.Connection{}, errors.New("specify both provider and model_name, or specify gateway_addr")
+		return genhighbay.ModelEndpoint{}, errors.New("specify both provider and model_name, or specify gateway_addr")
 	}
 	var provider, modelName, gatewayAddr string
 	if p.Provider != nil {
@@ -279,20 +279,20 @@ func modelChoice(p *genhighbay.ConfigureModelPayload) (genhighbay.Connection, er
 	_, known := modelsettings.Lookup(provider)
 	switch {
 	case gatewayAddr != "" && (provider != "" || modelName != ""):
-		return genhighbay.Connection{}, errors.New("gateway_addr cannot be combined with provider or model_name; the gateway chooses the model")
+		return genhighbay.ModelEndpoint{}, errors.New("gateway_addr cannot be combined with provider or model_name; the gateway chooses the model")
 	case gatewayAddr != "":
 		if !validModelGateway(gatewayAddr) {
-			return genhighbay.Connection{}, errors.New("gateway_addr must be a host and decimal port from 1 to 65535, such as 127.0.0.1:8080 or [::1]:8080; no URL, path or whitespace")
+			return genhighbay.ModelEndpoint{}, errors.New("gateway_addr must be a host and decimal port from 1 to 65535, such as 127.0.0.1:8080 or [::1]:8080; no URL, path or whitespace")
 		}
-		return genhighbay.NewConnectionGateway(&genhighbay.ModelGateway{GatewayAddr: gatewayAddr}), nil
+		return genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: gatewayAddr}), nil
 	case provider == "" && modelName == "":
-		return genhighbay.Connection{}, errors.New("specify both provider and model_name, or specify gateway_addr")
+		return genhighbay.ModelEndpoint{}, errors.New("specify both provider and model_name, or specify gateway_addr")
 	case provider == "" || modelName == "":
-		return genhighbay.Connection{}, errors.New("provider and model_name must be set together")
+		return genhighbay.ModelEndpoint{}, errors.New("provider and model_name must be set together")
 	case !known:
-		return genhighbay.Connection{}, fmt.Errorf("unsupported provider %q (expected \"anthropic\" or \"openai\")", provider)
+		return genhighbay.ModelEndpoint{}, fmt.Errorf("unsupported provider %q (expected \"anthropic\" or \"openai\")", provider)
 	default:
-		return genhighbay.NewConnectionDirect(&genhighbay.ModelDirect{Provider: provider, ModelName: modelName}), nil
+		return genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{Provider: provider, ModelName: modelName}), nil
 	}
 }
 
@@ -343,7 +343,7 @@ func heldNames(held map[string]modelsettings.Settings) map[string][]string {
 // HIGHBAY_LIVE_MODEL_* variable, then the choice's HIGHBAY_LIVE_MODEL_*
 // variables. The chosen provider's settings are added only by the launch,
 // from the held snapshot, so the hand-over is their one source.
-func liveTargetEnv(base []string, choice genhighbay.Connection) []string {
+func liveTargetEnv(base []string, choice genhighbay.ModelEndpoint) []string {
 	_, rest := modelsettings.Split(base)
 	out := make([]string, 0, len(rest)+2)
 	for _, kv := range rest {

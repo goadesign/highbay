@@ -68,7 +68,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.NoError(t, err)
 			beforeBuild, ok := before.Build.AsStarted()
 			require.True(t, ok)
-			require.Equal(t, genhighbay.BuildTakingKindPassed, beforeBuild.Taking.Kind())
+			require.Equal(t, genhighbay.BuildDispositionKindPassed, beforeBuild.Taking.Kind())
 			productionBuildGit(t, repo, "merge", "--no-ff", "--no-edit", candidate)
 			writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "current branch after merge\n"})
 			productionBuildGit(t, repo, "add", "--", "later.txt")
@@ -78,7 +78,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.NoError(t, err)
 			mergedBuild, ok := merged.Build.AsStarted()
 			require.True(t, ok)
-			require.Equal(t, genhighbay.BuildTakingKindMerged, mergedBuild.Taking.Kind())
+			require.Equal(t, genhighbay.BuildDispositionKindMerged, mergedBuild.Taking.Kind())
 			assert.True(t, mergedBuild.InForce)
 			assert.False(t, merged.DraftedBeforeDrop)
 			// A follow-up adds an Example and changes a service contract on
@@ -121,16 +121,16 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			assert.False(t, next.Build.Builder.Read)
 			assert.False(t, next.Build.TestWriter.Read)
 			assert.Zero(t, next.Build.TestWriter.Report)
-			wantTests := genhighbay.TestsKindAssigned
+			wantTests := genhighbay.WrittenTestProgressKindAssigned
 			if configured {
-				wantTests = genhighbay.TestsKindNotUsed
+				wantTests = genhighbay.WrittenTestProgressKindNotUsed
 			}
 			assert.Equal(t, wantTests, next.Build.TestWriter.Tests.Kind())
 			public, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
 			publicBuild, ok := public.Build.AsStarted()
 			require.True(t, ok)
-			assert.Equal(t, genhighbay.BuildTakingKindBuilding, publicBuild.Taking.Kind(), "old pass does not carry to the new build")
+			assert.Equal(t, genhighbay.BuildDispositionKindBuilding, publicBuild.Taking.Kind(), "old pass does not carry to the new build")
 			cp.mu.RLock()
 			saved, found, err := cp.cards.loadOpenBuild()
 			cp.mu.RUnlock()

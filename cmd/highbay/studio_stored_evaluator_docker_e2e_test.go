@@ -106,7 +106,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, setupCtx, client, "propose_change", args))
+	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "propose_change", args))
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	require.Len(t, proposed.Ambiguities, 1)
@@ -118,7 +118,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		Examples: proposed.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
-	card, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, setupCtx, client, "confirm_intent", args))
+	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "confirm_intent", args))
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)
 	phaseStart = time.Now()
@@ -152,7 +152,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	})
 	require.NoError(t, err)
 	phaseStart = time.Now()
-	started, err := genhighbay.DecodeLiveTargetResult(trustedSuiteCall(t, liveCtx, client, "start_live_target", args))
+	started, err := genhighbay.DecodeLiveTargetRecord(trustedSuiteCall(t, liveCtx, client, "start_live_target", args))
 	t.Logf("start live target: %s", time.Since(phaseStart))
 	require.NoError(t, err)
 	assert.Equal(t, candidateCommit, started.CandidateCommit)
@@ -205,7 +205,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	verificationCtx, cancelVerification := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelVerification()
 	phaseStart = time.Now()
-	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(t, verificationCtx, client, "verify_change", args))
+	run, err := genhighbay.DecodeVerificationRun(trustedSuiteCall(t, verificationCtx, client, "verify_change", args))
 	require.NoError(t, err)
 	require.NotEmpty(t, run.RunID)
 	runID := run.RunID
@@ -223,7 +223,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		assert.Equal(t, card.RequestRevision, run.RequestRevision)
 		assert.Equal(t, candidateCommit, run.CandidateCommit)
 		assert.Equal(t, suiteCommit, run.SuiteCommit)
-		assert.Equal(t, genhighbay.NewTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}), run.TestSource, "the operator's evaluator runs")
+		assert.Equal(t, genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}), run.TestSource, "the operator's evaluator runs")
 		if completed, ok := run.State.AsCompleted(); ok {
 			done = completed
 			break
@@ -238,7 +238,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 			t.Fatalf("verification phase did not finish: %v", verificationCtx.Err())
 		case <-ticker.C:
 		}
-		run, err = genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(t, verificationCtx, client, "get_verification", args))
+		run, err = genhighbay.DecodeVerificationRun(trustedSuiteCall(t, verificationCtx, client, "get_verification", args))
 		require.NoError(t, err)
 	}
 	t.Logf("verify change: %s", time.Since(phaseStart))
@@ -278,12 +278,12 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	require.NoError(t, err)
 	approvalCtx, cancelApproval := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelApproval()
-	approved, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "approve_merge", approveArgs))
+	approved, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, approvalCtx, client, "approve_merge", approveArgs))
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, approved.RequestRevision, "approval does not change the card's revision")
 	suiteID := promotion.Binaries[0] + "_acceptance"
 	const environment = "scripted-model"
-	want := &genhighbay.ApprovalItem{
+	want := &genhighbay.PromotionApproval{
 		ApprovedBy:      "operator@example.com",
 		ReportDigest:    done.Report.ReportDigest,
 		CandidateCommit: candidateCommit,
@@ -292,7 +292,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		Environment:     environment,
 		Artifacts:       saved.Report.Binding.Artifacts,
 		ScenarioCount:   saved.Report.Counts.Required,
-		TestSource:      genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+		TestSource:      genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 	}
 	assert.Equal(t, want, approved.Approval)
 	assert.Nil(t, approved.UnverifiedApproval)
@@ -301,9 +301,9 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 
 	changeArgs, err := genhighbay.EncodeGetChangePayload(&genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
-	readCard := func() *genhighbay.ChangeCardResult {
+	readCard := func() *genhighbay.ChangeCard {
 		t.Helper()
-		read, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
+		read, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
 		require.NoError(t, err)
 		assert.Equal(t, card.RequestRevision, read.RequestRevision)
 		return read

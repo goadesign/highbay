@@ -65,7 +65,7 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 		completed, ok := listed.Runs[1].State.AsCompleted()
 		require.True(t, ok)
 		assert.True(t, completed.Report.Passed, "historical verdict does not change")
-		assert.Equal(t, genhighbay.NewTestSourceWrittenTests(&genhighbay.AgentWrittenTests{
+		assert.Equal(t, genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{
 			Commit: oldCommit, Notice: writtenTestsNotice,
 		}), listed.Runs[1].TestSource)
 	}
@@ -114,7 +114,7 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 
 	updated, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{},
-		Examples: append(card.Examples, &genhighbay.ExampleItem{
+		Examples: append(card.Examples, &genhighbay.AcceptanceExample{
 			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
 			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
 		}),

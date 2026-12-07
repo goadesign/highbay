@@ -38,7 +38,7 @@ func fixtureHandoff(t *testing.T) (serverHandoff, controlplane.ModelState) {
 	require.NoError(t, err)
 	model := controlplane.ModelState{
 		Settings:   []modelsettings.Settings{anthropic, openai},
-		Connection: genhighbay.NewConnectionDirect(&genhighbay.ModelDirect{Provider: "openai", ModelName: "gpt-5.4-mini"}),
+		Connection: genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{Provider: "openai", ModelName: "gpt-5.4-mini"}),
 	}
 	sessions := map[string]string{
 		strings.Repeat("a", 64): "user-" + strings.Repeat("b", 64),
@@ -51,7 +51,7 @@ func fixtureHandoff(t *testing.T) (serverHandoff, controlplane.ModelState) {
 // settings keep their values behind functions, which do not compare.
 func assertModelState(t *testing.T, want, got controlplane.ModelState) {
 	t.Helper()
-	describe := func(state controlplane.ModelState) (map[string][]string, genhighbay.Connection) {
+	describe := func(state controlplane.ModelState) (map[string][]string, genhighbay.ModelEndpoint) {
 		settings := map[string][]string{}
 		for _, held := range state.Settings {
 			settings[held.Provider()] = held.Environ()
@@ -101,7 +101,7 @@ func TestServerHandoffRoundTrip(t *testing.T) {
 	})
 
 	t.Run("nothing in memory", func(t *testing.T) {
-		none := genhighbay.NewConnectionNone(&genhighbay.ModelNone{})
+		none := genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})
 		offered := newServerHandoff(nil, controlplane.ModelState{Connection: none})
 		read, entry, err := offered.offer()
 		require.NoError(t, err)

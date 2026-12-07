@@ -371,7 +371,7 @@ func TestAFailedSaveKeepsThePreviousCard(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, os.Chmod(dir, 0o700)) })
 
 	_, err = cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, Examples: []*genhighbay.ExampleItem{{
+		ChangeID: "chg", RequestRevision: card.RequestRevision, Examples: []*genhighbay.AcceptanceExample{{
 			ID: "chg-check-02", Scenario: "Another refund", InputSummary: "Order total $10.00",
 			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 		}},
@@ -389,13 +389,13 @@ func TestAFailedSaveKeepsThePreviousCard(t *testing.T) {
 func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
-	recorded := &genhighbay.ApprovalItem{
+	recorded := &genhighbay.PromotionApproval{
 		ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 5,
 	}
 	expectedApproval := *recorded
-	expectedApproval.TestSource = genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
+	expectedApproval.TestSource = genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
 
 	// Without promotion settings, the saved approval is valid as long as the
 	// chosen tests' commit matches.
@@ -426,7 +426,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	assert.Equal(t, approved, saved.card, "the approval itself stays saved, unchanged")
 	approved.Approval = nil
 	approved.UnverifiedApproval = got.UnverifiedApproval
-	approved.DesignUpdates = &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdateItem{}}
+	approved.DesignUpdates = &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdate{}}
 	assert.Equal(t, approved, got, "the rest of the card is served with unverified_approval")
 }
 
@@ -442,11 +442,11 @@ func TestSavedCardInTodaysUntaggedFormWithApprovalDecodes(t *testing.T) {
 	reportDigest := strings.Repeat("d", 64)
 	artifactDigest := strings.Repeat("e", 64)
 	confirmedBy := "alice@example.com"
-	base := &genhighbay.ChangeCardResult{
+	base := &genhighbay.ChangeCard{
 		ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds up to $50 are instant.",
 		Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.AmbiguityQuestion{},
 		Answers: map[string]string{}, PreservedBehaviors: []string{}, ConfirmedBy: &confirmedBy,
-		Examples: []*genhighbay.ExampleItem{{
+		Examples: []*genhighbay.AcceptanceExample{{
 			ID: "chg-check-01", Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 		}},
@@ -469,11 +469,11 @@ func TestSavedCardInTodaysUntaggedFormWithApprovalDecodes(t *testing.T) {
 	got, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	require.NotNil(t, got.Approval, "returned while the chooser gives its SuiteCommit")
-	assert.Equal(t, &genhighbay.ApprovalItem{
+	assert.Equal(t, &genhighbay.PromotionApproval{
 		ApprovedBy: "alice@example.com", ReportDigest: reportDigest, CandidateCommit: candidateCommit,
 		SuiteID: "orders", SuiteCommit: suiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"orders": artifactDigest}, ScenarioCount: 5,
-		TestSource: genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 	}, got.Approval)
 
 	// When the chooser gives another commit, the saved approval is hidden.
@@ -492,11 +492,11 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 	confirmedBy := "alice@example.com"
 	cases := []struct {
 		name string
-		card *genhighbay.ChangeCardResult
+		card *genhighbay.ChangeCard
 	}{
 		{
 			name: "confirmed with approval and populated collections",
-			card: &genhighbay.ChangeCardResult{
+			card: &genhighbay.ChangeCard{
 				ChangeID: "chg-full",
 				Status:   StatusConfirmed,
 				Prompt:   "Refunds up to $50 are instant.",
@@ -505,32 +505,32 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 					ID: "chg-full-ambiguity-01", Question: "Include tax?", Options: []string{"yes", "no"},
 				}},
 				Answers: map[string]string{"chg-full-ambiguity-01": "yes"},
-				Examples: []*genhighbay.ExampleItem{{
+				Examples: []*genhighbay.AcceptanceExample{{
 					ID: "chg-full-check-01", Scenario: "Limit", InputSummary: "$50",
 					ExpectedOutcome: "Instant", VerificationKind: "deterministic",
 				}},
 				PreservedBehaviors: []string{"Over $50 requires manager."},
 				ConfirmedBy:        &confirmedBy,
-				Approval: &genhighbay.ApprovalItem{
+				Approval: &genhighbay.PromotionApproval{
 					ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("a", 64),
 					CandidateCommit: strings.Repeat("b", 40), SuiteID: "orders",
 					SuiteCommit: strings.Repeat("c", 40), Environment: "sim",
 					Artifacts: map[string]string{"orders": strings.Repeat("d", 64)}, ScenarioCount: 3,
 				},
-				UnverifiedApproval: &genhighbay.UnverifiedApprovalItem{
-					Approval: &genhighbay.ApprovalItem{ApprovedBy: "must-not-persist"},
+				UnverifiedApproval: &genhighbay.UnverifiedApproval{
+					Approval: &genhighbay.PromotionApproval{ApprovedBy: "must-not-persist"},
 					Reason:   "response-only field must never be written to disk",
 				},
 			},
 		},
 		{
 			name: "needs_confirmation with nil optional fields and nil/empty collections",
-			card: &genhighbay.ChangeCardResult{
+			card: &genhighbay.ChangeCard{
 				ChangeID: "chg-minimal",
 				Status:   StatusNeedsConfirmation,
 				Prompt:   "Add audit log.",
 				Summary:  "Write audit log entries.",
-				Examples: []*genhighbay.ExampleItem{{
+				Examples: []*genhighbay.AcceptanceExample{{
 					ID: "chg-minimal-check-01", Scenario: "Audit", InputSummary: "Action",
 					ExpectedOutcome: "Logged", VerificationKind: "deterministic",
 				}},
@@ -566,14 +566,14 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 
 // saveCard saves a confirmed card "chg" owned by alice, with approval, in
 // cp's store and returns it.
-func saveCard(t *testing.T, cp *ControlPlane, approval *genhighbay.ApprovalItem) *genhighbay.ChangeCardResult {
+func saveCard(t *testing.T, cp *ControlPlane, approval *genhighbay.PromotionApproval) *genhighbay.ChangeCard {
 	t.Helper()
 	confirmedBy := "alice@example.com"
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds up to $50 are instant.",
 		Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.AmbiguityQuestion{},
 		Answers: map[string]string{}, PreservedBehaviors: []string{}, ConfirmedBy: &confirmedBy,
-		Examples: []*genhighbay.ExampleItem{{
+		Examples: []*genhighbay.AcceptanceExample{{
 			ID: "chg-check-01", Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 		}},
@@ -617,7 +617,7 @@ func TestAnUnfinishedSaveIsHarmless(t *testing.T) {
 	assert.Equal(t, card, got, "the saved card is untouched")
 
 	updated, err := next.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, Examples: []*genhighbay.ExampleItem{{
+		ChangeID: "chg", RequestRevision: card.RequestRevision, Examples: []*genhighbay.AcceptanceExample{{
 			ID: "chg-check-02", Scenario: "Another refund", InputSummary: "Order total $10.00",
 			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 		}},
@@ -625,7 +625,7 @@ func TestAnUnfinishedSaveIsHarmless(t *testing.T) {
 	require.NoError(t, err)
 	got, err = next.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	updated.DesignUpdates = &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdateItem{}}
+	updated.DesignUpdates = &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdate{}}
 	assert.Equal(t, updated, got, "the next save overwrites the staging file and publishes")
 	assert.NoFileExists(t, filepath.Join(dir, stagingFile), "the rename consumed it")
 }
@@ -640,7 +640,7 @@ func TestCardsWithInvalidUTF8RoundTrip(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	confirmedBy := "alice\xff"
-	card := &genhighbay.ChangeCardResult{ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds \xff", ConfirmedBy: &confirmedBy}
+	card := &genhighbay.ChangeCard{ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds \xff", ConfirmedBy: &confirmedBy}
 	rev, err := computeCanonicalRevision(card, "alice\xff", "")
 	require.NoError(t, err)
 	card.RequestRevision = rev
@@ -661,7 +661,7 @@ func TestStagingDoesNotFollowLinks(t *testing.T) {
 	require.NoError(t, os.Symlink(victim, filepath.Join(cp.cards.dir, stagingFile)))
 
 	confirmedBy := "alice@example.com"
-	card := &genhighbay.ChangeCardResult{ChangeID: "chg", Status: StatusConfirmed, ConfirmedBy: &confirmedBy}
+	card := &genhighbay.ChangeCard{ChangeID: "chg", Status: StatusConfirmed, ConfirmedBy: &confirmedBy}
 	err := cp.cards.save(storedChangeCard{card: card, owner: "alice@example.com"})
 	assert.ErrorContains(t, err, "save change card")
 	data, err := os.ReadFile(victim)

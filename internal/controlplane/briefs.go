@@ -44,7 +44,7 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 // RecoverBriefSubmission finds a saved browser submission without uploading the files again.
 func (c *ControlPlane) RecoverBriefSubmission(
 	ctx context.Context, p *genhighbay.RecoverBriefSubmissionPayload,
-) (*genhighbay.BriefSubmissionLookup, error) {
+) (*genhighbay.BriefSubmissionRecord, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated browser session is required"))
@@ -54,7 +54,7 @@ func (c *ControlPlane) RecoverBriefSubmission(
 	if err != nil {
 		return nil, err
 	}
-	var result genhighbay.BriefSubmissionLookup
+	var result genhighbay.BriefSubmissionRecord
 	if found {
 		result.Submission.SetSaved(submittedBrief(brief))
 	} else {

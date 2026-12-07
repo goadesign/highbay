@@ -1,6 +1,6 @@
 // Design updates shows the saved edits and offers the actions their current state permits.
 import React, { useEffect, useState } from "react";
-import type { Operations, DesignUpdateItem, DesignUpdates as SavedDesignUpdates } from "../../types";
+import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { Badge, Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
@@ -23,7 +23,7 @@ interface DesignUpdatesProps {
   onRestore: (revision: string) => void;
 }
 
-const STATUS: Record<DesignUpdateItem["status"]["state"], string> = {
+const STATUS: Record<DesignUpdate["status"]["state"], string> = {
   pending: "Pending", applying: "Applying", needs_attention: "Needs you",
   applied: "Applied", not_applied: "Not applied", cancelled: "Cancelled",
 };
@@ -58,7 +58,7 @@ export function DesignUpdates(props: DesignUpdatesProps) {
 }
 
 /** UpdateRow keeps the original input with the disposition the server recorded. */
-function UpdateRow({ item, controls }: { item: DesignUpdateItem; controls: DesignUpdatesProps }) {
+function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpdatesProps }) {
   const [readText, setReadText] = useState(false);
   const { input, source, status, update_id: id } = item;
   const canCancel = status.state === "pending" || (status.state === "needs_attention" && status.attention.kind !== "conflict");
@@ -110,7 +110,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdateItem; controls: Desig
 
 /** UpdateAttention shows the saved question or the two edits and their shared base. */
 function UpdateAttention({ attention, id, controls }: {
-  attention: Extract<DesignUpdateItem["status"], { state: "needs_attention" }>["attention"];
+  attention: Extract<DesignUpdate["status"], { state: "needs_attention" }>["attention"];
   id: string;
   controls: DesignUpdatesProps;
 }) {

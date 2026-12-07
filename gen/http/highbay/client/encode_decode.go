@@ -249,7 +249,7 @@ func DecodeProposeChangeResponse(decoder func(*http.Response) goahttp.Decoder, r
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "propose_change", err)
 			}
-			res := NewProposeChangeChangeCardResultOK(&body)
+			res := NewProposeChangeChangeCardOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -416,7 +416,7 @@ func DecodeReviseChangeResponse(decoder func(*http.Response) goahttp.Decoder, re
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "revise_change", err)
 			}
-			res := NewReviseChangeChangeCardResultOK(&body)
+			res := NewReviseChangeChangeCardOK(&body)
 			return res, nil
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
@@ -583,7 +583,7 @@ func DecodeConfirmIntentResponse(decoder func(*http.Response) goahttp.Decoder, r
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "confirm_intent", err)
 			}
-			res := NewConfirmIntentChangeCardResultOK(&body)
+			res := NewConfirmIntentChangeCardOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -733,7 +733,7 @@ func DecodeGetChangeResponse(decoder func(*http.Response) goahttp.Decoder, resto
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "get_change", err)
 			}
-			res := NewGetChangeChangeCardResultOK(&body)
+			res := NewGetChangeChangeCardOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -846,7 +846,7 @@ func DecodeDeclineRevisionResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "decline_revision", err)
 			}
-			res := NewDeclineRevisionChangeCardResultOK(&body)
+			res := NewDeclineRevisionChangeCardOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -1328,7 +1328,7 @@ func DecodeStartLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "start_live_target", err)
 			}
-			res := NewStartLiveTargetResultOK(&body)
+			res := NewStartLiveTargetLiveTargetRecordOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -1733,7 +1733,7 @@ func DecodeVerifyChangeResponse(decoder func(*http.Response) goahttp.Decoder, re
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "verify_change", err)
 			}
-			res := NewVerifyChangeVerificationStatusResultOK(&body)
+			res := NewVerifyChangeVerificationRunOK(&body)
 			return res, nil
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
@@ -1992,7 +1992,7 @@ func DecodeGetVerificationResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "get_verification", err)
 			}
-			res := NewGetVerificationVerificationStatusResultOK(&body)
+			res := NewGetVerificationVerificationRunOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -2247,7 +2247,7 @@ func DecodeApproveMergeResponse(decoder func(*http.Response) goahttp.Decoder, re
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "approve_merge", err)
 			}
-			res := NewApproveMergeChangeCardResultOK(&body)
+			res := NewApproveMergeChangeCardOK(&body)
 			return res, nil
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
@@ -2550,7 +2550,7 @@ func DecodeConfigureModelResponse(decoder func(*http.Response) goahttp.Decoder, 
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "configure_model", err)
 			}
-			res := NewConfigureModelModelConfigResultOK(&body)
+			res := NewConfigureModelModelConfigOK(&body)
 			return res, nil
 		case http.StatusUnprocessableEntity:
 			var (
@@ -2745,7 +2745,7 @@ func DecodeHandOverModelSettingsResponse(decoder func(*http.Response) goahttp.De
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "hand_over_model_settings", err)
 			}
-			res := NewHandOverModelSettingsResultOK(&body)
+			res := NewHandOverModelSettingsModelSettingsOK(&body)
 			return res, nil
 		case http.StatusUnprocessableEntity:
 			var (
@@ -3906,7 +3906,7 @@ func DecodeRefreshStoryResponse(decoder func(*http.Response) goahttp.Decoder, re
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
 			}
-			res := NewRefreshStoryStoryRefreshResultOK(&body)
+			res := NewRefreshStoryStoryRefreshOK(&body)
 			return res, nil
 		case http.StatusUnprocessableEntity:
 			var (
@@ -4015,7 +4015,7 @@ func DecodeGetStoryRefreshResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "get_story_refresh", err)
 			}
-			res := NewGetStoryRefreshResultOK(&body)
+			res := NewGetStoryRefreshStoryRefreshOK(&body)
 			return res, nil
 		case http.StatusForbidden:
 			var (
@@ -5778,7 +5778,7 @@ func DecodeMergeChangeResponse(decoder func(*http.Response) goahttp.Decoder, res
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "merge_change", err)
 			}
-			res := NewMergeChangeResultOK(&body)
+			res := NewMergeChangeMergedBranchOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -6008,7 +6008,7 @@ func DecodeApproveAndMergeResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "approve_and_merge", err)
 			}
-			res := NewApproveAndMergeMergeChangeResultOK(&body)
+			res := NewApproveAndMergeMergedBranchOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -6694,7 +6694,7 @@ func DecodeRecoverBriefSubmissionResponse(decoder func(*http.Response) goahttp.D
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "recover_brief_submission", err)
 			}
-			res := NewRecoverBriefSubmissionBriefSubmissionLookupOK(&body)
+			res := NewRecoverBriefSubmissionBriefSubmissionRecordOK(&body)
 			return res, nil
 		case http.StatusForbidden:
 			var (
@@ -8876,7 +8876,7 @@ func DecodeReportTestsFinishedResponse(decoder func(*http.Response) goahttp.Deco
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "report_tests_finished", err)
 			}
-			res := NewReportTestsFinishedTestWriterAssignmentItemOK(&body)
+			res := NewReportTestsFinishedTestWriterAssignmentSummaryOK(&body)
 			return res, nil
 		case http.StatusBadRequest:
 			var (
@@ -9257,9 +9257,9 @@ func (c *Client) BuildReviewVerificationRequest(ctx context.Context, v any) (*ht
 		runID string
 	)
 	{
-		p, ok := v.(*highbay.GetVerificationPayload)
+		p, ok := v.(*highbay.ReviewVerificationPayload)
 		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "review_verification", "*highbay.GetVerificationPayload", v)
+			return nil, goahttp.ErrInvalidType("highbay", "review_verification", "*highbay.ReviewVerificationPayload", v)
 		}
 		runID = p.RunID
 	}
@@ -9450,7 +9450,7 @@ func DecodeGetStudioSnapshotResponse(decoder func(*http.Response) goahttp.Decode
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "get_studio_snapshot", err)
 			}
-			res := NewGetStudioSnapshotResultOK(&body)
+			res := NewGetStudioSnapshotStudioSnapshotOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -9590,7 +9590,7 @@ func DecodeAnswerDecisionResponse(decoder func(*http.Response) goahttp.Decoder, 
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "answer_decision", err)
 			}
-			res := NewAnswerDecisionStudioSnapshotResultOK(&body)
+			res := NewAnswerDecisionStudioSnapshotOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -10060,7 +10060,7 @@ func DecodeRecordDissentResponseResponse(decoder func(*http.Response) goahttp.De
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "record_dissent_response", err)
 			}
-			res := NewRecordDissentResponseSkepticFindingItemOK(&body)
+			res := NewRecordDissentResponseSkepticFindingOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -10454,7 +10454,7 @@ func DecodeSubmitDesignUpdateResponse(decoder func(*http.Response) goahttp.Decod
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "submit_design_update", err)
 			}
-			res := NewSubmitDesignUpdateDesignUpdateItemAccepted(&body)
+			res := NewSubmitDesignUpdateDesignUpdateAccepted(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -10609,7 +10609,7 @@ func DecodeOpenDesignDocumentResponse(decoder func(*http.Response) goahttp.Decod
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "open_design_document", err)
 			}
-			res := NewOpenDesignDocumentResultOK(&body)
+			res := NewOpenDesignDocumentEditableDesignDocumentOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -10750,7 +10750,7 @@ func DecodeCancelDesignUpdateResponse(decoder func(*http.Response) goahttp.Decod
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "cancel_design_update", err)
 			}
-			res := NewCancelDesignUpdateDesignUpdateItemOK(&body)
+			res := NewCancelDesignUpdateDesignUpdateOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -10907,7 +10907,7 @@ func DecodeResolveDesignUpdateResponse(decoder func(*http.Response) goahttp.Deco
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "resolve_design_update", err)
 			}
-			res := NewResolveDesignUpdateDesignUpdateItemOK(&body)
+			res := NewResolveDesignUpdateDesignUpdateOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -11063,7 +11063,7 @@ func DecodeUndoDesignUpdateResponse(decoder func(*http.Response) goahttp.Decoder
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "undo_design_update", err)
 			}
-			res := NewUndoDesignUpdateDesignUpdateItemAccepted(&body)
+			res := NewUndoDesignUpdateDesignUpdateAccepted(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -11218,7 +11218,7 @@ func DecodeRestoreDesignRevisionResponse(decoder func(*http.Response) goahttp.De
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "restore_design_revision", err)
 			}
-			res := NewRestoreDesignRevisionDesignUpdateItemAccepted(&body)
+			res := NewRestoreDesignRevisionDesignUpdateAccepted(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -11753,10 +11753,11 @@ func unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(v *Ambigui
 	return res
 }
 
-// unmarshalExampleItemResponseBodyToHighbayExampleItem builds a value of type
-// *highbay.ExampleItem from a value of type *ExampleItemResponseBody.
-func unmarshalExampleItemResponseBodyToHighbayExampleItem(v *ExampleItemResponseBody) *highbay.ExampleItem {
-	res := &highbay.ExampleItem{
+// unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample builds a
+// value of type *highbay.AcceptanceExample from a value of type
+// *AcceptanceExampleResponseBody.
+func unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(v *AcceptanceExampleResponseBody) *highbay.AcceptanceExample {
+	res := &highbay.AcceptanceExample{
 		ID:               *v.ID,
 		Scenario:         *v.Scenario,
 		InputSummary:     *v.InputSummary,
@@ -11767,39 +11768,37 @@ func unmarshalExampleItemResponseBodyToHighbayExampleItem(v *ExampleItemResponse
 	return res
 }
 
-// unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem builds a
-// value of type *highbay.StorySummaryItem from a value of type
-// *StorySummaryItemResponseBody.
-func unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(v *StorySummaryItemResponseBody) *highbay.StorySummaryItem {
-	res := &highbay.StorySummaryItem{
+// unmarshalStorySummaryResponseBodyToHighbayStorySummary builds a value of
+// type *highbay.StorySummary from a value of type *StorySummaryResponseBody.
+func unmarshalStorySummaryResponseBodyToHighbayStorySummary(v *StorySummaryResponseBody) *highbay.StorySummary {
+	res := &highbay.StorySummary{
 		Name:        *v.Name,
 		Description: v.Description,
 	}
-	res.Actors = make([]*highbay.StoryActorItem, len(v.Actors))
+	res.Actors = make([]*highbay.StoryActor, len(v.Actors))
 	for i, val := range v.Actors {
 		if val == nil {
 			res.Actors[i] = nil
 			continue
 		}
-		res.Actors[i] = unmarshalStoryActorItemResponseBodyToHighbayStoryActorItem(val)
+		res.Actors[i] = unmarshalStoryActorResponseBodyToHighbayStoryActor(val)
 	}
-	res.Flows = make([]*highbay.StoryFlowItem, len(v.Flows))
+	res.Flows = make([]*highbay.StoryFlow, len(v.Flows))
 	for i, val := range v.Flows {
 		if val == nil {
 			res.Flows[i] = nil
 			continue
 		}
-		res.Flows[i] = unmarshalStoryFlowItemResponseBodyToHighbayStoryFlowItem(val)
+		res.Flows[i] = unmarshalStoryFlowResponseBodyToHighbayStoryFlow(val)
 	}
 
 	return res
 }
 
-// unmarshalStoryActorItemResponseBodyToHighbayStoryActorItem builds a value of
-// type *highbay.StoryActorItem from a value of type
-// *StoryActorItemResponseBody.
-func unmarshalStoryActorItemResponseBodyToHighbayStoryActorItem(v *StoryActorItemResponseBody) *highbay.StoryActorItem {
-	res := &highbay.StoryActorItem{
+// unmarshalStoryActorResponseBodyToHighbayStoryActor builds a value of type
+// *highbay.StoryActor from a value of type *StoryActorResponseBody.
+func unmarshalStoryActorResponseBodyToHighbayStoryActor(v *StoryActorResponseBody) *highbay.StoryActor {
+	res := &highbay.StoryActor{
 		Key:         *v.Key,
 		Title:       *v.Title,
 		Description: v.Description,
@@ -11808,62 +11807,61 @@ func unmarshalStoryActorItemResponseBodyToHighbayStoryActorItem(v *StoryActorIte
 	return res
 }
 
-// unmarshalStoryFlowItemResponseBodyToHighbayStoryFlowItem builds a value of
-// type *highbay.StoryFlowItem from a value of type *StoryFlowItemResponseBody.
-func unmarshalStoryFlowItemResponseBodyToHighbayStoryFlowItem(v *StoryFlowItemResponseBody) *highbay.StoryFlowItem {
-	res := &highbay.StoryFlowItem{
+// unmarshalStoryFlowResponseBodyToHighbayStoryFlow builds a value of type
+// *highbay.StoryFlow from a value of type *StoryFlowResponseBody.
+func unmarshalStoryFlowResponseBodyToHighbayStoryFlow(v *StoryFlowResponseBody) *highbay.StoryFlow {
+	res := &highbay.StoryFlow{
 		Key:         *v.Key,
 		Title:       *v.Title,
 		Description: v.Description,
 		Complete:    *v.Complete,
 	}
-	res.Steps = make([]*highbay.StoryStepItem, len(v.Steps))
+	res.Steps = make([]*highbay.StoryStep, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = unmarshalStoryStepItemResponseBodyToHighbayStoryStepItem(val)
+		res.Steps[i] = unmarshalStoryStepResponseBodyToHighbayStoryStep(val)
 	}
-	res.Questions = make([]*highbay.StoryQuestionItem, len(v.Questions))
+	res.Questions = make([]*highbay.StoryQuestion, len(v.Questions))
 	for i, val := range v.Questions {
 		if val == nil {
 			res.Questions[i] = nil
 			continue
 		}
-		res.Questions[i] = unmarshalStoryQuestionItemResponseBodyToHighbayStoryQuestionItem(val)
+		res.Questions[i] = unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(val)
 	}
 
 	return res
 }
 
-// unmarshalStoryStepItemResponseBodyToHighbayStoryStepItem builds a value of
-// type *highbay.StoryStepItem from a value of type *StoryStepItemResponseBody.
-func unmarshalStoryStepItemResponseBodyToHighbayStoryStepItem(v *StoryStepItemResponseBody) *highbay.StoryStepItem {
-	res := &highbay.StoryStepItem{
+// unmarshalStoryStepResponseBodyToHighbayStoryStep builds a value of type
+// *highbay.StoryStep from a value of type *StoryStepResponseBody.
+func unmarshalStoryStepResponseBodyToHighbayStoryStep(v *StoryStepResponseBody) *highbay.StoryStep {
+	res := &highbay.StoryStep{
 		Key:         *v.Key,
 		ActorKey:    *v.ActorKey,
 		Summary:     *v.Summary,
 		Description: v.Description,
 		Kind:        *v.Kind,
 	}
-	res.Questions = make([]*highbay.StoryQuestionItem, len(v.Questions))
+	res.Questions = make([]*highbay.StoryQuestion, len(v.Questions))
 	for i, val := range v.Questions {
 		if val == nil {
 			res.Questions[i] = nil
 			continue
 		}
-		res.Questions[i] = unmarshalStoryQuestionItemResponseBodyToHighbayStoryQuestionItem(val)
+		res.Questions[i] = unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(val)
 	}
 
 	return res
 }
 
-// unmarshalStoryQuestionItemResponseBodyToHighbayStoryQuestionItem builds a
-// value of type *highbay.StoryQuestionItem from a value of type
-// *StoryQuestionItemResponseBody.
-func unmarshalStoryQuestionItemResponseBodyToHighbayStoryQuestionItem(v *StoryQuestionItemResponseBody) *highbay.StoryQuestionItem {
-	res := &highbay.StoryQuestionItem{
+// unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion builds a value of
+// type *highbay.StoryQuestion from a value of type *StoryQuestionResponseBody.
+func unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(v *StoryQuestionResponseBody) *highbay.StoryQuestion {
+	res := &highbay.StoryQuestion{
 		Key:         *v.Key,
 		Prompt:      *v.Prompt,
 		Description: v.Description,
@@ -11876,11 +11874,11 @@ func unmarshalStoryQuestionItemResponseBodyToHighbayStoryQuestionItem(v *StoryQu
 	return res
 }
 
-// unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem builds a
-// value of type *highbay.SkepticFindingItem from a value of type
-// *SkepticFindingItemResponseBody.
-func unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(v *SkepticFindingItemResponseBody) *highbay.SkepticFindingItem {
-	res := &highbay.SkepticFindingItem{
+// unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding builds a value of
+// type *highbay.SkepticFinding from a value of type
+// *SkepticFindingResponseBody.
+func unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(v *SkepticFindingResponseBody) *highbay.SkepticFinding {
+	res := &highbay.SkepticFinding{
 		ID:                     *v.ID,
 		TargetKey:              *v.TargetKey,
 		Kind:                   highbay.SkepticFindingKind(*v.Kind),
@@ -11890,13 +11888,13 @@ func unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(v *Skept
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            *v.StaleTarget,
 	}
-	res.Rechecks = make([]*highbay.SkepticRecheckItem, len(v.Rechecks))
+	res.Rechecks = make([]*highbay.SkepticRecheck, len(v.Rechecks))
 	for i, val := range v.Rechecks {
 		if val == nil {
 			res.Rechecks[i] = nil
 			continue
 		}
-		res.Rechecks[i] = unmarshalSkepticRecheckItemResponseBodyToHighbaySkepticRecheckItem(val)
+		res.Rechecks[i] = unmarshalSkepticRecheckResponseBodyToHighbaySkepticRecheck(val)
 	}
 	if v.KeptAsDesigned != nil {
 		res.KeptAsDesigned = unmarshalSkepticDissentResponseResponseBodyToHighbaySkepticDissentResponse(v.KeptAsDesigned)
@@ -11905,11 +11903,11 @@ func unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(v *Skept
 	return res
 }
 
-// unmarshalSkepticRecheckItemResponseBodyToHighbaySkepticRecheckItem builds a
-// value of type *highbay.SkepticRecheckItem from a value of type
-// *SkepticRecheckItemResponseBody.
-func unmarshalSkepticRecheckItemResponseBodyToHighbaySkepticRecheckItem(v *SkepticRecheckItemResponseBody) *highbay.SkepticRecheckItem {
-	res := &highbay.SkepticRecheckItem{
+// unmarshalSkepticRecheckResponseBodyToHighbaySkepticRecheck builds a value of
+// type *highbay.SkepticRecheck from a value of type
+// *SkepticRecheckResponseBody.
+func unmarshalSkepticRecheckResponseBodyToHighbaySkepticRecheck(v *SkepticRecheckResponseBody) *highbay.SkepticRecheck {
+	res := &highbay.SkepticRecheck{
 		ReviewedRevision: *v.ReviewedRevision,
 		Outcome:          highbay.SkepticRecheckOutcome(*v.Outcome),
 		Observation:      *v.Observation,
@@ -11930,10 +11928,11 @@ func unmarshalSkepticDissentResponseResponseBodyToHighbaySkepticDissentResponse(
 	return res
 }
 
-// unmarshalApprovalItemResponseBodyToHighbayApprovalItem builds a value of
-// type *highbay.ApprovalItem from a value of type *ApprovalItemResponseBody.
-func unmarshalApprovalItemResponseBodyToHighbayApprovalItem(v *ApprovalItemResponseBody) *highbay.ApprovalItem {
-	res := &highbay.ApprovalItem{
+// unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval builds a
+// value of type *highbay.PromotionApproval from a value of type
+// *PromotionApprovalResponseBody.
+func unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(v *PromotionApprovalResponseBody) *highbay.PromotionApproval {
+	res := &highbay.PromotionApproval{
 		ApprovedBy:      *v.ApprovedBy,
 		ReportDigest:    *v.ReportDigest,
 		CandidateCommit: *v.CandidateCommit,
@@ -11993,23 +11992,23 @@ func unmarshalAgentWrittenTestsResponseBodyToHighbayAgentWrittenTests(v *AgentWr
 	return res
 }
 
-// unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem
-// builds a value of type *highbay.UnverifiedApprovalItem from a value of type
-// *UnverifiedApprovalItemResponseBody.
-func unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(v *UnverifiedApprovalItemResponseBody) *highbay.UnverifiedApprovalItem {
-	res := &highbay.UnverifiedApprovalItem{
+// unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval builds a
+// value of type *highbay.UnverifiedApproval from a value of type
+// *UnverifiedApprovalResponseBody.
+func unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(v *UnverifiedApprovalResponseBody) *highbay.UnverifiedApproval {
+	res := &highbay.UnverifiedApproval{
 		Reason: *v.Reason,
 	}
-	res.Approval = unmarshalApprovalItemResponseBodyToHighbayApprovalItem(v.Approval)
+	res.Approval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(v.Approval)
 
 	return res
 }
 
-// unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem
-// builds a value of type *highbay.ProposedRevisionItem from a value of type
-// *ProposedRevisionItemResponseBody.
-func unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(v *ProposedRevisionItemResponseBody) *highbay.ProposedRevisionItem {
-	res := &highbay.ProposedRevisionItem{
+// unmarshalProposedRevisionResponseBodyToHighbayProposedRevision builds a
+// value of type *highbay.ProposedRevision from a value of type
+// *ProposedRevisionResponseBody.
+func unmarshalProposedRevisionResponseBodyToHighbayProposedRevision(v *ProposedRevisionResponseBody) *highbay.ProposedRevision {
+	res := &highbay.ProposedRevision{
 		Prompt:          *v.Prompt,
 		RevisionNote:    v.RevisionNote,
 		Summary:         *v.Summary,
@@ -12026,36 +12025,36 @@ func unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(v *P
 			res.Ambiguities[i] = unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(val)
 		}
 	}
-	res.Examples = make([]*highbay.ExampleItem, len(v.Examples))
+	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = unmarshalExampleItemResponseBodyToHighbayExampleItem(val)
+		res.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
 	}
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = val
 	}
 	if v.Stories != nil {
-		res.Stories = make([]*highbay.StorySummaryItem, len(v.Stories))
+		res.Stories = make([]*highbay.StorySummary, len(v.Stories))
 		for i, val := range v.Stories {
 			if val == nil {
 				res.Stories[i] = nil
 				continue
 			}
-			res.Stories[i] = unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(val)
+			res.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
 		}
 	}
 	if v.SkepticFindings != nil {
-		res.SkepticFindings = make([]*highbay.SkepticFindingItem, len(v.SkepticFindings))
+		res.SkepticFindings = make([]*highbay.SkepticFinding, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
 			if val == nil {
 				res.SkepticFindings[i] = nil
 				continue
 			}
-			res.SkepticFindings[i] = unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(val)
+			res.SkepticFindings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
 		}
 	}
 	if v.DraftAnswers != nil {
@@ -12090,13 +12089,13 @@ func unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v *E
 		ProposalRevision: *v.ProposalRevision,
 		Reported:         *v.Reported,
 	}
-	res.LateFindings = make([]*highbay.SkepticFindingItem, len(v.LateFindings))
+	res.LateFindings = make([]*highbay.SkepticFinding, len(v.LateFindings))
 	for i, val := range v.LateFindings {
 		if val == nil {
 			res.LateFindings[i] = nil
 			continue
 		}
-		res.LateFindings[i] = unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(val)
+		res.LateFindings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
 	}
 
 	return res
@@ -12109,64 +12108,63 @@ func unmarshalDesignUpdatesResponseBodyToHighbayDesignUpdates(v *DesignUpdatesRe
 		PendingCount:   *v.PendingCount,
 		AttentionCount: *v.AttentionCount,
 	}
-	res.Items = make([]*highbay.DesignUpdateItem, len(v.Items))
+	res.Items = make([]*highbay.DesignUpdate, len(v.Items))
 	for i, val := range v.Items {
 		if val == nil {
 			res.Items[i] = nil
 			continue
 		}
-		res.Items[i] = unmarshalDesignUpdateItemResponseBodyToHighbayDesignUpdateItem(val)
+		res.Items[i] = unmarshalDesignUpdateResponseBodyToHighbayDesignUpdate(val)
 	}
 
 	return res
 }
 
-// unmarshalDesignUpdateItemResponseBodyToHighbayDesignUpdateItem builds a
-// value of type *highbay.DesignUpdateItem from a value of type
-// *DesignUpdateItemResponseBody.
-func unmarshalDesignUpdateItemResponseBodyToHighbayDesignUpdateItem(v *DesignUpdateItemResponseBody) *highbay.DesignUpdateItem {
-	res := &highbay.DesignUpdateItem{
+// unmarshalDesignUpdateResponseBodyToHighbayDesignUpdate builds a value of
+// type *highbay.DesignUpdate from a value of type *DesignUpdateResponseBody.
+func unmarshalDesignUpdateResponseBodyToHighbayDesignUpdate(v *DesignUpdateResponseBody) *highbay.DesignUpdate {
+	res := &highbay.DesignUpdate{
 		UpdateID:   *v.UpdateID,
 		AcceptedAt: *v.AcceptedAt,
 		Source:     *v.Source,
 	}
-	res.Base = unmarshalDesignUpdateBaseResponseBodyToHighbayDesignUpdateBase(v.Base)
+	res.Base = unmarshalDesignTextOriginResponseBodyToHighbayDesignTextOrigin(v.Base)
 	switch string(v.Input.Kind()) {
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
-		var obj *highbay.InputBranchDocumentEdit
+		var obj *highbay.DesignUpdateEditBranchDocumentEdit
 		if actual != nil {
-			obj = unmarshalInputDocumentEditResponseBodyToHighbayInputDocumentEdit(actual)
+			obj = unmarshalDesignUpdateEditDocumentEditResponseBodyToHighbayDesignUpdateEditDocumentEdit(actual)
 		}
 		u := res.Input
-		u.SetDocumentEdit((*highbay.InputBranchDocumentEdit)(obj))
+		u.SetDocumentEdit((*highbay.DesignUpdateEditBranchDocumentEdit)(obj))
 		res.Input = u
 	case "answer":
 		actual, _ := v.Input.AsAnswer()
-		var obj *highbay.InputBranchAnswer
+		var obj *highbay.DesignUpdateEditBranchAnswer
 		if actual != nil {
-			obj = unmarshalInputAnswerResponseBodyToHighbayInputAnswer(actual)
+			obj = unmarshalDesignUpdateEditAnswerResponseBodyToHighbayDesignUpdateEditAnswer(actual)
 		}
 		u := res.Input
-		u.SetAnswer((*highbay.InputBranchAnswer)(obj))
+		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
 		res.Input = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
-		var obj *highbay.InputBranchRestore
+		var obj *highbay.DesignUpdateEditBranchRestore
 		if actual != nil {
-			obj = unmarshalInputRestoreResponseBodyToHighbayInputRestore(actual)
+			obj = unmarshalDesignUpdateEditRestoreResponseBodyToHighbayDesignUpdateEditRestore(actual)
 		}
 		u := res.Input
-		u.SetRestore((*highbay.InputBranchRestore)(obj))
+		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
 		res.Input = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
-		var obj *highbay.InputBranchUndo
+		var obj *highbay.DesignUpdateEditBranchUndo
 		if actual != nil {
-			obj = unmarshalInputUndoResponseBodyToHighbayInputUndo(actual)
+			obj = unmarshalDesignUpdateEditUndoResponseBodyToHighbayDesignUpdateEditUndo(actual)
 		}
 		u := res.Input
-		u.SetUndo((*highbay.InputBranchUndo)(obj))
+		u.SetUndo((*highbay.DesignUpdateEditBranchUndo)(obj))
 		res.Input = u
 	}
 	switch string(v.Status.Kind()) {
@@ -12199,12 +12197,12 @@ func unmarshalDesignUpdateItemResponseBodyToHighbayDesignUpdateItem(v *DesignUpd
 		res.Status = u
 	case "applied":
 		actual, _ := v.Status.AsApplied()
-		var obj *highbay.StatusBranchApplied
+		var obj *highbay.DesignUpdateStateBranchApplied
 		if actual != nil {
-			obj = unmarshalStatusAppliedResponseBodyToHighbayStatusApplied(actual)
+			obj = unmarshalDesignUpdateStateAppliedResponseBodyToHighbayDesignUpdateStateApplied(actual)
 		}
 		u := res.Status
-		u.SetApplied((*highbay.StatusBranchApplied)(obj))
+		u.SetApplied((*highbay.DesignUpdateStateBranchApplied)(obj))
 		res.Status = u
 	case "not_applied":
 		actual, _ := v.Status.AsNotApplied()
@@ -12229,61 +12227,62 @@ func unmarshalDesignUpdateItemResponseBodyToHighbayDesignUpdateItem(v *DesignUpd
 	return res
 }
 
-// unmarshalDesignUpdateBaseResponseBodyToHighbayDesignUpdateBase builds a
-// value of type *highbay.DesignUpdateBase from a value of type
-// *DesignUpdateBaseResponseBody.
-func unmarshalDesignUpdateBaseResponseBodyToHighbayDesignUpdateBase(v *DesignUpdateBaseResponseBody) *highbay.DesignUpdateBase {
-	res := &highbay.DesignUpdateBase{}
+// unmarshalDesignTextOriginResponseBodyToHighbayDesignTextOrigin builds a
+// value of type *highbay.DesignTextOrigin from a value of type
+// *DesignTextOriginResponseBody.
+func unmarshalDesignTextOriginResponseBodyToHighbayDesignTextOrigin(v *DesignTextOriginResponseBody) *highbay.DesignTextOrigin {
+	res := &highbay.DesignTextOrigin{}
 	switch string(v.From.Kind()) {
 	case "revision":
 		actual, _ := v.From.AsRevision()
-		var obj *highbay.FromBranchRevision
+		var obj *highbay.DesignTextSourceBranchRevision
 		if actual != nil {
-			obj = unmarshalFromRevisionResponseBodyToHighbayFromRevision(actual)
+			obj = unmarshalDesignTextSourceRevisionResponseBodyToHighbayDesignTextSourceRevision(actual)
 		}
 		u := res.From
-		u.SetRevision((*highbay.FromBranchRevision)(obj))
+		u.SetRevision((*highbay.DesignTextSourceBranchRevision)(obj))
 		res.From = u
 	case "update":
 		actual, _ := v.From.AsUpdate()
-		var obj *highbay.FromBranchUpdate
+		var obj *highbay.DesignTextSourceBranchUpdate
 		if actual != nil {
-			obj = unmarshalFromUpdateResponseBodyToHighbayFromUpdate(actual)
+			obj = unmarshalDesignTextSourceUpdateResponseBodyToHighbayDesignTextSourceUpdate(actual)
 		}
 		u := res.From
-		u.SetUpdate((*highbay.FromBranchUpdate)(obj))
+		u.SetUpdate((*highbay.DesignTextSourceBranchUpdate)(obj))
 		res.From = u
 	}
 
 	return res
 }
 
-// unmarshalFromRevisionResponseBodyToHighbayFromRevision builds a value of
-// type *highbay.FromBranchRevision from a value of type
-// *FromRevisionResponseBody.
-func unmarshalFromRevisionResponseBodyToHighbayFromRevision(v *FromRevisionResponseBody) *highbay.FromBranchRevision {
-	res := &highbay.FromBranchRevision{
+// unmarshalDesignTextSourceRevisionResponseBodyToHighbayDesignTextSourceRevision
+// builds a value of type *highbay.DesignTextSourceBranchRevision from a value
+// of type *DesignTextSourceRevisionResponseBody.
+func unmarshalDesignTextSourceRevisionResponseBodyToHighbayDesignTextSourceRevision(v *DesignTextSourceRevisionResponseBody) *highbay.DesignTextSourceBranchRevision {
+	res := &highbay.DesignTextSourceBranchRevision{
 		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
 }
 
-// unmarshalFromUpdateResponseBodyToHighbayFromUpdate builds a value of type
-// *highbay.FromBranchUpdate from a value of type *FromUpdateResponseBody.
-func unmarshalFromUpdateResponseBodyToHighbayFromUpdate(v *FromUpdateResponseBody) *highbay.FromBranchUpdate {
-	res := &highbay.FromBranchUpdate{
+// unmarshalDesignTextSourceUpdateResponseBodyToHighbayDesignTextSourceUpdate
+// builds a value of type *highbay.DesignTextSourceBranchUpdate from a value of
+// type *DesignTextSourceUpdateResponseBody.
+func unmarshalDesignTextSourceUpdateResponseBodyToHighbayDesignTextSourceUpdate(v *DesignTextSourceUpdateResponseBody) *highbay.DesignTextSourceBranchUpdate {
+	res := &highbay.DesignTextSourceBranchUpdate{
 		UpdateID: *v.UpdateID,
 	}
 
 	return res
 }
 
-// unmarshalInputDocumentEditResponseBodyToHighbayInputDocumentEdit builds a
-// value of type *highbay.InputBranchDocumentEdit from a value of type
-// *InputDocumentEditResponseBody.
-func unmarshalInputDocumentEditResponseBodyToHighbayInputDocumentEdit(v *InputDocumentEditResponseBody) *highbay.InputBranchDocumentEdit {
-	res := &highbay.InputBranchDocumentEdit{
+// unmarshalDesignUpdateEditDocumentEditResponseBodyToHighbayDesignUpdateEditDocumentEdit
+// builds a value of type *highbay.DesignUpdateEditBranchDocumentEdit from a
+// value of type *DesignUpdateEditDocumentEditResponseBody.
+func unmarshalDesignUpdateEditDocumentEditResponseBodyToHighbayDesignUpdateEditDocumentEdit(v *DesignUpdateEditDocumentEditResponseBody) *highbay.DesignUpdateEditBranchDocumentEdit {
+	res := &highbay.DesignUpdateEditBranchDocumentEdit{
 		Path:     *v.Path,
 		Markdown: *v.Markdown,
 	}
@@ -12291,10 +12290,11 @@ func unmarshalInputDocumentEditResponseBodyToHighbayInputDocumentEdit(v *InputDo
 	return res
 }
 
-// unmarshalInputAnswerResponseBodyToHighbayInputAnswer builds a value of type
-// *highbay.InputBranchAnswer from a value of type *InputAnswerResponseBody.
-func unmarshalInputAnswerResponseBodyToHighbayInputAnswer(v *InputAnswerResponseBody) *highbay.InputBranchAnswer {
-	res := &highbay.InputBranchAnswer{
+// unmarshalDesignUpdateEditAnswerResponseBodyToHighbayDesignUpdateEditAnswer
+// builds a value of type *highbay.DesignUpdateEditBranchAnswer from a value of
+// type *DesignUpdateEditAnswerResponseBody.
+func unmarshalDesignUpdateEditAnswerResponseBodyToHighbayDesignUpdateEditAnswer(v *DesignUpdateEditAnswerResponseBody) *highbay.DesignUpdateEditBranchAnswer {
+	res := &highbay.DesignUpdateEditBranchAnswer{
 		DecisionKey: *v.DecisionKey,
 		Answer:      *v.Answer,
 		Selection:   *v.Selection,
@@ -12303,21 +12303,22 @@ func unmarshalInputAnswerResponseBodyToHighbayInputAnswer(v *InputAnswerResponse
 	return res
 }
 
-// unmarshalInputRestoreResponseBodyToHighbayInputRestore builds a value of
-// type *highbay.InputBranchRestore from a value of type
-// *InputRestoreResponseBody.
-func unmarshalInputRestoreResponseBodyToHighbayInputRestore(v *InputRestoreResponseBody) *highbay.InputBranchRestore {
-	res := &highbay.InputBranchRestore{
+// unmarshalDesignUpdateEditRestoreResponseBodyToHighbayDesignUpdateEditRestore
+// builds a value of type *highbay.DesignUpdateEditBranchRestore from a value
+// of type *DesignUpdateEditRestoreResponseBody.
+func unmarshalDesignUpdateEditRestoreResponseBodyToHighbayDesignUpdateEditRestore(v *DesignUpdateEditRestoreResponseBody) *highbay.DesignUpdateEditBranchRestore {
+	res := &highbay.DesignUpdateEditBranchRestore{
 		TargetRevision: *v.TargetRevision,
 	}
 
 	return res
 }
 
-// unmarshalInputUndoResponseBodyToHighbayInputUndo builds a value of type
-// *highbay.InputBranchUndo from a value of type *InputUndoResponseBody.
-func unmarshalInputUndoResponseBodyToHighbayInputUndo(v *InputUndoResponseBody) *highbay.InputBranchUndo {
-	res := &highbay.InputBranchUndo{
+// unmarshalDesignUpdateEditUndoResponseBodyToHighbayDesignUpdateEditUndo
+// builds a value of type *highbay.DesignUpdateEditBranchUndo from a value of
+// type *DesignUpdateEditUndoResponseBody.
+func unmarshalDesignUpdateEditUndoResponseBodyToHighbayDesignUpdateEditUndo(v *DesignUpdateEditUndoResponseBody) *highbay.DesignUpdateEditBranchUndo {
+	res := &highbay.DesignUpdateEditBranchUndo{
 		TargetUpdateID: *v.TargetUpdateID,
 	}
 
@@ -12350,41 +12351,41 @@ func unmarshalDesignUpdateAttentionResponseBodyToHighbayDesignUpdateAttention(v 
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *highbay.AttentionBranchConflict
+		var obj *highbay.DesignUpdateObstacleBranchConflict
 		if actual != nil {
-			obj = unmarshalAttentionConflictResponseBodyToHighbayAttentionConflict(actual)
+			obj = unmarshalDesignUpdateObstacleConflictResponseBodyToHighbayDesignUpdateObstacleConflict(actual)
 		}
 		u := res.Attention
-		u.SetConflict((*highbay.AttentionBranchConflict)(obj))
+		u.SetConflict((*highbay.DesignUpdateObstacleBranchConflict)(obj))
 		res.Attention = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
-		var obj *highbay.AttentionBranchOpenedQuestion
+		var obj *highbay.DesignUpdateObstacleBranchOpenedQuestion
 		if actual != nil {
-			obj = unmarshalAttentionOpenedQuestionResponseBodyToHighbayAttentionOpenedQuestion(actual)
+			obj = unmarshalDesignUpdateObstacleOpenedQuestionResponseBodyToHighbayDesignUpdateObstacleOpenedQuestion(actual)
 		}
 		u := res.Attention
-		u.SetOpenedQuestion((*highbay.AttentionBranchOpenedQuestion)(obj))
+		u.SetOpenedQuestion((*highbay.DesignUpdateObstacleBranchOpenedQuestion)(obj))
 		res.Attention = u
 	case "cannot_apply":
 		actual, _ := v.Attention.AsCannotApply()
-		var obj *highbay.AttentionBranchCannotApply
+		var obj *highbay.DesignUpdateObstacleBranchCannotApply
 		if actual != nil {
-			obj = unmarshalAttentionCannotApplyResponseBodyToHighbayAttentionCannotApply(actual)
+			obj = unmarshalDesignUpdateObstacleCannotApplyResponseBodyToHighbayDesignUpdateObstacleCannotApply(actual)
 		}
 		u := res.Attention
-		u.SetCannotApply((*highbay.AttentionBranchCannotApply)(obj))
+		u.SetCannotApply((*highbay.DesignUpdateObstacleBranchCannotApply)(obj))
 		res.Attention = u
 	}
 
 	return res
 }
 
-// unmarshalAttentionConflictResponseBodyToHighbayAttentionConflict builds a
-// value of type *highbay.AttentionBranchConflict from a value of type
-// *AttentionConflictResponseBody.
-func unmarshalAttentionConflictResponseBodyToHighbayAttentionConflict(v *AttentionConflictResponseBody) *highbay.AttentionBranchConflict {
-	res := &highbay.AttentionBranchConflict{
+// unmarshalDesignUpdateObstacleConflictResponseBodyToHighbayDesignUpdateObstacleConflict
+// builds a value of type *highbay.DesignUpdateObstacleBranchConflict from a
+// value of type *DesignUpdateObstacleConflictResponseBody.
+func unmarshalDesignUpdateObstacleConflictResponseBodyToHighbayDesignUpdateObstacleConflict(v *DesignUpdateObstacleConflictResponseBody) *highbay.DesignUpdateObstacleBranchConflict {
+	res := &highbay.DesignUpdateObstacleBranchConflict{
 		Path:          *v.Path,
 		SectionID:     v.SectionID,
 		BaseText:      *v.BaseText,
@@ -12395,53 +12396,52 @@ func unmarshalAttentionConflictResponseBodyToHighbayAttentionConflict(v *Attenti
 	return res
 }
 
-// unmarshalAttentionOpenedQuestionResponseBodyToHighbayAttentionOpenedQuestion
-// builds a value of type *highbay.AttentionBranchOpenedQuestion from a value
-// of type *AttentionOpenedQuestionResponseBody.
-func unmarshalAttentionOpenedQuestionResponseBodyToHighbayAttentionOpenedQuestion(v *AttentionOpenedQuestionResponseBody) *highbay.AttentionBranchOpenedQuestion {
-	res := &highbay.AttentionBranchOpenedQuestion{
+// unmarshalDesignUpdateObstacleOpenedQuestionResponseBodyToHighbayDesignUpdateObstacleOpenedQuestion
+// builds a value of type *highbay.DesignUpdateObstacleBranchOpenedQuestion
+// from a value of type *DesignUpdateObstacleOpenedQuestionResponseBody.
+func unmarshalDesignUpdateObstacleOpenedQuestionResponseBodyToHighbayDesignUpdateObstacleOpenedQuestion(v *DesignUpdateObstacleOpenedQuestionResponseBody) *highbay.DesignUpdateObstacleBranchOpenedQuestion {
+	res := &highbay.DesignUpdateObstacleBranchOpenedQuestion{
 		QuestionID: *v.QuestionID,
 	}
 
 	return res
 }
 
-// unmarshalAttentionCannotApplyResponseBodyToHighbayAttentionCannotApply
-// builds a value of type *highbay.AttentionBranchCannotApply from a value of
-// type *AttentionCannotApplyResponseBody.
-func unmarshalAttentionCannotApplyResponseBodyToHighbayAttentionCannotApply(v *AttentionCannotApplyResponseBody) *highbay.AttentionBranchCannotApply {
-	res := &highbay.AttentionBranchCannotApply{
+// unmarshalDesignUpdateObstacleCannotApplyResponseBodyToHighbayDesignUpdateObstacleCannotApply
+// builds a value of type *highbay.DesignUpdateObstacleBranchCannotApply from a
+// value of type *DesignUpdateObstacleCannotApplyResponseBody.
+func unmarshalDesignUpdateObstacleCannotApplyResponseBodyToHighbayDesignUpdateObstacleCannotApply(v *DesignUpdateObstacleCannotApplyResponseBody) *highbay.DesignUpdateObstacleBranchCannotApply {
+	res := &highbay.DesignUpdateObstacleBranchCannotApply{
 		Reason: *v.Reason,
 	}
 
 	return res
 }
 
-// unmarshalStatusAppliedResponseBodyToHighbayStatusApplied builds a value of
-// type *highbay.StatusBranchApplied from a value of type
-// *StatusAppliedResponseBody.
-func unmarshalStatusAppliedResponseBodyToHighbayStatusApplied(v *StatusAppliedResponseBody) *highbay.StatusBranchApplied {
-	res := &highbay.StatusBranchApplied{
+// unmarshalDesignUpdateStateAppliedResponseBodyToHighbayDesignUpdateStateApplied
+// builds a value of type *highbay.DesignUpdateStateBranchApplied from a value
+// of type *DesignUpdateStateAppliedResponseBody.
+func unmarshalDesignUpdateStateAppliedResponseBodyToHighbayDesignUpdateStateApplied(v *DesignUpdateStateAppliedResponseBody) *highbay.DesignUpdateStateBranchApplied {
+	res := &highbay.DesignUpdateStateBranchApplied{
 		RequestRevision: *v.RequestRevision,
 		Reworded:        *v.Reworded,
 	}
-	res.Changes = make([]*highbay.StudioChangeItem, len(v.Changes))
+	res.Changes = make([]*highbay.StudioChange, len(v.Changes))
 	for i, val := range v.Changes {
 		if val == nil {
 			res.Changes[i] = nil
 			continue
 		}
-		res.Changes[i] = unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(val)
+		res.Changes[i] = unmarshalStudioChangeResponseBodyToHighbayStudioChange(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem builds a
-// value of type *highbay.StudioChangeItem from a value of type
-// *StudioChangeItemResponseBody.
-func unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(v *StudioChangeItemResponseBody) *highbay.StudioChangeItem {
-	res := &highbay.StudioChangeItem{
+// unmarshalStudioChangeResponseBodyToHighbayStudioChange builds a value of
+// type *highbay.StudioChange from a value of type *StudioChangeResponseBody.
+func unmarshalStudioChangeResponseBodyToHighbayStudioChange(v *StudioChangeResponseBody) *highbay.StudioChange {
+	res := &highbay.StudioChange{
 		Kind:      *v.Kind,
 		Key:       *v.Key,
 		ParentKey: v.ParentKey,
@@ -12604,10 +12604,11 @@ func marshalCP1RevisionAnalysisExampleRequestBodyToHighbayCP1RevisionAnalysisExa
 	return res
 }
 
-// marshalHighbayExampleItemToExampleItemRequestBody builds a value of type
-// *ExampleItemRequestBody from a value of type *highbay.ExampleItem.
-func marshalHighbayExampleItemToExampleItemRequestBody(v *highbay.ExampleItem) *ExampleItemRequestBody {
-	res := &ExampleItemRequestBody{
+// marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody builds a value
+// of type *AcceptanceExampleRequestBody from a value of type
+// *highbay.AcceptanceExample.
+func marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody(v *highbay.AcceptanceExample) *AcceptanceExampleRequestBody {
+	res := &AcceptanceExampleRequestBody{
 		ID:               v.ID,
 		Scenario:         v.Scenario,
 		InputSummary:     v.InputSummary,
@@ -12633,10 +12634,11 @@ func marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(v *highbay.RoleAg
 	return res
 }
 
-// marshalExampleItemRequestBodyToHighbayExampleItem builds a value of type
-// *highbay.ExampleItem from a value of type *ExampleItemRequestBody.
-func marshalExampleItemRequestBodyToHighbayExampleItem(v *ExampleItemRequestBody) *highbay.ExampleItem {
-	res := &highbay.ExampleItem{
+// marshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample builds a value
+// of type *highbay.AcceptanceExample from a value of type
+// *AcceptanceExampleRequestBody.
+func marshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample(v *AcceptanceExampleRequestBody) *highbay.AcceptanceExample {
+	res := &highbay.AcceptanceExample{
 		ID:               v.ID,
 		Scenario:         v.Scenario,
 		InputSummary:     v.InputSummary,
@@ -12662,11 +12664,10 @@ func marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(v *RoleAgentChoic
 	return res
 }
 
-// unmarshalC4ContainerItemResponseBodyToHighbayC4ContainerItem builds a value
-// of type *highbay.C4ContainerItem from a value of type
-// *C4ContainerItemResponseBody.
-func unmarshalC4ContainerItemResponseBodyToHighbayC4ContainerItem(v *C4ContainerItemResponseBody) *highbay.C4ContainerItem {
-	res := &highbay.C4ContainerItem{
+// unmarshalC4ContainerResponseBodyToHighbayC4Container builds a value of type
+// *highbay.C4Container from a value of type *C4ContainerResponseBody.
+func unmarshalC4ContainerResponseBodyToHighbayC4Container(v *C4ContainerResponseBody) *highbay.C4Container {
+	res := &highbay.C4Container{
 		ID:          *v.ID,
 		Name:        *v.Name,
 		Kind:        *v.Kind,
@@ -12676,10 +12677,10 @@ func unmarshalC4ContainerItemResponseBodyToHighbayC4ContainerItem(v *C4Container
 	return res
 }
 
-// unmarshalC4EdgeItemResponseBodyToHighbayC4EdgeItem builds a value of type
-// *highbay.C4EdgeItem from a value of type *C4EdgeItemResponseBody.
-func unmarshalC4EdgeItemResponseBodyToHighbayC4EdgeItem(v *C4EdgeItemResponseBody) *highbay.C4EdgeItem {
-	res := &highbay.C4EdgeItem{
+// unmarshalC4EdgeResponseBodyToHighbayC4Edge builds a value of type
+// *highbay.C4Edge from a value of type *C4EdgeResponseBody.
+func unmarshalC4EdgeResponseBodyToHighbayC4Edge(v *C4EdgeResponseBody) *highbay.C4Edge {
+	res := &highbay.C4Edge{
 		FromID:   *v.FromID,
 		ToID:     *v.ToID,
 		Protocol: *v.Protocol,
@@ -12688,11 +12689,10 @@ func unmarshalC4EdgeItemResponseBodyToHighbayC4EdgeItem(v *C4EdgeItemResponseBod
 	return res
 }
 
-// unmarshalAgentPolicyItemResponseBodyToHighbayAgentPolicyItem builds a value
-// of type *highbay.AgentPolicyItem from a value of type
-// *AgentPolicyItemResponseBody.
-func unmarshalAgentPolicyItemResponseBodyToHighbayAgentPolicyItem(v *AgentPolicyItemResponseBody) *highbay.AgentPolicyItem {
-	res := &highbay.AgentPolicyItem{
+// unmarshalAgentPolicyResponseBodyToHighbayAgentPolicy builds a value of type
+// *highbay.AgentPolicy from a value of type *AgentPolicyResponseBody.
+func unmarshalAgentPolicyResponseBodyToHighbayAgentPolicy(v *AgentPolicyResponseBody) *highbay.AgentPolicy {
+	res := &highbay.AgentPolicy{
 		AgentID:             *v.AgentID,
 		MaxExecutionSeconds: *v.MaxExecutionSeconds,
 		MaxToolCalls:        *v.MaxToolCalls,
@@ -12706,11 +12706,10 @@ func unmarshalAgentPolicyItemResponseBodyToHighbayAgentPolicyItem(v *AgentPolicy
 	return res
 }
 
-// unmarshalToolContractItemResponseBodyToHighbayToolContractItem builds a
-// value of type *highbay.ToolContractItem from a value of type
-// *ToolContractItemResponseBody.
-func unmarshalToolContractItemResponseBodyToHighbayToolContractItem(v *ToolContractItemResponseBody) *highbay.ToolContractItem {
-	res := &highbay.ToolContractItem{
+// unmarshalToolContractResponseBodyToHighbayToolContract builds a value of
+// type *highbay.ToolContract from a value of type *ToolContractResponseBody.
+func unmarshalToolContractResponseBodyToHighbayToolContract(v *ToolContractResponseBody) *highbay.ToolContract {
+	res := &highbay.ToolContract{
 		ID:                   *v.ID,
 		Toolset:              *v.Toolset,
 		Name:                 *v.Name,
@@ -12723,7 +12722,7 @@ func unmarshalToolContractItemResponseBodyToHighbayToolContractItem(v *ToolContr
 		BoundedResult:        *v.BoundedResult,
 	}
 	if v.InputBinding != nil {
-		res.InputBinding = unmarshalToolInputBindingItemResponseBodyToHighbayToolInputBindingItem(v.InputBinding)
+		res.InputBinding = unmarshalToolInputBindingResponseBodyToHighbayToolInputBinding(v.InputBinding)
 	}
 	res.InjectedFields = make([]string, len(v.InjectedFields))
 	for i, val := range v.InjectedFields {
@@ -12733,11 +12732,11 @@ func unmarshalToolContractItemResponseBodyToHighbayToolContractItem(v *ToolContr
 	return res
 }
 
-// unmarshalToolInputBindingItemResponseBodyToHighbayToolInputBindingItem
-// builds a value of type *highbay.ToolInputBindingItem from a value of type
-// *ToolInputBindingItemResponseBody.
-func unmarshalToolInputBindingItemResponseBodyToHighbayToolInputBindingItem(v *ToolInputBindingItemResponseBody) *highbay.ToolInputBindingItem {
-	res := &highbay.ToolInputBindingItem{
+// unmarshalToolInputBindingResponseBodyToHighbayToolInputBinding builds a
+// value of type *highbay.ToolInputBinding from a value of type
+// *ToolInputBindingResponseBody.
+func unmarshalToolInputBindingResponseBodyToHighbayToolInputBinding(v *ToolInputBindingResponseBody) *highbay.ToolInputBinding {
+	res := &highbay.ToolInputBinding{
 		ArgsSchema:               *v.ArgsSchema,
 		TextOnlyArgsSchema:       v.TextOnlyArgsSchema,
 		LookupArgsSchema:         v.LookupArgsSchema,
@@ -12781,13 +12780,13 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
 	}
-	res.Prompts = make([]*highbay.LivePromptItem, len(v.Prompts))
+	res.Prompts = make([]*highbay.LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
 		if val == nil {
 			res.Prompts[i] = nil
 			continue
 		}
-		res.Prompts[i] = unmarshalLivePromptItemResponseBodyToHighbayLivePromptItem(val)
+		res.Prompts[i] = unmarshalLivePromptResponseBodyToHighbayLivePrompt(val)
 	}
 	if v.Services != nil {
 		res.Services = make([]*highbay.LiveServiceTarget, len(v.Services))
@@ -12803,11 +12802,10 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 	return res
 }
 
-// unmarshalLivePromptItemResponseBodyToHighbayLivePromptItem builds a value of
-// type *highbay.LivePromptItem from a value of type
-// *LivePromptItemResponseBody.
-func unmarshalLivePromptItemResponseBodyToHighbayLivePromptItem(v *LivePromptItemResponseBody) *highbay.LivePromptItem {
-	res := &highbay.LivePromptItem{
+// unmarshalLivePromptResponseBodyToHighbayLivePrompt builds a value of type
+// *highbay.LivePrompt from a value of type *LivePromptResponseBody.
+func unmarshalLivePromptResponseBodyToHighbayLivePrompt(v *LivePromptResponseBody) *highbay.LivePrompt {
+	res := &highbay.LivePrompt{
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
@@ -12969,11 +12967,11 @@ func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotComple
 	return res
 }
 
-// unmarshalVerificationStatusResultResponseBodyToHighbayVerificationStatusResult
-// builds a value of type *highbay.VerificationStatusResult from a value of
-// type *VerificationStatusResultResponseBody.
-func unmarshalVerificationStatusResultResponseBodyToHighbayVerificationStatusResult(v *VerificationStatusResultResponseBody) *highbay.VerificationStatusResult {
-	res := &highbay.VerificationStatusResult{
+// unmarshalVerificationRunResponseBodyToHighbayVerificationRun builds a value
+// of type *highbay.VerificationRun from a value of type
+// *VerificationRunResponseBody.
+func unmarshalVerificationRunResponseBodyToHighbayVerificationRun(v *VerificationRunResponseBody) *highbay.VerificationRun {
+	res := &highbay.VerificationRun{
 		RunID:                *v.RunID,
 		ChangeID:             *v.ChangeID,
 		RequestRevision:      *v.RequestRevision,
@@ -12982,26 +12980,6 @@ func unmarshalVerificationStatusResultResponseBodyToHighbayVerificationStatusRes
 		AcceptedAt:           *v.AcceptedAt,
 		InputsCurrent:        *v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
-	}
-	switch string(v.TestSource.Kind()) {
-	case "evaluator":
-		actual, _ := v.TestSource.AsEvaluator()
-		var obj *highbay.OperatorEvaluatorTests
-		if actual != nil {
-			obj = unmarshalOperatorEvaluatorTestsResponseBodyToHighbayOperatorEvaluatorTests(actual)
-		}
-		u := res.TestSource
-		u.SetEvaluator((*highbay.OperatorEvaluatorTests)(obj))
-		res.TestSource = u
-	case "written_tests":
-		actual, _ := v.TestSource.AsWrittenTests()
-		var obj *highbay.AgentWrittenTests
-		if actual != nil {
-			obj = unmarshalAgentWrittenTestsResponseBodyToHighbayAgentWrittenTests(actual)
-		}
-		u := res.TestSource
-		u.SetWrittenTests((*highbay.AgentWrittenTests)(obj))
-		res.TestSource = u
 	}
 	switch string(v.State.Kind()) {
 	case "running":
@@ -13031,6 +13009,26 @@ func unmarshalVerificationStatusResultResponseBodyToHighbayVerificationStatusRes
 		u := res.State
 		u.SetNotCompleted((*highbay.VerificationNotCompleted)(obj))
 		res.State = u
+	}
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *highbay.OperatorEvaluatorTests
+		if actual != nil {
+			obj = unmarshalOperatorEvaluatorTestsResponseBodyToHighbayOperatorEvaluatorTests(actual)
+		}
+		u := res.TestSource
+		u.SetEvaluator((*highbay.OperatorEvaluatorTests)(obj))
+		res.TestSource = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *highbay.AgentWrittenTests
+		if actual != nil {
+			obj = unmarshalAgentWrittenTestsResponseBodyToHighbayAgentWrittenTests(actual)
+		}
+		u := res.TestSource
+		u.SetWrittenTests((*highbay.AgentWrittenTests)(obj))
+		res.TestSource = u
 	}
 
 	return res
@@ -13122,11 +13120,11 @@ func unmarshalTraceSpanResponseBodyToHighbayTraceSpan(v *TraceSpanResponseBody) 
 	return res
 }
 
-// unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem
-// builds a value of type *highbay.StudioDesignDiagnosticItem from a value of
-// type *StudioDesignDiagnosticItemResponseBody.
-func unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(v *StudioDesignDiagnosticItemResponseBody) *highbay.StudioDesignDiagnosticItem {
-	res := &highbay.StudioDesignDiagnosticItem{
+// unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic
+// builds a value of type *highbay.StudioDesignDiagnostic from a value of type
+// *StudioDesignDiagnosticResponseBody.
+func unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(v *StudioDesignDiagnosticResponseBody) *highbay.StudioDesignDiagnostic {
+	res := &highbay.StudioDesignDiagnostic{
 		Code:      *v.Code,
 		File:      v.File,
 		Line:      v.Line,
@@ -13237,11 +13235,11 @@ func marshalHighbayTeamMessageAttachmentToTeamMessageAttachmentRequestBody(v *hi
 	return res
 }
 
-// marshalHighbayRefineChangeContextToRefineChangeContextRequestBody builds a
-// value of type *RefineChangeContextRequestBody from a value of type
-// *highbay.RefineChangeContext.
-func marshalHighbayRefineChangeContextToRefineChangeContextRequestBody(v *highbay.RefineChangeContext) *RefineChangeContextRequestBody {
-	res := &RefineChangeContextRequestBody{
+// marshalHighbayChangeRevisionRefToChangeRevisionRefRequestBody builds a value
+// of type *ChangeRevisionRefRequestBody from a value of type
+// *highbay.ChangeRevisionRef.
+func marshalHighbayChangeRevisionRefToChangeRevisionRefRequestBody(v *highbay.ChangeRevisionRef) *ChangeRevisionRefRequestBody {
+	res := &ChangeRevisionRefRequestBody{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 	}
@@ -13249,11 +13247,11 @@ func marshalHighbayRefineChangeContextToRefineChangeContextRequestBody(v *highba
 	return res
 }
 
-// marshalHighbayReviseAnswersContextToReviseAnswersContextRequestBody builds a
-// value of type *ReviseAnswersContextRequestBody from a value of type
-// *highbay.ReviseAnswersContext.
-func marshalHighbayReviseAnswersContextToReviseAnswersContextRequestBody(v *highbay.ReviseAnswersContext) *ReviseAnswersContextRequestBody {
-	res := &ReviseAnswersContextRequestBody{
+// marshalHighbayDraftAmbiguityAnswersToDraftAmbiguityAnswersRequestBody builds
+// a value of type *DraftAmbiguityAnswersRequestBody from a value of type
+// *highbay.DraftAmbiguityAnswers.
+func marshalHighbayDraftAmbiguityAnswersToDraftAmbiguityAnswersRequestBody(v *highbay.DraftAmbiguityAnswers) *DraftAmbiguityAnswersRequestBody {
+	res := &DraftAmbiguityAnswersRequestBody{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 	}
@@ -13269,11 +13267,11 @@ func marshalHighbayReviseAnswersContextToReviseAnswersContextRequestBody(v *high
 	return res
 }
 
-// marshalHighbayArchitectureElementContextToArchitectureElementContextRequestBody
-// builds a value of type *ArchitectureElementContextRequestBody from a value
-// of type *highbay.ArchitectureElementContext.
-func marshalHighbayArchitectureElementContextToArchitectureElementContextRequestBody(v *highbay.ArchitectureElementContext) *ArchitectureElementContextRequestBody {
-	res := &ArchitectureElementContextRequestBody{
+// marshalHighbayArchitectureElementRefToArchitectureElementRefRequestBody
+// builds a value of type *ArchitectureElementRefRequestBody from a value of
+// type *highbay.ArchitectureElementRef.
+func marshalHighbayArchitectureElementRefToArchitectureElementRefRequestBody(v *highbay.ArchitectureElementRef) *ArchitectureElementRefRequestBody {
+	res := &ArchitectureElementRefRequestBody{
 		ChangeID:    v.ChangeID,
 		ElementID:   v.ElementID,
 		ElementName: v.ElementName,
@@ -13282,11 +13280,10 @@ func marshalHighbayArchitectureElementContextToArchitectureElementContextRequest
 	return res
 }
 
-// marshalHighbayStoryFlowContextToStoryFlowContextRequestBody builds a value
-// of type *StoryFlowContextRequestBody from a value of type
-// *highbay.StoryFlowContext.
-func marshalHighbayStoryFlowContextToStoryFlowContextRequestBody(v *highbay.StoryFlowContext) *StoryFlowContextRequestBody {
-	res := &StoryFlowContextRequestBody{
+// marshalHighbayStoryFlowRefToStoryFlowRefRequestBody builds a value of type
+// *StoryFlowRefRequestBody from a value of type *highbay.StoryFlowRef.
+func marshalHighbayStoryFlowRefToStoryFlowRefRequestBody(v *highbay.StoryFlowRef) *StoryFlowRefRequestBody {
+	res := &StoryFlowRefRequestBody{
 		ChangeID: v.ChangeID,
 		Story:    v.Story,
 		FlowKey:  v.FlowKey,
@@ -13308,11 +13305,11 @@ func marshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(v *Te
 	return res
 }
 
-// marshalRefineChangeContextRequestBodyToHighbayRefineChangeContext builds a
-// value of type *highbay.RefineChangeContext from a value of type
-// *RefineChangeContextRequestBody.
-func marshalRefineChangeContextRequestBodyToHighbayRefineChangeContext(v *RefineChangeContextRequestBody) *highbay.RefineChangeContext {
-	res := &highbay.RefineChangeContext{
+// marshalChangeRevisionRefRequestBodyToHighbayChangeRevisionRef builds a value
+// of type *highbay.ChangeRevisionRef from a value of type
+// *ChangeRevisionRefRequestBody.
+func marshalChangeRevisionRefRequestBodyToHighbayChangeRevisionRef(v *ChangeRevisionRefRequestBody) *highbay.ChangeRevisionRef {
+	res := &highbay.ChangeRevisionRef{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 	}
@@ -13320,11 +13317,11 @@ func marshalRefineChangeContextRequestBodyToHighbayRefineChangeContext(v *Refine
 	return res
 }
 
-// marshalReviseAnswersContextRequestBodyToHighbayReviseAnswersContext builds a
-// value of type *highbay.ReviseAnswersContext from a value of type
-// *ReviseAnswersContextRequestBody.
-func marshalReviseAnswersContextRequestBodyToHighbayReviseAnswersContext(v *ReviseAnswersContextRequestBody) *highbay.ReviseAnswersContext {
-	res := &highbay.ReviseAnswersContext{
+// marshalDraftAmbiguityAnswersRequestBodyToHighbayDraftAmbiguityAnswers builds
+// a value of type *highbay.DraftAmbiguityAnswers from a value of type
+// *DraftAmbiguityAnswersRequestBody.
+func marshalDraftAmbiguityAnswersRequestBodyToHighbayDraftAmbiguityAnswers(v *DraftAmbiguityAnswersRequestBody) *highbay.DraftAmbiguityAnswers {
+	res := &highbay.DraftAmbiguityAnswers{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 	}
@@ -13340,11 +13337,11 @@ func marshalReviseAnswersContextRequestBodyToHighbayReviseAnswersContext(v *Revi
 	return res
 }
 
-// marshalArchitectureElementContextRequestBodyToHighbayArchitectureElementContext
-// builds a value of type *highbay.ArchitectureElementContext from a value of
-// type *ArchitectureElementContextRequestBody.
-func marshalArchitectureElementContextRequestBodyToHighbayArchitectureElementContext(v *ArchitectureElementContextRequestBody) *highbay.ArchitectureElementContext {
-	res := &highbay.ArchitectureElementContext{
+// marshalArchitectureElementRefRequestBodyToHighbayArchitectureElementRef
+// builds a value of type *highbay.ArchitectureElementRef from a value of type
+// *ArchitectureElementRefRequestBody.
+func marshalArchitectureElementRefRequestBodyToHighbayArchitectureElementRef(v *ArchitectureElementRefRequestBody) *highbay.ArchitectureElementRef {
+	res := &highbay.ArchitectureElementRef{
 		ChangeID:    v.ChangeID,
 		ElementID:   v.ElementID,
 		ElementName: v.ElementName,
@@ -13353,11 +13350,10 @@ func marshalArchitectureElementContextRequestBodyToHighbayArchitectureElementCon
 	return res
 }
 
-// marshalStoryFlowContextRequestBodyToHighbayStoryFlowContext builds a value
-// of type *highbay.StoryFlowContext from a value of type
-// *StoryFlowContextRequestBody.
-func marshalStoryFlowContextRequestBodyToHighbayStoryFlowContext(v *StoryFlowContextRequestBody) *highbay.StoryFlowContext {
-	res := &highbay.StoryFlowContext{
+// marshalStoryFlowRefRequestBodyToHighbayStoryFlowRef builds a value of type
+// *highbay.StoryFlowRef from a value of type *StoryFlowRefRequestBody.
+func marshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(v *StoryFlowRefRequestBody) *highbay.StoryFlowRef {
+	res := &highbay.StoryFlowRef{
 		ChangeID: v.ChangeID,
 		Story:    v.Story,
 		FlowKey:  v.FlowKey,
@@ -13559,11 +13555,11 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 	return res
 }
 
-// unmarshalWorkspaceWaitingItemResponseBodyToHighbayWorkspaceWaitingItem
-// builds a value of type *highbay.WorkspaceWaitingItem from a value of type
-// *WorkspaceWaitingItemResponseBody.
-func unmarshalWorkspaceWaitingItemResponseBodyToHighbayWorkspaceWaitingItem(v *WorkspaceWaitingItemResponseBody) *highbay.WorkspaceWaitingItem {
-	res := &highbay.WorkspaceWaitingItem{}
+// unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention builds a
+// value of type *highbay.WorkspaceAttention from a value of type
+// *WorkspaceAttentionResponseBody.
+func unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention(v *WorkspaceAttentionResponseBody) *highbay.WorkspaceAttention {
+	res := &highbay.WorkspaceAttention{}
 	switch string(v.Request.Kind()) {
 	case "proposal":
 		actual, _ := v.Request.AsProposal()
@@ -13717,11 +13713,10 @@ func unmarshalWorkspaceOpenBuildResponseBodyToHighbayWorkspaceOpenBuild(v *Works
 	return res
 }
 
-// unmarshalChangeListItemResponseBodyToHighbayChangeListItem builds a value of
-// type *highbay.ChangeListItem from a value of type
-// *ChangeListItemResponseBody.
-func unmarshalChangeListItemResponseBodyToHighbayChangeListItem(v *ChangeListItemResponseBody) *highbay.ChangeListItem {
-	res := &highbay.ChangeListItem{
+// unmarshalChangeSummaryResponseBodyToHighbayChangeSummary builds a value of
+// type *highbay.ChangeSummary from a value of type *ChangeSummaryResponseBody.
+func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryResponseBody) *highbay.ChangeSummary {
+	res := &highbay.ChangeSummary{
 		ChangeID:         *v.ChangeID,
 		Summary:          *v.Summary,
 		Status:           *v.Status,
@@ -13730,17 +13725,17 @@ func unmarshalChangeListItemResponseBodyToHighbayChangeListItem(v *ChangeListIte
 		SavedAt:          *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
-		res.LatestVerification = unmarshalLatestVerificationItemResponseBodyToHighbayLatestVerificationItem(v.LatestVerification)
+		res.LatestVerification = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestVerification)
 	}
 
 	return res
 }
 
-// unmarshalLatestVerificationItemResponseBodyToHighbayLatestVerificationItem
-// builds a value of type *highbay.LatestVerificationItem from a value of type
-// *LatestVerificationItemResponseBody.
-func unmarshalLatestVerificationItemResponseBodyToHighbayLatestVerificationItem(v *LatestVerificationItemResponseBody) *highbay.LatestVerificationItem {
-	res := &highbay.LatestVerificationItem{
+// unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary
+// builds a value of type *highbay.VerificationRunSummary from a value of type
+// *VerificationRunSummaryResponseBody.
+func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v *VerificationRunSummaryResponseBody) *highbay.VerificationRunSummary {
+	res := &highbay.VerificationRunSummary{
 		RunID:         *v.RunID,
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
@@ -13763,11 +13758,10 @@ func unmarshalDesigningChangeResponseBodyToHighbayDesigningChange(v *DesigningCh
 	return res
 }
 
-// unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem builds a value
-// of type *highbay.QueuedBuildItem from a value of type
-// *QueuedBuildItemResponseBody.
-func unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem(v *QueuedBuildItemResponseBody) *highbay.QueuedBuildItem {
-	res := &highbay.QueuedBuildItem{
+// unmarshalQueuedBuildResponseBodyToHighbayQueuedBuild builds a value of type
+// *highbay.QueuedBuild from a value of type *QueuedBuildResponseBody.
+func unmarshalQueuedBuildResponseBodyToHighbayQueuedBuild(v *QueuedBuildResponseBody) *highbay.QueuedBuild {
+	res := &highbay.QueuedBuild{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		LastError:       v.LastError,
@@ -13984,10 +13978,11 @@ func marshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(v *BriefSourceRea
 	return res
 }
 
-// marshalHighbayReplacedBuildToReplacedBuildRequestBody builds a value of type
-// *ReplacedBuildRequestBody from a value of type *highbay.ReplacedBuild.
-func marshalHighbayReplacedBuildToReplacedBuildRequestBody(v *highbay.ReplacedBuild) *ReplacedBuildRequestBody {
-	res := &ReplacedBuildRequestBody{
+// marshalHighbayOpenBuildIdentityToOpenBuildIdentityRequestBody builds a value
+// of type *OpenBuildIdentityRequestBody from a value of type
+// *highbay.OpenBuildIdentity.
+func marshalHighbayOpenBuildIdentityToOpenBuildIdentityRequestBody(v *highbay.OpenBuildIdentity) *OpenBuildIdentityRequestBody {
+	res := &OpenBuildIdentityRequestBody{
 		ChangeID:  v.ChangeID,
 		StartedAt: v.StartedAt,
 	}
@@ -13995,10 +13990,11 @@ func marshalHighbayReplacedBuildToReplacedBuildRequestBody(v *highbay.ReplacedBu
 	return res
 }
 
-// marshalReplacedBuildRequestBodyToHighbayReplacedBuild builds a value of type
-// *highbay.ReplacedBuild from a value of type *ReplacedBuildRequestBody.
-func marshalReplacedBuildRequestBodyToHighbayReplacedBuild(v *ReplacedBuildRequestBody) *highbay.ReplacedBuild {
-	res := &highbay.ReplacedBuild{
+// marshalOpenBuildIdentityRequestBodyToHighbayOpenBuildIdentity builds a value
+// of type *highbay.OpenBuildIdentity from a value of type
+// *OpenBuildIdentityRequestBody.
+func marshalOpenBuildIdentityRequestBodyToHighbayOpenBuildIdentity(v *OpenBuildIdentityRequestBody) *highbay.OpenBuildIdentity {
+	res := &highbay.OpenBuildIdentity{
 		ChangeID:  v.ChangeID,
 		StartedAt: v.StartedAt,
 	}
@@ -14017,13 +14013,13 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 		RequiredTestCount: *v.RequiredTestCount,
 	}
 	if v.Slices != nil {
-		res.Slices = make([]*highbay.BuilderSliceProgressItem, len(v.Slices))
+		res.Slices = make([]*highbay.BuilderSliceProgress, len(v.Slices))
 		for i, val := range v.Slices {
 			if val == nil {
 				res.Slices[i] = nil
 				continue
 			}
-			res.Slices[i] = unmarshalBuilderSliceProgressItemResponseBodyToHighbayBuilderSliceProgressItem(val)
+			res.Slices[i] = unmarshalBuilderSliceProgressResponseBodyToHighbayBuilderSliceProgress(val)
 		}
 	}
 	res.Builder = unmarshalBuilderProgressResponseBodyToHighbayBuilderProgress(v.Builder)
@@ -14044,13 +14040,13 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 		}
 		res.Answers[i] = unmarshalConfirmedAnswerResponseBodyToHighbayConfirmedAnswer(val)
 	}
-	res.Examples = make([]*highbay.ExampleItem, len(v.Examples))
+	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = unmarshalExampleItemResponseBodyToHighbayExampleItem(val)
+		res.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
 	}
 	res.CoverageStatements = make([]*highbay.TestCoverageStatement, len(v.CoverageStatements))
 	for i, val := range v.CoverageStatements {
@@ -14105,11 +14101,11 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 	return res
 }
 
-// unmarshalBuilderSliceProgressItemResponseBodyToHighbayBuilderSliceProgressItem
-// builds a value of type *highbay.BuilderSliceProgressItem from a value of
-// type *BuilderSliceProgressItemResponseBody.
-func unmarshalBuilderSliceProgressItemResponseBodyToHighbayBuilderSliceProgressItem(v *BuilderSliceProgressItemResponseBody) *highbay.BuilderSliceProgressItem {
-	res := &highbay.BuilderSliceProgressItem{
+// unmarshalBuilderSliceProgressResponseBodyToHighbayBuilderSliceProgress
+// builds a value of type *highbay.BuilderSliceProgress from a value of type
+// *BuilderSliceProgressResponseBody.
+func unmarshalBuilderSliceProgressResponseBodyToHighbayBuilderSliceProgress(v *BuilderSliceProgressResponseBody) *highbay.BuilderSliceProgress {
+	res := &highbay.BuilderSliceProgress{
 		ServiceKey:      *v.ServiceKey,
 		State:           *v.State,
 		WorkerHandle:    v.WorkerHandle,
@@ -14495,11 +14491,11 @@ func unmarshalTestsNotYetAcceptedResponseBodyToHighbayTestsNotYetAccepted(v *Tes
 	return res
 }
 
-// unmarshalTestWriterAssignmentItemResponseBodyToHighbayTestWriterAssignmentItem
-// builds a value of type *highbay.TestWriterAssignmentItem from a value of
-// type *TestWriterAssignmentItemResponseBody.
-func unmarshalTestWriterAssignmentItemResponseBodyToHighbayTestWriterAssignmentItem(v *TestWriterAssignmentItemResponseBody) *highbay.TestWriterAssignmentItem {
-	res := &highbay.TestWriterAssignmentItem{
+// unmarshalTestWriterAssignmentSummaryResponseBodyToHighbayTestWriterAssignmentSummary
+// builds a value of type *highbay.TestWriterAssignmentSummary from a value of
+// type *TestWriterAssignmentSummaryResponseBody.
+func unmarshalTestWriterAssignmentSummaryResponseBodyToHighbayTestWriterAssignmentSummary(v *TestWriterAssignmentSummaryResponseBody) *highbay.TestWriterAssignmentSummary {
+	res := &highbay.TestWriterAssignmentSummary{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		InForce:         *v.InForce,
@@ -14611,21 +14607,21 @@ func unmarshalVerificationReviewResponseBodyToHighbayVerificationReview(v *Verif
 		res.Approval = u
 	case "recorded":
 		actual, _ := v.Approval.AsRecorded()
-		var obj *highbay.ApprovalItem
+		var obj *highbay.PromotionApproval
 		if actual != nil {
-			obj = unmarshalApprovalItemResponseBodyToHighbayApprovalItem(actual)
+			obj = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(actual)
 		}
 		u := res.Approval
-		u.SetRecorded((*highbay.ApprovalItem)(obj))
+		u.SetRecorded((*highbay.PromotionApproval)(obj))
 		res.Approval = u
 	case "unverified":
 		actual, _ := v.Approval.AsUnverified()
-		var obj *highbay.UnverifiedApprovalItem
+		var obj *highbay.UnverifiedApproval
 		if actual != nil {
-			obj = unmarshalUnverifiedApprovalItemResponseBodyToHighbayUnverifiedApprovalItem(actual)
+			obj = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(actual)
 		}
 		u := res.Approval
-		u.SetUnverified((*highbay.UnverifiedApprovalItem)(obj))
+		u.SetUnverified((*highbay.UnverifiedApproval)(obj))
 		res.Approval = u
 	}
 
@@ -14640,13 +14636,13 @@ func unmarshalRecordedRunStoryResponseBodyToHighbayRecordedRunStory(v *RecordedR
 		BuildNumber:    *v.BuildNumber,
 		BuildStartedAt: *v.BuildStartedAt,
 	}
-	res.Stories = make([]*highbay.StorySummaryItem, len(v.Stories))
+	res.Stories = make([]*highbay.StorySummary, len(v.Stories))
 	for i, val := range v.Stories {
 		if val == nil {
 			res.Stories[i] = nil
 			continue
 		}
-		res.Stories[i] = unmarshalStorySummaryItemResponseBodyToHighbayStorySummaryItem(val)
+		res.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
 	}
 	switch string(v.Mapping.Kind()) {
 	case "mapped":
@@ -14733,13 +14729,13 @@ func unmarshalRecordedTestCoverageResponseBodyToHighbayRecordedTestCoverage(v *R
 		}
 		res.Answers[i] = unmarshalConfirmedAnswerResponseBodyToHighbayConfirmedAnswer(val)
 	}
-	res.Examples = make([]*highbay.ExampleItem, len(v.Examples))
+	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = unmarshalExampleItemResponseBodyToHighbayExampleItem(val)
+		res.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
 	}
 	res.CoverageStatements = make([]*highbay.TestCoverageStatement, len(v.CoverageStatements))
 	for i, val := range v.CoverageStatements {
@@ -14791,11 +14787,11 @@ func unmarshalRunApprovalBlockedResponseBodyToHighbayRunApprovalBlocked(v *RunAp
 	return res
 }
 
-// unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem builds
-// a value of type *highbay.StudioModelViewItem from a value of type
-// *StudioModelViewItemResponseBody.
-func unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(v *StudioModelViewItemResponseBody) *highbay.StudioModelViewItem {
-	res := &highbay.StudioModelViewItem{
+// unmarshalStudioModelViewResponseBodyToHighbayStudioModelView builds a value
+// of type *highbay.StudioModelView from a value of type
+// *StudioModelViewResponseBody.
+func unmarshalStudioModelViewResponseBodyToHighbayStudioModelView(v *StudioModelViewResponseBody) *highbay.StudioModelView {
+	res := &highbay.StudioModelView{
 		ViewKey: *v.ViewKey,
 		Title:   v.Title,
 	}
@@ -14803,11 +14799,10 @@ func unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(v *Stu
 	return res
 }
 
-// unmarshalStudioAreaItemResponseBodyToHighbayStudioAreaItem builds a value of
-// type *highbay.StudioAreaItem from a value of type
-// *StudioAreaItemResponseBody.
-func unmarshalStudioAreaItemResponseBodyToHighbayStudioAreaItem(v *StudioAreaItemResponseBody) *highbay.StudioAreaItem {
-	res := &highbay.StudioAreaItem{
+// unmarshalStudioAreaResponseBodyToHighbayStudioArea builds a value of type
+// *highbay.StudioArea from a value of type *StudioAreaResponseBody.
+func unmarshalStudioAreaResponseBodyToHighbayStudioArea(v *StudioAreaResponseBody) *highbay.StudioArea {
+	res := &highbay.StudioArea{
 		Key:          *v.Key,
 		Title:        *v.Title,
 		Description:  v.Description,
@@ -14821,58 +14816,57 @@ func unmarshalStudioAreaItemResponseBodyToHighbayStudioAreaItem(v *StudioAreaIte
 	return res
 }
 
-// unmarshalStudioFlowItemResponseBodyToHighbayStudioFlowItem builds a value of
-// type *highbay.StudioFlowItem from a value of type
-// *StudioFlowItemResponseBody.
-func unmarshalStudioFlowItemResponseBodyToHighbayStudioFlowItem(v *StudioFlowItemResponseBody) *highbay.StudioFlowItem {
-	res := &highbay.StudioFlowItem{
+// unmarshalStudioFlowResponseBodyToHighbayStudioFlow builds a value of type
+// *highbay.StudioFlow from a value of type *StudioFlowResponseBody.
+func unmarshalStudioFlowResponseBodyToHighbayStudioFlow(v *StudioFlowResponseBody) *highbay.StudioFlow {
+	res := &highbay.StudioFlow{
 		Key:            *v.Key,
 		Title:          *v.Title,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       *v.Complete,
 	}
-	res.Steps = make([]*highbay.StudioFlowStepItem, len(v.Steps))
+	res.Steps = make([]*highbay.StudioFlowStep, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = unmarshalStudioFlowStepItemResponseBodyToHighbayStudioFlowStepItem(val)
+		res.Steps[i] = unmarshalStudioFlowStepResponseBodyToHighbayStudioFlowStep(val)
 	}
-	res.Branches = make([]*highbay.StudioFlowBranchItem, len(v.Branches))
+	res.Branches = make([]*highbay.StudioFlowBranch, len(v.Branches))
 	for i, val := range v.Branches {
 		if val == nil {
 			res.Branches[i] = nil
 			continue
 		}
-		res.Branches[i] = unmarshalStudioFlowBranchItemResponseBodyToHighbayStudioFlowBranchItem(val)
+		res.Branches[i] = unmarshalStudioFlowBranchResponseBodyToHighbayStudioFlowBranch(val)
 	}
-	res.Examples = make([]*highbay.StudioFlowExampleItem, len(v.Examples))
+	res.Examples = make([]*highbay.StudioFlowExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
 			res.Examples[i] = nil
 			continue
 		}
-		res.Examples[i] = unmarshalStudioFlowExampleItemResponseBodyToHighbayStudioFlowExampleItem(val)
+		res.Examples[i] = unmarshalStudioFlowExampleResponseBodyToHighbayStudioFlowExample(val)
 	}
-	res.Decisions = make([]*highbay.StudioDecisionItem, len(v.Decisions))
+	res.Decisions = make([]*highbay.StudioDecision, len(v.Decisions))
 	for i, val := range v.Decisions {
 		if val == nil {
 			res.Decisions[i] = nil
 			continue
 		}
-		res.Decisions[i] = unmarshalStudioDecisionItemResponseBodyToHighbayStudioDecisionItem(val)
+		res.Decisions[i] = unmarshalStudioDecisionResponseBodyToHighbayStudioDecision(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioFlowStepItemResponseBodyToHighbayStudioFlowStepItem builds a
-// value of type *highbay.StudioFlowStepItem from a value of type
-// *StudioFlowStepItemResponseBody.
-func unmarshalStudioFlowStepItemResponseBodyToHighbayStudioFlowStepItem(v *StudioFlowStepItemResponseBody) *highbay.StudioFlowStepItem {
-	res := &highbay.StudioFlowStepItem{
+// unmarshalStudioFlowStepResponseBodyToHighbayStudioFlowStep builds a value of
+// type *highbay.StudioFlowStep from a value of type
+// *StudioFlowStepResponseBody.
+func unmarshalStudioFlowStepResponseBodyToHighbayStudioFlowStep(v *StudioFlowStepResponseBody) *highbay.StudioFlowStep {
+	res := &highbay.StudioFlowStep{
 		Key:                  *v.Key,
 		Kind:                 *v.Kind,
 		ActorKey:             v.ActorKey,
@@ -14895,47 +14889,47 @@ func unmarshalStudioFlowStepItemResponseBodyToHighbayStudioFlowStepItem(v *Studi
 	for i, val := range v.After {
 		res.After[i] = val
 	}
-	res.Calls = make([]*highbay.StudioFlowCallItem, len(v.Calls))
+	res.Calls = make([]*highbay.StudioFlowCall, len(v.Calls))
 	for i, val := range v.Calls {
 		if val == nil {
 			res.Calls[i] = nil
 			continue
 		}
-		res.Calls[i] = unmarshalStudioFlowCallItemResponseBodyToHighbayStudioFlowCallItem(val)
+		res.Calls[i] = unmarshalStudioFlowCallResponseBodyToHighbayStudioFlowCall(val)
 	}
-	res.Publishes = make([]*highbay.StudioFlowStreamEventItem, len(v.Publishes))
+	res.Publishes = make([]*highbay.StudioFlowStreamEvent, len(v.Publishes))
 	for i, val := range v.Publishes {
 		if val == nil {
 			res.Publishes[i] = nil
 			continue
 		}
-		res.Publishes[i] = unmarshalStudioFlowStreamEventItemResponseBodyToHighbayStudioFlowStreamEventItem(val)
+		res.Publishes[i] = unmarshalStudioFlowStreamEventResponseBodyToHighbayStudioFlowStreamEvent(val)
 	}
-	res.Dispatches = make([]*highbay.StudioFlowPoolJobItem, len(v.Dispatches))
+	res.Dispatches = make([]*highbay.StudioFlowPoolJob, len(v.Dispatches))
 	for i, val := range v.Dispatches {
 		if val == nil {
 			res.Dispatches[i] = nil
 			continue
 		}
-		res.Dispatches[i] = unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(val)
+		res.Dispatches[i] = unmarshalStudioFlowPoolJobResponseBodyToHighbayStudioFlowPoolJob(val)
 	}
-	res.Processes = make([]*highbay.StudioFlowPoolJobItem, len(v.Processes))
+	res.Processes = make([]*highbay.StudioFlowPoolJob, len(v.Processes))
 	for i, val := range v.Processes {
 		if val == nil {
 			res.Processes[i] = nil
 			continue
 		}
-		res.Processes[i] = unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(val)
+		res.Processes[i] = unmarshalStudioFlowPoolJobResponseBodyToHighbayStudioFlowPoolJob(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioFlowCallItemResponseBodyToHighbayStudioFlowCallItem builds a
-// value of type *highbay.StudioFlowCallItem from a value of type
-// *StudioFlowCallItemResponseBody.
-func unmarshalStudioFlowCallItemResponseBodyToHighbayStudioFlowCallItem(v *StudioFlowCallItemResponseBody) *highbay.StudioFlowCallItem {
-	res := &highbay.StudioFlowCallItem{
+// unmarshalStudioFlowCallResponseBodyToHighbayStudioFlowCall builds a value of
+// type *highbay.StudioFlowCall from a value of type
+// *StudioFlowCallResponseBody.
+func unmarshalStudioFlowCallResponseBodyToHighbayStudioFlowCall(v *StudioFlowCallResponseBody) *highbay.StudioFlowCall {
+	res := &highbay.StudioFlowCall{
 		ServiceKey: *v.ServiceKey,
 		Operation:  *v.Operation,
 	}
@@ -14943,11 +14937,11 @@ func unmarshalStudioFlowCallItemResponseBodyToHighbayStudioFlowCallItem(v *Studi
 	return res
 }
 
-// unmarshalStudioFlowStreamEventItemResponseBodyToHighbayStudioFlowStreamEventItem
-// builds a value of type *highbay.StudioFlowStreamEventItem from a value of
-// type *StudioFlowStreamEventItemResponseBody.
-func unmarshalStudioFlowStreamEventItemResponseBodyToHighbayStudioFlowStreamEventItem(v *StudioFlowStreamEventItemResponseBody) *highbay.StudioFlowStreamEventItem {
-	res := &highbay.StudioFlowStreamEventItem{
+// unmarshalStudioFlowStreamEventResponseBodyToHighbayStudioFlowStreamEvent
+// builds a value of type *highbay.StudioFlowStreamEvent from a value of type
+// *StudioFlowStreamEventResponseBody.
+func unmarshalStudioFlowStreamEventResponseBodyToHighbayStudioFlowStreamEvent(v *StudioFlowStreamEventResponseBody) *highbay.StudioFlowStreamEvent {
+	res := &highbay.StudioFlowStreamEvent{
 		StreamKey: *v.StreamKey,
 		Topic:     *v.Topic,
 	}
@@ -14955,11 +14949,11 @@ func unmarshalStudioFlowStreamEventItemResponseBodyToHighbayStudioFlowStreamEven
 	return res
 }
 
-// unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem
-// builds a value of type *highbay.StudioFlowPoolJobItem from a value of type
-// *StudioFlowPoolJobItemResponseBody.
-func unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(v *StudioFlowPoolJobItemResponseBody) *highbay.StudioFlowPoolJobItem {
-	res := &highbay.StudioFlowPoolJobItem{
+// unmarshalStudioFlowPoolJobResponseBodyToHighbayStudioFlowPoolJob builds a
+// value of type *highbay.StudioFlowPoolJob from a value of type
+// *StudioFlowPoolJobResponseBody.
+func unmarshalStudioFlowPoolJobResponseBodyToHighbayStudioFlowPoolJob(v *StudioFlowPoolJobResponseBody) *highbay.StudioFlowPoolJob {
+	res := &highbay.StudioFlowPoolJob{
 		PoolKey: *v.PoolKey,
 		JobType: *v.JobType,
 	}
@@ -14967,11 +14961,11 @@ func unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(v 
 	return res
 }
 
-// unmarshalStudioFlowBranchItemResponseBodyToHighbayStudioFlowBranchItem
-// builds a value of type *highbay.StudioFlowBranchItem from a value of type
-// *StudioFlowBranchItemResponseBody.
-func unmarshalStudioFlowBranchItemResponseBodyToHighbayStudioFlowBranchItem(v *StudioFlowBranchItemResponseBody) *highbay.StudioFlowBranchItem {
-	res := &highbay.StudioFlowBranchItem{
+// unmarshalStudioFlowBranchResponseBodyToHighbayStudioFlowBranch builds a
+// value of type *highbay.StudioFlowBranch from a value of type
+// *StudioFlowBranchResponseBody.
+func unmarshalStudioFlowBranchResponseBodyToHighbayStudioFlowBranch(v *StudioFlowBranchResponseBody) *highbay.StudioFlowBranch {
+	res := &highbay.StudioFlowBranch{
 		Label:          *v.Label,
 		DiagramViewKey: v.DiagramViewKey,
 	}
@@ -14983,11 +14977,11 @@ func unmarshalStudioFlowBranchItemResponseBodyToHighbayStudioFlowBranchItem(v *S
 	return res
 }
 
-// unmarshalStudioFlowExampleItemResponseBodyToHighbayStudioFlowExampleItem
-// builds a value of type *highbay.StudioFlowExampleItem from a value of type
-// *StudioFlowExampleItemResponseBody.
-func unmarshalStudioFlowExampleItemResponseBodyToHighbayStudioFlowExampleItem(v *StudioFlowExampleItemResponseBody) *highbay.StudioFlowExampleItem {
-	res := &highbay.StudioFlowExampleItem{
+// unmarshalStudioFlowExampleResponseBodyToHighbayStudioFlowExample builds a
+// value of type *highbay.StudioFlowExample from a value of type
+// *StudioFlowExampleResponseBody.
+func unmarshalStudioFlowExampleResponseBodyToHighbayStudioFlowExample(v *StudioFlowExampleResponseBody) *highbay.StudioFlowExample {
+	res := &highbay.StudioFlowExample{
 		Key:              *v.Key,
 		Title:            *v.Title,
 		Input:            *v.Input,
@@ -15006,11 +15000,11 @@ func unmarshalStudioFlowExampleItemResponseBodyToHighbayStudioFlowExampleItem(v 
 	return res
 }
 
-// unmarshalStudioDecisionItemResponseBodyToHighbayStudioDecisionItem builds a
-// value of type *highbay.StudioDecisionItem from a value of type
-// *StudioDecisionItemResponseBody.
-func unmarshalStudioDecisionItemResponseBodyToHighbayStudioDecisionItem(v *StudioDecisionItemResponseBody) *highbay.StudioDecisionItem {
-	res := &highbay.StudioDecisionItem{
+// unmarshalStudioDecisionResponseBodyToHighbayStudioDecision builds a value of
+// type *highbay.StudioDecision from a value of type
+// *StudioDecisionResponseBody.
+func unmarshalStudioDecisionResponseBodyToHighbayStudioDecision(v *StudioDecisionResponseBody) *highbay.StudioDecision {
+	res := &highbay.StudioDecision{
 		Key:                *v.Key,
 		FlowKey:            *v.FlowKey,
 		StepKey:            v.StepKey,
@@ -15018,46 +15012,46 @@ func unmarshalStudioDecisionItemResponseBodyToHighbayStudioDecisionItem(v *Studi
 		ArchitectView:      v.ArchitectView,
 		AddressesFindingID: v.AddressesFindingID,
 	}
-	res.Options = make([]*highbay.StudioDecisionOptionItem, len(v.Options))
+	res.Options = make([]*highbay.StudioDecisionOption, len(v.Options))
 	for i, val := range v.Options {
 		if val == nil {
 			res.Options[i] = nil
 			continue
 		}
-		res.Options[i] = unmarshalStudioDecisionOptionItemResponseBodyToHighbayStudioDecisionOptionItem(val)
+		res.Options[i] = unmarshalStudioDecisionOptionResponseBodyToHighbayStudioDecisionOption(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioDecisionOptionItemResponseBodyToHighbayStudioDecisionOptionItem
-// builds a value of type *highbay.StudioDecisionOptionItem from a value of
-// type *StudioDecisionOptionItemResponseBody.
-func unmarshalStudioDecisionOptionItemResponseBodyToHighbayStudioDecisionOptionItem(v *StudioDecisionOptionItemResponseBody) *highbay.StudioDecisionOptionItem {
-	res := &highbay.StudioDecisionOptionItem{
+// unmarshalStudioDecisionOptionResponseBodyToHighbayStudioDecisionOption
+// builds a value of type *highbay.StudioDecisionOption from a value of type
+// *StudioDecisionOptionResponseBody.
+func unmarshalStudioDecisionOptionResponseBodyToHighbayStudioDecisionOption(v *StudioDecisionOptionResponseBody) *highbay.StudioDecisionOption {
+	res := &highbay.StudioDecisionOption{
 		Label:              *v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              *v.Draft,
 		NoStructuralChange: *v.NoStructuralChange,
 	}
-	res.Deltas = make([]*highbay.StudioProposedDeltaItem, len(v.Deltas))
+	res.Deltas = make([]*highbay.StudioProposedDelta, len(v.Deltas))
 	for i, val := range v.Deltas {
 		if val == nil {
 			res.Deltas[i] = nil
 			continue
 		}
-		res.Deltas[i] = unmarshalStudioProposedDeltaItemResponseBodyToHighbayStudioProposedDeltaItem(val)
+		res.Deltas[i] = unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioProposedDeltaItemResponseBodyToHighbayStudioProposedDeltaItem
-// builds a value of type *highbay.StudioProposedDeltaItem from a value of type
-// *StudioProposedDeltaItemResponseBody.
-func unmarshalStudioProposedDeltaItemResponseBodyToHighbayStudioProposedDeltaItem(v *StudioProposedDeltaItemResponseBody) *highbay.StudioProposedDeltaItem {
-	res := &highbay.StudioProposedDeltaItem{
+// unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta builds
+// a value of type *highbay.StudioProposedDelta from a value of type
+// *StudioProposedDeltaResponseBody.
+func unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(v *StudioProposedDeltaResponseBody) *highbay.StudioProposedDelta {
+	res := &highbay.StudioProposedDelta{
 		Op:            *v.Op,
 		Target:        *v.Target,
 		Detail:        v.Detail,
@@ -15070,11 +15064,11 @@ func unmarshalStudioProposedDeltaItemResponseBodyToHighbayStudioProposedDeltaIte
 	return res
 }
 
-// unmarshalDecisionAnswerStateItemResponseBodyToHighbayDecisionAnswerStateItem
-// builds a value of type *highbay.DecisionAnswerStateItem from a value of type
-// *DecisionAnswerStateItemResponseBody.
-func unmarshalDecisionAnswerStateItemResponseBodyToHighbayDecisionAnswerStateItem(v *DecisionAnswerStateItemResponseBody) *highbay.DecisionAnswerStateItem {
-	res := &highbay.DecisionAnswerStateItem{
+// unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState builds
+// a value of type *highbay.DecisionAnswerState from a value of type
+// *DecisionAnswerStateResponseBody.
+func unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState(v *DecisionAnswerStateResponseBody) *highbay.DecisionAnswerState {
+	res := &highbay.DecisionAnswerState{
 		DecisionKey:        *v.DecisionKey,
 		Answer:             *v.Answer,
 		Commitment:         v.Commitment,
@@ -15094,23 +15088,23 @@ func unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadin
 	res := &highbay.StudioAgreementReadiness{
 		State: *v.State,
 	}
-	res.Blockers = make([]*highbay.StudioAgreementBlockerItem, len(v.Blockers))
+	res.Blockers = make([]*highbay.StudioAgreementBlocker, len(v.Blockers))
 	for i, val := range v.Blockers {
 		if val == nil {
 			res.Blockers[i] = nil
 			continue
 		}
-		res.Blockers[i] = unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBlockerItem(val)
+		res.Blockers[i] = unmarshalStudioAgreementBlockerResponseBodyToHighbayStudioAgreementBlocker(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBlockerItem
-// builds a value of type *highbay.StudioAgreementBlockerItem from a value of
-// type *StudioAgreementBlockerItemResponseBody.
-func unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBlockerItem(v *StudioAgreementBlockerItemResponseBody) *highbay.StudioAgreementBlockerItem {
-	res := &highbay.StudioAgreementBlockerItem{
+// unmarshalStudioAgreementBlockerResponseBodyToHighbayStudioAgreementBlocker
+// builds a value of type *highbay.StudioAgreementBlocker from a value of type
+// *StudioAgreementBlockerResponseBody.
+func unmarshalStudioAgreementBlockerResponseBodyToHighbayStudioAgreementBlocker(v *StudioAgreementBlockerResponseBody) *highbay.StudioAgreementBlocker {
+	res := &highbay.StudioAgreementBlocker{
 		Kind:      *v.Kind,
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
@@ -15119,32 +15113,31 @@ func unmarshalStudioAgreementBlockerItemResponseBodyToHighbayStudioAgreementBloc
 	return res
 }
 
-// unmarshalTraceTickItemResponseBodyToHighbayTraceTickItem builds a value of
-// type *highbay.TraceTickItem from a value of type *TraceTickItemResponseBody.
-func unmarshalTraceTickItemResponseBodyToHighbayTraceTickItem(v *TraceTickItemResponseBody) *highbay.TraceTickItem {
-	res := &highbay.TraceTickItem{
+// unmarshalTraceTickResponseBodyToHighbayTraceTick builds a value of type
+// *highbay.TraceTick from a value of type *TraceTickResponseBody.
+func unmarshalTraceTickResponseBodyToHighbayTraceTick(v *TraceTickResponseBody) *highbay.TraceTick {
+	res := &highbay.TraceTick{
 		FlowKey:     *v.FlowKey,
 		BranchLabel: v.BranchLabel,
 		ExampleKey:  v.ExampleKey,
 		TickIndex:   *v.TickIndex,
 	}
-	res.Steps = make([]*highbay.TraceStepCueItem, len(v.Steps))
+	res.Steps = make([]*highbay.TraceStepCue, len(v.Steps))
 	for i, val := range v.Steps {
 		if val == nil {
 			res.Steps[i] = nil
 			continue
 		}
-		res.Steps[i] = unmarshalTraceStepCueItemResponseBodyToHighbayTraceStepCueItem(val)
+		res.Steps[i] = unmarshalTraceStepCueResponseBodyToHighbayTraceStepCue(val)
 	}
 
 	return res
 }
 
-// unmarshalTraceStepCueItemResponseBodyToHighbayTraceStepCueItem builds a
-// value of type *highbay.TraceStepCueItem from a value of type
-// *TraceStepCueItemResponseBody.
-func unmarshalTraceStepCueItemResponseBodyToHighbayTraceStepCueItem(v *TraceStepCueItemResponseBody) *highbay.TraceStepCueItem {
-	res := &highbay.TraceStepCueItem{
+// unmarshalTraceStepCueResponseBodyToHighbayTraceStepCue builds a value of
+// type *highbay.TraceStepCue from a value of type *TraceStepCueResponseBody.
+func unmarshalTraceStepCueResponseBodyToHighbayTraceStepCue(v *TraceStepCueResponseBody) *highbay.TraceStepCue {
+	res := &highbay.TraceStepCue{
 		StepKey:      *v.StepKey,
 		AreaKey:      v.AreaKey,
 		ContainerKey: v.ContainerKey,
@@ -15160,11 +15153,11 @@ func unmarshalTraceStepCueItemResponseBodyToHighbayTraceStepCueItem(v *TraceStep
 	return res
 }
 
-// unmarshalStudioServiceContractItemResponseBodyToHighbayStudioServiceContractItem
-// builds a value of type *highbay.StudioServiceContractItem from a value of
-// type *StudioServiceContractItemResponseBody.
-func unmarshalStudioServiceContractItemResponseBodyToHighbayStudioServiceContractItem(v *StudioServiceContractItemResponseBody) *highbay.StudioServiceContractItem {
-	res := &highbay.StudioServiceContractItem{
+// unmarshalStudioServiceContractResponseBodyToHighbayStudioServiceContract
+// builds a value of type *highbay.StudioServiceContract from a value of type
+// *StudioServiceContractResponseBody.
+func unmarshalStudioServiceContractResponseBodyToHighbayStudioServiceContract(v *StudioServiceContractResponseBody) *highbay.StudioServiceContract {
+	res := &highbay.StudioServiceContract{
 		ServiceKey:   *v.ServiceKey,
 		ContainerKey: v.ContainerKey,
 		Title:        *v.Title,
@@ -15183,13 +15176,13 @@ func unmarshalStudioServiceContractItemResponseBodyToHighbayStudioServiceContrac
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*highbay.StudioMethodItem, len(v.Methods))
+	res.Methods = make([]*highbay.StudioMethod, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = unmarshalStudioMethodItemResponseBodyToHighbayStudioMethodItem(val)
+		res.Methods[i] = unmarshalStudioMethodResponseBodyToHighbayStudioMethod(val)
 	}
 	res.Types = make([]*highbay.StudioContractType, len(v.Types))
 	for i, val := range v.Types {
@@ -15199,71 +15192,70 @@ func unmarshalStudioServiceContractItemResponseBodyToHighbayStudioServiceContrac
 		}
 		res.Types[i] = unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType(val)
 	}
-	res.Agents = make([]*highbay.AgentPolicyItem, len(v.Agents))
+	res.Agents = make([]*highbay.AgentPolicy, len(v.Agents))
 	for i, val := range v.Agents {
 		if val == nil {
 			res.Agents[i] = nil
 			continue
 		}
-		res.Agents[i] = unmarshalAgentPolicyItemResponseBodyToHighbayAgentPolicyItem(val)
+		res.Agents[i] = unmarshalAgentPolicyResponseBodyToHighbayAgentPolicy(val)
 	}
-	res.AgentTools = make([]*highbay.ToolContractItem, len(v.AgentTools))
+	res.AgentTools = make([]*highbay.ToolContract, len(v.AgentTools))
 	for i, val := range v.AgentTools {
 		if val == nil {
 			res.AgentTools[i] = nil
 			continue
 		}
-		res.AgentTools[i] = unmarshalToolContractItemResponseBodyToHighbayToolContractItem(val)
+		res.AgentTools[i] = unmarshalToolContractResponseBodyToHighbayToolContract(val)
 	}
-	res.Publishes = make([]*highbay.StudioFlowStreamEventItem, len(v.Publishes))
+	res.Publishes = make([]*highbay.StudioFlowStreamEvent, len(v.Publishes))
 	for i, val := range v.Publishes {
 		if val == nil {
 			res.Publishes[i] = nil
 			continue
 		}
-		res.Publishes[i] = unmarshalStudioFlowStreamEventItemResponseBodyToHighbayStudioFlowStreamEventItem(val)
+		res.Publishes[i] = unmarshalStudioFlowStreamEventResponseBodyToHighbayStudioFlowStreamEvent(val)
 	}
-	res.Subscribes = make([]*highbay.StudioFlowStreamEventItem, len(v.Subscribes))
+	res.Subscribes = make([]*highbay.StudioFlowStreamEvent, len(v.Subscribes))
 	for i, val := range v.Subscribes {
 		if val == nil {
 			res.Subscribes[i] = nil
 			continue
 		}
-		res.Subscribes[i] = unmarshalStudioFlowStreamEventItemResponseBodyToHighbayStudioFlowStreamEventItem(val)
+		res.Subscribes[i] = unmarshalStudioFlowStreamEventResponseBodyToHighbayStudioFlowStreamEvent(val)
 	}
-	res.Dispatches = make([]*highbay.StudioFlowPoolJobItem, len(v.Dispatches))
+	res.Dispatches = make([]*highbay.StudioFlowPoolJob, len(v.Dispatches))
 	for i, val := range v.Dispatches {
 		if val == nil {
 			res.Dispatches[i] = nil
 			continue
 		}
-		res.Dispatches[i] = unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(val)
+		res.Dispatches[i] = unmarshalStudioFlowPoolJobResponseBodyToHighbayStudioFlowPoolJob(val)
 	}
-	res.Processes = make([]*highbay.StudioFlowPoolJobItem, len(v.Processes))
+	res.Processes = make([]*highbay.StudioFlowPoolJob, len(v.Processes))
 	for i, val := range v.Processes {
 		if val == nil {
 			res.Processes[i] = nil
 			continue
 		}
-		res.Processes[i] = unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(val)
+		res.Processes[i] = unmarshalStudioFlowPoolJobResponseBodyToHighbayStudioFlowPoolJob(val)
 	}
-	res.Clients = make([]*highbay.StudioClientPackageItem, len(v.Clients))
+	res.Clients = make([]*highbay.StudioClientPackage, len(v.Clients))
 	for i, val := range v.Clients {
 		if val == nil {
 			res.Clients[i] = nil
 			continue
 		}
-		res.Clients[i] = unmarshalStudioClientPackageItemResponseBodyToHighbayStudioClientPackageItem(val)
+		res.Clients[i] = unmarshalStudioClientPackageResponseBodyToHighbayStudioClientPackage(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioMethodItemResponseBodyToHighbayStudioMethodItem builds a
-// value of type *highbay.StudioMethodItem from a value of type
-// *StudioMethodItemResponseBody.
-func unmarshalStudioMethodItemResponseBodyToHighbayStudioMethodItem(v *StudioMethodItemResponseBody) *highbay.StudioMethodItem {
-	res := &highbay.StudioMethodItem{
+// unmarshalStudioMethodResponseBodyToHighbayStudioMethod builds a value of
+// type *highbay.StudioMethod from a value of type *StudioMethodResponseBody.
+func unmarshalStudioMethodResponseBodyToHighbayStudioMethod(v *StudioMethodResponseBody) *highbay.StudioMethod {
+	res := &highbay.StudioMethod{
 		Name:        *v.Name,
 		ExposureKey: *v.ExposureKey,
 		Kind:        *v.Kind,
@@ -15610,11 +15602,11 @@ func unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType(v *Studi
 	return res
 }
 
-// unmarshalStudioClientPackageItemResponseBodyToHighbayStudioClientPackageItem
-// builds a value of type *highbay.StudioClientPackageItem from a value of type
-// *StudioClientPackageItemResponseBody.
-func unmarshalStudioClientPackageItemResponseBodyToHighbayStudioClientPackageItem(v *StudioClientPackageItemResponseBody) *highbay.StudioClientPackageItem {
-	res := &highbay.StudioClientPackageItem{
+// unmarshalStudioClientPackageResponseBodyToHighbayStudioClientPackage builds
+// a value of type *highbay.StudioClientPackage from a value of type
+// *StudioClientPackageResponseBody.
+func unmarshalStudioClientPackageResponseBodyToHighbayStudioClientPackage(v *StudioClientPackageResponseBody) *highbay.StudioClientPackage {
+	res := &highbay.StudioClientPackage{
 		CallerService: *v.CallerService,
 		PackageName:   *v.PackageName,
 		TargetKey:     *v.TargetKey,
@@ -15629,11 +15621,11 @@ func unmarshalStudioClientPackageItemResponseBodyToHighbayStudioClientPackageIte
 	return res
 }
 
-// unmarshalStudioPulseStreamItemResponseBodyToHighbayStudioPulseStreamItem
-// builds a value of type *highbay.StudioPulseStreamItem from a value of type
-// *StudioPulseStreamItemResponseBody.
-func unmarshalStudioPulseStreamItemResponseBodyToHighbayStudioPulseStreamItem(v *StudioPulseStreamItemResponseBody) *highbay.StudioPulseStreamItem {
-	res := &highbay.StudioPulseStreamItem{
+// unmarshalStudioPulseStreamResponseBodyToHighbayStudioPulseStream builds a
+// value of type *highbay.StudioPulseStream from a value of type
+// *StudioPulseStreamResponseBody.
+func unmarshalStudioPulseStreamResponseBodyToHighbayStudioPulseStream(v *StudioPulseStreamResponseBody) *highbay.StudioPulseStream {
+	res := &highbay.StudioPulseStream{
 		Key:         *v.Key,
 		Description: v.Description,
 		MaxLen:      *v.MaxLen,
@@ -15673,11 +15665,11 @@ func unmarshalStudioPulsePayloadResponseBodyToHighbayStudioPulsePayload(v *Studi
 	return res
 }
 
-// unmarshalStudioPulsePoolItemResponseBodyToHighbayStudioPulsePoolItem builds
-// a value of type *highbay.StudioPulsePoolItem from a value of type
-// *StudioPulsePoolItemResponseBody.
-func unmarshalStudioPulsePoolItemResponseBodyToHighbayStudioPulsePoolItem(v *StudioPulsePoolItemResponseBody) *highbay.StudioPulsePoolItem {
-	res := &highbay.StudioPulsePoolItem{
+// unmarshalStudioPulsePoolResponseBodyToHighbayStudioPulsePool builds a value
+// of type *highbay.StudioPulsePool from a value of type
+// *StudioPulsePoolResponseBody.
+func unmarshalStudioPulsePoolResponseBodyToHighbayStudioPulsePool(v *StudioPulsePoolResponseBody) *highbay.StudioPulsePool {
+	res := &highbay.StudioPulsePool{
 		Key:           *v.Key,
 		Description:   v.Description,
 		MaxQueuedJobs: *v.MaxQueuedJobs,
@@ -15704,11 +15696,11 @@ func unmarshalStudioPulsePoolItemResponseBodyToHighbayStudioPulsePoolItem(v *Stu
 	return res
 }
 
-// unmarshalStudioDesignDocsItemResponseBodyToHighbayStudioDesignDocsItem
-// builds a value of type *highbay.StudioDesignDocsItem from a value of type
-// *StudioDesignDocsItemResponseBody.
-func unmarshalStudioDesignDocsItemResponseBodyToHighbayStudioDesignDocsItem(v *StudioDesignDocsItemResponseBody) *highbay.StudioDesignDocsItem {
-	res := &highbay.StudioDesignDocsItem{
+// unmarshalStudioDesignDocsResponseBodyToHighbayStudioDesignDocs builds a
+// value of type *highbay.StudioDesignDocs from a value of type
+// *StudioDesignDocsResponseBody.
+func unmarshalStudioDesignDocsResponseBodyToHighbayStudioDesignDocs(v *StudioDesignDocsResponseBody) *highbay.StudioDesignDocs {
+	res := &highbay.StudioDesignDocs{
 		HasModularIndex: *v.HasModularIndex,
 	}
 	res.Files = make([]string, len(v.Files))
@@ -15727,13 +15719,13 @@ func unmarshalStudioDesignDocsItemResponseBodyToHighbayStudioDesignDocsItem(v *S
 		tv := val
 		res.DecisionDocs[tk] = tv
 	}
-	res.Refs = make([]*highbay.StudioDesignDocRefItem, len(v.Refs))
+	res.Refs = make([]*highbay.StudioDesignDocRef, len(v.Refs))
 	for i, val := range v.Refs {
 		if val == nil {
 			res.Refs[i] = nil
 			continue
 		}
-		res.Refs[i] = unmarshalStudioDesignDocRefItemResponseBodyToHighbayStudioDesignDocRefItem(val)
+		res.Refs[i] = unmarshalStudioDesignDocRefResponseBodyToHighbayStudioDesignDocRef(val)
 	}
 	res.MarkdownFiles = make(map[string]string, len(v.MarkdownFiles))
 	for key, val := range v.MarkdownFiles {
@@ -15751,11 +15743,11 @@ func unmarshalStudioDesignDocsItemResponseBodyToHighbayStudioDesignDocsItem(v *S
 	return res
 }
 
-// unmarshalStudioDesignDocRefItemResponseBodyToHighbayStudioDesignDocRefItem
-// builds a value of type *highbay.StudioDesignDocRefItem from a value of type
-// *StudioDesignDocRefItemResponseBody.
-func unmarshalStudioDesignDocRefItemResponseBodyToHighbayStudioDesignDocRefItem(v *StudioDesignDocRefItemResponseBody) *highbay.StudioDesignDocRefItem {
-	res := &highbay.StudioDesignDocRefItem{
+// unmarshalStudioDesignDocRefResponseBodyToHighbayStudioDesignDocRef builds a
+// value of type *highbay.StudioDesignDocRef from a value of type
+// *StudioDesignDocRefResponseBody.
+func unmarshalStudioDesignDocRefResponseBodyToHighbayStudioDesignDocRef(v *StudioDesignDocRefResponseBody) *highbay.StudioDesignDocRef {
+	res := &highbay.StudioDesignDocRef{
 		File:   *v.File,
 		Line:   *v.Line,
 		Kind:   *v.Kind,
@@ -15765,11 +15757,11 @@ func unmarshalStudioDesignDocRefItemResponseBodyToHighbayStudioDesignDocRefItem(
 	return res
 }
 
-// marshalHighbaySkepticFindingInputToSkepticFindingInputRequestBody builds a
-// value of type *SkepticFindingInputRequestBody from a value of type
-// *highbay.SkepticFindingInput.
-func marshalHighbaySkepticFindingInputToSkepticFindingInputRequestBody(v *highbay.SkepticFindingInput) *SkepticFindingInputRequestBody {
-	res := &SkepticFindingInputRequestBody{
+// marshalHighbayReportedSkepticFindingToReportedSkepticFindingRequestBody
+// builds a value of type *ReportedSkepticFindingRequestBody from a value of
+// type *highbay.ReportedSkepticFinding.
+func marshalHighbayReportedSkepticFindingToReportedSkepticFindingRequestBody(v *highbay.ReportedSkepticFinding) *ReportedSkepticFindingRequestBody {
+	res := &ReportedSkepticFindingRequestBody{
 		TargetKey:   v.TargetKey,
 		Kind:        string(v.Kind),
 		Title:       v.Title,
@@ -15779,11 +15771,11 @@ func marshalHighbaySkepticFindingInputToSkepticFindingInputRequestBody(v *highba
 	return res
 }
 
-// marshalHighbaySkepticRecheckInputToSkepticRecheckInputRequestBody builds a
-// value of type *SkepticRecheckInputRequestBody from a value of type
-// *highbay.SkepticRecheckInput.
-func marshalHighbaySkepticRecheckInputToSkepticRecheckInputRequestBody(v *highbay.SkepticRecheckInput) *SkepticRecheckInputRequestBody {
-	res := &SkepticRecheckInputRequestBody{
+// marshalHighbayReportedSkepticRecheckToReportedSkepticRecheckRequestBody
+// builds a value of type *ReportedSkepticRecheckRequestBody from a value of
+// type *highbay.ReportedSkepticRecheck.
+func marshalHighbayReportedSkepticRecheckToReportedSkepticRecheckRequestBody(v *highbay.ReportedSkepticRecheck) *ReportedSkepticRecheckRequestBody {
+	res := &ReportedSkepticRecheckRequestBody{
 		FindingID:   v.FindingID,
 		Outcome:     string(v.Outcome),
 		Observation: v.Observation,
@@ -15792,11 +15784,11 @@ func marshalHighbaySkepticRecheckInputToSkepticRecheckInputRequestBody(v *highba
 	return res
 }
 
-// marshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput builds a
-// value of type *highbay.SkepticFindingInput from a value of type
-// *SkepticFindingInputRequestBody.
-func marshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput(v *SkepticFindingInputRequestBody) *highbay.SkepticFindingInput {
-	res := &highbay.SkepticFindingInput{
+// marshalReportedSkepticFindingRequestBodyToHighbayReportedSkepticFinding
+// builds a value of type *highbay.ReportedSkepticFinding from a value of type
+// *ReportedSkepticFindingRequestBody.
+func marshalReportedSkepticFindingRequestBodyToHighbayReportedSkepticFinding(v *ReportedSkepticFindingRequestBody) *highbay.ReportedSkepticFinding {
+	res := &highbay.ReportedSkepticFinding{
 		TargetKey:   v.TargetKey,
 		Kind:        highbay.SkepticFindingKind(v.Kind),
 		Title:       v.Title,
@@ -15806,11 +15798,11 @@ func marshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput(v *Skepti
 	return res
 }
 
-// marshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput builds a
-// value of type *highbay.SkepticRecheckInput from a value of type
-// *SkepticRecheckInputRequestBody.
-func marshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput(v *SkepticRecheckInputRequestBody) *highbay.SkepticRecheckInput {
-	res := &highbay.SkepticRecheckInput{
+// marshalReportedSkepticRecheckRequestBodyToHighbayReportedSkepticRecheck
+// builds a value of type *highbay.ReportedSkepticRecheck from a value of type
+// *ReportedSkepticRecheckRequestBody.
+func marshalReportedSkepticRecheckRequestBodyToHighbayReportedSkepticRecheck(v *ReportedSkepticRecheckRequestBody) *highbay.ReportedSkepticRecheck {
+	res := &highbay.ReportedSkepticRecheck{
 		FindingID:   v.FindingID,
 		Outcome:     highbay.SkepticRecheckOutcome(v.Outcome),
 		Observation: v.Observation,
@@ -15819,30 +15811,30 @@ func marshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput(v *Skepti
 	return res
 }
 
-// marshalHighbayDesignUpdateBaseToDesignUpdateBaseRequestBody builds a value
-// of type *DesignUpdateBaseRequestBody from a value of type
-// *highbay.DesignUpdateBase.
-func marshalHighbayDesignUpdateBaseToDesignUpdateBaseRequestBody(v *highbay.DesignUpdateBase) *DesignUpdateBaseRequestBody {
-	res := &DesignUpdateBaseRequestBody{}
+// marshalHighbayDesignTextOriginToDesignTextOriginRequestBody builds a value
+// of type *DesignTextOriginRequestBody from a value of type
+// *highbay.DesignTextOrigin.
+func marshalHighbayDesignTextOriginToDesignTextOriginRequestBody(v *highbay.DesignTextOrigin) *DesignTextOriginRequestBody {
+	res := &DesignTextOriginRequestBody{}
 	if v.From.Kind() != "" {
 		switch string(v.From.Kind()) {
 		case "revision":
 			actual, _ := v.From.AsRevision()
-			var obj *FromRevisionRequestBody
+			var obj *DesignTextSourceRevisionRequestBody
 			if actual != nil {
-				obj = marshalHighbayFromRevisionToFromRevisionRequestBody(actual)
+				obj = marshalHighbayDesignTextSourceRevisionToDesignTextSourceRevisionRequestBody(actual)
 			}
 			u := res.From
-			u.SetRevision((*FromRevisionRequestBody)(obj))
+			u.SetRevision((*DesignTextSourceRevisionRequestBody)(obj))
 			res.From = u
 		case "update":
 			actual, _ := v.From.AsUpdate()
-			var obj *FromUpdateRequestBody
+			var obj *DesignTextSourceUpdateRequestBody
 			if actual != nil {
-				obj = marshalHighbayFromUpdateToFromUpdateRequestBody(actual)
+				obj = marshalHighbayDesignTextSourceUpdateToDesignTextSourceUpdateRequestBody(actual)
 			}
 			u := res.From
-			u.SetUpdate((*FromUpdateRequestBody)(obj))
+			u.SetUpdate((*DesignTextSourceUpdateRequestBody)(obj))
 			res.From = u
 		}
 	}
@@ -15850,50 +15842,52 @@ func marshalHighbayDesignUpdateBaseToDesignUpdateBaseRequestBody(v *highbay.Desi
 	return res
 }
 
-// marshalHighbayFromRevisionToFromRevisionRequestBody builds a value of type
-// *FromRevisionRequestBody from a value of type *highbay.FromBranchRevision.
-func marshalHighbayFromRevisionToFromRevisionRequestBody(v *highbay.FromBranchRevision) *FromRevisionRequestBody {
-	res := &FromRevisionRequestBody{
+// marshalHighbayDesignTextSourceRevisionToDesignTextSourceRevisionRequestBody
+// builds a value of type *DesignTextSourceRevisionRequestBody from a value of
+// type *highbay.DesignTextSourceBranchRevision.
+func marshalHighbayDesignTextSourceRevisionToDesignTextSourceRevisionRequestBody(v *highbay.DesignTextSourceBranchRevision) *DesignTextSourceRevisionRequestBody {
+	res := &DesignTextSourceRevisionRequestBody{
 		RequestRevision: v.RequestRevision,
 	}
 
 	return res
 }
 
-// marshalHighbayFromUpdateToFromUpdateRequestBody builds a value of type
-// *FromUpdateRequestBody from a value of type *highbay.FromBranchUpdate.
-func marshalHighbayFromUpdateToFromUpdateRequestBody(v *highbay.FromBranchUpdate) *FromUpdateRequestBody {
-	res := &FromUpdateRequestBody{
+// marshalHighbayDesignTextSourceUpdateToDesignTextSourceUpdateRequestBody
+// builds a value of type *DesignTextSourceUpdateRequestBody from a value of
+// type *highbay.DesignTextSourceBranchUpdate.
+func marshalHighbayDesignTextSourceUpdateToDesignTextSourceUpdateRequestBody(v *highbay.DesignTextSourceBranchUpdate) *DesignTextSourceUpdateRequestBody {
+	res := &DesignTextSourceUpdateRequestBody{
 		UpdateID: v.UpdateID,
 	}
 
 	return res
 }
 
-// marshalDesignUpdateBaseRequestBodyToHighbayDesignUpdateBase builds a value
-// of type *highbay.DesignUpdateBase from a value of type
-// *DesignUpdateBaseRequestBody.
-func marshalDesignUpdateBaseRequestBodyToHighbayDesignUpdateBase(v *DesignUpdateBaseRequestBody) *highbay.DesignUpdateBase {
-	res := &highbay.DesignUpdateBase{}
+// marshalDesignTextOriginRequestBodyToHighbayDesignTextOrigin builds a value
+// of type *highbay.DesignTextOrigin from a value of type
+// *DesignTextOriginRequestBody.
+func marshalDesignTextOriginRequestBodyToHighbayDesignTextOrigin(v *DesignTextOriginRequestBody) *highbay.DesignTextOrigin {
+	res := &highbay.DesignTextOrigin{}
 	if v.From.Kind() != "" {
 		switch string(v.From.Kind()) {
 		case "revision":
 			actual, _ := v.From.AsRevision()
-			var obj *highbay.FromBranchRevision
+			var obj *highbay.DesignTextSourceBranchRevision
 			if actual != nil {
-				obj = marshalFromRevisionRequestBodyToHighbayFromRevision(actual)
+				obj = marshalDesignTextSourceRevisionRequestBodyToHighbayDesignTextSourceRevision(actual)
 			}
 			u := res.From
-			u.SetRevision((*highbay.FromBranchRevision)(obj))
+			u.SetRevision((*highbay.DesignTextSourceBranchRevision)(obj))
 			res.From = u
 		case "update":
 			actual, _ := v.From.AsUpdate()
-			var obj *highbay.FromBranchUpdate
+			var obj *highbay.DesignTextSourceBranchUpdate
 			if actual != nil {
-				obj = marshalFromUpdateRequestBodyToHighbayFromUpdate(actual)
+				obj = marshalDesignTextSourceUpdateRequestBodyToHighbayDesignTextSourceUpdate(actual)
 			}
 			u := res.From
-			u.SetUpdate((*highbay.FromBranchUpdate)(obj))
+			u.SetUpdate((*highbay.DesignTextSourceBranchUpdate)(obj))
 			res.From = u
 		}
 	}
@@ -15901,20 +15895,22 @@ func marshalDesignUpdateBaseRequestBodyToHighbayDesignUpdateBase(v *DesignUpdate
 	return res
 }
 
-// marshalFromRevisionRequestBodyToHighbayFromRevision builds a value of type
-// *highbay.FromBranchRevision from a value of type *FromRevisionRequestBody.
-func marshalFromRevisionRequestBodyToHighbayFromRevision(v *FromRevisionRequestBody) *highbay.FromBranchRevision {
-	res := &highbay.FromBranchRevision{
+// marshalDesignTextSourceRevisionRequestBodyToHighbayDesignTextSourceRevision
+// builds a value of type *highbay.DesignTextSourceBranchRevision from a value
+// of type *DesignTextSourceRevisionRequestBody.
+func marshalDesignTextSourceRevisionRequestBodyToHighbayDesignTextSourceRevision(v *DesignTextSourceRevisionRequestBody) *highbay.DesignTextSourceBranchRevision {
+	res := &highbay.DesignTextSourceBranchRevision{
 		RequestRevision: v.RequestRevision,
 	}
 
 	return res
 }
 
-// marshalFromUpdateRequestBodyToHighbayFromUpdate builds a value of type
-// *highbay.FromBranchUpdate from a value of type *FromUpdateRequestBody.
-func marshalFromUpdateRequestBodyToHighbayFromUpdate(v *FromUpdateRequestBody) *highbay.FromBranchUpdate {
-	res := &highbay.FromBranchUpdate{
+// marshalDesignTextSourceUpdateRequestBodyToHighbayDesignTextSourceUpdate
+// builds a value of type *highbay.DesignTextSourceBranchUpdate from a value of
+// type *DesignTextSourceUpdateRequestBody.
+func marshalDesignTextSourceUpdateRequestBodyToHighbayDesignTextSourceUpdate(v *DesignTextSourceUpdateRequestBody) *highbay.DesignTextSourceBranchUpdate {
+	res := &highbay.DesignTextSourceBranchUpdate{
 		UpdateID: v.UpdateID,
 	}
 
@@ -15955,46 +15951,47 @@ func unmarshalDesignUpdateWorkApplyingResponseBodyToHighbayDesignUpdateWorkApply
 	return res
 }
 
-// marshalHighbayDesignUpdateAttentionReportOpenedQuestionToDesignUpdateAttentionReportOpenedQuestionRequestBody
-// builds a value of type *DesignUpdateAttentionReportOpenedQuestionRequestBody
-// from a value of type
-// *highbay.DesignUpdateAttentionReportBranchOpenedQuestion.
-func marshalHighbayDesignUpdateAttentionReportOpenedQuestionToDesignUpdateAttentionReportOpenedQuestionRequestBody(v *highbay.DesignUpdateAttentionReportBranchOpenedQuestion) *DesignUpdateAttentionReportOpenedQuestionRequestBody {
-	res := &DesignUpdateAttentionReportOpenedQuestionRequestBody{
+// marshalHighbayReportedDesignUpdateObstacleOpenedQuestionToReportedDesignUpdateObstacleOpenedQuestionRequestBody
+// builds a value of type
+// *ReportedDesignUpdateObstacleOpenedQuestionRequestBody from a value of type
+// *highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion.
+func marshalHighbayReportedDesignUpdateObstacleOpenedQuestionToReportedDesignUpdateObstacleOpenedQuestionRequestBody(v *highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion) *ReportedDesignUpdateObstacleOpenedQuestionRequestBody {
+	res := &ReportedDesignUpdateObstacleOpenedQuestionRequestBody{
 		QuestionID: v.QuestionID,
 	}
 
 	return res
 }
 
-// marshalHighbayDesignUpdateAttentionReportCannotApplyToDesignUpdateAttentionReportCannotApplyRequestBody
-// builds a value of type *DesignUpdateAttentionReportCannotApplyRequestBody
-// from a value of type *highbay.DesignUpdateAttentionReportBranchCannotApply.
-func marshalHighbayDesignUpdateAttentionReportCannotApplyToDesignUpdateAttentionReportCannotApplyRequestBody(v *highbay.DesignUpdateAttentionReportBranchCannotApply) *DesignUpdateAttentionReportCannotApplyRequestBody {
-	res := &DesignUpdateAttentionReportCannotApplyRequestBody{
+// marshalHighbayReportedDesignUpdateObstacleCannotApplyToReportedDesignUpdateObstacleCannotApplyRequestBody
+// builds a value of type *ReportedDesignUpdateObstacleCannotApplyRequestBody
+// from a value of type *highbay.ReportedDesignUpdateObstacleBranchCannotApply.
+func marshalHighbayReportedDesignUpdateObstacleCannotApplyToReportedDesignUpdateObstacleCannotApplyRequestBody(v *highbay.ReportedDesignUpdateObstacleBranchCannotApply) *ReportedDesignUpdateObstacleCannotApplyRequestBody {
+	res := &ReportedDesignUpdateObstacleCannotApplyRequestBody{
 		Reason: v.Reason,
 	}
 
 	return res
 }
 
-// marshalDesignUpdateAttentionReportOpenedQuestionRequestBodyToHighbayDesignUpdateAttentionReportOpenedQuestion
+// marshalReportedDesignUpdateObstacleOpenedQuestionRequestBodyToHighbayReportedDesignUpdateObstacleOpenedQuestion
 // builds a value of type
-// *highbay.DesignUpdateAttentionReportBranchOpenedQuestion from a value of
-// type *DesignUpdateAttentionReportOpenedQuestionRequestBody.
-func marshalDesignUpdateAttentionReportOpenedQuestionRequestBodyToHighbayDesignUpdateAttentionReportOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestionRequestBody) *highbay.DesignUpdateAttentionReportBranchOpenedQuestion {
-	res := &highbay.DesignUpdateAttentionReportBranchOpenedQuestion{
+// *highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion from a value of
+// type *ReportedDesignUpdateObstacleOpenedQuestionRequestBody.
+func marshalReportedDesignUpdateObstacleOpenedQuestionRequestBodyToHighbayReportedDesignUpdateObstacleOpenedQuestion(v *ReportedDesignUpdateObstacleOpenedQuestionRequestBody) *highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion {
+	res := &highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion{
 		QuestionID: v.QuestionID,
 	}
 
 	return res
 }
 
-// marshalDesignUpdateAttentionReportCannotApplyRequestBodyToHighbayDesignUpdateAttentionReportCannotApply
-// builds a value of type *highbay.DesignUpdateAttentionReportBranchCannotApply
-// from a value of type *DesignUpdateAttentionReportCannotApplyRequestBody.
-func marshalDesignUpdateAttentionReportCannotApplyRequestBodyToHighbayDesignUpdateAttentionReportCannotApply(v *DesignUpdateAttentionReportCannotApplyRequestBody) *highbay.DesignUpdateAttentionReportBranchCannotApply {
-	res := &highbay.DesignUpdateAttentionReportBranchCannotApply{
+// marshalReportedDesignUpdateObstacleCannotApplyRequestBodyToHighbayReportedDesignUpdateObstacleCannotApply
+// builds a value of type
+// *highbay.ReportedDesignUpdateObstacleBranchCannotApply from a value of type
+// *ReportedDesignUpdateObstacleCannotApplyRequestBody.
+func marshalReportedDesignUpdateObstacleCannotApplyRequestBodyToHighbayReportedDesignUpdateObstacleCannotApply(v *ReportedDesignUpdateObstacleCannotApplyRequestBody) *highbay.ReportedDesignUpdateObstacleBranchCannotApply {
+	res := &highbay.ReportedDesignUpdateObstacleBranchCannotApply{
 		Reason: v.Reason,
 	}
 

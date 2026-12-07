@@ -203,14 +203,14 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 			}
 
 			build := mustStartedBuild(t, stored, asCaller("alice@example.com", CallerUser), "chg")
-			assert.Equal(t, genhighbay.TestsKindNotUsed, build.TestWriter.Tests.Kind(), "get_build")
+			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, build.TestWriter.Tests.Kind(), "get_build")
 			builder, err := stored.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.WrittenTestsKindNotUsed, builder.WrittenTests.Kind(), "get_builder_assignment")
+			assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, builder.WrittenTests.Kind(), "get_builder_assignment")
 			listed, err := stored.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
 			require.Len(t, listed.Assignments, 1)
-			assert.Equal(t, genhighbay.WrittenTestsKindNotUsed, listed.Assignments[0].WrittenTests.Kind(), "list_builder_assignments")
+			assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, listed.Assignments[0].WrittenTests.Kind(), "list_builder_assignments")
 			full, err := stored.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 			assert.Nil(t, full)
 			assertRefused(t, err, "not_found")
@@ -245,9 +245,9 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 			reported, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.TestsKindReported, reported.Progress.Tests.Kind())
+			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, reported.Progress.Tests.Kind())
 			assert.Equal(t, 2, reported.Progress.Report, "the report after the verdict's is counted")
-			assert.Equal(t, genhighbay.TestsKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
+			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
 			var file map[string]any
 			require.NoError(t, json.Unmarshal(readBuildFile(t, cp, "chg"), &file))
 			saved := file["test_writer"].(map[string]any)

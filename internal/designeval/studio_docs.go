@@ -15,7 +15,7 @@ func (c *studioCompiler) bindDocs() {
 		service.DocFile = optionalStudioText(parsed.ServiceDocs[service.ServiceKey])
 	}
 	for _, entry := range designdoc.Validate(parsed, c.docSymbols()) {
-		item := &genhighbay.StudioDesignDiagnosticItem{
+		item := &genhighbay.StudioDesignDiagnostic{
 			Code: entry.Code, TargetKey: optionalStudioText(entry.TargetKey),
 			File: optionalStudioText(entry.File), Message: entry.Message,
 		}

@@ -49,7 +49,7 @@ func validateStoredCoverage(saved buildFile) error {
 		}
 	}
 	for _, example := range saved.Examples {
-		if _, err := genhighbay.EncodeExampleItem(example); err != nil {
+		if _, err := genhighbay.EncodeAcceptanceExample(example); err != nil {
 			return fmt.Errorf("stored coverage example: %w", err)
 		}
 	}

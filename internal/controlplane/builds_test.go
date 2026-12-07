@@ -108,7 +108,7 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	assert.Equal(t, first.RequestRevision, full.RequestRevision)
 	assert.True(t, full.InForce)
 	assert.True(t, full.Read)
-	assert.Equal(t, genhighbay.WrittenTestsKindNotYetAccepted, full.WrittenTests.Kind())
+	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotYetAccepted, full.WrittenTests.Kind())
 	assert.Equal(t, filepath.Join(cp.activeWorkspaceDir, testwriter.BuilderRole.Folder), full.WorkingFolder)
 	require.NotNil(t, full.ServiceKey)
 	assert.Equal(t, "alpha", *full.ServiceKey)
@@ -129,13 +129,13 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	require.NoError(t, err)
 	build = mustStartedBuild(t, cp, user, "chg")
 	assert.True(t, build.TestWriter.Read)
-	assert.Equal(t, genhighbay.TestsKindReported, build.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind())
 	close(release)
-	waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 
 	second, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: first.RequestRevision, Answers: map[string]string{},
-		Examples: append(first.Examples, &genhighbay.ExampleItem{
+		Examples: append(first.Examples, &genhighbay.AcceptanceExample{
 			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
 			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
 		}),
@@ -154,7 +154,7 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	assert.True(t, rebuilt.Build.InForce)
 	assert.False(t, rebuilt.Build.Builder.Read, "a new build clears the builder's read")
 	assert.False(t, rebuilt.Build.TestWriter.Read, "a new build clears the test writer's read")
-	assert.Equal(t, genhighbay.TestsKindAssigned, rebuilt.Build.TestWriter.Tests.Kind(), "a new build assigns the tests again")
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, rebuilt.Build.TestWriter.Tests.Kind(), "a new build assigns the tests again")
 	listed, err = cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	require.Len(t, listed.Assignments, 1, "the build was replaced, not added")
@@ -251,7 +251,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 	check(true)
 	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: first.RequestRevision, Answers: map[string]string{},
-		Examples: append(first.Examples, &genhighbay.ExampleItem{
+		Examples: append(first.Examples, &genhighbay.AcceptanceExample{
 			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
 			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
 		}),
@@ -378,10 +378,10 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 	for report := 1; report <= 2; report++ {
 		reported, err := cp.ReportTestsFinished(tests, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 		require.NoError(t, err)
-		assert.Equal(t, genhighbay.TestsKindReported, reported.Progress.Tests.Kind())
+		assert.Equal(t, genhighbay.WrittenTestProgressKindReported, reported.Progress.Tests.Kind())
 		assert.Equal(t, report, reported.Progress.Report, "every report is counted, even when already reported")
 		saved := mustStartedBuild(t, cp, user, "chg").TestWriter
-		assert.Equal(t, genhighbay.TestsKindReported, saved.Tests.Kind(), "the report is saved")
+		assert.Equal(t, genhighbay.WrittenTestProgressKindReported, saved.Tests.Kind(), "the report is saved")
 		assert.Equal(t, report, saved.Report)
 	}
 }
@@ -454,7 +454,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 		edit       func(map[string]any) map[string]any
 		trailer    string
 		refusal    string
-		tests      genhighbay.TestsKind
+		tests      genhighbay.WrittenTestProgressKind
 		notStarted bool
 	}{
 		{name: "unknown field", edit: func(f map[string]any) map[string]any { f["extra"] = true; return f }, refusal: "unknown field"},
@@ -477,8 +477,8 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 		{name: "accepted without a commit", edit: testWriterState("accepted", nil, ""), refusal: "do not match its state"},
 		{name: "needs changes", edit: savedTestWriter(map[string]any{
 			"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at,
-		}), tests: genhighbay.TestsKindNeedsChanges},
-		{name: "accepted", edit: savedTestWriter(map[string]any{"state": "accepted", "commit": commit, "checked_at": at}), tests: genhighbay.TestsKindAccepted},
+		}), tests: genhighbay.WrittenTestProgressKindNeedsChanges},
+		{name: "accepted", edit: savedTestWriter(map[string]any{"state": "accepted", "commit": commit, "checked_at": at}), tests: genhighbay.WrittenTestProgressKindAccepted},
 		{name: "not used is never saved", edit: savedTestWriter(map[string]any{"state": "not_used"}), refusal: "unknown test-writer state"},
 		{name: "needs changes with a commit", edit: savedTestWriter(map[string]any{
 			"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "commit": commit, "checked_at": at,
@@ -500,10 +500,10 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 		}), refusal: "do not match its state"},
 		{name: "could not run", edit: savedTestWriter(map[string]any{
 			"state": "could_not_run", "reason": "git could not write the tests branch", "step": "Free disk space, then report again.", "checked_at": at,
-		}), tests: genhighbay.TestsKindCouldNotRun},
+		}), tests: genhighbay.WrittenTestProgressKindCouldNotRun},
 		{name: "could not run, reason at its limit", edit: savedTestWriter(map[string]any{
 			"state": "could_not_run", "reason": strings.Repeat("é", maxCheckReason), "step": strings.Repeat("s", maxCheckStep), "checked_at": at,
-		}), tests: genhighbay.TestsKindCouldNotRun},
+		}), tests: genhighbay.WrittenTestProgressKindCouldNotRun},
 		{name: "could not run, reason over its limit", edit: savedTestWriter(map[string]any{
 			"state": "could_not_run", "reason": strings.Repeat("é", maxCheckReason+1), "step": "Report again.", "checked_at": at,
 		}), refusal: "do not match its state"},
@@ -531,12 +531,12 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 			tw := f["test_writer"].(map[string]any)
 			tw["state"], tw["findings"], tw["checked_at"] = "needs_changes", []string{"RefundOverLimit is not implemented"}, at
 			return f
-		}, tests: genhighbay.TestsKindNeedsChanges},
+		}, tests: genhighbay.WrittenTestProgressKindNeedsChanges},
 		{name: "reported with counted reports", edit: func(f map[string]any) map[string]any {
 			f["test_writer"].(map[string]any)["state"] = "reported"
 			f["report_number"] = 3
 			return f
-		}, tests: genhighbay.TestsKindReported},
+		}, tests: genhighbay.WrittenTestProgressKindReported},
 		{name: "negative report number", edit: func(f map[string]any) map[string]any { f["report_number"] = -1; return f }, refusal: "negative report number"},
 	}
 	for _, tc := range cases {
@@ -557,7 +557,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 			}
 			require.NoError(t, err)
 			if tc.notStarted {
-				assert.Equal(t, genhighbay.BuildKindNotStarted, read.Build.Kind())
+				assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
 				return
 			}
 			build, ok := read.Build.AsStarted()
@@ -675,7 +675,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 	build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
 	assert.True(t, build.Builder.Read, "the builder read its assignment over both interfaces")
 	assert.True(t, build.TestWriter.Read)
-	assert.Equal(t, genhighbay.TestsKindReported, build.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind())
 }
 
 // asCaller returns a context for owner's caller of kind.
@@ -688,7 +688,7 @@ func asCaller(owner string, kind CallerKind) context.Context {
 // confirmedChange constructs an explicit legacy saved-card fixture without
 // evaluation metadata, then confirms it through the real owner. It does not
 // exercise the public proposal producer; workspace/API tests refresh explicitly.
-func confirmedChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCardResult {
+func confirmedChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	proposed := saveProposedCardFixture(t, cp, "alice@example.com", changeID, "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
 	confirmed, err := cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{
@@ -701,13 +701,13 @@ func confirmedChange(t *testing.T, cp *ControlPlane, changeID string) *genhighba
 // saveStoryCard saves alice's card changeID with status and stories, as
 // propose_change, revise_change or confirm_intent would leave it, and returns
 // it.
-func saveStoryCard(t *testing.T, cp *ControlPlane, changeID, status string, stories []designeval.StorySummary) *genhighbay.ChangeCardResult {
+func saveStoryCard(t *testing.T, cp *ControlPlane, changeID, status string, stories []designeval.StorySummary) *genhighbay.ChangeCard {
 	t.Helper()
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID: changeID, Status: status, Prompt: "Refunds up to $50 are instant.",
 		Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.AmbiguityQuestion{},
 		Answers: map[string]string{}, PreservedBehaviors: []string{}, Stories: storySummaryItems(stories),
-		Examples: []*genhighbay.ExampleItem{{
+		Examples: []*genhighbay.AcceptanceExample{{
 			ID: "check_01", Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 		}},

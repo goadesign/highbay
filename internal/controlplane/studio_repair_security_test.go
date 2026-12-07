@@ -86,7 +86,7 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 				DesignCommit:       rec.designCommit,
 				MadeFrom:           madeFrom,
 				Answers:            []*genhighbay.ConfirmedAnswer{},
-				Examples:           []*genhighbay.ExampleItem{},
+				Examples:           []*genhighbay.AcceptanceExample{},
 				PreservedBehaviors: []string{},
 				Roles:              buildRolesBuilderAndTestWriter,
 				StudioBuild:        true,
@@ -259,7 +259,7 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 		DesignCommit:       rec.designCommit,
 		MadeFrom:           madeFrom,
 		Answers:            []*genhighbay.ConfirmedAnswer{},
-		Examples:           []*genhighbay.ExampleItem{},
+		Examples:           []*genhighbay.AcceptanceExample{},
 		PreservedBehaviors: []string{},
 		Roles:              buildRolesBuilderAndTestWriter,
 		StudioBuild:        true,
@@ -383,7 +383,7 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 			build.Answers = []*genhighbay.ConfirmedAnswer{}
 		}
 		if build.Examples == nil {
-			build.Examples = []*genhighbay.ExampleItem{}
+			build.Examples = []*genhighbay.AcceptanceExample{}
 		}
 		if build.PreservedBehaviors == nil {
 			build.PreservedBehaviors = []string{}
@@ -409,7 +409,7 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 		// Seed a saved approval matching the current build and suite so
 		// GetChange enters currentCardWithPromotion -> findCurrentStudioRunForDigest.
 		approvedCard := *rec.card
-		approvedCard.Approval = &genhighbay.ApprovalItem{
+		approvedCard.Approval = &genhighbay.PromotionApproval{
 			ApprovedBy:      "alice@example.com",
 			ReportDigest:    f.target.report.Digest,
 			CandidateCommit: commit,
@@ -497,7 +497,7 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 		DesignCommit:       rec.designCommit,
 		MadeFrom:           madeFrom,
 		Answers:            []*genhighbay.ConfirmedAnswer{},
-		Examples:           []*genhighbay.ExampleItem{},
+		Examples:           []*genhighbay.AcceptanceExample{},
 		PreservedBehaviors: []string{},
 		Roles:              buildRolesBuilderAndTestWriter,
 		StudioBuild:        true,
@@ -658,7 +658,7 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 	intakeContainer := "intake-svc"
 	triageContainer := "triage-svc"
 	rec.systemEval = &designeval.SystemEvaluation{
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{ServiceKey: "intake", ContainerKey: &intakeContainer},
 			{ServiceKey: "triage", ContainerKey: &triageContainer},
 		},
@@ -669,28 +669,28 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 			},
 			Containers: map[string]bool{intakeContainer: true, triageContainer: true},
 		},
-		Flows: []*genhighbay.StudioFlowItem{
+		Flows: []*genhighbay.StudioFlow{
 			{
 				Key: "unknown-area-flow",
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "s1", Kind: "step", AreaKey: &unknownArea},
 				},
 			},
 			{
 				Key: "unresolved-dispatch-flow",
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{
 						Key: "s1", Kind: "step", AreaKey: &intakeArea,
-						Dispatches: []*genhighbay.StudioFlowPoolJobItem{{PoolKey: "jobs", JobType: "orphan"}},
+						Dispatches: []*genhighbay.StudioFlowPoolJob{{PoolKey: "jobs", JobType: "orphan"}},
 					},
 				},
 			},
 			{
 				Key: "empty-publish-flow",
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{
 						Key: "s1", Kind: "step", AreaKey: &intakeArea,
-						Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: ""}},
+						Publishes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "events", Topic: ""}},
 					},
 				},
 			},

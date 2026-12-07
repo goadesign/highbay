@@ -32,8 +32,8 @@ import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
 import { send } from "./transport";
 import type {
-  BrowserSessionResult, ChangeCardResult, ListTeamAgentOptionsResponseBody, OperationName, Operations,
-  DesignUpdateItem, ProposedRevisionItem, RoleAgentChoice, StudioSnapshotResult, SubmittedBrief, TeamConversation, TeamRoleState,
+  BrowserSession, ChangeCard, ListTeamAgentOptionsResponseBody, OperationName, Operations,
+  DesignUpdate, ProposedRevision, RoleAgentChoice, StudioSnapshot, SubmittedBrief, TeamConversation, TeamRoleState,
   TraceSpan, UpdateStatusResult, WorkspaceOverview,
 } from "./types";
 const sessionKey = "highbay.session";
@@ -62,7 +62,7 @@ function storedValue(key: string): string | null {
 }
 
 /** lastDocumentEdit finds the last accepted update for a file that matches the requested state. */
-function lastDocumentEdit(items: readonly DesignUpdateItem[], file: string, match: (status: DesignUpdateItem["status"]) => boolean) {
+function lastDocumentEdit(items: readonly DesignUpdate[], file: string, match: (status: DesignUpdate["status"]) => boolean) {
   for (let index = items.length - 1; index >= 0; index--) {
     const item = items[index];
     if (item.input.kind === "document_edit" && item.input.path === file && match(item.status)) {
@@ -72,7 +72,7 @@ function lastDocumentEdit(items: readonly DesignUpdateItem[], file: string, matc
 }
 
 /** pendingDocumentEdit finds the accepted text still in progress for this file. */
-function pendingDocumentEdit(items: readonly DesignUpdateItem[], file: string) {
+function pendingDocumentEdit(items: readonly DesignUpdate[], file: string) {
   return lastDocumentEdit(items, file, ({ state }) => state === "pending" || state === "applying" || state === "needs_attention");
 }
 
@@ -109,7 +109,7 @@ function readProposalAnswer(key: string | null): QuestionDraft {
 }
 
 // verdictAt selects the exact waiting run and agreement without displacing a newer proposal.
-function verdictAt(address: WorkspaceAddress, card: ChangeCardResult, waiting: WorkspaceOverview["waiting"]) {
+function verdictAt(address: WorkspaceAddress, card: ChangeCard, waiting: WorkspaceOverview["waiting"]) {
   if (address.kind === "change" && (address.proposal !== undefined || card.proposed_revision !== undefined)) return undefined;
   if (address.kind !== "change" && address.kind !== "verdict") return undefined;
   const match = waiting.find(({ request }) => request.type === "verdict" &&
@@ -130,22 +130,22 @@ export function bootstrapViewsPage() {
   const status = statusElement;
   const viewRoot = createRoot(viewElement);
   const notices = createRoot(noticesElement);
-  let session: BrowserSessionResult | null = null;
+  let session: BrowserSession | null = null;
   let sessionStatus: SessionStatus = "starting";
   let signedOut: { reason: SignedOutReason; message: string } = { reason: "no-link", message: "" };
   let pendingLink: string | null = null;
   let linkRead = 0;
   let address = addressFromURL(window.location.search);
   let workspace: WorkspaceOverview | null = null;
-  let mergedDesign: StudioSnapshotResult | null = null;
+  let mergedDesign: StudioSnapshot | null = null;
   let savingLayout = false;
   let layoutError: string | null = null;
   let conversation: TeamConversation | null = null;
   let selected: {
     brief: SubmittedBrief;
-    card?: ChangeCardResult;
-    design?: { revision: ChangeCardResult | ProposedRevisionItem; snapshot: StudioSnapshotResult };
-    earlierDesign?: StudioSnapshotResult;
+    card?: ChangeCard;
+    design?: { revision: ChangeCard | ProposedRevision; snapshot: StudioSnapshot };
+    earlierDesign?: StudioSnapshot;
   } | null = null;
   let readError: string | null = null;
   let subjectError: string | null = null;

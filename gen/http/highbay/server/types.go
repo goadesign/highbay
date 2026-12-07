@@ -86,7 +86,7 @@ type ConfirmIntentRequestBody struct {
 	// added; may be empty [] on Studio changes whose concrete examples live on
 	// evaluated Story flows. Keep an existing example's id when you edit it, and
 	// give an example you add a new, unique, non-blank id; ids are saved as sent.
-	Examples []*ExampleItemRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
+	Examples []*AcceptanceExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
@@ -257,7 +257,7 @@ type SendTeamMessageRequestBody struct {
 	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// Optional structured workspace context formatted into the Chorus message by
 	// the server.
-	Context *ContextRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
+	Context *TeamMessageSubjectRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 }
 
 // StartTeamAgentsRequestBody is the type of the "highbay" service
@@ -385,7 +385,7 @@ type StartBuildRequestBody struct {
 	// The open build of this same change the page showed when the user confirmed
 	// building it again. Required while no verification of the open build has
 	// passed, and validated against the current open build whenever supplied.
-	Replaces *ReplacedBuildRequestBody `form:"replaces,omitempty" json:"replaces,omitempty" xml:"replaces,omitempty"`
+	Replaces *OpenBuildIdentityRequestBody `form:"replaces,omitempty" json:"replaces,omitempty" xml:"replaces,omitempty"`
 	// Builder and Tester preferences saved before the build is published. Missing
 	// workers launch with the current preferences or installed cross-family
 	// defaults. This input never changes or starts a design role.
@@ -437,7 +437,7 @@ type AnswerDecisionRequestBody struct {
 	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
 	// Select an option by its label or give the Architect an answer in the
 	// person's own words.
-	Answer *AnswerRequestBody `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
+	Answer *DecisionChoiceRequestBody `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
 }
 
 // ExportAgreedDesignViewRequestBody is the type of the "highbay" service
@@ -459,10 +459,10 @@ type SubmitDesignReviewRequestBody struct {
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
 	// New findings from this review. Empty if the review found nothing to record.
-	Findings []*SkepticFindingInputRequestBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	Findings []*ReportedSkepticFindingRequestBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 	// Results for the defects assigned on this proposal. Empty when no defects
 	// were assigned.
-	Rechecks []*SkepticRecheckInputRequestBody `form:"rechecks,omitempty" json:"rechecks,omitempty" xml:"rechecks,omitempty"`
+	Rechecks []*ReportedSkepticRecheckRequestBody `form:"rechecks,omitempty" json:"rechecks,omitempty" xml:"rechecks,omitempty"`
 }
 
 // RecordDissentResponseRequestBody is the type of the "highbay" service
@@ -490,7 +490,7 @@ type SaveDiagramLayoutRequestBody struct {
 // "submit_design_update" endpoint HTTP request body.
 type SubmitDesignUpdateRequestBody struct {
 	// Saved text that the person edited.
-	Base *DesignUpdateBaseRequestBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	Base *DesignTextOriginRequestBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
 	// Repository-relative path of the authored design document.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 	// Full replacement Markdown with generated blocks kept intact.
@@ -539,7 +539,7 @@ type ReportDesignUpdateAttentionRequestBody struct {
 	// Revision named by the assignment.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Why the assigned update is waiting for the person.
-	Attention *DesignUpdateAttentionReportRequestBody `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
+	Attention *ReportedDesignUpdateObstacleRequestBody `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
 }
 
 // ProposeChangeResponseBody is the type of the "highbay" service
@@ -569,13 +569,13 @@ type ProposeChangeResponseBody struct {
 	// options and takes precedence over open phrasing in summary.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories adopted from refresh_story for this Change Card
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -585,7 +585,7 @@ type ProposeChangeResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Checkpoint 5 approval of this revision, present while suite_commit is still
 	// the tests' commit chosen for this revision and (when a promotion target is
 	// configured) the promotion target's current binary digests still equal
@@ -593,13 +593,13 @@ type ProposeChangeResponseBody struct {
 	// the chosen tests' commit or the staged binary digests have changed since,
 	// and whenever a configured promotion target's staged binaries cannot be
 	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ApprovalItemResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 	// the chosen tests' commit and promotion settings are configured, but the
 	// staged binaries could not be verified on this read. At most one of approval
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -623,7 +623,7 @@ type ProposeChangeResponseBody struct {
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
@@ -659,13 +659,13 @@ type ReviseChangeResponseBody struct {
 	// options and takes precedence over open phrasing in summary.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories adopted from refresh_story for this Change Card
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -675,7 +675,7 @@ type ReviseChangeResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Checkpoint 5 approval of this revision, present while suite_commit is still
 	// the tests' commit chosen for this revision and (when a promotion target is
 	// configured) the promotion target's current binary digests still equal
@@ -683,13 +683,13 @@ type ReviseChangeResponseBody struct {
 	// the chosen tests' commit or the staged binary digests have changed since,
 	// and whenever a configured promotion target's staged binaries cannot be
 	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ApprovalItemResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 	// the chosen tests' commit and promotion settings are configured, but the
 	// staged binaries could not be verified on this read. At most one of approval
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -713,7 +713,7 @@ type ReviseChangeResponseBody struct {
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
@@ -749,13 +749,13 @@ type ConfirmIntentResponseBody struct {
 	// options and takes precedence over open phrasing in summary.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories adopted from refresh_story for this Change Card
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -765,7 +765,7 @@ type ConfirmIntentResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Checkpoint 5 approval of this revision, present while suite_commit is still
 	// the tests' commit chosen for this revision and (when a promotion target is
 	// configured) the promotion target's current binary digests still equal
@@ -773,13 +773,13 @@ type ConfirmIntentResponseBody struct {
 	// the chosen tests' commit or the staged binary digests have changed since,
 	// and whenever a configured promotion target's staged binaries cannot be
 	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ApprovalItemResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 	// the chosen tests' commit and promotion settings are configured, but the
 	// staged binaries could not be verified on this read. At most one of approval
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -803,7 +803,7 @@ type ConfirmIntentResponseBody struct {
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
@@ -839,13 +839,13 @@ type GetChangeResponseBody struct {
 	// options and takes precedence over open phrasing in summary.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories adopted from refresh_story for this Change Card
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -855,7 +855,7 @@ type GetChangeResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Checkpoint 5 approval of this revision, present while suite_commit is still
 	// the tests' commit chosen for this revision and (when a promotion target is
 	// configured) the promotion target's current binary digests still equal
@@ -863,13 +863,13 @@ type GetChangeResponseBody struct {
 	// the chosen tests' commit or the staged binary digests have changed since,
 	// and whenever a configured promotion target's staged binaries cannot be
 	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ApprovalItemResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 	// the chosen tests' commit and promotion settings are configured, but the
 	// staged binaries could not be verified on this read. At most one of approval
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -893,7 +893,7 @@ type GetChangeResponseBody struct {
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
@@ -929,13 +929,13 @@ type DeclineRevisionResponseBody struct {
 	// options and takes precedence over open phrasing in summary.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories adopted from refresh_story for this Change Card
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -945,7 +945,7 @@ type DeclineRevisionResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Checkpoint 5 approval of this revision, present while suite_commit is still
 	// the tests' commit chosen for this revision and (when a promotion target is
 	// configured) the promotion target's current binary digests still equal
@@ -953,13 +953,13 @@ type DeclineRevisionResponseBody struct {
 	// the chosen tests' commit or the staged binary digests have changed since,
 	// and whenever a configured promotion target's staged binaries cannot be
 	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ApprovalItemResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 	// the chosen tests' commit and promotion settings are configured, but the
 	// staged binaries could not be verified on this read. At most one of approval
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -983,7 +983,7 @@ type DeclineRevisionResponseBody struct {
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
@@ -1005,13 +1005,13 @@ type PreviewArchitectureResponseBody struct {
 	// API or primary service name declared in the design.
 	SystemName string `form:"system_name" json:"system_name" xml:"system_name"`
 	// Derived C4 containers.
-	Containers []*C4ContainerItemResponseBody `form:"containers" json:"containers" xml:"containers"`
+	Containers []*C4ContainerResponseBody `form:"containers" json:"containers" xml:"containers"`
 	// Validated directed edges between declared containers.
-	Edges []*C4EdgeItemResponseBody `form:"edges" json:"edges" xml:"edges"`
+	Edges []*C4EdgeResponseBody `form:"edges" json:"edges" xml:"edges"`
 	// Evaluated Goa-AI runtime policies per declared agent.
-	AgentPolicies []*AgentPolicyItemResponseBody `form:"agent_policies" json:"agent_policies" xml:"agent_policies"`
+	AgentPolicies []*AgentPolicyResponseBody `form:"agent_policies" json:"agent_policies" xml:"agent_policies"`
 	// Evaluated Goa-AI tool contracts.
-	Tools []*ToolContractItemResponseBody `form:"tools" json:"tools" xml:"tools"`
+	Tools []*ToolContractResponseBody `form:"tools" json:"tools" xml:"tools"`
 	// Plain-English summary of topology and guardrails.
 	Banner string `form:"banner" json:"banner" xml:"banner"`
 }
@@ -1060,7 +1060,7 @@ type GetLiveTargetResponseBody struct {
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
 	// is confirmed.
-	LiveTarget LiveTargetResponseBody `form:"live_target" json:"live_target" xml:"live_target"`
+	LiveTarget LiveTargetLifecycleResponseBody `form:"live_target" json:"live_target" xml:"live_target"`
 }
 
 // VerifyChangeResponseBody is the type of the "highbay" service
@@ -1089,11 +1089,11 @@ type VerifyChangeResponseBody struct {
 	// user can publish these exact binaries before approval. Agents never receive
 	// this private path.
 	CandidateBinariesDir *string `form:"candidate_binaries_dir,omitempty" json:"candidate_binaries_dir,omitempty" xml:"candidate_binaries_dir,omitempty"`
-	// Where the run's tests came from, recorded when the run started: evaluator,
-	// or written_tests with their commit and a notice.
-	TestSource TestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 	// Exactly one of running, completed or not_completed.
-	State StateResponseBody `form:"state" json:"state" xml:"state"`
+	State VerificationRunStateResponseBody `form:"state" json:"state" xml:"state"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
 // GetVerificationResponseBody is the type of the "highbay" service
@@ -1122,11 +1122,11 @@ type GetVerificationResponseBody struct {
 	// user can publish these exact binaries before approval. Agents never receive
 	// this private path.
 	CandidateBinariesDir *string `form:"candidate_binaries_dir,omitempty" json:"candidate_binaries_dir,omitempty" xml:"candidate_binaries_dir,omitempty"`
-	// Where the run's tests came from, recorded when the run started: evaluator,
-	// or written_tests with their commit and a notice.
-	TestSource TestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 	// Exactly one of running, completed or not_completed.
-	State StateResponseBody `form:"state" json:"state" xml:"state"`
+	State VerificationRunStateResponseBody `form:"state" json:"state" xml:"state"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
 // ListVerificationsResponseBody is the type of the "highbay" service
@@ -1135,7 +1135,7 @@ type ListVerificationsResponseBody struct {
 	// Change Card identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Verification runs for change_id in newest-first order.
-	Runs []*VerificationStatusResultResponseBody `form:"runs" json:"runs" xml:"runs"`
+	Runs []*VerificationRunResponseBody `form:"runs" json:"runs" xml:"runs"`
 }
 
 // ApproveMergeResponseBody is the type of the "highbay" service
@@ -1165,13 +1165,13 @@ type ApproveMergeResponseBody struct {
 	// options and takes precedence over open phrasing in summary.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories adopted from refresh_story for this Change Card
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -1181,7 +1181,7 @@ type ApproveMergeResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Checkpoint 5 approval of this revision, present while suite_commit is still
 	// the tests' commit chosen for this revision and (when a promotion target is
 	// configured) the promotion target's current binary digests still equal
@@ -1189,13 +1189,13 @@ type ApproveMergeResponseBody struct {
 	// the chosen tests' commit or the staged binary digests have changed since,
 	// and whenever a configured promotion target's staged binaries cannot be
 	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ApprovalItemResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 	// the chosen tests' commit and promotion settings are configured, but the
 	// staged binaries could not be verified on this read. At most one of approval
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalItemResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -1219,7 +1219,7 @@ type ApproveMergeResponseBody struct {
 	// The revision the guide proposed beside this confirmed revision, while it
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
@@ -1262,7 +1262,7 @@ type ConfigureModelResponseBody struct {
 type GetModelConnectionResponseBody struct {
 	// none when no model is chosen; direct with a provider and model name; gateway
 	// with a model gateway address.
-	Connection ConnectionResponseBody `form:"connection" json:"connection" xml:"connection"`
+	Connection ModelEndpointResponseBody `form:"connection" json:"connection" xml:"connection"`
 }
 
 // HandOverModelSettingsResponseBody is the type of the "highbay" service
@@ -1273,7 +1273,7 @@ type HandOverModelSettingsResponseBody struct {
 	Held map[string][]string `form:"held" json:"held" xml:"held"`
 	// none when no model is chosen; direct with a provider and model name; gateway
 	// with a model gateway address.
-	Connection ConnectionResponseBody `form:"connection" json:"connection" xml:"connection"`
+	Connection ModelEndpointResponseBody `form:"connection" json:"connection" xml:"connection"`
 }
 
 // InitProjectResponseBody is the type of the "highbay" service "init_project"
@@ -1377,11 +1377,11 @@ type RefreshStoryResponseBody struct {
 	// Evaluated domain Stories in declaration order when state is succeeded (empty
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
-	Stories []*StorySummaryItemResponseBody `form:"stories" json:"stories" xml:"stories"`
+	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
 	// Structured system design evaluation diagnostics (missing service docs,
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
-	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
+	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -1416,11 +1416,11 @@ type GetStoryRefreshResponseBody struct {
 	// Evaluated domain Stories in declaration order when state is succeeded (empty
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
-	Stories []*StorySummaryItemResponseBody `form:"stories" json:"stories" xml:"stories"`
+	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
 	// Structured system design evaluation diagnostics (missing service docs,
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
-	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
+	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Summary of the current Story refresh state and next action. After a dropped
@@ -1530,7 +1530,7 @@ type CreateTerminalTicketResponseBody struct {
 // "attach_role_terminal" endpoint HTTP response body.
 type AttachRoleTerminalResponseBody struct {
 	// Exactly one server terminal event.
-	ServerFrame ServerFrameResponseBody `form:"server_frame" json:"server_frame" xml:"server_frame"`
+	ServerFrame TerminalServerEventResponseBody `form:"server_frame" json:"server_frame" xml:"server_frame"`
 }
 
 // ListTeamAgentOptionsResponseBody is the type of the "highbay" service
@@ -1597,7 +1597,7 @@ type GetWorkspaceResponseBody struct {
 	Merged []*WorkspaceChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
-	Waiting []*WorkspaceWaitingItemResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
+	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build holding the queue, when it can be read.
@@ -1614,7 +1614,7 @@ type GetWorkspaceResponseBody struct {
 // endpoint HTTP response body.
 type ListChangesResponseBody struct {
 	// Saved Change Cards, most recently saved first.
-	Changes []*ChangeListItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	Changes []*ChangeSummaryResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
 	// Opaque value for change detection. It changes whenever a brief is saved or
@@ -1656,7 +1656,7 @@ type ListChangesResponseBody struct {
 	// Agreed changes waiting to build, in the project owner's priority order;
 	// empty when none wait, and always empty for any other caller. version changes
 	// with it.
-	BuildQueue []*QueuedBuildItemResponseBody `form:"build_queue" json:"build_queue" xml:"build_queue"`
+	BuildQueue []*QueuedBuildResponseBody `form:"build_queue" json:"build_queue" xml:"build_queue"`
 	// Whether the user paused the build queue: while true, no queued change starts
 	// automatically. version changes with it.
 	BuildPaused bool `form:"build_paused" json:"build_paused" xml:"build_paused"`
@@ -1695,7 +1695,7 @@ type SubmitBriefResponseBody struct {
 // "recover_brief_submission" endpoint HTTP response body.
 type RecoverBriefSubmissionResponseBody struct {
 	// The saved brief or confirmation that the key has not been accepted.
-	Submission SubmissionResponseBody `form:"submission" json:"submission" xml:"submission"`
+	Submission BriefSubmissionStateResponseBody `form:"submission" json:"submission" xml:"submission"`
 }
 
 // ReadSubmittedBriefResponseBody is the type of the "highbay" service
@@ -1753,7 +1753,7 @@ type StartBuildResponseBody struct {
 	// the team.
 	Build *StartedBuildResponseBody `form:"build" json:"build" xml:"build"`
 	// The team's immediate outcome after the build was saved.
-	Team TeamResponseBody `form:"team" json:"team" xml:"team"`
+	Team BuildTeamOutcomeResponseBody `form:"team" json:"team" xml:"team"`
 }
 
 // DropBuildResponseBody is the type of the "highbay" service "drop_build"
@@ -1774,7 +1774,7 @@ type DropBuildResponseBody struct {
 	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
 	// not_started when the change has no usable build for the current test source;
 	// start a new build on the views page. Otherwise started with the usable build.
-	Build BuildResponseBody `form:"build" json:"build" xml:"build"`
+	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
 }
 
 // GetBuildResponseBody is the type of the "highbay" service "get_build"
@@ -1795,7 +1795,7 @@ type GetBuildResponseBody struct {
 	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
 	// not_started when the change has no usable build for the current test source;
 	// start a new build on the views page. Otherwise started with the usable build.
-	Build BuildResponseBody `form:"build" json:"build" xml:"build"`
+	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
 }
 
 // GetTestFindingsResponseBody is the type of the "highbay" service
@@ -1855,7 +1855,7 @@ type GetBuilderAssignmentResponseBody struct {
 	// writer is used because the project has stored verification settings;
 	// otherwise accepted, with the commit and time, when the build records
 	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests WrittenTestsResponseBody `form:"written_tests" json:"written_tests" xml:"written_tests"`
+	WrittenTests AcceptedTestSnapshotResponseBody `form:"written_tests" json:"written_tests" xml:"written_tests"`
 	// Absolute path of the folder to build in: the project's folder inside your
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
@@ -1882,7 +1882,7 @@ type GetBuilderAssignmentResponseBody struct {
 // "list_test_writer_assignments" endpoint HTTP response body.
 type ListTestWriterAssignmentsResponseBody struct {
 	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*TestWriterAssignmentItemResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
+	Assignments []*TestWriterAssignmentSummaryResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
 }
 
 // WaitForTestWriterAssignmentResponseBody is the type of the "highbay" service
@@ -1890,7 +1890,7 @@ type ListTestWriterAssignmentsResponseBody struct {
 type WaitForTestWriterAssignmentResponseBody struct {
 	// The open build's assignment while it needs this role, exactly as
 	// list_test_writer_assignments returns it; empty otherwise.
-	Assignments []*TestWriterAssignmentItemResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
+	Assignments []*TestWriterAssignmentSummaryResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
 	// Opaque value naming this list. Pass it as since_version to wait until the
 	// list differs; compare it only for equality.
 	Version string `form:"version" json:"version" xml:"version"`
@@ -1925,7 +1925,7 @@ type GetTestWriterAssignmentResponseBody struct {
 	DesignSource string `form:"design_source" json:"design_source" xml:"design_source"`
 	// The Story as agreed at request_revision, in declaration order. It does not
 	// change when the change is revised later.
-	Stories []*StorySummaryItemResponseBody `form:"stories" json:"stories" xml:"stories"`
+	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
 	// One test per finished flow of stories, in declaration order; unfinished
 	// flows require none.
 	RequiredTests []*RequiredTestResponseBody `form:"required_tests" json:"required_tests" xml:"required_tests"`
@@ -1939,7 +1939,7 @@ type GetTestWriterAssignmentResponseBody struct {
 	// builds whose concrete examples live on Story flows (see
 	// required_tests[].example_ids). The tests must hold the service to each
 	// expected outcome.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// The existing behaviors the change as agreed at request_revision keeps,
 	// copied when this build started; empty when it names none. The tests must
 	// hold the service to each.
@@ -1972,7 +1972,7 @@ type ReportTestsFinishedResponseBody struct {
 // "set_build_queue" endpoint HTTP response body.
 type SetBuildQueueResponseBody struct {
 	// Saved Change Cards, most recently saved first.
-	Changes []*ChangeListItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	Changes []*ChangeSummaryResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
 	// Opaque value for change detection. It changes whenever a brief is saved or
@@ -2014,7 +2014,7 @@ type SetBuildQueueResponseBody struct {
 	// Agreed changes waiting to build, in the project owner's priority order;
 	// empty when none wait, and always empty for any other caller. version changes
 	// with it.
-	BuildQueue []*QueuedBuildItemResponseBody `form:"build_queue" json:"build_queue" xml:"build_queue"`
+	BuildQueue []*QueuedBuildResponseBody `form:"build_queue" json:"build_queue" xml:"build_queue"`
 	// Whether the user paused the build queue: while true, no queued change starts
 	// automatically. version changes with it.
 	BuildPaused bool `form:"build_paused" json:"build_paused" xml:"build_paused"`
@@ -2027,7 +2027,7 @@ type SetBuildQueueResponseBody struct {
 // "set_build_paused" endpoint HTTP response body.
 type SetBuildPausedResponseBody struct {
 	// Saved Change Cards, most recently saved first.
-	Changes []*ChangeListItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	Changes []*ChangeSummaryResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
 	// Opaque value for change detection. It changes whenever a brief is saved or
@@ -2069,7 +2069,7 @@ type SetBuildPausedResponseBody struct {
 	// Agreed changes waiting to build, in the project owner's priority order;
 	// empty when none wait, and always empty for any other caller. version changes
 	// with it.
-	BuildQueue []*QueuedBuildItemResponseBody `form:"build_queue" json:"build_queue" xml:"build_queue"`
+	BuildQueue []*QueuedBuildResponseBody `form:"build_queue" json:"build_queue" xml:"build_queue"`
 	// Whether the user paused the build queue: while true, no queued change starts
 	// automatically. version changes with it.
 	BuildPaused bool `form:"build_paused" json:"build_paused" xml:"build_paused"`
@@ -2106,11 +2106,11 @@ type ReviewVerificationResponseBody struct {
 	// user can publish these exact binaries before approval. Agents never receive
 	// this private path.
 	CandidateBinariesDir *string `form:"candidate_binaries_dir,omitempty" json:"candidate_binaries_dir,omitempty" xml:"candidate_binaries_dir,omitempty"`
-	// Where the run's tests came from, recorded when the run started: evaluator,
-	// or written_tests with their commit and a notice.
-	TestSource TestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 	// Exactly one of running, completed or not_completed.
-	State StateResponseBody `form:"state" json:"state" xml:"state"`
+	State VerificationRunStateResponseBody `form:"state" json:"state" xml:"state"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
@@ -2133,15 +2133,15 @@ type GetStudioSnapshotResponseBody struct {
 	// valid twin.
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
 	// Structured system design evaluation diagnostics.
-	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
+	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
 	// Authored System context views in model order. Empty when there is no System
 	// context view.
-	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
 	// Authored Services views in model order. Empty when there is no Services view.
-	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
+	ServicesViews []*StudioModelViewResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
 	// Exact Model view for elements and connections reached by this proposal, when
 	// any are known.
 	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
@@ -2151,20 +2151,20 @@ type GetStudioSnapshotResponseBody struct {
 	// ready to write to diagram/layout.json.
 	BaselineLayoutDirty bool `form:"baseline_layout_dirty" json:"baseline_layout_dirty" xml:"baseline_layout_dirty"`
 	// Declared domain Areas.
-	Areas []*StudioAreaItemResponseBody `form:"areas" json:"areas" xml:"areas"`
+	Areas []*StudioAreaResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
-	Flows []*StudioFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
+	Flows []*StudioFlowResponseBody `form:"flows" json:"flows" xml:"flows"`
 	// Flows still present in the proposal that changed relative to its base, in
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
 	// All declared Decisions across Flows.
-	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	Decisions []*StudioDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
-	DecisionAnswers []*DecisionAnswerStateItemResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
+	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
 	// Skeptic review state for this revision.
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
 	// Server-owned Skeptic findings.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
 	// is owed.
 	DefectsToRecheck []string `form:"defects_to_recheck" json:"defects_to_recheck" xml:"defects_to_recheck"`
@@ -2172,15 +2172,15 @@ type GetStudioSnapshotResponseBody struct {
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
-	TraceTicks []*TraceTickItemResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
+	TraceTicks []*TraceTickResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
-	ServiceContracts []*StudioServiceContractItemResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
+	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
 	// Declared Pulse event streams.
-	PulseStreams []*StudioPulseStreamItemResponseBody `form:"pulse_streams" json:"pulse_streams" xml:"pulse_streams"`
+	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams" json:"pulse_streams" xml:"pulse_streams"`
 	// Declared Pulse worker pools.
-	PulsePools []*StudioPulsePoolItemResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
+	PulsePools []*StudioPulsePoolResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
-	DesignDocs *StudioDesignDocsItemResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
+	DesignDocs *StudioDesignDocsResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
 	// Comparison baseline used to compute changes: none when viewing
 	// repository_head or an initial greenfield Change Card with no prior baseline;
 	// base_commit when comparing against the Change Card's starting repository
@@ -2191,7 +2191,7 @@ type GetStudioSnapshotResponseBody struct {
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
-	Changes []*StudioChangeItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
 }
 
 // AnswerDecisionResponseBody is the type of the "highbay" service
@@ -2214,15 +2214,15 @@ type AnswerDecisionResponseBody struct {
 	// valid twin.
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
 	// Structured system design evaluation diagnostics.
-	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
+	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
 	// Authored System context views in model order. Empty when there is no System
 	// context view.
-	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
 	// Authored Services views in model order. Empty when there is no Services view.
-	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
+	ServicesViews []*StudioModelViewResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
 	// Exact Model view for elements and connections reached by this proposal, when
 	// any are known.
 	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
@@ -2232,20 +2232,20 @@ type AnswerDecisionResponseBody struct {
 	// ready to write to diagram/layout.json.
 	BaselineLayoutDirty bool `form:"baseline_layout_dirty" json:"baseline_layout_dirty" xml:"baseline_layout_dirty"`
 	// Declared domain Areas.
-	Areas []*StudioAreaItemResponseBody `form:"areas" json:"areas" xml:"areas"`
+	Areas []*StudioAreaResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
-	Flows []*StudioFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
+	Flows []*StudioFlowResponseBody `form:"flows" json:"flows" xml:"flows"`
 	// Flows still present in the proposal that changed relative to its base, in
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
 	// All declared Decisions across Flows.
-	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	Decisions []*StudioDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
-	DecisionAnswers []*DecisionAnswerStateItemResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
+	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
 	// Skeptic review state for this revision.
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
 	// Server-owned Skeptic findings.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
 	// is owed.
 	DefectsToRecheck []string `form:"defects_to_recheck" json:"defects_to_recheck" xml:"defects_to_recheck"`
@@ -2253,15 +2253,15 @@ type AnswerDecisionResponseBody struct {
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
-	TraceTicks []*TraceTickItemResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
+	TraceTicks []*TraceTickResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
-	ServiceContracts []*StudioServiceContractItemResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
+	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
 	// Declared Pulse event streams.
-	PulseStreams []*StudioPulseStreamItemResponseBody `form:"pulse_streams" json:"pulse_streams" xml:"pulse_streams"`
+	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams" json:"pulse_streams" xml:"pulse_streams"`
 	// Declared Pulse worker pools.
-	PulsePools []*StudioPulsePoolItemResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
+	PulsePools []*StudioPulsePoolResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
 	// Modular docs/design/ specifications and read-only Go design source tree.
-	DesignDocs *StudioDesignDocsItemResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
+	DesignDocs *StudioDesignDocsResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
 	// Comparison baseline used to compute changes: none when viewing
 	// repository_head or an initial greenfield Change Card with no prior baseline;
 	// base_commit when comparing against the Change Card's starting repository
@@ -2272,7 +2272,7 @@ type AnswerDecisionResponseBody struct {
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
-	Changes []*StudioChangeItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
 }
 
 // ExportAgreedDesignViewResponseBody is the type of the "highbay" service
@@ -2292,7 +2292,7 @@ type SubmitDesignReviewResponseBody struct {
 	// Updated skeptic_status.
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
 	// Active findings after carry-forward.
-	Findings []*SkepticFindingItemResponseBody `form:"findings" json:"findings" xml:"findings"`
+	Findings []*SkepticFindingResponseBody `form:"findings" json:"findings" xml:"findings"`
 }
 
 // RecordDissentResponseResponseBody is the type of the "highbay" service
@@ -2316,7 +2316,7 @@ type RecordDissentResponseResponseBody struct {
 	AddressedByDecisionKey *string `form:"addressed_by_decision_key,omitempty" json:"addressed_by_decision_key,omitempty" xml:"addressed_by_decision_key,omitempty"`
 	// Results checked against the original defect, in the order the server saved
 	// them.
-	Rechecks []*SkepticRecheckItemResponseBody `form:"rechecks" json:"rechecks" xml:"rechecks"`
+	Rechecks []*SkepticRecheckResponseBody `form:"rechecks" json:"rechecks" xml:"rechecks"`
 	// The Architect's recorded reason for keeping the design in response to this
 	// dissent.
 	KeptAsDesigned *SkepticDissentResponseResponseBody `form:"kept_as_designed,omitempty" json:"kept_as_designed,omitempty" xml:"kept_as_designed,omitempty"`
@@ -2354,11 +2354,11 @@ type SubmitDesignUpdateResponseBody struct {
 	// Where the accepted input came from.
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 	// The exact request Highbay accepted from the person.
-	Input InputResponseBody `form:"input" json:"input" xml:"input"`
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
-	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
 // OpenDesignDocumentResponseBody is the type of the "highbay" service
@@ -2367,7 +2367,7 @@ type OpenDesignDocumentResponseBody struct {
 	// Local path to copy into the person's editor.
 	EditablePath string `form:"editable_path" json:"editable_path" xml:"editable_path"`
 	// Source of the accepted text the editable copy was made from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 }
 
 // CancelDesignUpdateResponseBody is the type of the "highbay" service
@@ -2380,11 +2380,11 @@ type CancelDesignUpdateResponseBody struct {
 	// Where the accepted input came from.
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 	// The exact request Highbay accepted from the person.
-	Input InputResponseBody `form:"input" json:"input" xml:"input"`
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
-	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
 // ResolveDesignUpdateResponseBody is the type of the "highbay" service
@@ -2397,11 +2397,11 @@ type ResolveDesignUpdateResponseBody struct {
 	// Where the accepted input came from.
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 	// The exact request Highbay accepted from the person.
-	Input InputResponseBody `form:"input" json:"input" xml:"input"`
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
-	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
 // UndoDesignUpdateResponseBody is the type of the "highbay" service
@@ -2414,11 +2414,11 @@ type UndoDesignUpdateResponseBody struct {
 	// Where the accepted input came from.
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 	// The exact request Highbay accepted from the person.
-	Input InputResponseBody `form:"input" json:"input" xml:"input"`
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
-	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
 // RestoreDesignRevisionResponseBody is the type of the "highbay" service
@@ -2431,11 +2431,11 @@ type RestoreDesignRevisionResponseBody struct {
 	// Where the accepted input came from.
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 	// The exact request Highbay accepted from the person.
-	Input InputResponseBody `form:"input" json:"input" xml:"input"`
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
-	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
 // TakeDesignUpdateResponseBody is the type of the "highbay" service
@@ -8280,8 +8280,9 @@ type AmbiguityQuestionResponseBody struct {
 	Explanation *string `json:"explanation,omitempty"`
 }
 
-// ExampleItemResponseBody is used to define fields on response body types.
-type ExampleItemResponseBody struct {
+// AcceptanceExampleResponseBody is used to define fields on response body
+// types.
+type AcceptanceExampleResponseBody struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
 	// ... (valid goa-ai/eval Scenario names). confirm_intent preserves
 	// caller-chosen IDs.
@@ -8296,20 +8297,20 @@ type ExampleItemResponseBody struct {
 	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
 }
 
-// StorySummaryItemResponseBody is used to define fields on response body types.
-type StorySummaryItemResponseBody struct {
+// StorySummaryResponseBody is used to define fields on response body types.
+type StorySummaryResponseBody struct {
 	// Human-facing Story title.
 	Name string `form:"name" json:"name" xml:"name"`
 	// Optional longer explanation of the Story.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Domain roles declared in the Story in declaration order.
-	Actors []*StoryActorItemResponseBody `form:"actors" json:"actors" xml:"actors"`
+	Actors []*StoryActorResponseBody `form:"actors" json:"actors" xml:"actors"`
 	// Timeline paths declared in the Story in declaration order.
-	Flows []*StoryFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
+	Flows []*StoryFlowResponseBody `form:"flows" json:"flows" xml:"flows"`
 }
 
-// StoryActorItemResponseBody is used to define fields on response body types.
-type StoryActorItemResponseBody struct {
+// StoryActorResponseBody is used to define fields on response body types.
+type StoryActorResponseBody struct {
 	// Story-scoped actor key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Human-facing actor label.
@@ -8318,8 +8319,8 @@ type StoryActorItemResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
-// StoryFlowItemResponseBody is used to define fields on response body types.
-type StoryFlowItemResponseBody struct {
+// StoryFlowResponseBody is used to define fields on response body types.
+type StoryFlowResponseBody struct {
 	// Story-scoped flow key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Human-facing flow title.
@@ -8330,13 +8331,13 @@ type StoryFlowItemResponseBody struct {
 	// on the flow or any of its steps.
 	Complete bool `form:"complete" json:"complete" xml:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
-	Steps []*StoryStepItemResponseBody `form:"steps" json:"steps" xml:"steps"`
+	Steps []*StoryStepResponseBody `form:"steps" json:"steps" xml:"steps"`
 	// Unresolved flow-level decisions in declaration order.
-	Questions []*StoryQuestionItemResponseBody `form:"questions" json:"questions" xml:"questions"`
+	Questions []*StoryQuestionResponseBody `form:"questions" json:"questions" xml:"questions"`
 }
 
-// StoryStepItemResponseBody is used to define fields on response body types.
-type StoryStepItemResponseBody struct {
+// StoryStepResponseBody is used to define fields on response body types.
+type StoryStepResponseBody struct {
 	// Flow-scoped step key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Story-scoped key of the actor performing or observing the step.
@@ -8348,12 +8349,11 @@ type StoryStepItemResponseBody struct {
 	// Step position in the flow: start, step, or outcome.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Unresolved step-level decisions in declaration order.
-	Questions []*StoryQuestionItemResponseBody `form:"questions" json:"questions" xml:"questions"`
+	Questions []*StoryQuestionResponseBody `form:"questions" json:"questions" xml:"questions"`
 }
 
-// StoryQuestionItemResponseBody is used to define fields on response body
-// types.
-type StoryQuestionItemResponseBody struct {
+// StoryQuestionResponseBody is used to define fields on response body types.
+type StoryQuestionResponseBody struct {
 	// Flow-scoped question key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Human-facing question text.
@@ -8364,9 +8364,8 @@ type StoryQuestionItemResponseBody struct {
 	Options []string `form:"options" json:"options" xml:"options"`
 }
 
-// SkepticFindingItemResponseBody is used to define fields on response body
-// types.
-type SkepticFindingItemResponseBody struct {
+// SkepticFindingResponseBody is used to define fields on response body types.
+type SkepticFindingResponseBody struct {
 	// Server-assigned identifier that follows the finding across proposal
 	// revisions.
 	ID string `form:"id" json:"id" xml:"id"`
@@ -8385,7 +8384,7 @@ type SkepticFindingItemResponseBody struct {
 	AddressedByDecisionKey *string `form:"addressed_by_decision_key,omitempty" json:"addressed_by_decision_key,omitempty" xml:"addressed_by_decision_key,omitempty"`
 	// Results checked against the original defect, in the order the server saved
 	// them.
-	Rechecks []*SkepticRecheckItemResponseBody `form:"rechecks" json:"rechecks" xml:"rechecks"`
+	Rechecks []*SkepticRecheckResponseBody `form:"rechecks" json:"rechecks" xml:"rechecks"`
 	// The Architect's recorded reason for keeping the design in response to this
 	// dissent.
 	KeptAsDesigned *SkepticDissentResponseResponseBody `form:"kept_as_designed,omitempty" json:"kept_as_designed,omitempty" xml:"kept_as_designed,omitempty"`
@@ -8394,9 +8393,8 @@ type SkepticFindingItemResponseBody struct {
 	StaleTarget bool `form:"stale_target" json:"stale_target" xml:"stale_target"`
 }
 
-// SkepticRecheckItemResponseBody is used to define fields on response body
-// types.
-type SkepticRecheckItemResponseBody struct {
+// SkepticRecheckResponseBody is used to define fields on response body types.
+type SkepticRecheckResponseBody struct {
 	// Proposal revision inspected by the Skeptic.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
 	// Whether the repair addressed the defect.
@@ -8414,8 +8412,9 @@ type SkepticDissentResponseResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
-// ApprovalItemResponseBody is used to define fields on response body types.
-type ApprovalItemResponseBody struct {
+// PromotionApprovalResponseBody is used to define fields on response body
+// types.
+type PromotionApprovalResponseBody struct {
 	// User who approved the result.
 	ApprovedBy string `form:"approved_by" json:"approved_by" xml:"approved_by"`
 	// SHA-256 digest of the approved CP4 verification report.
@@ -8436,9 +8435,9 @@ type ApprovalItemResponseBody struct {
 	Artifacts map[string]string `form:"artifacts" json:"artifacts" xml:"artifacts"`
 	// Number of declared scenarios in the report, every one of which passed.
 	ScenarioCount int `form:"scenario_count" json:"scenario_count" xml:"scenario_count"`
-	// Where the tests at suite_commit came from, derived on each read: evaluator,
-	// or written_tests with their commit and a notice.
-	TestSource ApprovalTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
 // OperatorEvaluatorTestsResponseBody is used to define fields on response body
@@ -8456,19 +8455,18 @@ type AgentWrittenTestsResponseBody struct {
 	Notice string `form:"notice" json:"notice" xml:"notice"`
 }
 
-// UnverifiedApprovalItemResponseBody is used to define fields on response body
+// UnverifiedApprovalResponseBody is used to define fields on response body
 // types.
-type UnverifiedApprovalItemResponseBody struct {
+type UnverifiedApprovalResponseBody struct {
 	// Recorded promotion approval from the Change Card.
-	Approval *ApprovalItemResponseBody `form:"approval" json:"approval" xml:"approval"`
+	Approval *PromotionApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 	// Explanation of why the recorded approval could not be verified against
 	// current release binaries and how to recover.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
-// ProposedRevisionItemResponseBody is used to define fields on response body
-// types.
-type ProposedRevisionItemResponseBody struct {
+// ProposedRevisionResponseBody is used to define fields on response body types.
+type ProposedRevisionResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
@@ -8480,12 +8478,12 @@ type ProposedRevisionItemResponseBody struct {
 	// Domain questions the user answers when adopting this revision.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete examples mapped to evaluator checks.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
-	Stories []*StorySummaryItemResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -8495,7 +8493,7 @@ type ProposedRevisionItemResponseBody struct {
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
 	// Findings submitted by the Skeptic for this revision or carried forward by
 	// target key.
-	SkepticFindings []*SkepticFindingItemResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -8533,21 +8531,21 @@ type EarlyAgreementReviewResponseBody struct {
 	Reported bool `form:"reported" json:"reported" xml:"reported"`
 	// Observations on that proposal received after agreement. An empty array with
 	// reported=true means the Skeptic submitted no findings.
-	LateFindings []*SkepticFindingItemResponseBody `form:"late_findings" json:"late_findings" xml:"late_findings"`
+	LateFindings []*SkepticFindingResponseBody `form:"late_findings" json:"late_findings" xml:"late_findings"`
 }
 
 // DesignUpdatesResponseBody is used to define fields on response body types.
 type DesignUpdatesResponseBody struct {
 	// Saved edits and their current outcomes.
-	Items []*DesignUpdateItemResponseBody `form:"items" json:"items" xml:"items"`
+	Items []*DesignUpdateResponseBody `form:"items" json:"items" xml:"items"`
 	// Number of pending and applying updates.
 	PendingCount int `form:"pending_count" json:"pending_count" xml:"pending_count"`
 	// Number of updates waiting for input from the person.
 	AttentionCount int `form:"attention_count" json:"attention_count" xml:"attention_count"`
 }
 
-// DesignUpdateItemResponseBody is used to define fields on response body types.
-type DesignUpdateItemResponseBody struct {
+// DesignUpdateResponseBody is used to define fields on response body types.
+type DesignUpdateResponseBody struct {
 	// Identifier issued when Highbay saved the input.
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 	// Time Highbay saved the input.
@@ -8555,42 +8553,45 @@ type DesignUpdateItemResponseBody struct {
 	// Where the accepted input came from.
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
-	Base *DesignUpdateBaseResponseBody `form:"base" json:"base" xml:"base"`
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
 	// The exact request Highbay accepted from the person.
-	Input InputResponseBody `form:"input" json:"input" xml:"input"`
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
-	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
-// DesignUpdateBaseResponseBody is used to define fields on response body types.
-type DesignUpdateBaseResponseBody struct {
+// DesignTextOriginResponseBody is used to define fields on response body types.
+type DesignTextOriginResponseBody struct {
 	// Select the recorded source of the original text.
-	From FromResponseBody `form:"from" json:"from" xml:"from"`
+	From DesignTextSourceResponseBody `form:"from" json:"from" xml:"from"`
 }
 
-// FromRevisionResponseBody is used to define fields on response body types.
-type FromRevisionResponseBody struct {
+// DesignTextSourceRevisionResponseBody is used to define fields on response
+// body types.
+type DesignTextSourceRevisionResponseBody struct {
 	// Exact Change Card revision.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
-// FromUpdateResponseBody is used to define fields on response body types.
-type FromUpdateResponseBody struct {
+// DesignTextSourceUpdateResponseBody is used to define fields on response body
+// types.
+type DesignTextSourceUpdateResponseBody struct {
 	// Identifier of the accepted edit.
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 }
 
-// InputDocumentEditResponseBody is used to define fields on response body
-// types.
-type InputDocumentEditResponseBody struct {
+// DesignUpdateEditDocumentEditResponseBody is used to define fields on
+// response body types.
+type DesignUpdateEditDocumentEditResponseBody struct {
 	// Repository-relative path of the authored Markdown document.
 	Path string `form:"path" json:"path" xml:"path"`
 	// Full accepted Markdown, including an outside edit to a generated block.
 	Markdown string `form:"markdown" json:"markdown" xml:"markdown"`
 }
 
-// InputAnswerResponseBody is used to define fields on response body types.
-type InputAnswerResponseBody struct {
+// DesignUpdateEditAnswerResponseBody is used to define fields on response body
+// types.
+type DesignUpdateEditAnswerResponseBody struct {
 	// Decision whose answer will change.
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// The person's exact answer.
@@ -8599,14 +8600,16 @@ type InputAnswerResponseBody struct {
 	Selection string `form:"selection" json:"selection" xml:"selection"`
 }
 
-// InputRestoreResponseBody is used to define fields on response body types.
-type InputRestoreResponseBody struct {
+// DesignUpdateEditRestoreResponseBody is used to define fields on response
+// body types.
+type DesignUpdateEditRestoreResponseBody struct {
 	// Revision with the design to restore.
 	TargetRevision string `form:"target_revision" json:"target_revision" xml:"target_revision"`
 }
 
-// InputUndoResponseBody is used to define fields on response body types.
-type InputUndoResponseBody struct {
+// DesignUpdateEditUndoResponseBody is used to define fields on response body
+// types.
+type DesignUpdateEditUndoResponseBody struct {
 	// Applied update to reverse.
 	TargetUpdateID string `form:"target_update_id" json:"target_update_id" xml:"target_update_id"`
 }
@@ -8625,12 +8628,12 @@ type DesignUpdateApplyingResponseBody struct {
 // types.
 type DesignUpdateAttentionResponseBody struct {
 	// The reason the queue is waiting for a specific response.
-	Attention AttentionResponseBody `form:"attention" json:"attention" xml:"attention"`
+	Attention DesignUpdateObstacleResponseBody `form:"attention" json:"attention" xml:"attention"`
 }
 
-// AttentionConflictResponseBody is used to define fields on response body
-// types.
-type AttentionConflictResponseBody struct {
+// DesignUpdateObstacleConflictResponseBody is used to define fields on
+// response body types.
+type DesignUpdateObstacleConflictResponseBody struct {
 	// Path of the authored document.
 	Path string `form:"path" json:"path" xml:"path"`
 	// Affected heading anchor when the overlap is inside one section.
@@ -8643,34 +8646,35 @@ type AttentionConflictResponseBody struct {
 	ArchitectText string `form:"architect_text" json:"architect_text" xml:"architect_text"`
 }
 
-// AttentionOpenedQuestionResponseBody is used to define fields on response
-// body types.
-type AttentionOpenedQuestionResponseBody struct {
+// DesignUpdateObstacleOpenedQuestionResponseBody is used to define fields on
+// response body types.
+type DesignUpdateObstacleOpenedQuestionResponseBody struct {
 	// Identifier of the question on this change.
 	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
 }
 
-// AttentionCannotApplyResponseBody is used to define fields on response body
-// types.
-type AttentionCannotApplyResponseBody struct {
+// DesignUpdateObstacleCannotApplyResponseBody is used to define fields on
+// response body types.
+type DesignUpdateObstacleCannotApplyResponseBody struct {
 	// Plain-English reason and the step that can make progress.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
-// StatusAppliedResponseBody is used to define fields on response body types.
-type StatusAppliedResponseBody struct {
+// DesignUpdateStateAppliedResponseBody is used to define fields on response
+// body types.
+type DesignUpdateStateAppliedResponseBody struct {
 	// New proposal produced by this update.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
-	Changes []*StudioChangeItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded bool `form:"reworded" json:"reworded" xml:"reworded"`
 }
 
-// StudioChangeItemResponseBody is used to define fields on response body types.
-type StudioChangeItemResponseBody struct {
+// StudioChangeResponseBody is used to define fields on response body types.
+type StudioChangeResponseBody struct {
 	// Domain item category.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Item key within its kind (or parent_key scope).
@@ -8702,8 +8706,8 @@ type DesignUpdateNotAppliedResponseBody struct {
 type DesignUpdateCancelledResponseBody struct {
 }
 
-// C4ContainerItemResponseBody is used to define fields on response body types.
-type C4ContainerItemResponseBody struct {
+// C4ContainerResponseBody is used to define fields on response body types.
+type C4ContainerResponseBody struct {
 	// Stable container identifier.
 	ID string `form:"id" json:"id" xml:"id"`
 	// Human-readable container name.
@@ -8714,8 +8718,8 @@ type C4ContainerItemResponseBody struct {
 	Description string `form:"description" json:"description" xml:"description"`
 }
 
-// C4EdgeItemResponseBody is used to define fields on response body types.
-type C4EdgeItemResponseBody struct {
+// C4EdgeResponseBody is used to define fields on response body types.
+type C4EdgeResponseBody struct {
 	// Source container ID.
 	FromID string `form:"from_id" json:"from_id" xml:"from_id"`
 	// Target container ID.
@@ -8724,8 +8728,8 @@ type C4EdgeItemResponseBody struct {
 	Protocol string `form:"protocol" json:"protocol" xml:"protocol"`
 }
 
-// AgentPolicyItemResponseBody is used to define fields on response body types.
-type AgentPolicyItemResponseBody struct {
+// AgentPolicyResponseBody is used to define fields on response body types.
+type AgentPolicyResponseBody struct {
 	// Scoped agent container identifier.
 	AgentID string `form:"agent_id" json:"agent_id" xml:"agent_id"`
 	// Per-run execution time budget in seconds.
@@ -8744,8 +8748,8 @@ type AgentPolicyItemResponseBody struct {
 	CacheAfterTools bool `form:"cache_after_tools" json:"cache_after_tools" xml:"cache_after_tools"`
 }
 
-// ToolContractItemResponseBody is used to define fields on response body types.
-type ToolContractItemResponseBody struct {
+// ToolContractResponseBody is used to define fields on response body types.
+type ToolContractResponseBody struct {
 	// Consumer agent ID followed by the compiler's tool ID (<agent_id>/<tool_id>).
 	ID string `form:"id" json:"id" xml:"id"`
 	// Compiler-selected toolset registration route.
@@ -8759,7 +8763,7 @@ type ToolContractItemResponseBody struct {
 	// Generated provider text-only input, when supported.
 	TextOnlyArgsSchema *string `form:"text_only_args_schema,omitempty" json:"text_only_args_schema,omitempty" xml:"text_only_args_schema,omitempty"`
 	// Compiled consumer input choices, when binding is declared.
-	InputBinding *ToolInputBindingItemResponseBody `form:"input_binding,omitempty" json:"input_binding,omitempty" xml:"input_binding,omitempty"`
+	InputBinding *ToolInputBindingResponseBody `form:"input_binding,omitempty" json:"input_binding,omitempty" xml:"input_binding,omitempty"`
 	// Generated model-visible result schema; empty when the tool declares no
 	// result.
 	ReturnSchema string `form:"return_schema" json:"return_schema" xml:"return_schema"`
@@ -8776,9 +8780,8 @@ type ToolContractItemResponseBody struct {
 	BoundedResult bool `form:"bounded_result" json:"bounded_result" xml:"bounded_result"`
 }
 
-// ToolInputBindingItemResponseBody is used to define fields on response body
-// types.
-type ToolInputBindingItemResponseBody struct {
+// ToolInputBindingResponseBody is used to define fields on response body types.
+type ToolInputBindingResponseBody struct {
 	// Generated ordinary bound model input.
 	ArgsSchema string `form:"args_schema" json:"args_schema" xml:"args_schema"`
 	// Generated ordinary text-only input, when supported.
@@ -8816,14 +8819,14 @@ type RunningLiveTargetResponseBody struct {
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 	// One entry per prompt whose draft it accepted, sorted by service_key and
 	// prompt_id; empty when none.
-	Prompts []*LivePromptItemResponseBody `form:"prompts" json:"prompts" xml:"prompts"`
+	Prompts []*LivePromptResponseBody `form:"prompts" json:"prompts" xml:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*LiveServiceTargetResponseBody `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
 }
 
-// LivePromptItemResponseBody is used to define fields on response body types.
-type LivePromptItemResponseBody struct {
+// LivePromptResponseBody is used to define fields on response body types.
+type LivePromptResponseBody struct {
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
@@ -8954,9 +8957,8 @@ type VerificationNotCompletedResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 }
 
-// VerificationStatusResultResponseBody is used to define fields on response
-// body types.
-type VerificationStatusResultResponseBody struct {
+// VerificationRunResponseBody is used to define fields on response body types.
+type VerificationRunResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 	// Change Card the run verifies.
@@ -8980,11 +8982,11 @@ type VerificationStatusResultResponseBody struct {
 	// user can publish these exact binaries before approval. Agents never receive
 	// this private path.
 	CandidateBinariesDir *string `form:"candidate_binaries_dir,omitempty" json:"candidate_binaries_dir,omitempty" xml:"candidate_binaries_dir,omitempty"`
-	// Where the run's tests came from, recorded when the run started: evaluator,
-	// or written_tests with their commit and a notice.
-	TestSource TestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 	// Exactly one of running, completed or not_completed.
-	State StateResponseBody `form:"state" json:"state" xml:"state"`
+	State VerificationRunStateResponseBody `form:"state" json:"state" xml:"state"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
 // ModelNoneResponseBody is used to define fields on response body types.
@@ -9034,9 +9036,9 @@ type TraceSpanResponseBody struct {
 	Shortened bool `form:"shortened" json:"shortened" xml:"shortened"`
 }
 
-// StudioDesignDiagnosticItemResponseBody is used to define fields on response
-// body types.
-type StudioDesignDiagnosticItemResponseBody struct {
+// StudioDesignDiagnosticResponseBody is used to define fields on response body
+// types.
+type StudioDesignDiagnosticResponseBody struct {
 	// Diagnostic category.
 	Code string `form:"code" json:"code" xml:"code"`
 	// Repository-relative file path when known.
@@ -9282,9 +9284,9 @@ type WorkspaceChangeResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 }
 
-// WorkspaceWaitingItemResponseBody is used to define fields on response body
+// WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
-type WorkspaceWaitingItemResponseBody struct {
+type WorkspaceAttentionResponseBody struct {
 	// The proposal, design question, Design update, agent request, or passing
 	// verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
@@ -9387,8 +9389,8 @@ type WorkspaceOpenBuildResponseBody struct {
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 }
 
-// ChangeListItemResponseBody is used to define fields on response body types.
-type ChangeListItemResponseBody struct {
+// ChangeSummaryResponseBody is used to define fields on response body types.
+type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Plain-English summary of the current revision.
@@ -9399,7 +9401,7 @@ type ChangeListItemResponseBody struct {
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
-	LatestVerification *LatestVerificationItemResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
@@ -9408,9 +9410,9 @@ type ChangeListItemResponseBody struct {
 	SavedAt string `form:"saved_at" json:"saved_at" xml:"saved_at"`
 }
 
-// LatestVerificationItemResponseBody is used to define fields on response body
+// VerificationRunSummaryResponseBody is used to define fields on response body
 // types.
-type LatestVerificationItemResponseBody struct {
+type VerificationRunSummaryResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -9436,8 +9438,8 @@ type DesigningChangeResponseBody struct {
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 }
 
-// QueuedBuildItemResponseBody is used to define fields on response body types.
-type QueuedBuildItemResponseBody struct {
+// QueuedBuildResponseBody is used to define fields on response body types.
+type QueuedBuildResponseBody struct {
 	// Queued change identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// The agreed revision the queue will build. A revision the user has not agreed
@@ -9552,7 +9554,7 @@ type StartedBuildResponseBody struct {
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
 	// Per-service Builder slice states for multi-service builds; empty for
 	// Tester-only flow/example builds.
-	Slices []*BuilderSliceProgressItemResponseBody `form:"slices,omitempty" json:"slices,omitempty" xml:"slices,omitempty"`
+	Slices []*BuilderSliceProgressResponseBody `form:"slices,omitempty" json:"slices,omitempty" xml:"slices,omitempty"`
 	// The builder's assignment.
 	Builder *BuilderProgressResponseBody `form:"builder" json:"builder" xml:"builder"`
 	// The test writer's assignment.
@@ -9567,7 +9569,7 @@ type StartedBuildResponseBody struct {
 	// replace them.
 	Answers []*ConfirmedAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 	// Examples saved when this build started; later revisions do not replace them.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
@@ -9580,12 +9582,12 @@ type StartedBuildResponseBody struct {
 	// and, for written tests, the tests'; dropped once the user dropped it. A
 	// project has one open build, and another change is built only once it is
 	// merged or dropped.
-	Taking BuildTakingResponseBody `form:"taking" json:"taking" xml:"taking"`
+	Taking BuildDispositionResponseBody `form:"taking" json:"taking" xml:"taking"`
 }
 
-// BuilderSliceProgressItemResponseBody is used to define fields on response
-// body types.
-type BuilderSliceProgressItemResponseBody struct {
+// BuilderSliceProgressResponseBody is used to define fields on response body
+// types.
+type BuilderSliceProgressResponseBody struct {
 	// Service key under services/<service_key>/ owned by this slice.
 	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
 	// Slice lifecycle state: queued, active, checked, or needs_changes.
@@ -9638,7 +9640,7 @@ type TestWriterProgressResponseBody struct {
 	// Highbay's findings, accepted with the commit Highbay recorded, or
 	// could_not_run with the reason and the user's step. Each verdict carries the
 	// time Highbay reached it.
-	Tests TestsResponseBody `form:"tests" json:"tests" xml:"tests"`
+	Tests WrittenTestProgressResponseBody `form:"tests" json:"tests" xml:"tests"`
 	// True once the test writer read this assignment in full with
 	// get_test_writer_assignment.
 	Read bool `form:"read" json:"read" xml:"read"`
@@ -9745,7 +9747,7 @@ type BuildPassedResponseBody struct {
 	// written_tests with the accepted tests' commit to merge after the builder's;
 	// evaluator when the project verifies with its stored evaluator, whose tests
 	// are not merged.
-	Tests BuildPassedTestSourceResponseBody `form:"tests" json:"tests" xml:"tests"`
+	Tests MergeableTestSuiteResponseBody `form:"tests" json:"tests" xml:"tests"`
 	// False when the branch checked out in the project folder no longer holds the
 	// commit this build started from, because its history was rewritten: merging
 	// these commits brings that history back, and dropping the build and building
@@ -9815,7 +9817,7 @@ type BuilderAssignmentResponseBody struct {
 	// writer is used because the project has stored verification settings;
 	// otherwise accepted, with the commit and time, when the build records
 	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests WrittenTestsResponseBody `form:"written_tests" json:"written_tests" xml:"written_tests"`
+	WrittenTests AcceptedTestSnapshotResponseBody `form:"written_tests" json:"written_tests" xml:"written_tests"`
 	// Absolute path of the folder to build in: the project's folder inside your
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
@@ -9843,9 +9845,9 @@ type BuilderAssignmentResponseBody struct {
 type TestsNotYetAcceptedResponseBody struct {
 }
 
-// TestWriterAssignmentItemResponseBody is used to define fields on response
+// TestWriterAssignmentSummaryResponseBody is used to define fields on response
 // body types.
-type TestWriterAssignmentItemResponseBody struct {
+type TestWriterAssignmentSummaryResponseBody struct {
 	// Change Card the tests are for; get_test_writer_assignment takes it.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Change Card revision the tests are for.
@@ -9865,10 +9867,10 @@ type TestWriterAssignmentItemResponseBody struct {
 // types.
 type VerificationReviewResponseBody struct {
 	// The run's immutable Story context, or the explicit fact it was not recorded.
-	StoryContext StoryContextResponseBody `form:"story_context" json:"story_context" xml:"story_context"`
+	StoryContext RunStoryEvidenceResponseBody `form:"story_context" json:"story_context" xml:"story_context"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
-	Approval ApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+	Approval RunApprovalObservationResponseBody `form:"approval" json:"approval" xml:"approval"`
 }
 
 // RecordedRunStoryResponseBody is used to define fields on response body types.
@@ -9879,13 +9881,13 @@ type RecordedRunStoryResponseBody struct {
 	BuildStartedAt string `form:"build_started_at" json:"build_started_at" xml:"build_started_at"`
 	// Stories as agreed for this run, in declaration order; empty when the
 	// agreement declares none.
-	Stories []*StorySummaryItemResponseBody `form:"stories" json:"stories" xml:"stories"`
+	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
 	// The owner's exact required-test mapping for written tests, or the explicit
 	// absence of such a mapping for an operator evaluator.
-	Mapping MappingResponseBody `form:"mapping" json:"mapping" xml:"mapping"`
+	Mapping RunStoryTestMappingResponseBody `form:"mapping" json:"mapping" xml:"mapping"`
 	// The writer's immutable statements for this run, or explicit missing
 	// historical/operator evidence.
-	TestCoverage TestCoverageResponseBody `form:"test_coverage" json:"test_coverage" xml:"test_coverage"`
+	TestCoverage RunTestCoverageEvidenceResponseBody `form:"test_coverage" json:"test_coverage" xml:"test_coverage"`
 }
 
 // RunStoryMappingResponseBody is used to define fields on response body types.
@@ -9907,7 +9909,7 @@ type RecordedTestCoverageResponseBody struct {
 	// Answers saved for the built agreement, in question order.
 	Answers []*ConfirmedAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 	// Examples saved for the built agreement, in confirmation order.
-	Examples []*ExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Writer statements for this report; empty means Not stated.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
 }
@@ -9934,17 +9936,16 @@ type RunApprovalBlockedResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
-// StudioModelViewItemResponseBody is used to define fields on response body
-// types.
-type StudioModelViewItemResponseBody struct {
+// StudioModelViewResponseBody is used to define fields on response body types.
+type StudioModelViewResponseBody struct {
 	// Exact key to pass to the Model viewer.
 	ViewKey string `form:"view_key" json:"view_key" xml:"view_key"`
 	// Authored title that describes the view's scope.
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 }
 
-// StudioAreaItemResponseBody is used to define fields on response body types.
-type StudioAreaItemResponseBody struct {
+// StudioAreaResponseBody is used to define fields on response body types.
+type StudioAreaResponseBody struct {
 	// Stable Area identifier.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Plain-English Area title.
@@ -9958,8 +9959,8 @@ type StudioAreaItemResponseBody struct {
 	OwnedState []string `form:"owned_state" json:"owned_state" xml:"owned_state"`
 }
 
-// StudioFlowItemResponseBody is used to define fields on response body types.
-type StudioFlowItemResponseBody struct {
+// StudioFlowResponseBody is used to define fields on response body types.
+type StudioFlowResponseBody struct {
 	// Stable Flow key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Human-facing Flow title.
@@ -9973,18 +9974,17 @@ type StudioFlowItemResponseBody struct {
 	// Trigger.
 	Complete bool `form:"complete" json:"complete" xml:"complete"`
 	// All trunk and branch steps in declaration order.
-	Steps []*StudioFlowStepItemResponseBody `form:"steps" json:"steps" xml:"steps"`
+	Steps []*StudioFlowStepResponseBody `form:"steps" json:"steps" xml:"steps"`
 	// Declared alternate/failure branches.
-	Branches []*StudioFlowBranchItemResponseBody `form:"branches" json:"branches" xml:"branches"`
+	Branches []*StudioFlowBranchResponseBody `form:"branches" json:"branches" xml:"branches"`
 	// Concrete per-flow Examples.
-	Examples []*StudioFlowExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
+	Examples []*StudioFlowExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Flow- and step-anchored Decisions.
-	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	Decisions []*StudioDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 }
 
-// StudioFlowStepItemResponseBody is used to define fields on response body
-// types.
-type StudioFlowStepItemResponseBody struct {
+// StudioFlowStepResponseBody is used to define fields on response body types.
+type StudioFlowStepResponseBody struct {
 	// Flow-scoped stable step key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Causal step role.
@@ -10017,45 +10017,43 @@ type StudioFlowStepItemResponseBody struct {
 	// Authored Branch label when declared inside a Branch; omitted for trunk steps.
 	BranchLabel *string `form:"branch_label,omitempty" json:"branch_label,omitempty" xml:"branch_label,omitempty"`
 	// Synchronous Goa RPC or MCP calls performed by this step.
-	Calls []*StudioFlowCallItemResponseBody `form:"calls" json:"calls" xml:"calls"`
+	Calls []*StudioFlowCallResponseBody `form:"calls" json:"calls" xml:"calls"`
 	// Pulse stream topics published by this step.
-	Publishes []*StudioFlowStreamEventItemResponseBody `form:"publishes" json:"publishes" xml:"publishes"`
+	Publishes []*StudioFlowStreamEventResponseBody `form:"publishes" json:"publishes" xml:"publishes"`
 	// Pulse pool jobs dispatched by this step.
-	Dispatches []*StudioFlowPoolJobItemResponseBody `form:"dispatches" json:"dispatches" xml:"dispatches"`
+	Dispatches []*StudioFlowPoolJobResponseBody `form:"dispatches" json:"dispatches" xml:"dispatches"`
 	// Pulse pool jobs processed by this step.
-	Processes []*StudioFlowPoolJobItemResponseBody `form:"processes" json:"processes" xml:"processes"`
+	Processes []*StudioFlowPoolJobResponseBody `form:"processes" json:"processes" xml:"processes"`
 }
 
-// StudioFlowCallItemResponseBody is used to define fields on response body
-// types.
-type StudioFlowCallItemResponseBody struct {
+// StudioFlowCallResponseBody is used to define fields on response body types.
+type StudioFlowCallResponseBody struct {
 	// Target Goa service / C4 container key.
 	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
 	// Method or MCP tool name.
 	Operation string `form:"operation" json:"operation" xml:"operation"`
 }
 
-// StudioFlowStreamEventItemResponseBody is used to define fields on response
-// body types.
-type StudioFlowStreamEventItemResponseBody struct {
+// StudioFlowStreamEventResponseBody is used to define fields on response body
+// types.
+type StudioFlowStreamEventResponseBody struct {
 	// Pulse stream key.
 	StreamKey string `form:"stream_key" json:"stream_key" xml:"stream_key"`
 	// Published event topic.
 	Topic string `form:"topic" json:"topic" xml:"topic"`
 }
 
-// StudioFlowPoolJobItemResponseBody is used to define fields on response body
+// StudioFlowPoolJobResponseBody is used to define fields on response body
 // types.
-type StudioFlowPoolJobItemResponseBody struct {
+type StudioFlowPoolJobResponseBody struct {
 	// Pulse worker pool key.
 	PoolKey string `form:"pool_key" json:"pool_key" xml:"pool_key"`
 	// Job type name.
 	JobType string `form:"job_type" json:"job_type" xml:"job_type"`
 }
 
-// StudioFlowBranchItemResponseBody is used to define fields on response body
-// types.
-type StudioFlowBranchItemResponseBody struct {
+// StudioFlowBranchResponseBody is used to define fields on response body types.
+type StudioFlowBranchResponseBody struct {
 	// Authored branch condition label.
 	Label string `form:"label" json:"label" xml:"label"`
 	// Ordered step keys declared inside this branch.
@@ -10065,9 +10063,9 @@ type StudioFlowBranchItemResponseBody struct {
 	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 }
 
-// StudioFlowExampleItemResponseBody is used to define fields on response body
+// StudioFlowExampleResponseBody is used to define fields on response body
 // types.
-type StudioFlowExampleItemResponseBody struct {
+type StudioFlowExampleResponseBody struct {
 	// Flow-scoped Example key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Short domain scenario title.
@@ -10087,9 +10085,8 @@ type StudioFlowExampleItemResponseBody struct {
 	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
 }
 
-// StudioDecisionItemResponseBody is used to define fields on response body
-// types.
-type StudioDecisionItemResponseBody struct {
+// StudioDecisionResponseBody is used to define fields on response body types.
+type StudioDecisionResponseBody struct {
 	// Stable Decision key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Owning Flow key.
@@ -10103,12 +10100,12 @@ type StudioDecisionItemResponseBody struct {
 	// Optional server-owned skeptic_findings[].id this Decision resolves.
 	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
 	// Declared options.
-	Options []*StudioDecisionOptionItemResponseBody `form:"options" json:"options" xml:"options"`
+	Options []*StudioDecisionOptionResponseBody `form:"options" json:"options" xml:"options"`
 }
 
-// StudioDecisionOptionItemResponseBody is used to define fields on response
-// body types.
-type StudioDecisionOptionItemResponseBody struct {
+// StudioDecisionOptionResponseBody is used to define fields on response body
+// types.
+type StudioDecisionOptionResponseBody struct {
 	// Short label that says what happens under this choice.
 	Label string `form:"label" json:"label" xml:"label"`
 	// Exact promise authorized by choosing this option. An option without a
@@ -10120,14 +10117,14 @@ type StudioDecisionOptionItemResponseBody struct {
 	Draft bool `form:"draft" json:"draft" xml:"draft"`
 	// Structural deltas previewed on Flows and C4 when focusing or hovering this
 	// option.
-	Deltas []*StudioProposedDeltaItemResponseBody `form:"deltas" json:"deltas" xml:"deltas"`
+	Deltas []*StudioProposedDeltaResponseBody `form:"deltas" json:"deltas" xml:"deltas"`
 	// True when this option keeps the current C4/Contract/Flow topology unchanged.
 	NoStructuralChange bool `form:"no_structural_change" json:"no_structural_change" xml:"no_structural_change"`
 }
 
-// StudioProposedDeltaItemResponseBody is used to define fields on response
-// body types.
-type StudioProposedDeltaItemResponseBody struct {
+// StudioProposedDeltaResponseBody is used to define fields on response body
+// types.
+type StudioProposedDeltaResponseBody struct {
 	// Structural operation kind.
 	Op string `form:"op" json:"op" xml:"op"`
 	// Primary target key (container key, caller container key, stream key, step
@@ -10146,9 +10143,9 @@ type StudioProposedDeltaItemResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
-// DecisionAnswerStateItemResponseBody is used to define fields on response
-// body types.
-type DecisionAnswerStateItemResponseBody struct {
+// DecisionAnswerStateResponseBody is used to define fields on response body
+// types.
+type DecisionAnswerStateResponseBody struct {
 	// Decision key.
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// Chosen option label or custom user text.
@@ -10180,12 +10177,12 @@ type StudioAgreementReadinessResponseBody struct {
 	// evaluation_not_run), team obligations (defect, diagnostic,
 	// missing_specification, missing_flow_or_example), and skeptic_running only
 	// when no other blocker exists.
-	Blockers []*StudioAgreementBlockerItemResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
+	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
 }
 
-// StudioAgreementBlockerItemResponseBody is used to define fields on response
-// body types.
-type StudioAgreementBlockerItemResponseBody struct {
+// StudioAgreementBlockerResponseBody is used to define fields on response body
+// types.
+type StudioAgreementBlockerResponseBody struct {
 	// Blocker category.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Design update ID, decision key, Skeptic finding ID, service key, or
@@ -10195,8 +10192,8 @@ type StudioAgreementBlockerItemResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
-// TraceTickItemResponseBody is used to define fields on response body types.
-type TraceTickItemResponseBody struct {
+// TraceTickResponseBody is used to define fields on response body types.
+type TraceTickResponseBody struct {
 	// Flow key.
 	FlowKey string `form:"flow_key" json:"flow_key" xml:"flow_key"`
 	// Selected authored Branch label; omitted for the trunk path.
@@ -10206,11 +10203,11 @@ type TraceTickItemResponseBody struct {
 	// Zero-based topological rank index.
 	TickIndex int `form:"tick_index" json:"tick_index" xml:"tick_index"`
 	// Steps firing concurrently at this rank.
-	Steps []*TraceStepCueItemResponseBody `form:"steps" json:"steps" xml:"steps"`
+	Steps []*TraceStepCueResponseBody `form:"steps" json:"steps" xml:"steps"`
 }
 
-// TraceStepCueItemResponseBody is used to define fields on response body types.
-type TraceStepCueItemResponseBody struct {
+// TraceStepCueResponseBody is used to define fields on response body types.
+type TraceStepCueResponseBody struct {
 	// Active Flow step key.
 	StepKey string `form:"step_key" json:"step_key" xml:"step_key"`
 	// Area key of the step when assigned.
@@ -10229,9 +10226,9 @@ type TraceStepCueItemResponseBody struct {
 	Unbound bool `form:"unbound" json:"unbound" xml:"unbound"`
 }
 
-// StudioServiceContractItemResponseBody is used to define fields on response
-// body types.
-type StudioServiceContractItemResponseBody struct {
+// StudioServiceContractResponseBody is used to define fields on response body
+// types.
+type StudioServiceContractResponseBody struct {
 	// Service key.
 	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
 	// C4 Container key when bound in the C4 model.
@@ -10247,29 +10244,29 @@ type StudioServiceContractItemResponseBody struct {
 	// Union of durable state owned by this service's Areas.
 	OwnedState []string `form:"owned_state" json:"owned_state" xml:"owned_state"`
 	// Declared HTTP/gRPC methods and MCP tools and resources.
-	Methods []*StudioMethodItemResponseBody `form:"methods" json:"methods" xml:"methods"`
+	Methods []*StudioMethodResponseBody `form:"methods" json:"methods" xml:"methods"`
 	// Named types used by this service's method exposures.
 	Types []*StudioContractTypeResponseBody `form:"types" json:"types" xml:"types"`
 	// Goa-AI durable Agents hosted in this service.
-	Agents []*AgentPolicyItemResponseBody `form:"agents" json:"agents" xml:"agents"`
+	Agents []*AgentPolicyResponseBody `form:"agents" json:"agents" xml:"agents"`
 	// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
-	AgentTools []*ToolContractItemResponseBody `form:"agent_tools" json:"agent_tools" xml:"agent_tools"`
+	AgentTools []*ToolContractResponseBody `form:"agent_tools" json:"agent_tools" xml:"agent_tools"`
 	// Pulse stream topics published by this service.
-	Publishes []*StudioFlowStreamEventItemResponseBody `form:"publishes" json:"publishes" xml:"publishes"`
+	Publishes []*StudioFlowStreamEventResponseBody `form:"publishes" json:"publishes" xml:"publishes"`
 	// Pulse stream topics subscribed by this service.
-	Subscribes []*StudioFlowStreamEventItemResponseBody `form:"subscribes" json:"subscribes" xml:"subscribes"`
+	Subscribes []*StudioFlowStreamEventResponseBody `form:"subscribes" json:"subscribes" xml:"subscribes"`
 	// Pulse pool jobs dispatched by this service.
-	Dispatches []*StudioFlowPoolJobItemResponseBody `form:"dispatches" json:"dispatches" xml:"dispatches"`
+	Dispatches []*StudioFlowPoolJobResponseBody `form:"dispatches" json:"dispatches" xml:"dispatches"`
 	// Pulse pool jobs processed by this service.
-	Processes []*StudioFlowPoolJobItemResponseBody `form:"processes" json:"processes" xml:"processes"`
+	Processes []*StudioFlowPoolJobResponseBody `form:"processes" json:"processes" xml:"processes"`
 	// Generated services/<service_key>/clients/<pkg> wrappers.
-	Clients []*StudioClientPackageItemResponseBody `form:"clients" json:"clients" xml:"clients"`
+	Clients []*StudioClientPackageResponseBody `form:"clients" json:"clients" xml:"clients"`
 	// Path to docs/design/<service_key>.md when present.
 	DocFile *string `form:"doc_file,omitempty" json:"doc_file,omitempty" xml:"doc_file,omitempty"`
 }
 
-// StudioMethodItemResponseBody is used to define fields on response body types.
-type StudioMethodItemResponseBody struct {
+// StudioMethodResponseBody is used to define fields on response body types.
+type StudioMethodResponseBody struct {
 	// Method or tool name.
 	Name string `form:"name" json:"name" xml:"name"`
 	// Stable transport kind and operation name within this service.
@@ -10519,9 +10516,9 @@ type StudioContractTypeResponseBody struct {
 	Value *StudioContractValueResponseBody `form:"value" json:"value" xml:"value"`
 }
 
-// StudioClientPackageItemResponseBody is used to define fields on response
-// body types.
-type StudioClientPackageItemResponseBody struct {
+// StudioClientPackageResponseBody is used to define fields on response body
+// types.
+type StudioClientPackageResponseBody struct {
 	// Caller service key.
 	CallerService string `form:"caller_service" json:"caller_service" xml:"caller_service"`
 	// Client package directory name under services/<caller>/clients/.
@@ -10536,9 +10533,9 @@ type StudioClientPackageItemResponseBody struct {
 	DocSymbol string `form:"doc_symbol" json:"doc_symbol" xml:"doc_symbol"`
 }
 
-// StudioPulseStreamItemResponseBody is used to define fields on response body
+// StudioPulseStreamResponseBody is used to define fields on response body
 // types.
-type StudioPulseStreamItemResponseBody struct {
+type StudioPulseStreamResponseBody struct {
 	// Stream key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Stream responsibility.
@@ -10564,9 +10561,8 @@ type StudioPulsePayloadResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
-// StudioPulsePoolItemResponseBody is used to define fields on response body
-// types.
-type StudioPulsePoolItemResponseBody struct {
+// StudioPulsePoolResponseBody is used to define fields on response body types.
+type StudioPulsePoolResponseBody struct {
 	// Pool key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Pool responsibility.
@@ -10581,9 +10577,8 @@ type StudioPulsePoolItemResponseBody struct {
 	Types []*StudioContractTypeResponseBody `form:"types" json:"types" xml:"types"`
 }
 
-// StudioDesignDocsItemResponseBody is used to define fields on response body
-// types.
-type StudioDesignDocsItemResponseBody struct {
+// StudioDesignDocsResponseBody is used to define fields on response body types.
+type StudioDesignDocsResponseBody struct {
 	// Sorted Markdown paths under docs/design/.
 	Files []string `form:"files" json:"files" xml:"files"`
 	// True when docs/design/index.md exists and is non-empty.
@@ -10593,16 +10588,16 @@ type StudioDesignDocsItemResponseBody struct {
 	// Map of decision_key to docs/design/decisions/<decision_key>.md path.
 	DecisionDocs map[string]string `form:"decision_docs" json:"decision_docs" xml:"decision_docs"`
 	// Extracted @symbol references in file/line order.
-	Refs []*StudioDesignDocRefItemResponseBody `form:"refs" json:"refs" xml:"refs"`
+	Refs []*StudioDesignDocRefResponseBody `form:"refs" json:"refs" xml:"refs"`
 	// Full Markdown contents keyed by repository-relative path.
 	MarkdownFiles map[string]string `form:"markdown_files" json:"markdown_files" xml:"markdown_files"`
 	// Read-only authored Go files under design/, services/*/design/, and diagram/.
 	SourceFiles map[string]string `form:"source_files" json:"source_files" xml:"source_files"`
 }
 
-// StudioDesignDocRefItemResponseBody is used to define fields on response body
+// StudioDesignDocRefResponseBody is used to define fields on response body
 // types.
-type StudioDesignDocRefItemResponseBody struct {
+type StudioDesignDocRefResponseBody struct {
 	// Repository-relative Markdown file path.
 	File string `form:"file" json:"file" xml:"file"`
 	// 1-based line number.
@@ -10766,8 +10761,8 @@ type CP1RevisionAnalysisExampleRequestBody struct {
 	VerificationKind *string `form:"verification_kind,omitempty" json:"verification_kind,omitempty" xml:"verification_kind,omitempty"`
 }
 
-// ExampleItemRequestBody is used to define fields on request body types.
-type ExampleItemRequestBody struct {
+// AcceptanceExampleRequestBody is used to define fields on request body types.
+type AcceptanceExampleRequestBody struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
 	// ... (valid goa-ai/eval Scenario names). confirm_intent preserves
 	// caller-chosen IDs.
@@ -10816,18 +10811,17 @@ type TeamMessageAttachmentRequestBody struct {
 	Data []byte `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
 }
 
-// RefineChangeContextRequestBody is used to define fields on request body
-// types.
-type RefineChangeContextRequestBody struct {
+// ChangeRevisionRefRequestBody is used to define fields on request body types.
+type ChangeRevisionRefRequestBody struct {
 	// Change Card identifier being revised.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Latest request_revision visible in the browser workspace.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
-// ReviseAnswersContextRequestBody is used to define fields on request body
+// DraftAmbiguityAnswersRequestBody is used to define fields on request body
 // types.
-type ReviseAnswersContextRequestBody struct {
+type DraftAmbiguityAnswersRequestBody struct {
 	// Change Card identifier being revised.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// request_revision of the change's latest revision, which the answers are for:
@@ -10839,9 +10833,9 @@ type ReviseAnswersContextRequestBody struct {
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
-// ArchitectureElementContextRequestBody is used to define fields on request
-// body types.
-type ArchitectureElementContextRequestBody struct {
+// ArchitectureElementRefRequestBody is used to define fields on request body
+// types.
+type ArchitectureElementRefRequestBody struct {
 	// Change Card identifier when viewing a specific card's architecture.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Stable C4 model element identifier.
@@ -10850,8 +10844,8 @@ type ArchitectureElementContextRequestBody struct {
 	ElementName *string `form:"element_name,omitempty" json:"element_name,omitempty" xml:"element_name,omitempty"`
 }
 
-// StoryFlowContextRequestBody is used to define fields on request body types.
-type StoryFlowContextRequestBody struct {
+// StoryFlowRefRequestBody is used to define fields on request body types.
+type StoryFlowRefRequestBody struct {
 	// Change Card identifier when viewing a saved card's Story.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Story name.
@@ -10864,7 +10858,7 @@ type StoryFlowContextRequestBody struct {
 // types.
 type TerminalClientFrameStreamingBody struct {
 	// Exactly one client terminal event.
-	ClientFrame *ClientFrameStreamingBody `form:"client_frame,omitempty" json:"client_frame,omitempty" xml:"client_frame,omitempty"`
+	ClientFrame *TerminalClientEventStreamingBody `form:"client_frame,omitempty" json:"client_frame,omitempty" xml:"client_frame,omitempty"`
 }
 
 // TerminalInputFrameStreamingBody is used to define fields on request body
@@ -10920,8 +10914,8 @@ type BriefSourceReadRequestBody struct {
 	Observed *string `form:"observed,omitempty" json:"observed,omitempty" xml:"observed,omitempty"`
 }
 
-// ReplacedBuildRequestBody is used to define fields on request body types.
-type ReplacedBuildRequestBody struct {
+// OpenBuildIdentityRequestBody is used to define fields on request body types.
+type OpenBuildIdentityRequestBody struct {
 	// change_id of the open build the page showed.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// started_at of the open build the page showed, exactly as get_build reported
@@ -10945,9 +10939,9 @@ type TestCoverageStatementRequestBody struct {
 	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
 }
 
-// SkepticFindingInputRequestBody is used to define fields on request body
+// ReportedSkepticFindingRequestBody is used to define fields on request body
 // types.
-type SkepticFindingInputRequestBody struct {
+type ReportedSkepticFindingRequestBody struct {
 	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
 	// Stream, or Pool examined.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
@@ -10961,9 +10955,9 @@ type SkepticFindingInputRequestBody struct {
 	SkepticView *string `form:"skeptic_view,omitempty" json:"skeptic_view,omitempty" xml:"skeptic_view,omitempty"`
 }
 
-// SkepticRecheckInputRequestBody is used to define fields on request body
+// ReportedSkepticRecheckRequestBody is used to define fields on request body
 // types.
-type SkepticRecheckInputRequestBody struct {
+type ReportedSkepticRecheckRequestBody struct {
 	// Server-assigned ID of the open defect check.
 	FindingID *string `form:"finding_id,omitempty" json:"finding_id,omitempty" xml:"finding_id,omitempty"`
 	// Whether the repair addresses the defect.
@@ -10972,137 +10966,368 @@ type SkepticRecheckInputRequestBody struct {
 	Observation *string `form:"observation,omitempty" json:"observation,omitempty" xml:"observation,omitempty"`
 }
 
-// DesignUpdateBaseRequestBody is used to define fields on request body types.
-type DesignUpdateBaseRequestBody struct {
+// DesignTextOriginRequestBody is used to define fields on request body types.
+type DesignTextOriginRequestBody struct {
 	// Select the recorded source of the original text.
-	From *FromRequestBody `form:"from,omitempty" json:"from,omitempty" xml:"from,omitempty"`
+	From *DesignTextSourceRequestBody `form:"from,omitempty" json:"from,omitempty" xml:"from,omitempty"`
 }
 
-// FromRevisionRequestBody is used to define fields on request body types.
-type FromRevisionRequestBody struct {
+// DesignTextSourceRevisionRequestBody is used to define fields on request body
+// types.
+type DesignTextSourceRevisionRequestBody struct {
 	// Exact Change Card revision.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
-// FromUpdateRequestBody is used to define fields on request body types.
-type FromUpdateRequestBody struct {
+// DesignTextSourceUpdateRequestBody is used to define fields on request body
+// types.
+type DesignTextSourceUpdateRequestBody struct {
 	// Identifier of the accepted edit.
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
 }
 
-// DesignUpdateAttentionReportOpenedQuestionRequestBody is used to define
+// ReportedDesignUpdateObstacleOpenedQuestionRequestBody is used to define
 // fields on request body types.
-type DesignUpdateAttentionReportOpenedQuestionRequestBody struct {
+type ReportedDesignUpdateObstacleOpenedQuestionRequestBody struct {
 	// Decision key on the current proposal.
 	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
 }
 
-// DesignUpdateAttentionReportCannotApplyRequestBody is used to define fields
+// ReportedDesignUpdateObstacleCannotApplyRequestBody is used to define fields
 // on request body types.
-type DesignUpdateAttentionReportCannotApplyRequestBody struct {
+type ReportedDesignUpdateObstacleCannotApplyRequestBody struct {
 	// Reason and what the person can do next.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
-// AnswerRequestBody holds exactly one of its branch values.
-type AnswerRequestBody struct {
-	kind           AnswerRequestBodyKind
-	selectedOption string
-	customAnswer   string
+// AcceptedTestSnapshotResponseBody holds exactly one of its branch values.
+type AcceptedTestSnapshotResponseBody struct {
+	kind           AcceptedTestSnapshotResponseBodyKind
+	notUsed        *TestsNotUsedResponseBody
+	notYetAccepted *TestsNotYetAcceptedResponseBody
+	accepted       *TestsAcceptedResponseBody
 }
 
-// AnswerRequestBodyKind records which AnswerRequestBody branch is selected.
-type AnswerRequestBodyKind string
+// AcceptedTestSnapshotResponseBodyKind records which AcceptedTestSnapshotResponseBody branch is selected.
+type AcceptedTestSnapshotResponseBodyKind string
 
 const (
-	// AnswerRequestBodyKindSelectedOption identifies the selected_option branch.
-	AnswerRequestBodyKindSelectedOption AnswerRequestBodyKind = "selected_option"
-	// AnswerRequestBodyKindCustomAnswer identifies the custom_answer branch.
-	AnswerRequestBodyKindCustomAnswer AnswerRequestBodyKind = "custom_answer"
+	// AcceptedTestSnapshotResponseBodyKindNotUsed identifies the not_used branch.
+	AcceptedTestSnapshotResponseBodyKindNotUsed AcceptedTestSnapshotResponseBodyKind = "not_used"
+	// AcceptedTestSnapshotResponseBodyKindNotYetAccepted identifies the not_yet_accepted branch.
+	AcceptedTestSnapshotResponseBodyKindNotYetAccepted AcceptedTestSnapshotResponseBodyKind = "not_yet_accepted"
+	// AcceptedTestSnapshotResponseBodyKindAccepted identifies the accepted branch.
+	AcceptedTestSnapshotResponseBodyKindAccepted AcceptedTestSnapshotResponseBodyKind = "accepted"
 )
 
 // Kind returns the selected branch.
-func (u AnswerRequestBody) Kind() AnswerRequestBodyKind {
+func (u AcceptedTestSnapshotResponseBody) Kind() AcceptedTestSnapshotResponseBodyKind {
 	return u.kind
 }
 
-// NewAnswerRequestBodySelectedOption constructs AnswerRequestBody with the selected_option branch set.
-func NewAnswerRequestBodySelectedOption(v string) AnswerRequestBody {
-	return AnswerRequestBody{
-		kind:           AnswerRequestBodyKindSelectedOption,
-		selectedOption: v,
+// NewAcceptedTestSnapshotResponseBodyNotUsed constructs AcceptedTestSnapshotResponseBody with the not_used branch set.
+func NewAcceptedTestSnapshotResponseBodyNotUsed(v *TestsNotUsedResponseBody) AcceptedTestSnapshotResponseBody {
+	return AcceptedTestSnapshotResponseBody{
+		kind:    AcceptedTestSnapshotResponseBodyKindNotUsed,
+		notUsed: v,
 	}
 }
 
-// AsSelectedOption returns the value when the selected_option branch is selected.
-func (u AnswerRequestBody) AsSelectedOption() (_ string, ok bool) {
-	if u.kind != AnswerRequestBodyKindSelectedOption {
+// AsNotUsed returns the value when the not_used branch is selected.
+func (u AcceptedTestSnapshotResponseBody) AsNotUsed() (_ *TestsNotUsedResponseBody, ok bool) {
+	if u.kind != AcceptedTestSnapshotResponseBodyKindNotUsed {
 		return
 	}
-	return u.selectedOption, true
+	return u.notUsed, true
 }
 
-// SetSelectedOption selects the selected_option branch and stores v.
-func (u *AnswerRequestBody) SetSelectedOption(v string) {
-	*u = AnswerRequestBody{
-		kind:           AnswerRequestBodyKindSelectedOption,
-		selectedOption: v,
+// SetNotUsed selects the not_used branch and stores v.
+func (u *AcceptedTestSnapshotResponseBody) SetNotUsed(v *TestsNotUsedResponseBody) {
+	*u = AcceptedTestSnapshotResponseBody{
+		kind:    AcceptedTestSnapshotResponseBodyKindNotUsed,
+		notUsed: v,
 	}
 }
 
-// NewAnswerRequestBodyCustomAnswer constructs AnswerRequestBody with the custom_answer branch set.
-func NewAnswerRequestBodyCustomAnswer(v string) AnswerRequestBody {
-	return AnswerRequestBody{
-		kind:         AnswerRequestBodyKindCustomAnswer,
-		customAnswer: v,
+// NewAcceptedTestSnapshotResponseBodyNotYetAccepted constructs AcceptedTestSnapshotResponseBody with the not_yet_accepted branch set.
+func NewAcceptedTestSnapshotResponseBodyNotYetAccepted(v *TestsNotYetAcceptedResponseBody) AcceptedTestSnapshotResponseBody {
+	return AcceptedTestSnapshotResponseBody{
+		kind:           AcceptedTestSnapshotResponseBodyKindNotYetAccepted,
+		notYetAccepted: v,
 	}
 }
 
-// AsCustomAnswer returns the value when the custom_answer branch is selected.
-func (u AnswerRequestBody) AsCustomAnswer() (_ string, ok bool) {
-	if u.kind != AnswerRequestBodyKindCustomAnswer {
+// AsNotYetAccepted returns the value when the not_yet_accepted branch is selected.
+func (u AcceptedTestSnapshotResponseBody) AsNotYetAccepted() (_ *TestsNotYetAcceptedResponseBody, ok bool) {
+	if u.kind != AcceptedTestSnapshotResponseBodyKindNotYetAccepted {
 		return
 	}
-	return u.customAnswer, true
+	return u.notYetAccepted, true
 }
 
-// SetCustomAnswer selects the custom_answer branch and stores v.
-func (u *AnswerRequestBody) SetCustomAnswer(v string) {
-	*u = AnswerRequestBody{
-		kind:         AnswerRequestBodyKindCustomAnswer,
-		customAnswer: v,
+// SetNotYetAccepted selects the not_yet_accepted branch and stores v.
+func (u *AcceptedTestSnapshotResponseBody) SetNotYetAccepted(v *TestsNotYetAcceptedResponseBody) {
+	*u = AcceptedTestSnapshotResponseBody{
+		kind:           AcceptedTestSnapshotResponseBodyKindNotYetAccepted,
+		notYetAccepted: v,
+	}
+}
+
+// NewAcceptedTestSnapshotResponseBodyAccepted constructs AcceptedTestSnapshotResponseBody with the accepted branch set.
+func NewAcceptedTestSnapshotResponseBodyAccepted(v *TestsAcceptedResponseBody) AcceptedTestSnapshotResponseBody {
+	return AcceptedTestSnapshotResponseBody{
+		kind:     AcceptedTestSnapshotResponseBodyKindAccepted,
+		accepted: v,
+	}
+}
+
+// AsAccepted returns the value when the accepted branch is selected.
+func (u AcceptedTestSnapshotResponseBody) AsAccepted() (_ *TestsAcceptedResponseBody, ok bool) {
+	if u.kind != AcceptedTestSnapshotResponseBodyKindAccepted {
+		return
+	}
+	return u.accepted, true
+}
+
+// SetAccepted selects the accepted branch and stores v.
+func (u *AcceptedTestSnapshotResponseBody) SetAccepted(v *TestsAcceptedResponseBody) {
+	*u = AcceptedTestSnapshotResponseBody{
+		kind:     AcceptedTestSnapshotResponseBodyKindAccepted,
+		accepted: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u AnswerRequestBody) Validate() error {
+func (u AcceptedTestSnapshotResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u AnswerRequestBody) Value() (any, error) {
+func (u AcceptedTestSnapshotResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(AcceptedTestSnapshotResponseBodyKindNotUsed),
+			string(AcceptedTestSnapshotResponseBodyKindNotYetAccepted),
+			string(AcceptedTestSnapshotResponseBodyKindAccepted),
+		})
+	case AcceptedTestSnapshotResponseBodyKindNotUsed:
+		if u.notUsed == nil {
+			return nil, goa.MissingFieldError("value", "AcceptedTestSnapshotResponseBody")
+		}
+		return u.notUsed, nil
+	case AcceptedTestSnapshotResponseBodyKindNotYetAccepted:
+		if u.notYetAccepted == nil {
+			return nil, goa.MissingFieldError("value", "AcceptedTestSnapshotResponseBody")
+		}
+		return u.notYetAccepted, nil
+	case AcceptedTestSnapshotResponseBodyKindAccepted:
+		if u.accepted == nil {
+			return nil, goa.MissingFieldError("value", "AcceptedTestSnapshotResponseBody")
+		}
+		return u.accepted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(AcceptedTestSnapshotResponseBodyKindNotUsed),
+			string(AcceptedTestSnapshotResponseBodyKindNotYetAccepted),
+			string(AcceptedTestSnapshotResponseBodyKindAccepted),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u AcceptedTestSnapshotResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("AcceptedTestSnapshotResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *AcceptedTestSnapshotResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "AcceptedTestSnapshotResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(AcceptedTestSnapshotResponseBodyKindNotUsed):
+		var v *TestsNotUsedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotUsed(v)
+	case string(AcceptedTestSnapshotResponseBodyKindNotYetAccepted):
+		var v *TestsNotYetAcceptedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotYetAccepted(v)
+	case string(AcceptedTestSnapshotResponseBodyKindAccepted):
+		var v *TestsAcceptedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccepted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "AcceptedTestSnapshotResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(AcceptedTestSnapshotResponseBodyKindNotUsed),
+			string(AcceptedTestSnapshotResponseBodyKindNotYetAccepted),
+			string(AcceptedTestSnapshotResponseBodyKindAccepted),
+		})
+	}
+	return nil
+}
+
+// BriefSubmissionStateResponseBody holds exactly one of its branch values.
+type BriefSubmissionStateResponseBody struct {
+	kind        BriefSubmissionStateResponseBodyKind
+	saved       *SubmittedBriefResponseBody
+	unsubmitted *UnsubmittedBriefResponseBody
+}
+
+// BriefSubmissionStateResponseBodyKind records which BriefSubmissionStateResponseBody branch is selected.
+type BriefSubmissionStateResponseBodyKind string
+
+const (
+	// BriefSubmissionStateResponseBodyKindSaved identifies the saved branch.
+	BriefSubmissionStateResponseBodyKindSaved BriefSubmissionStateResponseBodyKind = "saved"
+	// BriefSubmissionStateResponseBodyKindUnsubmitted identifies the unsubmitted branch.
+	BriefSubmissionStateResponseBodyKindUnsubmitted BriefSubmissionStateResponseBodyKind = "unsubmitted"
+)
+
+// Kind returns the selected branch.
+func (u BriefSubmissionStateResponseBody) Kind() BriefSubmissionStateResponseBodyKind {
+	return u.kind
+}
+
+// NewBriefSubmissionStateResponseBodySaved constructs BriefSubmissionStateResponseBody with the saved branch set.
+func NewBriefSubmissionStateResponseBodySaved(v *SubmittedBriefResponseBody) BriefSubmissionStateResponseBody {
+	return BriefSubmissionStateResponseBody{
+		kind:  BriefSubmissionStateResponseBodyKindSaved,
+		saved: v,
+	}
+}
+
+// AsSaved returns the value when the saved branch is selected.
+func (u BriefSubmissionStateResponseBody) AsSaved() (_ *SubmittedBriefResponseBody, ok bool) {
+	if u.kind != BriefSubmissionStateResponseBodyKindSaved {
+		return
+	}
+	return u.saved, true
+}
+
+// SetSaved selects the saved branch and stores v.
+func (u *BriefSubmissionStateResponseBody) SetSaved(v *SubmittedBriefResponseBody) {
+	*u = BriefSubmissionStateResponseBody{
+		kind:  BriefSubmissionStateResponseBodyKindSaved,
+		saved: v,
+	}
+}
+
+// NewBriefSubmissionStateResponseBodyUnsubmitted constructs BriefSubmissionStateResponseBody with the unsubmitted branch set.
+func NewBriefSubmissionStateResponseBodyUnsubmitted(v *UnsubmittedBriefResponseBody) BriefSubmissionStateResponseBody {
+	return BriefSubmissionStateResponseBody{
+		kind:        BriefSubmissionStateResponseBodyKindUnsubmitted,
+		unsubmitted: v,
+	}
+}
+
+// AsUnsubmitted returns the value when the unsubmitted branch is selected.
+func (u BriefSubmissionStateResponseBody) AsUnsubmitted() (_ *UnsubmittedBriefResponseBody, ok bool) {
+	if u.kind != BriefSubmissionStateResponseBodyKindUnsubmitted {
+		return
+	}
+	return u.unsubmitted, true
+}
+
+// SetUnsubmitted selects the unsubmitted branch and stores v.
+func (u *BriefSubmissionStateResponseBody) SetUnsubmitted(v *UnsubmittedBriefResponseBody) {
+	*u = BriefSubmissionStateResponseBody{
+		kind:        BriefSubmissionStateResponseBodyKindUnsubmitted,
+		unsubmitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefSubmissionStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefSubmissionStateResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(AnswerRequestBodyKindSelectedOption),
-			string(AnswerRequestBodyKindCustomAnswer),
+			string(BriefSubmissionStateResponseBodyKindSaved),
+			string(BriefSubmissionStateResponseBodyKindUnsubmitted),
 		})
-	case AnswerRequestBodyKindSelectedOption:
-		return u.selectedOption, nil
-	case AnswerRequestBodyKindCustomAnswer:
-		return u.customAnswer, nil
+	case BriefSubmissionStateResponseBodyKindSaved:
+		if u.saved == nil {
+			return nil, goa.MissingFieldError("value", "BriefSubmissionStateResponseBody")
+		}
+		return u.saved, nil
+	case BriefSubmissionStateResponseBodyKindUnsubmitted:
+		if u.unsubmitted == nil {
+			return nil, goa.MissingFieldError("value", "BriefSubmissionStateResponseBody")
+		}
+		return u.unsubmitted, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(AnswerRequestBodyKindSelectedOption),
-			string(AnswerRequestBodyKindCustomAnswer),
+			string(BriefSubmissionStateResponseBodyKindSaved),
+			string(BriefSubmissionStateResponseBodyKindUnsubmitted),
 		})
 	}
 }
 
 // MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u AnswerRequestBody) MarshalJSON() ([]byte, error) {
+func (u BriefSubmissionStateResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -11117,7 +11342,7 @@ func (u AnswerRequestBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *AnswerRequestBody) UnmarshalJSON(data []byte) error {
+func (u *BriefSubmissionStateResponseBody) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Type  string          `json:"type"`
 		Value json.RawMessage `json:"value"`
@@ -11126,1242 +11351,209 @@ func (u *AnswerRequestBody) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "AnswerRequestBody")
+		return goa.MissingFieldError("value", "BriefSubmissionStateResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(AnswerRequestBodyKindSelectedOption):
-		var v string
+	case string(BriefSubmissionStateResponseBodyKindSaved):
+		var v *SubmittedBriefResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetSelectedOption(v)
-	case string(AnswerRequestBodyKindCustomAnswer):
-		var v string
+		u.SetSaved(v)
+	case string(BriefSubmissionStateResponseBodyKindUnsubmitted):
+		var v *UnsubmittedBriefResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetCustomAnswer(v)
+		u.SetUnsubmitted(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("type", "AnswerRequestBody")
+			return goa.MissingFieldError("type", "BriefSubmissionStateResponseBody")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(AnswerRequestBodyKindSelectedOption),
-			string(AnswerRequestBodyKindCustomAnswer),
+			string(BriefSubmissionStateResponseBodyKindSaved),
+			string(BriefSubmissionStateResponseBodyKindUnsubmitted),
 		})
 	}
 	return nil
 }
 
-// ApprovalResponseBody holds exactly one of its branch values.
-type ApprovalResponseBody struct {
-	kind       ApprovalResponseBodyKind
-	available  *RunApprovalAvailableResponseBody
-	blocked    *RunApprovalBlockedResponseBody
-	recorded   *ApprovalItemResponseBody
-	unverified *UnverifiedApprovalItemResponseBody
-}
-
-// ApprovalResponseBodyKind records which ApprovalResponseBody branch is selected.
-type ApprovalResponseBodyKind string
-
-const (
-	// ApprovalResponseBodyKindAvailable identifies the available branch.
-	ApprovalResponseBodyKindAvailable ApprovalResponseBodyKind = "available"
-	// ApprovalResponseBodyKindBlocked identifies the blocked branch.
-	ApprovalResponseBodyKindBlocked ApprovalResponseBodyKind = "blocked"
-	// ApprovalResponseBodyKindRecorded identifies the recorded branch.
-	ApprovalResponseBodyKindRecorded ApprovalResponseBodyKind = "recorded"
-	// ApprovalResponseBodyKindUnverified identifies the unverified branch.
-	ApprovalResponseBodyKindUnverified ApprovalResponseBodyKind = "unverified"
-)
-
-// Kind returns the selected branch.
-func (u ApprovalResponseBody) Kind() ApprovalResponseBodyKind {
-	return u.kind
-}
-
-// NewApprovalResponseBodyAvailable constructs ApprovalResponseBody with the available branch set.
-func NewApprovalResponseBodyAvailable(v *RunApprovalAvailableResponseBody) ApprovalResponseBody {
-	return ApprovalResponseBody{
-		kind:      ApprovalResponseBodyKindAvailable,
-		available: v,
-	}
-}
-
-// AsAvailable returns the value when the available branch is selected.
-func (u ApprovalResponseBody) AsAvailable() (_ *RunApprovalAvailableResponseBody, ok bool) {
-	if u.kind != ApprovalResponseBodyKindAvailable {
-		return
-	}
-	return u.available, true
-}
-
-// SetAvailable selects the available branch and stores v.
-func (u *ApprovalResponseBody) SetAvailable(v *RunApprovalAvailableResponseBody) {
-	*u = ApprovalResponseBody{
-		kind:      ApprovalResponseBodyKindAvailable,
-		available: v,
-	}
-}
-
-// NewApprovalResponseBodyBlocked constructs ApprovalResponseBody with the blocked branch set.
-func NewApprovalResponseBodyBlocked(v *RunApprovalBlockedResponseBody) ApprovalResponseBody {
-	return ApprovalResponseBody{
-		kind:    ApprovalResponseBodyKindBlocked,
-		blocked: v,
-	}
-}
-
-// AsBlocked returns the value when the blocked branch is selected.
-func (u ApprovalResponseBody) AsBlocked() (_ *RunApprovalBlockedResponseBody, ok bool) {
-	if u.kind != ApprovalResponseBodyKindBlocked {
-		return
-	}
-	return u.blocked, true
-}
-
-// SetBlocked selects the blocked branch and stores v.
-func (u *ApprovalResponseBody) SetBlocked(v *RunApprovalBlockedResponseBody) {
-	*u = ApprovalResponseBody{
-		kind:    ApprovalResponseBodyKindBlocked,
-		blocked: v,
-	}
-}
-
-// NewApprovalResponseBodyRecorded constructs ApprovalResponseBody with the recorded branch set.
-func NewApprovalResponseBodyRecorded(v *ApprovalItemResponseBody) ApprovalResponseBody {
-	return ApprovalResponseBody{
-		kind:     ApprovalResponseBodyKindRecorded,
-		recorded: v,
-	}
-}
-
-// AsRecorded returns the value when the recorded branch is selected.
-func (u ApprovalResponseBody) AsRecorded() (_ *ApprovalItemResponseBody, ok bool) {
-	if u.kind != ApprovalResponseBodyKindRecorded {
-		return
-	}
-	return u.recorded, true
-}
-
-// SetRecorded selects the recorded branch and stores v.
-func (u *ApprovalResponseBody) SetRecorded(v *ApprovalItemResponseBody) {
-	*u = ApprovalResponseBody{
-		kind:     ApprovalResponseBodyKindRecorded,
-		recorded: v,
-	}
-}
-
-// NewApprovalResponseBodyUnverified constructs ApprovalResponseBody with the unverified branch set.
-func NewApprovalResponseBodyUnverified(v *UnverifiedApprovalItemResponseBody) ApprovalResponseBody {
-	return ApprovalResponseBody{
-		kind:       ApprovalResponseBodyKindUnverified,
-		unverified: v,
-	}
-}
-
-// AsUnverified returns the value when the unverified branch is selected.
-func (u ApprovalResponseBody) AsUnverified() (_ *UnverifiedApprovalItemResponseBody, ok bool) {
-	if u.kind != ApprovalResponseBodyKindUnverified {
-		return
-	}
-	return u.unverified, true
-}
-
-// SetUnverified selects the unverified branch and stores v.
-func (u *ApprovalResponseBody) SetUnverified(v *UnverifiedApprovalItemResponseBody) {
-	*u = ApprovalResponseBody{
-		kind:       ApprovalResponseBodyKindUnverified,
-		unverified: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u ApprovalResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u ApprovalResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(ApprovalResponseBodyKindAvailable),
-			string(ApprovalResponseBodyKindBlocked),
-			string(ApprovalResponseBodyKindRecorded),
-			string(ApprovalResponseBodyKindUnverified),
-		})
-	case ApprovalResponseBodyKindAvailable:
-		if u.available == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalResponseBody")
-		}
-		return u.available, nil
-	case ApprovalResponseBodyKindBlocked:
-		if u.blocked == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalResponseBody")
-		}
-		return u.blocked, nil
-	case ApprovalResponseBodyKindRecorded:
-		if u.recorded == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalResponseBody")
-		}
-		return u.recorded, nil
-	case ApprovalResponseBodyKindUnverified:
-		if u.unverified == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalResponseBody")
-		}
-		return u.unverified, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(ApprovalResponseBodyKindAvailable),
-			string(ApprovalResponseBodyKindBlocked),
-			string(ApprovalResponseBodyKindRecorded),
-			string(ApprovalResponseBodyKindUnverified),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u ApprovalResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("ApprovalResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *ApprovalResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "ApprovalResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(ApprovalResponseBodyKindAvailable):
-		var v *RunApprovalAvailableResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetAvailable(v)
-	case string(ApprovalResponseBodyKindBlocked):
-		var v *RunApprovalBlockedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetBlocked(v)
-	case string(ApprovalResponseBodyKindRecorded):
-		var v *ApprovalItemResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRecorded(v)
-	case string(ApprovalResponseBodyKindUnverified):
-		var v *UnverifiedApprovalItemResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnverified(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "ApprovalResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(ApprovalResponseBodyKindAvailable),
-			string(ApprovalResponseBodyKindBlocked),
-			string(ApprovalResponseBodyKindRecorded),
-			string(ApprovalResponseBodyKindUnverified),
-		})
-	}
-	return nil
-}
-
-// ApprovalTestSourceResponseBody holds exactly one of its branch values.
-type ApprovalTestSourceResponseBody struct {
-	kind         ApprovalTestSourceResponseBodyKind
-	evaluator    *OperatorEvaluatorTestsResponseBody
-	writtenTests *AgentWrittenTestsResponseBody
-}
-
-// ApprovalTestSourceResponseBodyKind records which ApprovalTestSourceResponseBody branch is selected.
-type ApprovalTestSourceResponseBodyKind string
-
-const (
-	// ApprovalTestSourceResponseBodyKindEvaluator identifies the evaluator branch.
-	ApprovalTestSourceResponseBodyKindEvaluator ApprovalTestSourceResponseBodyKind = "evaluator"
-	// ApprovalTestSourceResponseBodyKindWrittenTests identifies the written_tests branch.
-	ApprovalTestSourceResponseBodyKindWrittenTests ApprovalTestSourceResponseBodyKind = "written_tests"
-)
-
-// Kind returns the selected branch.
-func (u ApprovalTestSourceResponseBody) Kind() ApprovalTestSourceResponseBodyKind {
-	return u.kind
-}
-
-// NewApprovalTestSourceResponseBodyEvaluator constructs ApprovalTestSourceResponseBody with the evaluator branch set.
-func NewApprovalTestSourceResponseBodyEvaluator(v *OperatorEvaluatorTestsResponseBody) ApprovalTestSourceResponseBody {
-	return ApprovalTestSourceResponseBody{
-		kind:      ApprovalTestSourceResponseBodyKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// AsEvaluator returns the value when the evaluator branch is selected.
-func (u ApprovalTestSourceResponseBody) AsEvaluator() (_ *OperatorEvaluatorTestsResponseBody, ok bool) {
-	if u.kind != ApprovalTestSourceResponseBodyKindEvaluator {
-		return
-	}
-	return u.evaluator, true
-}
-
-// SetEvaluator selects the evaluator branch and stores v.
-func (u *ApprovalTestSourceResponseBody) SetEvaluator(v *OperatorEvaluatorTestsResponseBody) {
-	*u = ApprovalTestSourceResponseBody{
-		kind:      ApprovalTestSourceResponseBodyKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// NewApprovalTestSourceResponseBodyWrittenTests constructs ApprovalTestSourceResponseBody with the written_tests branch set.
-func NewApprovalTestSourceResponseBodyWrittenTests(v *AgentWrittenTestsResponseBody) ApprovalTestSourceResponseBody {
-	return ApprovalTestSourceResponseBody{
-		kind:         ApprovalTestSourceResponseBodyKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// AsWrittenTests returns the value when the written_tests branch is selected.
-func (u ApprovalTestSourceResponseBody) AsWrittenTests() (_ *AgentWrittenTestsResponseBody, ok bool) {
-	if u.kind != ApprovalTestSourceResponseBodyKindWrittenTests {
-		return
-	}
-	return u.writtenTests, true
-}
-
-// SetWrittenTests selects the written_tests branch and stores v.
-func (u *ApprovalTestSourceResponseBody) SetWrittenTests(v *AgentWrittenTestsResponseBody) {
-	*u = ApprovalTestSourceResponseBody{
-		kind:         ApprovalTestSourceResponseBodyKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u ApprovalTestSourceResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u ApprovalTestSourceResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("source", "", []any{
-			string(ApprovalTestSourceResponseBodyKindEvaluator),
-			string(ApprovalTestSourceResponseBodyKindWrittenTests),
-		})
-	case ApprovalTestSourceResponseBodyKindEvaluator:
-		if u.evaluator == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalTestSourceResponseBody")
-		}
-		return u.evaluator, nil
-	case ApprovalTestSourceResponseBodyKindWrittenTests:
-		if u.writtenTests == nil {
-			return nil, goa.MissingFieldError("value", "ApprovalTestSourceResponseBody")
-		}
-		return u.writtenTests, nil
-	default:
-		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
-			string(ApprovalTestSourceResponseBodyKindEvaluator),
-			string(ApprovalTestSourceResponseBodyKindWrittenTests),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u ApprovalTestSourceResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
-	}
-	if _, exists := fields["source"]; exists {
-		return nil, fmt.Errorf("ApprovalTestSourceResponseBody branch already contains discriminator %q", "source")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["source"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *ApprovalTestSourceResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["source"]
-	if !exists {
-		return goa.MissingFieldError("source", "ApprovalTestSourceResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("source", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "source")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(ApprovalTestSourceResponseBodyKindEvaluator):
-		var v *OperatorEvaluatorTestsResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetEvaluator(v)
-	case string(ApprovalTestSourceResponseBodyKindWrittenTests):
-		var v *AgentWrittenTestsResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetWrittenTests(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("source", "ApprovalTestSourceResponseBody")
-		}
-		return goa.InvalidEnumValueError("source", raw.Type, []any{
-			string(ApprovalTestSourceResponseBodyKindEvaluator),
-			string(ApprovalTestSourceResponseBodyKindWrittenTests),
-		})
-	}
-	return nil
-}
-
-// AttentionResponseBody holds exactly one of its branch values.
-type AttentionResponseBody struct {
-	kind           AttentionResponseBodyKind
-	conflict       *AttentionConflictResponseBody
-	openedQuestion *AttentionOpenedQuestionResponseBody
-	cannotApply    *AttentionCannotApplyResponseBody
-}
-
-// AttentionResponseBodyKind records which AttentionResponseBody branch is selected.
-type AttentionResponseBodyKind string
-
-const (
-	// AttentionResponseBodyKindConflict identifies the conflict branch.
-	AttentionResponseBodyKindConflict AttentionResponseBodyKind = "conflict"
-	// AttentionResponseBodyKindOpenedQuestion identifies the opened_question branch.
-	AttentionResponseBodyKindOpenedQuestion AttentionResponseBodyKind = "opened_question"
-	// AttentionResponseBodyKindCannotApply identifies the cannot_apply branch.
-	AttentionResponseBodyKindCannotApply AttentionResponseBodyKind = "cannot_apply"
-)
-
-// Kind returns the selected branch.
-func (u AttentionResponseBody) Kind() AttentionResponseBodyKind {
-	return u.kind
-}
-
-// NewAttentionResponseBodyConflict constructs AttentionResponseBody with the conflict branch set.
-func NewAttentionResponseBodyConflict(v *AttentionConflictResponseBody) AttentionResponseBody {
-	return AttentionResponseBody{
-		kind:     AttentionResponseBodyKindConflict,
-		conflict: v,
-	}
-}
-
-// AsConflict returns the value when the conflict branch is selected.
-func (u AttentionResponseBody) AsConflict() (_ *AttentionConflictResponseBody, ok bool) {
-	if u.kind != AttentionResponseBodyKindConflict {
-		return
-	}
-	return u.conflict, true
-}
-
-// SetConflict selects the conflict branch and stores v.
-func (u *AttentionResponseBody) SetConflict(v *AttentionConflictResponseBody) {
-	*u = AttentionResponseBody{
-		kind:     AttentionResponseBodyKindConflict,
-		conflict: v,
-	}
-}
-
-// NewAttentionResponseBodyOpenedQuestion constructs AttentionResponseBody with the opened_question branch set.
-func NewAttentionResponseBodyOpenedQuestion(v *AttentionOpenedQuestionResponseBody) AttentionResponseBody {
-	return AttentionResponseBody{
-		kind:           AttentionResponseBodyKindOpenedQuestion,
-		openedQuestion: v,
-	}
-}
-
-// AsOpenedQuestion returns the value when the opened_question branch is selected.
-func (u AttentionResponseBody) AsOpenedQuestion() (_ *AttentionOpenedQuestionResponseBody, ok bool) {
-	if u.kind != AttentionResponseBodyKindOpenedQuestion {
-		return
-	}
-	return u.openedQuestion, true
-}
-
-// SetOpenedQuestion selects the opened_question branch and stores v.
-func (u *AttentionResponseBody) SetOpenedQuestion(v *AttentionOpenedQuestionResponseBody) {
-	*u = AttentionResponseBody{
-		kind:           AttentionResponseBodyKindOpenedQuestion,
-		openedQuestion: v,
-	}
-}
-
-// NewAttentionResponseBodyCannotApply constructs AttentionResponseBody with the cannot_apply branch set.
-func NewAttentionResponseBodyCannotApply(v *AttentionCannotApplyResponseBody) AttentionResponseBody {
-	return AttentionResponseBody{
-		kind:        AttentionResponseBodyKindCannotApply,
-		cannotApply: v,
-	}
-}
-
-// AsCannotApply returns the value when the cannot_apply branch is selected.
-func (u AttentionResponseBody) AsCannotApply() (_ *AttentionCannotApplyResponseBody, ok bool) {
-	if u.kind != AttentionResponseBodyKindCannotApply {
-		return
-	}
-	return u.cannotApply, true
-}
-
-// SetCannotApply selects the cannot_apply branch and stores v.
-func (u *AttentionResponseBody) SetCannotApply(v *AttentionCannotApplyResponseBody) {
-	*u = AttentionResponseBody{
-		kind:        AttentionResponseBodyKindCannotApply,
-		cannotApply: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u AttentionResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u AttentionResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(AttentionResponseBodyKindConflict),
-			string(AttentionResponseBodyKindOpenedQuestion),
-			string(AttentionResponseBodyKindCannotApply),
-		})
-	case AttentionResponseBodyKindConflict:
-		if u.conflict == nil {
-			return nil, goa.MissingFieldError("value", "AttentionResponseBody")
-		}
-		return u.conflict, nil
-	case AttentionResponseBodyKindOpenedQuestion:
-		if u.openedQuestion == nil {
-			return nil, goa.MissingFieldError("value", "AttentionResponseBody")
-		}
-		return u.openedQuestion, nil
-	case AttentionResponseBodyKindCannotApply:
-		if u.cannotApply == nil {
-			return nil, goa.MissingFieldError("value", "AttentionResponseBody")
-		}
-		return u.cannotApply, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(AttentionResponseBodyKindConflict),
-			string(AttentionResponseBodyKindOpenedQuestion),
-			string(AttentionResponseBodyKindCannotApply),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u AttentionResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("AttentionResponseBody branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *AttentionResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "AttentionResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(AttentionResponseBodyKindConflict):
-		var v *AttentionConflictResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetConflict(v)
-	case string(AttentionResponseBodyKindOpenedQuestion):
-		var v *AttentionOpenedQuestionResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOpenedQuestion(v)
-	case string(AttentionResponseBodyKindCannotApply):
-		var v *AttentionCannotApplyResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCannotApply(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "AttentionResponseBody")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(AttentionResponseBodyKindConflict),
-			string(AttentionResponseBodyKindOpenedQuestion),
-			string(AttentionResponseBodyKindCannotApply),
-		})
-	}
-	return nil
-}
-
-// BuildPassedTestSourceResponseBody holds exactly one of its branch values.
-type BuildPassedTestSourceResponseBody struct {
-	kind         BuildPassedTestSourceResponseBodyKind
-	evaluator    *OperatorEvaluatorTestsResponseBody
-	writtenTests *BuildPassedTestsResponseBody
-}
-
-// BuildPassedTestSourceResponseBodyKind records which BuildPassedTestSourceResponseBody branch is selected.
-type BuildPassedTestSourceResponseBodyKind string
-
-const (
-	// BuildPassedTestSourceResponseBodyKindEvaluator identifies the evaluator branch.
-	BuildPassedTestSourceResponseBodyKindEvaluator BuildPassedTestSourceResponseBodyKind = "evaluator"
-	// BuildPassedTestSourceResponseBodyKindWrittenTests identifies the written_tests branch.
-	BuildPassedTestSourceResponseBodyKindWrittenTests BuildPassedTestSourceResponseBodyKind = "written_tests"
-)
-
-// Kind returns the selected branch.
-func (u BuildPassedTestSourceResponseBody) Kind() BuildPassedTestSourceResponseBodyKind {
-	return u.kind
-}
-
-// NewBuildPassedTestSourceResponseBodyEvaluator constructs BuildPassedTestSourceResponseBody with the evaluator branch set.
-func NewBuildPassedTestSourceResponseBodyEvaluator(v *OperatorEvaluatorTestsResponseBody) BuildPassedTestSourceResponseBody {
-	return BuildPassedTestSourceResponseBody{
-		kind:      BuildPassedTestSourceResponseBodyKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// AsEvaluator returns the value when the evaluator branch is selected.
-func (u BuildPassedTestSourceResponseBody) AsEvaluator() (_ *OperatorEvaluatorTestsResponseBody, ok bool) {
-	if u.kind != BuildPassedTestSourceResponseBodyKindEvaluator {
-		return
-	}
-	return u.evaluator, true
-}
-
-// SetEvaluator selects the evaluator branch and stores v.
-func (u *BuildPassedTestSourceResponseBody) SetEvaluator(v *OperatorEvaluatorTestsResponseBody) {
-	*u = BuildPassedTestSourceResponseBody{
-		kind:      BuildPassedTestSourceResponseBodyKindEvaluator,
-		evaluator: v,
-	}
-}
-
-// NewBuildPassedTestSourceResponseBodyWrittenTests constructs BuildPassedTestSourceResponseBody with the written_tests branch set.
-func NewBuildPassedTestSourceResponseBodyWrittenTests(v *BuildPassedTestsResponseBody) BuildPassedTestSourceResponseBody {
-	return BuildPassedTestSourceResponseBody{
-		kind:         BuildPassedTestSourceResponseBodyKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// AsWrittenTests returns the value when the written_tests branch is selected.
-func (u BuildPassedTestSourceResponseBody) AsWrittenTests() (_ *BuildPassedTestsResponseBody, ok bool) {
-	if u.kind != BuildPassedTestSourceResponseBodyKindWrittenTests {
-		return
-	}
-	return u.writtenTests, true
-}
-
-// SetWrittenTests selects the written_tests branch and stores v.
-func (u *BuildPassedTestSourceResponseBody) SetWrittenTests(v *BuildPassedTestsResponseBody) {
-	*u = BuildPassedTestSourceResponseBody{
-		kind:         BuildPassedTestSourceResponseBodyKindWrittenTests,
-		writtenTests: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u BuildPassedTestSourceResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u BuildPassedTestSourceResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("source", "", []any{
-			string(BuildPassedTestSourceResponseBodyKindEvaluator),
-			string(BuildPassedTestSourceResponseBodyKindWrittenTests),
-		})
-	case BuildPassedTestSourceResponseBodyKindEvaluator:
-		if u.evaluator == nil {
-			return nil, goa.MissingFieldError("value", "BuildPassedTestSourceResponseBody")
-		}
-		return u.evaluator, nil
-	case BuildPassedTestSourceResponseBodyKindWrittenTests:
-		if u.writtenTests == nil {
-			return nil, goa.MissingFieldError("value", "BuildPassedTestSourceResponseBody")
-		}
-		return u.writtenTests, nil
-	default:
-		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
-			string(BuildPassedTestSourceResponseBodyKindEvaluator),
-			string(BuildPassedTestSourceResponseBodyKindWrittenTests),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u BuildPassedTestSourceResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
-	}
-	if _, exists := fields["source"]; exists {
-		return nil, fmt.Errorf("BuildPassedTestSourceResponseBody branch already contains discriminator %q", "source")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["source"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *BuildPassedTestSourceResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["source"]
-	if !exists {
-		return goa.MissingFieldError("source", "BuildPassedTestSourceResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("source", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "source")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(BuildPassedTestSourceResponseBodyKindEvaluator):
-		var v *OperatorEvaluatorTestsResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetEvaluator(v)
-	case string(BuildPassedTestSourceResponseBodyKindWrittenTests):
-		var v *BuildPassedTestsResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetWrittenTests(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("source", "BuildPassedTestSourceResponseBody")
-		}
-		return goa.InvalidEnumValueError("source", raw.Type, []any{
-			string(BuildPassedTestSourceResponseBodyKindEvaluator),
-			string(BuildPassedTestSourceResponseBodyKindWrittenTests),
-		})
-	}
-	return nil
-}
-
-// BuildResponseBody holds exactly one of its branch values.
-type BuildResponseBody struct {
-	kind       BuildResponseBodyKind
-	notStarted *BuildNotStartedResponseBody
-	started    *StartedBuildResponseBody
-}
-
-// BuildResponseBodyKind records which BuildResponseBody branch is selected.
-type BuildResponseBodyKind string
-
-const (
-	// BuildResponseBodyKindNotStarted identifies the not_started branch.
-	BuildResponseBodyKindNotStarted BuildResponseBodyKind = "not_started"
-	// BuildResponseBodyKindStarted identifies the started branch.
-	BuildResponseBodyKindStarted BuildResponseBodyKind = "started"
-)
-
-// Kind returns the selected branch.
-func (u BuildResponseBody) Kind() BuildResponseBodyKind {
-	return u.kind
-}
-
-// NewBuildResponseBodyNotStarted constructs BuildResponseBody with the not_started branch set.
-func NewBuildResponseBodyNotStarted(v *BuildNotStartedResponseBody) BuildResponseBody {
-	return BuildResponseBody{
-		kind:       BuildResponseBodyKindNotStarted,
-		notStarted: v,
-	}
-}
-
-// AsNotStarted returns the value when the not_started branch is selected.
-func (u BuildResponseBody) AsNotStarted() (_ *BuildNotStartedResponseBody, ok bool) {
-	if u.kind != BuildResponseBodyKindNotStarted {
-		return
-	}
-	return u.notStarted, true
-}
-
-// SetNotStarted selects the not_started branch and stores v.
-func (u *BuildResponseBody) SetNotStarted(v *BuildNotStartedResponseBody) {
-	*u = BuildResponseBody{
-		kind:       BuildResponseBodyKindNotStarted,
-		notStarted: v,
-	}
-}
-
-// NewBuildResponseBodyStarted constructs BuildResponseBody with the started branch set.
-func NewBuildResponseBodyStarted(v *StartedBuildResponseBody) BuildResponseBody {
-	return BuildResponseBody{
-		kind:    BuildResponseBodyKindStarted,
-		started: v,
-	}
-}
-
-// AsStarted returns the value when the started branch is selected.
-func (u BuildResponseBody) AsStarted() (_ *StartedBuildResponseBody, ok bool) {
-	if u.kind != BuildResponseBodyKindStarted {
-		return
-	}
-	return u.started, true
-}
-
-// SetStarted selects the started branch and stores v.
-func (u *BuildResponseBody) SetStarted(v *StartedBuildResponseBody) {
-	*u = BuildResponseBody{
-		kind:    BuildResponseBodyKindStarted,
-		started: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u BuildResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u BuildResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(BuildResponseBodyKindNotStarted),
-			string(BuildResponseBodyKindStarted),
-		})
-	case BuildResponseBodyKindNotStarted:
-		if u.notStarted == nil {
-			return nil, goa.MissingFieldError("value", "BuildResponseBody")
-		}
-		return u.notStarted, nil
-	case BuildResponseBodyKindStarted:
-		if u.started == nil {
-			return nil, goa.MissingFieldError("value", "BuildResponseBody")
-		}
-		return u.started, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(BuildResponseBodyKindNotStarted),
-			string(BuildResponseBodyKindStarted),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u BuildResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("BuildResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *BuildResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "BuildResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(BuildResponseBodyKindNotStarted):
-		var v *BuildNotStartedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotStarted(v)
-	case string(BuildResponseBodyKindStarted):
-		var v *StartedBuildResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetStarted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "BuildResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(BuildResponseBodyKindNotStarted),
-			string(BuildResponseBodyKindStarted),
-		})
-	}
-	return nil
-}
-
-// BuildTakingResponseBody holds exactly one of its branch values.
-type BuildTakingResponseBody struct {
-	kind     BuildTakingResponseBodyKind
+// BuildDispositionResponseBody holds exactly one of its branch values.
+type BuildDispositionResponseBody struct {
+	kind     BuildDispositionResponseBodyKind
 	building *BuildBuildingResponseBody
 	passed   *BuildPassedResponseBody
 	merged   *BuildMergedResponseBody
 	dropped  *BuildDroppedResponseBody
 }
 
-// BuildTakingResponseBodyKind records which BuildTakingResponseBody branch is selected.
-type BuildTakingResponseBodyKind string
+// BuildDispositionResponseBodyKind records which BuildDispositionResponseBody branch is selected.
+type BuildDispositionResponseBodyKind string
 
 const (
-	// BuildTakingResponseBodyKindBuilding identifies the building branch.
-	BuildTakingResponseBodyKindBuilding BuildTakingResponseBodyKind = "building"
-	// BuildTakingResponseBodyKindPassed identifies the passed branch.
-	BuildTakingResponseBodyKindPassed BuildTakingResponseBodyKind = "passed"
-	// BuildTakingResponseBodyKindMerged identifies the merged branch.
-	BuildTakingResponseBodyKindMerged BuildTakingResponseBodyKind = "merged"
-	// BuildTakingResponseBodyKindDropped identifies the dropped branch.
-	BuildTakingResponseBodyKindDropped BuildTakingResponseBodyKind = "dropped"
+	// BuildDispositionResponseBodyKindBuilding identifies the building branch.
+	BuildDispositionResponseBodyKindBuilding BuildDispositionResponseBodyKind = "building"
+	// BuildDispositionResponseBodyKindPassed identifies the passed branch.
+	BuildDispositionResponseBodyKindPassed BuildDispositionResponseBodyKind = "passed"
+	// BuildDispositionResponseBodyKindMerged identifies the merged branch.
+	BuildDispositionResponseBodyKindMerged BuildDispositionResponseBodyKind = "merged"
+	// BuildDispositionResponseBodyKindDropped identifies the dropped branch.
+	BuildDispositionResponseBodyKindDropped BuildDispositionResponseBodyKind = "dropped"
 )
 
 // Kind returns the selected branch.
-func (u BuildTakingResponseBody) Kind() BuildTakingResponseBodyKind {
+func (u BuildDispositionResponseBody) Kind() BuildDispositionResponseBodyKind {
 	return u.kind
 }
 
-// NewBuildTakingResponseBodyBuilding constructs BuildTakingResponseBody with the building branch set.
-func NewBuildTakingResponseBodyBuilding(v *BuildBuildingResponseBody) BuildTakingResponseBody {
-	return BuildTakingResponseBody{
-		kind:     BuildTakingResponseBodyKindBuilding,
+// NewBuildDispositionResponseBodyBuilding constructs BuildDispositionResponseBody with the building branch set.
+func NewBuildDispositionResponseBodyBuilding(v *BuildBuildingResponseBody) BuildDispositionResponseBody {
+	return BuildDispositionResponseBody{
+		kind:     BuildDispositionResponseBodyKindBuilding,
 		building: v,
 	}
 }
 
 // AsBuilding returns the value when the building branch is selected.
-func (u BuildTakingResponseBody) AsBuilding() (_ *BuildBuildingResponseBody, ok bool) {
-	if u.kind != BuildTakingResponseBodyKindBuilding {
+func (u BuildDispositionResponseBody) AsBuilding() (_ *BuildBuildingResponseBody, ok bool) {
+	if u.kind != BuildDispositionResponseBodyKindBuilding {
 		return
 	}
 	return u.building, true
 }
 
 // SetBuilding selects the building branch and stores v.
-func (u *BuildTakingResponseBody) SetBuilding(v *BuildBuildingResponseBody) {
-	*u = BuildTakingResponseBody{
-		kind:     BuildTakingResponseBodyKindBuilding,
+func (u *BuildDispositionResponseBody) SetBuilding(v *BuildBuildingResponseBody) {
+	*u = BuildDispositionResponseBody{
+		kind:     BuildDispositionResponseBodyKindBuilding,
 		building: v,
 	}
 }
 
-// NewBuildTakingResponseBodyPassed constructs BuildTakingResponseBody with the passed branch set.
-func NewBuildTakingResponseBodyPassed(v *BuildPassedResponseBody) BuildTakingResponseBody {
-	return BuildTakingResponseBody{
-		kind:   BuildTakingResponseBodyKindPassed,
+// NewBuildDispositionResponseBodyPassed constructs BuildDispositionResponseBody with the passed branch set.
+func NewBuildDispositionResponseBodyPassed(v *BuildPassedResponseBody) BuildDispositionResponseBody {
+	return BuildDispositionResponseBody{
+		kind:   BuildDispositionResponseBodyKindPassed,
 		passed: v,
 	}
 }
 
 // AsPassed returns the value when the passed branch is selected.
-func (u BuildTakingResponseBody) AsPassed() (_ *BuildPassedResponseBody, ok bool) {
-	if u.kind != BuildTakingResponseBodyKindPassed {
+func (u BuildDispositionResponseBody) AsPassed() (_ *BuildPassedResponseBody, ok bool) {
+	if u.kind != BuildDispositionResponseBodyKindPassed {
 		return
 	}
 	return u.passed, true
 }
 
 // SetPassed selects the passed branch and stores v.
-func (u *BuildTakingResponseBody) SetPassed(v *BuildPassedResponseBody) {
-	*u = BuildTakingResponseBody{
-		kind:   BuildTakingResponseBodyKindPassed,
+func (u *BuildDispositionResponseBody) SetPassed(v *BuildPassedResponseBody) {
+	*u = BuildDispositionResponseBody{
+		kind:   BuildDispositionResponseBodyKindPassed,
 		passed: v,
 	}
 }
 
-// NewBuildTakingResponseBodyMerged constructs BuildTakingResponseBody with the merged branch set.
-func NewBuildTakingResponseBodyMerged(v *BuildMergedResponseBody) BuildTakingResponseBody {
-	return BuildTakingResponseBody{
-		kind:   BuildTakingResponseBodyKindMerged,
+// NewBuildDispositionResponseBodyMerged constructs BuildDispositionResponseBody with the merged branch set.
+func NewBuildDispositionResponseBodyMerged(v *BuildMergedResponseBody) BuildDispositionResponseBody {
+	return BuildDispositionResponseBody{
+		kind:   BuildDispositionResponseBodyKindMerged,
 		merged: v,
 	}
 }
 
 // AsMerged returns the value when the merged branch is selected.
-func (u BuildTakingResponseBody) AsMerged() (_ *BuildMergedResponseBody, ok bool) {
-	if u.kind != BuildTakingResponseBodyKindMerged {
+func (u BuildDispositionResponseBody) AsMerged() (_ *BuildMergedResponseBody, ok bool) {
+	if u.kind != BuildDispositionResponseBodyKindMerged {
 		return
 	}
 	return u.merged, true
 }
 
 // SetMerged selects the merged branch and stores v.
-func (u *BuildTakingResponseBody) SetMerged(v *BuildMergedResponseBody) {
-	*u = BuildTakingResponseBody{
-		kind:   BuildTakingResponseBodyKindMerged,
+func (u *BuildDispositionResponseBody) SetMerged(v *BuildMergedResponseBody) {
+	*u = BuildDispositionResponseBody{
+		kind:   BuildDispositionResponseBodyKindMerged,
 		merged: v,
 	}
 }
 
-// NewBuildTakingResponseBodyDropped constructs BuildTakingResponseBody with the dropped branch set.
-func NewBuildTakingResponseBodyDropped(v *BuildDroppedResponseBody) BuildTakingResponseBody {
-	return BuildTakingResponseBody{
-		kind:    BuildTakingResponseBodyKindDropped,
+// NewBuildDispositionResponseBodyDropped constructs BuildDispositionResponseBody with the dropped branch set.
+func NewBuildDispositionResponseBodyDropped(v *BuildDroppedResponseBody) BuildDispositionResponseBody {
+	return BuildDispositionResponseBody{
+		kind:    BuildDispositionResponseBodyKindDropped,
 		dropped: v,
 	}
 }
 
 // AsDropped returns the value when the dropped branch is selected.
-func (u BuildTakingResponseBody) AsDropped() (_ *BuildDroppedResponseBody, ok bool) {
-	if u.kind != BuildTakingResponseBodyKindDropped {
+func (u BuildDispositionResponseBody) AsDropped() (_ *BuildDroppedResponseBody, ok bool) {
+	if u.kind != BuildDispositionResponseBodyKindDropped {
 		return
 	}
 	return u.dropped, true
 }
 
 // SetDropped selects the dropped branch and stores v.
-func (u *BuildTakingResponseBody) SetDropped(v *BuildDroppedResponseBody) {
-	*u = BuildTakingResponseBody{
-		kind:    BuildTakingResponseBodyKindDropped,
+func (u *BuildDispositionResponseBody) SetDropped(v *BuildDroppedResponseBody) {
+	*u = BuildDispositionResponseBody{
+		kind:    BuildDispositionResponseBodyKindDropped,
 		dropped: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u BuildTakingResponseBody) Validate() error {
+func (u BuildDispositionResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u BuildTakingResponseBody) Value() (any, error) {
+func (u BuildDispositionResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(BuildTakingResponseBodyKindBuilding),
-			string(BuildTakingResponseBodyKindPassed),
-			string(BuildTakingResponseBodyKindMerged),
-			string(BuildTakingResponseBodyKindDropped),
+			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindPassed),
+			string(BuildDispositionResponseBodyKindMerged),
+			string(BuildDispositionResponseBodyKindDropped),
 		})
-	case BuildTakingResponseBodyKindBuilding:
+	case BuildDispositionResponseBodyKindBuilding:
 		if u.building == nil {
-			return nil, goa.MissingFieldError("value", "BuildTakingResponseBody")
+			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.building, nil
-	case BuildTakingResponseBodyKindPassed:
+	case BuildDispositionResponseBodyKindPassed:
 		if u.passed == nil {
-			return nil, goa.MissingFieldError("value", "BuildTakingResponseBody")
+			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.passed, nil
-	case BuildTakingResponseBodyKindMerged:
+	case BuildDispositionResponseBodyKindMerged:
 		if u.merged == nil {
-			return nil, goa.MissingFieldError("value", "BuildTakingResponseBody")
+			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.merged, nil
-	case BuildTakingResponseBodyKindDropped:
+	case BuildDispositionResponseBodyKindDropped:
 		if u.dropped == nil {
-			return nil, goa.MissingFieldError("value", "BuildTakingResponseBody")
+			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.dropped, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(BuildTakingResponseBodyKindBuilding),
-			string(BuildTakingResponseBodyKindPassed),
-			string(BuildTakingResponseBodyKindMerged),
-			string(BuildTakingResponseBodyKindDropped),
+			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindPassed),
+			string(BuildDispositionResponseBodyKindMerged),
+			string(BuildDispositionResponseBodyKindDropped),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u BuildTakingResponseBody) MarshalJSON() ([]byte, error) {
+func (u BuildDispositionResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -12378,7 +11570,7 @@ func (u BuildTakingResponseBody) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("BuildTakingResponseBody branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("BuildDispositionResponseBody branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -12389,14 +11581,14 @@ func (u BuildTakingResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *BuildTakingResponseBody) UnmarshalJSON(data []byte) error {
+func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "BuildTakingResponseBody")
+		return goa.MissingFieldError("state", "BuildDispositionResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -12415,25 +11607,25 @@ func (u *BuildTakingResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(BuildTakingResponseBodyKindBuilding):
+	case string(BuildDispositionResponseBodyKindBuilding):
 		var v *BuildBuildingResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetBuilding(v)
-	case string(BuildTakingResponseBodyKindPassed):
+	case string(BuildDispositionResponseBodyKindPassed):
 		var v *BuildPassedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetPassed(v)
-	case string(BuildTakingResponseBodyKindMerged):
+	case string(BuildDispositionResponseBodyKindMerged):
 		var v *BuildMergedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetMerged(v)
-	case string(BuildTakingResponseBodyKindDropped):
+	case string(BuildDispositionResponseBodyKindDropped):
 		var v *BuildDroppedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -12441,191 +11633,123 @@ func (u *BuildTakingResponseBody) UnmarshalJSON(data []byte) error {
 		u.SetDropped(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "BuildTakingResponseBody")
+			return goa.MissingFieldError("state", "BuildDispositionResponseBody")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(BuildTakingResponseBodyKindBuilding),
-			string(BuildTakingResponseBodyKindPassed),
-			string(BuildTakingResponseBodyKindMerged),
-			string(BuildTakingResponseBodyKindDropped),
+			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindPassed),
+			string(BuildDispositionResponseBodyKindMerged),
+			string(BuildDispositionResponseBodyKindDropped),
 		})
 	}
 	return nil
 }
 
-// ClientFrameStreamingBody holds exactly one of its branch values.
-type ClientFrameStreamingBody struct {
-	kind   ClientFrameStreamingBodyKind
-	input  *TerminalInputFrameStreamingBody
-	resize *TerminalResizeStreamingBody
-	focus  *TerminalFocusFrameStreamingBody
-	credit *TerminalCreditFrameStreamingBody
+// BuildTeamOutcomeResponseBody holds exactly one of its branch values.
+type BuildTeamOutcomeResponseBody struct {
+	kind        BuildTeamOutcomeResponseBodyKind
+	ready       *ProjectTeamResponseBody
+	unavailable *BuildTeamUnavailableResponseBody
 }
 
-// ClientFrameStreamingBodyKind records which ClientFrameStreamingBody branch is selected.
-type ClientFrameStreamingBodyKind string
+// BuildTeamOutcomeResponseBodyKind records which BuildTeamOutcomeResponseBody branch is selected.
+type BuildTeamOutcomeResponseBodyKind string
 
 const (
-	// ClientFrameStreamingBodyKindInput identifies the input branch.
-	ClientFrameStreamingBodyKindInput ClientFrameStreamingBodyKind = "input"
-	// ClientFrameStreamingBodyKindResize identifies the resize branch.
-	ClientFrameStreamingBodyKindResize ClientFrameStreamingBodyKind = "resize"
-	// ClientFrameStreamingBodyKindFocus identifies the focus branch.
-	ClientFrameStreamingBodyKindFocus ClientFrameStreamingBodyKind = "focus"
-	// ClientFrameStreamingBodyKindCredit identifies the credit branch.
-	ClientFrameStreamingBodyKindCredit ClientFrameStreamingBodyKind = "credit"
+	// BuildTeamOutcomeResponseBodyKindReady identifies the ready branch.
+	BuildTeamOutcomeResponseBodyKindReady BuildTeamOutcomeResponseBodyKind = "ready"
+	// BuildTeamOutcomeResponseBodyKindUnavailable identifies the unavailable branch.
+	BuildTeamOutcomeResponseBodyKindUnavailable BuildTeamOutcomeResponseBodyKind = "unavailable"
 )
 
 // Kind returns the selected branch.
-func (u ClientFrameStreamingBody) Kind() ClientFrameStreamingBodyKind {
+func (u BuildTeamOutcomeResponseBody) Kind() BuildTeamOutcomeResponseBodyKind {
 	return u.kind
 }
 
-// NewClientFrameStreamingBodyInput constructs ClientFrameStreamingBody with the input branch set.
-func NewClientFrameStreamingBodyInput(v *TerminalInputFrameStreamingBody) ClientFrameStreamingBody {
-	return ClientFrameStreamingBody{
-		kind:  ClientFrameStreamingBodyKindInput,
-		input: v,
+// NewBuildTeamOutcomeResponseBodyReady constructs BuildTeamOutcomeResponseBody with the ready branch set.
+func NewBuildTeamOutcomeResponseBodyReady(v *ProjectTeamResponseBody) BuildTeamOutcomeResponseBody {
+	return BuildTeamOutcomeResponseBody{
+		kind:  BuildTeamOutcomeResponseBodyKindReady,
+		ready: v,
 	}
 }
 
-// AsInput returns the value when the input branch is selected.
-func (u ClientFrameStreamingBody) AsInput() (_ *TerminalInputFrameStreamingBody, ok bool) {
-	if u.kind != ClientFrameStreamingBodyKindInput {
+// AsReady returns the value when the ready branch is selected.
+func (u BuildTeamOutcomeResponseBody) AsReady() (_ *ProjectTeamResponseBody, ok bool) {
+	if u.kind != BuildTeamOutcomeResponseBodyKindReady {
 		return
 	}
-	return u.input, true
+	return u.ready, true
 }
 
-// SetInput selects the input branch and stores v.
-func (u *ClientFrameStreamingBody) SetInput(v *TerminalInputFrameStreamingBody) {
-	*u = ClientFrameStreamingBody{
-		kind:  ClientFrameStreamingBodyKindInput,
-		input: v,
+// SetReady selects the ready branch and stores v.
+func (u *BuildTeamOutcomeResponseBody) SetReady(v *ProjectTeamResponseBody) {
+	*u = BuildTeamOutcomeResponseBody{
+		kind:  BuildTeamOutcomeResponseBodyKindReady,
+		ready: v,
 	}
 }
 
-// NewClientFrameStreamingBodyResize constructs ClientFrameStreamingBody with the resize branch set.
-func NewClientFrameStreamingBodyResize(v *TerminalResizeStreamingBody) ClientFrameStreamingBody {
-	return ClientFrameStreamingBody{
-		kind:   ClientFrameStreamingBodyKindResize,
-		resize: v,
+// NewBuildTeamOutcomeResponseBodyUnavailable constructs BuildTeamOutcomeResponseBody with the unavailable branch set.
+func NewBuildTeamOutcomeResponseBodyUnavailable(v *BuildTeamUnavailableResponseBody) BuildTeamOutcomeResponseBody {
+	return BuildTeamOutcomeResponseBody{
+		kind:        BuildTeamOutcomeResponseBodyKindUnavailable,
+		unavailable: v,
 	}
 }
 
-// AsResize returns the value when the resize branch is selected.
-func (u ClientFrameStreamingBody) AsResize() (_ *TerminalResizeStreamingBody, ok bool) {
-	if u.kind != ClientFrameStreamingBodyKindResize {
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u BuildTeamOutcomeResponseBody) AsUnavailable() (_ *BuildTeamUnavailableResponseBody, ok bool) {
+	if u.kind != BuildTeamOutcomeResponseBodyKindUnavailable {
 		return
 	}
-	return u.resize, true
+	return u.unavailable, true
 }
 
-// SetResize selects the resize branch and stores v.
-func (u *ClientFrameStreamingBody) SetResize(v *TerminalResizeStreamingBody) {
-	*u = ClientFrameStreamingBody{
-		kind:   ClientFrameStreamingBodyKindResize,
-		resize: v,
-	}
-}
-
-// NewClientFrameStreamingBodyFocus constructs ClientFrameStreamingBody with the focus branch set.
-func NewClientFrameStreamingBodyFocus(v *TerminalFocusFrameStreamingBody) ClientFrameStreamingBody {
-	return ClientFrameStreamingBody{
-		kind:  ClientFrameStreamingBodyKindFocus,
-		focus: v,
-	}
-}
-
-// AsFocus returns the value when the focus branch is selected.
-func (u ClientFrameStreamingBody) AsFocus() (_ *TerminalFocusFrameStreamingBody, ok bool) {
-	if u.kind != ClientFrameStreamingBodyKindFocus {
-		return
-	}
-	return u.focus, true
-}
-
-// SetFocus selects the focus branch and stores v.
-func (u *ClientFrameStreamingBody) SetFocus(v *TerminalFocusFrameStreamingBody) {
-	*u = ClientFrameStreamingBody{
-		kind:  ClientFrameStreamingBodyKindFocus,
-		focus: v,
-	}
-}
-
-// NewClientFrameStreamingBodyCredit constructs ClientFrameStreamingBody with the credit branch set.
-func NewClientFrameStreamingBodyCredit(v *TerminalCreditFrameStreamingBody) ClientFrameStreamingBody {
-	return ClientFrameStreamingBody{
-		kind:   ClientFrameStreamingBodyKindCredit,
-		credit: v,
-	}
-}
-
-// AsCredit returns the value when the credit branch is selected.
-func (u ClientFrameStreamingBody) AsCredit() (_ *TerminalCreditFrameStreamingBody, ok bool) {
-	if u.kind != ClientFrameStreamingBodyKindCredit {
-		return
-	}
-	return u.credit, true
-}
-
-// SetCredit selects the credit branch and stores v.
-func (u *ClientFrameStreamingBody) SetCredit(v *TerminalCreditFrameStreamingBody) {
-	*u = ClientFrameStreamingBody{
-		kind:   ClientFrameStreamingBodyKindCredit,
-		credit: v,
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *BuildTeamOutcomeResponseBody) SetUnavailable(v *BuildTeamUnavailableResponseBody) {
+	*u = BuildTeamOutcomeResponseBody{
+		kind:        BuildTeamOutcomeResponseBodyKindUnavailable,
+		unavailable: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u ClientFrameStreamingBody) Validate() error {
+func (u BuildTeamOutcomeResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u ClientFrameStreamingBody) Value() (any, error) {
+func (u BuildTeamOutcomeResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(ClientFrameStreamingBodyKindInput),
-			string(ClientFrameStreamingBodyKindResize),
-			string(ClientFrameStreamingBodyKindFocus),
-			string(ClientFrameStreamingBodyKindCredit),
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(BuildTeamOutcomeResponseBodyKindReady),
+			string(BuildTeamOutcomeResponseBodyKindUnavailable),
 		})
-	case ClientFrameStreamingBodyKindInput:
-		if u.input == nil {
-			return nil, goa.MissingFieldError("value", "ClientFrameStreamingBody")
+	case BuildTeamOutcomeResponseBodyKindReady:
+		if u.ready == nil {
+			return nil, goa.MissingFieldError("value", "BuildTeamOutcomeResponseBody")
 		}
-		return u.input, nil
-	case ClientFrameStreamingBodyKindResize:
-		if u.resize == nil {
-			return nil, goa.MissingFieldError("value", "ClientFrameStreamingBody")
+		return u.ready, nil
+	case BuildTeamOutcomeResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "BuildTeamOutcomeResponseBody")
 		}
-		return u.resize, nil
-	case ClientFrameStreamingBodyKindFocus:
-		if u.focus == nil {
-			return nil, goa.MissingFieldError("value", "ClientFrameStreamingBody")
-		}
-		return u.focus, nil
-	case ClientFrameStreamingBodyKindCredit:
-		if u.credit == nil {
-			return nil, goa.MissingFieldError("value", "ClientFrameStreamingBody")
-		}
-		return u.credit, nil
+		return u.unavailable, nil
 	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(ClientFrameStreamingBodyKindInput),
-			string(ClientFrameStreamingBodyKindResize),
-			string(ClientFrameStreamingBodyKindFocus),
-			string(ClientFrameStreamingBodyKindCredit),
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(BuildTeamOutcomeResponseBodyKindReady),
+			string(BuildTeamOutcomeResponseBodyKindUnavailable),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u ClientFrameStreamingBody) MarshalJSON() ([]byte, error) {
+func (u BuildTeamOutcomeResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -12639,31 +11763,31 @@ func (u ClientFrameStreamingBody) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("ClientFrameStreamingBody branch already contains discriminator %q", "kind")
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("BuildTeamOutcomeResponseBody branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
 		return nil, err
 	}
-	fields["kind"] = tag
+	fields["state"] = tag
 	return json.Marshal(fields)
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *ClientFrameStreamingBody) UnmarshalJSON(data []byte) error {
+func (u *BuildTeamOutcomeResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	tag, exists := fields["kind"]
+	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("kind", "ClientFrameStreamingBody")
+		return goa.MissingFieldError("state", "BuildTeamOutcomeResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
 	}
 	var raw struct {
 		Type  string
@@ -12672,190 +11796,142 @@ func (u *ClientFrameStreamingBody) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(tag, &raw.Type); err != nil {
 		return err
 	}
-	delete(fields, "kind")
+	delete(fields, "state")
 	value, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(ClientFrameStreamingBodyKindInput):
-		var v *TerminalInputFrameStreamingBody
+	case string(BuildTeamOutcomeResponseBodyKindReady):
+		var v *ProjectTeamResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetInput(v)
-	case string(ClientFrameStreamingBodyKindResize):
-		var v *TerminalResizeStreamingBody
+		u.SetReady(v)
+	case string(BuildTeamOutcomeResponseBodyKindUnavailable):
+		var v *BuildTeamUnavailableResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetResize(v)
-	case string(ClientFrameStreamingBodyKindFocus):
-		var v *TerminalFocusFrameStreamingBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetFocus(v)
-	case string(ClientFrameStreamingBodyKindCredit):
-		var v *TerminalCreditFrameStreamingBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCredit(v)
+		u.SetUnavailable(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "ClientFrameStreamingBody")
+			return goa.MissingFieldError("state", "BuildTeamOutcomeResponseBody")
 		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(ClientFrameStreamingBodyKindInput),
-			string(ClientFrameStreamingBodyKindResize),
-			string(ClientFrameStreamingBodyKindFocus),
-			string(ClientFrameStreamingBodyKindCredit),
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(BuildTeamOutcomeResponseBodyKindReady),
+			string(BuildTeamOutcomeResponseBodyKindUnavailable),
 		})
 	}
 	return nil
 }
 
-// ConnectionResponseBody holds exactly one of its branch values.
-type ConnectionResponseBody struct {
-	kind    ConnectionResponseBodyKind
-	none    *ModelNoneResponseBody
-	direct  *ModelDirectResponseBody
-	gateway *ModelGatewayResponseBody
+// ChangeBuildStateResponseBody holds exactly one of its branch values.
+type ChangeBuildStateResponseBody struct {
+	kind       ChangeBuildStateResponseBodyKind
+	notStarted *BuildNotStartedResponseBody
+	started    *StartedBuildResponseBody
 }
 
-// ConnectionResponseBodyKind records which ConnectionResponseBody branch is selected.
-type ConnectionResponseBodyKind string
+// ChangeBuildStateResponseBodyKind records which ChangeBuildStateResponseBody branch is selected.
+type ChangeBuildStateResponseBodyKind string
 
 const (
-	// ConnectionResponseBodyKindNone identifies the none branch.
-	ConnectionResponseBodyKindNone ConnectionResponseBodyKind = "none"
-	// ConnectionResponseBodyKindDirect identifies the direct branch.
-	ConnectionResponseBodyKindDirect ConnectionResponseBodyKind = "direct"
-	// ConnectionResponseBodyKindGateway identifies the gateway branch.
-	ConnectionResponseBodyKindGateway ConnectionResponseBodyKind = "gateway"
+	// ChangeBuildStateResponseBodyKindNotStarted identifies the not_started branch.
+	ChangeBuildStateResponseBodyKindNotStarted ChangeBuildStateResponseBodyKind = "not_started"
+	// ChangeBuildStateResponseBodyKindStarted identifies the started branch.
+	ChangeBuildStateResponseBodyKindStarted ChangeBuildStateResponseBodyKind = "started"
 )
 
 // Kind returns the selected branch.
-func (u ConnectionResponseBody) Kind() ConnectionResponseBodyKind {
+func (u ChangeBuildStateResponseBody) Kind() ChangeBuildStateResponseBodyKind {
 	return u.kind
 }
 
-// NewConnectionResponseBodyNone constructs ConnectionResponseBody with the none branch set.
-func NewConnectionResponseBodyNone(v *ModelNoneResponseBody) ConnectionResponseBody {
-	return ConnectionResponseBody{
-		kind: ConnectionResponseBodyKindNone,
-		none: v,
+// NewChangeBuildStateResponseBodyNotStarted constructs ChangeBuildStateResponseBody with the not_started branch set.
+func NewChangeBuildStateResponseBodyNotStarted(v *BuildNotStartedResponseBody) ChangeBuildStateResponseBody {
+	return ChangeBuildStateResponseBody{
+		kind:       ChangeBuildStateResponseBodyKindNotStarted,
+		notStarted: v,
 	}
 }
 
-// AsNone returns the value when the none branch is selected.
-func (u ConnectionResponseBody) AsNone() (_ *ModelNoneResponseBody, ok bool) {
-	if u.kind != ConnectionResponseBodyKindNone {
+// AsNotStarted returns the value when the not_started branch is selected.
+func (u ChangeBuildStateResponseBody) AsNotStarted() (_ *BuildNotStartedResponseBody, ok bool) {
+	if u.kind != ChangeBuildStateResponseBodyKindNotStarted {
 		return
 	}
-	return u.none, true
+	return u.notStarted, true
 }
 
-// SetNone selects the none branch and stores v.
-func (u *ConnectionResponseBody) SetNone(v *ModelNoneResponseBody) {
-	*u = ConnectionResponseBody{
-		kind: ConnectionResponseBodyKindNone,
-		none: v,
+// SetNotStarted selects the not_started branch and stores v.
+func (u *ChangeBuildStateResponseBody) SetNotStarted(v *BuildNotStartedResponseBody) {
+	*u = ChangeBuildStateResponseBody{
+		kind:       ChangeBuildStateResponseBodyKindNotStarted,
+		notStarted: v,
 	}
 }
 
-// NewConnectionResponseBodyDirect constructs ConnectionResponseBody with the direct branch set.
-func NewConnectionResponseBodyDirect(v *ModelDirectResponseBody) ConnectionResponseBody {
-	return ConnectionResponseBody{
-		kind:   ConnectionResponseBodyKindDirect,
-		direct: v,
+// NewChangeBuildStateResponseBodyStarted constructs ChangeBuildStateResponseBody with the started branch set.
+func NewChangeBuildStateResponseBodyStarted(v *StartedBuildResponseBody) ChangeBuildStateResponseBody {
+	return ChangeBuildStateResponseBody{
+		kind:    ChangeBuildStateResponseBodyKindStarted,
+		started: v,
 	}
 }
 
-// AsDirect returns the value when the direct branch is selected.
-func (u ConnectionResponseBody) AsDirect() (_ *ModelDirectResponseBody, ok bool) {
-	if u.kind != ConnectionResponseBodyKindDirect {
+// AsStarted returns the value when the started branch is selected.
+func (u ChangeBuildStateResponseBody) AsStarted() (_ *StartedBuildResponseBody, ok bool) {
+	if u.kind != ChangeBuildStateResponseBodyKindStarted {
 		return
 	}
-	return u.direct, true
+	return u.started, true
 }
 
-// SetDirect selects the direct branch and stores v.
-func (u *ConnectionResponseBody) SetDirect(v *ModelDirectResponseBody) {
-	*u = ConnectionResponseBody{
-		kind:   ConnectionResponseBodyKindDirect,
-		direct: v,
-	}
-}
-
-// NewConnectionResponseBodyGateway constructs ConnectionResponseBody with the gateway branch set.
-func NewConnectionResponseBodyGateway(v *ModelGatewayResponseBody) ConnectionResponseBody {
-	return ConnectionResponseBody{
-		kind:    ConnectionResponseBodyKindGateway,
-		gateway: v,
-	}
-}
-
-// AsGateway returns the value when the gateway branch is selected.
-func (u ConnectionResponseBody) AsGateway() (_ *ModelGatewayResponseBody, ok bool) {
-	if u.kind != ConnectionResponseBodyKindGateway {
-		return
-	}
-	return u.gateway, true
-}
-
-// SetGateway selects the gateway branch and stores v.
-func (u *ConnectionResponseBody) SetGateway(v *ModelGatewayResponseBody) {
-	*u = ConnectionResponseBody{
-		kind:    ConnectionResponseBodyKindGateway,
-		gateway: v,
+// SetStarted selects the started branch and stores v.
+func (u *ChangeBuildStateResponseBody) SetStarted(v *StartedBuildResponseBody) {
+	*u = ChangeBuildStateResponseBody{
+		kind:    ChangeBuildStateResponseBodyKindStarted,
+		started: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u ConnectionResponseBody) Validate() error {
+func (u ChangeBuildStateResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u ConnectionResponseBody) Value() (any, error) {
+func (u ChangeBuildStateResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(ConnectionResponseBodyKindNone),
-			string(ConnectionResponseBodyKindDirect),
-			string(ConnectionResponseBodyKindGateway),
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(ChangeBuildStateResponseBodyKindNotStarted),
+			string(ChangeBuildStateResponseBodyKindStarted),
 		})
-	case ConnectionResponseBodyKindNone:
-		if u.none == nil {
-			return nil, goa.MissingFieldError("value", "ConnectionResponseBody")
+	case ChangeBuildStateResponseBodyKindNotStarted:
+		if u.notStarted == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildStateResponseBody")
 		}
-		return u.none, nil
-	case ConnectionResponseBodyKindDirect:
-		if u.direct == nil {
-			return nil, goa.MissingFieldError("value", "ConnectionResponseBody")
+		return u.notStarted, nil
+	case ChangeBuildStateResponseBodyKindStarted:
+		if u.started == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildStateResponseBody")
 		}
-		return u.direct, nil
-	case ConnectionResponseBodyKindGateway:
-		if u.gateway == nil {
-			return nil, goa.MissingFieldError("value", "ConnectionResponseBody")
-		}
-		return u.gateway, nil
+		return u.started, nil
 	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(ConnectionResponseBodyKindNone),
-			string(ConnectionResponseBodyKindDirect),
-			string(ConnectionResponseBodyKindGateway),
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(ChangeBuildStateResponseBodyKindNotStarted),
+			string(ChangeBuildStateResponseBodyKindStarted),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u ConnectionResponseBody) MarshalJSON() ([]byte, error) {
+func (u ChangeBuildStateResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -12869,31 +11945,31 @@ func (u ConnectionResponseBody) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("ConnectionResponseBody branch already contains discriminator %q", "kind")
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ChangeBuildStateResponseBody branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
 		return nil, err
 	}
-	fields["kind"] = tag
+	fields["state"] = tag
 	return json.Marshal(fields)
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *ConnectionResponseBody) UnmarshalJSON(data []byte) error {
+func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	tag, exists := fields["kind"]
+	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("kind", "ConnectionResponseBody")
+		return goa.MissingFieldError("state", "ChangeBuildStateResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
 	}
 	var raw struct {
 		Type  string
@@ -12902,217 +11978,136 @@ func (u *ConnectionResponseBody) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(tag, &raw.Type); err != nil {
 		return err
 	}
-	delete(fields, "kind")
+	delete(fields, "state")
 	value, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(ConnectionResponseBodyKindNone):
-		var v *ModelNoneResponseBody
+	case string(ChangeBuildStateResponseBodyKindNotStarted):
+		var v *BuildNotStartedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetNone(v)
-	case string(ConnectionResponseBodyKindDirect):
-		var v *ModelDirectResponseBody
+		u.SetNotStarted(v)
+	case string(ChangeBuildStateResponseBodyKindStarted):
+		var v *StartedBuildResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetDirect(v)
-	case string(ConnectionResponseBodyKindGateway):
-		var v *ModelGatewayResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetGateway(v)
+		u.SetStarted(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "ConnectionResponseBody")
+			return goa.MissingFieldError("state", "ChangeBuildStateResponseBody")
 		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(ConnectionResponseBodyKindNone),
-			string(ConnectionResponseBodyKindDirect),
-			string(ConnectionResponseBodyKindGateway),
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(ChangeBuildStateResponseBodyKindNotStarted),
+			string(ChangeBuildStateResponseBodyKindStarted),
 		})
 	}
 	return nil
 }
 
-// ContextRequestBody holds exactly one of its branch values.
-type ContextRequestBody struct {
-	kind                ContextRequestBodyKind
-	refineChange        *RefineChangeContextRequestBody
-	reviseAnswers       *ReviseAnswersContextRequestBody
-	architectureElement *ArchitectureElementContextRequestBody
-	storyFlow           *StoryFlowContextRequestBody
+// DecisionChoiceRequestBody holds exactly one of its branch values.
+type DecisionChoiceRequestBody struct {
+	kind           DecisionChoiceRequestBodyKind
+	selectedOption string
+	customAnswer   string
 }
 
-// ContextRequestBodyKind records which ContextRequestBody branch is selected.
-type ContextRequestBodyKind string
+// DecisionChoiceRequestBodyKind records which DecisionChoiceRequestBody branch is selected.
+type DecisionChoiceRequestBodyKind string
 
 const (
-	// ContextRequestBodyKindRefineChange identifies the refine_change branch.
-	ContextRequestBodyKindRefineChange ContextRequestBodyKind = "refine_change"
-	// ContextRequestBodyKindReviseAnswers identifies the revise_answers branch.
-	ContextRequestBodyKindReviseAnswers ContextRequestBodyKind = "revise_answers"
-	// ContextRequestBodyKindArchitectureElement identifies the architecture_element branch.
-	ContextRequestBodyKindArchitectureElement ContextRequestBodyKind = "architecture_element"
-	// ContextRequestBodyKindStoryFlow identifies the story_flow branch.
-	ContextRequestBodyKindStoryFlow ContextRequestBodyKind = "story_flow"
+	// DecisionChoiceRequestBodyKindSelectedOption identifies the selected_option branch.
+	DecisionChoiceRequestBodyKindSelectedOption DecisionChoiceRequestBodyKind = "selected_option"
+	// DecisionChoiceRequestBodyKindCustomAnswer identifies the custom_answer branch.
+	DecisionChoiceRequestBodyKindCustomAnswer DecisionChoiceRequestBodyKind = "custom_answer"
 )
 
 // Kind returns the selected branch.
-func (u ContextRequestBody) Kind() ContextRequestBodyKind {
+func (u DecisionChoiceRequestBody) Kind() DecisionChoiceRequestBodyKind {
 	return u.kind
 }
 
-// NewContextRequestBodyRefineChange constructs ContextRequestBody with the refine_change branch set.
-func NewContextRequestBodyRefineChange(v *RefineChangeContextRequestBody) ContextRequestBody {
-	return ContextRequestBody{
-		kind:         ContextRequestBodyKindRefineChange,
-		refineChange: v,
+// NewDecisionChoiceRequestBodySelectedOption constructs DecisionChoiceRequestBody with the selected_option branch set.
+func NewDecisionChoiceRequestBodySelectedOption(v string) DecisionChoiceRequestBody {
+	return DecisionChoiceRequestBody{
+		kind:           DecisionChoiceRequestBodyKindSelectedOption,
+		selectedOption: v,
 	}
 }
 
-// AsRefineChange returns the value when the refine_change branch is selected.
-func (u ContextRequestBody) AsRefineChange() (_ *RefineChangeContextRequestBody, ok bool) {
-	if u.kind != ContextRequestBodyKindRefineChange {
+// AsSelectedOption returns the value when the selected_option branch is selected.
+func (u DecisionChoiceRequestBody) AsSelectedOption() (_ string, ok bool) {
+	if u.kind != DecisionChoiceRequestBodyKindSelectedOption {
 		return
 	}
-	return u.refineChange, true
+	return u.selectedOption, true
 }
 
-// SetRefineChange selects the refine_change branch and stores v.
-func (u *ContextRequestBody) SetRefineChange(v *RefineChangeContextRequestBody) {
-	*u = ContextRequestBody{
-		kind:         ContextRequestBodyKindRefineChange,
-		refineChange: v,
+// SetSelectedOption selects the selected_option branch and stores v.
+func (u *DecisionChoiceRequestBody) SetSelectedOption(v string) {
+	*u = DecisionChoiceRequestBody{
+		kind:           DecisionChoiceRequestBodyKindSelectedOption,
+		selectedOption: v,
 	}
 }
 
-// NewContextRequestBodyReviseAnswers constructs ContextRequestBody with the revise_answers branch set.
-func NewContextRequestBodyReviseAnswers(v *ReviseAnswersContextRequestBody) ContextRequestBody {
-	return ContextRequestBody{
-		kind:          ContextRequestBodyKindReviseAnswers,
-		reviseAnswers: v,
+// NewDecisionChoiceRequestBodyCustomAnswer constructs DecisionChoiceRequestBody with the custom_answer branch set.
+func NewDecisionChoiceRequestBodyCustomAnswer(v string) DecisionChoiceRequestBody {
+	return DecisionChoiceRequestBody{
+		kind:         DecisionChoiceRequestBodyKindCustomAnswer,
+		customAnswer: v,
 	}
 }
 
-// AsReviseAnswers returns the value when the revise_answers branch is selected.
-func (u ContextRequestBody) AsReviseAnswers() (_ *ReviseAnswersContextRequestBody, ok bool) {
-	if u.kind != ContextRequestBodyKindReviseAnswers {
+// AsCustomAnswer returns the value when the custom_answer branch is selected.
+func (u DecisionChoiceRequestBody) AsCustomAnswer() (_ string, ok bool) {
+	if u.kind != DecisionChoiceRequestBodyKindCustomAnswer {
 		return
 	}
-	return u.reviseAnswers, true
+	return u.customAnswer, true
 }
 
-// SetReviseAnswers selects the revise_answers branch and stores v.
-func (u *ContextRequestBody) SetReviseAnswers(v *ReviseAnswersContextRequestBody) {
-	*u = ContextRequestBody{
-		kind:          ContextRequestBodyKindReviseAnswers,
-		reviseAnswers: v,
-	}
-}
-
-// NewContextRequestBodyArchitectureElement constructs ContextRequestBody with the architecture_element branch set.
-func NewContextRequestBodyArchitectureElement(v *ArchitectureElementContextRequestBody) ContextRequestBody {
-	return ContextRequestBody{
-		kind:                ContextRequestBodyKindArchitectureElement,
-		architectureElement: v,
-	}
-}
-
-// AsArchitectureElement returns the value when the architecture_element branch is selected.
-func (u ContextRequestBody) AsArchitectureElement() (_ *ArchitectureElementContextRequestBody, ok bool) {
-	if u.kind != ContextRequestBodyKindArchitectureElement {
-		return
-	}
-	return u.architectureElement, true
-}
-
-// SetArchitectureElement selects the architecture_element branch and stores v.
-func (u *ContextRequestBody) SetArchitectureElement(v *ArchitectureElementContextRequestBody) {
-	*u = ContextRequestBody{
-		kind:                ContextRequestBodyKindArchitectureElement,
-		architectureElement: v,
-	}
-}
-
-// NewContextRequestBodyStoryFlow constructs ContextRequestBody with the story_flow branch set.
-func NewContextRequestBodyStoryFlow(v *StoryFlowContextRequestBody) ContextRequestBody {
-	return ContextRequestBody{
-		kind:      ContextRequestBodyKindStoryFlow,
-		storyFlow: v,
-	}
-}
-
-// AsStoryFlow returns the value when the story_flow branch is selected.
-func (u ContextRequestBody) AsStoryFlow() (_ *StoryFlowContextRequestBody, ok bool) {
-	if u.kind != ContextRequestBodyKindStoryFlow {
-		return
-	}
-	return u.storyFlow, true
-}
-
-// SetStoryFlow selects the story_flow branch and stores v.
-func (u *ContextRequestBody) SetStoryFlow(v *StoryFlowContextRequestBody) {
-	*u = ContextRequestBody{
-		kind:      ContextRequestBodyKindStoryFlow,
-		storyFlow: v,
+// SetCustomAnswer selects the custom_answer branch and stores v.
+func (u *DecisionChoiceRequestBody) SetCustomAnswer(v string) {
+	*u = DecisionChoiceRequestBody{
+		kind:         DecisionChoiceRequestBodyKindCustomAnswer,
+		customAnswer: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u ContextRequestBody) Validate() error {
+func (u DecisionChoiceRequestBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u ContextRequestBody) Value() (any, error) {
+func (u DecisionChoiceRequestBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(ContextRequestBodyKindRefineChange),
-			string(ContextRequestBodyKindReviseAnswers),
-			string(ContextRequestBodyKindArchitectureElement),
-			string(ContextRequestBodyKindStoryFlow),
+			string(DecisionChoiceRequestBodyKindSelectedOption),
+			string(DecisionChoiceRequestBodyKindCustomAnswer),
 		})
-	case ContextRequestBodyKindRefineChange:
-		if u.refineChange == nil {
-			return nil, goa.MissingFieldError("value", "ContextRequestBody")
-		}
-		return u.refineChange, nil
-	case ContextRequestBodyKindReviseAnswers:
-		if u.reviseAnswers == nil {
-			return nil, goa.MissingFieldError("value", "ContextRequestBody")
-		}
-		return u.reviseAnswers, nil
-	case ContextRequestBodyKindArchitectureElement:
-		if u.architectureElement == nil {
-			return nil, goa.MissingFieldError("value", "ContextRequestBody")
-		}
-		return u.architectureElement, nil
-	case ContextRequestBodyKindStoryFlow:
-		if u.storyFlow == nil {
-			return nil, goa.MissingFieldError("value", "ContextRequestBody")
-		}
-		return u.storyFlow, nil
+	case DecisionChoiceRequestBodyKindSelectedOption:
+		return u.selectedOption, nil
+	case DecisionChoiceRequestBodyKindCustomAnswer:
+		return u.customAnswer, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(ContextRequestBodyKindRefineChange),
-			string(ContextRequestBodyKindReviseAnswers),
-			string(ContextRequestBodyKindArchitectureElement),
-			string(ContextRequestBodyKindStoryFlow),
+			string(DecisionChoiceRequestBodyKindSelectedOption),
+			string(DecisionChoiceRequestBodyKindCustomAnswer),
 		})
 	}
 }
 
 // MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u ContextRequestBody) MarshalJSON() ([]byte, error) {
+func (u DecisionChoiceRequestBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -13127,7 +12122,7 @@ func (u ContextRequestBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *ContextRequestBody) UnmarshalJSON(data []byte) error {
+func (u *DecisionChoiceRequestBody) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Type  string          `json:"type"`
 		Value json.RawMessage `json:"value"`
@@ -13136,155 +12131,141 @@ func (u *ContextRequestBody) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "ContextRequestBody")
+		return goa.MissingFieldError("value", "DecisionChoiceRequestBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(ContextRequestBodyKindRefineChange):
-		var v *RefineChangeContextRequestBody
+	case string(DecisionChoiceRequestBodyKindSelectedOption):
+		var v string
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetRefineChange(v)
-	case string(ContextRequestBodyKindReviseAnswers):
-		var v *ReviseAnswersContextRequestBody
+		u.SetSelectedOption(v)
+	case string(DecisionChoiceRequestBodyKindCustomAnswer):
+		var v string
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetReviseAnswers(v)
-	case string(ContextRequestBodyKindArchitectureElement):
-		var v *ArchitectureElementContextRequestBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetArchitectureElement(v)
-	case string(ContextRequestBodyKindStoryFlow):
-		var v *StoryFlowContextRequestBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetStoryFlow(v)
+		u.SetCustomAnswer(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("type", "ContextRequestBody")
+			return goa.MissingFieldError("type", "DecisionChoiceRequestBody")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(ContextRequestBodyKindRefineChange),
-			string(ContextRequestBodyKindReviseAnswers),
-			string(ContextRequestBodyKindArchitectureElement),
-			string(ContextRequestBodyKindStoryFlow),
+			string(DecisionChoiceRequestBodyKindSelectedOption),
+			string(DecisionChoiceRequestBodyKindCustomAnswer),
 		})
 	}
 	return nil
 }
 
-// DesignUpdateAttentionReportRequestBody holds exactly one of its branch values.
-type DesignUpdateAttentionReportRequestBody struct {
-	kind           DesignUpdateAttentionReportRequestBodyKind
-	openedQuestion *DesignUpdateAttentionReportOpenedQuestionRequestBody
-	cannotApply    *DesignUpdateAttentionReportCannotApplyRequestBody
+// DesignTextSourceRequestBody holds exactly one of its branch values.
+type DesignTextSourceRequestBody struct {
+	kind     DesignTextSourceRequestBodyKind
+	revision *DesignTextSourceRevisionRequestBody
+	update   *DesignTextSourceUpdateRequestBody
 }
 
-// DesignUpdateAttentionReportRequestBodyKind records which DesignUpdateAttentionReportRequestBody branch is selected.
-type DesignUpdateAttentionReportRequestBodyKind string
+// DesignTextSourceRequestBodyKind records which DesignTextSourceRequestBody branch is selected.
+type DesignTextSourceRequestBodyKind string
 
 const (
-	// DesignUpdateAttentionReportRequestBodyKindOpenedQuestion identifies the opened_question branch.
-	DesignUpdateAttentionReportRequestBodyKindOpenedQuestion DesignUpdateAttentionReportRequestBodyKind = "opened_question"
-	// DesignUpdateAttentionReportRequestBodyKindCannotApply identifies the cannot_apply branch.
-	DesignUpdateAttentionReportRequestBodyKindCannotApply DesignUpdateAttentionReportRequestBodyKind = "cannot_apply"
+	// DesignTextSourceRequestBodyKindRevision identifies the revision branch.
+	DesignTextSourceRequestBodyKindRevision DesignTextSourceRequestBodyKind = "revision"
+	// DesignTextSourceRequestBodyKindUpdate identifies the update branch.
+	DesignTextSourceRequestBodyKindUpdate DesignTextSourceRequestBodyKind = "update"
 )
 
 // Kind returns the selected branch.
-func (u DesignUpdateAttentionReportRequestBody) Kind() DesignUpdateAttentionReportRequestBodyKind {
+func (u DesignTextSourceRequestBody) Kind() DesignTextSourceRequestBodyKind {
 	return u.kind
 }
 
-// NewDesignUpdateAttentionReportRequestBodyOpenedQuestion constructs DesignUpdateAttentionReportRequestBody with the opened_question branch set.
-func NewDesignUpdateAttentionReportRequestBodyOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestionRequestBody) DesignUpdateAttentionReportRequestBody {
-	return DesignUpdateAttentionReportRequestBody{
-		kind:           DesignUpdateAttentionReportRequestBodyKindOpenedQuestion,
-		openedQuestion: v,
+// NewDesignTextSourceRequestBodyRevision constructs DesignTextSourceRequestBody with the revision branch set.
+func NewDesignTextSourceRequestBodyRevision(v *DesignTextSourceRevisionRequestBody) DesignTextSourceRequestBody {
+	return DesignTextSourceRequestBody{
+		kind:     DesignTextSourceRequestBodyKindRevision,
+		revision: v,
 	}
 }
 
-// AsOpenedQuestion returns the value when the opened_question branch is selected.
-func (u DesignUpdateAttentionReportRequestBody) AsOpenedQuestion() (_ *DesignUpdateAttentionReportOpenedQuestionRequestBody, ok bool) {
-	if u.kind != DesignUpdateAttentionReportRequestBodyKindOpenedQuestion {
+// AsRevision returns the value when the revision branch is selected.
+func (u DesignTextSourceRequestBody) AsRevision() (_ *DesignTextSourceRevisionRequestBody, ok bool) {
+	if u.kind != DesignTextSourceRequestBodyKindRevision {
 		return
 	}
-	return u.openedQuestion, true
+	return u.revision, true
 }
 
-// SetOpenedQuestion selects the opened_question branch and stores v.
-func (u *DesignUpdateAttentionReportRequestBody) SetOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestionRequestBody) {
-	*u = DesignUpdateAttentionReportRequestBody{
-		kind:           DesignUpdateAttentionReportRequestBodyKindOpenedQuestion,
-		openedQuestion: v,
+// SetRevision selects the revision branch and stores v.
+func (u *DesignTextSourceRequestBody) SetRevision(v *DesignTextSourceRevisionRequestBody) {
+	*u = DesignTextSourceRequestBody{
+		kind:     DesignTextSourceRequestBodyKindRevision,
+		revision: v,
 	}
 }
 
-// NewDesignUpdateAttentionReportRequestBodyCannotApply constructs DesignUpdateAttentionReportRequestBody with the cannot_apply branch set.
-func NewDesignUpdateAttentionReportRequestBodyCannotApply(v *DesignUpdateAttentionReportCannotApplyRequestBody) DesignUpdateAttentionReportRequestBody {
-	return DesignUpdateAttentionReportRequestBody{
-		kind:        DesignUpdateAttentionReportRequestBodyKindCannotApply,
-		cannotApply: v,
+// NewDesignTextSourceRequestBodyUpdate constructs DesignTextSourceRequestBody with the update branch set.
+func NewDesignTextSourceRequestBodyUpdate(v *DesignTextSourceUpdateRequestBody) DesignTextSourceRequestBody {
+	return DesignTextSourceRequestBody{
+		kind:   DesignTextSourceRequestBodyKindUpdate,
+		update: v,
 	}
 }
 
-// AsCannotApply returns the value when the cannot_apply branch is selected.
-func (u DesignUpdateAttentionReportRequestBody) AsCannotApply() (_ *DesignUpdateAttentionReportCannotApplyRequestBody, ok bool) {
-	if u.kind != DesignUpdateAttentionReportRequestBodyKindCannotApply {
+// AsUpdate returns the value when the update branch is selected.
+func (u DesignTextSourceRequestBody) AsUpdate() (_ *DesignTextSourceUpdateRequestBody, ok bool) {
+	if u.kind != DesignTextSourceRequestBodyKindUpdate {
 		return
 	}
-	return u.cannotApply, true
+	return u.update, true
 }
 
-// SetCannotApply selects the cannot_apply branch and stores v.
-func (u *DesignUpdateAttentionReportRequestBody) SetCannotApply(v *DesignUpdateAttentionReportCannotApplyRequestBody) {
-	*u = DesignUpdateAttentionReportRequestBody{
-		kind:        DesignUpdateAttentionReportRequestBodyKindCannotApply,
-		cannotApply: v,
+// SetUpdate selects the update branch and stores v.
+func (u *DesignTextSourceRequestBody) SetUpdate(v *DesignTextSourceUpdateRequestBody) {
+	*u = DesignTextSourceRequestBody{
+		kind:   DesignTextSourceRequestBodyKindUpdate,
+		update: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u DesignUpdateAttentionReportRequestBody) Validate() error {
+func (u DesignTextSourceRequestBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u DesignUpdateAttentionReportRequestBody) Value() (any, error) {
+func (u DesignTextSourceRequestBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion),
-			string(DesignUpdateAttentionReportRequestBodyKindCannotApply),
+			string(DesignTextSourceRequestBodyKindRevision),
+			string(DesignTextSourceRequestBodyKindUpdate),
 		})
-	case DesignUpdateAttentionReportRequestBodyKindOpenedQuestion:
-		if u.openedQuestion == nil {
-			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReportRequestBody")
+	case DesignTextSourceRequestBodyKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "DesignTextSourceRequestBody")
 		}
-		return u.openedQuestion, nil
-	case DesignUpdateAttentionReportRequestBodyKindCannotApply:
-		if u.cannotApply == nil {
-			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReportRequestBody")
+		return u.revision, nil
+	case DesignTextSourceRequestBodyKindUpdate:
+		if u.update == nil {
+			return nil, goa.MissingFieldError("value", "DesignTextSourceRequestBody")
 		}
-		return u.cannotApply, nil
+		return u.update, nil
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion),
-			string(DesignUpdateAttentionReportRequestBodyKindCannotApply),
+			string(DesignTextSourceRequestBodyKindRevision),
+			string(DesignTextSourceRequestBodyKindUpdate),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u DesignUpdateAttentionReportRequestBody) MarshalJSON() ([]byte, error) {
+func (u DesignTextSourceRequestBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -13301,7 +12282,7 @@ func (u DesignUpdateAttentionReportRequestBody) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
 	}
 	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("DesignUpdateAttentionReportRequestBody branch already contains discriminator %q", "kind")
+		return nil, fmt.Errorf("DesignTextSourceRequestBody branch already contains discriminator %q", "kind")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -13312,14 +12293,14 @@ func (u DesignUpdateAttentionReportRequestBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *DesignUpdateAttentionReportRequestBody) UnmarshalJSON(data []byte) error {
+func (u *DesignTextSourceRequestBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["kind"]
 	if !exists {
-		return goa.MissingFieldError("kind", "DesignUpdateAttentionReportRequestBody")
+		return goa.MissingFieldError("kind", "DesignTextSourceRequestBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
@@ -13338,25 +12319,1040 @@ func (u *DesignUpdateAttentionReportRequestBody) UnmarshalJSON(data []byte) erro
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion):
-		var v *DesignUpdateAttentionReportOpenedQuestionRequestBody
+	case string(DesignTextSourceRequestBodyKindRevision):
+		var v *DesignTextSourceRevisionRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(DesignTextSourceRequestBodyKindUpdate):
+		var v *DesignTextSourceUpdateRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUpdate(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignTextSourceRequestBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignTextSourceRequestBodyKindRevision),
+			string(DesignTextSourceRequestBodyKindUpdate),
+		})
+	}
+	return nil
+}
+
+// DesignTextSourceResponseBody holds exactly one of its branch values.
+type DesignTextSourceResponseBody struct {
+	kind     DesignTextSourceResponseBodyKind
+	revision *DesignTextSourceRevisionResponseBody
+	update   *DesignTextSourceUpdateResponseBody
+}
+
+// DesignTextSourceResponseBodyKind records which DesignTextSourceResponseBody branch is selected.
+type DesignTextSourceResponseBodyKind string
+
+const (
+	// DesignTextSourceResponseBodyKindRevision identifies the revision branch.
+	DesignTextSourceResponseBodyKindRevision DesignTextSourceResponseBodyKind = "revision"
+	// DesignTextSourceResponseBodyKindUpdate identifies the update branch.
+	DesignTextSourceResponseBodyKindUpdate DesignTextSourceResponseBodyKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u DesignTextSourceResponseBody) Kind() DesignTextSourceResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignTextSourceResponseBodyRevision constructs DesignTextSourceResponseBody with the revision branch set.
+func NewDesignTextSourceResponseBodyRevision(v *DesignTextSourceRevisionResponseBody) DesignTextSourceResponseBody {
+	return DesignTextSourceResponseBody{
+		kind:     DesignTextSourceResponseBodyKindRevision,
+		revision: v,
+	}
+}
+
+// AsRevision returns the value when the revision branch is selected.
+func (u DesignTextSourceResponseBody) AsRevision() (_ *DesignTextSourceRevisionResponseBody, ok bool) {
+	if u.kind != DesignTextSourceResponseBodyKindRevision {
+		return
+	}
+	return u.revision, true
+}
+
+// SetRevision selects the revision branch and stores v.
+func (u *DesignTextSourceResponseBody) SetRevision(v *DesignTextSourceRevisionResponseBody) {
+	*u = DesignTextSourceResponseBody{
+		kind:     DesignTextSourceResponseBodyKindRevision,
+		revision: v,
+	}
+}
+
+// NewDesignTextSourceResponseBodyUpdate constructs DesignTextSourceResponseBody with the update branch set.
+func NewDesignTextSourceResponseBodyUpdate(v *DesignTextSourceUpdateResponseBody) DesignTextSourceResponseBody {
+	return DesignTextSourceResponseBody{
+		kind:   DesignTextSourceResponseBodyKindUpdate,
+		update: v,
+	}
+}
+
+// AsUpdate returns the value when the update branch is selected.
+func (u DesignTextSourceResponseBody) AsUpdate() (_ *DesignTextSourceUpdateResponseBody, ok bool) {
+	if u.kind != DesignTextSourceResponseBodyKindUpdate {
+		return
+	}
+	return u.update, true
+}
+
+// SetUpdate selects the update branch and stores v.
+func (u *DesignTextSourceResponseBody) SetUpdate(v *DesignTextSourceUpdateResponseBody) {
+	*u = DesignTextSourceResponseBody{
+		kind:   DesignTextSourceResponseBodyKindUpdate,
+		update: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignTextSourceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignTextSourceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignTextSourceResponseBodyKindRevision),
+			string(DesignTextSourceResponseBodyKindUpdate),
+		})
+	case DesignTextSourceResponseBodyKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "DesignTextSourceResponseBody")
+		}
+		return u.revision, nil
+	case DesignTextSourceResponseBodyKindUpdate:
+		if u.update == nil {
+			return nil, goa.MissingFieldError("value", "DesignTextSourceResponseBody")
+		}
+		return u.update, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignTextSourceResponseBodyKindRevision),
+			string(DesignTextSourceResponseBodyKindUpdate),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignTextSourceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignTextSourceResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignTextSourceResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignTextSourceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignTextSourceResponseBodyKindRevision):
+		var v *DesignTextSourceRevisionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(DesignTextSourceResponseBodyKindUpdate):
+		var v *DesignTextSourceUpdateResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUpdate(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignTextSourceResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignTextSourceResponseBodyKindRevision),
+			string(DesignTextSourceResponseBodyKindUpdate),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateEditResponseBody holds exactly one of its branch values.
+type DesignUpdateEditResponseBody struct {
+	kind         DesignUpdateEditResponseBodyKind
+	documentEdit *DesignUpdateEditDocumentEditResponseBody
+	answer       *DesignUpdateEditAnswerResponseBody
+	restore      *DesignUpdateEditRestoreResponseBody
+	undo         *DesignUpdateEditUndoResponseBody
+}
+
+// DesignUpdateEditResponseBodyKind records which DesignUpdateEditResponseBody branch is selected.
+type DesignUpdateEditResponseBodyKind string
+
+const (
+	// DesignUpdateEditResponseBodyKindDocumentEdit identifies the document_edit branch.
+	DesignUpdateEditResponseBodyKindDocumentEdit DesignUpdateEditResponseBodyKind = "document_edit"
+	// DesignUpdateEditResponseBodyKindAnswer identifies the answer branch.
+	DesignUpdateEditResponseBodyKindAnswer DesignUpdateEditResponseBodyKind = "answer"
+	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
+	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
+	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
+	DesignUpdateEditResponseBodyKindUndo DesignUpdateEditResponseBodyKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateEditResponseBody) Kind() DesignUpdateEditResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignUpdateEditResponseBodyDocumentEdit constructs DesignUpdateEditResponseBody with the document_edit branch set.
+func NewDesignUpdateEditResponseBodyDocumentEdit(v *DesignUpdateEditDocumentEditResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:         DesignUpdateEditResponseBodyKindDocumentEdit,
+		documentEdit: v,
+	}
+}
+
+// AsDocumentEdit returns the value when the document_edit branch is selected.
+func (u DesignUpdateEditResponseBody) AsDocumentEdit() (_ *DesignUpdateEditDocumentEditResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindDocumentEdit {
+		return
+	}
+	return u.documentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetDocumentEdit(v *DesignUpdateEditDocumentEditResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:         DesignUpdateEditResponseBodyKindDocumentEdit,
+		documentEdit: v,
+	}
+}
+
+// NewDesignUpdateEditResponseBodyAnswer constructs DesignUpdateEditResponseBody with the answer branch set.
+func NewDesignUpdateEditResponseBodyAnswer(v *DesignUpdateEditAnswerResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:   DesignUpdateEditResponseBodyKindAnswer,
+		answer: v,
+	}
+}
+
+// AsAnswer returns the value when the answer branch is selected.
+func (u DesignUpdateEditResponseBody) AsAnswer() (_ *DesignUpdateEditAnswerResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindAnswer {
+		return
+	}
+	return u.answer, true
+}
+
+// SetAnswer selects the answer branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetAnswer(v *DesignUpdateEditAnswerResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:   DesignUpdateEditResponseBodyKindAnswer,
+		answer: v,
+	}
+}
+
+// NewDesignUpdateEditResponseBodyRestore constructs DesignUpdateEditResponseBody with the restore branch set.
+func NewDesignUpdateEditResponseBodyRestore(v *DesignUpdateEditRestoreResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:    DesignUpdateEditResponseBodyKindRestore,
+		restore: v,
+	}
+}
+
+// AsRestore returns the value when the restore branch is selected.
+func (u DesignUpdateEditResponseBody) AsRestore() (_ *DesignUpdateEditRestoreResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindRestore {
+		return
+	}
+	return u.restore, true
+}
+
+// SetRestore selects the restore branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetRestore(v *DesignUpdateEditRestoreResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:    DesignUpdateEditResponseBodyKindRestore,
+		restore: v,
+	}
+}
+
+// NewDesignUpdateEditResponseBodyUndo constructs DesignUpdateEditResponseBody with the undo branch set.
+func NewDesignUpdateEditResponseBodyUndo(v *DesignUpdateEditUndoResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind: DesignUpdateEditResponseBodyKindUndo,
+		undo: v,
+	}
+}
+
+// AsUndo returns the value when the undo branch is selected.
+func (u DesignUpdateEditResponseBody) AsUndo() (_ *DesignUpdateEditUndoResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindUndo {
+		return
+	}
+	return u.undo, true
+}
+
+// SetUndo selects the undo branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetUndo(v *DesignUpdateEditUndoResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind: DesignUpdateEditResponseBodyKindUndo,
+		undo: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateEditResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateEditResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateEditResponseBodyKindDocumentEdit),
+			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindUndo),
+		})
+	case DesignUpdateEditResponseBodyKindDocumentEdit:
+		if u.documentEdit == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.documentEdit, nil
+	case DesignUpdateEditResponseBodyKindAnswer:
+		if u.answer == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.answer, nil
+	case DesignUpdateEditResponseBodyKindRestore:
+		if u.restore == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.restore, nil
+	case DesignUpdateEditResponseBodyKindUndo:
+		if u.undo == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.undo, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateEditResponseBodyKindDocumentEdit),
+			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindUndo),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateEditResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignUpdateEditResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignUpdateEditResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateEditResponseBodyKindDocumentEdit):
+		var v *DesignUpdateEditDocumentEditResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDocumentEdit(v)
+	case string(DesignUpdateEditResponseBodyKindAnswer):
+		var v *DesignUpdateEditAnswerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAnswer(v)
+	case string(DesignUpdateEditResponseBodyKindRestore):
+		var v *DesignUpdateEditRestoreResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestore(v)
+	case string(DesignUpdateEditResponseBodyKindUndo):
+		var v *DesignUpdateEditUndoResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUndo(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignUpdateEditResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignUpdateEditResponseBodyKindDocumentEdit),
+			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindUndo),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateObstacleResponseBody holds exactly one of its branch values.
+type DesignUpdateObstacleResponseBody struct {
+	kind           DesignUpdateObstacleResponseBodyKind
+	conflict       *DesignUpdateObstacleConflictResponseBody
+	openedQuestion *DesignUpdateObstacleOpenedQuestionResponseBody
+	cannotApply    *DesignUpdateObstacleCannotApplyResponseBody
+}
+
+// DesignUpdateObstacleResponseBodyKind records which DesignUpdateObstacleResponseBody branch is selected.
+type DesignUpdateObstacleResponseBodyKind string
+
+const (
+	// DesignUpdateObstacleResponseBodyKindConflict identifies the conflict branch.
+	DesignUpdateObstacleResponseBodyKindConflict DesignUpdateObstacleResponseBodyKind = "conflict"
+	// DesignUpdateObstacleResponseBodyKindOpenedQuestion identifies the opened_question branch.
+	DesignUpdateObstacleResponseBodyKindOpenedQuestion DesignUpdateObstacleResponseBodyKind = "opened_question"
+	// DesignUpdateObstacleResponseBodyKindCannotApply identifies the cannot_apply branch.
+	DesignUpdateObstacleResponseBodyKindCannotApply DesignUpdateObstacleResponseBodyKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateObstacleResponseBody) Kind() DesignUpdateObstacleResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignUpdateObstacleResponseBodyConflict constructs DesignUpdateObstacleResponseBody with the conflict branch set.
+func NewDesignUpdateObstacleResponseBodyConflict(v *DesignUpdateObstacleConflictResponseBody) DesignUpdateObstacleResponseBody {
+	return DesignUpdateObstacleResponseBody{
+		kind:     DesignUpdateObstacleResponseBodyKindConflict,
+		conflict: v,
+	}
+}
+
+// AsConflict returns the value when the conflict branch is selected.
+func (u DesignUpdateObstacleResponseBody) AsConflict() (_ *DesignUpdateObstacleConflictResponseBody, ok bool) {
+	if u.kind != DesignUpdateObstacleResponseBodyKindConflict {
+		return
+	}
+	return u.conflict, true
+}
+
+// SetConflict selects the conflict branch and stores v.
+func (u *DesignUpdateObstacleResponseBody) SetConflict(v *DesignUpdateObstacleConflictResponseBody) {
+	*u = DesignUpdateObstacleResponseBody{
+		kind:     DesignUpdateObstacleResponseBodyKindConflict,
+		conflict: v,
+	}
+}
+
+// NewDesignUpdateObstacleResponseBodyOpenedQuestion constructs DesignUpdateObstacleResponseBody with the opened_question branch set.
+func NewDesignUpdateObstacleResponseBodyOpenedQuestion(v *DesignUpdateObstacleOpenedQuestionResponseBody) DesignUpdateObstacleResponseBody {
+	return DesignUpdateObstacleResponseBody{
+		kind:           DesignUpdateObstacleResponseBodyKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u DesignUpdateObstacleResponseBody) AsOpenedQuestion() (_ *DesignUpdateObstacleOpenedQuestionResponseBody, ok bool) {
+	if u.kind != DesignUpdateObstacleResponseBodyKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *DesignUpdateObstacleResponseBody) SetOpenedQuestion(v *DesignUpdateObstacleOpenedQuestionResponseBody) {
+	*u = DesignUpdateObstacleResponseBody{
+		kind:           DesignUpdateObstacleResponseBodyKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewDesignUpdateObstacleResponseBodyCannotApply constructs DesignUpdateObstacleResponseBody with the cannot_apply branch set.
+func NewDesignUpdateObstacleResponseBodyCannotApply(v *DesignUpdateObstacleCannotApplyResponseBody) DesignUpdateObstacleResponseBody {
+	return DesignUpdateObstacleResponseBody{
+		kind:        DesignUpdateObstacleResponseBodyKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u DesignUpdateObstacleResponseBody) AsCannotApply() (_ *DesignUpdateObstacleCannotApplyResponseBody, ok bool) {
+	if u.kind != DesignUpdateObstacleResponseBodyKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *DesignUpdateObstacleResponseBody) SetCannotApply(v *DesignUpdateObstacleCannotApplyResponseBody) {
+	*u = DesignUpdateObstacleResponseBody{
+		kind:        DesignUpdateObstacleResponseBodyKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateObstacleResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateObstacleResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateObstacleResponseBodyKindConflict),
+			string(DesignUpdateObstacleResponseBodyKindOpenedQuestion),
+			string(DesignUpdateObstacleResponseBodyKindCannotApply),
+		})
+	case DesignUpdateObstacleResponseBodyKindConflict:
+		if u.conflict == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacleResponseBody")
+		}
+		return u.conflict, nil
+	case DesignUpdateObstacleResponseBodyKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacleResponseBody")
+		}
+		return u.openedQuestion, nil
+	case DesignUpdateObstacleResponseBodyKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacleResponseBody")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateObstacleResponseBodyKindConflict),
+			string(DesignUpdateObstacleResponseBodyKindOpenedQuestion),
+			string(DesignUpdateObstacleResponseBodyKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateObstacleResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignUpdateObstacleResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateObstacleResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignUpdateObstacleResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateObstacleResponseBodyKindConflict):
+		var v *DesignUpdateObstacleConflictResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConflict(v)
+	case string(DesignUpdateObstacleResponseBodyKindOpenedQuestion):
+		var v *DesignUpdateObstacleOpenedQuestionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetOpenedQuestion(v)
-	case string(DesignUpdateAttentionReportRequestBodyKindCannotApply):
-		var v *DesignUpdateAttentionReportCannotApplyRequestBody
+	case string(DesignUpdateObstacleResponseBodyKindCannotApply):
+		var v *DesignUpdateObstacleCannotApplyResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetCannotApply(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "DesignUpdateAttentionReportRequestBody")
+			return goa.MissingFieldError("kind", "DesignUpdateObstacleResponseBody")
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion),
-			string(DesignUpdateAttentionReportRequestBodyKindCannotApply),
+			string(DesignUpdateObstacleResponseBodyKindConflict),
+			string(DesignUpdateObstacleResponseBodyKindOpenedQuestion),
+			string(DesignUpdateObstacleResponseBodyKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateStateResponseBody holds exactly one of its branch values.
+type DesignUpdateStateResponseBody struct {
+	kind           DesignUpdateStateResponseBodyKind
+	pending        *DesignUpdatePendingResponseBody
+	applying       *DesignUpdateApplyingResponseBody
+	needsAttention *DesignUpdateAttentionResponseBody
+	applied        *DesignUpdateStateAppliedResponseBody
+	notApplied     *DesignUpdateNotAppliedResponseBody
+	cancelled      *DesignUpdateCancelledResponseBody
+}
+
+// DesignUpdateStateResponseBodyKind records which DesignUpdateStateResponseBody branch is selected.
+type DesignUpdateStateResponseBodyKind string
+
+const (
+	// DesignUpdateStateResponseBodyKindPending identifies the pending branch.
+	DesignUpdateStateResponseBodyKindPending DesignUpdateStateResponseBodyKind = "pending"
+	// DesignUpdateStateResponseBodyKindApplying identifies the applying branch.
+	DesignUpdateStateResponseBodyKindApplying DesignUpdateStateResponseBodyKind = "applying"
+	// DesignUpdateStateResponseBodyKindNeedsAttention identifies the needs_attention branch.
+	DesignUpdateStateResponseBodyKindNeedsAttention DesignUpdateStateResponseBodyKind = "needs_attention"
+	// DesignUpdateStateResponseBodyKindApplied identifies the applied branch.
+	DesignUpdateStateResponseBodyKindApplied DesignUpdateStateResponseBodyKind = "applied"
+	// DesignUpdateStateResponseBodyKindNotApplied identifies the not_applied branch.
+	DesignUpdateStateResponseBodyKindNotApplied DesignUpdateStateResponseBodyKind = "not_applied"
+	// DesignUpdateStateResponseBodyKindCancelled identifies the cancelled branch.
+	DesignUpdateStateResponseBodyKindCancelled DesignUpdateStateResponseBodyKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateStateResponseBody) Kind() DesignUpdateStateResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignUpdateStateResponseBodyPending constructs DesignUpdateStateResponseBody with the pending branch set.
+func NewDesignUpdateStateResponseBodyPending(v *DesignUpdatePendingResponseBody) DesignUpdateStateResponseBody {
+	return DesignUpdateStateResponseBody{
+		kind:    DesignUpdateStateResponseBodyKindPending,
+		pending: v,
+	}
+}
+
+// AsPending returns the value when the pending branch is selected.
+func (u DesignUpdateStateResponseBody) AsPending() (_ *DesignUpdatePendingResponseBody, ok bool) {
+	if u.kind != DesignUpdateStateResponseBodyKindPending {
+		return
+	}
+	return u.pending, true
+}
+
+// SetPending selects the pending branch and stores v.
+func (u *DesignUpdateStateResponseBody) SetPending(v *DesignUpdatePendingResponseBody) {
+	*u = DesignUpdateStateResponseBody{
+		kind:    DesignUpdateStateResponseBodyKindPending,
+		pending: v,
+	}
+}
+
+// NewDesignUpdateStateResponseBodyApplying constructs DesignUpdateStateResponseBody with the applying branch set.
+func NewDesignUpdateStateResponseBodyApplying(v *DesignUpdateApplyingResponseBody) DesignUpdateStateResponseBody {
+	return DesignUpdateStateResponseBody{
+		kind:     DesignUpdateStateResponseBodyKindApplying,
+		applying: v,
+	}
+}
+
+// AsApplying returns the value when the applying branch is selected.
+func (u DesignUpdateStateResponseBody) AsApplying() (_ *DesignUpdateApplyingResponseBody, ok bool) {
+	if u.kind != DesignUpdateStateResponseBodyKindApplying {
+		return
+	}
+	return u.applying, true
+}
+
+// SetApplying selects the applying branch and stores v.
+func (u *DesignUpdateStateResponseBody) SetApplying(v *DesignUpdateApplyingResponseBody) {
+	*u = DesignUpdateStateResponseBody{
+		kind:     DesignUpdateStateResponseBodyKindApplying,
+		applying: v,
+	}
+}
+
+// NewDesignUpdateStateResponseBodyNeedsAttention constructs DesignUpdateStateResponseBody with the needs_attention branch set.
+func NewDesignUpdateStateResponseBodyNeedsAttention(v *DesignUpdateAttentionResponseBody) DesignUpdateStateResponseBody {
+	return DesignUpdateStateResponseBody{
+		kind:           DesignUpdateStateResponseBodyKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// AsNeedsAttention returns the value when the needs_attention branch is selected.
+func (u DesignUpdateStateResponseBody) AsNeedsAttention() (_ *DesignUpdateAttentionResponseBody, ok bool) {
+	if u.kind != DesignUpdateStateResponseBodyKindNeedsAttention {
+		return
+	}
+	return u.needsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch and stores v.
+func (u *DesignUpdateStateResponseBody) SetNeedsAttention(v *DesignUpdateAttentionResponseBody) {
+	*u = DesignUpdateStateResponseBody{
+		kind:           DesignUpdateStateResponseBodyKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// NewDesignUpdateStateResponseBodyApplied constructs DesignUpdateStateResponseBody with the applied branch set.
+func NewDesignUpdateStateResponseBodyApplied(v *DesignUpdateStateAppliedResponseBody) DesignUpdateStateResponseBody {
+	return DesignUpdateStateResponseBody{
+		kind:    DesignUpdateStateResponseBodyKindApplied,
+		applied: v,
+	}
+}
+
+// AsApplied returns the value when the applied branch is selected.
+func (u DesignUpdateStateResponseBody) AsApplied() (_ *DesignUpdateStateAppliedResponseBody, ok bool) {
+	if u.kind != DesignUpdateStateResponseBodyKindApplied {
+		return
+	}
+	return u.applied, true
+}
+
+// SetApplied selects the applied branch and stores v.
+func (u *DesignUpdateStateResponseBody) SetApplied(v *DesignUpdateStateAppliedResponseBody) {
+	*u = DesignUpdateStateResponseBody{
+		kind:    DesignUpdateStateResponseBodyKindApplied,
+		applied: v,
+	}
+}
+
+// NewDesignUpdateStateResponseBodyNotApplied constructs DesignUpdateStateResponseBody with the not_applied branch set.
+func NewDesignUpdateStateResponseBodyNotApplied(v *DesignUpdateNotAppliedResponseBody) DesignUpdateStateResponseBody {
+	return DesignUpdateStateResponseBody{
+		kind:       DesignUpdateStateResponseBodyKindNotApplied,
+		notApplied: v,
+	}
+}
+
+// AsNotApplied returns the value when the not_applied branch is selected.
+func (u DesignUpdateStateResponseBody) AsNotApplied() (_ *DesignUpdateNotAppliedResponseBody, ok bool) {
+	if u.kind != DesignUpdateStateResponseBodyKindNotApplied {
+		return
+	}
+	return u.notApplied, true
+}
+
+// SetNotApplied selects the not_applied branch and stores v.
+func (u *DesignUpdateStateResponseBody) SetNotApplied(v *DesignUpdateNotAppliedResponseBody) {
+	*u = DesignUpdateStateResponseBody{
+		kind:       DesignUpdateStateResponseBodyKindNotApplied,
+		notApplied: v,
+	}
+}
+
+// NewDesignUpdateStateResponseBodyCancelled constructs DesignUpdateStateResponseBody with the cancelled branch set.
+func NewDesignUpdateStateResponseBodyCancelled(v *DesignUpdateCancelledResponseBody) DesignUpdateStateResponseBody {
+	return DesignUpdateStateResponseBody{
+		kind:      DesignUpdateStateResponseBodyKindCancelled,
+		cancelled: v,
+	}
+}
+
+// AsCancelled returns the value when the cancelled branch is selected.
+func (u DesignUpdateStateResponseBody) AsCancelled() (_ *DesignUpdateCancelledResponseBody, ok bool) {
+	if u.kind != DesignUpdateStateResponseBodyKindCancelled {
+		return
+	}
+	return u.cancelled, true
+}
+
+// SetCancelled selects the cancelled branch and stores v.
+func (u *DesignUpdateStateResponseBody) SetCancelled(v *DesignUpdateCancelledResponseBody) {
+	*u = DesignUpdateStateResponseBody{
+		kind:      DesignUpdateStateResponseBodyKindCancelled,
+		cancelled: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(DesignUpdateStateResponseBodyKindPending),
+			string(DesignUpdateStateResponseBodyKindApplying),
+			string(DesignUpdateStateResponseBodyKindNeedsAttention),
+			string(DesignUpdateStateResponseBodyKindApplied),
+			string(DesignUpdateStateResponseBodyKindNotApplied),
+			string(DesignUpdateStateResponseBodyKindCancelled),
+		})
+	case DesignUpdateStateResponseBodyKindPending:
+		if u.pending == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateStateResponseBody")
+		}
+		return u.pending, nil
+	case DesignUpdateStateResponseBodyKindApplying:
+		if u.applying == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateStateResponseBody")
+		}
+		return u.applying, nil
+	case DesignUpdateStateResponseBodyKindNeedsAttention:
+		if u.needsAttention == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateStateResponseBody")
+		}
+		return u.needsAttention, nil
+	case DesignUpdateStateResponseBodyKindApplied:
+		if u.applied == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateStateResponseBody")
+		}
+		return u.applied, nil
+	case DesignUpdateStateResponseBodyKindNotApplied:
+		if u.notApplied == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateStateResponseBody")
+		}
+		return u.notApplied, nil
+	case DesignUpdateStateResponseBodyKindCancelled:
+		if u.cancelled == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateStateResponseBody")
+		}
+		return u.cancelled, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(DesignUpdateStateResponseBodyKindPending),
+			string(DesignUpdateStateResponseBodyKindApplying),
+			string(DesignUpdateStateResponseBodyKindNeedsAttention),
+			string(DesignUpdateStateResponseBodyKindApplied),
+			string(DesignUpdateStateResponseBodyKindNotApplied),
+			string(DesignUpdateStateResponseBodyKindCancelled),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("DesignUpdateStateResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateStateResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "DesignUpdateStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateStateResponseBodyKindPending):
+		var v *DesignUpdatePendingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPending(v)
+	case string(DesignUpdateStateResponseBodyKindApplying):
+		var v *DesignUpdateApplyingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplying(v)
+	case string(DesignUpdateStateResponseBodyKindNeedsAttention):
+		var v *DesignUpdateAttentionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsAttention(v)
+	case string(DesignUpdateStateResponseBodyKindApplied):
+		var v *DesignUpdateStateAppliedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplied(v)
+	case string(DesignUpdateStateResponseBodyKindNotApplied):
+		var v *DesignUpdateNotAppliedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotApplied(v)
+	case string(DesignUpdateStateResponseBodyKindCancelled):
+		var v *DesignUpdateCancelledResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCancelled(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "DesignUpdateStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(DesignUpdateStateResponseBodyKindPending),
+			string(DesignUpdateStateResponseBodyKindApplying),
+			string(DesignUpdateStateResponseBodyKindNeedsAttention),
+			string(DesignUpdateStateResponseBodyKindApplied),
+			string(DesignUpdateStateResponseBodyKindNotApplied),
+			string(DesignUpdateStateResponseBodyKindCancelled),
 		})
 	}
 	return nil
@@ -13585,637 +13581,9 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// FromRequestBody holds exactly one of its branch values.
-type FromRequestBody struct {
-	kind     FromRequestBodyKind
-	revision *FromRevisionRequestBody
-	update   *FromUpdateRequestBody
-}
-
-// FromRequestBodyKind records which FromRequestBody branch is selected.
-type FromRequestBodyKind string
-
-const (
-	// FromRequestBodyKindRevision identifies the revision branch.
-	FromRequestBodyKindRevision FromRequestBodyKind = "revision"
-	// FromRequestBodyKindUpdate identifies the update branch.
-	FromRequestBodyKindUpdate FromRequestBodyKind = "update"
-)
-
-// Kind returns the selected branch.
-func (u FromRequestBody) Kind() FromRequestBodyKind {
-	return u.kind
-}
-
-// NewFromRequestBodyRevision constructs FromRequestBody with the revision branch set.
-func NewFromRequestBodyRevision(v *FromRevisionRequestBody) FromRequestBody {
-	return FromRequestBody{
-		kind:     FromRequestBodyKindRevision,
-		revision: v,
-	}
-}
-
-// AsRevision returns the value when the revision branch is selected.
-func (u FromRequestBody) AsRevision() (_ *FromRevisionRequestBody, ok bool) {
-	if u.kind != FromRequestBodyKindRevision {
-		return
-	}
-	return u.revision, true
-}
-
-// SetRevision selects the revision branch and stores v.
-func (u *FromRequestBody) SetRevision(v *FromRevisionRequestBody) {
-	*u = FromRequestBody{
-		kind:     FromRequestBodyKindRevision,
-		revision: v,
-	}
-}
-
-// NewFromRequestBodyUpdate constructs FromRequestBody with the update branch set.
-func NewFromRequestBodyUpdate(v *FromUpdateRequestBody) FromRequestBody {
-	return FromRequestBody{
-		kind:   FromRequestBodyKindUpdate,
-		update: v,
-	}
-}
-
-// AsUpdate returns the value when the update branch is selected.
-func (u FromRequestBody) AsUpdate() (_ *FromUpdateRequestBody, ok bool) {
-	if u.kind != FromRequestBodyKindUpdate {
-		return
-	}
-	return u.update, true
-}
-
-// SetUpdate selects the update branch and stores v.
-func (u *FromRequestBody) SetUpdate(v *FromUpdateRequestBody) {
-	*u = FromRequestBody{
-		kind:   FromRequestBodyKindUpdate,
-		update: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u FromRequestBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u FromRequestBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(FromRequestBodyKindRevision),
-			string(FromRequestBodyKindUpdate),
-		})
-	case FromRequestBodyKindRevision:
-		if u.revision == nil {
-			return nil, goa.MissingFieldError("value", "FromRequestBody")
-		}
-		return u.revision, nil
-	case FromRequestBodyKindUpdate:
-		if u.update == nil {
-			return nil, goa.MissingFieldError("value", "FromRequestBody")
-		}
-		return u.update, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(FromRequestBodyKindRevision),
-			string(FromRequestBodyKindUpdate),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u FromRequestBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("FromRequestBody branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *FromRequestBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "FromRequestBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(FromRequestBodyKindRevision):
-		var v *FromRevisionRequestBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRevision(v)
-	case string(FromRequestBodyKindUpdate):
-		var v *FromUpdateRequestBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUpdate(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "FromRequestBody")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(FromRequestBodyKindRevision),
-			string(FromRequestBodyKindUpdate),
-		})
-	}
-	return nil
-}
-
-// FromResponseBody holds exactly one of its branch values.
-type FromResponseBody struct {
-	kind     FromResponseBodyKind
-	revision *FromRevisionResponseBody
-	update   *FromUpdateResponseBody
-}
-
-// FromResponseBodyKind records which FromResponseBody branch is selected.
-type FromResponseBodyKind string
-
-const (
-	// FromResponseBodyKindRevision identifies the revision branch.
-	FromResponseBodyKindRevision FromResponseBodyKind = "revision"
-	// FromResponseBodyKindUpdate identifies the update branch.
-	FromResponseBodyKindUpdate FromResponseBodyKind = "update"
-)
-
-// Kind returns the selected branch.
-func (u FromResponseBody) Kind() FromResponseBodyKind {
-	return u.kind
-}
-
-// NewFromResponseBodyRevision constructs FromResponseBody with the revision branch set.
-func NewFromResponseBodyRevision(v *FromRevisionResponseBody) FromResponseBody {
-	return FromResponseBody{
-		kind:     FromResponseBodyKindRevision,
-		revision: v,
-	}
-}
-
-// AsRevision returns the value when the revision branch is selected.
-func (u FromResponseBody) AsRevision() (_ *FromRevisionResponseBody, ok bool) {
-	if u.kind != FromResponseBodyKindRevision {
-		return
-	}
-	return u.revision, true
-}
-
-// SetRevision selects the revision branch and stores v.
-func (u *FromResponseBody) SetRevision(v *FromRevisionResponseBody) {
-	*u = FromResponseBody{
-		kind:     FromResponseBodyKindRevision,
-		revision: v,
-	}
-}
-
-// NewFromResponseBodyUpdate constructs FromResponseBody with the update branch set.
-func NewFromResponseBodyUpdate(v *FromUpdateResponseBody) FromResponseBody {
-	return FromResponseBody{
-		kind:   FromResponseBodyKindUpdate,
-		update: v,
-	}
-}
-
-// AsUpdate returns the value when the update branch is selected.
-func (u FromResponseBody) AsUpdate() (_ *FromUpdateResponseBody, ok bool) {
-	if u.kind != FromResponseBodyKindUpdate {
-		return
-	}
-	return u.update, true
-}
-
-// SetUpdate selects the update branch and stores v.
-func (u *FromResponseBody) SetUpdate(v *FromUpdateResponseBody) {
-	*u = FromResponseBody{
-		kind:   FromResponseBodyKindUpdate,
-		update: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u FromResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u FromResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(FromResponseBodyKindRevision),
-			string(FromResponseBodyKindUpdate),
-		})
-	case FromResponseBodyKindRevision:
-		if u.revision == nil {
-			return nil, goa.MissingFieldError("value", "FromResponseBody")
-		}
-		return u.revision, nil
-	case FromResponseBodyKindUpdate:
-		if u.update == nil {
-			return nil, goa.MissingFieldError("value", "FromResponseBody")
-		}
-		return u.update, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(FromResponseBodyKindRevision),
-			string(FromResponseBodyKindUpdate),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u FromResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("FromResponseBody branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *FromResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "FromResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(FromResponseBodyKindRevision):
-		var v *FromRevisionResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRevision(v)
-	case string(FromResponseBodyKindUpdate):
-		var v *FromUpdateResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUpdate(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "FromResponseBody")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(FromResponseBodyKindRevision),
-			string(FromResponseBodyKindUpdate),
-		})
-	}
-	return nil
-}
-
-// InputResponseBody holds exactly one of its branch values.
-type InputResponseBody struct {
-	kind         InputResponseBodyKind
-	documentEdit *InputDocumentEditResponseBody
-	answer       *InputAnswerResponseBody
-	restore      *InputRestoreResponseBody
-	undo         *InputUndoResponseBody
-}
-
-// InputResponseBodyKind records which InputResponseBody branch is selected.
-type InputResponseBodyKind string
-
-const (
-	// InputResponseBodyKindDocumentEdit identifies the document_edit branch.
-	InputResponseBodyKindDocumentEdit InputResponseBodyKind = "document_edit"
-	// InputResponseBodyKindAnswer identifies the answer branch.
-	InputResponseBodyKindAnswer InputResponseBodyKind = "answer"
-	// InputResponseBodyKindRestore identifies the restore branch.
-	InputResponseBodyKindRestore InputResponseBodyKind = "restore"
-	// InputResponseBodyKindUndo identifies the undo branch.
-	InputResponseBodyKindUndo InputResponseBodyKind = "undo"
-)
-
-// Kind returns the selected branch.
-func (u InputResponseBody) Kind() InputResponseBodyKind {
-	return u.kind
-}
-
-// NewInputResponseBodyDocumentEdit constructs InputResponseBody with the document_edit branch set.
-func NewInputResponseBodyDocumentEdit(v *InputDocumentEditResponseBody) InputResponseBody {
-	return InputResponseBody{
-		kind:         InputResponseBodyKindDocumentEdit,
-		documentEdit: v,
-	}
-}
-
-// AsDocumentEdit returns the value when the document_edit branch is selected.
-func (u InputResponseBody) AsDocumentEdit() (_ *InputDocumentEditResponseBody, ok bool) {
-	if u.kind != InputResponseBodyKindDocumentEdit {
-		return
-	}
-	return u.documentEdit, true
-}
-
-// SetDocumentEdit selects the document_edit branch and stores v.
-func (u *InputResponseBody) SetDocumentEdit(v *InputDocumentEditResponseBody) {
-	*u = InputResponseBody{
-		kind:         InputResponseBodyKindDocumentEdit,
-		documentEdit: v,
-	}
-}
-
-// NewInputResponseBodyAnswer constructs InputResponseBody with the answer branch set.
-func NewInputResponseBodyAnswer(v *InputAnswerResponseBody) InputResponseBody {
-	return InputResponseBody{
-		kind:   InputResponseBodyKindAnswer,
-		answer: v,
-	}
-}
-
-// AsAnswer returns the value when the answer branch is selected.
-func (u InputResponseBody) AsAnswer() (_ *InputAnswerResponseBody, ok bool) {
-	if u.kind != InputResponseBodyKindAnswer {
-		return
-	}
-	return u.answer, true
-}
-
-// SetAnswer selects the answer branch and stores v.
-func (u *InputResponseBody) SetAnswer(v *InputAnswerResponseBody) {
-	*u = InputResponseBody{
-		kind:   InputResponseBodyKindAnswer,
-		answer: v,
-	}
-}
-
-// NewInputResponseBodyRestore constructs InputResponseBody with the restore branch set.
-func NewInputResponseBodyRestore(v *InputRestoreResponseBody) InputResponseBody {
-	return InputResponseBody{
-		kind:    InputResponseBodyKindRestore,
-		restore: v,
-	}
-}
-
-// AsRestore returns the value when the restore branch is selected.
-func (u InputResponseBody) AsRestore() (_ *InputRestoreResponseBody, ok bool) {
-	if u.kind != InputResponseBodyKindRestore {
-		return
-	}
-	return u.restore, true
-}
-
-// SetRestore selects the restore branch and stores v.
-func (u *InputResponseBody) SetRestore(v *InputRestoreResponseBody) {
-	*u = InputResponseBody{
-		kind:    InputResponseBodyKindRestore,
-		restore: v,
-	}
-}
-
-// NewInputResponseBodyUndo constructs InputResponseBody with the undo branch set.
-func NewInputResponseBodyUndo(v *InputUndoResponseBody) InputResponseBody {
-	return InputResponseBody{
-		kind: InputResponseBodyKindUndo,
-		undo: v,
-	}
-}
-
-// AsUndo returns the value when the undo branch is selected.
-func (u InputResponseBody) AsUndo() (_ *InputUndoResponseBody, ok bool) {
-	if u.kind != InputResponseBodyKindUndo {
-		return
-	}
-	return u.undo, true
-}
-
-// SetUndo selects the undo branch and stores v.
-func (u *InputResponseBody) SetUndo(v *InputUndoResponseBody) {
-	*u = InputResponseBody{
-		kind: InputResponseBodyKindUndo,
-		undo: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u InputResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u InputResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(InputResponseBodyKindDocumentEdit),
-			string(InputResponseBodyKindAnswer),
-			string(InputResponseBodyKindRestore),
-			string(InputResponseBodyKindUndo),
-		})
-	case InputResponseBodyKindDocumentEdit:
-		if u.documentEdit == nil {
-			return nil, goa.MissingFieldError("value", "InputResponseBody")
-		}
-		return u.documentEdit, nil
-	case InputResponseBodyKindAnswer:
-		if u.answer == nil {
-			return nil, goa.MissingFieldError("value", "InputResponseBody")
-		}
-		return u.answer, nil
-	case InputResponseBodyKindRestore:
-		if u.restore == nil {
-			return nil, goa.MissingFieldError("value", "InputResponseBody")
-		}
-		return u.restore, nil
-	case InputResponseBodyKindUndo:
-		if u.undo == nil {
-			return nil, goa.MissingFieldError("value", "InputResponseBody")
-		}
-		return u.undo, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(InputResponseBodyKindDocumentEdit),
-			string(InputResponseBodyKindAnswer),
-			string(InputResponseBodyKindRestore),
-			string(InputResponseBodyKindUndo),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u InputResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("InputResponseBody branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *InputResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "InputResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(InputResponseBodyKindDocumentEdit):
-		var v *InputDocumentEditResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetDocumentEdit(v)
-	case string(InputResponseBodyKindAnswer):
-		var v *InputAnswerResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetAnswer(v)
-	case string(InputResponseBodyKindRestore):
-		var v *InputRestoreResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRestore(v)
-	case string(InputResponseBodyKindUndo):
-		var v *InputUndoResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUndo(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "InputResponseBody")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(InputResponseBodyKindDocumentEdit),
-			string(InputResponseBodyKindAnswer),
-			string(InputResponseBodyKindRestore),
-			string(InputResponseBodyKindUndo),
-		})
-	}
-	return nil
-}
-
-// LiveTargetResponseBody holds exactly one of its branch values.
-type LiveTargetResponseBody struct {
-	kind                LiveTargetResponseBodyKind
+// LiveTargetLifecycleResponseBody holds exactly one of its branch values.
+type LiveTargetLifecycleResponseBody struct {
+	kind                LiveTargetLifecycleResponseBodyKind
 	none                *LiveTargetNoneResponseBody
 	starting            *LiveTargetStartingResponseBody
 	running             *RunningLiveTargetResponseBody
@@ -14223,203 +13591,203 @@ type LiveTargetResponseBody struct {
 	ended               *LiveTargetEndedResponseBody
 }
 
-// LiveTargetResponseBodyKind records which LiveTargetResponseBody branch is selected.
-type LiveTargetResponseBodyKind string
+// LiveTargetLifecycleResponseBodyKind records which LiveTargetLifecycleResponseBody branch is selected.
+type LiveTargetLifecycleResponseBodyKind string
 
 const (
-	// LiveTargetResponseBodyKindNone identifies the none branch.
-	LiveTargetResponseBodyKindNone LiveTargetResponseBodyKind = "none"
-	// LiveTargetResponseBodyKindStarting identifies the starting branch.
-	LiveTargetResponseBodyKindStarting LiveTargetResponseBodyKind = "starting"
-	// LiveTargetResponseBodyKindRunning identifies the running branch.
-	LiveTargetResponseBodyKindRunning LiveTargetResponseBodyKind = "running"
-	// LiveTargetResponseBodyKindNotConfirmedStopped identifies the not_confirmed_stopped branch.
-	LiveTargetResponseBodyKindNotConfirmedStopped LiveTargetResponseBodyKind = "not_confirmed_stopped"
-	// LiveTargetResponseBodyKindEnded identifies the ended branch.
-	LiveTargetResponseBodyKindEnded LiveTargetResponseBodyKind = "ended"
+	// LiveTargetLifecycleResponseBodyKindNone identifies the none branch.
+	LiveTargetLifecycleResponseBodyKindNone LiveTargetLifecycleResponseBodyKind = "none"
+	// LiveTargetLifecycleResponseBodyKindStarting identifies the starting branch.
+	LiveTargetLifecycleResponseBodyKindStarting LiveTargetLifecycleResponseBodyKind = "starting"
+	// LiveTargetLifecycleResponseBodyKindRunning identifies the running branch.
+	LiveTargetLifecycleResponseBodyKindRunning LiveTargetLifecycleResponseBodyKind = "running"
+	// LiveTargetLifecycleResponseBodyKindNotConfirmedStopped identifies the not_confirmed_stopped branch.
+	LiveTargetLifecycleResponseBodyKindNotConfirmedStopped LiveTargetLifecycleResponseBodyKind = "not_confirmed_stopped"
+	// LiveTargetLifecycleResponseBodyKindEnded identifies the ended branch.
+	LiveTargetLifecycleResponseBodyKindEnded LiveTargetLifecycleResponseBodyKind = "ended"
 )
 
 // Kind returns the selected branch.
-func (u LiveTargetResponseBody) Kind() LiveTargetResponseBodyKind {
+func (u LiveTargetLifecycleResponseBody) Kind() LiveTargetLifecycleResponseBodyKind {
 	return u.kind
 }
 
-// NewLiveTargetResponseBodyNone constructs LiveTargetResponseBody with the none branch set.
-func NewLiveTargetResponseBodyNone(v *LiveTargetNoneResponseBody) LiveTargetResponseBody {
-	return LiveTargetResponseBody{
-		kind: LiveTargetResponseBodyKindNone,
+// NewLiveTargetLifecycleResponseBodyNone constructs LiveTargetLifecycleResponseBody with the none branch set.
+func NewLiveTargetLifecycleResponseBodyNone(v *LiveTargetNoneResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind: LiveTargetLifecycleResponseBodyKindNone,
 		none: v,
 	}
 }
 
 // AsNone returns the value when the none branch is selected.
-func (u LiveTargetResponseBody) AsNone() (_ *LiveTargetNoneResponseBody, ok bool) {
-	if u.kind != LiveTargetResponseBodyKindNone {
+func (u LiveTargetLifecycleResponseBody) AsNone() (_ *LiveTargetNoneResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindNone {
 		return
 	}
 	return u.none, true
 }
 
 // SetNone selects the none branch and stores v.
-func (u *LiveTargetResponseBody) SetNone(v *LiveTargetNoneResponseBody) {
-	*u = LiveTargetResponseBody{
-		kind: LiveTargetResponseBodyKindNone,
+func (u *LiveTargetLifecycleResponseBody) SetNone(v *LiveTargetNoneResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind: LiveTargetLifecycleResponseBodyKindNone,
 		none: v,
 	}
 }
 
-// NewLiveTargetResponseBodyStarting constructs LiveTargetResponseBody with the starting branch set.
-func NewLiveTargetResponseBodyStarting(v *LiveTargetStartingResponseBody) LiveTargetResponseBody {
-	return LiveTargetResponseBody{
-		kind:     LiveTargetResponseBodyKindStarting,
+// NewLiveTargetLifecycleResponseBodyStarting constructs LiveTargetLifecycleResponseBody with the starting branch set.
+func NewLiveTargetLifecycleResponseBodyStarting(v *LiveTargetStartingResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:     LiveTargetLifecycleResponseBodyKindStarting,
 		starting: v,
 	}
 }
 
 // AsStarting returns the value when the starting branch is selected.
-func (u LiveTargetResponseBody) AsStarting() (_ *LiveTargetStartingResponseBody, ok bool) {
-	if u.kind != LiveTargetResponseBodyKindStarting {
+func (u LiveTargetLifecycleResponseBody) AsStarting() (_ *LiveTargetStartingResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindStarting {
 		return
 	}
 	return u.starting, true
 }
 
 // SetStarting selects the starting branch and stores v.
-func (u *LiveTargetResponseBody) SetStarting(v *LiveTargetStartingResponseBody) {
-	*u = LiveTargetResponseBody{
-		kind:     LiveTargetResponseBodyKindStarting,
+func (u *LiveTargetLifecycleResponseBody) SetStarting(v *LiveTargetStartingResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:     LiveTargetLifecycleResponseBodyKindStarting,
 		starting: v,
 	}
 }
 
-// NewLiveTargetResponseBodyRunning constructs LiveTargetResponseBody with the running branch set.
-func NewLiveTargetResponseBodyRunning(v *RunningLiveTargetResponseBody) LiveTargetResponseBody {
-	return LiveTargetResponseBody{
-		kind:    LiveTargetResponseBodyKindRunning,
+// NewLiveTargetLifecycleResponseBodyRunning constructs LiveTargetLifecycleResponseBody with the running branch set.
+func NewLiveTargetLifecycleResponseBodyRunning(v *RunningLiveTargetResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:    LiveTargetLifecycleResponseBodyKindRunning,
 		running: v,
 	}
 }
 
 // AsRunning returns the value when the running branch is selected.
-func (u LiveTargetResponseBody) AsRunning() (_ *RunningLiveTargetResponseBody, ok bool) {
-	if u.kind != LiveTargetResponseBodyKindRunning {
+func (u LiveTargetLifecycleResponseBody) AsRunning() (_ *RunningLiveTargetResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindRunning {
 		return
 	}
 	return u.running, true
 }
 
 // SetRunning selects the running branch and stores v.
-func (u *LiveTargetResponseBody) SetRunning(v *RunningLiveTargetResponseBody) {
-	*u = LiveTargetResponseBody{
-		kind:    LiveTargetResponseBodyKindRunning,
+func (u *LiveTargetLifecycleResponseBody) SetRunning(v *RunningLiveTargetResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:    LiveTargetLifecycleResponseBodyKindRunning,
 		running: v,
 	}
 }
 
-// NewLiveTargetResponseBodyNotConfirmedStopped constructs LiveTargetResponseBody with the not_confirmed_stopped branch set.
-func NewLiveTargetResponseBodyNotConfirmedStopped(v *LiveTargetNotConfirmedStoppedResponseBody) LiveTargetResponseBody {
-	return LiveTargetResponseBody{
-		kind:                LiveTargetResponseBodyKindNotConfirmedStopped,
+// NewLiveTargetLifecycleResponseBodyNotConfirmedStopped constructs LiveTargetLifecycleResponseBody with the not_confirmed_stopped branch set.
+func NewLiveTargetLifecycleResponseBodyNotConfirmedStopped(v *LiveTargetNotConfirmedStoppedResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:                LiveTargetLifecycleResponseBodyKindNotConfirmedStopped,
 		notConfirmedStopped: v,
 	}
 }
 
 // AsNotConfirmedStopped returns the value when the not_confirmed_stopped branch is selected.
-func (u LiveTargetResponseBody) AsNotConfirmedStopped() (_ *LiveTargetNotConfirmedStoppedResponseBody, ok bool) {
-	if u.kind != LiveTargetResponseBodyKindNotConfirmedStopped {
+func (u LiveTargetLifecycleResponseBody) AsNotConfirmedStopped() (_ *LiveTargetNotConfirmedStoppedResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindNotConfirmedStopped {
 		return
 	}
 	return u.notConfirmedStopped, true
 }
 
 // SetNotConfirmedStopped selects the not_confirmed_stopped branch and stores v.
-func (u *LiveTargetResponseBody) SetNotConfirmedStopped(v *LiveTargetNotConfirmedStoppedResponseBody) {
-	*u = LiveTargetResponseBody{
-		kind:                LiveTargetResponseBodyKindNotConfirmedStopped,
+func (u *LiveTargetLifecycleResponseBody) SetNotConfirmedStopped(v *LiveTargetNotConfirmedStoppedResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:                LiveTargetLifecycleResponseBodyKindNotConfirmedStopped,
 		notConfirmedStopped: v,
 	}
 }
 
-// NewLiveTargetResponseBodyEnded constructs LiveTargetResponseBody with the ended branch set.
-func NewLiveTargetResponseBodyEnded(v *LiveTargetEndedResponseBody) LiveTargetResponseBody {
-	return LiveTargetResponseBody{
-		kind:  LiveTargetResponseBodyKindEnded,
+// NewLiveTargetLifecycleResponseBodyEnded constructs LiveTargetLifecycleResponseBody with the ended branch set.
+func NewLiveTargetLifecycleResponseBodyEnded(v *LiveTargetEndedResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:  LiveTargetLifecycleResponseBodyKindEnded,
 		ended: v,
 	}
 }
 
 // AsEnded returns the value when the ended branch is selected.
-func (u LiveTargetResponseBody) AsEnded() (_ *LiveTargetEndedResponseBody, ok bool) {
-	if u.kind != LiveTargetResponseBodyKindEnded {
+func (u LiveTargetLifecycleResponseBody) AsEnded() (_ *LiveTargetEndedResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindEnded {
 		return
 	}
 	return u.ended, true
 }
 
 // SetEnded selects the ended branch and stores v.
-func (u *LiveTargetResponseBody) SetEnded(v *LiveTargetEndedResponseBody) {
-	*u = LiveTargetResponseBody{
-		kind:  LiveTargetResponseBodyKindEnded,
+func (u *LiveTargetLifecycleResponseBody) SetEnded(v *LiveTargetEndedResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:  LiveTargetLifecycleResponseBodyKindEnded,
 		ended: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u LiveTargetResponseBody) Validate() error {
+func (u LiveTargetLifecycleResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u LiveTargetResponseBody) Value() (any, error) {
+func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(LiveTargetResponseBodyKindNone),
-			string(LiveTargetResponseBodyKindStarting),
-			string(LiveTargetResponseBodyKindRunning),
-			string(LiveTargetResponseBodyKindNotConfirmedStopped),
-			string(LiveTargetResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindNone),
+			string(LiveTargetLifecycleResponseBodyKindStarting),
+			string(LiveTargetLifecycleResponseBodyKindRunning),
+			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
+			string(LiveTargetLifecycleResponseBodyKindEnded),
 		})
-	case LiveTargetResponseBodyKindNone:
+	case LiveTargetLifecycleResponseBodyKindNone:
 		if u.none == nil {
-			return nil, goa.MissingFieldError("value", "LiveTargetResponseBody")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.none, nil
-	case LiveTargetResponseBodyKindStarting:
+	case LiveTargetLifecycleResponseBodyKindStarting:
 		if u.starting == nil {
-			return nil, goa.MissingFieldError("value", "LiveTargetResponseBody")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.starting, nil
-	case LiveTargetResponseBodyKindRunning:
+	case LiveTargetLifecycleResponseBodyKindRunning:
 		if u.running == nil {
-			return nil, goa.MissingFieldError("value", "LiveTargetResponseBody")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.running, nil
-	case LiveTargetResponseBodyKindNotConfirmedStopped:
+	case LiveTargetLifecycleResponseBodyKindNotConfirmedStopped:
 		if u.notConfirmedStopped == nil {
-			return nil, goa.MissingFieldError("value", "LiveTargetResponseBody")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.notConfirmedStopped, nil
-	case LiveTargetResponseBodyKindEnded:
+	case LiveTargetLifecycleResponseBodyKindEnded:
 		if u.ended == nil {
-			return nil, goa.MissingFieldError("value", "LiveTargetResponseBody")
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.ended, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(LiveTargetResponseBodyKindNone),
-			string(LiveTargetResponseBodyKindStarting),
-			string(LiveTargetResponseBodyKindRunning),
-			string(LiveTargetResponseBodyKindNotConfirmedStopped),
-			string(LiveTargetResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindNone),
+			string(LiveTargetLifecycleResponseBodyKindStarting),
+			string(LiveTargetLifecycleResponseBodyKindRunning),
+			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
+			string(LiveTargetLifecycleResponseBodyKindEnded),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u LiveTargetResponseBody) MarshalJSON() ([]byte, error) {
+func (u LiveTargetLifecycleResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -14436,7 +13804,7 @@ func (u LiveTargetResponseBody) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("LiveTargetResponseBody branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("LiveTargetLifecycleResponseBody branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -14447,14 +13815,14 @@ func (u LiveTargetResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *LiveTargetResponseBody) UnmarshalJSON(data []byte) error {
+func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "LiveTargetResponseBody")
+		return goa.MissingFieldError("state", "LiveTargetLifecycleResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -14473,31 +13841,31 @@ func (u *LiveTargetResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(LiveTargetResponseBodyKindNone):
+	case string(LiveTargetLifecycleResponseBodyKindNone):
 		var v *LiveTargetNoneResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNone(v)
-	case string(LiveTargetResponseBodyKindStarting):
+	case string(LiveTargetLifecycleResponseBodyKindStarting):
 		var v *LiveTargetStartingResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetStarting(v)
-	case string(LiveTargetResponseBodyKindRunning):
+	case string(LiveTargetLifecycleResponseBodyKindRunning):
 		var v *RunningLiveTargetResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetRunning(v)
-	case string(LiveTargetResponseBodyKindNotConfirmedStopped):
+	case string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped):
 		var v *LiveTargetNotConfirmedStoppedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNotConfirmedStopped(v)
-	case string(LiveTargetResponseBodyKindEnded):
+	case string(LiveTargetLifecycleResponseBodyKindEnded):
 		var v *LiveTargetEndedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -14505,1778 +13873,124 @@ func (u *LiveTargetResponseBody) UnmarshalJSON(data []byte) error {
 		u.SetEnded(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "LiveTargetResponseBody")
+			return goa.MissingFieldError("state", "LiveTargetLifecycleResponseBody")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(LiveTargetResponseBodyKindNone),
-			string(LiveTargetResponseBodyKindStarting),
-			string(LiveTargetResponseBodyKindRunning),
-			string(LiveTargetResponseBodyKindNotConfirmedStopped),
-			string(LiveTargetResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindNone),
+			string(LiveTargetLifecycleResponseBodyKindStarting),
+			string(LiveTargetLifecycleResponseBodyKindRunning),
+			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
+			string(LiveTargetLifecycleResponseBodyKindEnded),
 		})
 	}
 	return nil
 }
 
-// MappingResponseBody holds exactly one of its branch values.
-type MappingResponseBody struct {
-	kind                    MappingResponseBodyKind
-	mapped                  *RunStoryMappingResponseBody
-	notRecordedForEvaluator *RunEvaluatorMappingUnknownResponseBody
-}
-
-// MappingResponseBodyKind records which MappingResponseBody branch is selected.
-type MappingResponseBodyKind string
-
-const (
-	// MappingResponseBodyKindMapped identifies the mapped branch.
-	MappingResponseBodyKindMapped MappingResponseBodyKind = "mapped"
-	// MappingResponseBodyKindNotRecordedForEvaluator identifies the not_recorded_for_evaluator branch.
-	MappingResponseBodyKindNotRecordedForEvaluator MappingResponseBodyKind = "not_recorded_for_evaluator"
-)
-
-// Kind returns the selected branch.
-func (u MappingResponseBody) Kind() MappingResponseBodyKind {
-	return u.kind
-}
-
-// NewMappingResponseBodyMapped constructs MappingResponseBody with the mapped branch set.
-func NewMappingResponseBodyMapped(v *RunStoryMappingResponseBody) MappingResponseBody {
-	return MappingResponseBody{
-		kind:   MappingResponseBodyKindMapped,
-		mapped: v,
-	}
-}
-
-// AsMapped returns the value when the mapped branch is selected.
-func (u MappingResponseBody) AsMapped() (_ *RunStoryMappingResponseBody, ok bool) {
-	if u.kind != MappingResponseBodyKindMapped {
-		return
-	}
-	return u.mapped, true
-}
-
-// SetMapped selects the mapped branch and stores v.
-func (u *MappingResponseBody) SetMapped(v *RunStoryMappingResponseBody) {
-	*u = MappingResponseBody{
-		kind:   MappingResponseBodyKindMapped,
-		mapped: v,
-	}
-}
-
-// NewMappingResponseBodyNotRecordedForEvaluator constructs MappingResponseBody with the not_recorded_for_evaluator branch set.
-func NewMappingResponseBodyNotRecordedForEvaluator(v *RunEvaluatorMappingUnknownResponseBody) MappingResponseBody {
-	return MappingResponseBody{
-		kind:                    MappingResponseBodyKindNotRecordedForEvaluator,
-		notRecordedForEvaluator: v,
-	}
-}
-
-// AsNotRecordedForEvaluator returns the value when the not_recorded_for_evaluator branch is selected.
-func (u MappingResponseBody) AsNotRecordedForEvaluator() (_ *RunEvaluatorMappingUnknownResponseBody, ok bool) {
-	if u.kind != MappingResponseBodyKindNotRecordedForEvaluator {
-		return
-	}
-	return u.notRecordedForEvaluator, true
-}
-
-// SetNotRecordedForEvaluator selects the not_recorded_for_evaluator branch and stores v.
-func (u *MappingResponseBody) SetNotRecordedForEvaluator(v *RunEvaluatorMappingUnknownResponseBody) {
-	*u = MappingResponseBody{
-		kind:                    MappingResponseBodyKindNotRecordedForEvaluator,
-		notRecordedForEvaluator: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u MappingResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u MappingResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(MappingResponseBodyKindMapped),
-			string(MappingResponseBodyKindNotRecordedForEvaluator),
-		})
-	case MappingResponseBodyKindMapped:
-		if u.mapped == nil {
-			return nil, goa.MissingFieldError("value", "MappingResponseBody")
-		}
-		return u.mapped, nil
-	case MappingResponseBodyKindNotRecordedForEvaluator:
-		if u.notRecordedForEvaluator == nil {
-			return nil, goa.MissingFieldError("value", "MappingResponseBody")
-		}
-		return u.notRecordedForEvaluator, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(MappingResponseBodyKindMapped),
-			string(MappingResponseBodyKindNotRecordedForEvaluator),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u MappingResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("MappingResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *MappingResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "MappingResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(MappingResponseBodyKindMapped):
-		var v *RunStoryMappingResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetMapped(v)
-	case string(MappingResponseBodyKindNotRecordedForEvaluator):
-		var v *RunEvaluatorMappingUnknownResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotRecordedForEvaluator(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "MappingResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(MappingResponseBodyKindMapped),
-			string(MappingResponseBodyKindNotRecordedForEvaluator),
-		})
-	}
-	return nil
-}
-
-// ServerFrameResponseBody holds exactly one of its branch values.
-type ServerFrameResponseBody struct {
-	kind   ServerFrameResponseBodyKind
-	output *TerminalOutputFrameResponseBody
-	resize *TerminalResizeResponseBody
-	closed *TerminalClosedResponseBody
-}
-
-// ServerFrameResponseBodyKind records which ServerFrameResponseBody branch is selected.
-type ServerFrameResponseBodyKind string
-
-const (
-	// ServerFrameResponseBodyKindOutput identifies the output branch.
-	ServerFrameResponseBodyKindOutput ServerFrameResponseBodyKind = "output"
-	// ServerFrameResponseBodyKindResize identifies the resize branch.
-	ServerFrameResponseBodyKindResize ServerFrameResponseBodyKind = "resize"
-	// ServerFrameResponseBodyKindClosed identifies the closed branch.
-	ServerFrameResponseBodyKindClosed ServerFrameResponseBodyKind = "closed"
-)
-
-// Kind returns the selected branch.
-func (u ServerFrameResponseBody) Kind() ServerFrameResponseBodyKind {
-	return u.kind
-}
-
-// NewServerFrameResponseBodyOutput constructs ServerFrameResponseBody with the output branch set.
-func NewServerFrameResponseBodyOutput(v *TerminalOutputFrameResponseBody) ServerFrameResponseBody {
-	return ServerFrameResponseBody{
-		kind:   ServerFrameResponseBodyKindOutput,
-		output: v,
-	}
-}
-
-// AsOutput returns the value when the output branch is selected.
-func (u ServerFrameResponseBody) AsOutput() (_ *TerminalOutputFrameResponseBody, ok bool) {
-	if u.kind != ServerFrameResponseBodyKindOutput {
-		return
-	}
-	return u.output, true
-}
-
-// SetOutput selects the output branch and stores v.
-func (u *ServerFrameResponseBody) SetOutput(v *TerminalOutputFrameResponseBody) {
-	*u = ServerFrameResponseBody{
-		kind:   ServerFrameResponseBodyKindOutput,
-		output: v,
-	}
-}
-
-// NewServerFrameResponseBodyResize constructs ServerFrameResponseBody with the resize branch set.
-func NewServerFrameResponseBodyResize(v *TerminalResizeResponseBody) ServerFrameResponseBody {
-	return ServerFrameResponseBody{
-		kind:   ServerFrameResponseBodyKindResize,
-		resize: v,
-	}
-}
-
-// AsResize returns the value when the resize branch is selected.
-func (u ServerFrameResponseBody) AsResize() (_ *TerminalResizeResponseBody, ok bool) {
-	if u.kind != ServerFrameResponseBodyKindResize {
-		return
-	}
-	return u.resize, true
-}
-
-// SetResize selects the resize branch and stores v.
-func (u *ServerFrameResponseBody) SetResize(v *TerminalResizeResponseBody) {
-	*u = ServerFrameResponseBody{
-		kind:   ServerFrameResponseBodyKindResize,
-		resize: v,
-	}
-}
-
-// NewServerFrameResponseBodyClosed constructs ServerFrameResponseBody with the closed branch set.
-func NewServerFrameResponseBodyClosed(v *TerminalClosedResponseBody) ServerFrameResponseBody {
-	return ServerFrameResponseBody{
-		kind:   ServerFrameResponseBodyKindClosed,
-		closed: v,
-	}
-}
-
-// AsClosed returns the value when the closed branch is selected.
-func (u ServerFrameResponseBody) AsClosed() (_ *TerminalClosedResponseBody, ok bool) {
-	if u.kind != ServerFrameResponseBodyKindClosed {
-		return
-	}
-	return u.closed, true
-}
-
-// SetClosed selects the closed branch and stores v.
-func (u *ServerFrameResponseBody) SetClosed(v *TerminalClosedResponseBody) {
-	*u = ServerFrameResponseBody{
-		kind:   ServerFrameResponseBodyKindClosed,
-		closed: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u ServerFrameResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u ServerFrameResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("kind", "", []any{
-			string(ServerFrameResponseBodyKindOutput),
-			string(ServerFrameResponseBodyKindResize),
-			string(ServerFrameResponseBodyKindClosed),
-		})
-	case ServerFrameResponseBodyKindOutput:
-		if u.output == nil {
-			return nil, goa.MissingFieldError("value", "ServerFrameResponseBody")
-		}
-		return u.output, nil
-	case ServerFrameResponseBodyKindResize:
-		if u.resize == nil {
-			return nil, goa.MissingFieldError("value", "ServerFrameResponseBody")
-		}
-		return u.resize, nil
-	case ServerFrameResponseBodyKindClosed:
-		if u.closed == nil {
-			return nil, goa.MissingFieldError("value", "ServerFrameResponseBody")
-		}
-		return u.closed, nil
-	default:
-		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
-			string(ServerFrameResponseBodyKindOutput),
-			string(ServerFrameResponseBodyKindResize),
-			string(ServerFrameResponseBodyKindClosed),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u ServerFrameResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
-	}
-	if _, exists := fields["kind"]; exists {
-		return nil, fmt.Errorf("ServerFrameResponseBody branch already contains discriminator %q", "kind")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["kind"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *ServerFrameResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["kind"]
-	if !exists {
-		return goa.MissingFieldError("kind", "ServerFrameResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "kind")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(ServerFrameResponseBodyKindOutput):
-		var v *TerminalOutputFrameResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOutput(v)
-	case string(ServerFrameResponseBodyKindResize):
-		var v *TerminalResizeResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetResize(v)
-	case string(ServerFrameResponseBodyKindClosed):
-		var v *TerminalClosedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetClosed(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("kind", "ServerFrameResponseBody")
-		}
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{
-			string(ServerFrameResponseBodyKindOutput),
-			string(ServerFrameResponseBodyKindResize),
-			string(ServerFrameResponseBodyKindClosed),
-		})
-	}
-	return nil
-}
-
-// StateResponseBody holds exactly one of its branch values.
-type StateResponseBody struct {
-	kind         StateResponseBodyKind
-	running      *VerificationRunningResponseBody
-	completed    *VerificationCompletedResponseBody
-	notCompleted *VerificationNotCompletedResponseBody
-}
-
-// StateResponseBodyKind records which StateResponseBody branch is selected.
-type StateResponseBodyKind string
-
-const (
-	// StateResponseBodyKindRunning identifies the running branch.
-	StateResponseBodyKindRunning StateResponseBodyKind = "running"
-	// StateResponseBodyKindCompleted identifies the completed branch.
-	StateResponseBodyKindCompleted StateResponseBodyKind = "completed"
-	// StateResponseBodyKindNotCompleted identifies the not_completed branch.
-	StateResponseBodyKindNotCompleted StateResponseBodyKind = "not_completed"
-)
-
-// Kind returns the selected branch.
-func (u StateResponseBody) Kind() StateResponseBodyKind {
-	return u.kind
-}
-
-// NewStateResponseBodyRunning constructs StateResponseBody with the running branch set.
-func NewStateResponseBodyRunning(v *VerificationRunningResponseBody) StateResponseBody {
-	return StateResponseBody{
-		kind:    StateResponseBodyKindRunning,
-		running: v,
-	}
-}
-
-// AsRunning returns the value when the running branch is selected.
-func (u StateResponseBody) AsRunning() (_ *VerificationRunningResponseBody, ok bool) {
-	if u.kind != StateResponseBodyKindRunning {
-		return
-	}
-	return u.running, true
-}
-
-// SetRunning selects the running branch and stores v.
-func (u *StateResponseBody) SetRunning(v *VerificationRunningResponseBody) {
-	*u = StateResponseBody{
-		kind:    StateResponseBodyKindRunning,
-		running: v,
-	}
-}
-
-// NewStateResponseBodyCompleted constructs StateResponseBody with the completed branch set.
-func NewStateResponseBodyCompleted(v *VerificationCompletedResponseBody) StateResponseBody {
-	return StateResponseBody{
-		kind:      StateResponseBodyKindCompleted,
-		completed: v,
-	}
-}
-
-// AsCompleted returns the value when the completed branch is selected.
-func (u StateResponseBody) AsCompleted() (_ *VerificationCompletedResponseBody, ok bool) {
-	if u.kind != StateResponseBodyKindCompleted {
-		return
-	}
-	return u.completed, true
-}
-
-// SetCompleted selects the completed branch and stores v.
-func (u *StateResponseBody) SetCompleted(v *VerificationCompletedResponseBody) {
-	*u = StateResponseBody{
-		kind:      StateResponseBodyKindCompleted,
-		completed: v,
-	}
-}
-
-// NewStateResponseBodyNotCompleted constructs StateResponseBody with the not_completed branch set.
-func NewStateResponseBodyNotCompleted(v *VerificationNotCompletedResponseBody) StateResponseBody {
-	return StateResponseBody{
-		kind:         StateResponseBodyKindNotCompleted,
-		notCompleted: v,
-	}
-}
-
-// AsNotCompleted returns the value when the not_completed branch is selected.
-func (u StateResponseBody) AsNotCompleted() (_ *VerificationNotCompletedResponseBody, ok bool) {
-	if u.kind != StateResponseBodyKindNotCompleted {
-		return
-	}
-	return u.notCompleted, true
-}
-
-// SetNotCompleted selects the not_completed branch and stores v.
-func (u *StateResponseBody) SetNotCompleted(v *VerificationNotCompletedResponseBody) {
-	*u = StateResponseBody{
-		kind:         StateResponseBodyKindNotCompleted,
-		notCompleted: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u StateResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u StateResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(StateResponseBodyKindRunning),
-			string(StateResponseBodyKindCompleted),
-			string(StateResponseBodyKindNotCompleted),
-		})
-	case StateResponseBodyKindRunning:
-		if u.running == nil {
-			return nil, goa.MissingFieldError("value", "StateResponseBody")
-		}
-		return u.running, nil
-	case StateResponseBodyKindCompleted:
-		if u.completed == nil {
-			return nil, goa.MissingFieldError("value", "StateResponseBody")
-		}
-		return u.completed, nil
-	case StateResponseBodyKindNotCompleted:
-		if u.notCompleted == nil {
-			return nil, goa.MissingFieldError("value", "StateResponseBody")
-		}
-		return u.notCompleted, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(StateResponseBodyKindRunning),
-			string(StateResponseBodyKindCompleted),
-			string(StateResponseBodyKindNotCompleted),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u StateResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *StateResponseBody) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "StateResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(StateResponseBodyKindRunning):
-		var v *VerificationRunningResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRunning(v)
-	case string(StateResponseBodyKindCompleted):
-		var v *VerificationCompletedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCompleted(v)
-	case string(StateResponseBodyKindNotCompleted):
-		var v *VerificationNotCompletedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotCompleted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "StateResponseBody")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(StateResponseBodyKindRunning),
-			string(StateResponseBodyKindCompleted),
-			string(StateResponseBodyKindNotCompleted),
-		})
-	}
-	return nil
-}
-
-// StatusResponseBody holds exactly one of its branch values.
-type StatusResponseBody struct {
-	kind           StatusResponseBodyKind
-	pending        *DesignUpdatePendingResponseBody
-	applying       *DesignUpdateApplyingResponseBody
-	needsAttention *DesignUpdateAttentionResponseBody
-	applied        *StatusAppliedResponseBody
-	notApplied     *DesignUpdateNotAppliedResponseBody
-	cancelled      *DesignUpdateCancelledResponseBody
-}
-
-// StatusResponseBodyKind records which StatusResponseBody branch is selected.
-type StatusResponseBodyKind string
-
-const (
-	// StatusResponseBodyKindPending identifies the pending branch.
-	StatusResponseBodyKindPending StatusResponseBodyKind = "pending"
-	// StatusResponseBodyKindApplying identifies the applying branch.
-	StatusResponseBodyKindApplying StatusResponseBodyKind = "applying"
-	// StatusResponseBodyKindNeedsAttention identifies the needs_attention branch.
-	StatusResponseBodyKindNeedsAttention StatusResponseBodyKind = "needs_attention"
-	// StatusResponseBodyKindApplied identifies the applied branch.
-	StatusResponseBodyKindApplied StatusResponseBodyKind = "applied"
-	// StatusResponseBodyKindNotApplied identifies the not_applied branch.
-	StatusResponseBodyKindNotApplied StatusResponseBodyKind = "not_applied"
-	// StatusResponseBodyKindCancelled identifies the cancelled branch.
-	StatusResponseBodyKindCancelled StatusResponseBodyKind = "cancelled"
-)
-
-// Kind returns the selected branch.
-func (u StatusResponseBody) Kind() StatusResponseBodyKind {
-	return u.kind
-}
-
-// NewStatusResponseBodyPending constructs StatusResponseBody with the pending branch set.
-func NewStatusResponseBodyPending(v *DesignUpdatePendingResponseBody) StatusResponseBody {
-	return StatusResponseBody{
-		kind:    StatusResponseBodyKindPending,
-		pending: v,
-	}
-}
-
-// AsPending returns the value when the pending branch is selected.
-func (u StatusResponseBody) AsPending() (_ *DesignUpdatePendingResponseBody, ok bool) {
-	if u.kind != StatusResponseBodyKindPending {
-		return
-	}
-	return u.pending, true
-}
-
-// SetPending selects the pending branch and stores v.
-func (u *StatusResponseBody) SetPending(v *DesignUpdatePendingResponseBody) {
-	*u = StatusResponseBody{
-		kind:    StatusResponseBodyKindPending,
-		pending: v,
-	}
-}
-
-// NewStatusResponseBodyApplying constructs StatusResponseBody with the applying branch set.
-func NewStatusResponseBodyApplying(v *DesignUpdateApplyingResponseBody) StatusResponseBody {
-	return StatusResponseBody{
-		kind:     StatusResponseBodyKindApplying,
-		applying: v,
-	}
-}
-
-// AsApplying returns the value when the applying branch is selected.
-func (u StatusResponseBody) AsApplying() (_ *DesignUpdateApplyingResponseBody, ok bool) {
-	if u.kind != StatusResponseBodyKindApplying {
-		return
-	}
-	return u.applying, true
-}
-
-// SetApplying selects the applying branch and stores v.
-func (u *StatusResponseBody) SetApplying(v *DesignUpdateApplyingResponseBody) {
-	*u = StatusResponseBody{
-		kind:     StatusResponseBodyKindApplying,
-		applying: v,
-	}
-}
-
-// NewStatusResponseBodyNeedsAttention constructs StatusResponseBody with the needs_attention branch set.
-func NewStatusResponseBodyNeedsAttention(v *DesignUpdateAttentionResponseBody) StatusResponseBody {
-	return StatusResponseBody{
-		kind:           StatusResponseBodyKindNeedsAttention,
-		needsAttention: v,
-	}
-}
-
-// AsNeedsAttention returns the value when the needs_attention branch is selected.
-func (u StatusResponseBody) AsNeedsAttention() (_ *DesignUpdateAttentionResponseBody, ok bool) {
-	if u.kind != StatusResponseBodyKindNeedsAttention {
-		return
-	}
-	return u.needsAttention, true
-}
-
-// SetNeedsAttention selects the needs_attention branch and stores v.
-func (u *StatusResponseBody) SetNeedsAttention(v *DesignUpdateAttentionResponseBody) {
-	*u = StatusResponseBody{
-		kind:           StatusResponseBodyKindNeedsAttention,
-		needsAttention: v,
-	}
-}
-
-// NewStatusResponseBodyApplied constructs StatusResponseBody with the applied branch set.
-func NewStatusResponseBodyApplied(v *StatusAppliedResponseBody) StatusResponseBody {
-	return StatusResponseBody{
-		kind:    StatusResponseBodyKindApplied,
-		applied: v,
-	}
-}
-
-// AsApplied returns the value when the applied branch is selected.
-func (u StatusResponseBody) AsApplied() (_ *StatusAppliedResponseBody, ok bool) {
-	if u.kind != StatusResponseBodyKindApplied {
-		return
-	}
-	return u.applied, true
-}
-
-// SetApplied selects the applied branch and stores v.
-func (u *StatusResponseBody) SetApplied(v *StatusAppliedResponseBody) {
-	*u = StatusResponseBody{
-		kind:    StatusResponseBodyKindApplied,
-		applied: v,
-	}
-}
-
-// NewStatusResponseBodyNotApplied constructs StatusResponseBody with the not_applied branch set.
-func NewStatusResponseBodyNotApplied(v *DesignUpdateNotAppliedResponseBody) StatusResponseBody {
-	return StatusResponseBody{
-		kind:       StatusResponseBodyKindNotApplied,
-		notApplied: v,
-	}
-}
-
-// AsNotApplied returns the value when the not_applied branch is selected.
-func (u StatusResponseBody) AsNotApplied() (_ *DesignUpdateNotAppliedResponseBody, ok bool) {
-	if u.kind != StatusResponseBodyKindNotApplied {
-		return
-	}
-	return u.notApplied, true
-}
-
-// SetNotApplied selects the not_applied branch and stores v.
-func (u *StatusResponseBody) SetNotApplied(v *DesignUpdateNotAppliedResponseBody) {
-	*u = StatusResponseBody{
-		kind:       StatusResponseBodyKindNotApplied,
-		notApplied: v,
-	}
-}
-
-// NewStatusResponseBodyCancelled constructs StatusResponseBody with the cancelled branch set.
-func NewStatusResponseBodyCancelled(v *DesignUpdateCancelledResponseBody) StatusResponseBody {
-	return StatusResponseBody{
-		kind:      StatusResponseBodyKindCancelled,
-		cancelled: v,
-	}
-}
-
-// AsCancelled returns the value when the cancelled branch is selected.
-func (u StatusResponseBody) AsCancelled() (_ *DesignUpdateCancelledResponseBody, ok bool) {
-	if u.kind != StatusResponseBodyKindCancelled {
-		return
-	}
-	return u.cancelled, true
-}
-
-// SetCancelled selects the cancelled branch and stores v.
-func (u *StatusResponseBody) SetCancelled(v *DesignUpdateCancelledResponseBody) {
-	*u = StatusResponseBody{
-		kind:      StatusResponseBodyKindCancelled,
-		cancelled: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u StatusResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u StatusResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(StatusResponseBodyKindPending),
-			string(StatusResponseBodyKindApplying),
-			string(StatusResponseBodyKindNeedsAttention),
-			string(StatusResponseBodyKindApplied),
-			string(StatusResponseBodyKindNotApplied),
-			string(StatusResponseBodyKindCancelled),
-		})
-	case StatusResponseBodyKindPending:
-		if u.pending == nil {
-			return nil, goa.MissingFieldError("value", "StatusResponseBody")
-		}
-		return u.pending, nil
-	case StatusResponseBodyKindApplying:
-		if u.applying == nil {
-			return nil, goa.MissingFieldError("value", "StatusResponseBody")
-		}
-		return u.applying, nil
-	case StatusResponseBodyKindNeedsAttention:
-		if u.needsAttention == nil {
-			return nil, goa.MissingFieldError("value", "StatusResponseBody")
-		}
-		return u.needsAttention, nil
-	case StatusResponseBodyKindApplied:
-		if u.applied == nil {
-			return nil, goa.MissingFieldError("value", "StatusResponseBody")
-		}
-		return u.applied, nil
-	case StatusResponseBodyKindNotApplied:
-		if u.notApplied == nil {
-			return nil, goa.MissingFieldError("value", "StatusResponseBody")
-		}
-		return u.notApplied, nil
-	case StatusResponseBodyKindCancelled:
-		if u.cancelled == nil {
-			return nil, goa.MissingFieldError("value", "StatusResponseBody")
-		}
-		return u.cancelled, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(StatusResponseBodyKindPending),
-			string(StatusResponseBodyKindApplying),
-			string(StatusResponseBodyKindNeedsAttention),
-			string(StatusResponseBodyKindApplied),
-			string(StatusResponseBodyKindNotApplied),
-			string(StatusResponseBodyKindCancelled),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u StatusResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("StatusResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *StatusResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "StatusResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(StatusResponseBodyKindPending):
-		var v *DesignUpdatePendingResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetPending(v)
-	case string(StatusResponseBodyKindApplying):
-		var v *DesignUpdateApplyingResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetApplying(v)
-	case string(StatusResponseBodyKindNeedsAttention):
-		var v *DesignUpdateAttentionResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNeedsAttention(v)
-	case string(StatusResponseBodyKindApplied):
-		var v *StatusAppliedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetApplied(v)
-	case string(StatusResponseBodyKindNotApplied):
-		var v *DesignUpdateNotAppliedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotApplied(v)
-	case string(StatusResponseBodyKindCancelled):
-		var v *DesignUpdateCancelledResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCancelled(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "StatusResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(StatusResponseBodyKindPending),
-			string(StatusResponseBodyKindApplying),
-			string(StatusResponseBodyKindNeedsAttention),
-			string(StatusResponseBodyKindApplied),
-			string(StatusResponseBodyKindNotApplied),
-			string(StatusResponseBodyKindCancelled),
-		})
-	}
-	return nil
-}
-
-// StoryContextResponseBody holds exactly one of its branch values.
-type StoryContextResponseBody struct {
-	kind        StoryContextResponseBodyKind
-	recorded    *RecordedRunStoryResponseBody
-	notRecorded *RunStoryNotRecordedResponseBody
-}
-
-// StoryContextResponseBodyKind records which StoryContextResponseBody branch is selected.
-type StoryContextResponseBodyKind string
-
-const (
-	// StoryContextResponseBodyKindRecorded identifies the recorded branch.
-	StoryContextResponseBodyKindRecorded StoryContextResponseBodyKind = "recorded"
-	// StoryContextResponseBodyKindNotRecorded identifies the not_recorded branch.
-	StoryContextResponseBodyKindNotRecorded StoryContextResponseBodyKind = "not_recorded"
-)
-
-// Kind returns the selected branch.
-func (u StoryContextResponseBody) Kind() StoryContextResponseBodyKind {
-	return u.kind
-}
-
-// NewStoryContextResponseBodyRecorded constructs StoryContextResponseBody with the recorded branch set.
-func NewStoryContextResponseBodyRecorded(v *RecordedRunStoryResponseBody) StoryContextResponseBody {
-	return StoryContextResponseBody{
-		kind:     StoryContextResponseBodyKindRecorded,
-		recorded: v,
-	}
-}
-
-// AsRecorded returns the value when the recorded branch is selected.
-func (u StoryContextResponseBody) AsRecorded() (_ *RecordedRunStoryResponseBody, ok bool) {
-	if u.kind != StoryContextResponseBodyKindRecorded {
-		return
-	}
-	return u.recorded, true
-}
-
-// SetRecorded selects the recorded branch and stores v.
-func (u *StoryContextResponseBody) SetRecorded(v *RecordedRunStoryResponseBody) {
-	*u = StoryContextResponseBody{
-		kind:     StoryContextResponseBodyKindRecorded,
-		recorded: v,
-	}
-}
-
-// NewStoryContextResponseBodyNotRecorded constructs StoryContextResponseBody with the not_recorded branch set.
-func NewStoryContextResponseBodyNotRecorded(v *RunStoryNotRecordedResponseBody) StoryContextResponseBody {
-	return StoryContextResponseBody{
-		kind:        StoryContextResponseBodyKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// AsNotRecorded returns the value when the not_recorded branch is selected.
-func (u StoryContextResponseBody) AsNotRecorded() (_ *RunStoryNotRecordedResponseBody, ok bool) {
-	if u.kind != StoryContextResponseBodyKindNotRecorded {
-		return
-	}
-	return u.notRecorded, true
-}
-
-// SetNotRecorded selects the not_recorded branch and stores v.
-func (u *StoryContextResponseBody) SetNotRecorded(v *RunStoryNotRecordedResponseBody) {
-	*u = StoryContextResponseBody{
-		kind:        StoryContextResponseBodyKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u StoryContextResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u StoryContextResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(StoryContextResponseBodyKindRecorded),
-			string(StoryContextResponseBodyKindNotRecorded),
-		})
-	case StoryContextResponseBodyKindRecorded:
-		if u.recorded == nil {
-			return nil, goa.MissingFieldError("value", "StoryContextResponseBody")
-		}
-		return u.recorded, nil
-	case StoryContextResponseBodyKindNotRecorded:
-		if u.notRecorded == nil {
-			return nil, goa.MissingFieldError("value", "StoryContextResponseBody")
-		}
-		return u.notRecorded, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(StoryContextResponseBodyKindRecorded),
-			string(StoryContextResponseBodyKindNotRecorded),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u StoryContextResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("StoryContextResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *StoryContextResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "StoryContextResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(StoryContextResponseBodyKindRecorded):
-		var v *RecordedRunStoryResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRecorded(v)
-	case string(StoryContextResponseBodyKindNotRecorded):
-		var v *RunStoryNotRecordedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotRecorded(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "StoryContextResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(StoryContextResponseBodyKindRecorded),
-			string(StoryContextResponseBodyKindNotRecorded),
-		})
-	}
-	return nil
-}
-
-// SubmissionResponseBody holds exactly one of its branch values.
-type SubmissionResponseBody struct {
-	kind        SubmissionResponseBodyKind
-	saved       *SubmittedBriefResponseBody
-	unsubmitted *UnsubmittedBriefResponseBody
-}
-
-// SubmissionResponseBodyKind records which SubmissionResponseBody branch is selected.
-type SubmissionResponseBodyKind string
-
-const (
-	// SubmissionResponseBodyKindSaved identifies the saved branch.
-	SubmissionResponseBodyKindSaved SubmissionResponseBodyKind = "saved"
-	// SubmissionResponseBodyKindUnsubmitted identifies the unsubmitted branch.
-	SubmissionResponseBodyKindUnsubmitted SubmissionResponseBodyKind = "unsubmitted"
-)
-
-// Kind returns the selected branch.
-func (u SubmissionResponseBody) Kind() SubmissionResponseBodyKind {
-	return u.kind
-}
-
-// NewSubmissionResponseBodySaved constructs SubmissionResponseBody with the saved branch set.
-func NewSubmissionResponseBodySaved(v *SubmittedBriefResponseBody) SubmissionResponseBody {
-	return SubmissionResponseBody{
-		kind:  SubmissionResponseBodyKindSaved,
-		saved: v,
-	}
-}
-
-// AsSaved returns the value when the saved branch is selected.
-func (u SubmissionResponseBody) AsSaved() (_ *SubmittedBriefResponseBody, ok bool) {
-	if u.kind != SubmissionResponseBodyKindSaved {
-		return
-	}
-	return u.saved, true
-}
-
-// SetSaved selects the saved branch and stores v.
-func (u *SubmissionResponseBody) SetSaved(v *SubmittedBriefResponseBody) {
-	*u = SubmissionResponseBody{
-		kind:  SubmissionResponseBodyKindSaved,
-		saved: v,
-	}
-}
-
-// NewSubmissionResponseBodyUnsubmitted constructs SubmissionResponseBody with the unsubmitted branch set.
-func NewSubmissionResponseBodyUnsubmitted(v *UnsubmittedBriefResponseBody) SubmissionResponseBody {
-	return SubmissionResponseBody{
-		kind:        SubmissionResponseBodyKindUnsubmitted,
-		unsubmitted: v,
-	}
-}
-
-// AsUnsubmitted returns the value when the unsubmitted branch is selected.
-func (u SubmissionResponseBody) AsUnsubmitted() (_ *UnsubmittedBriefResponseBody, ok bool) {
-	if u.kind != SubmissionResponseBodyKindUnsubmitted {
-		return
-	}
-	return u.unsubmitted, true
-}
-
-// SetUnsubmitted selects the unsubmitted branch and stores v.
-func (u *SubmissionResponseBody) SetUnsubmitted(v *UnsubmittedBriefResponseBody) {
-	*u = SubmissionResponseBody{
-		kind:        SubmissionResponseBodyKindUnsubmitted,
-		unsubmitted: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u SubmissionResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u SubmissionResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(SubmissionResponseBodyKindSaved),
-			string(SubmissionResponseBodyKindUnsubmitted),
-		})
-	case SubmissionResponseBodyKindSaved:
-		if u.saved == nil {
-			return nil, goa.MissingFieldError("value", "SubmissionResponseBody")
-		}
-		return u.saved, nil
-	case SubmissionResponseBodyKindUnsubmitted:
-		if u.unsubmitted == nil {
-			return nil, goa.MissingFieldError("value", "SubmissionResponseBody")
-		}
-		return u.unsubmitted, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(SubmissionResponseBodyKindSaved),
-			string(SubmissionResponseBodyKindUnsubmitted),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u SubmissionResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *SubmissionResponseBody) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "SubmissionResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(SubmissionResponseBodyKindSaved):
-		var v *SubmittedBriefResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetSaved(v)
-	case string(SubmissionResponseBodyKindUnsubmitted):
-		var v *UnsubmittedBriefResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnsubmitted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "SubmissionResponseBody")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(SubmissionResponseBodyKindSaved),
-			string(SubmissionResponseBodyKindUnsubmitted),
-		})
-	}
-	return nil
-}
-
-// TeamResponseBody holds exactly one of its branch values.
-type TeamResponseBody struct {
-	kind        TeamResponseBodyKind
-	ready       *ProjectTeamResponseBody
-	unavailable *BuildTeamUnavailableResponseBody
-}
-
-// TeamResponseBodyKind records which TeamResponseBody branch is selected.
-type TeamResponseBodyKind string
-
-const (
-	// TeamResponseBodyKindReady identifies the ready branch.
-	TeamResponseBodyKindReady TeamResponseBodyKind = "ready"
-	// TeamResponseBodyKindUnavailable identifies the unavailable branch.
-	TeamResponseBodyKindUnavailable TeamResponseBodyKind = "unavailable"
-)
-
-// Kind returns the selected branch.
-func (u TeamResponseBody) Kind() TeamResponseBodyKind {
-	return u.kind
-}
-
-// NewTeamResponseBodyReady constructs TeamResponseBody with the ready branch set.
-func NewTeamResponseBodyReady(v *ProjectTeamResponseBody) TeamResponseBody {
-	return TeamResponseBody{
-		kind:  TeamResponseBodyKindReady,
-		ready: v,
-	}
-}
-
-// AsReady returns the value when the ready branch is selected.
-func (u TeamResponseBody) AsReady() (_ *ProjectTeamResponseBody, ok bool) {
-	if u.kind != TeamResponseBodyKindReady {
-		return
-	}
-	return u.ready, true
-}
-
-// SetReady selects the ready branch and stores v.
-func (u *TeamResponseBody) SetReady(v *ProjectTeamResponseBody) {
-	*u = TeamResponseBody{
-		kind:  TeamResponseBodyKindReady,
-		ready: v,
-	}
-}
-
-// NewTeamResponseBodyUnavailable constructs TeamResponseBody with the unavailable branch set.
-func NewTeamResponseBodyUnavailable(v *BuildTeamUnavailableResponseBody) TeamResponseBody {
-	return TeamResponseBody{
-		kind:        TeamResponseBodyKindUnavailable,
-		unavailable: v,
-	}
-}
-
-// AsUnavailable returns the value when the unavailable branch is selected.
-func (u TeamResponseBody) AsUnavailable() (_ *BuildTeamUnavailableResponseBody, ok bool) {
-	if u.kind != TeamResponseBodyKindUnavailable {
-		return
-	}
-	return u.unavailable, true
-}
-
-// SetUnavailable selects the unavailable branch and stores v.
-func (u *TeamResponseBody) SetUnavailable(v *BuildTeamUnavailableResponseBody) {
-	*u = TeamResponseBody{
-		kind:        TeamResponseBodyKindUnavailable,
-		unavailable: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u TeamResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u TeamResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(TeamResponseBodyKindReady),
-			string(TeamResponseBodyKindUnavailable),
-		})
-	case TeamResponseBodyKindReady:
-		if u.ready == nil {
-			return nil, goa.MissingFieldError("value", "TeamResponseBody")
-		}
-		return u.ready, nil
-	case TeamResponseBodyKindUnavailable:
-		if u.unavailable == nil {
-			return nil, goa.MissingFieldError("value", "TeamResponseBody")
-		}
-		return u.unavailable, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(TeamResponseBodyKindReady),
-			string(TeamResponseBodyKindUnavailable),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u TeamResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("TeamResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *TeamResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "TeamResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(TeamResponseBodyKindReady):
-		var v *ProjectTeamResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetReady(v)
-	case string(TeamResponseBodyKindUnavailable):
-		var v *BuildTeamUnavailableResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnavailable(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "TeamResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(TeamResponseBodyKindReady),
-			string(TeamResponseBodyKindUnavailable),
-		})
-	}
-	return nil
-}
-
-// TestCoverageResponseBody holds exactly one of its branch values.
-type TestCoverageResponseBody struct {
-	kind        TestCoverageResponseBodyKind
-	recorded    *RecordedTestCoverageResponseBody
-	notRecorded *TestCoverageNotRecordedResponseBody
-}
-
-// TestCoverageResponseBodyKind records which TestCoverageResponseBody branch is selected.
-type TestCoverageResponseBodyKind string
-
-const (
-	// TestCoverageResponseBodyKindRecorded identifies the recorded branch.
-	TestCoverageResponseBodyKindRecorded TestCoverageResponseBodyKind = "recorded"
-	// TestCoverageResponseBodyKindNotRecorded identifies the not_recorded branch.
-	TestCoverageResponseBodyKindNotRecorded TestCoverageResponseBodyKind = "not_recorded"
-)
-
-// Kind returns the selected branch.
-func (u TestCoverageResponseBody) Kind() TestCoverageResponseBodyKind {
-	return u.kind
-}
-
-// NewTestCoverageResponseBodyRecorded constructs TestCoverageResponseBody with the recorded branch set.
-func NewTestCoverageResponseBodyRecorded(v *RecordedTestCoverageResponseBody) TestCoverageResponseBody {
-	return TestCoverageResponseBody{
-		kind:     TestCoverageResponseBodyKindRecorded,
-		recorded: v,
-	}
-}
-
-// AsRecorded returns the value when the recorded branch is selected.
-func (u TestCoverageResponseBody) AsRecorded() (_ *RecordedTestCoverageResponseBody, ok bool) {
-	if u.kind != TestCoverageResponseBodyKindRecorded {
-		return
-	}
-	return u.recorded, true
-}
-
-// SetRecorded selects the recorded branch and stores v.
-func (u *TestCoverageResponseBody) SetRecorded(v *RecordedTestCoverageResponseBody) {
-	*u = TestCoverageResponseBody{
-		kind:     TestCoverageResponseBodyKindRecorded,
-		recorded: v,
-	}
-}
-
-// NewTestCoverageResponseBodyNotRecorded constructs TestCoverageResponseBody with the not_recorded branch set.
-func NewTestCoverageResponseBodyNotRecorded(v *TestCoverageNotRecordedResponseBody) TestCoverageResponseBody {
-	return TestCoverageResponseBody{
-		kind:        TestCoverageResponseBodyKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// AsNotRecorded returns the value when the not_recorded branch is selected.
-func (u TestCoverageResponseBody) AsNotRecorded() (_ *TestCoverageNotRecordedResponseBody, ok bool) {
-	if u.kind != TestCoverageResponseBodyKindNotRecorded {
-		return
-	}
-	return u.notRecorded, true
-}
-
-// SetNotRecorded selects the not_recorded branch and stores v.
-func (u *TestCoverageResponseBody) SetNotRecorded(v *TestCoverageNotRecordedResponseBody) {
-	*u = TestCoverageResponseBody{
-		kind:        TestCoverageResponseBodyKindNotRecorded,
-		notRecorded: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u TestCoverageResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u TestCoverageResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(TestCoverageResponseBodyKindRecorded),
-			string(TestCoverageResponseBodyKindNotRecorded),
-		})
-	case TestCoverageResponseBodyKindRecorded:
-		if u.recorded == nil {
-			return nil, goa.MissingFieldError("value", "TestCoverageResponseBody")
-		}
-		return u.recorded, nil
-	case TestCoverageResponseBodyKindNotRecorded:
-		if u.notRecorded == nil {
-			return nil, goa.MissingFieldError("value", "TestCoverageResponseBody")
-		}
-		return u.notRecorded, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(TestCoverageResponseBodyKindRecorded),
-			string(TestCoverageResponseBodyKindNotRecorded),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u TestCoverageResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("TestCoverageResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *TestCoverageResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "TestCoverageResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(TestCoverageResponseBodyKindRecorded):
-		var v *RecordedTestCoverageResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetRecorded(v)
-	case string(TestCoverageResponseBodyKindNotRecorded):
-		var v *TestCoverageNotRecordedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNotRecorded(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "TestCoverageResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(TestCoverageResponseBodyKindRecorded),
-			string(TestCoverageResponseBodyKindNotRecorded),
-		})
-	}
-	return nil
-}
-
-// TestSourceResponseBody holds exactly one of its branch values.
-type TestSourceResponseBody struct {
-	kind         TestSourceResponseBodyKind
+// MergeableTestSuiteResponseBody holds exactly one of its branch values.
+type MergeableTestSuiteResponseBody struct {
+	kind         MergeableTestSuiteResponseBodyKind
 	evaluator    *OperatorEvaluatorTestsResponseBody
-	writtenTests *AgentWrittenTestsResponseBody
+	writtenTests *BuildPassedTestsResponseBody
 }
 
-// TestSourceResponseBodyKind records which TestSourceResponseBody branch is selected.
-type TestSourceResponseBodyKind string
+// MergeableTestSuiteResponseBodyKind records which MergeableTestSuiteResponseBody branch is selected.
+type MergeableTestSuiteResponseBodyKind string
 
 const (
-	// TestSourceResponseBodyKindEvaluator identifies the evaluator branch.
-	TestSourceResponseBodyKindEvaluator TestSourceResponseBodyKind = "evaluator"
-	// TestSourceResponseBodyKindWrittenTests identifies the written_tests branch.
-	TestSourceResponseBodyKindWrittenTests TestSourceResponseBodyKind = "written_tests"
+	// MergeableTestSuiteResponseBodyKindEvaluator identifies the evaluator branch.
+	MergeableTestSuiteResponseBodyKindEvaluator MergeableTestSuiteResponseBodyKind = "evaluator"
+	// MergeableTestSuiteResponseBodyKindWrittenTests identifies the written_tests branch.
+	MergeableTestSuiteResponseBodyKindWrittenTests MergeableTestSuiteResponseBodyKind = "written_tests"
 )
 
 // Kind returns the selected branch.
-func (u TestSourceResponseBody) Kind() TestSourceResponseBodyKind {
+func (u MergeableTestSuiteResponseBody) Kind() MergeableTestSuiteResponseBodyKind {
 	return u.kind
 }
 
-// NewTestSourceResponseBodyEvaluator constructs TestSourceResponseBody with the evaluator branch set.
-func NewTestSourceResponseBodyEvaluator(v *OperatorEvaluatorTestsResponseBody) TestSourceResponseBody {
-	return TestSourceResponseBody{
-		kind:      TestSourceResponseBodyKindEvaluator,
+// NewMergeableTestSuiteResponseBodyEvaluator constructs MergeableTestSuiteResponseBody with the evaluator branch set.
+func NewMergeableTestSuiteResponseBodyEvaluator(v *OperatorEvaluatorTestsResponseBody) MergeableTestSuiteResponseBody {
+	return MergeableTestSuiteResponseBody{
+		kind:      MergeableTestSuiteResponseBodyKindEvaluator,
 		evaluator: v,
 	}
 }
 
 // AsEvaluator returns the value when the evaluator branch is selected.
-func (u TestSourceResponseBody) AsEvaluator() (_ *OperatorEvaluatorTestsResponseBody, ok bool) {
-	if u.kind != TestSourceResponseBodyKindEvaluator {
+func (u MergeableTestSuiteResponseBody) AsEvaluator() (_ *OperatorEvaluatorTestsResponseBody, ok bool) {
+	if u.kind != MergeableTestSuiteResponseBodyKindEvaluator {
 		return
 	}
 	return u.evaluator, true
 }
 
 // SetEvaluator selects the evaluator branch and stores v.
-func (u *TestSourceResponseBody) SetEvaluator(v *OperatorEvaluatorTestsResponseBody) {
-	*u = TestSourceResponseBody{
-		kind:      TestSourceResponseBodyKindEvaluator,
+func (u *MergeableTestSuiteResponseBody) SetEvaluator(v *OperatorEvaluatorTestsResponseBody) {
+	*u = MergeableTestSuiteResponseBody{
+		kind:      MergeableTestSuiteResponseBodyKindEvaluator,
 		evaluator: v,
 	}
 }
 
-// NewTestSourceResponseBodyWrittenTests constructs TestSourceResponseBody with the written_tests branch set.
-func NewTestSourceResponseBodyWrittenTests(v *AgentWrittenTestsResponseBody) TestSourceResponseBody {
-	return TestSourceResponseBody{
-		kind:         TestSourceResponseBodyKindWrittenTests,
+// NewMergeableTestSuiteResponseBodyWrittenTests constructs MergeableTestSuiteResponseBody with the written_tests branch set.
+func NewMergeableTestSuiteResponseBodyWrittenTests(v *BuildPassedTestsResponseBody) MergeableTestSuiteResponseBody {
+	return MergeableTestSuiteResponseBody{
+		kind:         MergeableTestSuiteResponseBodyKindWrittenTests,
 		writtenTests: v,
 	}
 }
 
 // AsWrittenTests returns the value when the written_tests branch is selected.
-func (u TestSourceResponseBody) AsWrittenTests() (_ *AgentWrittenTestsResponseBody, ok bool) {
-	if u.kind != TestSourceResponseBodyKindWrittenTests {
+func (u MergeableTestSuiteResponseBody) AsWrittenTests() (_ *BuildPassedTestsResponseBody, ok bool) {
+	if u.kind != MergeableTestSuiteResponseBodyKindWrittenTests {
 		return
 	}
 	return u.writtenTests, true
 }
 
 // SetWrittenTests selects the written_tests branch and stores v.
-func (u *TestSourceResponseBody) SetWrittenTests(v *AgentWrittenTestsResponseBody) {
-	*u = TestSourceResponseBody{
-		kind:         TestSourceResponseBodyKindWrittenTests,
+func (u *MergeableTestSuiteResponseBody) SetWrittenTests(v *BuildPassedTestsResponseBody) {
+	*u = MergeableTestSuiteResponseBody{
+		kind:         MergeableTestSuiteResponseBodyKindWrittenTests,
 		writtenTests: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u TestSourceResponseBody) Validate() error {
+func (u MergeableTestSuiteResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u TestSourceResponseBody) Value() (any, error) {
+func (u MergeableTestSuiteResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("source", "", []any{
-			string(TestSourceResponseBodyKindEvaluator),
-			string(TestSourceResponseBodyKindWrittenTests),
+			string(MergeableTestSuiteResponseBodyKindEvaluator),
+			string(MergeableTestSuiteResponseBodyKindWrittenTests),
 		})
-	case TestSourceResponseBodyKindEvaluator:
+	case MergeableTestSuiteResponseBodyKindEvaluator:
 		if u.evaluator == nil {
-			return nil, goa.MissingFieldError("value", "TestSourceResponseBody")
+			return nil, goa.MissingFieldError("value", "MergeableTestSuiteResponseBody")
 		}
 		return u.evaluator, nil
-	case TestSourceResponseBodyKindWrittenTests:
+	case MergeableTestSuiteResponseBodyKindWrittenTests:
 		if u.writtenTests == nil {
-			return nil, goa.MissingFieldError("value", "TestSourceResponseBody")
+			return nil, goa.MissingFieldError("value", "MergeableTestSuiteResponseBody")
 		}
 		return u.writtenTests, nil
 	default:
 		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
-			string(TestSourceResponseBodyKindEvaluator),
-			string(TestSourceResponseBodyKindWrittenTests),
+			string(MergeableTestSuiteResponseBodyKindEvaluator),
+			string(MergeableTestSuiteResponseBodyKindWrittenTests),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u TestSourceResponseBody) MarshalJSON() ([]byte, error) {
+func (u MergeableTestSuiteResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -16293,7 +14007,7 @@ func (u TestSourceResponseBody) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
 	}
 	if _, exists := fields["source"]; exists {
-		return nil, fmt.Errorf("TestSourceResponseBody branch already contains discriminator %q", "source")
+		return nil, fmt.Errorf("MergeableTestSuiteResponseBody branch already contains discriminator %q", "source")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -16304,14 +14018,14 @@ func (u TestSourceResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *TestSourceResponseBody) UnmarshalJSON(data []byte) error {
+func (u *MergeableTestSuiteResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["source"]
 	if !exists {
-		return goa.MissingFieldError("source", "TestSourceResponseBody")
+		return goa.MissingFieldError("source", "MergeableTestSuiteResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("source", nil, "JSON string")
@@ -16330,271 +14044,608 @@ func (u *TestSourceResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(TestSourceResponseBodyKindEvaluator):
+	case string(MergeableTestSuiteResponseBodyKindEvaluator):
 		var v *OperatorEvaluatorTestsResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetEvaluator(v)
-	case string(TestSourceResponseBodyKindWrittenTests):
-		var v *AgentWrittenTestsResponseBody
+	case string(MergeableTestSuiteResponseBodyKindWrittenTests):
+		var v *BuildPassedTestsResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetWrittenTests(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("source", "TestSourceResponseBody")
+			return goa.MissingFieldError("source", "MergeableTestSuiteResponseBody")
 		}
 		return goa.InvalidEnumValueError("source", raw.Type, []any{
-			string(TestSourceResponseBodyKindEvaluator),
-			string(TestSourceResponseBodyKindWrittenTests),
+			string(MergeableTestSuiteResponseBodyKindEvaluator),
+			string(MergeableTestSuiteResponseBodyKindWrittenTests),
 		})
 	}
 	return nil
 }
 
-// TestsResponseBody holds exactly one of its branch values.
-type TestsResponseBody struct {
-	kind         TestsResponseBodyKind
-	notUsed      *TestsNotUsedResponseBody
-	assigned     *TestsAssignedResponseBody
-	reported     *TestsReportedResponseBody
-	needsChanges *TestsNeedChangesResponseBody
-	accepted     *TestsAcceptedResponseBody
-	couldNotRun  *TestsCouldNotRunResponseBody
+// ModelEndpointResponseBody holds exactly one of its branch values.
+type ModelEndpointResponseBody struct {
+	kind    ModelEndpointResponseBodyKind
+	none    *ModelNoneResponseBody
+	direct  *ModelDirectResponseBody
+	gateway *ModelGatewayResponseBody
 }
 
-// TestsResponseBodyKind records which TestsResponseBody branch is selected.
-type TestsResponseBodyKind string
+// ModelEndpointResponseBodyKind records which ModelEndpointResponseBody branch is selected.
+type ModelEndpointResponseBodyKind string
 
 const (
-	// TestsResponseBodyKindNotUsed identifies the not_used branch.
-	TestsResponseBodyKindNotUsed TestsResponseBodyKind = "not_used"
-	// TestsResponseBodyKindAssigned identifies the assigned branch.
-	TestsResponseBodyKindAssigned TestsResponseBodyKind = "assigned"
-	// TestsResponseBodyKindReported identifies the reported branch.
-	TestsResponseBodyKindReported TestsResponseBodyKind = "reported"
-	// TestsResponseBodyKindNeedsChanges identifies the needs_changes branch.
-	TestsResponseBodyKindNeedsChanges TestsResponseBodyKind = "needs_changes"
-	// TestsResponseBodyKindAccepted identifies the accepted branch.
-	TestsResponseBodyKindAccepted TestsResponseBodyKind = "accepted"
-	// TestsResponseBodyKindCouldNotRun identifies the could_not_run branch.
-	TestsResponseBodyKindCouldNotRun TestsResponseBodyKind = "could_not_run"
+	// ModelEndpointResponseBodyKindNone identifies the none branch.
+	ModelEndpointResponseBodyKindNone ModelEndpointResponseBodyKind = "none"
+	// ModelEndpointResponseBodyKindDirect identifies the direct branch.
+	ModelEndpointResponseBodyKindDirect ModelEndpointResponseBodyKind = "direct"
+	// ModelEndpointResponseBodyKindGateway identifies the gateway branch.
+	ModelEndpointResponseBodyKindGateway ModelEndpointResponseBodyKind = "gateway"
 )
 
 // Kind returns the selected branch.
-func (u TestsResponseBody) Kind() TestsResponseBodyKind {
+func (u ModelEndpointResponseBody) Kind() ModelEndpointResponseBodyKind {
 	return u.kind
 }
 
-// NewTestsResponseBodyNotUsed constructs TestsResponseBody with the not_used branch set.
-func NewTestsResponseBodyNotUsed(v *TestsNotUsedResponseBody) TestsResponseBody {
-	return TestsResponseBody{
-		kind:    TestsResponseBodyKindNotUsed,
-		notUsed: v,
+// NewModelEndpointResponseBodyNone constructs ModelEndpointResponseBody with the none branch set.
+func NewModelEndpointResponseBodyNone(v *ModelNoneResponseBody) ModelEndpointResponseBody {
+	return ModelEndpointResponseBody{
+		kind: ModelEndpointResponseBodyKindNone,
+		none: v,
 	}
 }
 
-// AsNotUsed returns the value when the not_used branch is selected.
-func (u TestsResponseBody) AsNotUsed() (_ *TestsNotUsedResponseBody, ok bool) {
-	if u.kind != TestsResponseBodyKindNotUsed {
+// AsNone returns the value when the none branch is selected.
+func (u ModelEndpointResponseBody) AsNone() (_ *ModelNoneResponseBody, ok bool) {
+	if u.kind != ModelEndpointResponseBodyKindNone {
 		return
 	}
-	return u.notUsed, true
+	return u.none, true
 }
 
-// SetNotUsed selects the not_used branch and stores v.
-func (u *TestsResponseBody) SetNotUsed(v *TestsNotUsedResponseBody) {
-	*u = TestsResponseBody{
-		kind:    TestsResponseBodyKindNotUsed,
-		notUsed: v,
+// SetNone selects the none branch and stores v.
+func (u *ModelEndpointResponseBody) SetNone(v *ModelNoneResponseBody) {
+	*u = ModelEndpointResponseBody{
+		kind: ModelEndpointResponseBodyKindNone,
+		none: v,
 	}
 }
 
-// NewTestsResponseBodyAssigned constructs TestsResponseBody with the assigned branch set.
-func NewTestsResponseBodyAssigned(v *TestsAssignedResponseBody) TestsResponseBody {
-	return TestsResponseBody{
-		kind:     TestsResponseBodyKindAssigned,
-		assigned: v,
+// NewModelEndpointResponseBodyDirect constructs ModelEndpointResponseBody with the direct branch set.
+func NewModelEndpointResponseBodyDirect(v *ModelDirectResponseBody) ModelEndpointResponseBody {
+	return ModelEndpointResponseBody{
+		kind:   ModelEndpointResponseBodyKindDirect,
+		direct: v,
 	}
 }
 
-// AsAssigned returns the value when the assigned branch is selected.
-func (u TestsResponseBody) AsAssigned() (_ *TestsAssignedResponseBody, ok bool) {
-	if u.kind != TestsResponseBodyKindAssigned {
+// AsDirect returns the value when the direct branch is selected.
+func (u ModelEndpointResponseBody) AsDirect() (_ *ModelDirectResponseBody, ok bool) {
+	if u.kind != ModelEndpointResponseBodyKindDirect {
 		return
 	}
-	return u.assigned, true
+	return u.direct, true
 }
 
-// SetAssigned selects the assigned branch and stores v.
-func (u *TestsResponseBody) SetAssigned(v *TestsAssignedResponseBody) {
-	*u = TestsResponseBody{
-		kind:     TestsResponseBodyKindAssigned,
-		assigned: v,
+// SetDirect selects the direct branch and stores v.
+func (u *ModelEndpointResponseBody) SetDirect(v *ModelDirectResponseBody) {
+	*u = ModelEndpointResponseBody{
+		kind:   ModelEndpointResponseBodyKindDirect,
+		direct: v,
 	}
 }
 
-// NewTestsResponseBodyReported constructs TestsResponseBody with the reported branch set.
-func NewTestsResponseBodyReported(v *TestsReportedResponseBody) TestsResponseBody {
-	return TestsResponseBody{
-		kind:     TestsResponseBodyKindReported,
-		reported: v,
+// NewModelEndpointResponseBodyGateway constructs ModelEndpointResponseBody with the gateway branch set.
+func NewModelEndpointResponseBodyGateway(v *ModelGatewayResponseBody) ModelEndpointResponseBody {
+	return ModelEndpointResponseBody{
+		kind:    ModelEndpointResponseBodyKindGateway,
+		gateway: v,
 	}
 }
 
-// AsReported returns the value when the reported branch is selected.
-func (u TestsResponseBody) AsReported() (_ *TestsReportedResponseBody, ok bool) {
-	if u.kind != TestsResponseBodyKindReported {
+// AsGateway returns the value when the gateway branch is selected.
+func (u ModelEndpointResponseBody) AsGateway() (_ *ModelGatewayResponseBody, ok bool) {
+	if u.kind != ModelEndpointResponseBodyKindGateway {
 		return
 	}
-	return u.reported, true
+	return u.gateway, true
 }
 
-// SetReported selects the reported branch and stores v.
-func (u *TestsResponseBody) SetReported(v *TestsReportedResponseBody) {
-	*u = TestsResponseBody{
-		kind:     TestsResponseBodyKindReported,
-		reported: v,
-	}
-}
-
-// NewTestsResponseBodyNeedsChanges constructs TestsResponseBody with the needs_changes branch set.
-func NewTestsResponseBodyNeedsChanges(v *TestsNeedChangesResponseBody) TestsResponseBody {
-	return TestsResponseBody{
-		kind:         TestsResponseBodyKindNeedsChanges,
-		needsChanges: v,
-	}
-}
-
-// AsNeedsChanges returns the value when the needs_changes branch is selected.
-func (u TestsResponseBody) AsNeedsChanges() (_ *TestsNeedChangesResponseBody, ok bool) {
-	if u.kind != TestsResponseBodyKindNeedsChanges {
-		return
-	}
-	return u.needsChanges, true
-}
-
-// SetNeedsChanges selects the needs_changes branch and stores v.
-func (u *TestsResponseBody) SetNeedsChanges(v *TestsNeedChangesResponseBody) {
-	*u = TestsResponseBody{
-		kind:         TestsResponseBodyKindNeedsChanges,
-		needsChanges: v,
-	}
-}
-
-// NewTestsResponseBodyAccepted constructs TestsResponseBody with the accepted branch set.
-func NewTestsResponseBodyAccepted(v *TestsAcceptedResponseBody) TestsResponseBody {
-	return TestsResponseBody{
-		kind:     TestsResponseBodyKindAccepted,
-		accepted: v,
-	}
-}
-
-// AsAccepted returns the value when the accepted branch is selected.
-func (u TestsResponseBody) AsAccepted() (_ *TestsAcceptedResponseBody, ok bool) {
-	if u.kind != TestsResponseBodyKindAccepted {
-		return
-	}
-	return u.accepted, true
-}
-
-// SetAccepted selects the accepted branch and stores v.
-func (u *TestsResponseBody) SetAccepted(v *TestsAcceptedResponseBody) {
-	*u = TestsResponseBody{
-		kind:     TestsResponseBodyKindAccepted,
-		accepted: v,
-	}
-}
-
-// NewTestsResponseBodyCouldNotRun constructs TestsResponseBody with the could_not_run branch set.
-func NewTestsResponseBodyCouldNotRun(v *TestsCouldNotRunResponseBody) TestsResponseBody {
-	return TestsResponseBody{
-		kind:        TestsResponseBodyKindCouldNotRun,
-		couldNotRun: v,
-	}
-}
-
-// AsCouldNotRun returns the value when the could_not_run branch is selected.
-func (u TestsResponseBody) AsCouldNotRun() (_ *TestsCouldNotRunResponseBody, ok bool) {
-	if u.kind != TestsResponseBodyKindCouldNotRun {
-		return
-	}
-	return u.couldNotRun, true
-}
-
-// SetCouldNotRun selects the could_not_run branch and stores v.
-func (u *TestsResponseBody) SetCouldNotRun(v *TestsCouldNotRunResponseBody) {
-	*u = TestsResponseBody{
-		kind:        TestsResponseBodyKindCouldNotRun,
-		couldNotRun: v,
+// SetGateway selects the gateway branch and stores v.
+func (u *ModelEndpointResponseBody) SetGateway(v *ModelGatewayResponseBody) {
+	*u = ModelEndpointResponseBody{
+		kind:    ModelEndpointResponseBodyKindGateway,
+		gateway: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u TestsResponseBody) Validate() error {
+func (u ModelEndpointResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u TestsResponseBody) Value() (any, error) {
+func (u ModelEndpointResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(TestsResponseBodyKindNotUsed),
-			string(TestsResponseBodyKindAssigned),
-			string(TestsResponseBodyKindReported),
-			string(TestsResponseBodyKindNeedsChanges),
-			string(TestsResponseBodyKindAccepted),
-			string(TestsResponseBodyKindCouldNotRun),
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ModelEndpointResponseBodyKindNone),
+			string(ModelEndpointResponseBodyKindDirect),
+			string(ModelEndpointResponseBodyKindGateway),
 		})
-	case TestsResponseBodyKindNotUsed:
-		if u.notUsed == nil {
-			return nil, goa.MissingFieldError("value", "TestsResponseBody")
+	case ModelEndpointResponseBodyKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "ModelEndpointResponseBody")
 		}
-		return u.notUsed, nil
-	case TestsResponseBodyKindAssigned:
-		if u.assigned == nil {
-			return nil, goa.MissingFieldError("value", "TestsResponseBody")
+		return u.none, nil
+	case ModelEndpointResponseBodyKindDirect:
+		if u.direct == nil {
+			return nil, goa.MissingFieldError("value", "ModelEndpointResponseBody")
 		}
-		return u.assigned, nil
-	case TestsResponseBodyKindReported:
-		if u.reported == nil {
-			return nil, goa.MissingFieldError("value", "TestsResponseBody")
+		return u.direct, nil
+	case ModelEndpointResponseBodyKindGateway:
+		if u.gateway == nil {
+			return nil, goa.MissingFieldError("value", "ModelEndpointResponseBody")
 		}
-		return u.reported, nil
-	case TestsResponseBodyKindNeedsChanges:
-		if u.needsChanges == nil {
-			return nil, goa.MissingFieldError("value", "TestsResponseBody")
-		}
-		return u.needsChanges, nil
-	case TestsResponseBodyKindAccepted:
-		if u.accepted == nil {
-			return nil, goa.MissingFieldError("value", "TestsResponseBody")
-		}
-		return u.accepted, nil
-	case TestsResponseBodyKindCouldNotRun:
-		if u.couldNotRun == nil {
-			return nil, goa.MissingFieldError("value", "TestsResponseBody")
-		}
-		return u.couldNotRun, nil
+		return u.gateway, nil
 	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(TestsResponseBodyKindNotUsed),
-			string(TestsResponseBodyKindAssigned),
-			string(TestsResponseBodyKindReported),
-			string(TestsResponseBodyKindNeedsChanges),
-			string(TestsResponseBodyKindAccepted),
-			string(TestsResponseBodyKindCouldNotRun),
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ModelEndpointResponseBodyKindNone),
+			string(ModelEndpointResponseBodyKindDirect),
+			string(ModelEndpointResponseBodyKindGateway),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u TestsResponseBody) MarshalJSON() ([]byte, error) {
+func (u ModelEndpointResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ModelEndpointResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ModelEndpointResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ModelEndpointResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ModelEndpointResponseBodyKindNone):
+		var v *ModelNoneResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	case string(ModelEndpointResponseBodyKindDirect):
+		var v *ModelDirectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDirect(v)
+	case string(ModelEndpointResponseBodyKindGateway):
+		var v *ModelGatewayResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetGateway(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ModelEndpointResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ModelEndpointResponseBodyKindNone),
+			string(ModelEndpointResponseBodyKindDirect),
+			string(ModelEndpointResponseBodyKindGateway),
+		})
+	}
+	return nil
+}
+
+// ReportedDesignUpdateObstacleRequestBody holds exactly one of its branch values.
+type ReportedDesignUpdateObstacleRequestBody struct {
+	kind           ReportedDesignUpdateObstacleRequestBodyKind
+	openedQuestion *ReportedDesignUpdateObstacleOpenedQuestionRequestBody
+	cannotApply    *ReportedDesignUpdateObstacleCannotApplyRequestBody
+}
+
+// ReportedDesignUpdateObstacleRequestBodyKind records which ReportedDesignUpdateObstacleRequestBody branch is selected.
+type ReportedDesignUpdateObstacleRequestBodyKind string
+
+const (
+	// ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion identifies the opened_question branch.
+	ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion ReportedDesignUpdateObstacleRequestBodyKind = "opened_question"
+	// ReportedDesignUpdateObstacleRequestBodyKindCannotApply identifies the cannot_apply branch.
+	ReportedDesignUpdateObstacleRequestBodyKindCannotApply ReportedDesignUpdateObstacleRequestBodyKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ReportedDesignUpdateObstacleRequestBody) Kind() ReportedDesignUpdateObstacleRequestBodyKind {
+	return u.kind
+}
+
+// NewReportedDesignUpdateObstacleRequestBodyOpenedQuestion constructs ReportedDesignUpdateObstacleRequestBody with the opened_question branch set.
+func NewReportedDesignUpdateObstacleRequestBodyOpenedQuestion(v *ReportedDesignUpdateObstacleOpenedQuestionRequestBody) ReportedDesignUpdateObstacleRequestBody {
+	return ReportedDesignUpdateObstacleRequestBody{
+		kind:           ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u ReportedDesignUpdateObstacleRequestBody) AsOpenedQuestion() (_ *ReportedDesignUpdateObstacleOpenedQuestionRequestBody, ok bool) {
+	if u.kind != ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *ReportedDesignUpdateObstacleRequestBody) SetOpenedQuestion(v *ReportedDesignUpdateObstacleOpenedQuestionRequestBody) {
+	*u = ReportedDesignUpdateObstacleRequestBody{
+		kind:           ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewReportedDesignUpdateObstacleRequestBodyCannotApply constructs ReportedDesignUpdateObstacleRequestBody with the cannot_apply branch set.
+func NewReportedDesignUpdateObstacleRequestBodyCannotApply(v *ReportedDesignUpdateObstacleCannotApplyRequestBody) ReportedDesignUpdateObstacleRequestBody {
+	return ReportedDesignUpdateObstacleRequestBody{
+		kind:        ReportedDesignUpdateObstacleRequestBodyKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u ReportedDesignUpdateObstacleRequestBody) AsCannotApply() (_ *ReportedDesignUpdateObstacleCannotApplyRequestBody, ok bool) {
+	if u.kind != ReportedDesignUpdateObstacleRequestBodyKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *ReportedDesignUpdateObstacleRequestBody) SetCannotApply(v *ReportedDesignUpdateObstacleCannotApplyRequestBody) {
+	*u = ReportedDesignUpdateObstacleRequestBody{
+		kind:        ReportedDesignUpdateObstacleRequestBodyKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ReportedDesignUpdateObstacleRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ReportedDesignUpdateObstacleRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion),
+			string(ReportedDesignUpdateObstacleRequestBodyKindCannotApply),
+		})
+	case ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "ReportedDesignUpdateObstacleRequestBody")
+		}
+		return u.openedQuestion, nil
+	case ReportedDesignUpdateObstacleRequestBodyKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "ReportedDesignUpdateObstacleRequestBody")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion),
+			string(ReportedDesignUpdateObstacleRequestBodyKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ReportedDesignUpdateObstacleRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReportedDesignUpdateObstacleRequestBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ReportedDesignUpdateObstacleRequestBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReportedDesignUpdateObstacleRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion):
+		var v *ReportedDesignUpdateObstacleOpenedQuestionRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpenedQuestion(v)
+	case string(ReportedDesignUpdateObstacleRequestBodyKindCannotApply):
+		var v *ReportedDesignUpdateObstacleCannotApplyRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCannotApply(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ReportedDesignUpdateObstacleRequestBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion),
+			string(ReportedDesignUpdateObstacleRequestBodyKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// RunApprovalObservationResponseBody holds exactly one of its branch values.
+type RunApprovalObservationResponseBody struct {
+	kind       RunApprovalObservationResponseBodyKind
+	available  *RunApprovalAvailableResponseBody
+	blocked    *RunApprovalBlockedResponseBody
+	recorded   *PromotionApprovalResponseBody
+	unverified *UnverifiedApprovalResponseBody
+}
+
+// RunApprovalObservationResponseBodyKind records which RunApprovalObservationResponseBody branch is selected.
+type RunApprovalObservationResponseBodyKind string
+
+const (
+	// RunApprovalObservationResponseBodyKindAvailable identifies the available branch.
+	RunApprovalObservationResponseBodyKindAvailable RunApprovalObservationResponseBodyKind = "available"
+	// RunApprovalObservationResponseBodyKindBlocked identifies the blocked branch.
+	RunApprovalObservationResponseBodyKindBlocked RunApprovalObservationResponseBodyKind = "blocked"
+	// RunApprovalObservationResponseBodyKindRecorded identifies the recorded branch.
+	RunApprovalObservationResponseBodyKindRecorded RunApprovalObservationResponseBodyKind = "recorded"
+	// RunApprovalObservationResponseBodyKindUnverified identifies the unverified branch.
+	RunApprovalObservationResponseBodyKindUnverified RunApprovalObservationResponseBodyKind = "unverified"
+)
+
+// Kind returns the selected branch.
+func (u RunApprovalObservationResponseBody) Kind() RunApprovalObservationResponseBodyKind {
+	return u.kind
+}
+
+// NewRunApprovalObservationResponseBodyAvailable constructs RunApprovalObservationResponseBody with the available branch set.
+func NewRunApprovalObservationResponseBodyAvailable(v *RunApprovalAvailableResponseBody) RunApprovalObservationResponseBody {
+	return RunApprovalObservationResponseBody{
+		kind:      RunApprovalObservationResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u RunApprovalObservationResponseBody) AsAvailable() (_ *RunApprovalAvailableResponseBody, ok bool) {
+	if u.kind != RunApprovalObservationResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *RunApprovalObservationResponseBody) SetAvailable(v *RunApprovalAvailableResponseBody) {
+	*u = RunApprovalObservationResponseBody{
+		kind:      RunApprovalObservationResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewRunApprovalObservationResponseBodyBlocked constructs RunApprovalObservationResponseBody with the blocked branch set.
+func NewRunApprovalObservationResponseBodyBlocked(v *RunApprovalBlockedResponseBody) RunApprovalObservationResponseBody {
+	return RunApprovalObservationResponseBody{
+		kind:    RunApprovalObservationResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u RunApprovalObservationResponseBody) AsBlocked() (_ *RunApprovalBlockedResponseBody, ok bool) {
+	if u.kind != RunApprovalObservationResponseBodyKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *RunApprovalObservationResponseBody) SetBlocked(v *RunApprovalBlockedResponseBody) {
+	*u = RunApprovalObservationResponseBody{
+		kind:    RunApprovalObservationResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// NewRunApprovalObservationResponseBodyRecorded constructs RunApprovalObservationResponseBody with the recorded branch set.
+func NewRunApprovalObservationResponseBodyRecorded(v *PromotionApprovalResponseBody) RunApprovalObservationResponseBody {
+	return RunApprovalObservationResponseBody{
+		kind:     RunApprovalObservationResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u RunApprovalObservationResponseBody) AsRecorded() (_ *PromotionApprovalResponseBody, ok bool) {
+	if u.kind != RunApprovalObservationResponseBodyKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *RunApprovalObservationResponseBody) SetRecorded(v *PromotionApprovalResponseBody) {
+	*u = RunApprovalObservationResponseBody{
+		kind:     RunApprovalObservationResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewRunApprovalObservationResponseBodyUnverified constructs RunApprovalObservationResponseBody with the unverified branch set.
+func NewRunApprovalObservationResponseBodyUnverified(v *UnverifiedApprovalResponseBody) RunApprovalObservationResponseBody {
+	return RunApprovalObservationResponseBody{
+		kind:       RunApprovalObservationResponseBodyKindUnverified,
+		unverified: v,
+	}
+}
+
+// AsUnverified returns the value when the unverified branch is selected.
+func (u RunApprovalObservationResponseBody) AsUnverified() (_ *UnverifiedApprovalResponseBody, ok bool) {
+	if u.kind != RunApprovalObservationResponseBodyKindUnverified {
+		return
+	}
+	return u.unverified, true
+}
+
+// SetUnverified selects the unverified branch and stores v.
+func (u *RunApprovalObservationResponseBody) SetUnverified(v *UnverifiedApprovalResponseBody) {
+	*u = RunApprovalObservationResponseBody{
+		kind:       RunApprovalObservationResponseBodyKindUnverified,
+		unverified: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunApprovalObservationResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunApprovalObservationResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunApprovalObservationResponseBodyKindAvailable),
+			string(RunApprovalObservationResponseBodyKindBlocked),
+			string(RunApprovalObservationResponseBodyKindRecorded),
+			string(RunApprovalObservationResponseBodyKindUnverified),
+		})
+	case RunApprovalObservationResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservationResponseBody")
+		}
+		return u.available, nil
+	case RunApprovalObservationResponseBodyKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservationResponseBody")
+		}
+		return u.blocked, nil
+	case RunApprovalObservationResponseBodyKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservationResponseBody")
+		}
+		return u.recorded, nil
+	case RunApprovalObservationResponseBodyKindUnverified:
+		if u.unverified == nil {
+			return nil, goa.MissingFieldError("value", "RunApprovalObservationResponseBody")
+		}
+		return u.unverified, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunApprovalObservationResponseBodyKindAvailable),
+			string(RunApprovalObservationResponseBodyKindBlocked),
+			string(RunApprovalObservationResponseBodyKindRecorded),
+			string(RunApprovalObservationResponseBodyKindUnverified),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunApprovalObservationResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -16611,7 +14662,7 @@ func (u TestsResponseBody) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("TestsResponseBody branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("RunApprovalObservationResponseBody branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -16622,14 +14673,14 @@ func (u TestsResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *TestsResponseBody) UnmarshalJSON(data []byte) error {
+func (u *RunApprovalObservationResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "TestsResponseBody")
+		return goa.MissingFieldError("state", "RunApprovalObservationResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -16648,53 +14699,1693 @@ func (u *TestsResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(TestsResponseBodyKindNotUsed):
-		var v *TestsNotUsedResponseBody
+	case string(RunApprovalObservationResponseBodyKindAvailable):
+		var v *RunApprovalAvailableResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetNotUsed(v)
-	case string(TestsResponseBodyKindAssigned):
-		var v *TestsAssignedResponseBody
+		u.SetAvailable(v)
+	case string(RunApprovalObservationResponseBodyKindBlocked):
+		var v *RunApprovalBlockedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetAssigned(v)
-	case string(TestsResponseBodyKindReported):
-		var v *TestsReportedResponseBody
+		u.SetBlocked(v)
+	case string(RunApprovalObservationResponseBodyKindRecorded):
+		var v *PromotionApprovalResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetReported(v)
-	case string(TestsResponseBodyKindNeedsChanges):
-		var v *TestsNeedChangesResponseBody
+		u.SetRecorded(v)
+	case string(RunApprovalObservationResponseBodyKindUnverified):
+		var v *UnverifiedApprovalResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetNeedsChanges(v)
-	case string(TestsResponseBodyKindAccepted):
-		var v *TestsAcceptedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetAccepted(v)
-	case string(TestsResponseBodyKindCouldNotRun):
-		var v *TestsCouldNotRunResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetCouldNotRun(v)
+		u.SetUnverified(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "TestsResponseBody")
+			return goa.MissingFieldError("state", "RunApprovalObservationResponseBody")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(TestsResponseBodyKindNotUsed),
-			string(TestsResponseBodyKindAssigned),
-			string(TestsResponseBodyKindReported),
-			string(TestsResponseBodyKindNeedsChanges),
-			string(TestsResponseBodyKindAccepted),
-			string(TestsResponseBodyKindCouldNotRun),
+			string(RunApprovalObservationResponseBodyKindAvailable),
+			string(RunApprovalObservationResponseBodyKindBlocked),
+			string(RunApprovalObservationResponseBodyKindRecorded),
+			string(RunApprovalObservationResponseBodyKindUnverified),
+		})
+	}
+	return nil
+}
+
+// RunStoryEvidenceResponseBody holds exactly one of its branch values.
+type RunStoryEvidenceResponseBody struct {
+	kind        RunStoryEvidenceResponseBodyKind
+	recorded    *RecordedRunStoryResponseBody
+	notRecorded *RunStoryNotRecordedResponseBody
+}
+
+// RunStoryEvidenceResponseBodyKind records which RunStoryEvidenceResponseBody branch is selected.
+type RunStoryEvidenceResponseBodyKind string
+
+const (
+	// RunStoryEvidenceResponseBodyKindRecorded identifies the recorded branch.
+	RunStoryEvidenceResponseBodyKindRecorded RunStoryEvidenceResponseBodyKind = "recorded"
+	// RunStoryEvidenceResponseBodyKindNotRecorded identifies the not_recorded branch.
+	RunStoryEvidenceResponseBodyKindNotRecorded RunStoryEvidenceResponseBodyKind = "not_recorded"
+)
+
+// Kind returns the selected branch.
+func (u RunStoryEvidenceResponseBody) Kind() RunStoryEvidenceResponseBodyKind {
+	return u.kind
+}
+
+// NewRunStoryEvidenceResponseBodyRecorded constructs RunStoryEvidenceResponseBody with the recorded branch set.
+func NewRunStoryEvidenceResponseBodyRecorded(v *RecordedRunStoryResponseBody) RunStoryEvidenceResponseBody {
+	return RunStoryEvidenceResponseBody{
+		kind:     RunStoryEvidenceResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u RunStoryEvidenceResponseBody) AsRecorded() (_ *RecordedRunStoryResponseBody, ok bool) {
+	if u.kind != RunStoryEvidenceResponseBodyKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *RunStoryEvidenceResponseBody) SetRecorded(v *RecordedRunStoryResponseBody) {
+	*u = RunStoryEvidenceResponseBody{
+		kind:     RunStoryEvidenceResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewRunStoryEvidenceResponseBodyNotRecorded constructs RunStoryEvidenceResponseBody with the not_recorded branch set.
+func NewRunStoryEvidenceResponseBodyNotRecorded(v *RunStoryNotRecordedResponseBody) RunStoryEvidenceResponseBody {
+	return RunStoryEvidenceResponseBody{
+		kind:        RunStoryEvidenceResponseBodyKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// AsNotRecorded returns the value when the not_recorded branch is selected.
+func (u RunStoryEvidenceResponseBody) AsNotRecorded() (_ *RunStoryNotRecordedResponseBody, ok bool) {
+	if u.kind != RunStoryEvidenceResponseBodyKindNotRecorded {
+		return
+	}
+	return u.notRecorded, true
+}
+
+// SetNotRecorded selects the not_recorded branch and stores v.
+func (u *RunStoryEvidenceResponseBody) SetNotRecorded(v *RunStoryNotRecordedResponseBody) {
+	*u = RunStoryEvidenceResponseBody{
+		kind:        RunStoryEvidenceResponseBodyKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunStoryEvidenceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunStoryEvidenceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunStoryEvidenceResponseBodyKindRecorded),
+			string(RunStoryEvidenceResponseBodyKindNotRecorded),
+		})
+	case RunStoryEvidenceResponseBodyKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryEvidenceResponseBody")
+		}
+		return u.recorded, nil
+	case RunStoryEvidenceResponseBodyKindNotRecorded:
+		if u.notRecorded == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryEvidenceResponseBody")
+		}
+		return u.notRecorded, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunStoryEvidenceResponseBodyKindRecorded),
+			string(RunStoryEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunStoryEvidenceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunStoryEvidenceResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunStoryEvidenceResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunStoryEvidenceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunStoryEvidenceResponseBodyKindRecorded):
+		var v *RecordedRunStoryResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(RunStoryEvidenceResponseBodyKindNotRecorded):
+		var v *RunStoryNotRecordedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotRecorded(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunStoryEvidenceResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunStoryEvidenceResponseBodyKindRecorded),
+			string(RunStoryEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// RunStoryTestMappingResponseBody holds exactly one of its branch values.
+type RunStoryTestMappingResponseBody struct {
+	kind                    RunStoryTestMappingResponseBodyKind
+	mapped                  *RunStoryMappingResponseBody
+	notRecordedForEvaluator *RunEvaluatorMappingUnknownResponseBody
+}
+
+// RunStoryTestMappingResponseBodyKind records which RunStoryTestMappingResponseBody branch is selected.
+type RunStoryTestMappingResponseBodyKind string
+
+const (
+	// RunStoryTestMappingResponseBodyKindMapped identifies the mapped branch.
+	RunStoryTestMappingResponseBodyKindMapped RunStoryTestMappingResponseBodyKind = "mapped"
+	// RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator identifies the not_recorded_for_evaluator branch.
+	RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator RunStoryTestMappingResponseBodyKind = "not_recorded_for_evaluator"
+)
+
+// Kind returns the selected branch.
+func (u RunStoryTestMappingResponseBody) Kind() RunStoryTestMappingResponseBodyKind {
+	return u.kind
+}
+
+// NewRunStoryTestMappingResponseBodyMapped constructs RunStoryTestMappingResponseBody with the mapped branch set.
+func NewRunStoryTestMappingResponseBodyMapped(v *RunStoryMappingResponseBody) RunStoryTestMappingResponseBody {
+	return RunStoryTestMappingResponseBody{
+		kind:   RunStoryTestMappingResponseBodyKindMapped,
+		mapped: v,
+	}
+}
+
+// AsMapped returns the value when the mapped branch is selected.
+func (u RunStoryTestMappingResponseBody) AsMapped() (_ *RunStoryMappingResponseBody, ok bool) {
+	if u.kind != RunStoryTestMappingResponseBodyKindMapped {
+		return
+	}
+	return u.mapped, true
+}
+
+// SetMapped selects the mapped branch and stores v.
+func (u *RunStoryTestMappingResponseBody) SetMapped(v *RunStoryMappingResponseBody) {
+	*u = RunStoryTestMappingResponseBody{
+		kind:   RunStoryTestMappingResponseBodyKindMapped,
+		mapped: v,
+	}
+}
+
+// NewRunStoryTestMappingResponseBodyNotRecordedForEvaluator constructs RunStoryTestMappingResponseBody with the not_recorded_for_evaluator branch set.
+func NewRunStoryTestMappingResponseBodyNotRecordedForEvaluator(v *RunEvaluatorMappingUnknownResponseBody) RunStoryTestMappingResponseBody {
+	return RunStoryTestMappingResponseBody{
+		kind:                    RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator,
+		notRecordedForEvaluator: v,
+	}
+}
+
+// AsNotRecordedForEvaluator returns the value when the not_recorded_for_evaluator branch is selected.
+func (u RunStoryTestMappingResponseBody) AsNotRecordedForEvaluator() (_ *RunEvaluatorMappingUnknownResponseBody, ok bool) {
+	if u.kind != RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator {
+		return
+	}
+	return u.notRecordedForEvaluator, true
+}
+
+// SetNotRecordedForEvaluator selects the not_recorded_for_evaluator branch and stores v.
+func (u *RunStoryTestMappingResponseBody) SetNotRecordedForEvaluator(v *RunEvaluatorMappingUnknownResponseBody) {
+	*u = RunStoryTestMappingResponseBody{
+		kind:                    RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator,
+		notRecordedForEvaluator: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunStoryTestMappingResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunStoryTestMappingResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunStoryTestMappingResponseBodyKindMapped),
+			string(RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator),
+		})
+	case RunStoryTestMappingResponseBodyKindMapped:
+		if u.mapped == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryTestMappingResponseBody")
+		}
+		return u.mapped, nil
+	case RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator:
+		if u.notRecordedForEvaluator == nil {
+			return nil, goa.MissingFieldError("value", "RunStoryTestMappingResponseBody")
+		}
+		return u.notRecordedForEvaluator, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunStoryTestMappingResponseBodyKindMapped),
+			string(RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunStoryTestMappingResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunStoryTestMappingResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunStoryTestMappingResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunStoryTestMappingResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunStoryTestMappingResponseBodyKindMapped):
+		var v *RunStoryMappingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMapped(v)
+	case string(RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator):
+		var v *RunEvaluatorMappingUnknownResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotRecordedForEvaluator(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunStoryTestMappingResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunStoryTestMappingResponseBodyKindMapped),
+			string(RunStoryTestMappingResponseBodyKindNotRecordedForEvaluator),
+		})
+	}
+	return nil
+}
+
+// RunTestCoverageEvidenceResponseBody holds exactly one of its branch values.
+type RunTestCoverageEvidenceResponseBody struct {
+	kind        RunTestCoverageEvidenceResponseBodyKind
+	recorded    *RecordedTestCoverageResponseBody
+	notRecorded *TestCoverageNotRecordedResponseBody
+}
+
+// RunTestCoverageEvidenceResponseBodyKind records which RunTestCoverageEvidenceResponseBody branch is selected.
+type RunTestCoverageEvidenceResponseBodyKind string
+
+const (
+	// RunTestCoverageEvidenceResponseBodyKindRecorded identifies the recorded branch.
+	RunTestCoverageEvidenceResponseBodyKindRecorded RunTestCoverageEvidenceResponseBodyKind = "recorded"
+	// RunTestCoverageEvidenceResponseBodyKindNotRecorded identifies the not_recorded branch.
+	RunTestCoverageEvidenceResponseBodyKindNotRecorded RunTestCoverageEvidenceResponseBodyKind = "not_recorded"
+)
+
+// Kind returns the selected branch.
+func (u RunTestCoverageEvidenceResponseBody) Kind() RunTestCoverageEvidenceResponseBodyKind {
+	return u.kind
+}
+
+// NewRunTestCoverageEvidenceResponseBodyRecorded constructs RunTestCoverageEvidenceResponseBody with the recorded branch set.
+func NewRunTestCoverageEvidenceResponseBodyRecorded(v *RecordedTestCoverageResponseBody) RunTestCoverageEvidenceResponseBody {
+	return RunTestCoverageEvidenceResponseBody{
+		kind:     RunTestCoverageEvidenceResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u RunTestCoverageEvidenceResponseBody) AsRecorded() (_ *RecordedTestCoverageResponseBody, ok bool) {
+	if u.kind != RunTestCoverageEvidenceResponseBodyKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *RunTestCoverageEvidenceResponseBody) SetRecorded(v *RecordedTestCoverageResponseBody) {
+	*u = RunTestCoverageEvidenceResponseBody{
+		kind:     RunTestCoverageEvidenceResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewRunTestCoverageEvidenceResponseBodyNotRecorded constructs RunTestCoverageEvidenceResponseBody with the not_recorded branch set.
+func NewRunTestCoverageEvidenceResponseBodyNotRecorded(v *TestCoverageNotRecordedResponseBody) RunTestCoverageEvidenceResponseBody {
+	return RunTestCoverageEvidenceResponseBody{
+		kind:        RunTestCoverageEvidenceResponseBodyKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// AsNotRecorded returns the value when the not_recorded branch is selected.
+func (u RunTestCoverageEvidenceResponseBody) AsNotRecorded() (_ *TestCoverageNotRecordedResponseBody, ok bool) {
+	if u.kind != RunTestCoverageEvidenceResponseBodyKindNotRecorded {
+		return
+	}
+	return u.notRecorded, true
+}
+
+// SetNotRecorded selects the not_recorded branch and stores v.
+func (u *RunTestCoverageEvidenceResponseBody) SetNotRecorded(v *TestCoverageNotRecordedResponseBody) {
+	*u = RunTestCoverageEvidenceResponseBody{
+		kind:        RunTestCoverageEvidenceResponseBodyKindNotRecorded,
+		notRecorded: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RunTestCoverageEvidenceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RunTestCoverageEvidenceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(RunTestCoverageEvidenceResponseBodyKindRecorded),
+			string(RunTestCoverageEvidenceResponseBodyKindNotRecorded),
+		})
+	case RunTestCoverageEvidenceResponseBodyKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "RunTestCoverageEvidenceResponseBody")
+		}
+		return u.recorded, nil
+	case RunTestCoverageEvidenceResponseBodyKindNotRecorded:
+		if u.notRecorded == nil {
+			return nil, goa.MissingFieldError("value", "RunTestCoverageEvidenceResponseBody")
+		}
+		return u.notRecorded, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(RunTestCoverageEvidenceResponseBodyKindRecorded),
+			string(RunTestCoverageEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u RunTestCoverageEvidenceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("RunTestCoverageEvidenceResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *RunTestCoverageEvidenceResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "RunTestCoverageEvidenceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(RunTestCoverageEvidenceResponseBodyKindRecorded):
+		var v *RecordedTestCoverageResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(RunTestCoverageEvidenceResponseBodyKindNotRecorded):
+		var v *TestCoverageNotRecordedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotRecorded(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "RunTestCoverageEvidenceResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(RunTestCoverageEvidenceResponseBodyKindRecorded),
+			string(RunTestCoverageEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// TeamMessageSubjectRequestBody holds exactly one of its branch values.
+type TeamMessageSubjectRequestBody struct {
+	kind                TeamMessageSubjectRequestBodyKind
+	refineChange        *ChangeRevisionRefRequestBody
+	reviseAnswers       *DraftAmbiguityAnswersRequestBody
+	architectureElement *ArchitectureElementRefRequestBody
+	storyFlow           *StoryFlowRefRequestBody
+}
+
+// TeamMessageSubjectRequestBodyKind records which TeamMessageSubjectRequestBody branch is selected.
+type TeamMessageSubjectRequestBodyKind string
+
+const (
+	// TeamMessageSubjectRequestBodyKindRefineChange identifies the refine_change branch.
+	TeamMessageSubjectRequestBodyKindRefineChange TeamMessageSubjectRequestBodyKind = "refine_change"
+	// TeamMessageSubjectRequestBodyKindReviseAnswers identifies the revise_answers branch.
+	TeamMessageSubjectRequestBodyKindReviseAnswers TeamMessageSubjectRequestBodyKind = "revise_answers"
+	// TeamMessageSubjectRequestBodyKindArchitectureElement identifies the architecture_element branch.
+	TeamMessageSubjectRequestBodyKindArchitectureElement TeamMessageSubjectRequestBodyKind = "architecture_element"
+	// TeamMessageSubjectRequestBodyKindStoryFlow identifies the story_flow branch.
+	TeamMessageSubjectRequestBodyKindStoryFlow TeamMessageSubjectRequestBodyKind = "story_flow"
+)
+
+// Kind returns the selected branch.
+func (u TeamMessageSubjectRequestBody) Kind() TeamMessageSubjectRequestBodyKind {
+	return u.kind
+}
+
+// NewTeamMessageSubjectRequestBodyRefineChange constructs TeamMessageSubjectRequestBody with the refine_change branch set.
+func NewTeamMessageSubjectRequestBodyRefineChange(v *ChangeRevisionRefRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:         TeamMessageSubjectRequestBodyKindRefineChange,
+		refineChange: v,
+	}
+}
+
+// AsRefineChange returns the value when the refine_change branch is selected.
+func (u TeamMessageSubjectRequestBody) AsRefineChange() (_ *ChangeRevisionRefRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindRefineChange {
+		return
+	}
+	return u.refineChange, true
+}
+
+// SetRefineChange selects the refine_change branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetRefineChange(v *ChangeRevisionRefRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:         TeamMessageSubjectRequestBodyKindRefineChange,
+		refineChange: v,
+	}
+}
+
+// NewTeamMessageSubjectRequestBodyReviseAnswers constructs TeamMessageSubjectRequestBody with the revise_answers branch set.
+func NewTeamMessageSubjectRequestBodyReviseAnswers(v *DraftAmbiguityAnswersRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:          TeamMessageSubjectRequestBodyKindReviseAnswers,
+		reviseAnswers: v,
+	}
+}
+
+// AsReviseAnswers returns the value when the revise_answers branch is selected.
+func (u TeamMessageSubjectRequestBody) AsReviseAnswers() (_ *DraftAmbiguityAnswersRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindReviseAnswers {
+		return
+	}
+	return u.reviseAnswers, true
+}
+
+// SetReviseAnswers selects the revise_answers branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetReviseAnswers(v *DraftAmbiguityAnswersRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:          TeamMessageSubjectRequestBodyKindReviseAnswers,
+		reviseAnswers: v,
+	}
+}
+
+// NewTeamMessageSubjectRequestBodyArchitectureElement constructs TeamMessageSubjectRequestBody with the architecture_element branch set.
+func NewTeamMessageSubjectRequestBodyArchitectureElement(v *ArchitectureElementRefRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:                TeamMessageSubjectRequestBodyKindArchitectureElement,
+		architectureElement: v,
+	}
+}
+
+// AsArchitectureElement returns the value when the architecture_element branch is selected.
+func (u TeamMessageSubjectRequestBody) AsArchitectureElement() (_ *ArchitectureElementRefRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindArchitectureElement {
+		return
+	}
+	return u.architectureElement, true
+}
+
+// SetArchitectureElement selects the architecture_element branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetArchitectureElement(v *ArchitectureElementRefRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:                TeamMessageSubjectRequestBodyKindArchitectureElement,
+		architectureElement: v,
+	}
+}
+
+// NewTeamMessageSubjectRequestBodyStoryFlow constructs TeamMessageSubjectRequestBody with the story_flow branch set.
+func NewTeamMessageSubjectRequestBodyStoryFlow(v *StoryFlowRefRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:      TeamMessageSubjectRequestBodyKindStoryFlow,
+		storyFlow: v,
+	}
+}
+
+// AsStoryFlow returns the value when the story_flow branch is selected.
+func (u TeamMessageSubjectRequestBody) AsStoryFlow() (_ *StoryFlowRefRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindStoryFlow {
+		return
+	}
+	return u.storyFlow, true
+}
+
+// SetStoryFlow selects the story_flow branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetStoryFlow(v *StoryFlowRefRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:      TeamMessageSubjectRequestBodyKindStoryFlow,
+		storyFlow: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TeamMessageSubjectRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TeamMessageSubjectRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(TeamMessageSubjectRequestBodyKindRefineChange),
+			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
+			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
+			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+		})
+	case TeamMessageSubjectRequestBodyKindRefineChange:
+		if u.refineChange == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.refineChange, nil
+	case TeamMessageSubjectRequestBodyKindReviseAnswers:
+		if u.reviseAnswers == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.reviseAnswers, nil
+	case TeamMessageSubjectRequestBodyKindArchitectureElement:
+		if u.architectureElement == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.architectureElement, nil
+	case TeamMessageSubjectRequestBodyKindStoryFlow:
+		if u.storyFlow == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.storyFlow, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(TeamMessageSubjectRequestBodyKindRefineChange),
+			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
+			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
+			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u TeamMessageSubjectRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(TeamMessageSubjectRequestBodyKindRefineChange):
+		var v *ChangeRevisionRefRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRefineChange(v)
+	case string(TeamMessageSubjectRequestBodyKindReviseAnswers):
+		var v *DraftAmbiguityAnswersRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReviseAnswers(v)
+	case string(TeamMessageSubjectRequestBodyKindArchitectureElement):
+		var v *ArchitectureElementRefRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetArchitectureElement(v)
+	case string(TeamMessageSubjectRequestBodyKindStoryFlow):
+		var v *StoryFlowRefRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStoryFlow(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "TeamMessageSubjectRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(TeamMessageSubjectRequestBodyKindRefineChange),
+			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
+			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
+			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+		})
+	}
+	return nil
+}
+
+// TerminalClientEventStreamingBody holds exactly one of its branch values.
+type TerminalClientEventStreamingBody struct {
+	kind   TerminalClientEventStreamingBodyKind
+	input  *TerminalInputFrameStreamingBody
+	resize *TerminalResizeStreamingBody
+	focus  *TerminalFocusFrameStreamingBody
+	credit *TerminalCreditFrameStreamingBody
+}
+
+// TerminalClientEventStreamingBodyKind records which TerminalClientEventStreamingBody branch is selected.
+type TerminalClientEventStreamingBodyKind string
+
+const (
+	// TerminalClientEventStreamingBodyKindInput identifies the input branch.
+	TerminalClientEventStreamingBodyKindInput TerminalClientEventStreamingBodyKind = "input"
+	// TerminalClientEventStreamingBodyKindResize identifies the resize branch.
+	TerminalClientEventStreamingBodyKindResize TerminalClientEventStreamingBodyKind = "resize"
+	// TerminalClientEventStreamingBodyKindFocus identifies the focus branch.
+	TerminalClientEventStreamingBodyKindFocus TerminalClientEventStreamingBodyKind = "focus"
+	// TerminalClientEventStreamingBodyKindCredit identifies the credit branch.
+	TerminalClientEventStreamingBodyKindCredit TerminalClientEventStreamingBodyKind = "credit"
+)
+
+// Kind returns the selected branch.
+func (u TerminalClientEventStreamingBody) Kind() TerminalClientEventStreamingBodyKind {
+	return u.kind
+}
+
+// NewTerminalClientEventStreamingBodyInput constructs TerminalClientEventStreamingBody with the input branch set.
+func NewTerminalClientEventStreamingBodyInput(v *TerminalInputFrameStreamingBody) TerminalClientEventStreamingBody {
+	return TerminalClientEventStreamingBody{
+		kind:  TerminalClientEventStreamingBodyKindInput,
+		input: v,
+	}
+}
+
+// AsInput returns the value when the input branch is selected.
+func (u TerminalClientEventStreamingBody) AsInput() (_ *TerminalInputFrameStreamingBody, ok bool) {
+	if u.kind != TerminalClientEventStreamingBodyKindInput {
+		return
+	}
+	return u.input, true
+}
+
+// SetInput selects the input branch and stores v.
+func (u *TerminalClientEventStreamingBody) SetInput(v *TerminalInputFrameStreamingBody) {
+	*u = TerminalClientEventStreamingBody{
+		kind:  TerminalClientEventStreamingBodyKindInput,
+		input: v,
+	}
+}
+
+// NewTerminalClientEventStreamingBodyResize constructs TerminalClientEventStreamingBody with the resize branch set.
+func NewTerminalClientEventStreamingBodyResize(v *TerminalResizeStreamingBody) TerminalClientEventStreamingBody {
+	return TerminalClientEventStreamingBody{
+		kind:   TerminalClientEventStreamingBodyKindResize,
+		resize: v,
+	}
+}
+
+// AsResize returns the value when the resize branch is selected.
+func (u TerminalClientEventStreamingBody) AsResize() (_ *TerminalResizeStreamingBody, ok bool) {
+	if u.kind != TerminalClientEventStreamingBodyKindResize {
+		return
+	}
+	return u.resize, true
+}
+
+// SetResize selects the resize branch and stores v.
+func (u *TerminalClientEventStreamingBody) SetResize(v *TerminalResizeStreamingBody) {
+	*u = TerminalClientEventStreamingBody{
+		kind:   TerminalClientEventStreamingBodyKindResize,
+		resize: v,
+	}
+}
+
+// NewTerminalClientEventStreamingBodyFocus constructs TerminalClientEventStreamingBody with the focus branch set.
+func NewTerminalClientEventStreamingBodyFocus(v *TerminalFocusFrameStreamingBody) TerminalClientEventStreamingBody {
+	return TerminalClientEventStreamingBody{
+		kind:  TerminalClientEventStreamingBodyKindFocus,
+		focus: v,
+	}
+}
+
+// AsFocus returns the value when the focus branch is selected.
+func (u TerminalClientEventStreamingBody) AsFocus() (_ *TerminalFocusFrameStreamingBody, ok bool) {
+	if u.kind != TerminalClientEventStreamingBodyKindFocus {
+		return
+	}
+	return u.focus, true
+}
+
+// SetFocus selects the focus branch and stores v.
+func (u *TerminalClientEventStreamingBody) SetFocus(v *TerminalFocusFrameStreamingBody) {
+	*u = TerminalClientEventStreamingBody{
+		kind:  TerminalClientEventStreamingBodyKindFocus,
+		focus: v,
+	}
+}
+
+// NewTerminalClientEventStreamingBodyCredit constructs TerminalClientEventStreamingBody with the credit branch set.
+func NewTerminalClientEventStreamingBodyCredit(v *TerminalCreditFrameStreamingBody) TerminalClientEventStreamingBody {
+	return TerminalClientEventStreamingBody{
+		kind:   TerminalClientEventStreamingBodyKindCredit,
+		credit: v,
+	}
+}
+
+// AsCredit returns the value when the credit branch is selected.
+func (u TerminalClientEventStreamingBody) AsCredit() (_ *TerminalCreditFrameStreamingBody, ok bool) {
+	if u.kind != TerminalClientEventStreamingBodyKindCredit {
+		return
+	}
+	return u.credit, true
+}
+
+// SetCredit selects the credit branch and stores v.
+func (u *TerminalClientEventStreamingBody) SetCredit(v *TerminalCreditFrameStreamingBody) {
+	*u = TerminalClientEventStreamingBody{
+		kind:   TerminalClientEventStreamingBodyKindCredit,
+		credit: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TerminalClientEventStreamingBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TerminalClientEventStreamingBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(TerminalClientEventStreamingBodyKindInput),
+			string(TerminalClientEventStreamingBodyKindResize),
+			string(TerminalClientEventStreamingBodyKindFocus),
+			string(TerminalClientEventStreamingBodyKindCredit),
+		})
+	case TerminalClientEventStreamingBodyKindInput:
+		if u.input == nil {
+			return nil, goa.MissingFieldError("value", "TerminalClientEventStreamingBody")
+		}
+		return u.input, nil
+	case TerminalClientEventStreamingBodyKindResize:
+		if u.resize == nil {
+			return nil, goa.MissingFieldError("value", "TerminalClientEventStreamingBody")
+		}
+		return u.resize, nil
+	case TerminalClientEventStreamingBodyKindFocus:
+		if u.focus == nil {
+			return nil, goa.MissingFieldError("value", "TerminalClientEventStreamingBody")
+		}
+		return u.focus, nil
+	case TerminalClientEventStreamingBodyKindCredit:
+		if u.credit == nil {
+			return nil, goa.MissingFieldError("value", "TerminalClientEventStreamingBody")
+		}
+		return u.credit, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(TerminalClientEventStreamingBodyKindInput),
+			string(TerminalClientEventStreamingBodyKindResize),
+			string(TerminalClientEventStreamingBodyKindFocus),
+			string(TerminalClientEventStreamingBodyKindCredit),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TerminalClientEventStreamingBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("TerminalClientEventStreamingBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TerminalClientEventStreamingBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "TerminalClientEventStreamingBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TerminalClientEventStreamingBodyKindInput):
+		var v *TerminalInputFrameStreamingBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetInput(v)
+	case string(TerminalClientEventStreamingBodyKindResize):
+		var v *TerminalResizeStreamingBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResize(v)
+	case string(TerminalClientEventStreamingBodyKindFocus):
+		var v *TerminalFocusFrameStreamingBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFocus(v)
+	case string(TerminalClientEventStreamingBodyKindCredit):
+		var v *TerminalCreditFrameStreamingBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCredit(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "TerminalClientEventStreamingBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(TerminalClientEventStreamingBodyKindInput),
+			string(TerminalClientEventStreamingBodyKindResize),
+			string(TerminalClientEventStreamingBodyKindFocus),
+			string(TerminalClientEventStreamingBodyKindCredit),
+		})
+	}
+	return nil
+}
+
+// TerminalServerEventResponseBody holds exactly one of its branch values.
+type TerminalServerEventResponseBody struct {
+	kind   TerminalServerEventResponseBodyKind
+	output *TerminalOutputFrameResponseBody
+	resize *TerminalResizeResponseBody
+	closed *TerminalClosedResponseBody
+}
+
+// TerminalServerEventResponseBodyKind records which TerminalServerEventResponseBody branch is selected.
+type TerminalServerEventResponseBodyKind string
+
+const (
+	// TerminalServerEventResponseBodyKindOutput identifies the output branch.
+	TerminalServerEventResponseBodyKindOutput TerminalServerEventResponseBodyKind = "output"
+	// TerminalServerEventResponseBodyKindResize identifies the resize branch.
+	TerminalServerEventResponseBodyKindResize TerminalServerEventResponseBodyKind = "resize"
+	// TerminalServerEventResponseBodyKindClosed identifies the closed branch.
+	TerminalServerEventResponseBodyKindClosed TerminalServerEventResponseBodyKind = "closed"
+)
+
+// Kind returns the selected branch.
+func (u TerminalServerEventResponseBody) Kind() TerminalServerEventResponseBodyKind {
+	return u.kind
+}
+
+// NewTerminalServerEventResponseBodyOutput constructs TerminalServerEventResponseBody with the output branch set.
+func NewTerminalServerEventResponseBodyOutput(v *TerminalOutputFrameResponseBody) TerminalServerEventResponseBody {
+	return TerminalServerEventResponseBody{
+		kind:   TerminalServerEventResponseBodyKindOutput,
+		output: v,
+	}
+}
+
+// AsOutput returns the value when the output branch is selected.
+func (u TerminalServerEventResponseBody) AsOutput() (_ *TerminalOutputFrameResponseBody, ok bool) {
+	if u.kind != TerminalServerEventResponseBodyKindOutput {
+		return
+	}
+	return u.output, true
+}
+
+// SetOutput selects the output branch and stores v.
+func (u *TerminalServerEventResponseBody) SetOutput(v *TerminalOutputFrameResponseBody) {
+	*u = TerminalServerEventResponseBody{
+		kind:   TerminalServerEventResponseBodyKindOutput,
+		output: v,
+	}
+}
+
+// NewTerminalServerEventResponseBodyResize constructs TerminalServerEventResponseBody with the resize branch set.
+func NewTerminalServerEventResponseBodyResize(v *TerminalResizeResponseBody) TerminalServerEventResponseBody {
+	return TerminalServerEventResponseBody{
+		kind:   TerminalServerEventResponseBodyKindResize,
+		resize: v,
+	}
+}
+
+// AsResize returns the value when the resize branch is selected.
+func (u TerminalServerEventResponseBody) AsResize() (_ *TerminalResizeResponseBody, ok bool) {
+	if u.kind != TerminalServerEventResponseBodyKindResize {
+		return
+	}
+	return u.resize, true
+}
+
+// SetResize selects the resize branch and stores v.
+func (u *TerminalServerEventResponseBody) SetResize(v *TerminalResizeResponseBody) {
+	*u = TerminalServerEventResponseBody{
+		kind:   TerminalServerEventResponseBodyKindResize,
+		resize: v,
+	}
+}
+
+// NewTerminalServerEventResponseBodyClosed constructs TerminalServerEventResponseBody with the closed branch set.
+func NewTerminalServerEventResponseBodyClosed(v *TerminalClosedResponseBody) TerminalServerEventResponseBody {
+	return TerminalServerEventResponseBody{
+		kind:   TerminalServerEventResponseBodyKindClosed,
+		closed: v,
+	}
+}
+
+// AsClosed returns the value when the closed branch is selected.
+func (u TerminalServerEventResponseBody) AsClosed() (_ *TerminalClosedResponseBody, ok bool) {
+	if u.kind != TerminalServerEventResponseBodyKindClosed {
+		return
+	}
+	return u.closed, true
+}
+
+// SetClosed selects the closed branch and stores v.
+func (u *TerminalServerEventResponseBody) SetClosed(v *TerminalClosedResponseBody) {
+	*u = TerminalServerEventResponseBody{
+		kind:   TerminalServerEventResponseBodyKindClosed,
+		closed: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TerminalServerEventResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TerminalServerEventResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(TerminalServerEventResponseBodyKindOutput),
+			string(TerminalServerEventResponseBodyKindResize),
+			string(TerminalServerEventResponseBodyKindClosed),
+		})
+	case TerminalServerEventResponseBodyKindOutput:
+		if u.output == nil {
+			return nil, goa.MissingFieldError("value", "TerminalServerEventResponseBody")
+		}
+		return u.output, nil
+	case TerminalServerEventResponseBodyKindResize:
+		if u.resize == nil {
+			return nil, goa.MissingFieldError("value", "TerminalServerEventResponseBody")
+		}
+		return u.resize, nil
+	case TerminalServerEventResponseBodyKindClosed:
+		if u.closed == nil {
+			return nil, goa.MissingFieldError("value", "TerminalServerEventResponseBody")
+		}
+		return u.closed, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(TerminalServerEventResponseBodyKindOutput),
+			string(TerminalServerEventResponseBodyKindResize),
+			string(TerminalServerEventResponseBodyKindClosed),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TerminalServerEventResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("TerminalServerEventResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "TerminalServerEventResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TerminalServerEventResponseBodyKindOutput):
+		var v *TerminalOutputFrameResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutput(v)
+	case string(TerminalServerEventResponseBodyKindResize):
+		var v *TerminalResizeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResize(v)
+	case string(TerminalServerEventResponseBodyKindClosed):
+		var v *TerminalClosedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetClosed(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "TerminalServerEventResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(TerminalServerEventResponseBodyKindOutput),
+			string(TerminalServerEventResponseBodyKindResize),
+			string(TerminalServerEventResponseBodyKindClosed),
+		})
+	}
+	return nil
+}
+
+// VerificationRunStateResponseBody holds exactly one of its branch values.
+type VerificationRunStateResponseBody struct {
+	kind         VerificationRunStateResponseBodyKind
+	running      *VerificationRunningResponseBody
+	completed    *VerificationCompletedResponseBody
+	notCompleted *VerificationNotCompletedResponseBody
+}
+
+// VerificationRunStateResponseBodyKind records which VerificationRunStateResponseBody branch is selected.
+type VerificationRunStateResponseBodyKind string
+
+const (
+	// VerificationRunStateResponseBodyKindRunning identifies the running branch.
+	VerificationRunStateResponseBodyKindRunning VerificationRunStateResponseBodyKind = "running"
+	// VerificationRunStateResponseBodyKindCompleted identifies the completed branch.
+	VerificationRunStateResponseBodyKindCompleted VerificationRunStateResponseBodyKind = "completed"
+	// VerificationRunStateResponseBodyKindNotCompleted identifies the not_completed branch.
+	VerificationRunStateResponseBodyKindNotCompleted VerificationRunStateResponseBodyKind = "not_completed"
+)
+
+// Kind returns the selected branch.
+func (u VerificationRunStateResponseBody) Kind() VerificationRunStateResponseBodyKind {
+	return u.kind
+}
+
+// NewVerificationRunStateResponseBodyRunning constructs VerificationRunStateResponseBody with the running branch set.
+func NewVerificationRunStateResponseBodyRunning(v *VerificationRunningResponseBody) VerificationRunStateResponseBody {
+	return VerificationRunStateResponseBody{
+		kind:    VerificationRunStateResponseBodyKindRunning,
+		running: v,
+	}
+}
+
+// AsRunning returns the value when the running branch is selected.
+func (u VerificationRunStateResponseBody) AsRunning() (_ *VerificationRunningResponseBody, ok bool) {
+	if u.kind != VerificationRunStateResponseBodyKindRunning {
+		return
+	}
+	return u.running, true
+}
+
+// SetRunning selects the running branch and stores v.
+func (u *VerificationRunStateResponseBody) SetRunning(v *VerificationRunningResponseBody) {
+	*u = VerificationRunStateResponseBody{
+		kind:    VerificationRunStateResponseBodyKindRunning,
+		running: v,
+	}
+}
+
+// NewVerificationRunStateResponseBodyCompleted constructs VerificationRunStateResponseBody with the completed branch set.
+func NewVerificationRunStateResponseBodyCompleted(v *VerificationCompletedResponseBody) VerificationRunStateResponseBody {
+	return VerificationRunStateResponseBody{
+		kind:      VerificationRunStateResponseBodyKindCompleted,
+		completed: v,
+	}
+}
+
+// AsCompleted returns the value when the completed branch is selected.
+func (u VerificationRunStateResponseBody) AsCompleted() (_ *VerificationCompletedResponseBody, ok bool) {
+	if u.kind != VerificationRunStateResponseBodyKindCompleted {
+		return
+	}
+	return u.completed, true
+}
+
+// SetCompleted selects the completed branch and stores v.
+func (u *VerificationRunStateResponseBody) SetCompleted(v *VerificationCompletedResponseBody) {
+	*u = VerificationRunStateResponseBody{
+		kind:      VerificationRunStateResponseBodyKindCompleted,
+		completed: v,
+	}
+}
+
+// NewVerificationRunStateResponseBodyNotCompleted constructs VerificationRunStateResponseBody with the not_completed branch set.
+func NewVerificationRunStateResponseBodyNotCompleted(v *VerificationNotCompletedResponseBody) VerificationRunStateResponseBody {
+	return VerificationRunStateResponseBody{
+		kind:         VerificationRunStateResponseBodyKindNotCompleted,
+		notCompleted: v,
+	}
+}
+
+// AsNotCompleted returns the value when the not_completed branch is selected.
+func (u VerificationRunStateResponseBody) AsNotCompleted() (_ *VerificationNotCompletedResponseBody, ok bool) {
+	if u.kind != VerificationRunStateResponseBodyKindNotCompleted {
+		return
+	}
+	return u.notCompleted, true
+}
+
+// SetNotCompleted selects the not_completed branch and stores v.
+func (u *VerificationRunStateResponseBody) SetNotCompleted(v *VerificationNotCompletedResponseBody) {
+	*u = VerificationRunStateResponseBody{
+		kind:         VerificationRunStateResponseBodyKindNotCompleted,
+		notCompleted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationRunStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationRunStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(VerificationRunStateResponseBodyKindRunning),
+			string(VerificationRunStateResponseBodyKindCompleted),
+			string(VerificationRunStateResponseBodyKindNotCompleted),
+		})
+	case VerificationRunStateResponseBodyKindRunning:
+		if u.running == nil {
+			return nil, goa.MissingFieldError("value", "VerificationRunStateResponseBody")
+		}
+		return u.running, nil
+	case VerificationRunStateResponseBodyKindCompleted:
+		if u.completed == nil {
+			return nil, goa.MissingFieldError("value", "VerificationRunStateResponseBody")
+		}
+		return u.completed, nil
+	case VerificationRunStateResponseBodyKindNotCompleted:
+		if u.notCompleted == nil {
+			return nil, goa.MissingFieldError("value", "VerificationRunStateResponseBody")
+		}
+		return u.notCompleted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(VerificationRunStateResponseBodyKindRunning),
+			string(VerificationRunStateResponseBodyKindCompleted),
+			string(VerificationRunStateResponseBodyKindNotCompleted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u VerificationRunStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *VerificationRunStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "VerificationRunStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(VerificationRunStateResponseBodyKindRunning):
+		var v *VerificationRunningResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunning(v)
+	case string(VerificationRunStateResponseBodyKindCompleted):
+		var v *VerificationCompletedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompleted(v)
+	case string(VerificationRunStateResponseBodyKindNotCompleted):
+		var v *VerificationNotCompletedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotCompleted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "VerificationRunStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(VerificationRunStateResponseBodyKindRunning),
+			string(VerificationRunStateResponseBodyKindCompleted),
+			string(VerificationRunStateResponseBodyKindNotCompleted),
+		})
+	}
+	return nil
+}
+
+// VerificationTestSourceResponseBody holds exactly one of its branch values.
+type VerificationTestSourceResponseBody struct {
+	kind         VerificationTestSourceResponseBodyKind
+	evaluator    *OperatorEvaluatorTestsResponseBody
+	writtenTests *AgentWrittenTestsResponseBody
+}
+
+// VerificationTestSourceResponseBodyKind records which VerificationTestSourceResponseBody branch is selected.
+type VerificationTestSourceResponseBodyKind string
+
+const (
+	// VerificationTestSourceResponseBodyKindEvaluator identifies the evaluator branch.
+	VerificationTestSourceResponseBodyKindEvaluator VerificationTestSourceResponseBodyKind = "evaluator"
+	// VerificationTestSourceResponseBodyKindWrittenTests identifies the written_tests branch.
+	VerificationTestSourceResponseBodyKindWrittenTests VerificationTestSourceResponseBodyKind = "written_tests"
+)
+
+// Kind returns the selected branch.
+func (u VerificationTestSourceResponseBody) Kind() VerificationTestSourceResponseBodyKind {
+	return u.kind
+}
+
+// NewVerificationTestSourceResponseBodyEvaluator constructs VerificationTestSourceResponseBody with the evaluator branch set.
+func NewVerificationTestSourceResponseBodyEvaluator(v *OperatorEvaluatorTestsResponseBody) VerificationTestSourceResponseBody {
+	return VerificationTestSourceResponseBody{
+		kind:      VerificationTestSourceResponseBodyKindEvaluator,
+		evaluator: v,
+	}
+}
+
+// AsEvaluator returns the value when the evaluator branch is selected.
+func (u VerificationTestSourceResponseBody) AsEvaluator() (_ *OperatorEvaluatorTestsResponseBody, ok bool) {
+	if u.kind != VerificationTestSourceResponseBodyKindEvaluator {
+		return
+	}
+	return u.evaluator, true
+}
+
+// SetEvaluator selects the evaluator branch and stores v.
+func (u *VerificationTestSourceResponseBody) SetEvaluator(v *OperatorEvaluatorTestsResponseBody) {
+	*u = VerificationTestSourceResponseBody{
+		kind:      VerificationTestSourceResponseBodyKindEvaluator,
+		evaluator: v,
+	}
+}
+
+// NewVerificationTestSourceResponseBodyWrittenTests constructs VerificationTestSourceResponseBody with the written_tests branch set.
+func NewVerificationTestSourceResponseBodyWrittenTests(v *AgentWrittenTestsResponseBody) VerificationTestSourceResponseBody {
+	return VerificationTestSourceResponseBody{
+		kind:         VerificationTestSourceResponseBodyKindWrittenTests,
+		writtenTests: v,
+	}
+}
+
+// AsWrittenTests returns the value when the written_tests branch is selected.
+func (u VerificationTestSourceResponseBody) AsWrittenTests() (_ *AgentWrittenTestsResponseBody, ok bool) {
+	if u.kind != VerificationTestSourceResponseBodyKindWrittenTests {
+		return
+	}
+	return u.writtenTests, true
+}
+
+// SetWrittenTests selects the written_tests branch and stores v.
+func (u *VerificationTestSourceResponseBody) SetWrittenTests(v *AgentWrittenTestsResponseBody) {
+	*u = VerificationTestSourceResponseBody{
+		kind:         VerificationTestSourceResponseBodyKindWrittenTests,
+		writtenTests: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationTestSourceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationTestSourceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("source", "", []any{
+			string(VerificationTestSourceResponseBodyKindEvaluator),
+			string(VerificationTestSourceResponseBodyKindWrittenTests),
+		})
+	case VerificationTestSourceResponseBodyKindEvaluator:
+		if u.evaluator == nil {
+			return nil, goa.MissingFieldError("value", "VerificationTestSourceResponseBody")
+		}
+		return u.evaluator, nil
+	case VerificationTestSourceResponseBodyKindWrittenTests:
+		if u.writtenTests == nil {
+			return nil, goa.MissingFieldError("value", "VerificationTestSourceResponseBody")
+		}
+		return u.writtenTests, nil
+	default:
+		return nil, goa.InvalidEnumValueError("source", u.kind, []any{
+			string(VerificationTestSourceResponseBodyKindEvaluator),
+			string(VerificationTestSourceResponseBodyKindWrittenTests),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u VerificationTestSourceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
+	}
+	if _, exists := fields["source"]; exists {
+		return nil, fmt.Errorf("VerificationTestSourceResponseBody branch already contains discriminator %q", "source")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["source"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["source"]
+	if !exists {
+		return goa.MissingFieldError("source", "VerificationTestSourceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("source", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "source")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(VerificationTestSourceResponseBodyKindEvaluator):
+		var v *OperatorEvaluatorTestsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEvaluator(v)
+	case string(VerificationTestSourceResponseBodyKindWrittenTests):
+		var v *AgentWrittenTestsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWrittenTests(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("source", "VerificationTestSourceResponseBody")
+		}
+		return goa.InvalidEnumValueError("source", raw.Type, []any{
+			string(VerificationTestSourceResponseBodyKindEvaluator),
+			string(VerificationTestSourceResponseBodyKindWrittenTests),
 		})
 	}
 	return nil
@@ -16981,145 +16672,247 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// WrittenTestsResponseBody holds exactly one of its branch values.
-type WrittenTestsResponseBody struct {
-	kind           WrittenTestsResponseBodyKind
-	notUsed        *TestsNotUsedResponseBody
-	notYetAccepted *TestsNotYetAcceptedResponseBody
-	accepted       *TestsAcceptedResponseBody
+// WrittenTestProgressResponseBody holds exactly one of its branch values.
+type WrittenTestProgressResponseBody struct {
+	kind         WrittenTestProgressResponseBodyKind
+	notUsed      *TestsNotUsedResponseBody
+	assigned     *TestsAssignedResponseBody
+	reported     *TestsReportedResponseBody
+	needsChanges *TestsNeedChangesResponseBody
+	accepted     *TestsAcceptedResponseBody
+	couldNotRun  *TestsCouldNotRunResponseBody
 }
 
-// WrittenTestsResponseBodyKind records which WrittenTestsResponseBody branch is selected.
-type WrittenTestsResponseBodyKind string
+// WrittenTestProgressResponseBodyKind records which WrittenTestProgressResponseBody branch is selected.
+type WrittenTestProgressResponseBodyKind string
 
 const (
-	// WrittenTestsResponseBodyKindNotUsed identifies the not_used branch.
-	WrittenTestsResponseBodyKindNotUsed WrittenTestsResponseBodyKind = "not_used"
-	// WrittenTestsResponseBodyKindNotYetAccepted identifies the not_yet_accepted branch.
-	WrittenTestsResponseBodyKindNotYetAccepted WrittenTestsResponseBodyKind = "not_yet_accepted"
-	// WrittenTestsResponseBodyKindAccepted identifies the accepted branch.
-	WrittenTestsResponseBodyKindAccepted WrittenTestsResponseBodyKind = "accepted"
+	// WrittenTestProgressResponseBodyKindNotUsed identifies the not_used branch.
+	WrittenTestProgressResponseBodyKindNotUsed WrittenTestProgressResponseBodyKind = "not_used"
+	// WrittenTestProgressResponseBodyKindAssigned identifies the assigned branch.
+	WrittenTestProgressResponseBodyKindAssigned WrittenTestProgressResponseBodyKind = "assigned"
+	// WrittenTestProgressResponseBodyKindReported identifies the reported branch.
+	WrittenTestProgressResponseBodyKindReported WrittenTestProgressResponseBodyKind = "reported"
+	// WrittenTestProgressResponseBodyKindNeedsChanges identifies the needs_changes branch.
+	WrittenTestProgressResponseBodyKindNeedsChanges WrittenTestProgressResponseBodyKind = "needs_changes"
+	// WrittenTestProgressResponseBodyKindAccepted identifies the accepted branch.
+	WrittenTestProgressResponseBodyKindAccepted WrittenTestProgressResponseBodyKind = "accepted"
+	// WrittenTestProgressResponseBodyKindCouldNotRun identifies the could_not_run branch.
+	WrittenTestProgressResponseBodyKindCouldNotRun WrittenTestProgressResponseBodyKind = "could_not_run"
 )
 
 // Kind returns the selected branch.
-func (u WrittenTestsResponseBody) Kind() WrittenTestsResponseBodyKind {
+func (u WrittenTestProgressResponseBody) Kind() WrittenTestProgressResponseBodyKind {
 	return u.kind
 }
 
-// NewWrittenTestsResponseBodyNotUsed constructs WrittenTestsResponseBody with the not_used branch set.
-func NewWrittenTestsResponseBodyNotUsed(v *TestsNotUsedResponseBody) WrittenTestsResponseBody {
-	return WrittenTestsResponseBody{
-		kind:    WrittenTestsResponseBodyKindNotUsed,
+// NewWrittenTestProgressResponseBodyNotUsed constructs WrittenTestProgressResponseBody with the not_used branch set.
+func NewWrittenTestProgressResponseBodyNotUsed(v *TestsNotUsedResponseBody) WrittenTestProgressResponseBody {
+	return WrittenTestProgressResponseBody{
+		kind:    WrittenTestProgressResponseBodyKindNotUsed,
 		notUsed: v,
 	}
 }
 
 // AsNotUsed returns the value when the not_used branch is selected.
-func (u WrittenTestsResponseBody) AsNotUsed() (_ *TestsNotUsedResponseBody, ok bool) {
-	if u.kind != WrittenTestsResponseBodyKindNotUsed {
+func (u WrittenTestProgressResponseBody) AsNotUsed() (_ *TestsNotUsedResponseBody, ok bool) {
+	if u.kind != WrittenTestProgressResponseBodyKindNotUsed {
 		return
 	}
 	return u.notUsed, true
 }
 
 // SetNotUsed selects the not_used branch and stores v.
-func (u *WrittenTestsResponseBody) SetNotUsed(v *TestsNotUsedResponseBody) {
-	*u = WrittenTestsResponseBody{
-		kind:    WrittenTestsResponseBodyKindNotUsed,
+func (u *WrittenTestProgressResponseBody) SetNotUsed(v *TestsNotUsedResponseBody) {
+	*u = WrittenTestProgressResponseBody{
+		kind:    WrittenTestProgressResponseBodyKindNotUsed,
 		notUsed: v,
 	}
 }
 
-// NewWrittenTestsResponseBodyNotYetAccepted constructs WrittenTestsResponseBody with the not_yet_accepted branch set.
-func NewWrittenTestsResponseBodyNotYetAccepted(v *TestsNotYetAcceptedResponseBody) WrittenTestsResponseBody {
-	return WrittenTestsResponseBody{
-		kind:           WrittenTestsResponseBodyKindNotYetAccepted,
-		notYetAccepted: v,
+// NewWrittenTestProgressResponseBodyAssigned constructs WrittenTestProgressResponseBody with the assigned branch set.
+func NewWrittenTestProgressResponseBodyAssigned(v *TestsAssignedResponseBody) WrittenTestProgressResponseBody {
+	return WrittenTestProgressResponseBody{
+		kind:     WrittenTestProgressResponseBodyKindAssigned,
+		assigned: v,
 	}
 }
 
-// AsNotYetAccepted returns the value when the not_yet_accepted branch is selected.
-func (u WrittenTestsResponseBody) AsNotYetAccepted() (_ *TestsNotYetAcceptedResponseBody, ok bool) {
-	if u.kind != WrittenTestsResponseBodyKindNotYetAccepted {
+// AsAssigned returns the value when the assigned branch is selected.
+func (u WrittenTestProgressResponseBody) AsAssigned() (_ *TestsAssignedResponseBody, ok bool) {
+	if u.kind != WrittenTestProgressResponseBodyKindAssigned {
 		return
 	}
-	return u.notYetAccepted, true
+	return u.assigned, true
 }
 
-// SetNotYetAccepted selects the not_yet_accepted branch and stores v.
-func (u *WrittenTestsResponseBody) SetNotYetAccepted(v *TestsNotYetAcceptedResponseBody) {
-	*u = WrittenTestsResponseBody{
-		kind:           WrittenTestsResponseBodyKindNotYetAccepted,
-		notYetAccepted: v,
+// SetAssigned selects the assigned branch and stores v.
+func (u *WrittenTestProgressResponseBody) SetAssigned(v *TestsAssignedResponseBody) {
+	*u = WrittenTestProgressResponseBody{
+		kind:     WrittenTestProgressResponseBodyKindAssigned,
+		assigned: v,
 	}
 }
 
-// NewWrittenTestsResponseBodyAccepted constructs WrittenTestsResponseBody with the accepted branch set.
-func NewWrittenTestsResponseBodyAccepted(v *TestsAcceptedResponseBody) WrittenTestsResponseBody {
-	return WrittenTestsResponseBody{
-		kind:     WrittenTestsResponseBodyKindAccepted,
+// NewWrittenTestProgressResponseBodyReported constructs WrittenTestProgressResponseBody with the reported branch set.
+func NewWrittenTestProgressResponseBodyReported(v *TestsReportedResponseBody) WrittenTestProgressResponseBody {
+	return WrittenTestProgressResponseBody{
+		kind:     WrittenTestProgressResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// AsReported returns the value when the reported branch is selected.
+func (u WrittenTestProgressResponseBody) AsReported() (_ *TestsReportedResponseBody, ok bool) {
+	if u.kind != WrittenTestProgressResponseBodyKindReported {
+		return
+	}
+	return u.reported, true
+}
+
+// SetReported selects the reported branch and stores v.
+func (u *WrittenTestProgressResponseBody) SetReported(v *TestsReportedResponseBody) {
+	*u = WrittenTestProgressResponseBody{
+		kind:     WrittenTestProgressResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// NewWrittenTestProgressResponseBodyNeedsChanges constructs WrittenTestProgressResponseBody with the needs_changes branch set.
+func NewWrittenTestProgressResponseBodyNeedsChanges(v *TestsNeedChangesResponseBody) WrittenTestProgressResponseBody {
+	return WrittenTestProgressResponseBody{
+		kind:         WrittenTestProgressResponseBodyKindNeedsChanges,
+		needsChanges: v,
+	}
+}
+
+// AsNeedsChanges returns the value when the needs_changes branch is selected.
+func (u WrittenTestProgressResponseBody) AsNeedsChanges() (_ *TestsNeedChangesResponseBody, ok bool) {
+	if u.kind != WrittenTestProgressResponseBodyKindNeedsChanges {
+		return
+	}
+	return u.needsChanges, true
+}
+
+// SetNeedsChanges selects the needs_changes branch and stores v.
+func (u *WrittenTestProgressResponseBody) SetNeedsChanges(v *TestsNeedChangesResponseBody) {
+	*u = WrittenTestProgressResponseBody{
+		kind:         WrittenTestProgressResponseBodyKindNeedsChanges,
+		needsChanges: v,
+	}
+}
+
+// NewWrittenTestProgressResponseBodyAccepted constructs WrittenTestProgressResponseBody with the accepted branch set.
+func NewWrittenTestProgressResponseBodyAccepted(v *TestsAcceptedResponseBody) WrittenTestProgressResponseBody {
+	return WrittenTestProgressResponseBody{
+		kind:     WrittenTestProgressResponseBodyKindAccepted,
 		accepted: v,
 	}
 }
 
 // AsAccepted returns the value when the accepted branch is selected.
-func (u WrittenTestsResponseBody) AsAccepted() (_ *TestsAcceptedResponseBody, ok bool) {
-	if u.kind != WrittenTestsResponseBodyKindAccepted {
+func (u WrittenTestProgressResponseBody) AsAccepted() (_ *TestsAcceptedResponseBody, ok bool) {
+	if u.kind != WrittenTestProgressResponseBodyKindAccepted {
 		return
 	}
 	return u.accepted, true
 }
 
 // SetAccepted selects the accepted branch and stores v.
-func (u *WrittenTestsResponseBody) SetAccepted(v *TestsAcceptedResponseBody) {
-	*u = WrittenTestsResponseBody{
-		kind:     WrittenTestsResponseBodyKindAccepted,
+func (u *WrittenTestProgressResponseBody) SetAccepted(v *TestsAcceptedResponseBody) {
+	*u = WrittenTestProgressResponseBody{
+		kind:     WrittenTestProgressResponseBodyKindAccepted,
 		accepted: v,
 	}
 }
 
+// NewWrittenTestProgressResponseBodyCouldNotRun constructs WrittenTestProgressResponseBody with the could_not_run branch set.
+func NewWrittenTestProgressResponseBodyCouldNotRun(v *TestsCouldNotRunResponseBody) WrittenTestProgressResponseBody {
+	return WrittenTestProgressResponseBody{
+		kind:        WrittenTestProgressResponseBodyKindCouldNotRun,
+		couldNotRun: v,
+	}
+}
+
+// AsCouldNotRun returns the value when the could_not_run branch is selected.
+func (u WrittenTestProgressResponseBody) AsCouldNotRun() (_ *TestsCouldNotRunResponseBody, ok bool) {
+	if u.kind != WrittenTestProgressResponseBodyKindCouldNotRun {
+		return
+	}
+	return u.couldNotRun, true
+}
+
+// SetCouldNotRun selects the could_not_run branch and stores v.
+func (u *WrittenTestProgressResponseBody) SetCouldNotRun(v *TestsCouldNotRunResponseBody) {
+	*u = WrittenTestProgressResponseBody{
+		kind:        WrittenTestProgressResponseBodyKindCouldNotRun,
+		couldNotRun: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
-func (u WrittenTestsResponseBody) Validate() error {
+func (u WrittenTestProgressResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u WrittenTestsResponseBody) Value() (any, error) {
+func (u WrittenTestProgressResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(WrittenTestsResponseBodyKindNotUsed),
-			string(WrittenTestsResponseBodyKindNotYetAccepted),
-			string(WrittenTestsResponseBodyKindAccepted),
+			string(WrittenTestProgressResponseBodyKindNotUsed),
+			string(WrittenTestProgressResponseBodyKindAssigned),
+			string(WrittenTestProgressResponseBodyKindReported),
+			string(WrittenTestProgressResponseBodyKindNeedsChanges),
+			string(WrittenTestProgressResponseBodyKindAccepted),
+			string(WrittenTestProgressResponseBodyKindCouldNotRun),
 		})
-	case WrittenTestsResponseBodyKindNotUsed:
+	case WrittenTestProgressResponseBodyKindNotUsed:
 		if u.notUsed == nil {
-			return nil, goa.MissingFieldError("value", "WrittenTestsResponseBody")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgressResponseBody")
 		}
 		return u.notUsed, nil
-	case WrittenTestsResponseBodyKindNotYetAccepted:
-		if u.notYetAccepted == nil {
-			return nil, goa.MissingFieldError("value", "WrittenTestsResponseBody")
+	case WrittenTestProgressResponseBodyKindAssigned:
+		if u.assigned == nil {
+			return nil, goa.MissingFieldError("value", "WrittenTestProgressResponseBody")
 		}
-		return u.notYetAccepted, nil
-	case WrittenTestsResponseBodyKindAccepted:
+		return u.assigned, nil
+	case WrittenTestProgressResponseBodyKindReported:
+		if u.reported == nil {
+			return nil, goa.MissingFieldError("value", "WrittenTestProgressResponseBody")
+		}
+		return u.reported, nil
+	case WrittenTestProgressResponseBodyKindNeedsChanges:
+		if u.needsChanges == nil {
+			return nil, goa.MissingFieldError("value", "WrittenTestProgressResponseBody")
+		}
+		return u.needsChanges, nil
+	case WrittenTestProgressResponseBodyKindAccepted:
 		if u.accepted == nil {
-			return nil, goa.MissingFieldError("value", "WrittenTestsResponseBody")
+			return nil, goa.MissingFieldError("value", "WrittenTestProgressResponseBody")
 		}
 		return u.accepted, nil
+	case WrittenTestProgressResponseBodyKindCouldNotRun:
+		if u.couldNotRun == nil {
+			return nil, goa.MissingFieldError("value", "WrittenTestProgressResponseBody")
+		}
+		return u.couldNotRun, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(WrittenTestsResponseBodyKindNotUsed),
-			string(WrittenTestsResponseBodyKindNotYetAccepted),
-			string(WrittenTestsResponseBodyKindAccepted),
+			string(WrittenTestProgressResponseBodyKindNotUsed),
+			string(WrittenTestProgressResponseBodyKindAssigned),
+			string(WrittenTestProgressResponseBodyKindReported),
+			string(WrittenTestProgressResponseBodyKindNeedsChanges),
+			string(WrittenTestProgressResponseBodyKindAccepted),
+			string(WrittenTestProgressResponseBodyKindCouldNotRun),
 		})
 	}
 }
 
 // MarshalJSON writes the selected object branch beside its discriminator.
-func (u WrittenTestsResponseBody) MarshalJSON() ([]byte, error) {
+func (u WrittenTestProgressResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -17136,7 +16929,7 @@ func (u WrittenTestsResponseBody) MarshalJSON() ([]byte, error) {
 		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
 	}
 	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("WrittenTestsResponseBody branch already contains discriminator %q", "state")
+		return nil, fmt.Errorf("WrittenTestProgressResponseBody branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -17147,14 +16940,14 @@ func (u WrittenTestsResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *WrittenTestsResponseBody) UnmarshalJSON(data []byte) error {
+func (u *WrittenTestProgressResponseBody) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	tag, exists := fields["state"]
 	if !exists {
-		return goa.MissingFieldError("state", "WrittenTestsResponseBody")
+		return goa.MissingFieldError("state", "WrittenTestProgressResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
 		return goa.InvalidFieldTypeError("state", nil, "JSON string")
@@ -17173,32 +16966,53 @@ func (u *WrittenTestsResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
-	case string(WrittenTestsResponseBodyKindNotUsed):
+	case string(WrittenTestProgressResponseBodyKindNotUsed):
 		var v *TestsNotUsedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetNotUsed(v)
-	case string(WrittenTestsResponseBodyKindNotYetAccepted):
-		var v *TestsNotYetAcceptedResponseBody
+	case string(WrittenTestProgressResponseBodyKindAssigned):
+		var v *TestsAssignedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetNotYetAccepted(v)
-	case string(WrittenTestsResponseBodyKindAccepted):
+		u.SetAssigned(v)
+	case string(WrittenTestProgressResponseBodyKindReported):
+		var v *TestsReportedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReported(v)
+	case string(WrittenTestProgressResponseBodyKindNeedsChanges):
+		var v *TestsNeedChangesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsChanges(v)
+	case string(WrittenTestProgressResponseBodyKindAccepted):
 		var v *TestsAcceptedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetAccepted(v)
+	case string(WrittenTestProgressResponseBodyKindCouldNotRun):
+		var v *TestsCouldNotRunResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCouldNotRun(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("state", "WrittenTestsResponseBody")
+			return goa.MissingFieldError("state", "WrittenTestProgressResponseBody")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(WrittenTestsResponseBodyKindNotUsed),
-			string(WrittenTestsResponseBodyKindNotYetAccepted),
-			string(WrittenTestsResponseBodyKindAccepted),
+			string(WrittenTestProgressResponseBodyKindNotUsed),
+			string(WrittenTestProgressResponseBodyKindAssigned),
+			string(WrittenTestProgressResponseBodyKindReported),
+			string(WrittenTestProgressResponseBodyKindNeedsChanges),
+			string(WrittenTestProgressResponseBodyKindAccepted),
+			string(WrittenTestProgressResponseBodyKindCouldNotRun),
 		})
 	}
 	return nil
@@ -17206,7 +17020,7 @@ func (u *WrittenTestsResponseBody) UnmarshalJSON(data []byte) error {
 
 // NewProposeChangeResponseBody builds the HTTP response body from the result
 // of the "propose_change" endpoint of the "highbay" service.
-func NewProposeChangeResponseBody(res *highbay.ChangeCardResult) *ProposeChangeResponseBody {
+func NewProposeChangeResponseBody(res *highbay.ChangeCard) *ProposeChangeResponseBody {
 	body := &ProposeChangeResponseBody{
 		ChangeID:        res.ChangeID,
 		Status:          res.Status,
@@ -17236,16 +17050,16 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCardResult) *ProposeChangeR
 		}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -17256,30 +17070,30 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCardResult) *ProposeChangeR
 		body.PreservedBehaviors = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	}
 	if res.Approval != nil {
-		body.Approval = marshalHighbayApprovalItemToApprovalItemResponseBody(res.Approval)
+		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
 	}
 	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalItemToUnverifiedApprovalItemResponseBody(res.UnverifiedApproval)
+		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -17298,7 +17112,7 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCardResult) *ProposeChangeR
 		}
 	}
 	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
 	}
 	if res.EarlyAgreementReview != nil {
 		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
@@ -17311,7 +17125,7 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCardResult) *ProposeChangeR
 
 // NewReviseChangeResponseBody builds the HTTP response body from the result of
 // the "revise_change" endpoint of the "highbay" service.
-func NewReviseChangeResponseBody(res *highbay.ChangeCardResult) *ReviseChangeResponseBody {
+func NewReviseChangeResponseBody(res *highbay.ChangeCard) *ReviseChangeResponseBody {
 	body := &ReviseChangeResponseBody{
 		ChangeID:        res.ChangeID,
 		Status:          res.Status,
@@ -17341,16 +17155,16 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCardResult) *ReviseChangeRes
 		}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -17361,30 +17175,30 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCardResult) *ReviseChangeRes
 		body.PreservedBehaviors = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	}
 	if res.Approval != nil {
-		body.Approval = marshalHighbayApprovalItemToApprovalItemResponseBody(res.Approval)
+		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
 	}
 	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalItemToUnverifiedApprovalItemResponseBody(res.UnverifiedApproval)
+		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -17403,7 +17217,7 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCardResult) *ReviseChangeRes
 		}
 	}
 	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
 	}
 	if res.EarlyAgreementReview != nil {
 		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
@@ -17416,7 +17230,7 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCardResult) *ReviseChangeRes
 
 // NewConfirmIntentResponseBody builds the HTTP response body from the result
 // of the "confirm_intent" endpoint of the "highbay" service.
-func NewConfirmIntentResponseBody(res *highbay.ChangeCardResult) *ConfirmIntentResponseBody {
+func NewConfirmIntentResponseBody(res *highbay.ChangeCard) *ConfirmIntentResponseBody {
 	body := &ConfirmIntentResponseBody{
 		ChangeID:        res.ChangeID,
 		Status:          res.Status,
@@ -17446,16 +17260,16 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCardResult) *ConfirmIntentR
 		}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -17466,30 +17280,30 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCardResult) *ConfirmIntentR
 		body.PreservedBehaviors = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	}
 	if res.Approval != nil {
-		body.Approval = marshalHighbayApprovalItemToApprovalItemResponseBody(res.Approval)
+		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
 	}
 	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalItemToUnverifiedApprovalItemResponseBody(res.UnverifiedApproval)
+		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -17508,7 +17322,7 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCardResult) *ConfirmIntentR
 		}
 	}
 	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
 	}
 	if res.EarlyAgreementReview != nil {
 		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
@@ -17521,7 +17335,7 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCardResult) *ConfirmIntentR
 
 // NewGetChangeResponseBody builds the HTTP response body from the result of
 // the "get_change" endpoint of the "highbay" service.
-func NewGetChangeResponseBody(res *highbay.ChangeCardResult) *GetChangeResponseBody {
+func NewGetChangeResponseBody(res *highbay.ChangeCard) *GetChangeResponseBody {
 	body := &GetChangeResponseBody{
 		ChangeID:        res.ChangeID,
 		Status:          res.Status,
@@ -17551,16 +17365,16 @@ func NewGetChangeResponseBody(res *highbay.ChangeCardResult) *GetChangeResponseB
 		}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -17571,30 +17385,30 @@ func NewGetChangeResponseBody(res *highbay.ChangeCardResult) *GetChangeResponseB
 		body.PreservedBehaviors = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	}
 	if res.Approval != nil {
-		body.Approval = marshalHighbayApprovalItemToApprovalItemResponseBody(res.Approval)
+		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
 	}
 	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalItemToUnverifiedApprovalItemResponseBody(res.UnverifiedApproval)
+		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -17613,7 +17427,7 @@ func NewGetChangeResponseBody(res *highbay.ChangeCardResult) *GetChangeResponseB
 		}
 	}
 	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
 	}
 	if res.EarlyAgreementReview != nil {
 		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
@@ -17626,7 +17440,7 @@ func NewGetChangeResponseBody(res *highbay.ChangeCardResult) *GetChangeResponseB
 
 // NewDeclineRevisionResponseBody builds the HTTP response body from the result
 // of the "decline_revision" endpoint of the "highbay" service.
-func NewDeclineRevisionResponseBody(res *highbay.ChangeCardResult) *DeclineRevisionResponseBody {
+func NewDeclineRevisionResponseBody(res *highbay.ChangeCard) *DeclineRevisionResponseBody {
 	body := &DeclineRevisionResponseBody{
 		ChangeID:        res.ChangeID,
 		Status:          res.Status,
@@ -17656,16 +17470,16 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCardResult) *DeclineRevis
 		}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -17676,30 +17490,30 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCardResult) *DeclineRevis
 		body.PreservedBehaviors = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	}
 	if res.Approval != nil {
-		body.Approval = marshalHighbayApprovalItemToApprovalItemResponseBody(res.Approval)
+		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
 	}
 	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalItemToUnverifiedApprovalItemResponseBody(res.UnverifiedApproval)
+		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -17718,7 +17532,7 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCardResult) *DeclineRevis
 		}
 	}
 	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
 	}
 	if res.EarlyAgreementReview != nil {
 		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
@@ -17740,52 +17554,52 @@ func NewPreviewArchitectureResponseBody(res *highbay.ArchitecturePreviewResult) 
 		Banner:          res.Banner,
 	}
 	if res.Containers != nil {
-		body.Containers = make([]*C4ContainerItemResponseBody, len(res.Containers))
+		body.Containers = make([]*C4ContainerResponseBody, len(res.Containers))
 		for i, val := range res.Containers {
 			if val == nil {
 				body.Containers[i] = nil
 				continue
 			}
-			body.Containers[i] = marshalHighbayC4ContainerItemToC4ContainerItemResponseBody(val)
+			body.Containers[i] = marshalHighbayC4ContainerToC4ContainerResponseBody(val)
 		}
 	} else {
-		body.Containers = []*C4ContainerItemResponseBody{}
+		body.Containers = []*C4ContainerResponseBody{}
 	}
 	if res.Edges != nil {
-		body.Edges = make([]*C4EdgeItemResponseBody, len(res.Edges))
+		body.Edges = make([]*C4EdgeResponseBody, len(res.Edges))
 		for i, val := range res.Edges {
 			if val == nil {
 				body.Edges[i] = nil
 				continue
 			}
-			body.Edges[i] = marshalHighbayC4EdgeItemToC4EdgeItemResponseBody(val)
+			body.Edges[i] = marshalHighbayC4EdgeToC4EdgeResponseBody(val)
 		}
 	} else {
-		body.Edges = []*C4EdgeItemResponseBody{}
+		body.Edges = []*C4EdgeResponseBody{}
 	}
 	if res.AgentPolicies != nil {
-		body.AgentPolicies = make([]*AgentPolicyItemResponseBody, len(res.AgentPolicies))
+		body.AgentPolicies = make([]*AgentPolicyResponseBody, len(res.AgentPolicies))
 		for i, val := range res.AgentPolicies {
 			if val == nil {
 				body.AgentPolicies[i] = nil
 				continue
 			}
-			body.AgentPolicies[i] = marshalHighbayAgentPolicyItemToAgentPolicyItemResponseBody(val)
+			body.AgentPolicies[i] = marshalHighbayAgentPolicyToAgentPolicyResponseBody(val)
 		}
 	} else {
-		body.AgentPolicies = []*AgentPolicyItemResponseBody{}
+		body.AgentPolicies = []*AgentPolicyResponseBody{}
 	}
 	if res.Tools != nil {
-		body.Tools = make([]*ToolContractItemResponseBody, len(res.Tools))
+		body.Tools = make([]*ToolContractResponseBody, len(res.Tools))
 		for i, val := range res.Tools {
 			if val == nil {
 				body.Tools[i] = nil
 				continue
 			}
-			body.Tools[i] = marshalHighbayToolContractItemToToolContractItemResponseBody(val)
+			body.Tools[i] = marshalHighbayToolContractToToolContractResponseBody(val)
 		}
 	} else {
-		body.Tools = []*ToolContractItemResponseBody{}
+		body.Tools = []*ToolContractResponseBody{}
 	}
 	return body
 }
@@ -17804,7 +17618,7 @@ func NewDraftOverrideResponseBody(res *highbay.DraftOverrideResult) *DraftOverri
 
 // NewStartLiveTargetResponseBody builds the HTTP response body from the result
 // of the "start_live_target" endpoint of the "highbay" service.
-func NewStartLiveTargetResponseBody(res *highbay.LiveTargetResult) *StartLiveTargetResponseBody {
+func NewStartLiveTargetResponseBody(res *highbay.LiveTargetRecord) *StartLiveTargetResponseBody {
 	body := &StartLiveTargetResponseBody{
 		CandidateCommit: res.CandidateCommit,
 		URL:             res.URL,
@@ -17881,7 +17695,7 @@ func NewGetLiveTargetResponseBody(res *highbay.LiveTargetStatus) *GetLiveTargetR
 
 // NewVerifyChangeResponseBody builds the HTTP response body from the result of
 // the "verify_change" endpoint of the "highbay" service.
-func NewVerifyChangeResponseBody(res *highbay.VerificationStatusResult) *VerifyChangeResponseBody {
+func NewVerifyChangeResponseBody(res *highbay.VerificationRun) *VerifyChangeResponseBody {
 	body := &VerifyChangeResponseBody{
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
@@ -17892,28 +17706,6 @@ func NewVerifyChangeResponseBody(res *highbay.VerificationStatusResult) *VerifyC
 		InputsCurrent:        res.InputsCurrent,
 		CandidateBinariesDir: res.CandidateBinariesDir,
 	}
-	if res.TestSource.Kind() != "" {
-		switch string(res.TestSource.Kind()) {
-		case "evaluator":
-			actual, _ := res.TestSource.AsEvaluator()
-			var obj *OperatorEvaluatorTestsResponseBody
-			if actual != nil {
-				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
-			}
-			u := body.TestSource
-			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
-			body.TestSource = u
-		case "written_tests":
-			actual, _ := res.TestSource.AsWrittenTests()
-			var obj *AgentWrittenTestsResponseBody
-			if actual != nil {
-				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
-			}
-			u := body.TestSource
-			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
-			body.TestSource = u
-		}
-	}
 	if res.State.Kind() != "" {
 		switch string(res.State.Kind()) {
 		case "running":
@@ -17945,12 +17737,34 @@ func NewVerifyChangeResponseBody(res *highbay.VerificationStatusResult) *VerifyC
 			body.State = u
 		}
 	}
+	if res.TestSource.Kind() != "" {
+		switch string(res.TestSource.Kind()) {
+		case "evaluator":
+			actual, _ := res.TestSource.AsEvaluator()
+			var obj *OperatorEvaluatorTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
+			body.TestSource = u
+		case "written_tests":
+			actual, _ := res.TestSource.AsWrittenTests()
+			var obj *AgentWrittenTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
+			body.TestSource = u
+		}
+	}
 	return body
 }
 
 // NewGetVerificationResponseBody builds the HTTP response body from the result
 // of the "get_verification" endpoint of the "highbay" service.
-func NewGetVerificationResponseBody(res *highbay.VerificationStatusResult) *GetVerificationResponseBody {
+func NewGetVerificationResponseBody(res *highbay.VerificationRun) *GetVerificationResponseBody {
 	body := &GetVerificationResponseBody{
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
@@ -17961,28 +17775,6 @@ func NewGetVerificationResponseBody(res *highbay.VerificationStatusResult) *GetV
 		InputsCurrent:        res.InputsCurrent,
 		CandidateBinariesDir: res.CandidateBinariesDir,
 	}
-	if res.TestSource.Kind() != "" {
-		switch string(res.TestSource.Kind()) {
-		case "evaluator":
-			actual, _ := res.TestSource.AsEvaluator()
-			var obj *OperatorEvaluatorTestsResponseBody
-			if actual != nil {
-				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
-			}
-			u := body.TestSource
-			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
-			body.TestSource = u
-		case "written_tests":
-			actual, _ := res.TestSource.AsWrittenTests()
-			var obj *AgentWrittenTestsResponseBody
-			if actual != nil {
-				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
-			}
-			u := body.TestSource
-			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
-			body.TestSource = u
-		}
-	}
 	if res.State.Kind() != "" {
 		switch string(res.State.Kind()) {
 		case "running":
@@ -18012,6 +17804,28 @@ func NewGetVerificationResponseBody(res *highbay.VerificationStatusResult) *GetV
 			u := body.State
 			u.SetNotCompleted((*VerificationNotCompletedResponseBody)(obj))
 			body.State = u
+		}
+	}
+	if res.TestSource.Kind() != "" {
+		switch string(res.TestSource.Kind()) {
+		case "evaluator":
+			actual, _ := res.TestSource.AsEvaluator()
+			var obj *OperatorEvaluatorTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
+			body.TestSource = u
+		case "written_tests":
+			actual, _ := res.TestSource.AsWrittenTests()
+			var obj *AgentWrittenTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
+			body.TestSource = u
 		}
 	}
 	return body
@@ -18024,23 +17838,23 @@ func NewListVerificationsResponseBody(res *highbay.VerificationListResult) *List
 		ChangeID: res.ChangeID,
 	}
 	if res.Runs != nil {
-		body.Runs = make([]*VerificationStatusResultResponseBody, len(res.Runs))
+		body.Runs = make([]*VerificationRunResponseBody, len(res.Runs))
 		for i, val := range res.Runs {
 			if val == nil {
 				body.Runs[i] = nil
 				continue
 			}
-			body.Runs[i] = marshalHighbayVerificationStatusResultToVerificationStatusResultResponseBody(val)
+			body.Runs[i] = marshalHighbayVerificationRunToVerificationRunResponseBody(val)
 		}
 	} else {
-		body.Runs = []*VerificationStatusResultResponseBody{}
+		body.Runs = []*VerificationRunResponseBody{}
 	}
 	return body
 }
 
 // NewApproveMergeResponseBody builds the HTTP response body from the result of
 // the "approve_merge" endpoint of the "highbay" service.
-func NewApproveMergeResponseBody(res *highbay.ChangeCardResult) *ApproveMergeResponseBody {
+func NewApproveMergeResponseBody(res *highbay.ChangeCard) *ApproveMergeResponseBody {
 	body := &ApproveMergeResponseBody{
 		ChangeID:        res.ChangeID,
 		Status:          res.Status,
@@ -18070,16 +17884,16 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCardResult) *ApproveMergeRes
 		}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -18090,30 +17904,30 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCardResult) *ApproveMergeRes
 		body.PreservedBehaviors = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	}
 	if res.Approval != nil {
-		body.Approval = marshalHighbayApprovalItemToApprovalItemResponseBody(res.Approval)
+		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
 	}
 	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalItemToUnverifiedApprovalItemResponseBody(res.UnverifiedApproval)
+		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -18132,7 +17946,7 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCardResult) *ApproveMergeRes
 		}
 	}
 	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
 	}
 	if res.EarlyAgreementReview != nil {
 		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
@@ -18187,7 +18001,7 @@ func NewDiffResponseBody(res *highbay.DiffResult) *DiffResponseBody {
 
 // NewConfigureModelResponseBody builds the HTTP response body from the result
 // of the "configure_model" endpoint of the "highbay" service.
-func NewConfigureModelResponseBody(res *highbay.ModelConfigResult) *ConfigureModelResponseBody {
+func NewConfigureModelResponseBody(res *highbay.ModelConfig) *ConfigureModelResponseBody {
 	body := &ConfigureModelResponseBody{
 		Provider:    res.Provider,
 		ModelName:   res.ModelName,
@@ -18236,7 +18050,7 @@ func NewGetModelConnectionResponseBody(res *highbay.ModelConnection) *GetModelCo
 
 // NewHandOverModelSettingsResponseBody builds the HTTP response body from the
 // result of the "hand_over_model_settings" endpoint of the "highbay" service.
-func NewHandOverModelSettingsResponseBody(res *highbay.ModelSettingsResult) *HandOverModelSettingsResponseBody {
+func NewHandOverModelSettingsResponseBody(res *highbay.ModelSettings) *HandOverModelSettingsResponseBody {
 	body := &HandOverModelSettingsResponseBody{}
 	if res.Held != nil {
 		body.Held = make(map[string][]string, len(res.Held))
@@ -18387,7 +18201,7 @@ func NewListTracesResponseBody(res *highbay.TraceList) *ListTracesResponseBody {
 
 // NewRefreshStoryResponseBody builds the HTTP response body from the result of
 // the "refresh_story" endpoint of the "highbay" service.
-func NewRefreshStoryResponseBody(res *highbay.StoryRefreshResult) *RefreshStoryResponseBody {
+func NewRefreshStoryResponseBody(res *highbay.StoryRefresh) *RefreshStoryResponseBody {
 	body := &RefreshStoryResponseBody{
 		DraftFolder:    res.DraftFolder,
 		OpID:           res.OpID,
@@ -18398,35 +18212,35 @@ func NewRefreshStoryResponseBody(res *highbay.StoryRefreshResult) *RefreshStoryR
 		Message:        res.Message,
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	} else {
-		body.Stories = []*StorySummaryItemResponseBody{}
+		body.Stories = []*StorySummaryResponseBody{}
 	}
 	if res.Diagnostics != nil {
-		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
+		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
 		for i, val := range res.Diagnostics {
 			if val == nil {
 				body.Diagnostics[i] = nil
 				continue
 			}
-			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(val)
+			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(val)
 		}
 	} else {
-		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
 	}
 	return body
 }
 
 // NewGetStoryRefreshResponseBody builds the HTTP response body from the result
 // of the "get_story_refresh" endpoint of the "highbay" service.
-func NewGetStoryRefreshResponseBody(res *highbay.StoryRefreshResult) *GetStoryRefreshResponseBody {
+func NewGetStoryRefreshResponseBody(res *highbay.StoryRefresh) *GetStoryRefreshResponseBody {
 	body := &GetStoryRefreshResponseBody{
 		DraftFolder:    res.DraftFolder,
 		OpID:           res.OpID,
@@ -18437,28 +18251,28 @@ func NewGetStoryRefreshResponseBody(res *highbay.StoryRefreshResult) *GetStoryRe
 		Message:        res.Message,
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	} else {
-		body.Stories = []*StorySummaryItemResponseBody{}
+		body.Stories = []*StorySummaryResponseBody{}
 	}
 	if res.Diagnostics != nil {
-		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
+		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
 		for i, val := range res.Diagnostics {
 			if val == nil {
 				body.Diagnostics[i] = nil
 				continue
 			}
-			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(val)
+			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(val)
 		}
 	} else {
-		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
 	}
 	return body
 }
@@ -18709,7 +18523,7 @@ func NewOpenViewsResponseBody(res *highbay.OpenViewsResult) *OpenViewsResponseBo
 
 // NewMergeChangeResponseBody builds the HTTP response body from the result of
 // the "merge_change" endpoint of the "highbay" service.
-func NewMergeChangeResponseBody(res *highbay.MergeChangeResult) *MergeChangeResponseBody {
+func NewMergeChangeResponseBody(res *highbay.MergedBranch) *MergeChangeResponseBody {
 	body := &MergeChangeResponseBody{
 		Branch:     res.Branch,
 		HeadCommit: res.HeadCommit,
@@ -18719,7 +18533,7 @@ func NewMergeChangeResponseBody(res *highbay.MergeChangeResult) *MergeChangeResp
 
 // NewApproveAndMergeResponseBody builds the HTTP response body from the result
 // of the "approve_and_merge" endpoint of the "highbay" service.
-func NewApproveAndMergeResponseBody(res *highbay.MergeChangeResult) *ApproveAndMergeResponseBody {
+func NewApproveAndMergeResponseBody(res *highbay.MergedBranch) *ApproveAndMergeResponseBody {
 	body := &ApproveAndMergeResponseBody{
 		Branch:     res.Branch,
 		HeadCommit: res.HeadCommit,
@@ -18776,16 +18590,16 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 		body.Merged = []*WorkspaceChangeResponseBody{}
 	}
 	if res.Waiting != nil {
-		body.Waiting = make([]*WorkspaceWaitingItemResponseBody, len(res.Waiting))
+		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
 		for i, val := range res.Waiting {
 			if val == nil {
 				body.Waiting[i] = nil
 				continue
 			}
-			body.Waiting[i] = marshalHighbayWorkspaceWaitingItemToWorkspaceWaitingItemResponseBody(val)
+			body.Waiting[i] = marshalHighbayWorkspaceAttentionToWorkspaceAttentionResponseBody(val)
 		}
 	} else {
-		body.Waiting = []*WorkspaceWaitingItemResponseBody{}
+		body.Waiting = []*WorkspaceAttentionResponseBody{}
 	}
 	if res.Unreadable != nil {
 		body.Unreadable = make([]*UnreadableWorkspaceChangeResponseBody, len(res.Unreadable))
@@ -18817,16 +18631,16 @@ func NewListChangesResponseBody(res *highbay.ChangeList) *ListChangesResponseBod
 		BuildPaused:       res.BuildPaused,
 	}
 	if res.Changes != nil {
-		body.Changes = make([]*ChangeListItemResponseBody, len(res.Changes))
+		body.Changes = make([]*ChangeSummaryResponseBody, len(res.Changes))
 		for i, val := range res.Changes {
 			if val == nil {
 				body.Changes[i] = nil
 				continue
 			}
-			body.Changes[i] = marshalHighbayChangeListItemToChangeListItemResponseBody(val)
+			body.Changes[i] = marshalHighbayChangeSummaryToChangeSummaryResponseBody(val)
 		}
 	} else {
-		body.Changes = []*ChangeListItemResponseBody{}
+		body.Changes = []*ChangeSummaryResponseBody{}
 	}
 	if res.Designing != nil {
 		body.Designing = make([]*DesigningChangeResponseBody, len(res.Designing))
@@ -18841,16 +18655,16 @@ func NewListChangesResponseBody(res *highbay.ChangeList) *ListChangesResponseBod
 		body.Designing = []*DesigningChangeResponseBody{}
 	}
 	if res.BuildQueue != nil {
-		body.BuildQueue = make([]*QueuedBuildItemResponseBody, len(res.BuildQueue))
+		body.BuildQueue = make([]*QueuedBuildResponseBody, len(res.BuildQueue))
 		for i, val := range res.BuildQueue {
 			if val == nil {
 				body.BuildQueue[i] = nil
 				continue
 			}
-			body.BuildQueue[i] = marshalHighbayQueuedBuildItemToQueuedBuildItemResponseBody(val)
+			body.BuildQueue[i] = marshalHighbayQueuedBuildToQueuedBuildResponseBody(val)
 		}
 	} else {
-		body.BuildQueue = []*QueuedBuildItemResponseBody{}
+		body.BuildQueue = []*QueuedBuildResponseBody{}
 	}
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayOpenBuildSummaryToOpenBuildSummaryResponseBody(res.OpenBuild)
@@ -18896,7 +18710,7 @@ func NewSubmitBriefResponseBody(res *highbay.SubmittedBrief) *SubmitBriefRespons
 
 // NewRecoverBriefSubmissionResponseBody builds the HTTP response body from the
 // result of the "recover_brief_submission" endpoint of the "highbay" service.
-func NewRecoverBriefSubmissionResponseBody(res *highbay.BriefSubmissionLookup) *RecoverBriefSubmissionResponseBody {
+func NewRecoverBriefSubmissionResponseBody(res *highbay.BriefSubmissionRecord) *RecoverBriefSubmissionResponseBody {
 	body := &RecoverBriefSubmissionResponseBody{}
 	if res.Submission.Kind() != "" {
 		switch string(res.Submission.Kind()) {
@@ -19214,16 +19028,16 @@ func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignment) *GetBui
 func NewListTestWriterAssignmentsResponseBody(res *highbay.TestWriterAssignmentList) *ListTestWriterAssignmentsResponseBody {
 	body := &ListTestWriterAssignmentsResponseBody{}
 	if res.Assignments != nil {
-		body.Assignments = make([]*TestWriterAssignmentItemResponseBody, len(res.Assignments))
+		body.Assignments = make([]*TestWriterAssignmentSummaryResponseBody, len(res.Assignments))
 		for i, val := range res.Assignments {
 			if val == nil {
 				body.Assignments[i] = nil
 				continue
 			}
-			body.Assignments[i] = marshalHighbayTestWriterAssignmentItemToTestWriterAssignmentItemResponseBody(val)
+			body.Assignments[i] = marshalHighbayTestWriterAssignmentSummaryToTestWriterAssignmentSummaryResponseBody(val)
 		}
 	} else {
-		body.Assignments = []*TestWriterAssignmentItemResponseBody{}
+		body.Assignments = []*TestWriterAssignmentSummaryResponseBody{}
 	}
 	return body
 }
@@ -19236,16 +19050,16 @@ func NewWaitForTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignmen
 		Version: res.Version,
 	}
 	if res.Assignments != nil {
-		body.Assignments = make([]*TestWriterAssignmentItemResponseBody, len(res.Assignments))
+		body.Assignments = make([]*TestWriterAssignmentSummaryResponseBody, len(res.Assignments))
 		for i, val := range res.Assignments {
 			if val == nil {
 				body.Assignments[i] = nil
 				continue
 			}
-			body.Assignments[i] = marshalHighbayTestWriterAssignmentItemToTestWriterAssignmentItemResponseBody(val)
+			body.Assignments[i] = marshalHighbayTestWriterAssignmentSummaryToTestWriterAssignmentSummaryResponseBody(val)
 		}
 	} else {
-		body.Assignments = []*TestWriterAssignmentItemResponseBody{}
+		body.Assignments = []*TestWriterAssignmentSummaryResponseBody{}
 	}
 	return body
 }
@@ -19273,16 +19087,16 @@ func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignment) *
 		body.Findings = []string{}
 	}
 	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryItemResponseBody, len(res.Stories))
+		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
 		for i, val := range res.Stories {
 			if val == nil {
 				body.Stories[i] = nil
 				continue
 			}
-			body.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
+			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
 		}
 	} else {
-		body.Stories = []*StorySummaryItemResponseBody{}
+		body.Stories = []*StorySummaryResponseBody{}
 	}
 	if res.RequiredTests != nil {
 		body.RequiredTests = make([]*RequiredTestResponseBody, len(res.RequiredTests))
@@ -19309,16 +19123,16 @@ func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignment) *
 		body.Answers = []*ConfirmedAnswerResponseBody{}
 	}
 	if res.Examples != nil {
-		body.Examples = make([]*ExampleItemResponseBody, len(res.Examples))
+		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
 		for i, val := range res.Examples {
 			if val == nil {
 				body.Examples[i] = nil
 				continue
 			}
-			body.Examples[i] = marshalHighbayExampleItemToExampleItemResponseBody(val)
+			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
 		}
 	} else {
-		body.Examples = []*ExampleItemResponseBody{}
+		body.Examples = []*AcceptanceExampleResponseBody{}
 	}
 	if res.PreservedBehaviors != nil {
 		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
@@ -19345,7 +19159,7 @@ func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignment) *
 
 // NewReportTestsFinishedResponseBody builds the HTTP response body from the
 // result of the "report_tests_finished" endpoint of the "highbay" service.
-func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentItem) *ReportTestsFinishedResponseBody {
+func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary) *ReportTestsFinishedResponseBody {
 	body := &ReportTestsFinishedResponseBody{
 		ChangeID:        res.ChangeID,
 		RequestRevision: res.RequestRevision,
@@ -19369,16 +19183,16 @@ func NewSetBuildQueueResponseBody(res *highbay.ChangeList) *SetBuildQueueRespons
 		BuildPaused:       res.BuildPaused,
 	}
 	if res.Changes != nil {
-		body.Changes = make([]*ChangeListItemResponseBody, len(res.Changes))
+		body.Changes = make([]*ChangeSummaryResponseBody, len(res.Changes))
 		for i, val := range res.Changes {
 			if val == nil {
 				body.Changes[i] = nil
 				continue
 			}
-			body.Changes[i] = marshalHighbayChangeListItemToChangeListItemResponseBody(val)
+			body.Changes[i] = marshalHighbayChangeSummaryToChangeSummaryResponseBody(val)
 		}
 	} else {
-		body.Changes = []*ChangeListItemResponseBody{}
+		body.Changes = []*ChangeSummaryResponseBody{}
 	}
 	if res.Designing != nil {
 		body.Designing = make([]*DesigningChangeResponseBody, len(res.Designing))
@@ -19393,16 +19207,16 @@ func NewSetBuildQueueResponseBody(res *highbay.ChangeList) *SetBuildQueueRespons
 		body.Designing = []*DesigningChangeResponseBody{}
 	}
 	if res.BuildQueue != nil {
-		body.BuildQueue = make([]*QueuedBuildItemResponseBody, len(res.BuildQueue))
+		body.BuildQueue = make([]*QueuedBuildResponseBody, len(res.BuildQueue))
 		for i, val := range res.BuildQueue {
 			if val == nil {
 				body.BuildQueue[i] = nil
 				continue
 			}
-			body.BuildQueue[i] = marshalHighbayQueuedBuildItemToQueuedBuildItemResponseBody(val)
+			body.BuildQueue[i] = marshalHighbayQueuedBuildToQueuedBuildResponseBody(val)
 		}
 	} else {
-		body.BuildQueue = []*QueuedBuildItemResponseBody{}
+		body.BuildQueue = []*QueuedBuildResponseBody{}
 	}
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayOpenBuildSummaryToOpenBuildSummaryResponseBody(res.OpenBuild)
@@ -19422,16 +19236,16 @@ func NewSetBuildPausedResponseBody(res *highbay.ChangeList) *SetBuildPausedRespo
 		BuildPaused:       res.BuildPaused,
 	}
 	if res.Changes != nil {
-		body.Changes = make([]*ChangeListItemResponseBody, len(res.Changes))
+		body.Changes = make([]*ChangeSummaryResponseBody, len(res.Changes))
 		for i, val := range res.Changes {
 			if val == nil {
 				body.Changes[i] = nil
 				continue
 			}
-			body.Changes[i] = marshalHighbayChangeListItemToChangeListItemResponseBody(val)
+			body.Changes[i] = marshalHighbayChangeSummaryToChangeSummaryResponseBody(val)
 		}
 	} else {
-		body.Changes = []*ChangeListItemResponseBody{}
+		body.Changes = []*ChangeSummaryResponseBody{}
 	}
 	if res.Designing != nil {
 		body.Designing = make([]*DesigningChangeResponseBody, len(res.Designing))
@@ -19446,16 +19260,16 @@ func NewSetBuildPausedResponseBody(res *highbay.ChangeList) *SetBuildPausedRespo
 		body.Designing = []*DesigningChangeResponseBody{}
 	}
 	if res.BuildQueue != nil {
-		body.BuildQueue = make([]*QueuedBuildItemResponseBody, len(res.BuildQueue))
+		body.BuildQueue = make([]*QueuedBuildResponseBody, len(res.BuildQueue))
 		for i, val := range res.BuildQueue {
 			if val == nil {
 				body.BuildQueue[i] = nil
 				continue
 			}
-			body.BuildQueue[i] = marshalHighbayQueuedBuildItemToQueuedBuildItemResponseBody(val)
+			body.BuildQueue[i] = marshalHighbayQueuedBuildToQueuedBuildResponseBody(val)
 		}
 	} else {
-		body.BuildQueue = []*QueuedBuildItemResponseBody{}
+		body.BuildQueue = []*QueuedBuildResponseBody{}
 	}
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayOpenBuildSummaryToOpenBuildSummaryResponseBody(res.OpenBuild)
@@ -19478,28 +19292,6 @@ func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *R
 	}
 	if res.Review != nil {
 		body.Review = marshalHighbayVerificationReviewToVerificationReviewResponseBody(res.Review)
-	}
-	if res.TestSource.Kind() != "" {
-		switch string(res.TestSource.Kind()) {
-		case "evaluator":
-			actual, _ := res.TestSource.AsEvaluator()
-			var obj *OperatorEvaluatorTestsResponseBody
-			if actual != nil {
-				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
-			}
-			u := body.TestSource
-			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
-			body.TestSource = u
-		case "written_tests":
-			actual, _ := res.TestSource.AsWrittenTests()
-			var obj *AgentWrittenTestsResponseBody
-			if actual != nil {
-				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
-			}
-			u := body.TestSource
-			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
-			body.TestSource = u
-		}
 	}
 	if res.State.Kind() != "" {
 		switch string(res.State.Kind()) {
@@ -19532,12 +19324,34 @@ func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *R
 			body.State = u
 		}
 	}
+	if res.TestSource.Kind() != "" {
+		switch string(res.TestSource.Kind()) {
+		case "evaluator":
+			actual, _ := res.TestSource.AsEvaluator()
+			var obj *OperatorEvaluatorTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
+			body.TestSource = u
+		case "written_tests":
+			actual, _ := res.TestSource.AsWrittenTests()
+			var obj *AgentWrittenTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
+			body.TestSource = u
+		}
+	}
 	return body
 }
 
 // NewGetStudioSnapshotResponseBody builds the HTTP response body from the
 // result of the "get_studio_snapshot" endpoint of the "highbay" service.
-func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStudioSnapshotResponseBody {
+func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSnapshotResponseBody {
 	body := &GetStudioSnapshotResponseBody{
 		SubjectKind:         res.SubjectKind,
 		ChangeID:            res.ChangeID,
@@ -19555,64 +19369,64 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		BaseCommit:          res.BaseCommit,
 	}
 	if res.Diagnostics != nil {
-		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
+		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
 		for i, val := range res.Diagnostics {
 			if val == nil {
 				body.Diagnostics[i] = nil
 				continue
 			}
-			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(val)
+			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(val)
 		}
 	} else {
-		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
 	}
 	if res.SystemContextViews != nil {
-		body.SystemContextViews = make([]*StudioModelViewItemResponseBody, len(res.SystemContextViews))
+		body.SystemContextViews = make([]*StudioModelViewResponseBody, len(res.SystemContextViews))
 		for i, val := range res.SystemContextViews {
 			if val == nil {
 				body.SystemContextViews[i] = nil
 				continue
 			}
-			body.SystemContextViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+			body.SystemContextViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
 		}
 	} else {
-		body.SystemContextViews = []*StudioModelViewItemResponseBody{}
+		body.SystemContextViews = []*StudioModelViewResponseBody{}
 	}
 	if res.ServicesViews != nil {
-		body.ServicesViews = make([]*StudioModelViewItemResponseBody, len(res.ServicesViews))
+		body.ServicesViews = make([]*StudioModelViewResponseBody, len(res.ServicesViews))
 		for i, val := range res.ServicesViews {
 			if val == nil {
 				body.ServicesViews[i] = nil
 				continue
 			}
-			body.ServicesViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+			body.ServicesViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
 		}
 	} else {
-		body.ServicesViews = []*StudioModelViewItemResponseBody{}
+		body.ServicesViews = []*StudioModelViewResponseBody{}
 	}
 	if res.Areas != nil {
-		body.Areas = make([]*StudioAreaItemResponseBody, len(res.Areas))
+		body.Areas = make([]*StudioAreaResponseBody, len(res.Areas))
 		for i, val := range res.Areas {
 			if val == nil {
 				body.Areas[i] = nil
 				continue
 			}
-			body.Areas[i] = marshalHighbayStudioAreaItemToStudioAreaItemResponseBody(val)
+			body.Areas[i] = marshalHighbayStudioAreaToStudioAreaResponseBody(val)
 		}
 	} else {
-		body.Areas = []*StudioAreaItemResponseBody{}
+		body.Areas = []*StudioAreaResponseBody{}
 	}
 	if res.Flows != nil {
-		body.Flows = make([]*StudioFlowItemResponseBody, len(res.Flows))
+		body.Flows = make([]*StudioFlowResponseBody, len(res.Flows))
 		for i, val := range res.Flows {
 			if val == nil {
 				body.Flows[i] = nil
 				continue
 			}
-			body.Flows[i] = marshalHighbayStudioFlowItemToStudioFlowItemResponseBody(val)
+			body.Flows[i] = marshalHighbayStudioFlowToStudioFlowResponseBody(val)
 		}
 	} else {
-		body.Flows = []*StudioFlowItemResponseBody{}
+		body.Flows = []*StudioFlowResponseBody{}
 	}
 	if res.ProposalFlowKeys != nil {
 		body.ProposalFlowKeys = make([]string, len(res.ProposalFlowKeys))
@@ -19623,40 +19437,40 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		body.ProposalFlowKeys = []string{}
 	}
 	if res.Decisions != nil {
-		body.Decisions = make([]*StudioDecisionItemResponseBody, len(res.Decisions))
+		body.Decisions = make([]*StudioDecisionResponseBody, len(res.Decisions))
 		for i, val := range res.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = marshalHighbayStudioDecisionItemToStudioDecisionItemResponseBody(val)
+			body.Decisions[i] = marshalHighbayStudioDecisionToStudioDecisionResponseBody(val)
 		}
 	} else {
-		body.Decisions = []*StudioDecisionItemResponseBody{}
+		body.Decisions = []*StudioDecisionResponseBody{}
 	}
 	if res.DecisionAnswers != nil {
-		body.DecisionAnswers = make([]*DecisionAnswerStateItemResponseBody, len(res.DecisionAnswers))
+		body.DecisionAnswers = make([]*DecisionAnswerStateResponseBody, len(res.DecisionAnswers))
 		for i, val := range res.DecisionAnswers {
 			if val == nil {
 				body.DecisionAnswers[i] = nil
 				continue
 			}
-			body.DecisionAnswers[i] = marshalHighbayDecisionAnswerStateItemToDecisionAnswerStateItemResponseBody(val)
+			body.DecisionAnswers[i] = marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody(val)
 		}
 	} else {
-		body.DecisionAnswers = []*DecisionAnswerStateItemResponseBody{}
+		body.DecisionAnswers = []*DecisionAnswerStateResponseBody{}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	} else {
-		body.SkepticFindings = []*SkepticFindingItemResponseBody{}
+		body.SkepticFindings = []*SkepticFindingResponseBody{}
 	}
 	if res.DefectsToRecheck != nil {
 		body.DefectsToRecheck = make([]string, len(res.DefectsToRecheck))
@@ -19670,74 +19484,74 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		body.Agreement = marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(res.Agreement)
 	}
 	if res.TraceTicks != nil {
-		body.TraceTicks = make([]*TraceTickItemResponseBody, len(res.TraceTicks))
+		body.TraceTicks = make([]*TraceTickResponseBody, len(res.TraceTicks))
 		for i, val := range res.TraceTicks {
 			if val == nil {
 				body.TraceTicks[i] = nil
 				continue
 			}
-			body.TraceTicks[i] = marshalHighbayTraceTickItemToTraceTickItemResponseBody(val)
+			body.TraceTicks[i] = marshalHighbayTraceTickToTraceTickResponseBody(val)
 		}
 	} else {
-		body.TraceTicks = []*TraceTickItemResponseBody{}
+		body.TraceTicks = []*TraceTickResponseBody{}
 	}
 	if res.ServiceContracts != nil {
-		body.ServiceContracts = make([]*StudioServiceContractItemResponseBody, len(res.ServiceContracts))
+		body.ServiceContracts = make([]*StudioServiceContractResponseBody, len(res.ServiceContracts))
 		for i, val := range res.ServiceContracts {
 			if val == nil {
 				body.ServiceContracts[i] = nil
 				continue
 			}
-			body.ServiceContracts[i] = marshalHighbayStudioServiceContractItemToStudioServiceContractItemResponseBody(val)
+			body.ServiceContracts[i] = marshalHighbayStudioServiceContractToStudioServiceContractResponseBody(val)
 		}
 	} else {
-		body.ServiceContracts = []*StudioServiceContractItemResponseBody{}
+		body.ServiceContracts = []*StudioServiceContractResponseBody{}
 	}
 	if res.PulseStreams != nil {
-		body.PulseStreams = make([]*StudioPulseStreamItemResponseBody, len(res.PulseStreams))
+		body.PulseStreams = make([]*StudioPulseStreamResponseBody, len(res.PulseStreams))
 		for i, val := range res.PulseStreams {
 			if val == nil {
 				body.PulseStreams[i] = nil
 				continue
 			}
-			body.PulseStreams[i] = marshalHighbayStudioPulseStreamItemToStudioPulseStreamItemResponseBody(val)
+			body.PulseStreams[i] = marshalHighbayStudioPulseStreamToStudioPulseStreamResponseBody(val)
 		}
 	} else {
-		body.PulseStreams = []*StudioPulseStreamItemResponseBody{}
+		body.PulseStreams = []*StudioPulseStreamResponseBody{}
 	}
 	if res.PulsePools != nil {
-		body.PulsePools = make([]*StudioPulsePoolItemResponseBody, len(res.PulsePools))
+		body.PulsePools = make([]*StudioPulsePoolResponseBody, len(res.PulsePools))
 		for i, val := range res.PulsePools {
 			if val == nil {
 				body.PulsePools[i] = nil
 				continue
 			}
-			body.PulsePools[i] = marshalHighbayStudioPulsePoolItemToStudioPulsePoolItemResponseBody(val)
+			body.PulsePools[i] = marshalHighbayStudioPulsePoolToStudioPulsePoolResponseBody(val)
 		}
 	} else {
-		body.PulsePools = []*StudioPulsePoolItemResponseBody{}
+		body.PulsePools = []*StudioPulsePoolResponseBody{}
 	}
 	if res.DesignDocs != nil {
-		body.DesignDocs = marshalHighbayStudioDesignDocsItemToStudioDesignDocsItemResponseBody(res.DesignDocs)
+		body.DesignDocs = marshalHighbayStudioDesignDocsToStudioDesignDocsResponseBody(res.DesignDocs)
 	}
 	if res.Changes != nil {
-		body.Changes = make([]*StudioChangeItemResponseBody, len(res.Changes))
+		body.Changes = make([]*StudioChangeResponseBody, len(res.Changes))
 		for i, val := range res.Changes {
 			if val == nil {
 				body.Changes[i] = nil
 				continue
 			}
-			body.Changes[i] = marshalHighbayStudioChangeItemToStudioChangeItemResponseBody(val)
+			body.Changes[i] = marshalHighbayStudioChangeToStudioChangeResponseBody(val)
 		}
 	} else {
-		body.Changes = []*StudioChangeItemResponseBody{}
+		body.Changes = []*StudioChangeResponseBody{}
 	}
 	return body
 }
 
 // NewAnswerDecisionResponseBody builds the HTTP response body from the result
 // of the "answer_decision" endpoint of the "highbay" service.
-func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDecisionResponseBody {
+func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshot) *AnswerDecisionResponseBody {
 	body := &AnswerDecisionResponseBody{
 		SubjectKind:         res.SubjectKind,
 		ChangeID:            res.ChangeID,
@@ -19755,64 +19569,64 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		BaseCommit:          res.BaseCommit,
 	}
 	if res.Diagnostics != nil {
-		body.Diagnostics = make([]*StudioDesignDiagnosticItemResponseBody, len(res.Diagnostics))
+		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
 		for i, val := range res.Diagnostics {
 			if val == nil {
 				body.Diagnostics[i] = nil
 				continue
 			}
-			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(val)
+			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(val)
 		}
 	} else {
-		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
 	}
 	if res.SystemContextViews != nil {
-		body.SystemContextViews = make([]*StudioModelViewItemResponseBody, len(res.SystemContextViews))
+		body.SystemContextViews = make([]*StudioModelViewResponseBody, len(res.SystemContextViews))
 		for i, val := range res.SystemContextViews {
 			if val == nil {
 				body.SystemContextViews[i] = nil
 				continue
 			}
-			body.SystemContextViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+			body.SystemContextViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
 		}
 	} else {
-		body.SystemContextViews = []*StudioModelViewItemResponseBody{}
+		body.SystemContextViews = []*StudioModelViewResponseBody{}
 	}
 	if res.ServicesViews != nil {
-		body.ServicesViews = make([]*StudioModelViewItemResponseBody, len(res.ServicesViews))
+		body.ServicesViews = make([]*StudioModelViewResponseBody, len(res.ServicesViews))
 		for i, val := range res.ServicesViews {
 			if val == nil {
 				body.ServicesViews[i] = nil
 				continue
 			}
-			body.ServicesViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+			body.ServicesViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
 		}
 	} else {
-		body.ServicesViews = []*StudioModelViewItemResponseBody{}
+		body.ServicesViews = []*StudioModelViewResponseBody{}
 	}
 	if res.Areas != nil {
-		body.Areas = make([]*StudioAreaItemResponseBody, len(res.Areas))
+		body.Areas = make([]*StudioAreaResponseBody, len(res.Areas))
 		for i, val := range res.Areas {
 			if val == nil {
 				body.Areas[i] = nil
 				continue
 			}
-			body.Areas[i] = marshalHighbayStudioAreaItemToStudioAreaItemResponseBody(val)
+			body.Areas[i] = marshalHighbayStudioAreaToStudioAreaResponseBody(val)
 		}
 	} else {
-		body.Areas = []*StudioAreaItemResponseBody{}
+		body.Areas = []*StudioAreaResponseBody{}
 	}
 	if res.Flows != nil {
-		body.Flows = make([]*StudioFlowItemResponseBody, len(res.Flows))
+		body.Flows = make([]*StudioFlowResponseBody, len(res.Flows))
 		for i, val := range res.Flows {
 			if val == nil {
 				body.Flows[i] = nil
 				continue
 			}
-			body.Flows[i] = marshalHighbayStudioFlowItemToStudioFlowItemResponseBody(val)
+			body.Flows[i] = marshalHighbayStudioFlowToStudioFlowResponseBody(val)
 		}
 	} else {
-		body.Flows = []*StudioFlowItemResponseBody{}
+		body.Flows = []*StudioFlowResponseBody{}
 	}
 	if res.ProposalFlowKeys != nil {
 		body.ProposalFlowKeys = make([]string, len(res.ProposalFlowKeys))
@@ -19823,40 +19637,40 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		body.ProposalFlowKeys = []string{}
 	}
 	if res.Decisions != nil {
-		body.Decisions = make([]*StudioDecisionItemResponseBody, len(res.Decisions))
+		body.Decisions = make([]*StudioDecisionResponseBody, len(res.Decisions))
 		for i, val := range res.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = marshalHighbayStudioDecisionItemToStudioDecisionItemResponseBody(val)
+			body.Decisions[i] = marshalHighbayStudioDecisionToStudioDecisionResponseBody(val)
 		}
 	} else {
-		body.Decisions = []*StudioDecisionItemResponseBody{}
+		body.Decisions = []*StudioDecisionResponseBody{}
 	}
 	if res.DecisionAnswers != nil {
-		body.DecisionAnswers = make([]*DecisionAnswerStateItemResponseBody, len(res.DecisionAnswers))
+		body.DecisionAnswers = make([]*DecisionAnswerStateResponseBody, len(res.DecisionAnswers))
 		for i, val := range res.DecisionAnswers {
 			if val == nil {
 				body.DecisionAnswers[i] = nil
 				continue
 			}
-			body.DecisionAnswers[i] = marshalHighbayDecisionAnswerStateItemToDecisionAnswerStateItemResponseBody(val)
+			body.DecisionAnswers[i] = marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody(val)
 		}
 	} else {
-		body.DecisionAnswers = []*DecisionAnswerStateItemResponseBody{}
+		body.DecisionAnswers = []*DecisionAnswerStateResponseBody{}
 	}
 	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(res.SkepticFindings))
+		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
 		for i, val := range res.SkepticFindings {
 			if val == nil {
 				body.SkepticFindings[i] = nil
 				continue
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	} else {
-		body.SkepticFindings = []*SkepticFindingItemResponseBody{}
+		body.SkepticFindings = []*SkepticFindingResponseBody{}
 	}
 	if res.DefectsToRecheck != nil {
 		body.DefectsToRecheck = make([]string, len(res.DefectsToRecheck))
@@ -19870,67 +19684,67 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		body.Agreement = marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(res.Agreement)
 	}
 	if res.TraceTicks != nil {
-		body.TraceTicks = make([]*TraceTickItemResponseBody, len(res.TraceTicks))
+		body.TraceTicks = make([]*TraceTickResponseBody, len(res.TraceTicks))
 		for i, val := range res.TraceTicks {
 			if val == nil {
 				body.TraceTicks[i] = nil
 				continue
 			}
-			body.TraceTicks[i] = marshalHighbayTraceTickItemToTraceTickItemResponseBody(val)
+			body.TraceTicks[i] = marshalHighbayTraceTickToTraceTickResponseBody(val)
 		}
 	} else {
-		body.TraceTicks = []*TraceTickItemResponseBody{}
+		body.TraceTicks = []*TraceTickResponseBody{}
 	}
 	if res.ServiceContracts != nil {
-		body.ServiceContracts = make([]*StudioServiceContractItemResponseBody, len(res.ServiceContracts))
+		body.ServiceContracts = make([]*StudioServiceContractResponseBody, len(res.ServiceContracts))
 		for i, val := range res.ServiceContracts {
 			if val == nil {
 				body.ServiceContracts[i] = nil
 				continue
 			}
-			body.ServiceContracts[i] = marshalHighbayStudioServiceContractItemToStudioServiceContractItemResponseBody(val)
+			body.ServiceContracts[i] = marshalHighbayStudioServiceContractToStudioServiceContractResponseBody(val)
 		}
 	} else {
-		body.ServiceContracts = []*StudioServiceContractItemResponseBody{}
+		body.ServiceContracts = []*StudioServiceContractResponseBody{}
 	}
 	if res.PulseStreams != nil {
-		body.PulseStreams = make([]*StudioPulseStreamItemResponseBody, len(res.PulseStreams))
+		body.PulseStreams = make([]*StudioPulseStreamResponseBody, len(res.PulseStreams))
 		for i, val := range res.PulseStreams {
 			if val == nil {
 				body.PulseStreams[i] = nil
 				continue
 			}
-			body.PulseStreams[i] = marshalHighbayStudioPulseStreamItemToStudioPulseStreamItemResponseBody(val)
+			body.PulseStreams[i] = marshalHighbayStudioPulseStreamToStudioPulseStreamResponseBody(val)
 		}
 	} else {
-		body.PulseStreams = []*StudioPulseStreamItemResponseBody{}
+		body.PulseStreams = []*StudioPulseStreamResponseBody{}
 	}
 	if res.PulsePools != nil {
-		body.PulsePools = make([]*StudioPulsePoolItemResponseBody, len(res.PulsePools))
+		body.PulsePools = make([]*StudioPulsePoolResponseBody, len(res.PulsePools))
 		for i, val := range res.PulsePools {
 			if val == nil {
 				body.PulsePools[i] = nil
 				continue
 			}
-			body.PulsePools[i] = marshalHighbayStudioPulsePoolItemToStudioPulsePoolItemResponseBody(val)
+			body.PulsePools[i] = marshalHighbayStudioPulsePoolToStudioPulsePoolResponseBody(val)
 		}
 	} else {
-		body.PulsePools = []*StudioPulsePoolItemResponseBody{}
+		body.PulsePools = []*StudioPulsePoolResponseBody{}
 	}
 	if res.DesignDocs != nil {
-		body.DesignDocs = marshalHighbayStudioDesignDocsItemToStudioDesignDocsItemResponseBody(res.DesignDocs)
+		body.DesignDocs = marshalHighbayStudioDesignDocsToStudioDesignDocsResponseBody(res.DesignDocs)
 	}
 	if res.Changes != nil {
-		body.Changes = make([]*StudioChangeItemResponseBody, len(res.Changes))
+		body.Changes = make([]*StudioChangeResponseBody, len(res.Changes))
 		for i, val := range res.Changes {
 			if val == nil {
 				body.Changes[i] = nil
 				continue
 			}
-			body.Changes[i] = marshalHighbayStudioChangeItemToStudioChangeItemResponseBody(val)
+			body.Changes[i] = marshalHighbayStudioChangeToStudioChangeResponseBody(val)
 		}
 	} else {
-		body.Changes = []*StudioChangeItemResponseBody{}
+		body.Changes = []*StudioChangeResponseBody{}
 	}
 	return body
 }
@@ -19953,23 +19767,23 @@ func NewSubmitDesignReviewResponseBody(res *highbay.SubmitDesignReviewResult) *S
 		SkepticStatus:   res.SkepticStatus,
 	}
 	if res.Findings != nil {
-		body.Findings = make([]*SkepticFindingItemResponseBody, len(res.Findings))
+		body.Findings = make([]*SkepticFindingResponseBody, len(res.Findings))
 		for i, val := range res.Findings {
 			if val == nil {
 				body.Findings[i] = nil
 				continue
 			}
-			body.Findings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+			body.Findings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
 		}
 	} else {
-		body.Findings = []*SkepticFindingItemResponseBody{}
+		body.Findings = []*SkepticFindingResponseBody{}
 	}
 	return body
 }
 
 // NewRecordDissentResponseResponseBody builds the HTTP response body from the
 // result of the "record_dissent_response" endpoint of the "highbay" service.
-func NewRecordDissentResponseResponseBody(res *highbay.SkepticFindingItem) *RecordDissentResponseResponseBody {
+func NewRecordDissentResponseResponseBody(res *highbay.SkepticFinding) *RecordDissentResponseResponseBody {
 	body := &RecordDissentResponseResponseBody{
 		ID:                     res.ID,
 		TargetKey:              res.TargetKey,
@@ -19981,16 +19795,16 @@ func NewRecordDissentResponseResponseBody(res *highbay.SkepticFindingItem) *Reco
 		StaleTarget:            res.StaleTarget,
 	}
 	if res.Rechecks != nil {
-		body.Rechecks = make([]*SkepticRecheckItemResponseBody, len(res.Rechecks))
+		body.Rechecks = make([]*SkepticRecheckResponseBody, len(res.Rechecks))
 		for i, val := range res.Rechecks {
 			if val == nil {
 				body.Rechecks[i] = nil
 				continue
 			}
-			body.Rechecks[i] = marshalHighbaySkepticRecheckItemToSkepticRecheckItemResponseBody(val)
+			body.Rechecks[i] = marshalHighbaySkepticRecheckToSkepticRecheckResponseBody(val)
 		}
 	} else {
-		body.Rechecks = []*SkepticRecheckItemResponseBody{}
+		body.Rechecks = []*SkepticRecheckResponseBody{}
 	}
 	if res.KeptAsDesigned != nil {
 		body.KeptAsDesigned = marshalHighbaySkepticDissentResponseToSkepticDissentResponseResponseBody(res.KeptAsDesigned)
@@ -20020,52 +19834,52 @@ func NewWriteBaselineLayoutResponseBody(res *highbay.WriteBaselineLayoutResult) 
 
 // NewSubmitDesignUpdateResponseBody builds the HTTP response body from the
 // result of the "submit_design_update" endpoint of the "highbay" service.
-func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *SubmitDesignUpdateResponseBody {
+func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdate) *SubmitDesignUpdateResponseBody {
 	body := &SubmitDesignUpdateResponseBody{
 		UpdateID:   res.UpdateID,
 		AcceptedAt: res.AcceptedAt,
 		Source:     res.Source,
 	}
 	if res.Base != nil {
-		body.Base = marshalHighbayDesignUpdateBaseToDesignUpdateBaseResponseBody(res.Base)
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
 			actual, _ := res.Input.AsDocumentEdit()
-			var obj *InputDocumentEditResponseBody
+			var obj *DesignUpdateEditDocumentEditResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputDocumentEditToInputDocumentEditResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
 			}
 			u := body.Input
-			u.SetDocumentEdit((*InputDocumentEditResponseBody)(obj))
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
 			body.Input = u
 		case "answer":
 			actual, _ := res.Input.AsAnswer()
-			var obj *InputAnswerResponseBody
+			var obj *DesignUpdateEditAnswerResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputAnswerToInputAnswerResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
 			}
 			u := body.Input
-			u.SetAnswer((*InputAnswerResponseBody)(obj))
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
-			var obj *InputRestoreResponseBody
+			var obj *DesignUpdateEditRestoreResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputRestoreToInputRestoreResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
 			}
 			u := body.Input
-			u.SetRestore((*InputRestoreResponseBody)(obj))
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
-			var obj *InputUndoResponseBody
+			var obj *DesignUpdateEditUndoResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputUndoToInputUndoResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
 			}
 			u := body.Input
-			u.SetUndo((*InputUndoResponseBody)(obj))
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
 			body.Input = u
 		}
 	}
@@ -20100,12 +19914,12 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *SubmitDes
 			body.Status = u
 		case "applied":
 			actual, _ := res.Status.AsApplied()
-			var obj *StatusAppliedResponseBody
+			var obj *DesignUpdateStateAppliedResponseBody
 			if actual != nil {
-				obj = marshalHighbayStatusAppliedToStatusAppliedResponseBody(actual)
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
 			}
 			u := body.Status
-			u.SetApplied((*StatusAppliedResponseBody)(obj))
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
 			body.Status = u
 		case "not_applied":
 			actual, _ := res.Status.AsNotApplied()
@@ -20132,64 +19946,64 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *SubmitDes
 
 // NewOpenDesignDocumentResponseBody builds the HTTP response body from the
 // result of the "open_design_document" endpoint of the "highbay" service.
-func NewOpenDesignDocumentResponseBody(res *highbay.OpenDesignDocumentResult) *OpenDesignDocumentResponseBody {
+func NewOpenDesignDocumentResponseBody(res *highbay.EditableDesignDocument) *OpenDesignDocumentResponseBody {
 	body := &OpenDesignDocumentResponseBody{
 		EditablePath: res.EditablePath,
 	}
 	if res.Base != nil {
-		body.Base = marshalHighbayDesignUpdateBaseToDesignUpdateBaseResponseBody(res.Base)
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
 	return body
 }
 
 // NewCancelDesignUpdateResponseBody builds the HTTP response body from the
 // result of the "cancel_design_update" endpoint of the "highbay" service.
-func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *CancelDesignUpdateResponseBody {
+func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdate) *CancelDesignUpdateResponseBody {
 	body := &CancelDesignUpdateResponseBody{
 		UpdateID:   res.UpdateID,
 		AcceptedAt: res.AcceptedAt,
 		Source:     res.Source,
 	}
 	if res.Base != nil {
-		body.Base = marshalHighbayDesignUpdateBaseToDesignUpdateBaseResponseBody(res.Base)
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
 			actual, _ := res.Input.AsDocumentEdit()
-			var obj *InputDocumentEditResponseBody
+			var obj *DesignUpdateEditDocumentEditResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputDocumentEditToInputDocumentEditResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
 			}
 			u := body.Input
-			u.SetDocumentEdit((*InputDocumentEditResponseBody)(obj))
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
 			body.Input = u
 		case "answer":
 			actual, _ := res.Input.AsAnswer()
-			var obj *InputAnswerResponseBody
+			var obj *DesignUpdateEditAnswerResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputAnswerToInputAnswerResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
 			}
 			u := body.Input
-			u.SetAnswer((*InputAnswerResponseBody)(obj))
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
-			var obj *InputRestoreResponseBody
+			var obj *DesignUpdateEditRestoreResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputRestoreToInputRestoreResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
 			}
 			u := body.Input
-			u.SetRestore((*InputRestoreResponseBody)(obj))
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
-			var obj *InputUndoResponseBody
+			var obj *DesignUpdateEditUndoResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputUndoToInputUndoResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
 			}
 			u := body.Input
-			u.SetUndo((*InputUndoResponseBody)(obj))
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
 			body.Input = u
 		}
 	}
@@ -20224,12 +20038,12 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *CancelDes
 			body.Status = u
 		case "applied":
 			actual, _ := res.Status.AsApplied()
-			var obj *StatusAppliedResponseBody
+			var obj *DesignUpdateStateAppliedResponseBody
 			if actual != nil {
-				obj = marshalHighbayStatusAppliedToStatusAppliedResponseBody(actual)
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
 			}
 			u := body.Status
-			u.SetApplied((*StatusAppliedResponseBody)(obj))
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
 			body.Status = u
 		case "not_applied":
 			actual, _ := res.Status.AsNotApplied()
@@ -20256,52 +20070,52 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *CancelDes
 
 // NewResolveDesignUpdateResponseBody builds the HTTP response body from the
 // result of the "resolve_design_update" endpoint of the "highbay" service.
-func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *ResolveDesignUpdateResponseBody {
+func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdate) *ResolveDesignUpdateResponseBody {
 	body := &ResolveDesignUpdateResponseBody{
 		UpdateID:   res.UpdateID,
 		AcceptedAt: res.AcceptedAt,
 		Source:     res.Source,
 	}
 	if res.Base != nil {
-		body.Base = marshalHighbayDesignUpdateBaseToDesignUpdateBaseResponseBody(res.Base)
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
 			actual, _ := res.Input.AsDocumentEdit()
-			var obj *InputDocumentEditResponseBody
+			var obj *DesignUpdateEditDocumentEditResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputDocumentEditToInputDocumentEditResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
 			}
 			u := body.Input
-			u.SetDocumentEdit((*InputDocumentEditResponseBody)(obj))
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
 			body.Input = u
 		case "answer":
 			actual, _ := res.Input.AsAnswer()
-			var obj *InputAnswerResponseBody
+			var obj *DesignUpdateEditAnswerResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputAnswerToInputAnswerResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
 			}
 			u := body.Input
-			u.SetAnswer((*InputAnswerResponseBody)(obj))
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
-			var obj *InputRestoreResponseBody
+			var obj *DesignUpdateEditRestoreResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputRestoreToInputRestoreResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
 			}
 			u := body.Input
-			u.SetRestore((*InputRestoreResponseBody)(obj))
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
-			var obj *InputUndoResponseBody
+			var obj *DesignUpdateEditUndoResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputUndoToInputUndoResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
 			}
 			u := body.Input
-			u.SetUndo((*InputUndoResponseBody)(obj))
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
 			body.Input = u
 		}
 	}
@@ -20336,12 +20150,12 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *ResolveD
 			body.Status = u
 		case "applied":
 			actual, _ := res.Status.AsApplied()
-			var obj *StatusAppliedResponseBody
+			var obj *DesignUpdateStateAppliedResponseBody
 			if actual != nil {
-				obj = marshalHighbayStatusAppliedToStatusAppliedResponseBody(actual)
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
 			}
 			u := body.Status
-			u.SetApplied((*StatusAppliedResponseBody)(obj))
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
 			body.Status = u
 		case "not_applied":
 			actual, _ := res.Status.AsNotApplied()
@@ -20368,52 +20182,52 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *ResolveD
 
 // NewUndoDesignUpdateResponseBody builds the HTTP response body from the
 // result of the "undo_design_update" endpoint of the "highbay" service.
-func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *UndoDesignUpdateResponseBody {
+func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdate) *UndoDesignUpdateResponseBody {
 	body := &UndoDesignUpdateResponseBody{
 		UpdateID:   res.UpdateID,
 		AcceptedAt: res.AcceptedAt,
 		Source:     res.Source,
 	}
 	if res.Base != nil {
-		body.Base = marshalHighbayDesignUpdateBaseToDesignUpdateBaseResponseBody(res.Base)
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
 			actual, _ := res.Input.AsDocumentEdit()
-			var obj *InputDocumentEditResponseBody
+			var obj *DesignUpdateEditDocumentEditResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputDocumentEditToInputDocumentEditResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
 			}
 			u := body.Input
-			u.SetDocumentEdit((*InputDocumentEditResponseBody)(obj))
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
 			body.Input = u
 		case "answer":
 			actual, _ := res.Input.AsAnswer()
-			var obj *InputAnswerResponseBody
+			var obj *DesignUpdateEditAnswerResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputAnswerToInputAnswerResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
 			}
 			u := body.Input
-			u.SetAnswer((*InputAnswerResponseBody)(obj))
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
-			var obj *InputRestoreResponseBody
+			var obj *DesignUpdateEditRestoreResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputRestoreToInputRestoreResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
 			}
 			u := body.Input
-			u.SetRestore((*InputRestoreResponseBody)(obj))
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
-			var obj *InputUndoResponseBody
+			var obj *DesignUpdateEditUndoResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputUndoToInputUndoResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
 			}
 			u := body.Input
-			u.SetUndo((*InputUndoResponseBody)(obj))
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
 			body.Input = u
 		}
 	}
@@ -20448,12 +20262,12 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *UndoDesignU
 			body.Status = u
 		case "applied":
 			actual, _ := res.Status.AsApplied()
-			var obj *StatusAppliedResponseBody
+			var obj *DesignUpdateStateAppliedResponseBody
 			if actual != nil {
-				obj = marshalHighbayStatusAppliedToStatusAppliedResponseBody(actual)
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
 			}
 			u := body.Status
-			u.SetApplied((*StatusAppliedResponseBody)(obj))
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
 			body.Status = u
 		case "not_applied":
 			actual, _ := res.Status.AsNotApplied()
@@ -20480,52 +20294,52 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdateItem) *UndoDesignU
 
 // NewRestoreDesignRevisionResponseBody builds the HTTP response body from the
 // result of the "restore_design_revision" endpoint of the "highbay" service.
-func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdateItem) *RestoreDesignRevisionResponseBody {
+func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdate) *RestoreDesignRevisionResponseBody {
 	body := &RestoreDesignRevisionResponseBody{
 		UpdateID:   res.UpdateID,
 		AcceptedAt: res.AcceptedAt,
 		Source:     res.Source,
 	}
 	if res.Base != nil {
-		body.Base = marshalHighbayDesignUpdateBaseToDesignUpdateBaseResponseBody(res.Base)
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
 			actual, _ := res.Input.AsDocumentEdit()
-			var obj *InputDocumentEditResponseBody
+			var obj *DesignUpdateEditDocumentEditResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputDocumentEditToInputDocumentEditResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
 			}
 			u := body.Input
-			u.SetDocumentEdit((*InputDocumentEditResponseBody)(obj))
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
 			body.Input = u
 		case "answer":
 			actual, _ := res.Input.AsAnswer()
-			var obj *InputAnswerResponseBody
+			var obj *DesignUpdateEditAnswerResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputAnswerToInputAnswerResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
 			}
 			u := body.Input
-			u.SetAnswer((*InputAnswerResponseBody)(obj))
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
-			var obj *InputRestoreResponseBody
+			var obj *DesignUpdateEditRestoreResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputRestoreToInputRestoreResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
 			}
 			u := body.Input
-			u.SetRestore((*InputRestoreResponseBody)(obj))
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
-			var obj *InputUndoResponseBody
+			var obj *DesignUpdateEditUndoResponseBody
 			if actual != nil {
-				obj = marshalHighbayInputUndoToInputUndoResponseBody(actual)
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
 			}
 			u := body.Input
-			u.SetUndo((*InputUndoResponseBody)(obj))
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
 			body.Input = u
 		}
 	}
@@ -20560,12 +20374,12 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdateItem) *Restor
 			body.Status = u
 		case "applied":
 			actual, _ := res.Status.AsApplied()
-			var obj *StatusAppliedResponseBody
+			var obj *DesignUpdateStateAppliedResponseBody
 			if actual != nil {
-				obj = marshalHighbayStatusAppliedToStatusAppliedResponseBody(actual)
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
 			}
 			u := body.Status
-			u.SetApplied((*StatusAppliedResponseBody)(obj))
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
 			body.Status = u
 		case "not_applied":
 			actual, _ := res.Status.AsNotApplied()
@@ -25229,13 +25043,13 @@ func NewConfirmIntentPayload(body *ConfirmIntentRequestBody) *highbay.ConfirmInt
 		tv := val
 		v.Answers[tk] = tv
 	}
-	v.Examples = make([]*highbay.ExampleItem, len(body.Examples))
+	v.Examples = make([]*highbay.AcceptanceExample, len(body.Examples))
 	for i, val := range body.Examples {
 		if val == nil {
 			v.Examples[i] = nil
 			continue
 		}
-		v.Examples[i] = unmarshalExampleItemRequestBodyToHighbayExampleItem(val)
+		v.Examples[i] = unmarshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample(val)
 	}
 	if body.WaiveSkeptic == nil {
 		v.WaiveSkeptic = false
@@ -25468,39 +25282,39 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 		switch string(body.Context.Kind()) {
 		case "refine_change":
 			actual, _ := body.Context.AsRefineChange()
-			var obj *highbay.RefineChangeContext
+			var obj *highbay.ChangeRevisionRef
 			if actual != nil {
-				obj = unmarshalRefineChangeContextRequestBodyToHighbayRefineChangeContext(actual)
+				obj = unmarshalChangeRevisionRefRequestBodyToHighbayChangeRevisionRef(actual)
 			}
 			u := v.Context
-			u.SetRefineChange((*highbay.RefineChangeContext)(obj))
+			u.SetRefineChange((*highbay.ChangeRevisionRef)(obj))
 			v.Context = u
 		case "revise_answers":
 			actual, _ := body.Context.AsReviseAnswers()
-			var obj *highbay.ReviseAnswersContext
+			var obj *highbay.DraftAmbiguityAnswers
 			if actual != nil {
-				obj = unmarshalReviseAnswersContextRequestBodyToHighbayReviseAnswersContext(actual)
+				obj = unmarshalDraftAmbiguityAnswersRequestBodyToHighbayDraftAmbiguityAnswers(actual)
 			}
 			u := v.Context
-			u.SetReviseAnswers((*highbay.ReviseAnswersContext)(obj))
+			u.SetReviseAnswers((*highbay.DraftAmbiguityAnswers)(obj))
 			v.Context = u
 		case "architecture_element":
 			actual, _ := body.Context.AsArchitectureElement()
-			var obj *highbay.ArchitectureElementContext
+			var obj *highbay.ArchitectureElementRef
 			if actual != nil {
-				obj = unmarshalArchitectureElementContextRequestBodyToHighbayArchitectureElementContext(actual)
+				obj = unmarshalArchitectureElementRefRequestBodyToHighbayArchitectureElementRef(actual)
 			}
 			u := v.Context
-			u.SetArchitectureElement((*highbay.ArchitectureElementContext)(obj))
+			u.SetArchitectureElement((*highbay.ArchitectureElementRef)(obj))
 			v.Context = u
 		case "story_flow":
 			actual, _ := body.Context.AsStoryFlow()
-			var obj *highbay.StoryFlowContext
+			var obj *highbay.StoryFlowRef
 			if actual != nil {
-				obj = unmarshalStoryFlowContextRequestBodyToHighbayStoryFlowContext(actual)
+				obj = unmarshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(actual)
 			}
 			u := v.Context
-			u.SetStoryFlow((*highbay.StoryFlowContext)(obj))
+			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
 			v.Context = u
 		}
 	}
@@ -25775,7 +25589,7 @@ func NewStartBuildPayload(body *StartBuildRequestBody, changeID string) *highbay
 		RequestRevision: *body.RequestRevision,
 	}
 	if body.Replaces != nil {
-		v.Replaces = unmarshalReplacedBuildRequestBodyToHighbayReplacedBuild(body.Replaces)
+		v.Replaces = unmarshalOpenBuildIdentityRequestBodyToHighbayOpenBuildIdentity(body.Replaces)
 	}
 	if body.Choices != nil {
 		v.Choices = make(map[string]*highbay.RoleAgentChoice, len(body.Choices))
@@ -25897,10 +25711,10 @@ func NewSetBuildPausedPayload(body *SetBuildPausedRequestBody) *highbay.SetBuild
 	return v
 }
 
-// NewReviewVerificationGetVerificationPayload builds a highbay service
-// review_verification endpoint payload.
-func NewReviewVerificationGetVerificationPayload(runID string) *highbay.GetVerificationPayload {
-	v := &highbay.GetVerificationPayload{}
+// NewReviewVerificationPayload builds a highbay service review_verification
+// endpoint payload.
+func NewReviewVerificationPayload(runID string) *highbay.ReviewVerificationPayload {
+	v := &highbay.ReviewVerificationPayload{}
 	v.RunID = runID
 
 	return v
@@ -25926,17 +25740,17 @@ func NewAnswerDecisionPayload(body *AnswerDecisionRequestBody, changeID string) 
 	switch string(body.Answer.Kind()) {
 	case "selected_option":
 		actual, _ := body.Answer.AsSelectedOption()
-		obj := highbay.AnswerBranchSelectedOption(actual)
+		obj := highbay.DecisionChoiceBranchSelectedOption(actual)
 
 		u := v.Answer
-		u.SetSelectedOption((highbay.AnswerBranchSelectedOption)(obj))
+		u.SetSelectedOption((highbay.DecisionChoiceBranchSelectedOption)(obj))
 		v.Answer = u
 	case "custom_answer":
 		actual, _ := body.Answer.AsCustomAnswer()
-		obj := highbay.AnswerBranchCustomAnswer(actual)
+		obj := highbay.DecisionChoiceBranchCustomAnswer(actual)
 
 		u := v.Answer
-		u.SetCustomAnswer((highbay.AnswerBranchCustomAnswer)(obj))
+		u.SetCustomAnswer((highbay.DecisionChoiceBranchCustomAnswer)(obj))
 		v.Answer = u
 	}
 	v.ChangeID = changeID
@@ -25963,21 +25777,21 @@ func NewSubmitDesignReviewPayload(body *SubmitDesignReviewRequestBody, changeID 
 	v := &highbay.SubmitDesignReviewPayload{
 		ReviewedRevision: *body.ReviewedRevision,
 	}
-	v.Findings = make([]*highbay.SkepticFindingInput, len(body.Findings))
+	v.Findings = make([]*highbay.ReportedSkepticFinding, len(body.Findings))
 	for i, val := range body.Findings {
 		if val == nil {
 			v.Findings[i] = nil
 			continue
 		}
-		v.Findings[i] = unmarshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput(val)
+		v.Findings[i] = unmarshalReportedSkepticFindingRequestBodyToHighbayReportedSkepticFinding(val)
 	}
-	v.Rechecks = make([]*highbay.SkepticRecheckInput, len(body.Rechecks))
+	v.Rechecks = make([]*highbay.ReportedSkepticRecheck, len(body.Rechecks))
 	for i, val := range body.Rechecks {
 		if val == nil {
 			v.Rechecks[i] = nil
 			continue
 		}
-		v.Rechecks[i] = unmarshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput(val)
+		v.Rechecks[i] = unmarshalReportedSkepticRecheckRequestBodyToHighbayReportedSkepticRecheck(val)
 	}
 	v.ChangeID = changeID
 
@@ -26017,7 +25831,7 @@ func NewSubmitDesignUpdatePayload(body *SubmitDesignUpdateRequestBody, changeID 
 		Markdown:       *body.Markdown,
 		IdempotencyKey: *body.IdempotencyKey,
 	}
-	v.Base = unmarshalDesignUpdateBaseRequestBodyToHighbayDesignUpdateBase(body.Base)
+	v.Base = unmarshalDesignTextOriginRequestBodyToHighbayDesignTextOrigin(body.Base)
 	v.ChangeID = changeID
 
 	return v
@@ -26100,21 +25914,21 @@ func NewReportDesignUpdateAttentionPayload(body *ReportDesignUpdateAttentionRequ
 	switch string(body.Attention.Kind()) {
 	case "opened_question":
 		actual, _ := body.Attention.AsOpenedQuestion()
-		var obj *highbay.DesignUpdateAttentionReportBranchOpenedQuestion
+		var obj *highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion
 		if actual != nil {
-			obj = unmarshalDesignUpdateAttentionReportOpenedQuestionRequestBodyToHighbayDesignUpdateAttentionReportOpenedQuestion(actual)
+			obj = unmarshalReportedDesignUpdateObstacleOpenedQuestionRequestBodyToHighbayReportedDesignUpdateObstacleOpenedQuestion(actual)
 		}
 		u := v.Attention
-		u.SetOpenedQuestion((*highbay.DesignUpdateAttentionReportBranchOpenedQuestion)(obj))
+		u.SetOpenedQuestion((*highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion)(obj))
 		v.Attention = u
 	case "cannot_apply":
 		actual, _ := body.Attention.AsCannotApply()
-		var obj *highbay.DesignUpdateAttentionReportBranchCannotApply
+		var obj *highbay.ReportedDesignUpdateObstacleBranchCannotApply
 		if actual != nil {
-			obj = unmarshalDesignUpdateAttentionReportCannotApplyRequestBodyToHighbayDesignUpdateAttentionReportCannotApply(actual)
+			obj = unmarshalReportedDesignUpdateObstacleCannotApplyRequestBodyToHighbayReportedDesignUpdateObstacleCannotApply(actual)
 		}
 		u := v.Attention
-		u.SetCannotApply((*highbay.DesignUpdateAttentionReportBranchCannotApply)(obj))
+		u.SetCannotApply((*highbay.ReportedDesignUpdateObstacleBranchCannotApply)(obj))
 		v.Attention = u
 	}
 	v.ChangeID = changeID
@@ -26191,7 +26005,7 @@ func ValidateConfirmIntentRequestBody(body *ConfirmIntentRequestBody) (err error
 	}
 	for _, e := range body.Examples {
 		if e != nil {
-			if err2 := validateExampleItemRequestBody(e, "body.examples[*]"); err2 != nil {
+			if err2 := validateAcceptanceExampleRequestBody(e, "body.examples[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -26465,28 +26279,28 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 			case "refine_change":
 				actual, _ := body.Context.AsRefineChange()
 				if actual != nil {
-					if err2 := validateRefineChangeContextRequestBody(actual, "body.context.value"); err2 != nil {
+					if err2 := validateChangeRevisionRefRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "revise_answers":
 				actual, _ := body.Context.AsReviseAnswers()
 				if actual != nil {
-					if err2 := validateReviseAnswersContextRequestBody(actual, "body.context.value"); err2 != nil {
+					if err2 := validateDraftAmbiguityAnswersRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "architecture_element":
 				actual, _ := body.Context.AsArchitectureElement()
 				if actual != nil {
-					if err2 := validateArchitectureElementContextRequestBody(actual, "body.context.value"); err2 != nil {
+					if err2 := validateArchitectureElementRefRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "story_flow":
 				actual, _ := body.Context.AsStoryFlow()
 				if actual != nil {
-					if err2 := validateStoryFlowContextRequestBody(actual, "body.context.value"); err2 != nil {
+					if err2 := validateStoryFlowRefRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -26786,7 +26600,7 @@ func ValidateStartBuildRequestBody(body *StartBuildRequestBody) (err error) {
 		}
 	}
 	if body.Replaces != nil {
-		if err2 := validateReplacedBuildRequestBody(body.Replaces, "body.replaces"); err2 != nil {
+		if err2 := validateOpenBuildIdentityRequestBody(body.Replaces, "body.replaces"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -26962,7 +26776,7 @@ func ValidateSubmitDesignReviewRequestBody(body *SubmitDesignReviewRequestBody) 
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.findings", "[*]"))
 		}
 		if e != nil {
-			if err2 := validateSkepticFindingInputRequestBody(e, "body.findings[*]"); err2 != nil {
+			if err2 := validateReportedSkepticFindingRequestBody(e, "body.findings[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -26972,7 +26786,7 @@ func ValidateSubmitDesignReviewRequestBody(body *SubmitDesignReviewRequestBody) 
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
 		}
 		if e != nil {
-			if err2 := validateSkepticRecheckInputRequestBody(e, "body.rechecks[*]"); err2 != nil {
+			if err2 := validateReportedSkepticRecheckRequestBody(e, "body.rechecks[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -27039,7 +26853,7 @@ func ValidateSubmitDesignUpdateRequestBody(body *SubmitDesignUpdateRequestBody) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("idempotency_key", "body"))
 	}
 	if body.Base != nil {
-		if err2 := validateDesignUpdateBaseRequestBody(body.Base, "body.base"); err2 != nil {
+		if err2 := validateDesignTextOriginRequestBody(body.Base, "body.base"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -27168,14 +26982,14 @@ func ValidateReportDesignUpdateAttentionRequestBody(body *ReportDesignUpdateAtte
 			case "opened_question":
 				actual, _ := body.Attention.AsOpenedQuestion()
 				if actual != nil {
-					if err2 := validateDesignUpdateAttentionReportOpenedQuestionRequestBody(actual, "body.attention.value"); err2 != nil {
+					if err2 := validateReportedDesignUpdateObstacleOpenedQuestionRequestBody(actual, "body.attention.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "cannot_apply":
 				actual, _ := body.Attention.AsCannotApply()
 				if actual != nil {
-					if err2 := validateDesignUpdateAttentionReportCannotApplyRequestBody(actual, "body.attention.value"); err2 != nil {
+					if err2 := validateReportedDesignUpdateObstacleCannotApplyRequestBody(actual, "body.attention.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -27628,8 +27442,9 @@ func validateCP1RevisionAnalysisExampleRequestBody(body *CP1RevisionAnalysisExam
 	return
 }
 
-// ValidateExampleItemRequestBody runs the validations defined on ExampleItem
-func ValidateExampleItemRequestBody(body *ExampleItemRequestBody) (err error) {
+// ValidateAcceptanceExampleRequestBody runs the validations defined on
+// AcceptanceExample
+func ValidateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody) (err error) {
 	if body.ID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
 	}
@@ -27653,9 +27468,9 @@ func ValidateExampleItemRequestBody(body *ExampleItemRequestBody) (err error) {
 	return
 }
 
-// validateExampleItemRequestBody checks ExampleItem and reports errors using
-// the path supplied by its caller
-func validateExampleItemRequestBody(body *ExampleItemRequestBody, path string) (err error) {
+// validateAcceptanceExampleRequestBody checks AcceptanceExample and reports
+// errors using the path supplied by its caller
+func validateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody, path string) (err error) {
 	if body.ID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
 	}
@@ -27829,9 +27644,9 @@ func validateTeamMessageAttachmentRequestBody(body *TeamMessageAttachmentRequest
 	return
 }
 
-// ValidateRefineChangeContextRequestBody runs the validations defined on
-// RefineChangeContext
-func ValidateRefineChangeContextRequestBody(body *RefineChangeContextRequestBody) (err error) {
+// ValidateChangeRevisionRefRequestBody runs the validations defined on
+// ChangeRevisionRef
+func ValidateChangeRevisionRefRequestBody(body *ChangeRevisionRefRequestBody) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
@@ -27851,9 +27666,9 @@ func ValidateRefineChangeContextRequestBody(body *RefineChangeContextRequestBody
 	return
 }
 
-// validateRefineChangeContextRequestBody checks RefineChangeContext and
-// reports errors using the path supplied by its caller
-func validateRefineChangeContextRequestBody(body *RefineChangeContextRequestBody, path string) (err error) {
+// validateChangeRevisionRefRequestBody checks ChangeRevisionRef and reports
+// errors using the path supplied by its caller
+func validateChangeRevisionRefRequestBody(body *ChangeRevisionRefRequestBody, path string) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
@@ -27873,9 +27688,9 @@ func validateRefineChangeContextRequestBody(body *RefineChangeContextRequestBody
 	return
 }
 
-// ValidateReviseAnswersContextRequestBody runs the validations defined on
-// ReviseAnswersContext
-func ValidateReviseAnswersContextRequestBody(body *ReviseAnswersContextRequestBody) (err error) {
+// ValidateDraftAmbiguityAnswersRequestBody runs the validations defined on
+// DraftAmbiguityAnswers
+func ValidateDraftAmbiguityAnswersRequestBody(body *DraftAmbiguityAnswersRequestBody) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
@@ -27901,9 +27716,9 @@ func ValidateReviseAnswersContextRequestBody(body *ReviseAnswersContextRequestBo
 	return
 }
 
-// validateReviseAnswersContextRequestBody checks ReviseAnswersContext and
+// validateDraftAmbiguityAnswersRequestBody checks DraftAmbiguityAnswers and
 // reports errors using the path supplied by its caller
-func validateReviseAnswersContextRequestBody(body *ReviseAnswersContextRequestBody, path string) (err error) {
+func validateDraftAmbiguityAnswersRequestBody(body *DraftAmbiguityAnswersRequestBody, path string) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
@@ -27929,9 +27744,9 @@ func validateReviseAnswersContextRequestBody(body *ReviseAnswersContextRequestBo
 	return
 }
 
-// ValidateArchitectureElementContextRequestBody runs the validations defined
-// on ArchitectureElementContext
-func ValidateArchitectureElementContextRequestBody(body *ArchitectureElementContextRequestBody) (err error) {
+// ValidateArchitectureElementRefRequestBody runs the validations defined on
+// ArchitectureElementRef
+func ValidateArchitectureElementRefRequestBody(body *ArchitectureElementRefRequestBody) (err error) {
 	if body.ElementID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("element_id", "body"))
 	}
@@ -27951,10 +27766,9 @@ func ValidateArchitectureElementContextRequestBody(body *ArchitectureElementCont
 	return
 }
 
-// validateArchitectureElementContextRequestBody checks
-// ArchitectureElementContext and reports errors using the path supplied by its
-// caller
-func validateArchitectureElementContextRequestBody(body *ArchitectureElementContextRequestBody, path string) (err error) {
+// validateArchitectureElementRefRequestBody checks ArchitectureElementRef and
+// reports errors using the path supplied by its caller
+func validateArchitectureElementRefRequestBody(body *ArchitectureElementRefRequestBody, path string) (err error) {
 	if body.ElementID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("element_id", path))
 	}
@@ -27974,9 +27788,8 @@ func validateArchitectureElementContextRequestBody(body *ArchitectureElementCont
 	return
 }
 
-// ValidateStoryFlowContextRequestBody runs the validations defined on
-// StoryFlowContext
-func ValidateStoryFlowContextRequestBody(body *StoryFlowContextRequestBody) (err error) {
+// ValidateStoryFlowRefRequestBody runs the validations defined on StoryFlowRef
+func ValidateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody) (err error) {
 	if body.Story == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
 	}
@@ -27988,9 +27801,9 @@ func ValidateStoryFlowContextRequestBody(body *StoryFlowContextRequestBody) (err
 	return
 }
 
-// validateStoryFlowContextRequestBody checks StoryFlowContext and reports
-// errors using the path supplied by its caller
-func validateStoryFlowContextRequestBody(body *StoryFlowContextRequestBody, path string) (err error) {
+// validateStoryFlowRefRequestBody checks StoryFlowRef and reports errors using
+// the path supplied by its caller
+func validateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody, path string) (err error) {
 	if body.Story == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("story", path))
 	}
@@ -28362,9 +28175,9 @@ func validateBriefSourceReadRequestBody(body *BriefSourceReadRequestBody, path s
 	return
 }
 
-// ValidateReplacedBuildRequestBody runs the validations defined on
-// ReplacedBuild
-func ValidateReplacedBuildRequestBody(body *ReplacedBuildRequestBody) (err error) {
+// ValidateOpenBuildIdentityRequestBody runs the validations defined on
+// OpenBuildIdentity
+func ValidateOpenBuildIdentityRequestBody(body *OpenBuildIdentityRequestBody) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
@@ -28382,9 +28195,9 @@ func ValidateReplacedBuildRequestBody(body *ReplacedBuildRequestBody) (err error
 	return
 }
 
-// validateReplacedBuildRequestBody checks ReplacedBuild and reports errors
-// using the path supplied by its caller
-func validateReplacedBuildRequestBody(body *ReplacedBuildRequestBody, path string) (err error) {
+// validateOpenBuildIdentityRequestBody checks OpenBuildIdentity and reports
+// errors using the path supplied by its caller
+func validateOpenBuildIdentityRequestBody(body *OpenBuildIdentityRequestBody, path string) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
@@ -28498,9 +28311,9 @@ func validateTestCoverageStatementRequestBody(body *TestCoverageStatementRequest
 	return
 }
 
-// ValidateSkepticFindingInputRequestBody runs the validations defined on
-// SkepticFindingInput
-func ValidateSkepticFindingInputRequestBody(body *SkepticFindingInputRequestBody) (err error) {
+// ValidateReportedSkepticFindingRequestBody runs the validations defined on
+// ReportedSkepticFinding
+func ValidateReportedSkepticFindingRequestBody(body *ReportedSkepticFindingRequestBody) (err error) {
 	if body.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
@@ -28536,9 +28349,9 @@ func ValidateSkepticFindingInputRequestBody(body *SkepticFindingInputRequestBody
 	return
 }
 
-// validateSkepticFindingInputRequestBody checks SkepticFindingInput and
+// validateReportedSkepticFindingRequestBody checks ReportedSkepticFinding and
 // reports errors using the path supplied by its caller
-func validateSkepticFindingInputRequestBody(body *SkepticFindingInputRequestBody, path string) (err error) {
+func validateReportedSkepticFindingRequestBody(body *ReportedSkepticFindingRequestBody, path string) (err error) {
 	if body.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", path))
 	}
@@ -28574,9 +28387,9 @@ func validateSkepticFindingInputRequestBody(body *SkepticFindingInputRequestBody
 	return
 }
 
-// ValidateSkepticRecheckInputRequestBody runs the validations defined on
-// SkepticRecheckInput
-func ValidateSkepticRecheckInputRequestBody(body *SkepticRecheckInputRequestBody) (err error) {
+// ValidateReportedSkepticRecheckRequestBody runs the validations defined on
+// ReportedSkepticRecheck
+func ValidateReportedSkepticRecheckRequestBody(body *ReportedSkepticRecheckRequestBody) (err error) {
 	if body.FindingID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
 	}
@@ -28602,9 +28415,9 @@ func ValidateSkepticRecheckInputRequestBody(body *SkepticRecheckInputRequestBody
 	return
 }
 
-// validateSkepticRecheckInputRequestBody checks SkepticRecheckInput and
+// validateReportedSkepticRecheckRequestBody checks ReportedSkepticRecheck and
 // reports errors using the path supplied by its caller
-func validateSkepticRecheckInputRequestBody(body *SkepticRecheckInputRequestBody, path string) (err error) {
+func validateReportedSkepticRecheckRequestBody(body *ReportedSkepticRecheckRequestBody, path string) (err error) {
 	if body.FindingID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", path))
 	}
@@ -28630,9 +28443,9 @@ func validateSkepticRecheckInputRequestBody(body *SkepticRecheckInputRequestBody
 	return
 }
 
-// ValidateDesignUpdateBaseRequestBody runs the validations defined on
-// DesignUpdateBase
-func ValidateDesignUpdateBaseRequestBody(body *DesignUpdateBaseRequestBody) (err error) {
+// ValidateDesignTextOriginRequestBody runs the validations defined on
+// DesignTextOrigin
+func ValidateDesignTextOriginRequestBody(body *DesignTextOriginRequestBody) (err error) {
 	if body.From == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
 	}
@@ -28645,14 +28458,14 @@ func ValidateDesignUpdateBaseRequestBody(body *DesignUpdateBaseRequestBody) (err
 			case "revision":
 				actual, _ := body.From.AsRevision()
 				if actual != nil {
-					if err2 := validateFromRevisionRequestBody(actual, "body.from.value"); err2 != nil {
+					if err2 := validateDesignTextSourceRevisionRequestBody(actual, "body.from.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "update":
 				actual, _ := body.From.AsUpdate()
 				if actual != nil {
-					if err2 := validateFromUpdateRequestBody(actual, "body.from.value"); err2 != nil {
+					if err2 := validateDesignTextSourceUpdateRequestBody(actual, "body.from.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -28663,9 +28476,9 @@ func ValidateDesignUpdateBaseRequestBody(body *DesignUpdateBaseRequestBody) (err
 	return
 }
 
-// validateDesignUpdateBaseRequestBody checks DesignUpdateBase and reports
+// validateDesignTextOriginRequestBody checks DesignTextOrigin and reports
 // errors using the path supplied by its caller
-func validateDesignUpdateBaseRequestBody(body *DesignUpdateBaseRequestBody, path string) (err error) {
+func validateDesignTextOriginRequestBody(body *DesignTextOriginRequestBody, path string) (err error) {
 	if body.From == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("from", path))
 	}
@@ -28678,14 +28491,14 @@ func validateDesignUpdateBaseRequestBody(body *DesignUpdateBaseRequestBody, path
 			case "revision":
 				actual, _ := body.From.AsRevision()
 				if actual != nil {
-					if err2 := validateFromRevisionRequestBody(actual, path+".from.value"); err2 != nil {
+					if err2 := validateDesignTextSourceRevisionRequestBody(actual, path+".from.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "update":
 				actual, _ := body.From.AsUpdate()
 				if actual != nil {
-					if err2 := validateFromUpdateRequestBody(actual, path+".from.value"); err2 != nil {
+					if err2 := validateDesignTextSourceUpdateRequestBody(actual, path+".from.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -28696,8 +28509,9 @@ func validateDesignUpdateBaseRequestBody(body *DesignUpdateBaseRequestBody, path
 	return
 }
 
-// ValidateFromRevisionRequestBody runs the validations defined on fromRevision
-func ValidateFromRevisionRequestBody(body *FromRevisionRequestBody) (err error) {
+// ValidateDesignTextSourceRevisionRequestBody runs the validations defined on
+// DesignTextSourceRevision
+func ValidateDesignTextSourceRevisionRequestBody(body *DesignTextSourceRevisionRequestBody) (err error) {
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -28709,9 +28523,9 @@ func ValidateFromRevisionRequestBody(body *FromRevisionRequestBody) (err error) 
 	return
 }
 
-// validateFromRevisionRequestBody checks fromRevision and reports errors using
-// the path supplied by its caller
-func validateFromRevisionRequestBody(body *FromRevisionRequestBody, path string) (err error) {
+// validateDesignTextSourceRevisionRequestBody checks DesignTextSourceRevision
+// and reports errors using the path supplied by its caller
+func validateDesignTextSourceRevisionRequestBody(body *DesignTextSourceRevisionRequestBody, path string) (err error) {
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
 	}
@@ -28723,8 +28537,9 @@ func validateFromRevisionRequestBody(body *FromRevisionRequestBody, path string)
 	return
 }
 
-// ValidateFromUpdateRequestBody runs the validations defined on fromUpdate
-func ValidateFromUpdateRequestBody(body *FromUpdateRequestBody) (err error) {
+// ValidateDesignTextSourceUpdateRequestBody runs the validations defined on
+// DesignTextSourceUpdate
+func ValidateDesignTextSourceUpdateRequestBody(body *DesignTextSourceUpdateRequestBody) (err error) {
 	if body.UpdateID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
 	}
@@ -28736,9 +28551,9 @@ func ValidateFromUpdateRequestBody(body *FromUpdateRequestBody) (err error) {
 	return
 }
 
-// validateFromUpdateRequestBody checks fromUpdate and reports errors using the
-// path supplied by its caller
-func validateFromUpdateRequestBody(body *FromUpdateRequestBody, path string) (err error) {
+// validateDesignTextSourceUpdateRequestBody checks DesignTextSourceUpdate and
+// reports errors using the path supplied by its caller
+func validateDesignTextSourceUpdateRequestBody(body *DesignTextSourceUpdateRequestBody, path string) (err error) {
 	if body.UpdateID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", path))
 	}
@@ -28750,9 +28565,9 @@ func validateFromUpdateRequestBody(body *FromUpdateRequestBody, path string) (er
 	return
 }
 
-// ValidateDesignUpdateAttentionReportOpenedQuestionRequestBody runs the
-// validations defined on DesignUpdateAttentionReportOpened_question
-func ValidateDesignUpdateAttentionReportOpenedQuestionRequestBody(body *DesignUpdateAttentionReportOpenedQuestionRequestBody) (err error) {
+// ValidateReportedDesignUpdateObstacleOpenedQuestionRequestBody runs the
+// validations defined on ReportedDesignUpdateObstacleOpened_question
+func ValidateReportedDesignUpdateObstacleOpenedQuestionRequestBody(body *ReportedDesignUpdateObstacleOpenedQuestionRequestBody) (err error) {
 	if body.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
 	}
@@ -28764,10 +28579,10 @@ func ValidateDesignUpdateAttentionReportOpenedQuestionRequestBody(body *DesignUp
 	return
 }
 
-// validateDesignUpdateAttentionReportOpenedQuestionRequestBody checks
-// DesignUpdateAttentionReportOpened_question and reports errors using the path
-// supplied by its caller
-func validateDesignUpdateAttentionReportOpenedQuestionRequestBody(body *DesignUpdateAttentionReportOpenedQuestionRequestBody, path string) (err error) {
+// validateReportedDesignUpdateObstacleOpenedQuestionRequestBody checks
+// ReportedDesignUpdateObstacleOpened_question and reports errors using the
+// path supplied by its caller
+func validateReportedDesignUpdateObstacleOpenedQuestionRequestBody(body *ReportedDesignUpdateObstacleOpenedQuestionRequestBody, path string) (err error) {
 	if body.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
 	}
@@ -28779,9 +28594,9 @@ func validateDesignUpdateAttentionReportOpenedQuestionRequestBody(body *DesignUp
 	return
 }
 
-// ValidateDesignUpdateAttentionReportCannotApplyRequestBody runs the
-// validations defined on DesignUpdateAttentionReportCannot_apply
-func ValidateDesignUpdateAttentionReportCannotApplyRequestBody(body *DesignUpdateAttentionReportCannotApplyRequestBody) (err error) {
+// ValidateReportedDesignUpdateObstacleCannotApplyRequestBody runs the
+// validations defined on ReportedDesignUpdateObstacleCannot_apply
+func ValidateReportedDesignUpdateObstacleCannotApplyRequestBody(body *ReportedDesignUpdateObstacleCannotApplyRequestBody) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -28793,10 +28608,10 @@ func ValidateDesignUpdateAttentionReportCannotApplyRequestBody(body *DesignUpdat
 	return
 }
 
-// validateDesignUpdateAttentionReportCannotApplyRequestBody checks
-// DesignUpdateAttentionReportCannot_apply and reports errors using the path
+// validateReportedDesignUpdateObstacleCannotApplyRequestBody checks
+// ReportedDesignUpdateObstacleCannot_apply and reports errors using the path
 // supplied by its caller
-func validateDesignUpdateAttentionReportCannotApplyRequestBody(body *DesignUpdateAttentionReportCannotApplyRequestBody, path string) (err error) {
+func validateReportedDesignUpdateObstacleCannotApplyRequestBody(body *ReportedDesignUpdateObstacleCannotApplyRequestBody, path string) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}

@@ -32,8 +32,8 @@ var AmbiguityQuestion = Type("AmbiguityQuestion", func() {
 	Required("id", "question", "options")
 })
 
-// ExampleItem represents a concrete input/outcome row in a Checkpoint 1 Change Card.
-var ExampleItem = Type("ExampleItem", func() {
+// AcceptanceExample represents a concrete input/outcome row in a Checkpoint 1 Change Card.
+var AcceptanceExample = Type("AcceptanceExample", func() {
 	Description("Concrete input and expected outcome confirmed at Checkpoint 1.")
 	Attribute("id", String, "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.")
 	Attribute("scenario", String, "Plain-English scenario description.")
@@ -180,8 +180,8 @@ var ConfigureModelPayload = Type("ConfigureModelPayload", func() {
 	})
 })
 
-// ModelConfigResult is the output of the configure_model tool.
-var ModelConfigResult = Type("ModelConfigResult", func() {
+// ModelConfig is the output of the configure_model tool.
+var ModelConfig = Type("ModelConfig", func() {
 	Description("Model configuration that live targets started afterwards receive, after configure_model succeeds.")
 	Attribute("provider", String, "Active direct model provider when a direct provider is configured.", func() {
 		Enum("anthropic", "openai")
@@ -194,9 +194,22 @@ var ModelConfigResult = Type("ModelConfigResult", func() {
 	})
 })
 
-// ApprovalItem records a passed CP5 promotion check for one Change Card
+// verificationTestProvenance declares the shared VerificationTestSource union
+// carried by both PromotionApproval and VerificationRun.
+var verificationTestProvenance = Type("VerificationTestProvenance", func() {
+	Description("Shared test_source union classifying whether a verification run or promotion approval used the operator's evaluator or agent-written tests.")
+	OneOf("test_source", "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.", func() {
+		TypeName("VerificationTestSource")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "source")
+		Attribute("evaluator", OperatorEvaluatorTests)
+		Attribute("written_tests", AgentWrittenTests)
+	})
+})
+
+// PromotionApproval records a passed CP5 promotion check for one Change Card
 // revision.
-var ApprovalItem = Type("ApprovalItem", func() {
+var PromotionApproval = Type("PromotionApproval", func() {
 	Description("Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read.")
 	Attribute("approved_by", String, "User who approved the result.")
 	Attribute("report_digest", String, "SHA-256 digest of the approved CP4 verification report.")
@@ -206,50 +219,44 @@ var ApprovalItem = Type("ApprovalItem", func() {
 	Attribute("environment", String, "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).")
 	Attribute("artifacts", MapOf(String, String), "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.")
 	Attribute("scenario_count", Int, "Number of declared scenarios in the report, every one of which passed.")
-	OneOf("test_source", "Where the tests at suite_commit came from, derived on each read: evaluator, or written_tests with their commit and a notice.", func() {
-		TypeName("ApprovalTestSource")
-		Meta("oneof:json:flatten")
-		Meta("oneof:type:field", "source")
-		Attribute("evaluator", OperatorEvaluatorTests)
-		Attribute("written_tests", AgentWrittenTests)
-	})
+	Extend(verificationTestProvenance)
 	Required("approved_by", "report_digest", "candidate_commit", "suite_id", "suite_commit", "environment", "artifacts", "scenario_count", "test_source")
 })
 
-// UnverifiedApprovalItem wraps a saved CP5 approval whose current promotion
+// UnverifiedApproval wraps a saved CP5 approval whose current promotion
 // inputs could not be verified on this read.
-var UnverifiedApprovalItem = Type("UnverifiedApprovalItem", func() {
+var UnverifiedApproval = Type("UnverifiedApproval", func() {
 	Description("Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.")
-	Attribute("approval", ApprovalItem, "Recorded promotion approval from the Change Card.")
+	Attribute("approval", PromotionApproval, "Recorded promotion approval from the Change Card.")
 	Attribute("reason", String, "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.")
 	Required("approval", "reason")
 })
 
-// ProposedRevisionItem is a revision the guide proposed beside a confirmed
+// ProposedRevision is a revision the guide proposed beside a confirmed
 // Change Card, waiting for the user to adopt or decline it.
-var ProposedRevisionItem = Type("ProposedRevisionItem", func() {
+var ProposedRevision = Type("ProposedRevision", func() {
 	Description("A revision the guide proposed with revise_change beside the confirmed revision in force. It waits until the user adopts it, by answering its questions and confirming its request_revision with confirm_intent, or declines it with decline_revision. Until then the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source, and architecture preview, verification and approval keep working on it. A later revise_change naming this request_revision replaces it.")
 	Attribute("prompt", String, "The change's complete feature request as this revision states it.")
 	Attribute("revision_note", String, "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.")
 	Attribute("summary", String, "Plain-English summary of the proposed change.")
 	Attribute("ambiguities", ArrayOf(AmbiguityQuestion), "Domain questions the user answers when adopting this revision.")
-	Attribute("examples", ArrayOf(ExampleItem), "Concrete examples mapped to evaluator checks.")
+	Attribute("examples", ArrayOf(AcceptanceExample), "Concrete examples mapped to evaluator checks.")
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
-	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.")
+	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.")
 	Attribute("request_revision", String, "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.")
 	Attribute("skeptic_status", String, "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
-	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
+	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
 	Attribute("pending_answers", MapOf(String, String), "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.")
 	Attribute("changed_design_files", ArrayOf(String), "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.")
 	Required("prompt", "summary", "examples", "preserved_behaviors", "request_revision", "changed_design_files")
 })
 
-// ChangeCardResult is the output of CP1 propose_change, revise_change,
+// ChangeCard is the output of CP1 propose_change, revise_change,
 // confirm_intent, decline_revision, approve_merge and get_change.
-var ChangeCardResult = Type("ChangeCardResult", func() {
+var ChangeCard = Type("ChangeCard", func() {
 	Description("Checkpoint 1 Change Card containing examples, preserved behaviors, optional adopted domain Stories, and audit metadata.")
 	Attribute("change_id", String, "Change identifier.")
 	Attribute("status", String, "Checkpoint status (needs_confirmation or confirmed).", func() {
@@ -260,20 +267,20 @@ var ChangeCardResult = Type("ChangeCardResult", func() {
 	Attribute("summary", String, "Plain-English summary of the proposed change from propose_change or revise_change. confirm_intent does not rewrite this text; when status is confirmed, answers records the owner's resolutions for ambiguities.")
 	Attribute("ambiguities", ArrayOf(AmbiguityQuestion), "Domain questions surfaced at CP1, retained for audit after confirmation.")
 	Attribute("answers", MapOf(String, String), "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.")
-	Attribute("examples", ArrayOf(ExampleItem), "Concrete examples mapped to evaluator checks.")
+	Attribute("examples", ArrayOf(AcceptanceExample), "Concrete examples mapped to evaluator checks.")
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
-	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
+	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
 	Attribute("confirmed_by", String, "User who confirmed the Change Card.")
 	Attribute("request_revision", String, "SHA-256 digest of the canonical versioned Change Card.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
-	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
-	Attribute("approval", ApprovalItem, "Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.")
-	Attribute("unverified_approval", UnverifiedApprovalItem, "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.")
+	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
+	Attribute("approval", PromotionApproval, "Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.")
+	Attribute("unverified_approval", UnverifiedApproval, "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.")
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
 	Attribute("pending_answers", MapOf(String, String), "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.")
-	Attribute("proposed_revision", ProposedRevisionItem, "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.")
+	Attribute("proposed_revision", ProposedRevision, "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.")
 	Attribute("design_updates", DesignUpdates, "The change owner's current Design updates history, available when the user reads this change with get_change.")
 	Required("change_id", "status", "prompt", "summary", "examples", "preserved_behaviors", "request_revision")
@@ -285,7 +292,7 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("change_id", String, "Change identifier.")
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
-	Attribute("examples", ArrayOf(ExampleItem), "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
+	Attribute("examples", ArrayOf(AcceptanceExample), "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
 	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
 		Default(false)
 	})
@@ -295,8 +302,8 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Required("change_id", "request_revision", "answers", "examples")
 })
 
-// C4ContainerItem describes one architecture element in a Checkpoint 2 preview.
-var C4ContainerItem = Type("C4ContainerItem", func() {
+// C4Container describes one architecture element in a Checkpoint 2 preview.
+var C4Container = Type("C4Container", func() {
 	Description("Architecture element declared by the target Goa, Goa-AI, or Model design.")
 	Attribute("id", String, "Stable container identifier.")
 	Attribute("name", String, "Human-readable container name.")
@@ -307,8 +314,8 @@ var C4ContainerItem = Type("C4ContainerItem", func() {
 	Required("id", "name", "kind", "description")
 })
 
-// C4EdgeItem describes a directed contract relationship between two C4 containers.
-var C4EdgeItem = Type("C4EdgeItem", func() {
+// C4Edge describes a directed contract relationship between two C4 containers.
+var C4Edge = Type("C4Edge", func() {
 	Description("Directed contract relationship between two C4 containers.")
 	Attribute("from_id", String, "Source container ID.")
 	Attribute("to_id", String, "Target container ID.")
@@ -316,8 +323,8 @@ var C4EdgeItem = Type("C4EdgeItem", func() {
 	Required("from_id", "to_id", "protocol")
 })
 
-// AgentPolicyItem reports the evaluated Goa-AI runtime guardrails and cache policy for one agent.
-var AgentPolicyItem = Type("AgentPolicyItem", func() {
+// AgentPolicy reports the evaluated Goa-AI runtime guardrails and cache policy for one agent.
+var AgentPolicy = Type("AgentPolicy", func() {
 	Description("Evaluated Goa-AI cost, safety, history, and cache policy for a single agent.")
 	Attribute("agent_id", String, "Scoped agent container identifier.")
 	Attribute("max_execution_seconds", Int, "Per-run execution time budget in seconds.")
@@ -339,9 +346,9 @@ var AgentPolicyItem = Type("AgentPolicyItem", func() {
 	)
 })
 
-// ToolInputBindingItem lists the compiled ordinary and lookup input choices for
+// ToolInputBinding lists the compiled ordinary and lookup input choices for
 // one consumer; it does not assert which installer the application invokes.
-var ToolInputBindingItem = Type("ToolInputBindingItem", func() {
+var ToolInputBinding = Type("ToolInputBinding", func() {
 	Description("Compiled consumer input contracts declared for one selected tool. The application installs a binder and supplies values at runtime; compilation does not prove that wiring.")
 	Attribute("args_schema", String, "Generated ordinary bound model input.")
 	Attribute("text_only_args_schema", String, "Generated ordinary text-only input, when supported.")
@@ -351,9 +358,9 @@ var ToolInputBindingItem = Type("ToolInputBindingItem", func() {
 	Required("args_schema", "injected_fields")
 })
 
-// ToolContractItem reports the evaluated tool schema, server-data injections,
+// ToolContract reports the evaluated tool schema, server-data injections,
 // confirmation gate, and bounded-result contract for one tool.
-var ToolContractItem = Type("ToolContractItem", func() {
+var ToolContract = Type("ToolContract", func() {
 	Description("Evaluated Goa-AI tool contract summary surfaced at Checkpoint 2.")
 	Attribute("id", String, "Consumer agent ID followed by the compiler's tool ID (<agent_id>/<tool_id>).")
 	Attribute("toolset", String, "Compiler-selected toolset registration route.")
@@ -361,7 +368,7 @@ var ToolContractItem = Type("ToolContractItem", func() {
 	Attribute("description", String, "Tool description.")
 	Attribute("args_schema", String, "Generated provider model input before consumer binding.")
 	Attribute("text_only_args_schema", String, "Generated provider text-only input, when supported.")
-	Attribute("input_binding", ToolInputBindingItem, "Compiled consumer input choices, when binding is declared.")
+	Attribute("input_binding", ToolInputBinding, "Compiled consumer input choices, when binding is declared.")
 	Attribute("return_schema", String, "Generated model-visible result schema; empty when the tool declares no result.")
 	Attribute("injected_fields", ArrayOf(String), "Compiler-listed runtime or provider fields omitted from the provider model input.")
 	Attribute("requires_ui", Boolean, "True when the tool requires a UI-capable runtime.")
@@ -403,10 +410,10 @@ var ArchitecturePreviewResult = Type("ArchitecturePreviewResult", func() {
 	Attribute("request_revision", String, "Bound CP1 request_revision digest.")
 	Attribute("design_digest", String, "SHA-256 digest of the design snapshot the revision's refresh evaluated (sorted path and content pairs).")
 	Attribute("system_name", String, "API or primary service name declared in the design.")
-	Attribute("containers", ArrayOf(C4ContainerItem), "Derived C4 containers.")
-	Attribute("edges", ArrayOf(C4EdgeItem), "Validated directed edges between declared containers.")
-	Attribute("agent_policies", ArrayOf(AgentPolicyItem), "Evaluated Goa-AI runtime policies per declared agent.")
-	Attribute("tools", ArrayOf(ToolContractItem), "Evaluated Goa-AI tool contracts.")
+	Attribute("containers", ArrayOf(C4Container), "Derived C4 containers.")
+	Attribute("edges", ArrayOf(C4Edge), "Validated directed edges between declared containers.")
+	Attribute("agent_policies", ArrayOf(AgentPolicy), "Evaluated Goa-AI runtime policies per declared agent.")
+	Attribute("tools", ArrayOf(ToolContract), "Evaluated Goa-AI tool contracts.")
 	Attribute("banner", String, "Plain-English summary of topology and guardrails.")
 	Required(
 		"change_id",
@@ -456,8 +463,8 @@ var StartLiveTargetPayload = Type("StartLiveTargetPayload", func() {
 	Required("change_id", "candidate_commit")
 })
 
-// LiveTargetResult describes the live CP3 target a server now runs.
-var LiveTargetResult = Type("LiveTargetResult", func() {
+// LiveTargetRecord describes the live CP3 target a server now runs.
+var LiveTargetRecord = Type("LiveTargetRecord", func() {
 	Description("The live CP3 target this server runs and binds draft_override to.")
 	Attribute("candidate_commit", String, "The commit the live target was built from.")
 	Attribute("url", String, "Loopback origin of the running candidate, for trying requests such as its own API directly.")
@@ -486,8 +493,8 @@ var LiveTargetStarting = Type("LiveTargetStarting", func() {
 	Required("candidate_commit", "since")
 })
 
-// LivePromptItem is one prompt whose draft a running live target accepted.
-var LivePromptItem = Type("LivePromptItem", func() {
+// LivePrompt is one prompt whose draft a running live target accepted.
+var LivePrompt = Type("LivePrompt", func() {
 	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.")
 	Attribute("service_key", String, "Service key owning this prompt in a multi-service live target.", func() {
 		MinLength(1)
@@ -513,7 +520,7 @@ var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Attribute("candidate_commit", String, "The commit it was built from.")
 	Attribute("url", String, "The primary edge origin it listens on, as its evaluator suite reported it.")
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
-	Attribute("prompts", ArrayOf(LivePromptItem), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
+	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
 	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
 	Required("candidate_commit", "url", "started_at", "prompts")
 })
@@ -542,6 +549,7 @@ var LiveTargetEnded = Type("LiveTargetEnded", func() {
 var LiveTargetStatus = Type("LiveTargetStatus", func() {
 	Description("This server's live target, as get_live_target reports it.")
 	OneOf("live_target", "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.", func() {
+		TypeName("LiveTargetLifecycle")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("none", LiveTargetNone)
@@ -583,6 +591,7 @@ var ModelGateway = Type("ModelGateway", func() {
 var ModelConnection = Type("ModelConnection", func() {
 	Description("The model live targets started afterwards use, as get_model_connection reports it.")
 	OneOf("connection", "none when no model is chosen; direct with a provider and model name; gateway with a model gateway address.", func() {
+		TypeName("ModelEndpoint")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("none", ModelNone)
@@ -716,8 +725,8 @@ var VerificationNotCompleted = Type("VerificationNotCompleted", func() {
 	Required("kind", "stage", "summary")
 })
 
-// VerificationStatusResult reports one CP4 verification run.
-var VerificationStatusResult = Type("VerificationStatusResult", func() {
+// VerificationRun reports one CP4 verification run.
+var VerificationRun = Type("VerificationRun", func() {
 	Description("One Checkpoint 4 verification run of a candidate commit for a confirmed Change Card revision, and its current state. The run keeps the revision it was started for, so a later confirm_intent does not change it.")
 	Attribute("run_id", String, "Verification run identifier; get_verification takes it.")
 	Attribute("change_id", String, "Change Card the run verifies.")
@@ -727,13 +736,9 @@ var VerificationStatusResult = Type("VerificationStatusResult", func() {
 	Attribute("accepted_at", String, "When the run was accepted.", func() { Format(FormatDateTime) })
 	Attribute("inputs_current", Boolean, "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.")
 	Attribute("candidate_binaries_dir", String, "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.", func() { MinLength(1) })
-	OneOf("test_source", "Where the run's tests came from, recorded when the run started: evaluator, or written_tests with their commit and a notice.", func() {
-		Meta("oneof:json:flatten")
-		Meta("oneof:type:field", "source")
-		Attribute("evaluator", OperatorEvaluatorTests)
-		Attribute("written_tests", AgentWrittenTests)
-	})
+	Extend(verificationTestProvenance)
 	OneOf("state", "Exactly one of running, completed or not_completed.", func() {
+		TypeName("VerificationRunState")
 		Attribute("running", VerificationRunning)
 		Attribute("completed", VerificationCompleted)
 		Attribute("not_completed", VerificationNotCompleted)
@@ -767,7 +772,7 @@ var ListVerificationsPayload = Type("ListVerificationsPayload", func() {
 var VerificationListResult = Type("VerificationListResult", func() {
 	Description("All Checkpoint 4 verification runs started by the owner for one Change Card, ordered newest first by accepted_at (tie-broken by run_id).")
 	Attribute("change_id", String, "Change Card identifier.")
-	Attribute("runs", ArrayOf(VerificationStatusResult), "Verification runs for change_id in newest-first order.")
+	Attribute("runs", ArrayOf(VerificationRun), "Verification runs for change_id in newest-first order.")
 	Required("change_id", "runs")
 })
 
@@ -804,7 +809,7 @@ var _ = Service("highbay", func() {
 	Method("propose_change", func() {
 		Description("Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.")
 		Payload(ProposeChangePayload)
-		Result(ChangeCardResult)
+		Result(ChangeCard)
 		Error("not_found", ErrorResult, "There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.")
 		Error("conflict", ErrorResult, "A Change Card with this change_id already exists; use revise_change.")
 		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.")
@@ -823,7 +828,7 @@ var _ = Service("highbay", func() {
 	Method("revise_change", func() {
 		Description("Save the next revision of an existing Checkpoint 1 Change Card from the change's complete feature request as it now stands, a note saying what this revision changes and why, and the guide's analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision's request_revision when one waits, otherwise the card's. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft's design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user's review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user's recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.")
 		Payload(ReviseChangePayload)
-		Result(ChangeCardResult)
+		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision does not name the latest revision (the waiting proposal's, when one waits); read the change with get_change.")
 		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.")
@@ -842,7 +847,7 @@ var _ = Service("highbay", func() {
 	Method("confirm_intent", func() {
 		Description("Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.")
 		Payload(ConfirmIntentPayload)
-		Result(ChangeCardResult)
+		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
 		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
@@ -861,7 +866,7 @@ var _ = Service("highbay", func() {
 	Method("get_change", func() {
 		Description("Return the current Change Card, including its request_revision, to its owner, for example after confirm_intent or revise_change refused an edit made against an older revision. The card's fields describe the revision in force; a revision the guide proposed beside a confirmed card is returned in proposed_revision while it waits. Reading never confirms or changes the card. A recorded approval is returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries.")
 		Payload(GetChangePayload)
-		Result(ChangeCardResult)
+		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Tool("get_change", "Read the current Checkpoint 1 Change Card, its request_revision, and any proposed revision waiting beside it.")
 		HTTP(func() {
@@ -874,7 +879,7 @@ var _ = Service("highbay", func() {
 	Method("decline_revision", func() {
 		Description("Decline the revision the guide proposed beside a confirmed Checkpoint 1 Change Card. The proposal is removed and the confirmed revision in force stays exactly as it was, with its answers, confirmation, approval, Stories and design source. Only the user may decline; the guide replaces a proposal by revising again. The result is the change as get_change returns it.")
 		Payload(DeclineRevisionPayload)
-		Result(ChangeCardResult)
+		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "No proposed revision waits, or request_revision does not name it; read the change with get_change.")
 		Tool("decline_revision", "Decline the revision the guide proposed beside a confirmed Change Card, naming proposed_revision.request_revision; the confirmed revision stays in force.")
@@ -934,7 +939,7 @@ var _ = Service("highbay", func() {
 		Error("tests_not_accepted", ErrorResult, "The current build has no accepted tests; the message names who acts next.")
 		Error("no_test_layout", ErrorResult, "The candidate or accepted tests lacks the required test layout.")
 		Payload(StartLiveTargetPayload)
-		Result(LiveTargetResult)
+		Result(LiveTargetRecord)
 		Error("live_target_unavailable", ErrorResult, "This server has no verification configuration, so it cannot build or run a live target.")
 		Error("live_target_failed", ErrorResult, "The live target could not be built or started; the message says which step failed.")
 		Tool("start_live_target", "Start a live target for change_id from list_builder_assignments and candidate_commit so draft_override can try prompt text. The change must be owned and confirmed. Without stored verification settings its current build must have accepted tests, which start the target, and a model must be chosen. A refusal naming the user's step means tell the user. Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails. Commit prompt text to preserve it.")
@@ -976,7 +981,7 @@ var _ = Service("highbay", func() {
 	Method("verify_change", func() {
 		Description("Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.")
 		Payload(VerifyChangePayload)
-		Result(VerificationStatusResult)
+		Result(VerificationRun)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or (on a Studio slice build) is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.")
 		Error("no_build", ErrorResult, "No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.")
@@ -1009,7 +1014,7 @@ var _ = Service("highbay", func() {
 	Method("get_verification", func() {
 		Description("Return the current state of a verification run to the owner who started it: running, completed with the builder view of its report, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.")
 		Payload(GetVerificationPayload)
-		Result(VerificationStatusResult)
+		Result(VerificationRun)
 		Error("not_found", ErrorResult, "No verification run exists with this run_id.")
 		Error("not_implemented", ErrorResult, "This server has no verification configuration, so it cannot read verification runs.")
 		Tool("get_verification", "Read the state of a CP4 verification run started by verify_change.")
@@ -1039,7 +1044,7 @@ var _ = Service("highbay", func() {
 	Method("approve_merge", func() {
 		Description("Record Checkpoint 5 approval for the owner's confirmed Change Card revision. The control plane chooses the tests' commit the same way verify_change does (the suite commit in the project's stored verification settings, or the tests Highbay accepted for the change's build at request_revision), loads the verification report by digest, re-derives the report from its evidence with verify.Approve, and records the approval on the card when the report passed for candidate_commit, request_revision, and that tests' commit. When promotion settings are configured with highbay promotion set (or a PromotionTarget is bound), approve_merge also checks that the staged binaries in <release_dir>/<candidate_commit>/ match the report's binary digests and records those digests in artifacts; without promotion settings, no release folder or staged binaries are required and artifacts is empty. The report's suite_id and environment are what the tests at suite_commit declared and are recorded on the approval without a separate comparison. Nothing is merged or deployed. It checks again, with git, that the candidate is on the build's branch, descends from its base and holds no other build's work.")
 		Payload(ApproveMergePayload)
-		Result(ChangeCardResult)
+		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; confirm the card, read the current revision with get_change, or approve again.")
 		Error("no_build", ErrorResult, "Without stored verification settings: the user has not built the change's revision in force with a test writer, so no tests are accepted for it. The message names the revision built, if any, and ends with the user's step.")
@@ -1075,7 +1080,7 @@ var _ = Service("highbay", func() {
 	Method("configure_model", func() {
 		Description("Choose, on a running control plane without restarting, the model that CP3 live targets started afterwards receive: a direct provider and model name, whose request settings the highbay command handed to the project server with hand_over_model_settings, or a running gRPC model gateway. With written tests, a direct provider is served by the executor's loopback model gateway and the accepted test program receives only that gateway, never provider settings. The executor-owned gateway has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. With stored verification settings, the evaluator receives the choice and its chosen provider's settings. A configured gateway is passed through unchanged.")
 		Payload(ConfigureModelPayload)
-		Result(ModelConfigResult)
+		Result(ModelConfig)
 		Error("unprocessable", ErrorResult, "The field combination is invalid, or the project server holds no request settings for the chosen provider; the message names the provider's key variable and how to hand it over.")
 		Tool("configure_model", "Switch the model provider and model name (such as anthropic/claude-sonnet-4-6 or openai/gpt-5.4-mini, whose key the user exported in the shell that ran highbay) or attach a running model gateway address, without restarting the project server. Live targets that start_live_target starts afterwards plan with this model.")
 		HTTP(func() {
@@ -1097,7 +1102,7 @@ var _ = Service("highbay", func() {
 	Method("hand_over_model_settings", func() {
 		Description("The highbay command, after it confirms the project server's identity, hands over the request settings of each model provider whose key is set in the shell it runs in: the key and the listed settings that route and authenticate the provider's requests. The project server holds them in memory only and forgets them when it stops. A live target using stored verification settings receives the chosen provider's held settings; a verification with that evaluator receives every held provider's settings. Accepted written tests receive no provider settings in verification or live targets: for a direct live model the executor serves an executor-owned loopback model gateway. It has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. The check helper receives none. An absent provider attribute keeps what is held for that provider. A present one replaces everything held for it and must include the provider's key variable; an empty one is refused, because it is neither a way to keep nor a way to forget. A request with neither attribute changes nothing and reports what is held. When no model is chosen and a provider is now held, live targets use that provider's default model, anthropic before openai; any other choice stays. The result names the held variables and the model choice, never a value. Only the highbay command's management credential may call this operation; it is never an MCP tool.")
 		Payload(HandOverModelSettingsPayload)
-		Result(ModelSettingsResult)
+		Result(ModelSettings)
 		Error("unprocessable", ErrorResult, "A provider's settings do not include its key variable, or a value contains a NUL character. The message names the provider and the variable, never a value; nothing held changed.")
 		HTTP(func() {
 			POST("/cp1/model/settings")

@@ -130,13 +130,13 @@ func (c *Client) BrowserLink(ctx context.Context) (res *BrowserLinkResult, err e
 //   - "forbidden" (type *goa.ServiceError): The trusted credential or browser session cannot perform this operation.
 //   - "unprocessable" (type *goa.ServiceError): The requested credential exchange does not exist or is invalid.
 //   - error: internal error
-func (c *Client) ExchangeBrowserLink(ctx context.Context, p *ExchangeBrowserLinkPayload) (res *BrowserSessionResult, err error) {
+func (c *Client) ExchangeBrowserLink(ctx context.Context, p *ExchangeBrowserLinkPayload) (res *BrowserSession, err error) {
 	var ires any
 	ires, err = c.ExchangeBrowserLinkEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*BrowserSessionResult), nil
+	return ires.(*BrowserSession), nil
 }
 
 // GetBrowserSession calls the "get_browser_session" endpoint of the "project"
@@ -146,13 +146,13 @@ func (c *Client) ExchangeBrowserLink(ctx context.Context, p *ExchangeBrowserLink
 //   - "forbidden" (type *goa.ServiceError): The trusted credential or browser session cannot perform this operation.
 //   - "unprocessable" (type *goa.ServiceError): The requested credential exchange does not exist or is invalid.
 //   - error: internal error
-func (c *Client) GetBrowserSession(ctx context.Context) (res *BrowserSessionResult, err error) {
+func (c *Client) GetBrowserSession(ctx context.Context) (res *BrowserSession, err error) {
 	var ires any
 	ires, err = c.GetBrowserSessionEndpoint(ctx, nil)
 	if err != nil {
 		return
 	}
-	return ires.(*BrowserSessionResult), nil
+	return ires.(*BrowserSession), nil
 }
 
 // GetUpdateStatus calls the "get_update_status" endpoint of the "project"

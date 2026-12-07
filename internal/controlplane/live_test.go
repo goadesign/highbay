@@ -405,7 +405,7 @@ func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
 	if err == nil {
 		resp.Body.Close()
 	}
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindEnded }, 30*time.Second, 20*time.Millisecond,
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded }, 30*time.Second, 20*time.Millisecond,
 		"an ended target is unbound and cleaned up before publishing the ended notice")
 	assert.Nil(t, boundTargetForTest(cp))
 	<-lt.proc.Done()
@@ -936,7 +936,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	}))
 	seedLiveChange(t, cp)
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
-	assert.Equal(t, genhighbay.LiveTargetKindNone, cp.liveTargetState().Kind(), "no live target before a start")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "no live target before a start")
 
 	commit := strings.Repeat("a", 40)
 	res, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: commit})
@@ -1001,7 +1001,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	if resp, err := http.Post(res.URL+"/exit", "text/plain", nil); err == nil {
 		require.NoError(t, resp.Body.Close())
 	}
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindEnded },
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond, "a target that ended by itself retains an ended observation")
 	<-lt.proc.Done()
 
@@ -1013,7 +1013,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	stopped, err := cp.StopLiveTarget(alice)
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)
-	assert.Equal(t, genhighbay.LiveTargetKindNone, cp.liveTargetState().Kind(), "a stopped target is shown as none")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "a stopped target is shown as none")
 }
 
 // TestGetLiveTargetShowsAStartInProgressWithoutWaiting verifies that a
@@ -1040,7 +1040,7 @@ func TestGetLiveTargetShowsAStartInProgressWithoutWaiting(t *testing.T) {
 		_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: commit})
 		started <- err
 	}()
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindStarting },
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindStarting },
 		30*time.Second, 20*time.Millisecond, "a start in progress is shown as starting")
 	readAt := time.Now()
 	res, err := cp.GetLiveTarget(alice)
@@ -1053,7 +1053,7 @@ func TestGetLiveTargetShowsAStartInProgressWithoutWaiting(t *testing.T) {
 
 	require.NoError(t, cp.Close())
 	assert.Equal(t, "live_target_failed", goaErrorName(<-started))
-	assert.Equal(t, genhighbay.LiveTargetKindNone, cp.liveTargetState().Kind(), "the ended start is shown as none")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "the ended start is shown as none")
 }
 
 // TestGetLiveTargetShowsATargetNotConfirmedStopped verifies that a stop
@@ -1105,7 +1105,7 @@ func TestGetLiveTargetShowsATargetNotConfirmedStopped(t *testing.T) {
 		assert.Contains(t, stuck.Message, "stop and start Highbay", "the read names the step the server already names")
 	}
 	require.Error(t, cp.Close(), "Close reports the target it could not confirm stopped")
-	assert.Equal(t, genhighbay.LiveTargetKindNotConfirmedStopped, cp.liveTargetState().Kind(), "Close does not claim the target stopped")
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNotConfirmedStopped, cp.liveTargetState().Kind(), "Close does not claim the target stopped")
 }
 
 // readRunning reads the live target and requires it to be running.
@@ -1216,7 +1216,7 @@ func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
 	if resp, err := http.Post(res.URL+"/exit", "text/plain", nil); err == nil {
 		require.NoError(t, resp.Body.Close())
 	}
-	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetKindEnded },
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	assert.NotEqual(t, redrafted, version(), "a target that ended changes the version")
 

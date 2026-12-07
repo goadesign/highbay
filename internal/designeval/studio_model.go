@@ -187,7 +187,7 @@ func (c *studioCompiler) recordClientPackages() {
 			}
 		}
 		owner := c.services[client.Caller]
-		owner.Clients = append(owner.Clients, &genhighbay.StudioClientPackageItem{
+		owner.Clients = append(owner.Clients, &genhighbay.StudioClientPackage{
 			CallerService: client.Caller, PackageName: client.Package, TargetKey: client.Target,
 			Kind: client.Kind, Operations: append([]string{}, slices.Sorted(maps.Keys(operations))...),
 			DocSymbol: "@client:" + id,

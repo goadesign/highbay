@@ -69,7 +69,7 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 			RemovedExampleIds: []string{}, PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
 		}
 	}
-	revise := func(ctx context.Context, changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCardResult, error) {
+	revise := func(ctx context.Context, changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCard, error) {
 		return cp.ReviseChange(ctx, &genhighbay.ReviseChangePayload{
 			ChangeID: changeID, RequestRevision: rev, Prompt: "Refunds up to $100 are instant.", RevisionNote: "Revise the change.", Analysis: analysis,
 		})
@@ -174,7 +174,7 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 
 	// Revising a confirmed card with a recorded approval proposes a revision
 	// without one, and the approval stays on the confirmed revision.
-	approved := saveStoredCardBuildFixture(t, cp, &genhighbay.ApprovalItem{
+	approved := saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
 		ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
@@ -269,7 +269,7 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 	const revisions = 8
 	start := make(chan struct{})
 	results := make([]error, revisions)
-	cards := make([]*genhighbay.ChangeCardResult, revisions)
+	cards := make([]*genhighbay.ChangeCard, revisions)
 	var wg sync.WaitGroup
 	for i := range revisions {
 		wg.Go(func() {
@@ -294,7 +294,7 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 	close(start)
 	wg.Wait()
 
-	var saved *genhighbay.ChangeCardResult
+	var saved *genhighbay.ChangeCard
 	for i, err := range results {
 		if err == nil {
 			require.Nil(t, saved, "only one revision of the same request_revision may be saved")
@@ -478,7 +478,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 //   - propose_change and revise_change adopt a succeeded story_refresh_op_id by
 //     reading one workspace module snapshot, verifying its SnapshotDigest, and
 //     encoding design_source from its design/ files;
-//   - ChangeCardResult.Stories is returned by propose_change, revise_change,
+//   - ChangeCard.Stories is returned by propose_change, revise_change,
 //     confirm_intent, and get_change;
 //   - adding or changing a Story flow, step, actor, or question changes
 //     request_revision;
@@ -687,7 +687,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		RemovedExampleIds:  []string{},
 		PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
 	}
-	newWS := func(t *testing.T) (string, *ControlPlane, *genhighbay.ChangeCardResult) {
+	newWS := func(t *testing.T) (string, *ControlPlane, *genhighbay.ChangeCard) {
 		t.Helper()
 		wsDir := t.TempDir()
 		writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design\n"))
@@ -698,12 +698,12 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		setup func(t *testing.T) (cp *ControlPlane, opID string, designSrc *string, existingCard *genhighbay.ChangeCardResult)
+		setup func(t *testing.T) (cp *ControlPlane, opID string, designSrc *string, existingCard *genhighbay.ChangeCard)
 		want  string
 	}{
 		{
 			name: "no prior refresh_story",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				return cp, "story-refresh-1", nil, card
 			},
@@ -711,7 +711,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "blank story_refresh_op_id",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				return cp, "   ", nil, card
 			},
@@ -719,7 +719,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "replaced story_refresh_op_id",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				firstOp := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 				_ = seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
@@ -729,7 +729,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "another principal's story_refresh_op_id",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				bobOp := seedStoryRefreshForTest(t, cp, "bob@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 				return cp, bobOp, nil, card
@@ -738,7 +738,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "running refresh_story operation",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateRunning, nil, "")
 				return cp, opID, nil, card
@@ -747,7 +747,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "failed refresh_story operation",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateFailed, nil, "syntax error")
 				return cp, opID, nil, card
@@ -756,7 +756,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "different workspace bound after refresh_story",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				_, cp, card := newWS(t)
 				opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 				ws2 := t.TempDir()
@@ -772,7 +772,7 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 		},
 		{
 			name: "rebound workspace inode at the same path",
-			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCardResult) {
+			setup: func(t *testing.T) (*ControlPlane, string, *string, *genhighbay.ChangeCard) {
 				wsDir := filepath.Join(t.TempDir(), "ws")
 				writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design\n"))
 				cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
@@ -924,11 +924,11 @@ func sampleAdoptedStories() []designeval.StorySummary {
 // needs_confirmation card, failing the test when none waits. Revising a
 // confirmed card returns the change with the new revision in
 // ProposedRevision.
-func proposalCard(t *testing.T, change *genhighbay.ChangeCardResult) *genhighbay.ChangeCardResult {
+func proposalCard(t *testing.T, change *genhighbay.ChangeCard) *genhighbay.ChangeCard {
 	t.Helper()
 	require.NotNil(t, change.ProposedRevision, "revising a confirmed change proposes a revision beside it")
 	p := change.ProposedRevision
-	return &genhighbay.ChangeCardResult{
+	return &genhighbay.ChangeCard{
 		ChangeID:           change.ChangeID,
 		Status:             StatusNeedsConfirmation,
 		Prompt:             p.Prompt,

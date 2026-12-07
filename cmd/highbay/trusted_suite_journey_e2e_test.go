@@ -74,9 +74,9 @@ func beginJourneyChange(t *testing.T, ctx context.Context, client *genmcphighbay
 // public MCP before a module-backed proposal. The caller owns the wait limit.
 func trustedSuiteRefresh(
 	t *testing.T, ctx context.Context, client *genmcphighbay.Client,
-) *genhighbay.StoryRefreshResult {
+) *genhighbay.StoryRefresh {
 	t.Helper()
-	refresh, err := genhighbay.DecodeStoryRefreshResult(trustedSuiteCall(t, ctx, client, "refresh_story", []byte(`{}`)))
+	refresh, err := genhighbay.DecodeStoryRefresh(trustedSuiteCall(t, ctx, client, "refresh_story", []byte(`{}`)))
 	require.NoError(t, err)
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
@@ -86,7 +86,7 @@ func trustedSuiteRefresh(
 			t.Fatalf("Story refresh did not finish: %v", ctx.Err())
 		case <-ticker.C:
 		}
-		refresh, err = genhighbay.DecodeStoryRefreshResult(trustedSuiteCall(t, ctx, client, "get_story_refresh", []byte(`{}`)))
+		refresh, err = genhighbay.DecodeStoryRefresh(trustedSuiteCall(t, ctx, client, "get_story_refresh", []byte(`{}`)))
 		require.NoError(t, err)
 	}
 	if refresh.State != "succeeded" && refresh.Diagnostic != nil {
@@ -179,14 +179,14 @@ func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client,
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
+	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
 	require.NoError(t, err)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID: changeID, RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
 		WaiveSkeptic: true, // This fixture exercises build admission without a Skeptic agent.
 	})
 	require.NoError(t, err)
-	card, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
+	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
 	require.NoError(t, err)
 	args, err = genhighbay.EncodeVerifyChangePayload(&genhighbay.VerifyChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidateCommit,

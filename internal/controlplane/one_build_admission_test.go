@@ -33,13 +33,13 @@ func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
 	require.NoError(t, err)
 	cases := []struct {
 		name, changeID, revision, refusal string
-		replaces                          *genhighbay.ReplacedBuild
+		replaces                          *genhighbay.OpenBuildIdentity
 	}{
 		{name: "same change without consent", changeID: "x", revision: x.RequestRevision, refusal: "unfinished_build_open"},
-		{name: "same change with obsolete start", changeID: "x", revision: x.RequestRevision, refusal: "unfinished_build_open", replaces: &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: stale.Add(-time.Second).Format(time.RFC3339Nano)}},
-		{name: "same change with another identity", changeID: "x", revision: x.RequestRevision, refusal: "unfinished_build_open", replaces: &genhighbay.ReplacedBuild{ChangeID: "y", StartedAt: first.Build.StartedAt}},
+		{name: "same change with obsolete start", changeID: "x", revision: x.RequestRevision, refusal: "unfinished_build_open", replaces: &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: stale.Add(-time.Second).Format(time.RFC3339Nano)}},
+		{name: "same change with another identity", changeID: "x", revision: x.RequestRevision, refusal: "unfinished_build_open", replaces: &genhighbay.OpenBuildIdentity{ChangeID: "y", StartedAt: first.Build.StartedAt}},
 		{name: "other change without consent", changeID: "y", revision: y.RequestRevision, refusal: "previous_change_open"},
-		{name: "other change with consent to replace x", changeID: "y", revision: y.RequestRevision, refusal: "previous_change_open", replaces: &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: first.Build.StartedAt}},
+		{name: "other change with consent to replace x", changeID: "y", revision: y.RequestRevision, refusal: "previous_change_open", replaces: &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: first.Build.StartedAt}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
 			assert.Equal(t, "x", refusal.ChangeID)
 			require.NotNil(t, refusal.Build)
 			assert.Equal(t, first.Build.StartedAt, refusal.Build.StartedAt)
-			assert.Equal(t, genhighbay.BuildTakingKindBuilding, refusal.Build.Taking.Kind())
+			assert.Equal(t, genhighbay.BuildDispositionKindBuilding, refusal.Build.Taking.Kind())
 			assert.Equal(t, before, readBuildFile(t, cp, "x"))
 			assert.Equal(t, refsBefore, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"),
 				"refusal must precede publishing any new refs")
@@ -58,7 +58,7 @@ func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
 	}
 	other, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "y"})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildKindNotStarted, other.Build.Kind())
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, other.Build.Kind())
 	assignments, err := cp.ListBuilderAssignments(asCaller(studioOwner, CallerBuilder))
 	require.NoError(t, err)
 	require.Len(t, assignments.Assignments, 1)
@@ -84,7 +84,7 @@ func TestOneBuildRestartUsesFreshNumberAtSameBase(t *testing.T) {
 	old := mustOpenBuildFile(t, cp)
 	restarted, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-		Replaces: &genhighbay.ReplacedBuild{ChangeID: card.ChangeID, StartedAt: first.Build.StartedAt},
+		Replaces: &genhighbay.OpenBuildIdentity{ChangeID: card.ChangeID, StartedAt: first.Build.StartedAt},
 	})
 	require.NoError(t, err)
 	assert.False(t, restarted.Build.Builder.Read)
@@ -229,7 +229,7 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID:        "x",
 		RequestRevision: card.RequestRevision,
-		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: staleTime},
+		Replaces:        &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: staleTime},
 	})
 	assertRefused(t, err, "conflict")
 
@@ -254,13 +254,13 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	require.NoError(t, err)
 	passedNow, ok := readPassed.Build.AsStarted()
 	require.True(t, ok)
-	require.Equal(t, genhighbay.BuildTakingKindPassed, passedNow.Taking.Kind())
+	require.Equal(t, genhighbay.BuildDispositionKindPassed, passedNow.Taking.Kind())
 
 	// Delayed rebuild from a tab still showing Build A must fail against Passed Build B.
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID:        "x",
 		RequestRevision: card.RequestRevision,
-		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: startedA.Format(time.RFC3339Nano)},
+		Replaces:        &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: startedA.Format(time.RFC3339Nano)},
 	})
 	assertRefused(t, err, "conflict")
 
@@ -272,12 +272,12 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	require.NoError(t, err)
 	mergedNow, ok := readMerged.Build.AsStarted()
 	require.True(t, ok)
-	require.Equal(t, genhighbay.BuildTakingKindMerged, mergedNow.Taking.Kind())
+	require.Equal(t, genhighbay.BuildDispositionKindMerged, mergedNow.Taking.Kind())
 
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID:        "x",
 		RequestRevision: card.RequestRevision,
-		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: startedA.Format(time.RFC3339Nano)},
+		Replaces:        &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: startedA.Format(time.RFC3339Nano)},
 	})
 	assertRefused(t, err, "conflict")
 }

@@ -161,9 +161,9 @@ func TestVerificationBinariesAbsentBeforeCompletion(t *testing.T) {
 				require.Len(t, runs, 1)
 				assert.Nil(t, runs[0].CandidateBinariesDir)
 				if state == "running" {
-					assert.Equal(t, genhighbay.StateKindRunning, runs[0].State.Kind())
+					assert.Equal(t, genhighbay.VerificationRunStateKindRunning, runs[0].State.Kind())
 				} else {
-					assert.Equal(t, genhighbay.StateKindNotCompleted, runs[0].State.Kind())
+					assert.Equal(t, genhighbay.VerificationRunStateKindNotCompleted, runs[0].State.Kind())
 				}
 			}
 			assert.Zero(t, calls)
@@ -283,7 +283,7 @@ func TestVerificationBinariesResolveOutsideControlPlaneLock(t *testing.T) {
 
 // binariesReadFixture saves a completed run without candidate execution and
 // leaves promotion resolution unbound until a test selects its behavior.
-func binariesReadFixture(t *testing.T) (*ControlPlane, *genhighbay.ChangeCardResult, string, string) {
+func binariesReadFixture(t *testing.T) (*ControlPlane, *genhighbay.ChangeCard, string, string) {
 	t.Helper()
 	runsDir := t.TempDir()
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
@@ -304,7 +304,7 @@ func readBinariesRuns(
 	ctx context.Context,
 	changeID, runID string,
 	list bool,
-) ([]*genhighbay.VerificationStatusResult, error) {
+) ([]*genhighbay.VerificationRun, error) {
 	if list {
 		result, err := cp.ListVerifications(ctx, &genhighbay.ListVerificationsPayload{ChangeID: changeID})
 		if err != nil {
@@ -316,5 +316,5 @@ func readBinariesRuns(
 	if err != nil {
 		return nil, err
 	}
-	return []*genhighbay.VerificationStatusResult{result}, nil
+	return []*genhighbay.VerificationRun{result}, nil
 }

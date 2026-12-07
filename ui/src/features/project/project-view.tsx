@@ -3,10 +3,10 @@ import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink } from "../../ui";
 import { ROLE_TITLES } from "../../domain/roles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import type { StudioSnapshotResult, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceWaitingItem } from "../../types";
+import type { StudioSnapshot, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceAttention } from "../../types";
 
 // WorkspaceReference explains the design stages and when the team needs the user.
-export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshotResult }) {
+export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) {
   const outcome = snapshot?.flows.flatMap((flow) => flow.steps).find((step) => step.is_outcome);
   const step = snapshot?.flows.find((flow) => flow.steps.length > 0)?.steps[0];
   const example = snapshot?.flows.find((flow) => flow.examples.length > 0)?.examples[0];
@@ -239,7 +239,7 @@ export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onO
 const smallCounts = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 
 // waitingKey distinguishes separate questions and results for the same change.
-function waitingKey(request: Exclude<WorkspaceWaitingItem["request"], { type: "agent" }>) {
+function waitingKey(request: Exclude<WorkspaceAttention["request"], { type: "agent" }>) {
   if (request.type === "design_update") return request.value.change_id + "/design_update/" + request.value.update_id;
   return request.value.change_id + "/" + request.type +
     (request.type === "question" ? "/" + request.value.decision_key : "");

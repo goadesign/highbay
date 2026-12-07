@@ -47,13 +47,13 @@ type (
 		// options and takes precedence over open phrasing in summary.
 		Answers map[string]string
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories adopted from refresh_story for this Change Card
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -63,7 +63,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Checkpoint 5 approval of this revision, present while suite_commit is still
 		// the tests' commit chosen for this revision and (when a promotion target is
 		// configured) the promotion target's current binary digests still equal
@@ -71,13 +71,13 @@ type (
 		// the chosen tests' commit or the staged binary digests have changed since,
 		// and whenever a configured promotion target's staged binaries cannot be
 		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 		// the chosen tests' commit and promotion settings are configured, but the
 		// staged binaries could not be verified on this read. At most one of approval
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalItem
+		UnverifiedApproval *UnverifiedApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -101,7 +101,7 @@ type (
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionItem
+		ProposedRevision *ProposedRevision
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
@@ -171,7 +171,7 @@ type (
 		// added; may be empty [] on Studio changes whose concrete examples live on
 		// evaluated Story flows. Keep an existing example's id when you edit it, and
 		// give an example you add a new, unique, non-blank id; ids are saved as sent.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// When true, Agree without review waives an unstarted or still-running Skeptic
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
@@ -207,13 +207,13 @@ type (
 		// options and takes precedence over open phrasing in summary.
 		Answers map[string]string
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories adopted from refresh_story for this Change Card
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -223,7 +223,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Checkpoint 5 approval of this revision, present while suite_commit is still
 		// the tests' commit chosen for this revision and (when a promotion target is
 		// configured) the promotion target's current binary digests still equal
@@ -231,13 +231,13 @@ type (
 		// the chosen tests' commit or the staged binary digests have changed since,
 		// and whenever a configured promotion target's staged binaries cannot be
 		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 		// the chosen tests' commit and promotion settings are configured, but the
 		// staged binaries could not be verified on this read. At most one of approval
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalItem
+		UnverifiedApproval *UnverifiedApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -261,7 +261,7 @@ type (
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionItem
+		ProposedRevision *ProposedRevision
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
@@ -303,13 +303,13 @@ type (
 		// options and takes precedence over open phrasing in summary.
 		Answers map[string]string
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories adopted from refresh_story for this Change Card
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -319,7 +319,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Checkpoint 5 approval of this revision, present while suite_commit is still
 		// the tests' commit chosen for this revision and (when a promotion target is
 		// configured) the promotion target's current binary digests still equal
@@ -327,13 +327,13 @@ type (
 		// the chosen tests' commit or the staged binary digests have changed since,
 		// and whenever a configured promotion target's staged binaries cannot be
 		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 		// the chosen tests' commit and promotion settings are configured, but the
 		// staged binaries could not be verified on this read. At most one of approval
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalItem
+		UnverifiedApproval *UnverifiedApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -357,7 +357,7 @@ type (
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionItem
+		ProposedRevision *ProposedRevision
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
@@ -462,7 +462,7 @@ type (
 		DraftedBeforeDrop bool
 		// not_started when the change has no usable build for the current test source;
 		// start a new build on the views page. Otherwise started with the usable build.
-		Build Build
+		Build ChangeBuildState
 	}
 	// GetBuilderAssignmentPayload defines the JSON payload for the highbay.get_builder_assignment tool.
 	GetBuilderAssignmentPayload = struct {
@@ -488,7 +488,7 @@ type (
 		// writer is used because the project has stored verification settings;
 		// otherwise accepted, with the commit and time, when the build records
 		// accepted tests, and not_yet_accepted when it records none.
-		WrittenTests WrittenTests
+		WrittenTests AcceptedTestSnapshot
 		// Absolute path of the folder to build in: the project's folder inside your
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
@@ -541,13 +541,13 @@ type (
 		// options and takes precedence over open phrasing in summary.
 		Answers map[string]string
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories adopted from refresh_story for this Change Card
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -557,7 +557,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Checkpoint 5 approval of this revision, present while suite_commit is still
 		// the tests' commit chosen for this revision and (when a promotion target is
 		// configured) the promotion target's current binary digests still equal
@@ -565,13 +565,13 @@ type (
 		// the chosen tests' commit or the staged binary digests have changed since,
 		// and whenever a configured promotion target's staged binaries cannot be
 		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 		// the chosen tests' commit and promotion settings are configured, but the
 		// staged binaries could not be verified on this read. At most one of approval
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalItem
+		UnverifiedApproval *UnverifiedApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -595,7 +595,7 @@ type (
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionItem
+		ProposedRevision *ProposedRevision
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
@@ -613,7 +613,7 @@ type (
 		// are in force; not_confirmed_stopped when its processes could not be
 		// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
 		// is confirmed.
-		LiveTarget LiveTarget
+		LiveTarget LiveTargetLifecycle
 	}
 	// GetStoryRefreshPayload defines the JSON payload for the highbay.get_story_refresh tool.
 	GetStoryRefreshPayload = struct {
@@ -643,11 +643,11 @@ type (
 		// Evaluated domain Stories in declaration order when state is succeeded (empty
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// Structured system design evaluation diagnostics (missing service docs,
 		// unresolved Story keys, missing C4 relationships, or compile errors); empty
 		// when none exist.
-		Diagnostics []*StudioDesignDiagnosticItem
+		Diagnostics []*StudioDesignDiagnostic
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Summary of the current Story refresh state and next action. After a dropped
@@ -681,15 +681,15 @@ type (
 		// valid twin.
 		Stale bool
 		// Structured system design evaluation diagnostics.
-		Diagnostics []*StudioDesignDiagnosticItem
+		Diagnostics []*StudioDesignDiagnostic
 		// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 		// and sequence views returned on this snapshot.
 		ModelJSON string
 		// Authored System context views in model order. Empty when there is no System
 		// context view.
-		SystemContextViews []*StudioModelViewItem
+		SystemContextViews []*StudioModelView
 		// Authored Services views in model order. Empty when there is no Services view.
-		ServicesViews []*StudioModelViewItem
+		ServicesViews []*StudioModelView
 		// Exact Model view for elements and connections reached by this proposal, when
 		// any are known.
 		ProposalViewKey *string
@@ -699,20 +699,20 @@ type (
 		// ready to write to diagram/layout.json.
 		BaselineLayoutDirty bool
 		// Declared domain Areas.
-		Areas []*StudioAreaItem
+		Areas []*StudioArea
 		// Declared causal Flows.
-		Flows []*StudioFlowItem
+		Flows []*StudioFlow
 		// Flows still present in the proposal that changed relative to its base, in
 		// Flow order. All Flows on an initial proposal and empty for repository_head.
 		ProposalFlowKeys []string
 		// All declared Decisions across Flows.
-		Decisions []*StudioDecisionItem
+		Decisions []*StudioDecision
 		// Revision-bound Decision answer records.
-		DecisionAnswers []*DecisionAnswerStateItem
+		DecisionAnswers []*DecisionAnswerState
 		// Skeptic review state for this revision.
 		SkepticStatus string
 		// Server-owned Skeptic findings.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
 		// is owed.
 		DefectsToRecheck []string
@@ -720,15 +720,15 @@ type (
 		// subject_kind is proposal.
 		Agreement *StudioAgreementReadiness
 		// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
-		TraceTicks []*TraceTickItem
+		TraceTicks []*TraceTick
 		// Per-service Contract Sheet summaries.
-		ServiceContracts []*StudioServiceContractItem
+		ServiceContracts []*StudioServiceContract
 		// Declared Pulse event streams.
-		PulseStreams []*StudioPulseStreamItem
+		PulseStreams []*StudioPulseStream
 		// Declared Pulse worker pools.
-		PulsePools []*StudioPulsePoolItem
+		PulsePools []*StudioPulsePool
 		// Modular docs/design/ specifications and read-only Go design source tree.
-		DesignDocs *StudioDesignDocsItem
+		DesignDocs *StudioDesignDocs
 		// Comparison baseline used to compute changes: none when viewing
 		// repository_head or an initial greenfield Change Card with no prior baseline;
 		// base_commit when comparing against the Change Card's starting repository
@@ -739,7 +739,7 @@ type (
 		BaseCommit *string
 		// Added, changed, and removed items relative to compared_with (empty when
 		// compared_with is none or nothing changed).
-		Changes []*StudioChangeItem
+		Changes []*StudioChange
 	}
 	// GetTestWriterAssignmentPayload defines the JSON payload for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentPayload = struct {
@@ -774,7 +774,7 @@ type (
 		DesignSource string
 		// The Story as agreed at request_revision, in declaration order. It does not
 		// change when the change is revised later.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// One test per finished flow of stories, in declaration order; unfinished
 		// flows require none.
 		RequiredTests []*RequiredTest
@@ -788,7 +788,7 @@ type (
 		// builds whose concrete examples live on Story flows (see
 		// required_tests[].example_ids). The tests must hold the service to each
 		// expected outcome.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// The existing behaviors the change as agreed at request_revision keeps,
 		// copied when this build started; empty when it names none. The tests must
 		// hold the service to each.
@@ -828,11 +828,11 @@ type (
 		// user can publish these exact binaries before approval. Agents never receive
 		// this private path.
 		CandidateBinariesDir *string
-		// Where the run's tests came from, recorded when the run started: evaluator,
-		// or written_tests with their commit and a notice.
-		TestSource TestSource
 		// Exactly one of running, completed or not_completed.
-		State State
+		State VerificationRunState
+		// Where the verification tests came from: evaluator when using the operator's
+		// stored evaluator, or written_tests with their commit and a notice.
+		TestSource VerificationTestSource
 	}
 	// InitProjectPayload defines the JSON payload for the highbay.init_project tool.
 	InitProjectPayload = struct {
@@ -880,7 +880,7 @@ type (
 	// ListChangesResult defines the JSON result for the highbay.list_changes tool.
 	ListChangesResult = struct {
 		// Saved Change Cards, most recently saved first.
-		Changes []*ChangeListItem
+		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange
 		// Opaque value for change detection. It changes whenever a brief is saved or
@@ -922,7 +922,7 @@ type (
 		// Agreed changes waiting to build, in the project owner's priority order;
 		// empty when none wait, and always empty for any other caller. version changes
 		// with it.
-		BuildQueue []*QueuedBuildItem
+		BuildQueue []*QueuedBuild
 		// Whether the user paused the build queue: while true, no queued change starts
 		// automatically. version changes with it.
 		BuildPaused bool
@@ -936,7 +936,7 @@ type (
 	// ListTestWriterAssignmentsResult defines the JSON result for the highbay.list_test_writer_assignments tool.
 	ListTestWriterAssignmentsResult = struct {
 		// The open build's assignment while it needs this role; empty otherwise.
-		Assignments []*TestWriterAssignmentItem
+		Assignments []*TestWriterAssignmentSummary
 	}
 	// ListTracesPayload defines the JSON payload for the highbay.list_traces tool.
 	ListTracesPayload = struct {
@@ -969,7 +969,7 @@ type (
 		// Change Card identifier.
 		ChangeID string
 		// Verification runs for change_id in newest-first order.
-		Runs []*VerificationStatusResult
+		Runs []*VerificationRun
 	}
 	// OpenViewsPayload defines the JSON payload for the highbay.open_views tool.
 	OpenViewsPayload = struct {
@@ -1008,13 +1008,13 @@ type (
 		// API or primary service name declared in the design.
 		SystemName string
 		// Derived C4 containers.
-		Containers []*C4ContainerItem
+		Containers []*C4Container
 		// Validated directed edges between declared containers.
-		Edges []*C4EdgeItem
+		Edges []*C4Edge
 		// Evaluated Goa-AI runtime policies per declared agent.
-		AgentPolicies []*AgentPolicyItem
+		AgentPolicies []*AgentPolicy
 		// Evaluated Goa-AI tool contracts.
-		Tools []*ToolContractItem
+		Tools []*ToolContract
 		// Plain-English summary of topology and guardrails.
 		Banner string
 	}
@@ -1058,13 +1058,13 @@ type (
 		// options and takes precedence over open phrasing in summary.
 		Answers map[string]string
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories adopted from refresh_story for this Change Card
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -1074,7 +1074,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Checkpoint 5 approval of this revision, present while suite_commit is still
 		// the tests' commit chosen for this revision and (when a promotion target is
 		// configured) the promotion target's current binary digests still equal
@@ -1082,13 +1082,13 @@ type (
 		// the chosen tests' commit or the staged binary digests have changed since,
 		// and whenever a configured promotion target's staged binaries cannot be
 		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 		// the chosen tests' commit and promotion settings are configured, but the
 		// staged binaries could not be verified on this read. At most one of approval
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalItem
+		UnverifiedApproval *UnverifiedApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1112,7 +1112,7 @@ type (
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionItem
+		ProposedRevision *ProposedRevision
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
@@ -1187,7 +1187,7 @@ type (
 		AddressedByDecisionKey *string
 		// Results checked against the original defect, in the order the server saved
 		// them.
-		Rechecks []*SkepticRecheckItem
+		Rechecks []*SkepticRecheck
 		// The Architect's recorded reason for keeping the design in response to this
 		// dissent.
 		KeptAsDesigned *SkepticDissentResponse
@@ -1223,11 +1223,11 @@ type (
 		// Evaluated domain Stories in declaration order when state is succeeded (empty
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// Structured system design evaluation diagnostics (missing service docs,
 		// unresolved Story keys, missing C4 relationships, or compile errors); empty
 		// when none exist.
-		Diagnostics []*StudioDesignDiagnosticItem
+		Diagnostics []*StudioDesignDiagnostic
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Summary of the current Story refresh state and next action. After a dropped
@@ -1244,7 +1244,7 @@ type (
 		// Revision named by the assignment.
 		RequestRevision string
 		// Why the assigned update is waiting for the person.
-		Attention DesignUpdateAttentionReport
+		Attention ReportedDesignUpdateObstacle
 	}
 	// ReportDesignUpdateAttentionResult defines the JSON result for the highbay.report_design_update_attention tool.
 	ReportDesignUpdateAttentionResult = struct {
@@ -1310,11 +1310,11 @@ type (
 		// user can publish these exact binaries before approval. Agents never receive
 		// this private path.
 		CandidateBinariesDir *string
-		// Where the run's tests came from, recorded when the run started: evaluator,
-		// or written_tests with their commit and a notice.
-		TestSource TestSource
 		// Exactly one of running, completed or not_completed.
-		State State
+		State VerificationRunState
+		// Where the verification tests came from: evaluator when using the operator's
+		// stored evaluator, or written_tests with their commit and a notice.
+		TestSource VerificationTestSource
 	}
 	// ReviseChangePayload defines the JSON payload for the highbay.revise_change tool.
 	ReviseChangePayload = struct {
@@ -1375,13 +1375,13 @@ type (
 		// options and takes precedence over open phrasing in summary.
 		Answers map[string]string
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories adopted from refresh_story for this Change Card
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -1391,7 +1391,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Checkpoint 5 approval of this revision, present while suite_commit is still
 		// the tests' commit chosen for this revision and (when a promotion target is
 		// configured) the promotion target's current binary digests still equal
@@ -1399,13 +1399,13 @@ type (
 		// the chosen tests' commit or the staged binary digests have changed since,
 		// and whenever a configured promotion target's staged binaries cannot be
 		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
 		// the chosen tests' commit and promotion settings are configured, but the
 		// staged binaries could not be verified on this read. At most one of approval
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalItem
+		UnverifiedApproval *UnverifiedApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1429,7 +1429,7 @@ type (
 		// The revision the guide proposed beside this confirmed revision, while it
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionItem
+		ProposedRevision *ProposedRevision
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
@@ -1472,10 +1472,10 @@ type (
 		// Exact request_revision inspected by the Skeptic.
 		ReviewedRevision string
 		// New findings from this review. Empty if the review found nothing to record.
-		Findings []*SkepticFindingInput
+		Findings []*ReportedSkepticFinding
 		// Results for the defects assigned on this proposal. Empty when no defects
 		// were assigned.
-		Rechecks []*SkepticRecheckInput
+		Rechecks []*ReportedSkepticRecheck
 	}
 	// SubmitDesignReviewResult defines the JSON result for the highbay.submit_design_review tool.
 	SubmitDesignReviewResult = struct {
@@ -1486,7 +1486,7 @@ type (
 		// Updated skeptic_status.
 		SkepticStatus string
 		// Active findings after carry-forward.
-		Findings []*SkepticFindingItem
+		Findings []*SkepticFinding
 	}
 	// TakeDesignUpdatePayload defines the JSON payload for the highbay.take_design_update tool.
 	TakeDesignUpdatePayload = struct {
@@ -1564,11 +1564,11 @@ type (
 		// user can publish these exact binaries before approval. Agents never receive
 		// this private path.
 		CandidateBinariesDir *string
-		// Where the run's tests came from, recorded when the run started: evaluator,
-		// or written_tests with their commit and a notice.
-		TestSource TestSource
 		// Exactly one of running, completed or not_completed.
-		State State
+		State VerificationRunState
+		// Where the verification tests came from: evaluator when using the operator's
+		// stored evaluator, or written_tests with their commit and a notice.
+		TestSource VerificationTestSource
 	}
 	// WaitForBuilderAssignmentPayload defines the JSON payload for the highbay.wait_for_builder_assignment tool.
 	WaitForBuilderAssignmentPayload = struct {
@@ -1595,13 +1595,28 @@ type (
 	WaitForTestWriterAssignmentResult = struct {
 		// The open build's assignment while it needs this role, exactly as
 		// list_test_writer_assignments returns it; empty otherwise.
-		Assignments []*TestWriterAssignmentItem
+		Assignments []*TestWriterAssignmentSummary
 		// Opaque value naming this list. Pass it as since_version to wait until the
 		// list differs; compare it only for equality.
 		Version string
 	}
-	// AgentPolicyItem is a nested type used by the generated JSON contract.
-	AgentPolicyItem = struct {
+	// AcceptanceExample is a nested type used by the generated JSON contract.
+	AcceptanceExample = struct {
+		// Stable example identifier. Default code-assigned IDs use check_01, check_02,
+		// ... (valid goa-ai/eval Scenario names). confirm_intent preserves
+		// caller-chosen IDs.
+		ID string
+		// Plain-English scenario description.
+		Scenario string
+		// Representative user request and domain fixture state.
+		InputSummary string
+		// Expected side effect and response behavior.
+		ExpectedOutcome string
+		// Evaluator check classification (deterministic or model_judged).
+		VerificationKind string
+	}
+	// AgentPolicy is a nested type used by the generated JSON contract.
+	AgentPolicy = struct {
 		// Scoped agent container identifier.
 		AgentID string
 		// Per-run execution time budget in seconds.
@@ -1646,61 +1661,12 @@ type (
 		// Absent when the guide sent none.
 		Explanation *string `json:"explanation,omitempty"`
 	}
-	// ApprovalItem is a nested type used by the generated JSON contract.
-	ApprovalItem = struct {
-		// User who approved the result.
-		ApprovedBy string
-		// SHA-256 digest of the approved CP4 verification report.
-		ReportDigest string
-		// Candidate commit the report was checked against.
-		CandidateCommit string
-		// Suite identifier the tests at suite_commit declared in the report (shown,
-		// not compared).
-		SuiteID string
-		// Commit of the tests the report ran: the evaluator suite commit in the stored
-		// verification settings, or the tests Highbay accepted for the change's build.
-		SuiteCommit string
-		// Dependency profile the tests at suite_commit declared in the report, such as
-		// sim or scripted-model (shown, not compared).
-		Environment string
-		// SHA-256 digest of each candidate binary the promotion target measured, keyed
-		// by binary name; empty when no promotion settings are configured.
-		Artifacts map[string]string
-		// Number of declared scenarios in the report, every one of which passed.
-		ScenarioCount int
-		// Where the tests at suite_commit came from, derived on each read: evaluator,
-		// or written_tests with their commit and a notice.
-		TestSource ApprovalTestSource
-	}
 	// ArchitectBriefFile is a nested type used by the generated JSON contract.
 	ArchitectBriefFile = struct {
 		// Original file name supplied by the person.
 		Name string
 		// Absolute path to the saved file.
 		Path string
-	}
-	// AttentionCannotApply is a nested type used by the generated JSON contract.
-	AttentionCannotApply = struct {
-		// Plain-English reason and the step that can make progress.
-		Reason string
-	}
-	// AttentionConflict is a nested type used by the generated JSON contract.
-	AttentionConflict = struct {
-		// Path of the authored document.
-		Path string
-		// Affected heading anchor when the overlap is inside one section.
-		SectionID *string
-		// Original lines from which the edits began.
-		BaseText string
-		// The person's accepted replacement lines.
-		UserText string
-		// The replacement lines in the newer proposal.
-		ArchitectText string
-	}
-	// AttentionOpenedQuestion is a nested type used by the generated JSON contract.
-	AttentionOpenedQuestion = struct {
-		// Identifier of the question on this change.
-		QuestionID string
 	}
 	// BriefDesignDirection is a nested type used by the generated JSON contract.
 	BriefDesignDirection = struct {
@@ -1758,7 +1724,7 @@ type (
 		// written_tests with the accepted tests' commit to merge after the builder's;
 		// evaluator when the project verifies with its stored evaluator, whose tests
 		// are not merged.
-		Tests BuildPassedTestSource
+		Tests MergeableTestSuite
 		// False when the branch checked out in the project folder no longer holds the
 		// commit this build started from, because its history was rewritten: merging
 		// these commits brings that history back, and dropping the build and building
@@ -1792,7 +1758,7 @@ type (
 		// writer is used because the project has stored verification settings;
 		// otherwise accepted, with the commit and time, when the build records
 		// accepted tests, and not_yet_accepted when it records none.
-		WrittenTests WrittenTests
+		WrittenTests AcceptedTestSnapshot
 		// Absolute path of the folder to build in: the project's folder inside your
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
@@ -1835,8 +1801,8 @@ type (
 		// When that check_project completed; absent with last_check_passed.
 		LastCheckAt *string
 	}
-	// BuilderSliceProgressItem is a nested type used by the generated JSON contract.
-	BuilderSliceProgressItem = struct {
+	// BuilderSliceProgress is a nested type used by the generated JSON contract.
+	BuilderSliceProgress = struct {
 		// Service key under services/<service_key>/ owned by this slice.
 		ServiceKey string
 		// Slice lifecycle state: queued, active, checked, or needs_changes.
@@ -1873,8 +1839,8 @@ type (
 		// Every declared scenario in declaration order.
 		Scenarios []*VerificationScenario
 	}
-	// C4ContainerItem is a nested type used by the generated JSON contract.
-	C4ContainerItem = struct {
+	// C4Container is a nested type used by the generated JSON contract.
+	C4Container = struct {
 		// Stable container identifier.
 		ID string
 		// Human-readable container name.
@@ -1884,8 +1850,8 @@ type (
 		// Summary of the container's responsibility.
 		Description string
 	}
-	// C4EdgeItem is a nested type used by the generated JSON contract.
-	C4EdgeItem = struct {
+	// C4Edge is a nested type used by the generated JSON contract.
+	C4Edge = struct {
 		// Source container ID.
 		FromID string
 		// Target container ID.
@@ -2012,8 +1978,8 @@ type (
 		// checking it needs judgment.
 		VerificationKind string
 	}
-	// ChangeListItem is a nested type used by the generated JSON contract.
-	ChangeListItem = struct {
+	// ChangeSummary is a nested type used by the generated JSON contract.
+	ChangeSummary = struct {
 		// Change Card identifier; get_change takes it.
 		ChangeID string
 		// Plain-English summary of the current revision.
@@ -2024,7 +1990,7 @@ type (
 		RequestRevision string
 		// The Change Card's most recently accepted verification run; absent when none
 		// was started.
-		LatestVerification *LatestVerificationItem
+		LatestVerification *VerificationRunSummary
 		// request_revision of the revision the guide proposed beside this confirmed
 		// change, while it waits for the user to adopt or decline it; absent
 		// otherwise. status and request_revision describe the revision in force.
@@ -2041,8 +2007,8 @@ type (
 		// The option the user confirmed, exactly as confirmed.
 		Answer string
 	}
-	// DecisionAnswerStateItem is a nested type used by the generated JSON contract.
-	DecisionAnswerStateItem = struct {
+	// DecisionAnswerState is a nested type used by the generated JSON contract.
+	DecisionAnswerState = struct {
 		// Decision key.
 		DecisionKey string
 		// Chosen option label or custom user text.
@@ -2067,6 +2033,36 @@ type (
 		// go.mod.
 		Files map[string]string
 	}
+	// DesignTextOrigin is a nested type used by the generated JSON contract.
+	DesignTextOrigin = struct {
+		// Select the recorded source of the original text.
+		From DesignTextSource
+	}
+	// DesignTextSourceRevision is a nested type used by the generated JSON contract.
+	DesignTextSourceRevision = struct {
+		// Exact Change Card revision.
+		RequestRevision string
+	}
+	// DesignTextSourceUpdate is a nested type used by the generated JSON contract.
+	DesignTextSourceUpdate = struct {
+		// Identifier of the accepted edit.
+		UpdateID string
+	}
+	// DesignUpdate is a nested type used by the generated JSON contract.
+	DesignUpdate = struct {
+		// Identifier issued when Highbay saved the input.
+		UpdateID string
+		// Time Highbay saved the input.
+		AcceptedAt string
+		// Where the accepted input came from.
+		Source string
+		// Saved text or revision which the input started from.
+		Base *DesignTextOrigin
+		// The exact request Highbay accepted from the person.
+		Input DesignUpdateEdit
+		// The current outcome of the input.
+		Status DesignUpdateState
+	}
 	// DesignUpdateAcknowledged is a nested type used by the generated JSON contract.
 	DesignUpdateAcknowledged = struct {
 		// Identifier of the saved Design update.
@@ -2081,46 +2077,76 @@ type (
 	// DesignUpdateAttention is a nested type used by the generated JSON contract.
 	DesignUpdateAttention = struct {
 		// The reason the queue is waiting for a specific response.
-		Attention Attention
-	}
-	// DesignUpdateAttentionReportCannotApply is a nested type used by the generated JSON contract.
-	DesignUpdateAttentionReportCannotApply = struct {
-		// Reason and what the person can do next.
-		Reason string
-	}
-	// DesignUpdateAttentionReportOpenedQuestion is a nested type used by the generated JSON contract.
-	DesignUpdateAttentionReportOpenedQuestion = struct {
-		// Decision key on the current proposal.
-		QuestionID string
-	}
-	// DesignUpdateBase is a nested type used by the generated JSON contract.
-	DesignUpdateBase = struct {
-		// Select the recorded source of the original text.
-		From From
+		Attention DesignUpdateObstacle
 	}
 	// DesignUpdateCancelled is a nested type used by the generated JSON contract.
 	DesignUpdateCancelled = struct {
 	}
-	// DesignUpdateItem is a nested type used by the generated JSON contract.
-	DesignUpdateItem = struct {
-		// Identifier issued when Highbay saved the input.
-		UpdateID string
-		// Time Highbay saved the input.
-		AcceptedAt string
-		// Where the accepted input came from.
-		Source string
-		// Saved text or revision which the input started from.
-		Base *DesignUpdateBase
-		// The exact request Highbay accepted from the person.
-		Input Input
-		// The current outcome of the input.
-		Status Status
+	// DesignUpdateEditAnswer is a nested type used by the generated JSON contract.
+	DesignUpdateEditAnswer = struct {
+		// Decision whose answer will change.
+		DecisionKey string
+		// The person's exact answer.
+		Answer string
+		// Whether the person selected an option or entered words.
+		Selection string
+	}
+	// DesignUpdateEditDocumentEdit is a nested type used by the generated JSON contract.
+	DesignUpdateEditDocumentEdit = struct {
+		// Repository-relative path of the authored Markdown document.
+		Path string
+		// Full accepted Markdown, including an outside edit to a generated block.
+		Markdown string
+	}
+	// DesignUpdateEditRestore is a nested type used by the generated JSON contract.
+	DesignUpdateEditRestore = struct {
+		// Revision with the design to restore.
+		TargetRevision string
+	}
+	// DesignUpdateEditUndo is a nested type used by the generated JSON contract.
+	DesignUpdateEditUndo = struct {
+		// Applied update to reverse.
+		TargetUpdateID string
 	}
 	// DesignUpdateNotApplied is a nested type used by the generated JSON contract.
 	DesignUpdateNotApplied = struct {
 	}
+	// DesignUpdateObstacleCannotApply is a nested type used by the generated JSON contract.
+	DesignUpdateObstacleCannotApply = struct {
+		// Plain-English reason and the step that can make progress.
+		Reason string
+	}
+	// DesignUpdateObstacleConflict is a nested type used by the generated JSON contract.
+	DesignUpdateObstacleConflict = struct {
+		// Path of the authored document.
+		Path string
+		// Affected heading anchor when the overlap is inside one section.
+		SectionID *string
+		// Original lines from which the edits began.
+		BaseText string
+		// The person's accepted replacement lines.
+		UserText string
+		// The replacement lines in the newer proposal.
+		ArchitectText string
+	}
+	// DesignUpdateObstacleOpenedQuestion is a nested type used by the generated JSON contract.
+	DesignUpdateObstacleOpenedQuestion = struct {
+		// Identifier of the question on this change.
+		QuestionID string
+	}
 	// DesignUpdatePending is a nested type used by the generated JSON contract.
 	DesignUpdatePending = struct {
+	}
+	// DesignUpdateStateApplied is a nested type used by the generated JSON contract.
+	DesignUpdateStateApplied = struct {
+		// New proposal produced by this update.
+		RequestRevision string
+		// Changed design targets beyond the person's edited words. Empty for
+		// wording-only changes.
+		Changes []*StudioChange
+		// Whether the resulting authored document differs from the prepared merge of
+		// the person's edit.
+		Reworded bool
 	}
 	// DesignUpdateWorkApplying is a nested type used by the generated JSON contract.
 	DesignUpdateWorkApplying = struct {
@@ -2137,7 +2163,7 @@ type (
 	// DesignUpdates is a nested type used by the generated JSON contract.
 	DesignUpdates = struct {
 		// Saved edits and their current outcomes.
-		Items []*DesignUpdateItem
+		Items []*DesignUpdate
 		// Number of pending and applying updates.
 		PendingCount int
 		// Number of updates waiting for input from the person.
@@ -2184,75 +2210,10 @@ type (
 		Reported bool
 		// Observations on that proposal received after agreement. An empty array with
 		// reported=true means the Skeptic submitted no findings.
-		LateFindings []*SkepticFindingItem
+		LateFindings []*SkepticFinding
 	}
-	// ExampleItem is a nested type used by the generated JSON contract.
-	ExampleItem = struct {
-		// Stable example identifier. Default code-assigned IDs use check_01, check_02,
-		// ... (valid goa-ai/eval Scenario names). confirm_intent preserves
-		// caller-chosen IDs.
-		ID string
-		// Plain-English scenario description.
-		Scenario string
-		// Representative user request and domain fixture state.
-		InputSummary string
-		// Expected side effect and response behavior.
-		ExpectedOutcome string
-		// Evaluator check classification (deterministic or model_judged).
-		VerificationKind string
-	}
-	// FromRevision is a nested type used by the generated JSON contract.
-	FromRevision = struct {
-		// Exact Change Card revision.
-		RequestRevision string
-	}
-	// FromUpdate is a nested type used by the generated JSON contract.
-	FromUpdate = struct {
-		// Identifier of the accepted edit.
-		UpdateID string
-	}
-	// InputAnswer is a nested type used by the generated JSON contract.
-	InputAnswer = struct {
-		// Decision whose answer will change.
-		DecisionKey string
-		// The person's exact answer.
-		Answer string
-		// Whether the person selected an option or entered words.
-		Selection string
-	}
-	// InputDocumentEdit is a nested type used by the generated JSON contract.
-	InputDocumentEdit = struct {
-		// Repository-relative path of the authored Markdown document.
-		Path string
-		// Full accepted Markdown, including an outside edit to a generated block.
-		Markdown string
-	}
-	// InputRestore is a nested type used by the generated JSON contract.
-	InputRestore = struct {
-		// Revision with the design to restore.
-		TargetRevision string
-	}
-	// InputUndo is a nested type used by the generated JSON contract.
-	InputUndo = struct {
-		// Applied update to reverse.
-		TargetUpdateID string
-	}
-	// LatestVerificationItem is a nested type used by the generated JSON contract.
-	LatestVerificationItem = struct {
-		// Verification run identifier; get_verification takes it.
-		RunID string
-		// running while the run builds or evaluates the candidate; passed or failed
-		// when its report's verdict is known; not_completed when it stopped without a
-		// report.
-		State string
-		// Whether this run names the agreed request_revision and the tests selected
-		// now: the accepted test commit of the usable build in force, or the evaluator
-		// suite in the stored verification settings. It does not say whether the
-		// candidate working tree, deployment or approval is current.
-		InputsCurrent bool
-	}
-	// LivePromptItem is a nested type used by the generated JSON contract.
-	LivePromptItem = struct {
+	// LivePrompt is a nested type used by the generated JSON contract.
+	LivePrompt = struct {
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string
 		// Registered prompt identifier.
@@ -2313,8 +2274,34 @@ type (
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct {
 	}
-	// ProposedRevisionItem is a nested type used by the generated JSON contract.
-	ProposedRevisionItem = struct {
+	// PromotionApproval is a nested type used by the generated JSON contract.
+	PromotionApproval = struct {
+		// User who approved the result.
+		ApprovedBy string
+		// SHA-256 digest of the approved CP4 verification report.
+		ReportDigest string
+		// Candidate commit the report was checked against.
+		CandidateCommit string
+		// Suite identifier the tests at suite_commit declared in the report (shown,
+		// not compared).
+		SuiteID string
+		// Commit of the tests the report ran: the evaluator suite commit in the stored
+		// verification settings, or the tests Highbay accepted for the change's build.
+		SuiteCommit string
+		// Dependency profile the tests at suite_commit declared in the report, such as
+		// sim or scripted-model (shown, not compared).
+		Environment string
+		// SHA-256 digest of each candidate binary the promotion target measured, keyed
+		// by binary name; empty when no promotion settings are configured.
+		Artifacts map[string]string
+		// Number of declared scenarios in the report, every one of which passed.
+		ScenarioCount int
+		// Where the verification tests came from: evaluator when using the operator's
+		// stored evaluator, or written_tests with their commit and a notice.
+		TestSource VerificationTestSource
+	}
+	// ProposedRevision is a nested type used by the generated JSON contract.
+	ProposedRevision = struct {
 		// The change's complete feature request as this revision states it.
 		Prompt string
 		// What this revision changes and why, as revise_change recorded it; absent on
@@ -2326,12 +2313,12 @@ type (
 		// Domain questions the user answers when adopting this revision.
 		Ambiguities []*AmbiguityQuestion
 		// Concrete examples mapped to evaluator checks.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// Evaluated domain Stories of this revision in declaration order; omitted when
 		// it has none. Included in its request_revision.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 		// decline_revision declines it, and revise_change replaces it when given this
 		// value.
@@ -2341,7 +2328,7 @@ type (
 		SkepticStatus *string
 		// Findings submitted by the Skeptic for this revision or carried forward by
 		// target key.
-		SkepticFindings []*SkepticFindingItem
+		SkepticFindings []*SkepticFinding
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -2368,8 +2355,8 @@ type (
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string
 	}
-	// QueuedBuildItem is a nested type used by the generated JSON contract.
-	QueuedBuildItem = struct {
+	// QueuedBuild is a nested type used by the generated JSON contract.
+	QueuedBuild = struct {
 		// Queued change identifier.
 		ChangeID string
 		// The agreed revision the queue will build. A revision the user has not agreed
@@ -2390,13 +2377,13 @@ type (
 		BuildStartedAt string
 		// Stories as agreed for this run, in declaration order; empty when the
 		// agreement declares none.
-		Stories []*StorySummaryItem
+		Stories []*StorySummary
 		// The owner's exact required-test mapping for written tests, or the explicit
 		// absence of such a mapping for an operator evaluator.
-		Mapping Mapping
+		Mapping RunStoryTestMapping
 		// The writer's immutable statements for this run, or explicit missing
 		// historical/operator evidence.
-		TestCoverage TestCoverage
+		TestCoverage RunTestCoverageEvidence
 	}
 	// RecordedTestCoverage is a nested type used by the generated JSON contract.
 	RecordedTestCoverage = struct {
@@ -2405,9 +2392,42 @@ type (
 		// Answers saved for the built agreement, in question order.
 		Answers []*ConfirmedAnswer
 		// Examples saved for the built agreement, in confirmation order.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// Writer statements for this report; empty means Not stated.
 		CoverageStatements []*TestCoverageStatement
+	}
+	// ReportedDesignUpdateObstacleCannotApply is a nested type used by the generated JSON contract.
+	ReportedDesignUpdateObstacleCannotApply = struct {
+		// Reason and what the person can do next.
+		Reason string
+	}
+	// ReportedDesignUpdateObstacleOpenedQuestion is a nested type used by the generated JSON contract.
+	ReportedDesignUpdateObstacleOpenedQuestion = struct {
+		// Decision key on the current proposal.
+		QuestionID string
+	}
+	// ReportedSkepticFinding is a nested type used by the generated JSON contract.
+	ReportedSkepticFinding = struct {
+		// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
+		// Stream, or Pool examined.
+		TargetKey string
+		// What the review found and who acts on it.
+		Kind SkepticFindingKind
+		// A short title that names the consequence in everyday product language.
+		Title string
+		// Explain when the problem can happen and what it means for the user in one or
+		// two plain sentences. For a check that passed, say what you verified. The
+		// note appears with any linked Decision.
+		SkepticView string
+	}
+	// ReportedSkepticRecheck is a nested type used by the generated JSON contract.
+	ReportedSkepticRecheck = struct {
+		// Server-assigned ID of the open defect check.
+		FindingID string
+		// Whether the repair addresses the defect.
+		Outcome SkepticRecheckOutcome
+		// What the Skeptic checked and what still fails, if anything.
+		Observation string
 	}
 	// RequiredTest is a nested type used by the generated JSON contract.
 	RequiredTest = struct {
@@ -2465,7 +2485,7 @@ type (
 		StartedAt string
 		// One entry per prompt whose draft it accepted, sorted by service_key and
 		// prompt_id; empty when none.
-		Prompts []*LivePromptItem
+		Prompts []*LivePrompt
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTarget
@@ -2477,22 +2497,8 @@ type (
 		// Why the Architect kept the proposal.
 		Reason string
 	}
-	// SkepticFindingInput is a nested type used by the generated JSON contract.
-	SkepticFindingInput = struct {
-		// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
-		// Stream, or Pool examined.
-		TargetKey string
-		// What the review found and who acts on it.
-		Kind SkepticFindingKind
-		// A short title that names the consequence in everyday product language.
-		Title string
-		// Explain when the problem can happen and what it means for the user in one or
-		// two plain sentences. For a check that passed, say what you verified. The
-		// note appears with any linked Decision.
-		SkepticView string
-	}
-	// SkepticFindingItem is a nested type used by the generated JSON contract.
-	SkepticFindingItem = struct {
+	// SkepticFinding is a nested type used by the generated JSON contract.
+	SkepticFinding = struct {
 		// Server-assigned identifier that follows the finding across proposal
 		// revisions.
 		ID string
@@ -2511,7 +2517,7 @@ type (
 		AddressedByDecisionKey *string
 		// Results checked against the original defect, in the order the server saved
 		// them.
-		Rechecks []*SkepticRecheckItem
+		Rechecks []*SkepticRecheck
 		// The Architect's recorded reason for keeping the design in response to this
 		// dissent.
 		KeptAsDesigned *SkepticDissentResponse
@@ -2521,17 +2527,8 @@ type (
 	}
 	// SkepticFindingKind is a nested type used by the generated JSON contract.
 	SkepticFindingKind = string
-	// SkepticRecheckInput is a nested type used by the generated JSON contract.
-	SkepticRecheckInput = struct {
-		// Server-assigned ID of the open defect check.
-		FindingID string
-		// Whether the repair addresses the defect.
-		Outcome SkepticRecheckOutcome
-		// What the Skeptic checked and what still fails, if anything.
-		Observation string
-	}
-	// SkepticRecheckItem is a nested type used by the generated JSON contract.
-	SkepticRecheckItem = struct {
+	// SkepticRecheck is a nested type used by the generated JSON contract.
+	SkepticRecheck = struct {
 		// Proposal revision inspected by the Skeptic.
 		ReviewedRevision string
 		// Whether the repair addressed the defect.
@@ -2559,7 +2556,7 @@ type (
 		BaseGeneration *int
 		// Per-service Builder slice states for multi-service builds; empty for
 		// Tester-only flow/example builds.
-		Slices []*BuilderSliceProgressItem
+		Slices []*BuilderSliceProgress
 		// The builder's assignment.
 		Builder *BuilderProgress
 		// The test writer's assignment.
@@ -2574,7 +2571,7 @@ type (
 		// replace them.
 		Answers []*ConfirmedAnswer
 		// Examples saved when this build started; later revisions do not replace them.
-		Examples []*ExampleItem
+		Examples []*AcceptanceExample
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatement
@@ -2587,21 +2584,10 @@ type (
 		// and, for written tests, the tests'; dropped once the user dropped it. A
 		// project has one open build, and another change is built only once it is
 		// merged or dropped.
-		Taking BuildTaking
+		Taking BuildDisposition
 	}
-	// StatusApplied is a nested type used by the generated JSON contract.
-	StatusApplied = struct {
-		// New proposal produced by this update.
-		RequestRevision string
-		// Changed design targets beyond the person's edited words. Empty for
-		// wording-only changes.
-		Changes []*StudioChangeItem
-		// Whether the resulting authored document differs from the prepared merge of
-		// the person's edit.
-		Reworded bool
-	}
-	// StoryActorItem is a nested type used by the generated JSON contract.
-	StoryActorItem = struct {
+	// StoryActor is a nested type used by the generated JSON contract.
+	StoryActor = struct {
 		// Story-scoped actor key.
 		Key string
 		// Human-facing actor label.
@@ -2609,8 +2595,8 @@ type (
 		// Optional longer explanation of the actor role.
 		Description *string
 	}
-	// StoryFlowItem is a nested type used by the generated JSON contract.
-	StoryFlowItem = struct {
+	// StoryFlow is a nested type used by the generated JSON contract.
+	StoryFlow = struct {
 		// Story-scoped flow key.
 		Key string
 		// Human-facing flow title.
@@ -2621,12 +2607,12 @@ type (
 		// on the flow or any of its steps.
 		Complete bool
 		// Starting, intermediate, and outcome steps in declaration order.
-		Steps []*StoryStepItem
+		Steps []*StoryStep
 		// Unresolved flow-level decisions in declaration order.
-		Questions []*StoryQuestionItem
+		Questions []*StoryQuestion
 	}
-	// StoryQuestionItem is a nested type used by the generated JSON contract.
-	StoryQuestionItem = struct {
+	// StoryQuestion is a nested type used by the generated JSON contract.
+	StoryQuestion = struct {
 		// Flow-scoped question key.
 		Key string
 		// Human-facing question text.
@@ -2636,8 +2622,8 @@ type (
 		// Suggested choices in declaration order.
 		Options []string
 	}
-	// StoryStepItem is a nested type used by the generated JSON contract.
-	StoryStepItem = struct {
+	// StoryStep is a nested type used by the generated JSON contract.
+	StoryStep = struct {
 		// Flow-scoped step key.
 		Key string
 		// Story-scoped key of the actor performing or observing the step.
@@ -2649,21 +2635,21 @@ type (
 		// Step position in the flow: start, step, or outcome.
 		Kind string
 		// Unresolved step-level decisions in declaration order.
-		Questions []*StoryQuestionItem
+		Questions []*StoryQuestion
 	}
-	// StorySummaryItem is a nested type used by the generated JSON contract.
-	StorySummaryItem = struct {
+	// StorySummary is a nested type used by the generated JSON contract.
+	StorySummary = struct {
 		// Human-facing Story title.
 		Name string
 		// Optional longer explanation of the Story.
 		Description *string
 		// Domain roles declared in the Story in declaration order.
-		Actors []*StoryActorItem
+		Actors []*StoryActor
 		// Timeline paths declared in the Story in declaration order.
-		Flows []*StoryFlowItem
+		Flows []*StoryFlow
 	}
-	// StudioAgreementBlockerItem is a nested type used by the generated JSON contract.
-	StudioAgreementBlockerItem = struct {
+	// StudioAgreementBlocker is a nested type used by the generated JSON contract.
+	StudioAgreementBlocker = struct {
 		// Blocker category.
 		Kind string
 		// Design update ID, decision key, Skeptic finding ID, service key, or
@@ -2683,10 +2669,10 @@ type (
 		// evaluation_not_run), team obligations (defect, diagnostic,
 		// missing_specification, missing_flow_or_example), and skeptic_running only
 		// when no other blocker exists.
-		Blockers []*StudioAgreementBlockerItem
+		Blockers []*StudioAgreementBlocker
 	}
-	// StudioAreaItem is a nested type used by the generated JSON contract.
-	StudioAreaItem = struct {
+	// StudioArea is a nested type used by the generated JSON contract.
+	StudioArea = struct {
 		// Stable Area identifier.
 		Key string
 		// Plain-English Area title.
@@ -2699,8 +2685,8 @@ type (
 		// Durable tables, state records, or stores owned exclusively by this Area.
 		OwnedState []string
 	}
-	// StudioChangeItem is a nested type used by the generated JSON contract.
-	StudioChangeItem = struct {
+	// StudioChange is a nested type used by the generated JSON contract.
+	StudioChange = struct {
 		// Domain item category.
 		Kind string
 		// Item key within its kind (or parent_key scope).
@@ -2721,8 +2707,8 @@ type (
 		// revision when change is changed or added.
 		After *string
 	}
-	// StudioClientPackageItem is a nested type used by the generated JSON contract.
-	StudioClientPackageItem = struct {
+	// StudioClientPackage is a nested type used by the generated JSON contract.
+	StudioClientPackage = struct {
 		// Caller service key.
 		CallerService string
 		// Client package directory name under services/<caller>/clients/.
@@ -2855,8 +2841,8 @@ type (
 		// Examples attached to this value by the design.
 		Examples []*StudioContractExample
 	}
-	// StudioDecisionItem is a nested type used by the generated JSON contract.
-	StudioDecisionItem = struct {
+	// StudioDecision is a nested type used by the generated JSON contract.
+	StudioDecision = struct {
 		// Stable Decision key.
 		Key string
 		// Owning Flow key.
@@ -2870,10 +2856,10 @@ type (
 		// Optional server-owned skeptic_findings[].id this Decision resolves.
 		AddressesFindingID *string
 		// Declared options.
-		Options []*StudioDecisionOptionItem
+		Options []*StudioDecisionOption
 	}
-	// StudioDecisionOptionItem is a nested type used by the generated JSON contract.
-	StudioDecisionOptionItem = struct {
+	// StudioDecisionOption is a nested type used by the generated JSON contract.
+	StudioDecisionOption = struct {
 		// Short label that says what happens under this choice.
 		Label string
 		// Exact promise authorized by choosing this option. An option without a
@@ -2885,12 +2871,12 @@ type (
 		Draft bool
 		// Structural deltas previewed on Flows and C4 when focusing or hovering this
 		// option.
-		Deltas []*StudioProposedDeltaItem
+		Deltas []*StudioProposedDelta
 		// True when this option keeps the current C4/Contract/Flow topology unchanged.
 		NoStructuralChange bool
 	}
-	// StudioDesignDiagnosticItem is a nested type used by the generated JSON contract.
-	StudioDesignDiagnosticItem = struct {
+	// StudioDesignDiagnostic is a nested type used by the generated JSON contract.
+	StudioDesignDiagnostic = struct {
 		// Diagnostic category.
 		Code string
 		// Repository-relative file path when known.
@@ -2905,8 +2891,8 @@ type (
 		// Plain-English explanation and fix guidance.
 		Message string
 	}
-	// StudioDesignDocRefItem is a nested type used by the generated JSON contract.
-	StudioDesignDocRefItem = struct {
+	// StudioDesignDocRef is a nested type used by the generated JSON contract.
+	StudioDesignDocRef = struct {
 		// Repository-relative Markdown file path.
 		File string
 		// 1-based line number.
@@ -2916,8 +2902,8 @@ type (
 		// Referenced target identifier.
 		Target string
 	}
-	// StudioDesignDocsItem is a nested type used by the generated JSON contract.
-	StudioDesignDocsItem = struct {
+	// StudioDesignDocs is a nested type used by the generated JSON contract.
+	StudioDesignDocs = struct {
 		// Sorted Markdown paths under docs/design/.
 		Files []string
 		// True when docs/design/index.md exists and is non-empty.
@@ -2927,14 +2913,37 @@ type (
 		// Map of decision_key to docs/design/decisions/<decision_key>.md path.
 		DecisionDocs map[string]string
 		// Extracted @symbol references in file/line order.
-		Refs []*StudioDesignDocRefItem
+		Refs []*StudioDesignDocRef
 		// Full Markdown contents keyed by repository-relative path.
 		MarkdownFiles map[string]string
 		// Read-only authored Go files under design/, services/*/design/, and diagram/.
 		SourceFiles map[string]string
 	}
-	// StudioFlowBranchItem is a nested type used by the generated JSON contract.
-	StudioFlowBranchItem = struct {
+	// StudioFlow is a nested type used by the generated JSON contract.
+	StudioFlow = struct {
+		// Stable Flow key.
+		Key string
+		// Human-facing Flow title.
+		Title string
+		// Optional summary of the Flow.
+		Description *string
+		// Exact Model dynamic view for the trunk path when at least one step is bound
+		// to the model.
+		DiagramViewKey *string
+		// True when every trunk and branch path has a reachable outcome from the trunk
+		// Trigger.
+		Complete bool
+		// All trunk and branch steps in declaration order.
+		Steps []*StudioFlowStep
+		// Declared alternate/failure branches.
+		Branches []*StudioFlowBranch
+		// Concrete per-flow Examples.
+		Examples []*StudioFlowExample
+		// Flow- and step-anchored Decisions.
+		Decisions []*StudioDecision
+	}
+	// StudioFlowBranch is a nested type used by the generated JSON contract.
+	StudioFlowBranch = struct {
 		// Authored branch condition label.
 		Label string
 		// Ordered step keys declared inside this branch.
@@ -2943,15 +2952,15 @@ type (
 		// bound to the model.
 		DiagramViewKey *string
 	}
-	// StudioFlowCallItem is a nested type used by the generated JSON contract.
-	StudioFlowCallItem = struct {
+	// StudioFlowCall is a nested type used by the generated JSON contract.
+	StudioFlowCall = struct {
 		// Target Goa service / C4 container key.
 		ServiceKey string
 		// Method or MCP tool name.
 		Operation string
 	}
-	// StudioFlowExampleItem is a nested type used by the generated JSON contract.
-	StudioFlowExampleItem = struct {
+	// StudioFlowExample is a nested type used by the generated JSON contract.
+	StudioFlowExample = struct {
 		// Flow-scoped Example key.
 		Key string
 		// Short domain scenario title.
@@ -2970,38 +2979,15 @@ type (
 		// deterministic or model_judged check classification.
 		VerificationKind string
 	}
-	// StudioFlowItem is a nested type used by the generated JSON contract.
-	StudioFlowItem = struct {
-		// Stable Flow key.
-		Key string
-		// Human-facing Flow title.
-		Title string
-		// Optional summary of the Flow.
-		Description *string
-		// Exact Model dynamic view for the trunk path when at least one step is bound
-		// to the model.
-		DiagramViewKey *string
-		// True when every trunk and branch path has a reachable outcome from the trunk
-		// Trigger.
-		Complete bool
-		// All trunk and branch steps in declaration order.
-		Steps []*StudioFlowStepItem
-		// Declared alternate/failure branches.
-		Branches []*StudioFlowBranchItem
-		// Concrete per-flow Examples.
-		Examples []*StudioFlowExampleItem
-		// Flow- and step-anchored Decisions.
-		Decisions []*StudioDecisionItem
-	}
-	// StudioFlowPoolJobItem is a nested type used by the generated JSON contract.
-	StudioFlowPoolJobItem = struct {
+	// StudioFlowPoolJob is a nested type used by the generated JSON contract.
+	StudioFlowPoolJob = struct {
 		// Pulse worker pool key.
 		PoolKey string
 		// Job type name.
 		JobType string
 	}
-	// StudioFlowStepItem is a nested type used by the generated JSON contract.
-	StudioFlowStepItem = struct {
+	// StudioFlowStep is a nested type used by the generated JSON contract.
+	StudioFlowStep = struct {
 		// Flow-scoped stable step key.
 		Key string
 		// Causal step role.
@@ -3034,32 +3020,23 @@ type (
 		// Authored Branch label when declared inside a Branch; omitted for trunk steps.
 		BranchLabel *string
 		// Synchronous Goa RPC or MCP calls performed by this step.
-		Calls []*StudioFlowCallItem
+		Calls []*StudioFlowCall
 		// Pulse stream topics published by this step.
-		Publishes []*StudioFlowStreamEventItem
+		Publishes []*StudioFlowStreamEvent
 		// Pulse pool jobs dispatched by this step.
-		Dispatches []*StudioFlowPoolJobItem
+		Dispatches []*StudioFlowPoolJob
 		// Pulse pool jobs processed by this step.
-		Processes []*StudioFlowPoolJobItem
+		Processes []*StudioFlowPoolJob
 	}
-	// StudioFlowStreamEventItem is a nested type used by the generated JSON contract.
-	StudioFlowStreamEventItem = struct {
+	// StudioFlowStreamEvent is a nested type used by the generated JSON contract.
+	StudioFlowStreamEvent = struct {
 		// Pulse stream key.
 		StreamKey string
 		// Published event topic.
 		Topic string
 	}
-	// StudioMethodCaller is a nested type used by the generated JSON contract.
-	StudioMethodCaller = struct {
-		// Model key of the caller.
-		CallerKey string
-		// Goa service key when the caller is bound to a service.
-		ServiceKey *string
-		// Model relationship key for the declared call.
-		RelationshipKey string
-	}
-	// StudioMethodItem is a nested type used by the generated JSON contract.
-	StudioMethodItem = struct {
+	// StudioMethod is a nested type used by the generated JSON contract.
+	StudioMethod = struct {
 		// Method or tool name.
 		Name string
 		// Stable transport kind and operation name within this service.
@@ -3086,6 +3063,15 @@ type (
 		Callers []*StudioMethodCaller
 		// @method:<svc>.<op> symbol anchor.
 		DocSymbol string
+	}
+	// StudioMethodCaller is a nested type used by the generated JSON contract.
+	StudioMethodCaller = struct {
+		// Model key of the caller.
+		CallerKey string
+		// Goa service key when the caller is bound to a service.
+		ServiceKey *string
+		// Model relationship key for the declared call.
+		RelationshipKey string
 	}
 	// StudioMethodRoute is a nested type used by the generated JSON contract.
 	StudioMethodRoute = struct {
@@ -3120,15 +3106,15 @@ type (
 		// Media type of a declared MCP resource.
 		ResourceMimeType *string
 	}
-	// StudioModelViewItem is a nested type used by the generated JSON contract.
-	StudioModelViewItem = struct {
+	// StudioModelView is a nested type used by the generated JSON contract.
+	StudioModelView = struct {
 		// Exact key to pass to the Model viewer.
 		ViewKey string
 		// Authored title that describes the view's scope.
 		Title *string
 	}
-	// StudioProposedDeltaItem is a nested type used by the generated JSON contract.
-	StudioProposedDeltaItem = struct {
+	// StudioProposedDelta is a nested type used by the generated JSON contract.
+	StudioProposedDelta = struct {
 		// Structural operation kind.
 		Op string
 		// Primary target key (container key, caller container key, stream key, step
@@ -3155,8 +3141,8 @@ type (
 		// When the event is published or what the worker does.
 		Description *string
 	}
-	// StudioPulsePoolItem is a nested type used by the generated JSON contract.
-	StudioPulsePoolItem = struct {
+	// StudioPulsePool is a nested type used by the generated JSON contract.
+	StudioPulsePool = struct {
 		// Pool key.
 		Key string
 		// Pool responsibility.
@@ -3170,8 +3156,8 @@ type (
 		// Named values in the pool's job payloads.
 		Types []*StudioContractType
 	}
-	// StudioPulseStreamItem is a nested type used by the generated JSON contract.
-	StudioPulseStreamItem = struct {
+	// StudioPulseStream is a nested type used by the generated JSON contract.
+	StudioPulseStream = struct {
 		// Stream key.
 		Key string
 		// Stream responsibility.
@@ -3185,8 +3171,8 @@ type (
 		// Named values in the stream's topic payloads.
 		Types []*StudioContractType
 	}
-	// StudioServiceContractItem is a nested type used by the generated JSON contract.
-	StudioServiceContractItem = struct {
+	// StudioServiceContract is a nested type used by the generated JSON contract.
+	StudioServiceContract = struct {
 		// Service key.
 		ServiceKey string
 		// C4 Container key when bound in the C4 model.
@@ -3202,23 +3188,23 @@ type (
 		// Union of durable state owned by this service's Areas.
 		OwnedState []string
 		// Declared HTTP/gRPC methods and MCP tools and resources.
-		Methods []*StudioMethodItem
+		Methods []*StudioMethod
 		// Named types used by this service's method exposures.
 		Types []*StudioContractType
 		// Goa-AI durable Agents hosted in this service.
-		Agents []*AgentPolicyItem
+		Agents []*AgentPolicy
 		// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
-		AgentTools []*ToolContractItem
+		AgentTools []*ToolContract
 		// Pulse stream topics published by this service.
-		Publishes []*StudioFlowStreamEventItem
+		Publishes []*StudioFlowStreamEvent
 		// Pulse stream topics subscribed by this service.
-		Subscribes []*StudioFlowStreamEventItem
+		Subscribes []*StudioFlowStreamEvent
 		// Pulse pool jobs dispatched by this service.
-		Dispatches []*StudioFlowPoolJobItem
+		Dispatches []*StudioFlowPoolJob
 		// Pulse pool jobs processed by this service.
-		Processes []*StudioFlowPoolJobItem
+		Processes []*StudioFlowPoolJob
 		// Generated services/<service_key>/clients/<pkg> wrappers.
-		Clients []*StudioClientPackageItem
+		Clients []*StudioClientPackage
 		// Path to docs/design/<service_key>.md when present.
 		DocFile *string
 	}
@@ -3275,8 +3261,8 @@ type (
 		// Interaction or assertion the writer says exercises these requirements.
 		Explanation string
 	}
-	// TestWriterAssignmentItem is a nested type used by the generated JSON contract.
-	TestWriterAssignmentItem = struct {
+	// TestWriterAssignmentSummary is a nested type used by the generated JSON contract.
+	TestWriterAssignmentSummary = struct {
 		// Change Card the tests are for; get_test_writer_assignment takes it.
 		ChangeID string
 		// Change Card revision the tests are for.
@@ -3298,7 +3284,7 @@ type (
 		// Highbay's findings, accepted with the commit Highbay recorded, or
 		// could_not_run with the reason and the user's step. Each verdict carries the
 		// time Highbay reached it.
-		Tests Tests
+		Tests WrittenTestProgress
 		// True once the test writer read this assignment in full with
 		// get_test_writer_assignment.
 		Read bool
@@ -3344,8 +3330,8 @@ type (
 	// TestsReported is a nested type used by the generated JSON contract.
 	TestsReported = struct {
 	}
-	// ToolContractItem is a nested type used by the generated JSON contract.
-	ToolContractItem = struct {
+	// ToolContract is a nested type used by the generated JSON contract.
+	ToolContract = struct {
 		// Consumer agent ID followed by the compiler's tool ID (<agent_id>/<tool_id>).
 		ID string
 		// Compiler-selected toolset registration route.
@@ -3359,7 +3345,7 @@ type (
 		// Generated provider text-only input, when supported.
 		TextOnlyArgsSchema *string
 		// Compiled consumer input choices, when binding is declared.
-		InputBinding *ToolInputBindingItem
+		InputBinding *ToolInputBinding
 		// Generated model-visible result schema; empty when the tool declares no
 		// result.
 		ReturnSchema string
@@ -3375,8 +3361,8 @@ type (
 		// True when the tool declares a BoundedResult cursor/truncation contract.
 		BoundedResult bool
 	}
-	// ToolInputBindingItem is a nested type used by the generated JSON contract.
-	ToolInputBindingItem = struct {
+	// ToolInputBinding is a nested type used by the generated JSON contract.
+	ToolInputBinding = struct {
 		// Generated ordinary bound model input.
 		ArgsSchema string
 		// Generated ordinary text-only input, when supported.
@@ -3417,8 +3403,8 @@ type (
 		// telemetry for the full values.
 		Shortened bool
 	}
-	// TraceStepCueItem is a nested type used by the generated JSON contract.
-	TraceStepCueItem = struct {
+	// TraceStepCue is a nested type used by the generated JSON contract.
+	TraceStepCue = struct {
 		// Active Flow step key.
 		StepKey string
 		// Area key of the step when assigned.
@@ -3436,8 +3422,8 @@ type (
 		// draft.
 		Unbound bool
 	}
-	// TraceTickItem is a nested type used by the generated JSON contract.
-	TraceTickItem = struct {
+	// TraceTick is a nested type used by the generated JSON contract.
+	TraceTick = struct {
 		// Flow key.
 		FlowKey string
 		// Selected authored Branch label; omitted for the trunk path.
@@ -3447,12 +3433,12 @@ type (
 		// Zero-based topological rank index.
 		TickIndex int
 		// Steps firing concurrently at this rank.
-		Steps []*TraceStepCueItem
+		Steps []*TraceStepCue
 	}
-	// UnverifiedApprovalItem is a nested type used by the generated JSON contract.
-	UnverifiedApprovalItem = struct {
+	// UnverifiedApproval is a nested type used by the generated JSON contract.
+	UnverifiedApproval = struct {
 		// Recorded promotion approval from the Change Card.
-		Approval *ApprovalItem
+		Approval *PromotionApproval
 		// Explanation of why the recorded approval could not be verified against
 		// current release binaries and how to recover.
 		Reason string
@@ -3501,29 +3487,13 @@ type (
 	// VerificationReview is a nested type used by the generated JSON contract.
 	VerificationReview = struct {
 		// The run's immutable Story context, or the explicit fact it was not recorded.
-		StoryContext StoryContext
+		StoryContext RunStoryEvidence
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
-		Approval Approval
+		Approval RunApprovalObservation
 	}
-	// VerificationRunning is a nested type used by the generated JSON contract.
-	VerificationRunning = struct {
-		// When the run was accepted.
-		StartedAt string
-	}
-	// VerificationScenario is a nested type used by the generated JSON contract.
-	VerificationScenario = struct {
-		// Scenario name for a repair scenario, or holdout-<n> for a holdout.
-		ID string
-		// How the scenario ended.
-		Outcome string
-		// The repair scenario's checks; empty for holdouts.
-		Checks []*VerificationCheck
-		// The repair scenario's environment error; empty for holdouts.
-		Error *string
-	}
-	// VerificationStatusResult is a nested type used by the generated JSON contract.
-	VerificationStatusResult = struct {
+	// VerificationRun is a nested type used by the generated JSON contract.
+	VerificationRun = struct {
 		// Verification run identifier; get_verification takes it.
 		RunID string
 		// Change Card the run verifies.
@@ -3547,10 +3517,40 @@ type (
 		// user can publish these exact binaries before approval. Agents never receive
 		// this private path.
 		CandidateBinariesDir *string
-		// Where the run's tests came from, recorded when the run started: evaluator,
-		// or written_tests with their commit and a notice.
-		TestSource TestSource
 		// Exactly one of running, completed or not_completed.
-		State State
+		State VerificationRunState
+		// Where the verification tests came from: evaluator when using the operator's
+		// stored evaluator, or written_tests with their commit and a notice.
+		TestSource VerificationTestSource
+	}
+	// VerificationRunSummary is a nested type used by the generated JSON contract.
+	VerificationRunSummary = struct {
+		// Verification run identifier; get_verification takes it.
+		RunID string
+		// running while the run builds or evaluates the candidate; passed or failed
+		// when its report's verdict is known; not_completed when it stopped without a
+		// report.
+		State string
+		// Whether this run names the agreed request_revision and the tests selected
+		// now: the accepted test commit of the usable build in force, or the evaluator
+		// suite in the stored verification settings. It does not say whether the
+		// candidate working tree, deployment or approval is current.
+		InputsCurrent bool
+	}
+	// VerificationRunning is a nested type used by the generated JSON contract.
+	VerificationRunning = struct {
+		// When the run was accepted.
+		StartedAt string
+	}
+	// VerificationScenario is a nested type used by the generated JSON contract.
+	VerificationScenario = struct {
+		// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+		ID string
+		// How the scenario ended.
+		Outcome string
+		// The repair scenario's checks; empty for holdouts.
+		Checks []*VerificationCheck
+		// The repair scenario's environment error; empty for holdouts.
+		Error *string
 	}
 )

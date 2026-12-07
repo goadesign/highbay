@@ -686,7 +686,7 @@ func DecodeExchangeBrowserLinkResponse(decoder func(*http.Response) goahttp.Deco
 			if err != nil {
 				return nil, goahttp.ErrValidationError("project", "exchange_browser_link", err)
 			}
-			res := NewExchangeBrowserLinkBrowserSessionResultCreated(&body)
+			res := NewExchangeBrowserLinkBrowserSessionCreated(&body)
 			return res, nil
 		case http.StatusForbidden:
 			var (
@@ -783,7 +783,7 @@ func DecodeGetBrowserSessionResponse(decoder func(*http.Response) goahttp.Decode
 			if err != nil {
 				return nil, goahttp.ErrValidationError("project", "get_browser_session", err)
 			}
-			res := NewGetBrowserSessionResultOK(&body)
+			res := NewGetBrowserSessionBrowserSessionOK(&body)
 			return res, nil
 		case http.StatusUnauthorized:
 			var (

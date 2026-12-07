@@ -6,7 +6,15 @@
 
 import { z } from "zod";
 
-export interface AgentPolicyItem {
+export interface AcceptanceExample {
+  expected_outcome: string;
+  id: string;
+  input_summary: string;
+  scenario: string;
+  verification_kind: "deterministic" | "model_judged";
+}
+
+export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
   cache_after_tools: boolean;
@@ -40,19 +48,7 @@ export interface ApplyUpdateResult {
   version: string;
 }
 
-export interface ApprovalItem {
-  approved_by: string;
-  artifacts: Record<string, string>;
-  candidate_commit: string;
-  environment: string;
-  report_digest: string;
-  scenario_count: number;
-  suite_commit: string;
-  suite_id: string;
-  test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
-}
-
-export interface ArchitectureElementContext {
+export interface ArchitectureElementRef {
   change_id?: string;
   element_id: string;
   element_name: string;
@@ -84,55 +80,60 @@ export interface BriefSourceRead {
   read_at?: string;
 }
 
-export interface BriefSubmissionLookup {
+export interface BriefSubmissionRecord {
   submission: ({ "type": "saved"; "value": SubmittedBrief } | { "type": "unsubmitted"; "value": UnsubmittedBrief });
 }
 
-export interface BrowserSessionResult {
+export interface BrowserSession {
   project_name: string;
   session: string;
   ui_build: string;
   version: string;
 }
 
-export interface ChangeCardResult {
+export interface ChangeCard {
   ambiguities?: AmbiguityQuestion[];
   answers?: Record<string, string>;
-  approval?: ApprovalItem;
+  approval?: PromotionApproval;
   change_id: string;
   confirmed_by?: string;
   design_updates?: DesignUpdates;
   draft_answers?: Record<string, string>;
   early_agreement_review?: EarlyAgreementReview;
-  examples: ExampleItem[];
+  examples: AcceptanceExample[];
   pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
   prompt: string;
-  proposed_revision?: ProposedRevisionItem;
+  proposed_revision?: ProposedRevision;
   request_revision: string;
   revision_note?: string;
-  skeptic_findings?: SkepticFindingItem[];
+  skeptic_findings?: SkepticFinding[];
   skeptic_status?: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
   status: "needs_confirmation" | "confirmed";
-  stories?: StorySummaryItem[];
+  stories?: StorySummary[];
   summary: string;
-  unverified_approval?: UnverifiedApprovalItem;
+  unverified_approval?: UnverifiedApproval;
 }
 
 export interface ChangeListVersion {
   version: string;
 }
 
+export interface ChangeRevisionRef {
+  change_id: string;
+  request_revision: string;
+}
+
 export interface ConfirmIntentPayload {
   answers: Record<string, string>;
   build_choices?: Record<string, RoleAgentChoice>;
   change_id: string;
-  examples: ExampleItem[];
+  examples: AcceptanceExample[];
   request_revision: string;
   waive_skeptic?: boolean;
 }
 
-export interface DecisionAnswerStateItem {
+export interface DecisionAnswerState {
   answer: string;
   commitment?: string;
   decision_key: string;
@@ -147,37 +148,40 @@ export interface DeclineRevisionPayload {
   request_revision: string;
 }
 
-export interface DesignUpdateBase {
+export interface DesignTextOrigin {
   from: ({ "kind": "revision"; "request_revision": string } | { "kind": "update"; "update_id": string });
 }
 
-export interface DesignUpdateItem {
+export interface DesignUpdate {
   accepted_at: string;
-  base: DesignUpdateBase;
+  base: DesignTextOrigin;
   input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "answer": string; "decision_key": string; "kind": "answer"; "selection": "selected_option" | "custom_answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
-  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChangeItem[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
+  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
 
 export interface DesignUpdates {
   attention_count: number;
-  items: DesignUpdateItem[];
+  items: DesignUpdate[];
   pending_count: number;
 }
 
+export interface DraftAmbiguityAnswers {
+  answers: Record<string, string>;
+  change_id: string;
+  request_revision: string;
+}
+
 export interface EarlyAgreementReview {
-  late_findings: SkepticFindingItem[];
+  late_findings: SkepticFinding[];
   proposal_revision: string;
   reported: boolean;
 }
 
-export interface ExampleItem {
-  expected_outcome: string;
-  id: string;
-  input_summary: string;
-  scenario: string;
-  verification_kind: "deterministic" | "model_judged";
+export interface EditableDesignDocument {
+  base: DesignTextOrigin;
+  editable_path: string;
 }
 
 export interface ExchangeBrowserLinkRequestBody {
@@ -236,30 +240,32 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
-export interface OpenDesignDocumentResult {
-  base: DesignUpdateBase;
-  editable_path: string;
+export interface PromotionApproval {
+  approved_by: string;
+  artifacts: Record<string, string>;
+  candidate_commit: string;
+  environment: string;
+  report_digest: string;
+  scenario_count: number;
+  suite_commit: string;
+  suite_id: string;
+  test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
 }
 
-export interface ProposedRevisionItem {
+export interface ProposedRevision {
   ambiguities?: AmbiguityQuestion[];
   changed_design_files: string[];
   draft_answers?: Record<string, string>;
-  examples: ExampleItem[];
+  examples: AcceptanceExample[];
   pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
   prompt: string;
   request_revision: string;
   revision_note?: string;
-  skeptic_findings?: SkepticFindingItem[];
+  skeptic_findings?: SkepticFinding[];
   skeptic_status?: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
-  stories?: StorySummaryItem[];
+  stories?: StorySummary[];
   summary: string;
-}
-
-export interface RefineChangeContext {
-  change_id: string;
-  request_revision: string;
 }
 
 export interface ResolveDesignUpdateRequestBody {
@@ -270,12 +276,6 @@ export interface RestoreDesignRevisionRequestBody {
   base_revision: string;
   idempotency_key: string;
   target_revision: string;
-}
-
-export interface ReviseAnswersContext {
-  answers: Record<string, string>;
-  change_id: string;
-  request_revision: string;
 }
 
 export interface RoleAgentChoice {
@@ -299,7 +299,7 @@ export interface SaveDiagramLayoutResult {
 
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
-  context?: ({ "type": "refine_change"; "value": RefineChangeContext } | { "type": "revise_answers"; "value": ReviseAnswersContext } | { "type": "architecture_element"; "value": ArchitectureElementContext } | { "type": "story_flow"; "value": StoryFlowContext });
+  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
   service_key?: string;
@@ -329,12 +329,12 @@ export interface SkepticDissentResponse {
   request_revision: string;
 }
 
-export interface SkepticFindingItem {
+export interface SkepticFinding {
   addressed_by_decision_key?: string;
   id: string;
   kept_as_designed?: SkepticDissentResponse;
   kind: "reviewed" | "defect" | "dissent" | "needs_decision";
-  rechecks: SkepticRecheckItem[];
+  rechecks: SkepticRecheck[];
   reviewed_revision: string;
   skeptic_view: string;
   stale_target: boolean;
@@ -342,7 +342,7 @@ export interface SkepticFindingItem {
   title: string;
 }
 
-export interface SkepticRecheckItem {
+export interface SkepticRecheck {
   observation: string;
   outcome: "passed" | "failed";
   reviewed_revision: string;
@@ -352,62 +352,62 @@ export interface StartTeamRoleRequestBody {
   choice?: RoleAgentChoice;
 }
 
-export interface StoryActorItem {
+export interface StoryActor {
   description?: string;
   key: string;
   title: string;
 }
 
-export interface StoryFlowContext {
+export interface StoryFlow {
+  complete: boolean;
+  description?: string;
+  key: string;
+  questions: StoryQuestion[];
+  steps: StoryStep[];
+  title: string;
+}
+
+export interface StoryFlowRef {
   change_id?: string;
   flow_key?: string;
   story: string;
 }
 
-export interface StoryFlowItem {
-  complete: boolean;
-  description?: string;
-  key: string;
-  questions: StoryQuestionItem[];
-  steps: StoryStepItem[];
-  title: string;
-}
-
-export interface StoryQuestionItem {
+export interface StoryQuestion {
   description?: string;
   key: string;
   options: string[];
   prompt: string;
 }
 
-export interface StoryStepItem {
+export interface StoryStep {
   actor_key: string;
   description?: string;
   key: string;
   kind: "start" | "step" | "outcome";
-  questions: StoryQuestionItem[];
+  questions: StoryQuestion[];
   summary: string;
 }
 
-export interface StorySummaryItem {
-  actors: StoryActorItem[];
+export interface StorySummary {
+  actors: StoryActor[];
   description?: string;
-  flows: StoryFlowItem[];
+  flows: StoryFlow[];
   name: string;
 }
 
-export interface StudioAgreementBlockerItem {
+export interface StudioAgreementBlocker {
   kind: "pending_design_updates" | "evaluation_not_run" | "evaluation_failed" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
   message: string;
   target_key?: string;
 }
 
 export interface StudioAgreementReadiness {
-  blockers: StudioAgreementBlockerItem[];
+  blockers: StudioAgreementBlocker[];
   state: "ready" | "skeptic_running" | "blocked";
 }
 
-export interface StudioAreaItem {
+export interface StudioArea {
   container_key?: string;
   description?: string;
   key: string;
@@ -415,7 +415,7 @@ export interface StudioAreaItem {
   title: string;
 }
 
-export interface StudioChangeItem {
+export interface StudioChange {
   after?: string;
   before?: string;
   change: "added" | "changed" | "removed";
@@ -425,7 +425,7 @@ export interface StudioChangeItem {
   title: string;
 }
 
-export interface StudioClientPackageItem {
+export interface StudioClientPackage {
   caller_service: string;
   doc_symbol: string;
   kind: "grpc" | "http" | "mcp" | "pulse_stream" | "pulse_pool" | "external";
@@ -507,26 +507,26 @@ export interface StudioContractValue {
   value?: StudioContractValue;
 }
 
-export interface StudioDecisionItem {
+export interface StudioDecision {
   addresses_finding_id?: string;
   architect_view?: string;
   flow_key: string;
   key: string;
-  options: StudioDecisionOptionItem[];
+  options: StudioDecisionOption[];
   prompt: string;
   step_key?: string;
 }
 
-export interface StudioDecisionOptionItem {
+export interface StudioDecisionOption {
   commitment?: string;
-  deltas: StudioProposedDeltaItem[];
+  deltas: StudioProposedDelta[];
   draft: boolean;
   label: string;
   no_structural_change: boolean;
   summary?: string;
 }
 
-export interface StudioDesignDiagnosticItem {
+export interface StudioDesignDiagnostic {
   code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc";
   file?: string;
   flow_key?: string;
@@ -535,35 +535,47 @@ export interface StudioDesignDiagnosticItem {
   target_key?: string;
 }
 
-export interface StudioDesignDocRefItem {
+export interface StudioDesignDocRef {
   file: string;
   kind: "service" | "method" | "event" | "client" | "flow";
   line: number;
   target: string;
 }
 
-export interface StudioDesignDocsItem {
+export interface StudioDesignDocs {
   decision_docs: Record<string, string>;
   files: string[];
   has_modular_index: boolean;
   markdown_files: Record<string, string>;
-  refs: StudioDesignDocRefItem[];
+  refs: StudioDesignDocRef[];
   service_docs: Record<string, string>;
   source_files: Record<string, string>;
 }
 
-export interface StudioFlowBranchItem {
+export interface StudioFlow {
+  branches: StudioFlowBranch[];
+  complete: boolean;
+  decisions: StudioDecision[];
+  description?: string;
+  diagram_view_key?: string;
+  examples: StudioFlowExample[];
+  key: string;
+  steps: StudioFlowStep[];
+  title: string;
+}
+
+export interface StudioFlowBranch {
   diagram_view_key?: string;
   label: string;
   step_keys: string[];
 }
 
-export interface StudioFlowCallItem {
+export interface StudioFlowCall {
   operation: string;
   service_key: string;
 }
 
-export interface StudioFlowExampleItem {
+export interface StudioFlowExample {
   branch_label?: string;
   diagram_view_key?: string;
   expect: string;
@@ -574,57 +586,39 @@ export interface StudioFlowExampleItem {
   verification_kind: "deterministic" | "model_judged";
 }
 
-export interface StudioFlowItem {
-  branches: StudioFlowBranchItem[];
-  complete: boolean;
-  decisions: StudioDecisionItem[];
-  description?: string;
-  diagram_view_key?: string;
-  examples: StudioFlowExampleItem[];
-  key: string;
-  steps: StudioFlowStepItem[];
-  title: string;
-}
-
-export interface StudioFlowPoolJobItem {
+export interface StudioFlowPoolJob {
   job_type: string;
   pool_key: string;
 }
 
-export interface StudioFlowStepItem {
+export interface StudioFlowStep {
   actor_key?: string;
   after: string[];
   area_key?: string;
   assumptions: string[];
   branch_label?: string;
   by_agent?: string;
-  calls: StudioFlowCallItem[];
+  calls: StudioFlowCall[];
   chapter?: string;
   description?: string;
-  dispatches: StudioFlowPoolJobItem[];
+  dispatches: StudioFlowPoolJob[];
   is_outcome: boolean;
   key: string;
   kind: "trigger" | "happens" | "reaction";
-  processes: StudioFlowPoolJobItem[];
-  publishes: StudioFlowStreamEventItem[];
+  processes: StudioFlowPoolJob[];
+  publishes: StudioFlowStreamEvent[];
   requires_confirmation: boolean;
   sees?: string;
   summary: string;
   when?: string;
 }
 
-export interface StudioFlowStreamEventItem {
+export interface StudioFlowStreamEvent {
   stream_key: string;
   topic: string;
 }
 
-export interface StudioMethodCaller {
-  caller_key: string;
-  relationship_key: string;
-  service_key?: string;
-}
-
-export interface StudioMethodItem {
+export interface StudioMethod {
   access: StudioContractAccess[];
   callers: StudioMethodCaller[];
   description?: string;
@@ -638,6 +632,12 @@ export interface StudioMethodItem {
   streaming_payload?: StudioContractValue;
   streaming_result?: StudioContractValue;
   wire: StudioMethodWire;
+}
+
+export interface StudioMethodCaller {
+  caller_key: string;
+  relationship_key: string;
+  service_key?: string;
 }
 
 export interface StudioMethodRoute {
@@ -659,12 +659,12 @@ export interface StudioMethodWire {
   stream_request?: StudioContractValue;
 }
 
-export interface StudioModelViewItem {
+export interface StudioModelView {
   title?: string;
   view_key: string;
 }
 
-export interface StudioProposedDeltaItem {
+export interface StudioProposedDelta {
   container_kind?: "service" | "agent" | "mcp" | "store" | "external";
   detail?: string;
   op: "adds_container" | "changes_container" | "removes_container" | "adds_call" | "changes_call" | "removes_call" | "adds_stream" | "adds_confirmation" | "moves_area";
@@ -680,7 +680,7 @@ export interface StudioPulsePayload {
   type_name: string;
 }
 
-export interface StudioPulsePoolItem {
+export interface StudioPulsePool {
   description?: string;
   jobs: Record<string, StudioPulsePayload>;
   key: string;
@@ -689,7 +689,7 @@ export interface StudioPulsePoolItem {
   types: StudioContractType[];
 }
 
-export interface StudioPulseStreamItem {
+export interface StudioPulseStream {
   description?: string;
   key: string;
   max_len: number;
@@ -698,58 +698,58 @@ export interface StudioPulseStreamItem {
   unbounded: boolean;
 }
 
-export interface StudioServiceContractItem {
-  agent_tools: ToolContractItem[];
-  agents: AgentPolicyItem[];
+export interface StudioServiceContract {
+  agent_tools: ToolContract[];
+  agents: AgentPolicy[];
   area_keys: string[];
-  clients: StudioClientPackageItem[];
+  clients: StudioClientPackage[];
   container_key?: string;
   description?: string;
-  dispatches: StudioFlowPoolJobItem[];
+  dispatches: StudioFlowPoolJob[];
   doc_file?: string;
-  methods: StudioMethodItem[];
+  methods: StudioMethod[];
   owned_state: string[];
-  processes: StudioFlowPoolJobItem[];
-  publishes: StudioFlowStreamEventItem[];
+  processes: StudioFlowPoolJob[];
+  publishes: StudioFlowStreamEvent[];
   service_key: string;
-  subscribes: StudioFlowStreamEventItem[];
+  subscribes: StudioFlowStreamEvent[];
   title: string;
   transports: string[];
   types: StudioContractType[];
 }
 
-export interface StudioSnapshotResult {
+export interface StudioSnapshot {
   agreement?: StudioAgreementReadiness;
-  areas: StudioAreaItem[];
+  areas: StudioArea[];
   base_commit?: string;
   baseline_layout_dirty: boolean;
   change_id?: string;
-  changes: StudioChangeItem[];
+  changes: StudioChange[];
   compared_with: "none" | "base_commit" | "confirmed_revision";
-  decision_answers: DecisionAnswerStateItem[];
-  decisions: StudioDecisionItem[];
+  decision_answers: DecisionAnswerState[];
+  decisions: StudioDecision[];
   defects_to_recheck: string[];
-  design_docs: StudioDesignDocsItem;
-  diagnostics: StudioDesignDiagnosticItem[];
-  flows: StudioFlowItem[];
+  design_docs: StudioDesignDocs;
+  diagnostics: StudioDesignDiagnostic[];
+  flows: StudioFlow[];
   head_commit?: string;
   head_verified: boolean;
   layout_json: string;
   model_json: string;
   proposal_flow_keys: string[];
   proposal_view_key?: string;
-  pulse_pools: StudioPulsePoolItem[];
-  pulse_streams: StudioPulseStreamItem[];
+  pulse_pools: StudioPulsePool[];
+  pulse_streams: StudioPulseStream[];
   refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
   request_revision?: string;
-  service_contracts: StudioServiceContractItem[];
-  services_views: StudioModelViewItem[];
-  skeptic_findings: SkepticFindingItem[];
+  service_contracts: StudioServiceContract[];
+  services_views: StudioModelView[];
+  skeptic_findings: SkepticFinding[];
   skeptic_status: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
   stale: boolean;
   subject_kind: "repository_head" | "proposal" | "confirmed";
-  system_context_views: StudioModelViewItem[];
-  trace_ticks: TraceTickItem[];
+  system_context_views: StudioModelView[];
+  trace_ticks: TraceTick[];
 }
 
 export interface StudioWireField {
@@ -781,7 +781,7 @@ export interface SubmitBriefRequestBody {
 }
 
 export interface SubmitDesignUpdateRequestBody {
-  base: DesignUpdateBase;
+  base: DesignTextOrigin;
   idempotency_key: string;
   markdown: string;
   path: string;
@@ -861,13 +861,13 @@ export interface TerminalTicketResult {
   ticket: string;
 }
 
-export interface ToolContractItem {
+export interface ToolContract {
   args_schema: string;
   bounded_result: boolean;
   description: string;
   id: string;
   injected_fields: string[];
-  input_binding?: ToolInputBindingItem;
+  input_binding?: ToolInputBinding;
   name: string;
   requires_confirmation: boolean;
   requires_ui: boolean;
@@ -876,7 +876,7 @@ export interface ToolContractItem {
   toolset: string;
 }
 
-export interface ToolInputBindingItem {
+export interface ToolInputBinding {
   args_schema: string;
   injected_fields: string[];
   lookup_args_schema?: string;
@@ -904,7 +904,7 @@ export interface TraceSpan {
   trace_id: string;
 }
 
-export interface TraceStepCueItem {
+export interface TraceStepCue {
   area_key?: string;
   c4_edge_keys: string[];
   container_key?: string;
@@ -914,11 +914,11 @@ export interface TraceStepCueItem {
   value_summary?: string;
 }
 
-export interface TraceTickItem {
+export interface TraceTick {
   branch_label?: string;
   example_key?: string;
   flow_key: string;
-  steps: TraceStepCueItem[];
+  steps: TraceStepCue[];
   tick_index: number;
 }
 
@@ -933,8 +933,8 @@ export interface UnreadableWorkspaceChange {
 
 export type UnsubmittedBrief = Record<string, never>;
 
-export interface UnverifiedApprovalItem {
-  approval: ApprovalItem;
+export interface UnverifiedApproval {
+  approval: PromotionApproval;
   reason: string;
 }
 
@@ -953,6 +953,10 @@ export interface WorkspaceAgentRequest {
   role: "guide" | "skeptic" | "builder" | "test_writer";
   service_key?: string;
   summary: string;
+}
+
+export interface WorkspaceAttention {
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
 }
 
 export interface WorkspaceChange {
@@ -987,7 +991,7 @@ export interface WorkspaceOverview {
   team: TeamSnapshot;
   unreadable: UnreadableWorkspaceChange[];
   version: string;
-  waiting: WorkspaceWaitingItem[];
+  waiting: WorkspaceAttention[];
 }
 
 export interface WorkspaceProposal {
@@ -1011,10 +1015,6 @@ export interface WorkspaceVerdict {
   run_id: string;
   started_at: string;
   summary: string;
-}
-
-export interface WorkspaceWaitingItem {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
 }
 
 export interface WriteBaselineLayoutResult {
@@ -1123,30 +1123,30 @@ export interface AttachRoleTerminalRequest {
 // Operations maps each operation the page sends to its request, result and
 // validated failure bodies.
 export interface Operations {
-  exchange_browser_link: { request: ExchangeBrowserLinkRequest; result: BrowserSessionResult; failure: ServerError };
-  get_browser_session: { request: GetBrowserSessionRequest; result: BrowserSessionResult; failure: ServerError };
+  exchange_browser_link: { request: ExchangeBrowserLinkRequest; result: BrowserSession; failure: ServerError };
+  get_browser_session: { request: GetBrowserSessionRequest; result: BrowserSession; failure: ServerError };
   get_update_status: { request: GetUpdateStatusRequest; result: UpdateStatusResult; failure: ServerError };
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
-  recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionLookup; failure: ServerError };
+  recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
   read_submitted_brief: { request: ReadSubmittedBriefRequest; result: SubmittedBrief; failure: ServerError };
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
-  confirm_intent: { request: ConfirmIntentRequest; result: ChangeCardResult; failure: ServerError };
-  get_change: { request: GetChangeRequest; result: ChangeCardResult; failure: ServerError };
-  get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshotResult; failure: ServerError };
+  confirm_intent: { request: ConfirmIntentRequest; result: ChangeCard; failure: ServerError };
+  get_change: { request: GetChangeRequest; result: ChangeCard; failure: ServerError };
+  get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
-  submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
-  open_design_document: { request: OpenDesignDocumentRequest; result: OpenDesignDocumentResult; failure: ServerError };
-  cancel_design_update: { request: CancelDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
-  resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
-  undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
-  restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdateItem; failure: ServerError };
-  answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshotResult; failure: ServerError };
-  decline_revision: { request: DeclineRevisionRequest; result: ChangeCardResult; failure: ServerError };
+  submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  open_design_document: { request: OpenDesignDocumentRequest; result: EditableDesignDocument; failure: ServerError };
+  cancel_design_update: { request: CancelDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
+  answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshot; failure: ServerError };
+  decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
@@ -1540,30 +1540,30 @@ function decodeAttachRoleTerminalFailure(_status: number, value: unknown): value
 
 // ROUTES addresses every operation the page sends.
 export const ROUTES: { [K in OperationName]: Route<K> } = {
-  exchange_browser_link: { method: "POST", success: 201, encode: encodeExchangeBrowserLink, decode: isBrowserSessionResult, decodeFailure: decodeExchangeBrowserLinkFailure },
-  get_browser_session: { method: "GET", success: 200, encode: encodeGetBrowserSession, decode: isBrowserSessionResult, decodeFailure: decodeGetBrowserSessionFailure },
+  exchange_browser_link: { method: "POST", success: 201, encode: encodeExchangeBrowserLink, decode: isBrowserSession, decodeFailure: decodeExchangeBrowserLinkFailure },
+  get_browser_session: { method: "GET", success: 200, encode: encodeGetBrowserSession, decode: isBrowserSession, decodeFailure: decodeGetBrowserSessionFailure },
   get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus, decode: isUpdateStatusResult, decodeFailure: decodeGetUpdateStatusFailure },
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
-  recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionLookup, decodeFailure: decodeRecoverBriefSubmissionFailure },
+  recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
   read_submitted_brief: { method: "GET", success: 200, encode: encodeReadSubmittedBrief, decode: isSubmittedBrief, decodeFailure: decodeReadSubmittedBriefFailure },
   send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
-  confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCardResult, decodeFailure: decodeConfirmIntentFailure },
-  get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCardResult, decodeFailure: decodeGetChangeFailure },
-  get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshotResult, decodeFailure: decodeGetStudioSnapshotFailure },
+  confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCard, decodeFailure: decodeConfirmIntentFailure },
+  get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCard, decodeFailure: decodeGetChangeFailure },
+  get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
-  submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeSubmitDesignUpdateFailure },
-  open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isOpenDesignDocumentResult, decodeFailure: decodeOpenDesignDocumentFailure },
-  cancel_design_update: { method: "POST", success: 200, encode: encodeCancelDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeCancelDesignUpdateFailure },
-  resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeResolveDesignUpdateFailure },
-  undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeUndoDesignUpdateFailure },
-  restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdateItem, decodeFailure: decodeRestoreDesignRevisionFailure },
-  answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshotResult, decodeFailure: decodeAnswerDecisionFailure },
-  decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCardResult, decodeFailure: decodeDeclineRevisionFailure },
+  submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
+  open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
+  cancel_design_update: { method: "POST", success: 200, encode: encodeCancelDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeCancelDesignUpdateFailure },
+  resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeResolveDesignUpdateFailure },
+  undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeUndoDesignUpdateFailure },
+  restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdate, decodeFailure: decodeRestoreDesignRevisionFailure },
+  answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionFailure },
+  decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCard, decodeFailure: decodeDeclineRevisionFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
@@ -1595,7 +1595,39 @@ interface JSONSchemaNode {
 }
 
 const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
-  "AgentPolicyItem": {
+  "AcceptanceExample": {
+    "type": "object",
+    "required": [
+      "id",
+      "scenario",
+      "input_summary",
+      "expected_outcome",
+      "verification_kind"
+    ],
+    "properties": {
+      "expected_outcome": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "input_summary": {
+        "type": "string"
+      },
+      "scenario": {
+        "type": "string"
+      },
+      "verification_kind": {
+        "type": "string",
+        "enum": [
+          "deterministic",
+          "model_judged"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentPolicy": {
     "type": "object",
     "required": [
       "agent_id",
@@ -1756,94 +1788,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ApprovalItem": {
-    "type": "object",
-    "required": [
-      "approved_by",
-      "report_digest",
-      "candidate_commit",
-      "suite_id",
-      "suite_commit",
-      "environment",
-      "artifacts",
-      "scenario_count",
-      "test_source"
-    ],
-    "properties": {
-      "approved_by": {
-        "type": "string"
-      },
-      "artifacts": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "string"
-        }
-      },
-      "candidate_commit": {
-        "type": "string"
-      },
-      "environment": {
-        "type": "string"
-      },
-      "report_digest": {
-        "type": "string"
-      },
-      "scenario_count": {
-        "type": "integer"
-      },
-      "suite_commit": {
-        "type": "string"
-      },
-      "suite_id": {
-        "type": "string"
-      },
-      "test_source": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "source"
-            ],
-            "properties": {
-              "source": {
-                "type": "string",
-                "enum": [
-                  "evaluator"
-                ]
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "commit",
-              "notice",
-              "source"
-            ],
-            "properties": {
-              "commit": {
-                "type": "string"
-              },
-              "notice": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "written_tests"
-                ]
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
-      }
-    },
-    "additionalProperties": false
-  },
-  "ArchitectureElementContext": {
+  "ArchitectureElementRef": {
     "type": "object",
     "required": [
       "element_id",
@@ -1951,7 +1896,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "BriefSubmissionLookup": {
+  "BriefSubmissionRecord": {
     "type": "object",
     "required": [
       "submission"
@@ -2003,7 +1948,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "BrowserSessionResult": {
+  "BrowserSession": {
     "type": "object",
     "required": [
       "session",
@@ -2027,7 +1972,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ChangeCardResult": {
+  "ChangeCard": {
     "type": "object",
     "required": [
       "change_id",
@@ -2052,7 +1997,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "approval": {
-        "$ref": "#/$defs/ApprovalItem"
+        "$ref": "#/$defs/PromotionApproval"
       },
       "change_id": {
         "type": "string"
@@ -2075,7 +2020,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "examples": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ExampleItem"
+          "$ref": "#/$defs/AcceptanceExample"
         }
       },
       "pending_answers": {
@@ -2094,7 +2039,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "proposed_revision": {
-        "$ref": "#/$defs/ProposedRevisionItem"
+        "$ref": "#/$defs/ProposedRevision"
       },
       "request_revision": {
         "type": "string"
@@ -2105,7 +2050,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "skeptic_findings": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/SkepticFindingItem"
+          "$ref": "#/$defs/SkepticFinding"
         }
       },
       "skeptic_status": {
@@ -2129,14 +2074,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "stories": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StorySummaryItem"
+          "$ref": "#/$defs/StorySummary"
         }
       },
       "summary": {
         "type": "string"
       },
       "unverified_approval": {
-        "$ref": "#/$defs/UnverifiedApprovalItem"
+        "$ref": "#/$defs/UnverifiedApproval"
       }
     },
     "additionalProperties": false
@@ -2148,6 +2093,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ChangeRevisionRef": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
         "type": "string"
       }
     },
@@ -2180,7 +2141,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "examples": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ExampleItem"
+          "$ref": "#/$defs/AcceptanceExample"
         }
       },
       "request_revision": {
@@ -2192,7 +2153,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "DecisionAnswerStateItem": {
+  "DecisionAnswerState": {
     "type": "object",
     "required": [
       "decision_key",
@@ -2248,7 +2209,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "DesignUpdateBase": {
+  "DesignTextOrigin": {
     "type": "object",
     "required": [
       "from"
@@ -2300,7 +2261,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "DesignUpdateItem": {
+  "DesignUpdate": {
     "type": "object",
     "required": [
       "update_id",
@@ -2316,7 +2277,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "format": "date-time"
       },
       "base": {
-        "$ref": "#/$defs/DesignUpdateBase"
+        "$ref": "#/$defs/DesignTextOrigin"
       },
       "input": {
         "type": "object",
@@ -2563,7 +2524,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "changes": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/StudioChangeItem"
+                  "$ref": "#/$defs/StudioChange"
                 }
               },
               "request_revision": {
@@ -2634,12 +2595,35 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "items": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/DesignUpdateItem"
+          "$ref": "#/$defs/DesignUpdate"
         }
       },
       "pending_count": {
         "type": "integer",
         "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
+  "DraftAmbiguityAnswers": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision",
+      "answers"
+    ],
+    "properties": {
+      "answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -2655,7 +2639,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "late_findings": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/SkepticFindingItem"
+          "$ref": "#/$defs/SkepticFinding"
         }
       },
       "proposal_revision": {
@@ -2667,34 +2651,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ExampleItem": {
+  "EditableDesignDocument": {
     "type": "object",
     "required": [
-      "id",
-      "scenario",
-      "input_summary",
-      "expected_outcome",
-      "verification_kind"
+      "editable_path",
+      "base"
     ],
     "properties": {
-      "expected_outcome": {
-        "type": "string"
+      "base": {
+        "$ref": "#/$defs/DesignTextOrigin"
       },
-      "id": {
+      "editable_path": {
         "type": "string"
-      },
-      "input_summary": {
-        "type": "string"
-      },
-      "scenario": {
-        "type": "string"
-      },
-      "verification_kind": {
-        "type": "string",
-        "enum": [
-          "deterministic",
-          "model_judged"
-        ]
       }
     },
     "additionalProperties": false
@@ -2935,23 +2903,94 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "OpenDesignDocumentResult": {
+  "PromotionApproval": {
     "type": "object",
     "required": [
-      "editable_path",
-      "base"
+      "approved_by",
+      "report_digest",
+      "candidate_commit",
+      "suite_id",
+      "suite_commit",
+      "environment",
+      "artifacts",
+      "scenario_count",
+      "test_source"
     ],
     "properties": {
-      "base": {
-        "$ref": "#/$defs/DesignUpdateBase"
-      },
-      "editable_path": {
+      "approved_by": {
         "type": "string"
+      },
+      "artifacts": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "candidate_commit": {
+        "type": "string"
+      },
+      "environment": {
+        "type": "string"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "scenario_count": {
+        "type": "integer"
+      },
+      "suite_commit": {
+        "type": "string"
+      },
+      "suite_id": {
+        "type": "string"
+      },
+      "test_source": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "evaluator"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "commit",
+              "notice",
+              "source"
+            ],
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "notice": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "written_tests"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
   },
-  "ProposedRevisionItem": {
+  "ProposedRevision": {
     "type": "object",
     "required": [
       "prompt",
@@ -2983,7 +3022,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "examples": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ExampleItem"
+          "$ref": "#/$defs/AcceptanceExample"
         }
       },
       "pending_answers": {
@@ -3010,7 +3049,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "skeptic_findings": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/SkepticFindingItem"
+          "$ref": "#/$defs/SkepticFinding"
         }
       },
       "skeptic_status": {
@@ -3027,26 +3066,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "stories": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StorySummaryItem"
+          "$ref": "#/$defs/StorySummary"
         }
       },
       "summary": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "RefineChangeContext": {
-    "type": "object",
-    "required": [
-      "change_id",
-      "request_revision"
-    ],
-    "properties": {
-      "change_id": {
-        "type": "string"
-      },
-      "request_revision": {
         "type": "string"
       }
     },
@@ -3083,29 +3106,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "target_revision": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "ReviseAnswersContext": {
-    "type": "object",
-    "required": [
-      "change_id",
-      "request_revision",
-      "answers"
-    ],
-    "properties": {
-      "answers": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "string"
-        }
-      },
-      "change_id": {
-        "type": "string"
-      },
-      "request_revision": {
         "type": "string"
       }
     },
@@ -3209,7 +3209,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/RefineChangeContext"
+                "$ref": "#/$defs/ChangeRevisionRef"
               }
             },
             "additionalProperties": false
@@ -3228,7 +3228,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ReviseAnswersContext"
+                "$ref": "#/$defs/DraftAmbiguityAnswers"
               }
             },
             "additionalProperties": false
@@ -3247,7 +3247,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureElementContext"
+                "$ref": "#/$defs/ArchitectureElementRef"
               }
             },
             "additionalProperties": false
@@ -3266,7 +3266,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/StoryFlowContext"
+                "$ref": "#/$defs/StoryFlowRef"
               }
             },
             "additionalProperties": false
@@ -3373,7 +3373,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "SkepticFindingItem": {
+  "SkepticFinding": {
     "type": "object",
     "required": [
       "id",
@@ -3407,7 +3407,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "rechecks": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/SkepticRecheckItem"
+          "$ref": "#/$defs/SkepticRecheck"
         }
       },
       "reviewed_revision": {
@@ -3428,7 +3428,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "SkepticRecheckItem": {
+  "SkepticRecheck": {
     "type": "object",
     "required": [
       "reviewed_revision",
@@ -3461,7 +3461,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StoryActorItem": {
+  "StoryActor": {
     "type": "object",
     "required": [
       "key",
@@ -3480,25 +3480,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StoryFlowContext": {
-    "type": "object",
-    "required": [
-      "story"
-    ],
-    "properties": {
-      "change_id": {
-        "type": "string"
-      },
-      "flow_key": {
-        "type": "string"
-      },
-      "story": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "StoryFlowItem": {
+  "StoryFlow": {
     "type": "object",
     "required": [
       "key",
@@ -3520,13 +3502,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "questions": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StoryQuestionItem"
+          "$ref": "#/$defs/StoryQuestion"
         }
       },
       "steps": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StoryStepItem"
+          "$ref": "#/$defs/StoryStep"
         }
       },
       "title": {
@@ -3535,7 +3517,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StoryQuestionItem": {
+  "StoryFlowRef": {
+    "type": "object",
+    "required": [
+      "story"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "flow_key": {
+        "type": "string"
+      },
+      "story": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StoryQuestion": {
     "type": "object",
     "required": [
       "key",
@@ -3561,7 +3561,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StoryStepItem": {
+  "StoryStep": {
     "type": "object",
     "required": [
       "key",
@@ -3591,7 +3591,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "questions": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StoryQuestionItem"
+          "$ref": "#/$defs/StoryQuestion"
         }
       },
       "summary": {
@@ -3600,7 +3600,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StorySummaryItem": {
+  "StorySummary": {
     "type": "object",
     "required": [
       "name",
@@ -3611,7 +3611,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "actors": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StoryActorItem"
+          "$ref": "#/$defs/StoryActor"
         }
       },
       "description": {
@@ -3620,7 +3620,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "flows": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StoryFlowItem"
+          "$ref": "#/$defs/StoryFlow"
         }
       },
       "name": {
@@ -3629,7 +3629,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioAgreementBlockerItem": {
+  "StudioAgreementBlocker": {
     "type": "object",
     "required": [
       "kind",
@@ -3670,7 +3670,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "blockers": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioAgreementBlockerItem"
+          "$ref": "#/$defs/StudioAgreementBlocker"
         }
       },
       "state": {
@@ -3684,7 +3684,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioAreaItem": {
+  "StudioArea": {
     "type": "object",
     "required": [
       "key",
@@ -3713,7 +3713,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioChangeItem": {
+  "StudioChange": {
     "type": "object",
     "required": [
       "kind",
@@ -3772,7 +3772,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioClientPackageItem": {
+  "StudioClientPackage": {
     "type": "object",
     "required": [
       "caller_service",
@@ -4056,7 +4056,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioDecisionItem": {
+  "StudioDecision": {
     "type": "object",
     "required": [
       "key",
@@ -4080,7 +4080,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "options": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioDecisionOptionItem"
+          "$ref": "#/$defs/StudioDecisionOption"
         }
       },
       "prompt": {
@@ -4092,7 +4092,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioDecisionOptionItem": {
+  "StudioDecisionOption": {
     "type": "object",
     "required": [
       "label",
@@ -4107,7 +4107,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "deltas": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioProposedDeltaItem"
+          "$ref": "#/$defs/StudioProposedDelta"
         }
       },
       "draft": {
@@ -4125,7 +4125,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioDesignDiagnosticItem": {
+  "StudioDesignDiagnostic": {
     "type": "object",
     "required": [
       "code",
@@ -4163,7 +4163,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioDesignDocRefItem": {
+  "StudioDesignDocRef": {
     "type": "object",
     "required": [
       "file",
@@ -4195,7 +4195,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioDesignDocsItem": {
+  "StudioDesignDocs": {
     "type": "object",
     "required": [
       "files",
@@ -4231,7 +4231,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "refs": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioDesignDocRefItem"
+          "$ref": "#/$defs/StudioDesignDocRef"
         }
       },
       "service_docs": {
@@ -4249,7 +4249,61 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioFlowBranchItem": {
+  "StudioFlow": {
+    "type": "object",
+    "required": [
+      "key",
+      "title",
+      "complete",
+      "steps",
+      "branches",
+      "examples",
+      "decisions"
+    ],
+    "properties": {
+      "branches": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioFlowBranch"
+        }
+      },
+      "complete": {
+        "type": "boolean"
+      },
+      "decisions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioDecision"
+        }
+      },
+      "description": {
+        "type": "string"
+      },
+      "diagram_view_key": {
+        "type": "string"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioFlowExample"
+        }
+      },
+      "key": {
+        "type": "string"
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioFlowStep"
+        }
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioFlowBranch": {
     "type": "object",
     "required": [
       "label",
@@ -4271,7 +4325,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioFlowCallItem": {
+  "StudioFlowCall": {
     "type": "object",
     "required": [
       "service_key",
@@ -4287,7 +4341,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioFlowExampleItem": {
+  "StudioFlowExample": {
     "type": "object",
     "required": [
       "key",
@@ -4332,61 +4386,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioFlowItem": {
-    "type": "object",
-    "required": [
-      "key",
-      "title",
-      "complete",
-      "steps",
-      "branches",
-      "examples",
-      "decisions"
-    ],
-    "properties": {
-      "branches": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StudioFlowBranchItem"
-        }
-      },
-      "complete": {
-        "type": "boolean"
-      },
-      "decisions": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StudioDecisionItem"
-        }
-      },
-      "description": {
-        "type": "string"
-      },
-      "diagram_view_key": {
-        "type": "string"
-      },
-      "examples": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StudioFlowExampleItem"
-        }
-      },
-      "key": {
-        "type": "string"
-      },
-      "steps": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StudioFlowStepItem"
-        }
-      },
-      "title": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "StudioFlowPoolJobItem": {
+  "StudioFlowPoolJob": {
     "type": "object",
     "required": [
       "pool_key",
@@ -4402,7 +4402,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioFlowStepItem": {
+  "StudioFlowStep": {
     "type": "object",
     "required": [
       "key",
@@ -4445,7 +4445,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "calls": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowCallItem"
+          "$ref": "#/$defs/StudioFlowCall"
         }
       },
       "chapter": {
@@ -4457,7 +4457,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "dispatches": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowPoolJobItem"
+          "$ref": "#/$defs/StudioFlowPoolJob"
         }
       },
       "is_outcome": {
@@ -4477,13 +4477,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "processes": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowPoolJobItem"
+          "$ref": "#/$defs/StudioFlowPoolJob"
         }
       },
       "publishes": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowStreamEventItem"
+          "$ref": "#/$defs/StudioFlowStreamEvent"
         }
       },
       "requires_confirmation": {
@@ -4501,7 +4501,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioFlowStreamEventItem": {
+  "StudioFlowStreamEvent": {
     "type": "object",
     "required": [
       "stream_key",
@@ -4517,26 +4517,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioMethodCaller": {
-    "type": "object",
-    "required": [
-      "caller_key",
-      "relationship_key"
-    ],
-    "properties": {
-      "caller_key": {
-        "type": "string"
-      },
-      "relationship_key": {
-        "type": "string"
-      },
-      "service_key": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "StudioMethodItem": {
+  "StudioMethod": {
     "type": "object",
     "required": [
       "name",
@@ -4609,6 +4590,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StudioMethodCaller": {
+    "type": "object",
+    "required": [
+      "caller_key",
+      "relationship_key"
+    ],
+    "properties": {
+      "caller_key": {
+        "type": "string"
+      },
+      "relationship_key": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "StudioMethodRoute": {
     "type": "object",
     "required": [
@@ -4677,7 +4677,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioModelViewItem": {
+  "StudioModelView": {
     "type": "object",
     "required": [
       "view_key"
@@ -4692,7 +4692,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioProposedDeltaItem": {
+  "StudioProposedDelta": {
     "type": "object",
     "required": [
       "op",
@@ -4764,7 +4764,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioPulsePoolItem": {
+  "StudioPulsePool": {
     "type": "object",
     "required": [
       "key",
@@ -4801,7 +4801,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioPulseStreamItem": {
+  "StudioPulseStream": {
     "type": "object",
     "required": [
       "key",
@@ -4839,7 +4839,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioServiceContractItem": {
+  "StudioServiceContract": {
     "type": "object",
     "required": [
       "service_key",
@@ -4861,13 +4861,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "agent_tools": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ToolContractItem"
+          "$ref": "#/$defs/ToolContract"
         }
       },
       "agents": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/AgentPolicyItem"
+          "$ref": "#/$defs/AgentPolicy"
         }
       },
       "area_keys": {
@@ -4879,7 +4879,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "clients": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioClientPackageItem"
+          "$ref": "#/$defs/StudioClientPackage"
         }
       },
       "container_key": {
@@ -4891,7 +4891,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "dispatches": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowPoolJobItem"
+          "$ref": "#/$defs/StudioFlowPoolJob"
         }
       },
       "doc_file": {
@@ -4900,7 +4900,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "methods": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioMethodItem"
+          "$ref": "#/$defs/StudioMethod"
         }
       },
       "owned_state": {
@@ -4912,13 +4912,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "processes": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowPoolJobItem"
+          "$ref": "#/$defs/StudioFlowPoolJob"
         }
       },
       "publishes": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowStreamEventItem"
+          "$ref": "#/$defs/StudioFlowStreamEvent"
         }
       },
       "service_key": {
@@ -4927,7 +4927,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "subscribes": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowStreamEventItem"
+          "$ref": "#/$defs/StudioFlowStreamEvent"
         }
       },
       "title": {
@@ -4948,7 +4948,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioSnapshotResult": {
+  "StudioSnapshot": {
     "type": "object",
     "required": [
       "subject_kind",
@@ -4984,7 +4984,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "areas": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioAreaItem"
+          "$ref": "#/$defs/StudioArea"
         }
       },
       "base_commit": {
@@ -4999,7 +4999,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "changes": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioChangeItem"
+          "$ref": "#/$defs/StudioChange"
         }
       },
       "compared_with": {
@@ -5013,13 +5013,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "decision_answers": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/DecisionAnswerStateItem"
+          "$ref": "#/$defs/DecisionAnswerState"
         }
       },
       "decisions": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioDecisionItem"
+          "$ref": "#/$defs/StudioDecision"
         }
       },
       "defects_to_recheck": {
@@ -5029,18 +5029,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "design_docs": {
-        "$ref": "#/$defs/StudioDesignDocsItem"
+        "$ref": "#/$defs/StudioDesignDocs"
       },
       "diagnostics": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioDesignDiagnosticItem"
+          "$ref": "#/$defs/StudioDesignDiagnostic"
         }
       },
       "flows": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioFlowItem"
+          "$ref": "#/$defs/StudioFlow"
         }
       },
       "head_commit": {
@@ -5067,13 +5067,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "pulse_pools": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioPulsePoolItem"
+          "$ref": "#/$defs/StudioPulsePool"
         }
       },
       "pulse_streams": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioPulseStreamItem"
+          "$ref": "#/$defs/StudioPulseStream"
         }
       },
       "refresh_state": {
@@ -5092,19 +5092,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "service_contracts": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioServiceContractItem"
+          "$ref": "#/$defs/StudioServiceContract"
         }
       },
       "services_views": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioModelViewItem"
+          "$ref": "#/$defs/StudioModelView"
         }
       },
       "skeptic_findings": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/SkepticFindingItem"
+          "$ref": "#/$defs/SkepticFinding"
         }
       },
       "skeptic_status": {
@@ -5132,13 +5132,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "system_context_views": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioModelViewItem"
+          "$ref": "#/$defs/StudioModelView"
         }
       },
       "trace_ticks": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/TraceTickItem"
+          "$ref": "#/$defs/TraceTick"
         }
       }
     },
@@ -5259,7 +5259,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "base": {
-        "$ref": "#/$defs/DesignUpdateBase"
+        "$ref": "#/$defs/DesignTextOrigin"
       },
       "idempotency_key": {
         "type": "string"
@@ -5766,7 +5766,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ToolContractItem": {
+  "ToolContract": {
     "type": "object",
     "required": [
       "id",
@@ -5800,7 +5800,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "input_binding": {
-        "$ref": "#/$defs/ToolInputBindingItem"
+        "$ref": "#/$defs/ToolInputBinding"
       },
       "name": {
         "type": "string"
@@ -5823,7 +5823,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ToolInputBindingItem": {
+  "ToolInputBinding": {
     "type": "object",
     "required": [
       "args_schema",
@@ -5935,7 +5935,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "TraceStepCueItem": {
+  "TraceStepCue": {
     "type": "object",
     "required": [
       "step_key",
@@ -5970,7 +5970,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "TraceTickItem": {
+  "TraceTick": {
     "type": "object",
     "required": [
       "flow_key",
@@ -5990,7 +5990,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "steps": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/TraceStepCueItem"
+          "$ref": "#/$defs/TraceStepCue"
         }
       },
       "tick_index": {
@@ -6028,7 +6028,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
-  "UnverifiedApprovalItem": {
+  "UnverifiedApproval": {
     "type": "object",
     "required": [
       "approval",
@@ -6036,7 +6036,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "approval": {
-        "$ref": "#/$defs/ApprovalItem"
+        "$ref": "#/$defs/PromotionApproval"
       },
       "reason": {
         "type": "string"
@@ -6109,6 +6109,115 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkspaceAttention": {
+    "type": "object",
+    "required": [
+      "request"
+    ],
+    "properties": {
+      "request": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "proposal"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceProposal"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "question"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceQuestion"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "design_update"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceDesignUpdate"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceAgentRequest"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "verdict"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceVerdict"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -6254,7 +6363,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "waiting": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/WorkspaceWaitingItem"
+          "$ref": "#/$defs/WorkspaceAttention"
         }
       }
     },
@@ -6336,115 +6445,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "WorkspaceWaitingItem": {
-    "type": "object",
-    "required": [
-      "request"
-    ],
-    "properties": {
-      "request": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "proposal"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/WorkspaceProposal"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "question"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/WorkspaceQuestion"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "design_update"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/WorkspaceDesignUpdate"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "agent"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/WorkspaceAgentRequest"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "verdict"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/WorkspaceVerdict"
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
       }
     },
     "additionalProperties": false
@@ -6559,19 +6559,19 @@ export function isApplyUpdateResult(value: unknown): value is ApplyUpdateResult 
   return matchesSchema(value, { $ref: "#/$defs/ApplyUpdateResult" });
 }
 
-// isBriefSubmissionLookup validates a parsed answer against the generated BriefSubmissionLookup schema.
-export function isBriefSubmissionLookup(value: unknown): value is BriefSubmissionLookup {
-  return matchesSchema(value, { $ref: "#/$defs/BriefSubmissionLookup" });
+// isBriefSubmissionRecord validates a parsed answer against the generated BriefSubmissionRecord schema.
+export function isBriefSubmissionRecord(value: unknown): value is BriefSubmissionRecord {
+  return matchesSchema(value, { $ref: "#/$defs/BriefSubmissionRecord" });
 }
 
-// isBrowserSessionResult validates a parsed answer against the generated BrowserSessionResult schema.
-export function isBrowserSessionResult(value: unknown): value is BrowserSessionResult {
-  return matchesSchema(value, { $ref: "#/$defs/BrowserSessionResult" });
+// isBrowserSession validates a parsed answer against the generated BrowserSession schema.
+export function isBrowserSession(value: unknown): value is BrowserSession {
+  return matchesSchema(value, { $ref: "#/$defs/BrowserSession" });
 }
 
-// isChangeCardResult validates a parsed answer against the generated ChangeCardResult schema.
-export function isChangeCardResult(value: unknown): value is ChangeCardResult {
-  return matchesSchema(value, { $ref: "#/$defs/ChangeCardResult" });
+// isChangeCard validates a parsed answer against the generated ChangeCard schema.
+export function isChangeCard(value: unknown): value is ChangeCard {
+  return matchesSchema(value, { $ref: "#/$defs/ChangeCard" });
 }
 
 // isChangeListVersion validates a parsed answer against the generated ChangeListVersion schema.
@@ -6579,14 +6579,19 @@ export function isChangeListVersion(value: unknown): value is ChangeListVersion 
   return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
 }
 
-// isDesignUpdateBase validates a parsed answer against the generated DesignUpdateBase schema.
-export function isDesignUpdateBase(value: unknown): value is DesignUpdateBase {
-  return matchesSchema(value, { $ref: "#/$defs/DesignUpdateBase" });
+// isDesignTextOrigin validates a parsed answer against the generated DesignTextOrigin schema.
+export function isDesignTextOrigin(value: unknown): value is DesignTextOrigin {
+  return matchesSchema(value, { $ref: "#/$defs/DesignTextOrigin" });
 }
 
-// isDesignUpdateItem validates a parsed answer against the generated DesignUpdateItem schema.
-export function isDesignUpdateItem(value: unknown): value is DesignUpdateItem {
-  return matchesSchema(value, { $ref: "#/$defs/DesignUpdateItem" });
+// isDesignUpdate validates a parsed answer against the generated DesignUpdate schema.
+export function isDesignUpdate(value: unknown): value is DesignUpdate {
+  return matchesSchema(value, { $ref: "#/$defs/DesignUpdate" });
+}
+
+// isEditableDesignDocument validates a parsed answer against the generated EditableDesignDocument schema.
+export function isEditableDesignDocument(value: unknown): value is EditableDesignDocument {
+  return matchesSchema(value, { $ref: "#/$defs/EditableDesignDocument" });
 }
 
 // isExportAgreedDesignViewResponseBody validates a parsed answer against the generated ExportAgreedDesignViewResponseBody schema.
@@ -6597,11 +6602,6 @@ export function isExportAgreedDesignViewResponseBody(value: unknown): value is E
 // isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.
 export function isListTeamAgentOptionsResponseBody(value: unknown): value is ListTeamAgentOptionsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
-}
-
-// isOpenDesignDocumentResult validates a parsed answer against the generated OpenDesignDocumentResult schema.
-export function isOpenDesignDocumentResult(value: unknown): value is OpenDesignDocumentResult {
-  return matchesSchema(value, { $ref: "#/$defs/OpenDesignDocumentResult" });
 }
 
 // isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.
@@ -6619,9 +6619,9 @@ export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
 }
 
-// isStudioSnapshotResult validates a parsed answer against the generated StudioSnapshotResult schema.
-export function isStudioSnapshotResult(value: unknown): value is StudioSnapshotResult {
-  return matchesSchema(value, { $ref: "#/$defs/StudioSnapshotResult" });
+// isStudioSnapshot validates a parsed answer against the generated StudioSnapshot schema.
+export function isStudioSnapshot(value: unknown): value is StudioSnapshot {
+  return matchesSchema(value, { $ref: "#/$defs/StudioSnapshot" });
 }
 
 // isSubmittedBrief validates a parsed answer against the generated SubmittedBrief schema.

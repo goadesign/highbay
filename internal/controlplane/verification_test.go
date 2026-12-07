@@ -46,7 +46,7 @@ func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) 
 	cp, card, cfg := verificationSetup(t)
 	commit := commitBuilderCandidateFixture(t, cp, card)
 
-	start := func(ctx context.Context, revision string) (*genhighbay.VerificationStatusResult, error) {
+	start := func(ctx context.Context, revision string) (*genhighbay.VerificationRun, error) {
 		return cp.VerifyChange(ctx, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: revision, CandidateCommit: commit})
 	}
 	for _, tc := range []struct {
@@ -82,7 +82,7 @@ func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) 
 		assert.Equal(t, card.RequestRevision, started.RequestRevision)
 		assert.Equal(t, commit, started.CandidateCommit)
 		assert.Equal(t, cfg.Plan.SuiteCommit, started.SuiteCommit)
-		assert.Equal(t, genhighbay.StateKindRunning, started.State.Kind())
+		assert.Equal(t, genhighbay.VerificationRunStateKindRunning, started.State.Kind())
 		assert.True(t, started.InputsCurrent)
 
 		saved, err := os.ReadFile(filepath.Join(cfg.RunsDir, started.RunID, "request.json"))
@@ -96,7 +96,7 @@ func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) 
 		assert.Equal(t, verifyrun.StoryRecorded, req.StoryContext.State)
 		assert.Positive(t, req.StoryContext.BuildNumber)
 		assert.False(t, req.StoryContext.BuildStartedAt.IsZero())
-		assert.Equal(t, genhighbay.NewTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}), started.TestSource)
+		assert.Equal(t, genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}), started.TestSource)
 
 		_, err = cp.GetVerification(bob, &genhighbay.GetVerificationPayload{RunID: started.RunID})
 		assert.ErrorContains(t, err, "is not the owner of run_id")
@@ -129,7 +129,7 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 		}
 		return runID
 	}
-	get := func(t *testing.T, runID string) *genhighbay.VerificationStatusResult {
+	get := func(t *testing.T, runID string) *genhighbay.VerificationRun {
 		t.Helper()
 		res, err := cp.GetVerification(alice, &genhighbay.GetVerificationPayload{RunID: runID})
 		require.NoError(t, err)
@@ -433,7 +433,7 @@ func TestListVerifications(t *testing.T) {
 // verificationSetup returns a control plane with a verification
 // configuration whose runs are supervised by a command that exits at once,
 // and a confirmed card owned by alice, using the stored-evaluator profile.
-func verificationSetup(t *testing.T) (*ControlPlane, *genhighbay.ChangeCardResult, *VerificationConfig) {
+func verificationSetup(t *testing.T) (*ControlPlane, *genhighbay.ChangeCard, *VerificationConfig) {
 	t.Helper()
 	return verificationSetupForSource(t, true)
 }
@@ -441,7 +441,7 @@ func verificationSetup(t *testing.T) (*ControlPlane, *genhighbay.ChangeCardResul
 // verificationSetupForSource binds the source before New starts background work.
 func verificationSetupForSource(
 	t *testing.T, stored bool,
-) (*ControlPlane, *genhighbay.ChangeCardResult, *VerificationConfig) {
+) (*ControlPlane, *genhighbay.ChangeCard, *VerificationConfig) {
 	t.Helper()
 	cfg := verificationConfig(t)
 	cp, card := verificationSetupWithOptions(t, verificationSourceOptions(cfg, stored))
@@ -451,7 +451,7 @@ func verificationSetupForSource(
 // verificationSetupWithOptions returns a control plane built from opts, which
 // name the verification source, and its confirmed card "chg" owned by alice
 // with a stored open build.
-func verificationSetupWithOptions(t *testing.T, opts Options) (*ControlPlane, *genhighbay.ChangeCardResult) {
+func verificationSetupWithOptions(t *testing.T, opts Options) (*ControlPlane, *genhighbay.ChangeCard) {
 	t.Helper()
 	analysis := &genhighbay.CP1Analysis{
 		Summary:     "Refunds up to $50 are instant.",

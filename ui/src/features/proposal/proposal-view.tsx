@@ -4,12 +4,12 @@ import { Button, DesignDiagram, Ledger, LedgerRow, LinkButton, ModalDialog, Ques
 import { designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  AnswerDecisionPayload, ChangeCardResult, ProposedRevisionItem, StudioFlowItem, StudioSnapshotResult,
+  AnswerDecisionPayload, ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
 
 interface ProposalViewProps {
-  revision: ChangeCardResult | ProposedRevisionItem;
-  snapshot: StudioSnapshotResult;
+  revision: ChangeCard | ProposedRevision;
+  snapshot: StudioSnapshot;
   decisionKey: string | undefined;
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
@@ -23,7 +23,7 @@ interface ProposalViewProps {
   onOpenCurrent?: () => void;
   onOpenAgreed?: () => void;
   agreement: React.ReactNode;
-  walkFlows: StudioFlowItem[];
+  walkFlows: StudioFlow[];
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -274,8 +274,8 @@ export function ProposalView({
 
 // ProposalPreview gives cases and flow links the same path used by the walk.
 function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onNavigate, onCorrect }: {
-  snapshot: StudioSnapshotResult;
-  flows: StudioFlowItem[];
+  snapshot: StudioSnapshot;
+  flows: StudioFlow[];
   disabled: boolean;
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
@@ -345,7 +345,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
 
 // ProposalFlow preserves the actual causal predecessors and authored branch labels.
 function ProposalFlow({ flow, disabled, onCorrect }: {
-  flow: StudioFlowItem;
+  flow: StudioFlow;
   disabled: boolean;
   onCorrect: (subject: string) => void;
 }) {

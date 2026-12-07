@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Button, Ledger, LedgerRow, Select, TextInput, WorkspaceLink } from "../../ui";
 import type {
-  StudioContractValue, StudioMethodItem, StudioServiceContractItem, StudioSnapshotResult, StudioWireField, ToolContractItem,
+  StudioContractValue, StudioMethod, StudioServiceContract, StudioSnapshot, StudioWireField, ToolContract,
 } from "../../types";
 
 interface ContractLinks {
@@ -11,7 +11,7 @@ interface ContractLinks {
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
-const exposureLabels: Record<StudioMethodItem["kind"], string> = {
+const exposureLabels: Record<StudioMethod["kind"], string> = {
   http: "HTTP", http_sse: "HTTP event stream", http_websocket: "HTTP WebSocket", grpc: "gRPC",
   grpc_stream: "gRPC stream", mcp_tool: "MCP tool", mcp_resource: "MCP resource",
 };
@@ -24,7 +24,7 @@ const grpcStatuses = [
 
 // ContractsView links a service, then an exact exposure or named type within it.
 export function ContractsView({ snapshot, position, address, onNavigate }: ContractLinks & {
-  snapshot: StudioSnapshotResult;
+  snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "contracts" }>;
 }) {
   const [search, setSearch] = useState("");
@@ -99,7 +99,7 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
 
 // MethodContract presents the declared data separately from its wire mapping.
 function MethodContract({ method, openType, address, onNavigate }: ContractLinks & {
-  method: StudioMethodItem;
+  method: StudioMethod;
   openType: (key: string, label: string) => React.ReactNode;
 }) {
   const grpc = method.kind === "grpc" || method.kind === "grpc_stream";
@@ -166,8 +166,8 @@ function MethodContract({ method, openType, address, onNavigate }: ContractLinks
 
 // ServiceRecords lists modeled state, named types, clients, event payloads, and agents.
 function ServiceRecords({ service, snapshot, openType, address, onNavigate }: ContractLinks & {
-  service: StudioServiceContractItem;
-  snapshot: StudioSnapshotResult;
+  service: StudioServiceContract;
+  snapshot: StudioSnapshot;
   openType: (key: string, label: string) => React.ReactNode;
 }) {
   const events = [...service.publishes.map((event) => ({ ...event, action: "Publishes" })),
@@ -218,7 +218,7 @@ function ServiceRecords({ service, snapshot, openType, address, onNavigate }: Co
 }
 
 // ToolRecord opens a tool's declarations only when the reader asks to see them.
-function ToolRecord({ tool }: { tool: ToolContractItem }) {
+function ToolRecord({ tool }: { tool: ToolContract }) {
   const [open, setOpen] = useState(false);
   return <li>
     <strong>{tool.name}</strong> · {tool.toolset}<p>{tool.description}</p>

@@ -164,8 +164,8 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.Equal(t, card.RequestRevision, started.Build.RequestRevision)
-			assert.Equal(t, genhighbay.TeamKindUnavailable, started.Team.Kind(), "this host launches no agents")
-			assert.Equal(t, genhighbay.TestsKindNotUsed, started.Build.TestWriter.Tests.Kind())
+			assert.Equal(t, genhighbay.BuildTeamOutcomeKindUnavailable, started.Team.Kind(), "this host launches no agents")
+			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, started.Build.TestWriter.Tests.Kind())
 			assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
 			require.True(t, assignment.Read)
@@ -206,7 +206,7 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 // with a fixed analysis, and has the user confirm its current revision.
 func confirmCard(
 	t *testing.T, cp *controlplane.ControlPlane, guide, user context.Context,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	draft, err := cp.UpdateDraft(guide)
 	require.NoError(t, err)

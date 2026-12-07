@@ -425,7 +425,7 @@ func TestDropBuildStopsWorkersOnlyAfterSave(t *testing.T) {
 		require.NoError(t, err)
 		started, ok := build.Build.AsStarted()
 		require.True(t, ok)
-		assert.Equal(t, genhighbay.BuildTakingKindDropped, started.Taking.Kind())
+		assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
 		return errors.New("worker teardown failed")
 	}
 	_, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
@@ -564,7 +564,7 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 		}
 		productionBuildGit(t, ws, "switch", cached.branch)
 		record := loadMetadataRecord(t, seedCP, card.ChangeID)
-		record.card.Approval = &genhighbay.ApprovalItem{
+		record.card.Approval = &genhighbay.PromotionApproval{
 			ApprovedBy: seedOpts.Team.Owner, CandidateCommit: cached.payload.CandidateCommit, ReportDigest: cached.payload.ReportDigest,
 			SuiteCommit: cached.suite, SuiteID: "fixture", Environment: "sim", ScenarioCount: 1, Artifacts: map[string]string{},
 		}

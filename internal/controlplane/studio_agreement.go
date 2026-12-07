@@ -117,7 +117,7 @@ func effectiveProposalRefreshState(
 	eval *designeval.SystemEvaluation,
 	hasEvaluatedDesign bool,
 	opState, opDiag string,
-) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnosticItem) {
+) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnostic) {
 	refreshState = storyRefreshStateNone
 	if eval != nil {
 		refreshState = cmp.Or(eval.Outcome, storyRefreshStateSucceeded)
@@ -131,7 +131,7 @@ func effectiveProposalRefreshState(
 	case storyRefreshStateFailed:
 		refreshState = storyRefreshStateFailed
 		if opDiag != "" {
-			allDiagnostics = append(allDiagnostics, &genhighbay.StudioDesignDiagnosticItem{
+			allDiagnostics = append(allDiagnostics, &genhighbay.StudioDesignDiagnostic{
 				Code:    "compile_error",
 				Message: opDiag,
 			})
@@ -151,11 +151,11 @@ func computeStudioAgreementReadiness(
 	baselineEval *designeval.SystemEvaluation,
 	baselineAuthored, afterAuthored map[string]string,
 	refreshState string,
-	allDiagnostics []*genhighbay.StudioDesignDiagnosticItem,
+	allDiagnostics []*genhighbay.StudioDesignDiagnostic,
 	skepticStatus string,
-	updateBlocker *genhighbay.StudioAgreementBlockerItem,
+	updateBlocker *genhighbay.StudioAgreementBlocker,
 ) *genhighbay.StudioAgreementReadiness {
-	blockers := []*genhighbay.StudioAgreementBlockerItem{}
+	blockers := []*genhighbay.StudioAgreementBlocker{}
 	if updateBlocker != nil {
 		blockers = append(blockers, updateBlocker)
 	}
@@ -166,7 +166,7 @@ func computeStudioAgreementReadiness(
 		decKey := dec.Key
 		ans := answersByKey[decKey]
 		if ans == nil {
-			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "decision",
 				TargetKey: &decKey,
 				Message:   fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt),
@@ -187,7 +187,7 @@ func computeStudioAgreementReadiness(
 		default:
 			msg = fmt.Sprintf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
 		}
-		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 			Kind:      "decision",
 			TargetKey: &decKey,
 			Message:   msg,
@@ -210,7 +210,7 @@ func computeStudioAgreementReadiness(
 			continue
 		}
 		fid := f.ID
-		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 			Kind:      "review_note",
 			TargetKey: &fid,
 			Message: fmt.Sprintf(
@@ -234,7 +234,7 @@ func computeStudioAgreementReadiness(
 				break
 			}
 		}
-		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 			Kind:    "evaluation_failed",
 			Message: msg,
 		})
@@ -243,7 +243,7 @@ func computeStudioAgreementReadiness(
 		if refreshState == storyRefreshStateRunning {
 			msg = "system design evaluation is currently running; wait for it to finish before confirming Agreement"
 		}
-		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 			Kind:    "evaluation_not_run",
 			Message: msg,
 		})
@@ -252,7 +252,7 @@ func computeStudioAgreementReadiness(
 	// A review waiver only applies to pending review. A filed defect requires a passed recheck.
 	for _, finding := range findings {
 		if openDefect(finding) {
-			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "defect",
 				TargetKey: &finding.ID,
 				Message:   fmt.Sprintf("The Architect must repair %q and the Skeptic must pass its recheck before Agreement.", finding.Title),
@@ -262,7 +262,7 @@ func computeStudioAgreementReadiness(
 
 	// 5 & 6. Non-exempt system design diagnostics and missing service specifications.
 	if base.systemEval != nil && !evalFailed && !evalNotRun {
-		var diagBlockers, specBlockers []*genhighbay.StudioDesignDiagnosticItem
+		var diagBlockers, specBlockers []*genhighbay.StudioDesignDiagnostic
 		for _, d := range allDiagnostics {
 			if d == nil || d.Code == "compile_error" || isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
 				continue
@@ -279,7 +279,7 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
-			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "diagnostic",
 				TargetKey: target,
 				Message: fmt.Sprintf(
@@ -294,7 +294,7 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
-			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "missing_specification",
 				TargetKey: target,
 				Message:   d.Message,
@@ -303,7 +303,7 @@ func computeStudioAgreementReadiness(
 
 		// 7. Finished Flow / Day-2 service Example requirement.
 		if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, afterAuthored); err != nil {
-			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:    "missing_flow_or_example",
 				Message: err.Error(),
 			})
@@ -321,7 +321,7 @@ func computeStudioAgreementReadiness(
 	if base.systemEval != nil && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
 		return &genhighbay.StudioAgreementReadiness{
 			State: "skeptic_running",
-			Blockers: []*genhighbay.StudioAgreementBlockerItem{
+			Blockers: []*genhighbay.StudioAgreementBlocker{
 				{
 					Kind:    "skeptic_running",
 					Message: "Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)",
@@ -332,7 +332,7 @@ func computeStudioAgreementReadiness(
 
 	return &genhighbay.StudioAgreementReadiness{
 		State:    "ready",
-		Blockers: []*genhighbay.StudioAgreementBlockerItem{},
+		Blockers: []*genhighbay.StudioAgreementBlocker{},
 	}
 }
 
@@ -340,7 +340,7 @@ func computeStudioAgreementReadiness(
 // note scoped via flow_key to an unfinished Flow (exempt from blocking
 // Agreement on finished Flows without colliding with service/C4 target_keys).
 func isExemptUnfinishedFlowDiagnostic(
-	d *genhighbay.StudioDesignDiagnosticItem,
+	d *genhighbay.StudioDesignDiagnostic,
 	unfinishedFlows map[string]bool,
 ) bool {
 	if d.Code != "unresolved_key" && d.Code != "missing_c4_edge" {
@@ -368,8 +368,8 @@ func hasNonExemptStudioDiagnostics(sysEval *designeval.SystemEvaluation) bool {
 // either confirmed directly or superseded by a later Decision that is itself
 // resolved for Agreement (without cycles).
 func isDecisionResolvedForAgreement(
-	ans *genhighbay.DecisionAnswerStateItem,
-	answersByKey map[string]*genhighbay.DecisionAnswerStateItem,
+	ans *genhighbay.DecisionAnswerState,
+	answersByKey map[string]*genhighbay.DecisionAnswerState,
 ) bool {
 	seen := map[string]bool{}
 	for cur := ans; cur != nil; {
@@ -396,14 +396,14 @@ func isDecisionResolvedForAgreement(
 // saved answers used to resolve them, including answers superseded by another key.
 func decisionsForAgreement(
 	base storedRevision,
-) ([]*genhighbay.StudioDecisionItem, map[string]*genhighbay.DecisionAnswerStateItem, map[string]bool) {
-	answers := make(map[string]*genhighbay.DecisionAnswerStateItem, len(base.decisionAnswers))
+) ([]*genhighbay.StudioDecision, map[string]*genhighbay.DecisionAnswerState, map[string]bool) {
+	answers := make(map[string]*genhighbay.DecisionAnswerState, len(base.decisionAnswers))
 	for _, answer := range base.decisionAnswers {
 		if answer != nil {
 			answers[answer.DecisionKey] = answer
 		}
 	}
-	var decisions []*genhighbay.StudioDecisionItem
+	var decisions []*genhighbay.StudioDecision
 	var unfinished map[string]bool
 	if base.systemEval != nil {
 		unfinished = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
@@ -418,7 +418,7 @@ func decisionsForAgreement(
 
 // uniqueUnfinishedFlowKeys returns the set of Flow keys that appear once in
 // flows and have Complete == false (explicitly unfinished draft flows).
-func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlowItem) map[string]bool {
+func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlow) map[string]bool {
 	counts := make(map[string]int, len(flows))
 	incomplete := make(map[string]bool, len(flows))
 	for _, f := range flows {
@@ -453,7 +453,7 @@ func checkStudioFlowOrExampleChange(
 	if len(afterEval.ServiceContracts) == 0 {
 		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
 	}
-	completeAfter := make(map[string]*genhighbay.StudioFlowItem)
+	completeAfter := make(map[string]*genhighbay.StudioFlow)
 	for _, f := range afterEval.Flows {
 		if f != nil && f.Complete {
 			completeAfter[f.Key] = f
@@ -466,7 +466,7 @@ func checkStudioFlowOrExampleChange(
 		return nil
 	}
 
-	completeBefore := make(map[string]*genhighbay.StudioFlowItem)
+	completeBefore := make(map[string]*genhighbay.StudioFlow)
 	for _, f := range baselineEval.Flows {
 		if f != nil && f.Complete {
 			completeBefore[f.Key] = f
@@ -484,7 +484,7 @@ func checkStudioFlowOrExampleChange(
 		return fmt.Errorf("system design modifies no finished Flow, Flow Example, or service contract relative to the base design; add or update a finished Flow or Example before confirming Agreement")
 	}
 
-	afterContracts := make(map[string]*genhighbay.StudioServiceContractItem, len(afterEval.ServiceContracts))
+	afterContracts := make(map[string]*genhighbay.StudioServiceContract, len(afterEval.ServiceContracts))
 	for _, sc := range afterEval.ServiceContracts {
 		if sc != nil {
 			afterContracts[sc.ServiceKey] = sc
@@ -507,7 +507,7 @@ func checkStudioFlowOrExampleChange(
 }
 
 // sameFinishedFlowStructure compares two complete StudioFlowItems ignoring Examples.
-func sameFinishedFlowStructure(a, b *genhighbay.StudioFlowItem) bool {
+func sameFinishedFlowStructure(a, b *genhighbay.StudioFlow) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -518,17 +518,17 @@ func sameFinishedFlowStructure(a, b *genhighbay.StudioFlowItem) bool {
 	return jsonFingerprint(cpA) == jsonFingerprint(cpB)
 }
 
-// sameFlowExamples reports whether two StudioFlowExampleItem slices are identical.
-func sameFlowExamples(a, b []*genhighbay.StudioFlowExampleItem) bool {
+// sameFlowExamples reports whether two StudioFlowExample slices are identical.
+func sameFlowExamples(a, b []*genhighbay.StudioFlowExample) bool {
 	return jsonFingerprint(a) == jsonFingerprint(b)
 }
 
 // flowStructureChangedTouchingService reports whether any newly added or
 // structurally modified complete Flow exercises svc.
 func flowStructureChangedTouchingService(
-	beforeFlows, afterFlows map[string]*genhighbay.StudioFlowItem,
+	beforeFlows, afterFlows map[string]*genhighbay.StudioFlow,
 	svc string,
-	sc *genhighbay.StudioServiceContractItem,
+	sc *genhighbay.StudioServiceContract,
 ) bool {
 	for key, afterFlow := range afterFlows {
 		if !flowTouchesService(afterFlow, svc, sc) {
@@ -545,9 +545,9 @@ func flowStructureChangedTouchingService(
 // hasChangedExampleTouchingService reports whether at least one complete Flow
 // exercising svc has a new or modified Example.
 func hasChangedExampleTouchingService(
-	beforeFlows, afterFlows map[string]*genhighbay.StudioFlowItem,
+	beforeFlows, afterFlows map[string]*genhighbay.StudioFlow,
 	svc string,
-	sc *genhighbay.StudioServiceContractItem,
+	sc *genhighbay.StudioServiceContract,
 ) bool {
 	for key, afterFlow := range afterFlows {
 		if !flowTouchesService(afterFlow, svc, sc) {
@@ -565,9 +565,9 @@ func hasChangedExampleTouchingService(
 // hosted Areas, synchronous RPC/MCP Calls, Goa-AI Agents, Pulse streams, or
 // Pulse worker pools.
 func flowTouchesService(
-	flow *genhighbay.StudioFlowItem,
+	flow *genhighbay.StudioFlow,
 	svc string,
-	sc *genhighbay.StudioServiceContractItem,
+	sc *genhighbay.StudioServiceContract,
 ) bool {
 	if flow == nil {
 		return false

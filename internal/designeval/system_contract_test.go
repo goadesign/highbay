@@ -128,27 +128,27 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	correlatorCtr := "correlator"
 	triageArea := "triage"
 
-	baseFlow := func(expectVal string) *genhighbay.StudioFlowItem {
-		return &genhighbay.StudioFlowItem{
+	baseFlow := func(expectVal string) *genhighbay.StudioFlow {
+		return &genhighbay.StudioFlow{
 			Key:      "mitigate",
 			Title:    "Mitigate",
 			Complete: true,
-			Steps: []*genhighbay.StudioFlowStepItem{
+			Steps: []*genhighbay.StudioFlowStep{
 				{
 					Key:        "open",
 					Kind:       "trigger",
 					Summary:    "Open",
 					AreaKey:    &triageArea,
-					Calls:      []*genhighbay.StudioFlowCallItem{{ServiceKey: "intake", Operation: "ingest_alert"}},
+					Calls:      []*genhighbay.StudioFlowCall{{ServiceKey: "intake", Operation: "ingest_alert"}},
 					After:      []string{},
-					Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
-					Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
-					Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+					Publishes:  []*genhighbay.StudioFlowStreamEvent{},
+					Dispatches: []*genhighbay.StudioFlowPoolJob{},
+					Processes:  []*genhighbay.StudioFlowPoolJob{},
 				},
 			},
-			Branches:  []*genhighbay.StudioFlowBranchItem{},
-			Decisions: []*genhighbay.StudioDecisionItem{},
-			Examples: []*genhighbay.StudioFlowExampleItem{
+			Branches:  []*genhighbay.StudioFlowBranch{},
+			Decisions: []*genhighbay.StudioDecision{},
+			Examples: []*genhighbay.StudioFlowExample{
 				{
 					Key:              "ex1",
 					Title:            "Ex1",
@@ -162,7 +162,7 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	}
 
 	makeEval := func(expectVal string, unboundDraftSvc bool) *SystemEvaluation {
-		contracts := []*genhighbay.StudioServiceContractItem{
+		contracts := []*genhighbay.StudioServiceContract{
 			{
 				ServiceKey:   "intake",
 				ContainerKey: &intakeCtr,
@@ -179,7 +179,7 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 			},
 		}
 		if unboundDraftSvc {
-			contracts = append(contracts, &genhighbay.StudioServiceContractItem{
+			contracts = append(contracts, &genhighbay.StudioServiceContract{
 				ServiceKey: "draft_svc",
 				Title:      "Draft Svc",
 				Transports: []string{"grpc"},
@@ -187,7 +187,7 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 		}
 		return &SystemEvaluation{
 			ServiceContracts: contracts,
-			Flows:            []*genhighbay.StudioFlowItem{baseFlow(expectVal)},
+			Flows:            []*genhighbay.StudioFlow{baseFlow(expectVal)},
 		}
 	}
 

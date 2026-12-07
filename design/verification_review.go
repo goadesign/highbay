@@ -11,14 +11,16 @@ var RecordedRunStory = Type("RecordedRunStory", func() {
 	Description("The Story copied from this run's accepted build, independent of later revisions or builds.")
 	Attribute("build_number", Int, "Number of the build this run was accepted for.", func() { Minimum(1) })
 	Attribute("build_started_at", String, "Accepted build's saved start time.", func() { Format(FormatDateTime) })
-	Attribute("stories", ArrayOf(StorySummaryItem), "Stories as agreed for this run, in declaration order; empty when the agreement declares none.")
+	Attribute("stories", ArrayOf(StorySummary), "Stories as agreed for this run, in declaration order; empty when the agreement declares none.")
 	OneOf("mapping", "The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.", func() {
+		TypeName("RunStoryTestMapping")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("mapped", RunStoryMapping)
 		Attribute("not_recorded_for_evaluator", RunEvaluatorMappingUnknown)
 	})
 	OneOf("test_coverage", "The writer's immutable statements for this run, or explicit missing historical/operator evidence.", func() {
+		TypeName("RunTestCoverageEvidence")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("recorded", RecordedTestCoverage)
@@ -60,18 +62,20 @@ var RunApprovalBlocked = Type("RunApprovalBlocked", func() {
 var VerificationReview = Type("VerificationReview", func() {
 	Description("The user's review of one selected run; no hidden scenario names, checks or logs are exposed.")
 	OneOf("story_context", "The run's immutable Story context, or the explicit fact it was not recorded.", func() {
+		TypeName("RunStoryEvidence")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("recorded", RecordedRunStory)
 		Attribute("not_recorded", RunStoryNotRecorded)
 	})
 	OneOf("approval", "The owner's current observation for this exact report, independent of inputs_current.", func() {
+		TypeName("RunApprovalObservation")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("available", RunApprovalAvailable)
 		Attribute("blocked", RunApprovalBlocked)
-		Attribute("recorded", ApprovalItem)
-		Attribute("unverified", UnverifiedApprovalItem)
+		Attribute("recorded", PromotionApproval)
+		Attribute("unverified", UnverifiedApproval)
 	})
 	Required("story_context", "approval")
 })
@@ -79,7 +83,7 @@ var VerificationReview = Type("VerificationReview", func() {
 // VerificationReviewResult extends the run status only for the user's selected read.
 var VerificationReviewResult = Type("VerificationReviewResult", func() {
 	Description("A selected verification run and its required user review. get_verification and list_verifications retain their existing report contracts.")
-	Extend(VerificationStatusResult)
+	Extend(VerificationRun)
 	Attribute("review", VerificationReview, "Immutable Story evidence and the owner's current approval observation.")
 	Required("review")
 })
@@ -88,7 +92,10 @@ var VerificationReviewResult = Type("VerificationReviewResult", func() {
 func verificationReviewMethod() {
 	Method("review_verification", func() {
 		Description("Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.")
-		Payload(GetVerificationPayload)
+		Payload(func() {
+			Attribute("run_id", String, "Verification run identifier returned by verify_change.")
+			Required("run_id")
+		})
 		Result(VerificationReviewResult)
 		Error("not_found", ErrorResult, "The selected run does not exist.")
 		Error("not_implemented", ErrorResult, "Verification is not configured.")

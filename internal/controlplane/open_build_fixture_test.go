@@ -54,7 +54,7 @@ var (
 // buildableChange confirms a unit fixture whose saved evaluation snapshot is
 // supplied explicitly before confirmation. confirmedChange remains the helper
 // for legacy cards without metadata and tests of producer behavior.
-func buildableChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCardResult {
+func buildableChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	proposed := saveProposedCardFixture(t, cp, "alice@example.com", changeID,
 		"Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
@@ -70,7 +70,7 @@ func buildableChange(t *testing.T, cp *ControlPlane, changeID string) *genhighba
 // constructed Story unit fixture; it does not claim to exercise evaluation.
 func saveBuildStoryCard(
 	t *testing.T, cp *ControlPlane, changeID, status string, stories []designeval.StorySummary,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	saveStoryCard(t, cp, changeID, status, stories)
 	return attachBuildSnapshot(t, cp, changeID)
@@ -79,7 +79,7 @@ func saveBuildStoryCard(
 // attachBuildSnapshot saves a canonical authored design, module and provenance
 // with the card. Story-only fixture designs have an empty evaluated topology;
 // their digest names the actual snapshot rather than a sentinel value.
-func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCardResult {
+func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	workspace, _, _ := cp.currentWorkspaceTarget()
 	require.NotEmpty(t, workspace, "a build fixture must bind its real project folder")
@@ -147,7 +147,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 // fixtureOpenBuild constructs the record of an explicitly snapshotted card at
 // the fixture repository's actual base. Tests then vary the field they own.
 func fixtureOpenBuild(
-	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult, roles string,
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, roles string,
 ) buildFile {
 	t.Helper()
 	record := loadMetadataRecord(t, cp, card.ChangeID)
@@ -166,7 +166,7 @@ func fixtureOpenBuild(
 // saveAssignedBuildFixture records a numbered attempt for a consumer test
 // that supplies its own branch contents and exercises assignment or verdict
 // reads. A replacement gets a different identity even at the same revision.
-func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult) buildFile {
+func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) buildFile {
 	t.Helper()
 	roles := buildRolesBuilderAndTestWriter
 	if cp.storedEvaluator() {
@@ -189,7 +189,7 @@ func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.C
 // saveStudioWorkerBuildFixture seeds an active shop slice and the test
 // assignment, including the generated base and initial slice references.
 // Each linked copy keeps its current branch until its worker reads again.
-func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult) buildFile {
+func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) buildFile {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
 	saved.StudioBuild = true
@@ -225,8 +225,8 @@ func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighb
 // saveMarkingReadBuild supplies the durable state a Studio start writes before
 // the test writer reads an assignment. The marking read owns preparation.
 func saveMarkingReadBuild(
-	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult,
-) *genhighbay.ChangeCardResult {
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard,
+) *genhighbay.ChangeCard {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
 	saved.StudioBuild = true
@@ -244,8 +244,8 @@ func saveMarkingReadBuild(
 // saveStoredCardBuildFixture supplies authored card and build records for
 // persistence/approval consumer tests, without claiming a runtime refresh.
 func saveStoredCardBuildFixture(
-	t *testing.T, cp *ControlPlane, approval *genhighbay.ApprovalItem,
-) *genhighbay.ChangeCardResult {
+	t *testing.T, cp *ControlPlane, approval *genhighbay.PromotionApproval,
+) *genhighbay.ChangeCard {
 	t.Helper()
 	saveCard(t, cp, approval)
 	card := attachBuildSnapshot(t, cp, "chg")
@@ -255,7 +255,7 @@ func saveStoredCardBuildFixture(
 
 // saveStoredBuildFixture supplies an explicit builder-only numbered record for
 // stored-evaluator unit tests. It exercises consumers, not build production.
-func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult) {
+func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) {
 	t.Helper()
 	cp.builderCopyTurn <- struct{}{}
 	defer func() { <-cp.builderCopyTurn }()
@@ -283,7 +283,7 @@ func startBuildAgain(
 	require.NoError(t, err)
 	payload := &genhighbay.StartBuildPayload{ChangeID: changeID, RequestRevision: revision}
 	if found && open.ChangeID == changeID {
-		payload.Replaces = &genhighbay.ReplacedBuild{ChangeID: changeID, StartedAt: open.StartedAt.Format(time.RFC3339Nano)}
+		payload.Replaces = &genhighbay.OpenBuildIdentity{ChangeID: changeID, StartedAt: open.StartedAt.Format(time.RFC3339Nano)}
 	}
 	return cp.StartBuild(caller, payload)
 }

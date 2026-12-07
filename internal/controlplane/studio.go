@@ -43,19 +43,19 @@ type (
 		// SkepticStatus is the Skeptic state on the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticFindings lists Skeptic findings on the revision in force.
-		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
+		SkepticFindings []*genhighbay.SkepticFinding `json:"skeptic_findings,omitempty"`
 		// EarlyAgreementReview tracks whether the waived review has reported.
 		EarlyAgreementReview savedEarlyAgreementReview `json:"early_agreement_review,omitzero"`
 		// DecisionAnswers lists Decision answers on the revision in force.
-		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
+		DecisionAnswers []*genhighbay.DecisionAnswerState `json:"decision_answers,omitempty"`
 		// DiagramLayouts holds C4 view layouts saved on the Change Card.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
 		// ProposedSkepticStatus is the Skeptic state on a waiting proposal.
 		ProposedSkepticStatus string `json:"proposed_skeptic_status,omitempty"`
 		// ProposedSkepticFindings lists Skeptic findings on a waiting proposal.
-		ProposedSkepticFindings []*genhighbay.SkepticFindingItem `json:"proposed_skeptic_findings,omitempty"`
+		ProposedSkepticFindings []*genhighbay.SkepticFinding `json:"proposed_skeptic_findings,omitempty"`
 		// ProposedDecisionAnswers lists Decision answers on a waiting proposal.
-		ProposedDecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"proposed_decision_answers,omitempty"`
+		ProposedDecisionAnswers []*genhighbay.DecisionAnswerState `json:"proposed_decision_answers,omitempty"`
 	}
 )
 
@@ -97,7 +97,7 @@ const (
 // need design work are accepted into the same queue as document edits.
 func (c *ControlPlane) AnswerDecision(
 	ctx context.Context, p *genhighbay.AnswerDecisionPayload,
-) (*genhighbay.StudioSnapshotResult, error) {
+) (*genhighbay.StudioSnapshot, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -144,14 +144,14 @@ func (c *ControlPlane) saveDecisionChoice(
 	}
 	unchanged := sameDecisionChoice(findRecordedDecisionAnswer(latest.decisionAnswers, p.DecisionKey), item)
 	needsUpdate := !unchanged && (latest.card.Status == StatusConfirmed || item.Status != decisionStatusConfirmed)
-	if first := record.firstUnfinishedDesignUpdate(); first != nil && first.Item.Status.Kind() == genhighbay.StatusKindApplying {
+	if first := record.firstUnfinishedDesignUpdate(); first != nil && first.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 		for _, accepted := range answersForUpdate(*first) {
 			if accepted.Choice.DecisionKey == p.DecisionKey {
 				needsUpdate = true
 			}
 		}
 	}
-	choice := &genhighbay.InputBranchAnswer{
+	choice := &genhighbay.DesignUpdateEditBranchAnswer{
 		DecisionKey: p.DecisionKey, Answer: item.Answer, Selection: string(p.Answer.Kind()),
 	}
 	queued, err := c.acceptDecisionUpdate(ctx, &record, choice, needsUpdate)
@@ -178,7 +178,7 @@ func (c *ControlPlane) saveDecisionChoice(
 }
 
 // sameDecisionChoice identifies a replay of a choice already on the revision.
-func sameDecisionChoice(previous, next *genhighbay.DecisionAnswerStateItem) bool {
+func sameDecisionChoice(previous, next *genhighbay.DecisionAnswerState) bool {
 	return previous != nil && previous.Status == next.Status && previous.Answer == next.Answer &&
 		derefStr(previous.Commitment) == derefStr(next.Commitment)
 }
@@ -186,7 +186,7 @@ func sameDecisionChoice(previous, next *genhighbay.DecisionAnswerStateItem) bool
 // setProposalDecision updates only the unconfirmed revision's answer and
 // preserves verification evidence for the same commitment.
 func (record *storedChangeCard) setProposalDecision(
-	answer *genhighbay.DecisionAnswerStateItem, check *pendingDecisionOptionCheck,
+	answer *genhighbay.DecisionAnswerState, check *pendingDecisionOptionCheck,
 ) {
 	if record.proposed != nil {
 		setRevisionDecision(record.proposed, answer, check)
@@ -202,7 +202,7 @@ func (record *storedChangeCard) setProposalDecision(
 // setRevisionDecision replaces the choice and discards verification of a
 // different commitment.
 func setRevisionDecision(
-	revision *storedRevision, answer *genhighbay.DecisionAnswerStateItem, check *pendingDecisionOptionCheck,
+	revision *storedRevision, answer *genhighbay.DecisionAnswerState, check *pendingDecisionOptionCheck,
 ) {
 	prior := findRecordedDecisionAnswer(revision.decisionAnswers, answer.DecisionKey)
 	if prior == nil || derefStr(prior.Commitment) != derefStr(answer.Commitment) {
@@ -349,13 +349,13 @@ func (c *ControlPlane) SubmitDesignReview(
 // Rechecks are keyed by finding so their submission order is immaterial.
 func skepticReviewDigest(report *genhighbay.SubmitDesignReviewPayload) (string, error) {
 	evidence := struct {
-		Findings []*genhighbay.SkepticFindingInput
-		Rechecks []*genhighbay.SkepticRecheckInput
+		Findings []*genhighbay.ReportedSkepticFinding
+		Rechecks []*genhighbay.ReportedSkepticRecheck
 	}{
 		Findings: nonNilSlice(report.Findings),
 		Rechecks: nonNilSlice(slices.Clone(report.Rechecks)),
 	}
-	slices.SortFunc(evidence.Rechecks, func(a, b *genhighbay.SkepticRecheckInput) int {
+	slices.SortFunc(evidence.Rechecks, func(a, b *genhighbay.ReportedSkepticRecheck) int {
 		return strings.Compare(a.FindingID, b.FindingID)
 	})
 	raw, err := json.Marshal(evidence)
@@ -370,7 +370,7 @@ func skepticReviewDigest(report *genhighbay.SubmitDesignReviewPayload) (string, 
 // proposal on offer. Defects and user choices have their own resolution paths.
 func (c *ControlPlane) RecordDissentResponse(
 	ctx context.Context, p *genhighbay.RecordDissentResponsePayload,
-) (*genhighbay.SkepticFindingItem, error) {
+) (*genhighbay.SkepticFinding, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -434,7 +434,7 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 	linkSkepticFindingsToDecisions(carriedFindings, next.systemEval.Decisions)
 	next.skepticFindings = carriedFindings
 
-	updatedAnswers := make([]*genhighbay.DecisionAnswerStateItem, 0, len(prior.decisionAnswers))
+	updatedAnswers := make([]*genhighbay.DecisionAnswerState, 0, len(prior.decisionAnswers))
 	for _, oldAns := range prior.decisionAnswers {
 		ans := cloneSingleDecisionAnswer(oldAns)
 		nextDec := findDecision(next.systemEval.Decisions, ans.DecisionKey)
@@ -561,10 +561,10 @@ func studioCardVersionDigest(record storedChangeCard) (string, error) {
 // own words. It freezes the current structure when there is a delta to verify.
 func prepareDecisionAnswer(
 	latest storedRevision,
-	decision *genhighbay.StudioDecisionItem,
-	answer genhighbay.Answer,
-) (*genhighbay.DecisionAnswerStateItem, *pendingDecisionOptionCheck, error) {
-	item := &genhighbay.DecisionAnswerStateItem{
+	decision *genhighbay.StudioDecision,
+	answer genhighbay.DecisionChoice,
+) (*genhighbay.DecisionAnswerState, *pendingDecisionOptionCheck, error) {
+	item := &genhighbay.DecisionAnswerState{
 		DecisionKey:  decision.Key,
 		SeenRevision: latest.card.RequestRevision,
 		Status:       decisionStatusPendingArchitect,
@@ -617,8 +617,8 @@ func prepareDecisionAnswer(
 // checks keep their original expectations and baseline.
 func revisedDecisionMechanism(
 	prior storedRevision,
-	decision *genhighbay.StudioDecisionItem,
-	opt *genhighbay.StudioDecisionOptionItem,
+	decision *genhighbay.StudioDecision,
+	opt *genhighbay.StudioDecisionOption,
 ) (pendingDecisionOptionCheck, bool) {
 	if prior.systemEval == nil || opt.NoStructuralChange {
 		return pendingDecisionOptionCheck{}, false
@@ -673,9 +673,9 @@ func jsonFingerprint(v any) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// optionExpectationFromItem converts a StudioDecisionOptionItem into a
+// optionExpectationFromItem converts a StudioDecisionOption into a
 // designeval.OptionExpectation for VerifyOptionTransition.
-func optionExpectationFromItem(flowKey string, opt *genhighbay.StudioDecisionOptionItem) designeval.OptionExpectation {
+func optionExpectationFromItem(flowKey string, opt *genhighbay.StudioDecisionOption) designeval.OptionExpectation {
 	deltas := make([]designeval.OptionDeltaSpec, 0, len(opt.Deltas))
 	for _, d := range opt.Deltas {
 		if d == nil {
@@ -709,7 +709,7 @@ func appendOptionMismatchDiagnostics(
 	}
 	for _, d := range diags {
 		target := d.TargetKey
-		item := &genhighbay.StudioDesignDiagnosticItem{
+		item := &genhighbay.StudioDesignDiagnostic{
 			Code:    designeval.CodeOptionMismatch,
 			Message: d.Message,
 		}
@@ -723,8 +723,8 @@ func appendOptionMismatchDiagnostics(
 	}
 }
 
-// findDecision returns the StudioDecisionItem with key, or nil when absent.
-func findDecision(decisions []*genhighbay.StudioDecisionItem, key string) *genhighbay.StudioDecisionItem {
+// findDecision returns the StudioDecision with key, or nil when absent.
+func findDecision(decisions []*genhighbay.StudioDecision, key string) *genhighbay.StudioDecision {
 	for _, d := range decisions {
 		if d != nil && d.Key == key {
 			return d
@@ -733,11 +733,11 @@ func findDecision(decisions []*genhighbay.StudioDecisionItem, key string) *genhi
 	return nil
 }
 
-// findDecisionOption returns the StudioDecisionOptionItem matching label, or nil.
+// findDecisionOption returns the StudioDecisionOption matching label, or nil.
 func findDecisionOption(
-	options []*genhighbay.StudioDecisionOptionItem,
+	options []*genhighbay.StudioDecisionOption,
 	label string,
-) *genhighbay.StudioDecisionOptionItem {
+) *genhighbay.StudioDecisionOption {
 	for _, o := range options {
 		if o != nil && o.Label == label {
 			return o
@@ -749,8 +749,8 @@ func findDecisionOption(
 // optionWithCommitment finds the option that carries the exact authorized
 // promise, independent of its label and how the draft implements it.
 func optionWithCommitment(
-	decision *genhighbay.StudioDecisionItem, commitment string,
-) *genhighbay.StudioDecisionOptionItem {
+	decision *genhighbay.StudioDecision, commitment string,
+) *genhighbay.StudioDecisionOption {
 	for _, opt := range decision.Options {
 		if opt.Commitment != nil && *opt.Commitment == commitment {
 			return opt
@@ -771,8 +771,8 @@ func removeDecisionTransition(
 
 // findRecordedDecisionAnswer locates the person's previous answer to this decision.
 func findRecordedDecisionAnswer(
-	answers []*genhighbay.DecisionAnswerStateItem, key string,
-) *genhighbay.DecisionAnswerStateItem {
+	answers []*genhighbay.DecisionAnswerState, key string,
+) *genhighbay.DecisionAnswerState {
 	for _, answer := range answers {
 		if answer.DecisionKey == key {
 			return answer
@@ -784,9 +784,9 @@ func findRecordedDecisionAnswer(
 // upsertDecisionAnswer replaces an existing answer for item.DecisionKey or
 // appends item in order.
 func upsertDecisionAnswer(
-	existing []*genhighbay.DecisionAnswerStateItem,
-	item *genhighbay.DecisionAnswerStateItem,
-) []*genhighbay.DecisionAnswerStateItem {
+	existing []*genhighbay.DecisionAnswerState,
+	item *genhighbay.DecisionAnswerState,
+) []*genhighbay.DecisionAnswerState {
 	out := cloneDecisionAnswers(existing)
 	for i, cur := range out {
 		if cur != nil && cur.DecisionKey == item.DecisionKey {
@@ -797,12 +797,12 @@ func upsertDecisionAnswer(
 	return append(out, cloneSingleDecisionAnswer(item))
 }
 
-// cloneDecisionAnswers deep-copies a slice of DecisionAnswerStateItem pointers.
-func cloneDecisionAnswers(in []*genhighbay.DecisionAnswerStateItem) []*genhighbay.DecisionAnswerStateItem {
+// cloneDecisionAnswers deep-copies a slice of DecisionAnswerState pointers.
+func cloneDecisionAnswers(in []*genhighbay.DecisionAnswerState) []*genhighbay.DecisionAnswerState {
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]*genhighbay.DecisionAnswerStateItem, 0, len(in))
+	out := make([]*genhighbay.DecisionAnswerState, 0, len(in))
 	for _, item := range in {
 		if item != nil {
 			out = append(out, cloneSingleDecisionAnswer(item))
@@ -811,8 +811,8 @@ func cloneDecisionAnswers(in []*genhighbay.DecisionAnswerStateItem) []*genhighba
 	return out
 }
 
-// cloneSingleDecisionAnswer deep-copies one DecisionAnswerStateItem.
-func cloneSingleDecisionAnswer(in *genhighbay.DecisionAnswerStateItem) *genhighbay.DecisionAnswerStateItem {
+// cloneSingleDecisionAnswer deep-copies one DecisionAnswerState.
+func cloneSingleDecisionAnswer(in *genhighbay.DecisionAnswerState) *genhighbay.DecisionAnswerState {
 	cp := *in
 	if in.Commitment != nil {
 		s := *in.Commitment

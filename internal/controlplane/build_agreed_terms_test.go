@@ -30,7 +30,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 		{ID: "chg-ambiguity-01", Question: "Does the limit include tax?", Answer: "without_tax"},
 		{ID: "chg-ambiguity-02", Question: "Where does an instant refund go?", Answer: "original_payment"},
 	}
-	wantExamples := []*genhighbay.ExampleItem{
+	wantExamples := []*genhighbay.AcceptanceExample{
 		{
 			ID: agreed.Examples[0].ID, Scenario: "Refund at the limit", InputSummary: "Order total $50.00 before tax",
 			ExpectedOutcome: "Instant refund to the original card", VerificationKind: "deterministic",
@@ -44,7 +44,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 	require.Equal(t, wantExamples, agreed.Examples, "the user confirmed the edited and the added example")
 	require.Equal(t, wantPreserved, agreed.PreservedBehaviors)
 
-	var proposal *genhighbay.ProposedRevisionItem
+	var proposal *genhighbay.ProposedRevision
 	steps := []struct {
 		name    string
 		step    func(t *testing.T)
@@ -84,7 +84,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 // and empty lists stay empty rather than absent.
 func TestBuildFileKeepsTheAgreedTerms(t *testing.T) {
 	t.Parallel()
-	example := &genhighbay.ExampleItem{
+	example := &genhighbay.AcceptanceExample{
 		ID: "check_01", Scenario: "Refund at the limit", InputSummary: "Order total $50.00 before tax",
 		ExpectedOutcome: "Instant refund to the original card", VerificationKind: "deterministic",
 	}
@@ -107,7 +107,7 @@ func TestBuildFileKeepsTheAgreedTerms(t *testing.T) {
 			saved.ChangeID, saved.RequestRevision = "chg", "revision"
 			saved.Stories = refundStory("Refund over the limit")
 			saved.DesignCommit = saveDesignFixture(t, cp, map[string]string{"design/design.go": "package design\n"})
-			saved.Answers, saved.Examples, saved.PreservedBehaviors = tc.answers, []*genhighbay.ExampleItem{example}, tc.preserved
+			saved.Answers, saved.Examples, saved.PreservedBehaviors = tc.answers, []*genhighbay.AcceptanceExample{example}, tc.preserved
 			saved.TestWriter.Findings = []string{}
 			require.NoError(t, cp.cards.saveOpenBuild(saved))
 			loaded, found, err := cp.cards.loadOpenBuild()
@@ -194,7 +194,7 @@ func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
 // example and two preserved behaviors, then confirms it as the user with an
 // answer to each question, the example edited and one example added. It
 // returns the confirmed card.
-func confirmAgreedTerms(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCardResult {
+func confirmAgreedTerms(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	analysis := refundAnalysis("Refunds up to $50 are instant.", refundTaxQuestion(), &genhighbay.CP1AnalysisAmbiguity{
 		Question: "Where does an instant refund go?", Options: []string{"original_payment", "store_credit"},
@@ -213,7 +213,7 @@ func confirmAgreedTerms(t *testing.T, cp *ControlPlane, changeID string) *genhig
 			proposed.Ambiguities[0].ID: "without_tax",
 			proposed.Ambiguities[1].ID: "original_payment",
 		},
-		Examples: []*genhighbay.ExampleItem{&edited, {
+		Examples: []*genhighbay.AcceptanceExample{&edited, {
 			ID: "refund_over_limit", Scenario: "Refund just over the limit", InputSummary: "Order total $50.01 before tax",
 			ExpectedOutcome: "The refund waits for a manager", VerificationKind: "deterministic",
 		}},

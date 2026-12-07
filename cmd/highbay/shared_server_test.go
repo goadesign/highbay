@@ -218,7 +218,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 			"preserved_behaviors": []string{"Non-VIP orders over $50 still require manager approval."},
 		},
 	})
-	proposed, err := genhighbay.DecodeChangeCardResult(proposedRaw)
+	proposed, err := genhighbay.DecodeChangeCard(proposedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	require.Len(t, proposed.Ambiguities, 1)
@@ -231,7 +231,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		},
 		"examples": marshalConfirmationExamples(proposed.Examples),
 	})
-	confirmed, err := genhighbay.DecodeChangeCardResult(confirmedRaw)
+	confirmed, err := genhighbay.DecodeChangeCard(confirmedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusConfirmed, confirmed.Status)
 	require.NotNil(t, confirmed.ConfirmedBy)
@@ -246,7 +246,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.NotNil(t, discovery["capabilities"])
 
 	reopenedRaw := s2.callTool("12", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
-	reopened, err := genhighbay.DecodeChangeCardResult(reopenedRaw)
+	reopened, err := genhighbay.DecodeChangeCard(reopenedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, confirmed.RequestRevision, reopened.RequestRevision)
 	require.NotNil(t, reopened.ConfirmedBy)
@@ -272,7 +272,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 			"preserved_behaviors": []string{"Non-VIP orders over $50 still require manager approval."},
 		},
 	})
-	revised, err := genhighbay.DecodeChangeCardResult(revisedRaw)
+	revised, err := genhighbay.DecodeChangeCard(revisedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusConfirmed, revised.Status, "the agreed revision stays in force")
 	assert.Equal(t, reopened.RequestRevision, revised.RequestRevision)
@@ -284,7 +284,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"answers":          map[string]string{},
 		"examples":         marshalConfirmationExamples(revised.ProposedRevision.Examples),
 	})
-	reconfirmed, err := genhighbay.DecodeChangeCardResult(reconfirmedRaw)
+	reconfirmed, err := genhighbay.DecodeChangeCard(reconfirmedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusConfirmed, reconfirmed.Status)
 	require.NotNil(t, reconfirmed.ConfirmedBy)
@@ -332,13 +332,13 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 			"preserved_behaviors": []string{},
 		},
 	})
-	aliceCard, err := genhighbay.DecodeChangeCardResult(aliceCardRaw)
+	aliceCard, err := genhighbay.DecodeChangeCard(aliceCardRaw)
 	require.NoError(t, err)
 	assert.Nil(t, aliceCard.ConfirmedBy)
 	var wire map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(aliceCardRaw, &wire))
 	aliceConfirmedRaw := s3.callTool("22-confirm", "confirm_intent", map[string]any{"change_id": aliceCard.ChangeID, "request_revision": aliceCard.RequestRevision, "answers": map[string]string{}, "examples": wire["examples"]})
-	aliceCard, err = genhighbay.DecodeChangeCardResult(aliceConfirmedRaw)
+	aliceCard, err = genhighbay.DecodeChangeCard(aliceConfirmedRaw)
 	require.NoError(t, err)
 	require.NotNil(t, aliceCard.ConfirmedBy)
 	assert.Equal(t, "alice@example.com", *aliceCard.ConfirmedBy)
@@ -349,7 +349,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Contains(t, errText, fmt.Sprintf(`is not the owner of change_id %q`, aliceBrief.ChangeID))
 
 	stillOwnedRaw := s4.callTool("31", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
-	stillOwned, err := genhighbay.DecodeChangeCardResult(stillOwnedRaw)
+	stillOwned, err := genhighbay.DecodeChangeCard(stillOwnedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, reconfirmed.RequestRevision, stillOwned.RequestRevision)
 	s4.closeAndWait()
@@ -366,9 +366,9 @@ func requireResourceContents(t *testing.T, res map[string]any) map[string]any {
 	return item
 }
 
-// marshalConfirmationExamples converts decoded ExampleItem structs into the
+// marshalConfirmationExamples converts decoded AcceptanceExample structs into the
 // snake_case JSON map shape expected by `confirm_intent`.
-func marshalConfirmationExamples(examples []*genhighbay.ExampleItem) []map[string]any {
+func marshalConfirmationExamples(examples []*genhighbay.AcceptanceExample) []map[string]any {
 	out := make([]map[string]any, 0, len(examples))
 	for _, ex := range examples {
 		out = append(out, map[string]any{
@@ -585,7 +585,7 @@ func (p *sharedServerProcess) stop() {
 }
 
 // readSharedVerification reads a persisted run through the public authenticated HTTP endpoint.
-func readSharedVerification(t *testing.T, origin, id, token string) *genhighbay.VerificationStatusResult {
+func readSharedVerification(t *testing.T, origin, id, token string) *genhighbay.VerificationRun {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, origin+"/verifications/"+id, nil)
 	require.NoError(t, err)
@@ -597,7 +597,7 @@ func readSharedVerification(t *testing.T, origin, id, token string) *genhighbay.
 	raw, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
-	result, err := genhighbay.DecodeVerificationStatusResult(raw)
+	result, err := genhighbay.DecodeVerificationRun(raw)
 	require.NoError(t, err)
 	return result
 }

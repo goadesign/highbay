@@ -90,7 +90,7 @@ var _ = Service("reader", func() {
 			assert.NotContains(t, *card.InputBinding.TextOnlyArgsSchema, `"scope"`)
 			assert.NotContains(t, *card.InputBinding.TextOnlyArgsSchema, `"render"`)
 		}
-		encoded, err := genhighbay.EncodeToolContractItem(card)
+		encoded, err := genhighbay.EncodeToolContract(card)
 		require.NoError(t, err)
 		assert.NotEmpty(t, encoded)
 	}

@@ -27,7 +27,7 @@ import (
 func (c *ControlPlane) GetStudioSnapshot(
 	ctx context.Context,
 	p *genhighbay.GetStudioSnapshotPayload,
-) (*genhighbay.StudioSnapshotResult, error) {
+) (*genhighbay.StudioSnapshot, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -35,7 +35,7 @@ func (c *ControlPlane) GetStudioSnapshot(
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_studio_snapshot")
 	defer span.End()
 
-	var result *genhighbay.StudioSnapshotResult
+	var result *genhighbay.StudioSnapshot
 	var err error
 	if p == nil || p.ChangeID == nil {
 		span.SetAttributes(attribute.String("highbay.studio.subject_kind", "repository_head"))
@@ -55,44 +55,44 @@ func (c *ControlPlane) GetStudioSnapshot(
 	return result, nil
 }
 
-// buildStudioSnapshotFromEval constructs a complete StudioSnapshotResult with
+// buildStudioSnapshotFromEval constructs a complete StudioSnapshot with
 // non-nil required slices and maps from an optional SystemEvaluation.
 func buildStudioSnapshotFromEval(
 	subjectKind string,
 	sysEval *designeval.SystemEvaluation,
 	refreshState string,
 	stale bool,
-	extraDiags []*genhighbay.StudioDesignDiagnosticItem,
+	extraDiags []*genhighbay.StudioDesignDiagnostic,
 	layoutJSON string,
 	baselineDirty bool,
 	skepticStatus string,
-	skepticFindings []*genhighbay.SkepticFindingItem,
-	decisionAnswers []*genhighbay.DecisionAnswerStateItem,
-	fallbackDocs *genhighbay.StudioDesignDocsItem,
-) *genhighbay.StudioSnapshotResult {
-	res := &genhighbay.StudioSnapshotResult{
+	skepticFindings []*genhighbay.SkepticFinding,
+	decisionAnswers []*genhighbay.DecisionAnswerState,
+	fallbackDocs *genhighbay.StudioDesignDocs,
+) *genhighbay.StudioSnapshot {
+	res := &genhighbay.StudioSnapshot{
 		SubjectKind:         subjectKind,
 		HeadVerified:        false,
 		RefreshState:        refreshState,
 		Stale:               stale,
-		Diagnostics:         []*genhighbay.StudioDesignDiagnosticItem{},
+		Diagnostics:         []*genhighbay.StudioDesignDiagnostic{},
 		ModelJSON:           "",
 		LayoutJSON:          cmp.Or(layoutJSON, "{}"),
 		BaselineLayoutDirty: baselineDirty,
-		Areas:               []*genhighbay.StudioAreaItem{},
-		Flows:               []*genhighbay.StudioFlowItem{},
-		Decisions:           []*genhighbay.StudioDecisionItem{},
+		Areas:               []*genhighbay.StudioArea{},
+		Flows:               []*genhighbay.StudioFlow{},
+		Decisions:           []*genhighbay.StudioDecision{},
 		DecisionAnswers:     nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
 		SkepticStatus:       cmp.Or(skepticStatus, skepticStatusDidNotRun),
 		SkepticFindings:     nonNilSlice(cloneSkepticFindings(skepticFindings)),
 		DefectsToRecheck:    []string{},
-		TraceTicks:          []*genhighbay.TraceTickItem{},
-		ServiceContracts:    []*genhighbay.StudioServiceContractItem{},
-		PulseStreams:        []*genhighbay.StudioPulseStreamItem{},
-		PulsePools:          []*genhighbay.StudioPulsePoolItem{},
+		TraceTicks:          []*genhighbay.TraceTick{},
+		ServiceContracts:    []*genhighbay.StudioServiceContract{},
+		PulseStreams:        []*genhighbay.StudioPulseStream{},
+		PulsePools:          []*genhighbay.StudioPulsePool{},
 		DesignDocs:          emptyStudioDesignDocs(),
 		ComparedWith:        "none",
-		Changes:             []*genhighbay.StudioChangeItem{},
+		Changes:             []*genhighbay.StudioChange{},
 	}
 	if fallbackDocs != nil {
 		res.DesignDocs = fallbackDocs
@@ -122,14 +122,14 @@ func buildStudioSnapshotFromEval(
 	return res
 }
 
-// emptyStudioDesignDocs returns an initialized empty StudioDesignDocsItem.
-func emptyStudioDesignDocs() *genhighbay.StudioDesignDocsItem {
-	return &genhighbay.StudioDesignDocsItem{
+// emptyStudioDesignDocs returns an initialized empty StudioDesignDocs.
+func emptyStudioDesignDocs() *genhighbay.StudioDesignDocs {
+	return &genhighbay.StudioDesignDocs{
 		Files:           []string{},
 		HasModularIndex: false,
 		ServiceDocs:     map[string]string{},
 		DecisionDocs:    map[string]string{},
-		Refs:            []*genhighbay.StudioDesignDocRefItem{},
+		Refs:            []*genhighbay.StudioDesignDocRef{},
 		MarkdownFiles:   map[string]string{},
 		SourceFiles:     map[string]string{},
 	}
@@ -139,7 +139,7 @@ func emptyStudioDesignDocs() *genhighbay.StudioDesignDocsItem {
 // to this snapshot. The evaluated inventory already records its parsed links.
 func studioDesignDocsFromAuthored(
 	authored map[string]string, evaluation *designeval.SystemEvaluation,
-) *genhighbay.StudioDesignDocsItem {
+) *genhighbay.StudioDesignDocs {
 	out := emptyStudioDesignDocs()
 	if len(authored) == 0 {
 		return out
@@ -172,7 +172,7 @@ func studioDesignDocsFromAuthored(
 	}
 	out.MarkdownFiles = mdFiles
 	for _, ref := range parsed.Refs {
-		out.Refs = append(out.Refs, &genhighbay.StudioDesignDocRefItem{
+		out.Refs = append(out.Refs, &genhighbay.StudioDesignDocRef{
 			File:   ref.File,
 			Line:   ref.Line,
 			Kind:   string(ref.Kind),
@@ -203,7 +203,7 @@ func derefStr(p *string) string {
 func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	ctx context.Context,
 	principal Principal,
-) (*genhighbay.StudioSnapshotResult, error) {
+) (*genhighbay.StudioSnapshot, error) {
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
 
@@ -255,7 +255,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		diagMsg := err.Error()
 		res := buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateFailed, false,
-			[]*genhighbay.StudioDesignDiagnosticItem{{Code: "compile_error", Message: diagMsg}},
+			[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: diagMsg}},
 			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
 		)
 		res.HeadCommit = &commit
@@ -273,7 +273,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	var (
 		sysEval      *designeval.SystemEvaluation
 		refreshState = storyRefreshStateNone
-		extraDiags   []*genhighbay.StudioDesignDiagnosticItem
+		extraDiags   []*genhighbay.StudioDesignDiagnostic
 	)
 	if hasGo {
 		goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
@@ -293,7 +293,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			if evalErr != nil {
 				msg := designeval.GenerationDiagnostic(evalErr)
 				refreshState = storyRefreshStateFailed
-				extraDiags = []*genhighbay.StudioDesignDiagnosticItem{{
+				extraDiags = []*genhighbay.StudioDesignDiagnostic{{
 					Code:    "compile_error",
 					Message: msg,
 				}}
@@ -319,13 +319,13 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	return res, nil
 }
 
-// studioChangeCardSnapshot builds the 4-layer StudioSnapshotResult for an owned
+// studioChangeCardSnapshot builds the 4-layer StudioSnapshot for an owned
 // Change Card's confirmed or proposed revision.
 func (c *ControlPlane) studioChangeCardSnapshot(
 	ctx context.Context,
 	principal Principal,
 	p *genhighbay.GetStudioSnapshotPayload,
-) (*genhighbay.StudioSnapshotResult, error) {
+) (*genhighbay.StudioSnapshot, error) {
 	changeID := *p.ChangeID
 	c.mu.RLock()
 	record, exists, err := c.cards.load(changeID)
@@ -478,9 +478,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		opDiag,
 	)
 	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designCommit != "")
-	var extraDiags []*genhighbay.StudioDesignDiagnosticItem
+	var extraDiags []*genhighbay.StudioDesignDiagnostic
 	if opState == storyRefreshStateFailed && opDiag != "" {
-		extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnosticItem{
+		extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnostic{
 			Code:    "compile_error",
 			Message: opDiag,
 		})

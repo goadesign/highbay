@@ -515,7 +515,7 @@ func skipWithoutNodeWebSocket(t *testing.T, node string) {
 	}
 }
 
-func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay.ChangeCardResult {
+func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay.ChangeCard {
 	t.Helper()
 	prompt := "Route " + subject + " to a manager."
 	briefJSON, err := json.Marshal(&genhighbay.BeginChangePayload{Brief: prompt})
@@ -552,12 +552,12 @@ func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 	require.Equal(t, http.StatusOK, resp.StatusCode, "proposing %s: %s", brief.ChangeID, answer)
-	card, err := genhighbay.DecodeChangeCardResult(answer)
+	card, err := genhighbay.DecodeChangeCard(answer)
 	require.NoError(t, err)
 	return card
 }
 
-func readChange(t *testing.T, origin, credential, id string) *genhighbay.ChangeCardResult {
+func readChange(t *testing.T, origin, credential, id string) *genhighbay.ChangeCard {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin+"/changes/"+url.PathEscape(id), nil)
 	require.NoError(t, err)
@@ -569,7 +569,7 @@ func readChange(t *testing.T, origin, credential, id string) *genhighbay.ChangeC
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 	require.Equal(t, http.StatusOK, resp.StatusCode, "reading %s: %s", id, answer)
-	card, err := genhighbay.DecodeChangeCardResult(answer)
+	card, err := genhighbay.DecodeChangeCard(answer)
 	require.NoError(t, err)
 	return card
 }

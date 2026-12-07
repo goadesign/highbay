@@ -204,6 +204,16 @@ evidence.
     result. Model `Error(...)` at the narrowest Goa scope (method vs. service
     vs. API—never list method-specific errors at service scope merely for
     constructor convenience).
+  - A type name states what a value is (a domain noun such as `DesignUpdate`,
+    `SkepticFinding`, `DesignTextSource`); field and parameter names state its
+    role at one use site (`from`, `base`, `items`). Never name a domain or union
+    type after a calling method, field, preposition, direction, or container
+    (`SetAsideChangeFrom`, `AddToBuildBase`, `From`, `Input`, `Context`,
+    `SkepticFindingInput`, `DesignUpdateItem`, `StudioDesignDocsItem`), and give
+    every `OneOf` union an explicit domain `TypeName(...)` so Goa never
+    generates field-named union types. Only top-level RPC request/response
+    envelopes (`<Method>Payload`, `<Method>Result` for single-method envelopes)
+    may carry a method name.
   - Required arrays accept `[]` unless `MinLength(1)` forbids empty; never
     encode domain meaning via `nil` vs. `[]`, and require exactly one active
     variant on `OneOf` sum types. Expected absence is a typed value; reserve

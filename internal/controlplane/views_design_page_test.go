@@ -30,24 +30,24 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	inspectDeploy.Key, inspectDeploy.Summary, inspectDeploy.IsOutcome = "read_deploy", "Check the latest deployment", false
 	finished.After = []string{inspectLogs.Key, inspectDeploy.Key}
 	refused.Key, refused.Summary, refused.BranchLabel = "approval_expired", "Ask for another approval", new("Approval expired")
-	flow.Steps = []*genhighbay.StudioFlowStepItem{first, &inspectLogs, &inspectDeploy, finished, &refused}
-	flow.Branches = []*genhighbay.StudioFlowBranchItem{{Label: *refused.BranchLabel, StepKeys: []string{refused.Key}}}
-	flow.Examples = []*genhighbay.StudioFlowExampleItem{{
+	flow.Steps = []*genhighbay.StudioFlowStep{first, &inspectLogs, &inspectDeploy, finished, &refused}
+	flow.Branches = []*genhighbay.StudioFlowBranch{{Label: *refused.BranchLabel, StepKeys: []string{refused.Key}}}
+	flow.Examples = []*genhighbay.StudioFlowExample{{
 		Key: "roll_back", Title: "Responder approves the rollback", Input: "Errors rose after the deploy.",
 		Expect: "The team sees the rollback complete.", VerificationKind: "deterministic",
 		StepValues: map[string]string{inspectLogs.Key: "The error rate doubled."},
 	}}
 	// The saved evaluation groups steps that can run together. The page reads
 	// those groups and the alternate path without constructing another graph.
-	tick := func(index int, branch, example *string, steps ...*genhighbay.StudioFlowStepItem) *genhighbay.TraceTickItem {
-		value := &genhighbay.TraceTickItem{FlowKey: flow.Key, TickIndex: index, BranchLabel: branch, ExampleKey: example}
+	tick := func(index int, branch, example *string, steps ...*genhighbay.StudioFlowStep) *genhighbay.TraceTick {
+		value := &genhighbay.TraceTick{FlowKey: flow.Key, TickIndex: index, BranchLabel: branch, ExampleKey: example}
 		for _, step := range steps {
-			value.Steps = append(value.Steps, &genhighbay.TraceStepCueItem{StepKey: step.Key, C4EdgeKeys: []string{}})
+			value.Steps = append(value.Steps, &genhighbay.TraceStepCue{StepKey: step.Key, C4EdgeKeys: []string{}})
 		}
 		return value
 	}
 	caseKey := &flow.Examples[0].Key
-	evaluation.TraceTicks = []*genhighbay.TraceTickItem{
+	evaluation.TraceTicks = []*genhighbay.TraceTick{
 		tick(0, nil, caseKey, first), tick(1, nil, caseKey, &inspectLogs, &inspectDeploy), tick(2, nil, caseKey, finished),
 		tick(0, refused.BranchLabel, nil, first), tick(1, refused.BranchLabel, nil, &refused),
 	}
@@ -94,7 +94,7 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	evaluation.Decisions = nil
 	service := evaluation.ServiceContracts[0]
 	service.Title, service.DocFile = "Intake", new("docs/design/intake.md")
-	service.Methods = []*genhighbay.StudioMethodItem{
+	service.Methods = []*genhighbay.StudioMethod{
 		{
 			Name: "Ingest", Kind: "http", ExposureKey: "http/Ingest", DocSymbol: "intake.Ingest",
 			Access: []*genhighbay.StudioContractAccess{}, Callers: []*genhighbay.StudioMethodCaller{}, Errors: []*genhighbay.StudioContractError{},
@@ -130,7 +130,7 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	wire := *grpcMethod.Wire
 	wire.ProtocolMethod = new("IncidentIntake/IngestPriority")
 	grpcMethod.Wire = &wire
-	updatedService.Methods = []*genhighbay.StudioMethodItem{service.Methods[0], &grpcMethod}
+	updatedService.Methods = []*genhighbay.StudioMethod{service.Methods[0], &grpcMethod}
 	updated.ServiceContracts[0] = &updatedService
 	authored["design/stories/incidents.go"] = "package stories // pending\n"
 	newOp := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "pending", updated, authored)
@@ -287,7 +287,7 @@ page.close();
 // project rows and every design read still use the actual Change Card.
 type runningDesignPageFixture struct {
 	*ControlPlane
-	change *genhighbay.ChangeCardResult
+	change *genhighbay.ChangeCard
 }
 
 func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
@@ -311,12 +311,12 @@ type layoutPageFixture struct{ *ControlPlane }
 
 func (fixture layoutPageFixture) GetStudioSnapshot(
 	ctx context.Context, payload *genhighbay.GetStudioSnapshotPayload,
-) (*genhighbay.StudioSnapshotResult, error) {
+) (*genhighbay.StudioSnapshot, error) {
 	snapshot, err := fixture.ControlPlane.GetStudioSnapshot(ctx, payload)
 	if err != nil {
 		return nil, err
 	}
-	snapshot.ServicesViews = []*genhighbay.StudioModelViewItem{{ViewKey: "containers"}}
+	snapshot.ServicesViews = []*genhighbay.StudioModelView{{ViewKey: "containers"}}
 	return snapshot, nil
 }
 

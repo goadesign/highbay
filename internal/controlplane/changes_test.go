@@ -583,7 +583,7 @@ func TestChangeListOperationsFollowTheRoleTable(t *testing.T) {
 
 // writeListedRun publishes a finished verification run of card for owner
 // under runsDir, with its report, as a verify-run supervisor leaves it.
-func writeListedRun(t *testing.T, runsDir, owner string, card *genhighbay.ChangeCardResult, runID string, accepted time.Time, passed bool) {
+func writeListedRun(t *testing.T, runsDir, owner string, card *genhighbay.ChangeCard, runID string, accepted time.Time, passed bool) {
 	t.Helper()
 	writeListedRunAt(t, runsDir, owner, card, runID, accepted, passed, strings.Repeat("1", 40))
 }
@@ -591,7 +591,7 @@ func writeListedRun(t *testing.T, runsDir, owner string, card *genhighbay.Change
 // writeListedRunAt binds a complete fixture report and request to the supplied
 // candidate, including a real commit for public-consumer branch recovery tests.
 func writeListedRunAt(
-	t *testing.T, runsDir, owner string, card *genhighbay.ChangeCardResult,
+	t *testing.T, runsDir, owner string, card *genhighbay.ChangeCard,
 	runID string, accepted time.Time, passed bool, commit string,
 ) {
 	t.Helper()
