@@ -35,6 +35,9 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	initial, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, initial.Waiting, 4, "two proposals, one question, and one agent request")
+	assert.Equal(t, []*genhighbay.WorkspaceProposal{{
+		ChangeID: owned.ChangeID, RequestRevision: owned.RequestRevision, Summary: owned.Summary,
+	}}, initial.ReadyProposals, "the unanswered question keeps the other proposal out of agreement")
 	listed, err := cp.ListChanges(guide)
 	require.NoError(t, err)
 	assert.Equal(t, listed.Version, initial.Version)
@@ -48,6 +51,7 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	require.Len(t, partial.Designing, 1)
 	assert.Equal(t, readable.ChangeID, partial.Designing[0].ChangeID)
 	require.Len(t, partial.Waiting, 3)
+	assert.Empty(t, partial.ReadyProposals)
 	var questions []*genhighbay.WorkspaceQuestion
 	for _, item := range partial.Waiting {
 		if question, ok := item.Request.AsQuestion(); ok {
@@ -88,6 +92,26 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, repaired.Unreadable)
 	assert.Equal(t, initial.Waiting, repaired.Waiting)
+}
+
+// TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement reports each
+// revision where the owner can read it, even after rerunning the merged checks.
+func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) {
+	t.Parallel()
+	agreed := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "agreed", Summary: "Cap refunds", Status: StatusConfirmed}
+	proposal := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "update", Summary: "Review larger refunds", Status: StatusNeedsConfirmation}
+	result := workspaceOverview(&projectChanges{
+		list: &genhighbay.ChangeList{}, team: &genhighbay.TeamSnapshot{},
+		records: []storedChangeCard{{card: agreed, proposed: &storedRevision{card: proposal}}},
+		held: &genhighbay.StartedBuild{
+			RequestRevision: agreed.RequestRevision,
+			Taking:          genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}),
+		},
+		heldID:           agreed.ChangeID,
+		mergedAgreements: []buildAgreement{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}},
+	})
+	assert.Equal(t, []*genhighbay.WorkspaceChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, State: "merged"}}, result.Merged)
+	assert.Equal(t, []*genhighbay.WorkspaceChange{{ChangeID: proposal.ChangeID, Summary: proposal.Summary, State: "proposal"}}, result.Designing)
 }
 
 // TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged proves that a corrupt
