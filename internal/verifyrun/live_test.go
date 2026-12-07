@@ -167,7 +167,8 @@ func fakeSuiteLive() int {
 	}
 	if mode == "ready-services" {
 		ready := suite.LiveReady{
-			URL: "http://127.0.0.1:4100",
+			URL:         "http://127.0.0.1:4100",
+			Environment: "sim",
 			Services: map[string]suite.LiveService{
 				"intake": {URL: "http://127.0.0.1:4100", PromptIDs: []string{"intake.classify"}},
 				"triage": {URL: "http://127.0.0.1:4101", PromptIDs: []string{}},
@@ -836,6 +837,7 @@ func TestLiveProcessRelaysAndValidatesMultiServiceRegistry(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, p.Stop()) })
 		assert.Equal(t, "http://127.0.0.1:4100", p.URL)
+		assert.Equal(t, "sim", p.Environment)
 		assert.Equal(t, map[string]suite.LiveService{
 			"intake": {URL: "http://127.0.0.1:4100", PromptIDs: []string{"intake.classify"}},
 			"triage": {URL: "http://127.0.0.1:4101", PromptIDs: []string{}},

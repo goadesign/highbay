@@ -220,7 +220,7 @@ func writeStudioPassFixture(
 			AcceptedAt: build.StartedAt.Add(afterStart), Plan: plan,
 			StoryContext: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-				AttemptID: build.AttemptID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
+				TargetID: build.newestAcceptedTarget().ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
 			},
 		},
 		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http/httptest"
 	"net/url"
@@ -163,7 +164,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	stopCtx, cancelStop := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancelStop()
 	phaseStart = time.Now()
-	stopped, err := genhighbay.DecodeStopLiveTargetResult(trustedSuiteCall(t, stopCtx, client, "stop_live_target", []byte(`{}`)))
+	stopped, err := genhighbay.DecodeStopLiveTargetResult(trustedSuiteCall(t, stopCtx, client, "stop_live_target", []byte(fmt.Sprintf(`{"candidate_commit":%q}`, candidateCommit))))
 	t.Logf("stop live target: %s", time.Since(phaseStart))
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)
@@ -268,6 +269,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	approveArgs, err := genhighbay.EncodeApproveMergePayload(&genhighbay.ApproveMergePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		CandidateCommit: candidateCommit, ReportDigest: done.Report.ReportDigest,
+		TargetID: run.TargetID, RunID: run.RunID,
 	})
 	require.NoError(t, err)
 	approvalCtx, cancelApproval := context.WithTimeout(t.Context(), journeyOwnerWait)
@@ -278,7 +280,8 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	suiteID := promotion.Binaries[0] + "_acceptance"
 	const environment = "scripted-model"
 	want := &genhighbay.PromotionApproval{
-		ApprovedBy:      "operator@example.com",
+		ApprovedBy: "operator@example.com",
+		TargetID:   run.TargetID, RunID: run.RunID, Agreements: run.Agreements,
 		ReportDigest:    done.Report.ReportDigest,
 		CandidateCommit: candidateCommit,
 		SuiteID:         suiteID,

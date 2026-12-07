@@ -374,6 +374,16 @@ func RebuildFromScratchHighbayPath(targetID string) string {
 	return fmt.Sprintf("/build/target/%v/rebuild", targetID)
 }
 
+// VerifyBuildTargetHighbayPath returns the URL path to the highbay service verify_build_target HTTP endpoint.
+func VerifyBuildTargetHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/verify", targetID)
+}
+
+// ListTargetVerificationsHighbayPath returns the URL path to the highbay service list_target_verifications HTTP endpoint.
+func ListTargetVerificationsHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/verifications", targetID)
+}
+
 // RunChecksAgainHighbayPath returns the URL path to the highbay service run_checks_again HTTP endpoint.
 func RunChecksAgainHighbayPath(targetID string) string {
 	return fmt.Sprintf("/build/target/%v/check-again", targetID)

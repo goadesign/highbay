@@ -302,6 +302,14 @@ func (c *ControlPlane) SendTeamMessage(
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
 	}
+	if trial, ok := p.Context.AsLiveTarget(); ok {
+		if p.To != "builder" || p.ServiceKey != nil {
+			return nil, genhighbay.MakeUnprocessable(errors.New("Send a trial request to a Builder and select its service in the trial context."))
+		}
+		message := *p
+		message.ServiceKey = trial.ServiceKey
+		return postTeamMessage(ctx, team, &message, nil)
+	}
 	if p.ServiceKey != nil && p.To != "builder" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("service_key targets only a builder worker"))
 	}
@@ -732,7 +740,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		} else if count := len(state.Finished); count > 0 {
 			finished := state.Finished[count-1]
 			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
-			result.Merged, result.Dropped = finished.Merged, !finished.Merged
+			result.Merged, result.Dropped = finished.Merge != nil, finished.Merge == nil
 		}
 	}
 	if loadErr == nil && found {

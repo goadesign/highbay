@@ -114,10 +114,9 @@ func checkableMerges(state projectBuilds, taking *genhighbay.StartedBuild) []*ge
 		return targets
 	}
 	for _, build := range state.Finished {
-		if build.Merged && build.ChecksOnly {
-			target := build.Targets[len(build.Targets)-1]
+		if target := build.mergedTarget(); target != nil && build.ChecksOnly {
 			if target.Cause != buildTargetCheckAgain {
-				targets = append(targets, buildTargetResult(&target))
+				targets = append(targets, buildTargetResult(target))
 			}
 		}
 	}
@@ -172,10 +171,18 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		StudioBuild: true, AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(taking.Taking.Kind() == genhighbay.BuildDispositionKindMerged)
+		state.finishCurrentBuild(observedBuildMerge(taking.Taking))
 	}
 	state.Current = &saved
 	return saved, c.cards.saveProjectBuilds(state)
+}
+
+// checksCurrentProject requires the exact project commit accepted when the
+// owner reopened a completed check, without imposing new Builder work.
+func (saved buildFile) checksCurrentProject(candidate string) bool {
+	target := saved.newestAcceptedTarget()
+	return target != nil && target.Cause == buildTargetCheckAgain && saved.TestWriterOnly &&
+		target.ProjectCommit == candidate && saved.AssembledCommit == candidate
 }
 
 // sameAcceptedTarget compares the identity held by two reads of one build.

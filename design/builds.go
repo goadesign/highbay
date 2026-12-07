@@ -135,6 +135,9 @@ var BuildPassed = Type("BuildPassed", func() {
 
 // BuildMerged says the user took the open build.
 var BuildMerged = Type("BuildMerged", func() {
+	Attribute("target_id", BuildTargetID, "Exact accepted target whose candidate and tests reached the project branch.")
+	Attribute("run_id", String, "Passed verification run matching the integrated result.", func() { MinLength(1) })
+	Required("target_id", "run_id")
 	Description("The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; Adding new agreements still checks the current project and design.")
 })
 
@@ -311,7 +314,8 @@ var RequiredTest = Type("RequiredTest", func() {
 	Attribute("scenario", String, "Scenario name the evaluation suite declares for the flow.")
 	Attribute("hook", String, "Hook method the test writer implements for the scenario.")
 	Attribute("example_ids", ArrayOfRequired(String, func() { MinLength(1) }), "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.")
-	Required("story", "flow_key", "scenario", "hook")
+	Attribute("touching_agreements", ArrayOf(BuildAgreement), "Agreements that added or changed this flow, in build order.")
+	Required("story", "flow_key", "scenario", "hook", "touching_agreements")
 })
 
 // ConfirmedAnswer is one question of the agreed revision with the answer the

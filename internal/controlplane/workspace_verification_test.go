@@ -182,7 +182,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			assert.Empty(t, live.Plan.RequestRevision, "live requests do not persist a verification revision")
 			wantLive.WorkDir = filepath.Join(liveDirs[0], "work")
 			assert.Equal(t, wantLive, withoutReport(live.Plan), "the live copy runs accepted tests, not candidate-owned eval code")
-			_, err = cp.StopLiveTarget(builder)
+			_, err = cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: livePayload.CandidateCommit})
 			require.NoError(t, err)
 			run, err := cp.VerifyChange(builder, verifyPayload)
 			require.NoError(t, err)
@@ -545,8 +545,10 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	_, verifyErr := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
 		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
 	})
+	target := mustOpenBuildFile(t, cp).newestAcceptedTarget()
 	_, approveErr := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), &genhighbay.ApproveMergePayload{
 		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate, ReportDigest: strings.Repeat("a", 64),
+		TargetID: genhighbay.BuildTargetID(target.ID), RunID: verifyrun.NewRunID(),
 	})
 	for _, tc := range []struct {
 		reader string

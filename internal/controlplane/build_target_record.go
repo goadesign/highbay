@@ -140,6 +140,8 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 	}
 	if count := len(build.Targets); count > 0 && build.Targets[count-1].ID != accepted.ID {
 		progress.PreviousTarget = buildTargetResult(&build.Targets[count-1].buildTarget)
+	} else if build.AssembledCommit != "" && build.TargetSetup.State == "ready" {
+		progress.AssembledCommit = &build.AssembledCommit
 	}
 	switch build.TargetSetup.State {
 	case "preparing":

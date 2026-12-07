@@ -1,0 +1,551 @@
+// These tests follow saved verification, approval, and live-trial controls through the served page.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/require"
+)
+
+// verificationPageFixture exposes saved run observations and the outcomes of
+// exact-target actions. The operation tests cover the server's admission rules.
+type verificationPageFixture struct {
+	*ControlPlane
+	mu       sync.Mutex
+	target   *genhighbay.BuildTargetProgress
+	current  *genhighbay.VerificationReviewResult
+	earlier  *genhighbay.VerificationReviewResult
+	previous *genhighbay.VerifiedBuildTarget
+	tip      string
+	approval *genhighbay.PromotionApproval
+	merged   *genhighbay.MergedBranch
+	live     genhighbay.LiveTargetLifecycle
+	model    *genhighbay.ModelConnection
+}
+
+// TestViewsPageKeepsApprovalOnTheExactRun selects an earlier report, then
+// retries a refused merge using the saved approval and the newly observed tip.
+func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	failed, ok := fixture.earlier.State.AsCompleted()
+	require.True(t, ok)
+	failed.Report.Counts.Required, failed.Report.Counts.Passed = 2, 1
+	failed.Report.Scenarios = []*genhighbay.VerificationScenario{
+		{ID: "refund_limit", Outcome: "failed", Error: new("A refund above the limit was accepted.")},
+		{ID: "holdout_01", Outcome: "passed"},
+	}
+	fixture.earlier.Review.StoryContext = genhighbay.NewRunStoryEvidenceRecorded(&genhighbay.RecordedRunStory{
+		BuildNumber: 1, BuildStartedAt: fixture.earlier.AcceptedAt,
+		Stories: []*genhighbay.StorySummary{}, CheckedServices: []string{}, ChangedFlowKeys: []string{},
+		Mapping: genhighbay.NewRunStoryTestMappingNotRecordedForEvaluator(&genhighbay.RunEvaluatorMappingUnknown{}),
+		TestCoverage: genhighbay.NewRunTestCoverageEvidenceRecorded(&genhighbay.RecordedTestCoverage{
+			Report: 1, Answers: []*genhighbay.ConfirmedAnswer{}, Examples: []*genhighbay.AcceptanceExample{},
+			CoverageStatements: []*genhighbay.TestCoverageStatement{{
+				Scenario: "refund_limit", Explanation: "The refund limit is enforced.", QuestionIds: []genhighbay.TestCoverageReference{},
+				ExampleIds: []genhighbay.TestCoverageReference{},
+			}},
+		}),
+	})
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "earlier": fixture.earlier.RunID,
+		"target": fixture.current.TargetID, "tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+	}, `
+const dialog = (page) => page.$('main[data-view="verdict"]');
+const findButton = (page, text) => page.$$("button").find(button => button.textContent.trim() === text && !button.disabled);
+const link = (page, text) => page.$$("main a").find(item => item.textContent.trim() === text);
+const search = "?change=" + input.change + "&verdict=" + input.run;
+let page = await openPage(origin, {link: input.link, search});
+const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
+expect(page.text("main h1") === "1 test passed", "the verdict did not show the current result");
+link(page, "See verification evidence").click();
+const picker = await until(() => page.$('main[data-view="verification-evidence"] select'), "the run picker did not open");
+picker.value = input.earlier;
+picker.dispatchEvent(new page.win.Event("change", {bubbles: true}));
+await until(() => page.text("main").includes("1 test failed"), "the earlier report did not reopen");
+expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("run=" + input.earlier),
+  "the evidence address lost the originating verdict or the selected check");
+expect(!findButton(page, "Approve and merge"), "the earlier failed report offered approval");
+expect(page.text("main").includes("holdout_01"), "the report did not preserve the anonymous scenario identifier");
+expect(page.text('li[data-outcome="failed"] div p:first-child') === "A refund above the limit was accepted.",
+  "the failed scenario did not lead with its observed failure");
+link(page, "‹ Verdict").click();
+const restored = await until(() => findButton(page, "Approve and merge"), "returning to the verdict did not reopen the current run");
+expect(page.win.location.search === search, "returning to the verdict changed which run was selected");
+restored.click();
+const initial = await until(() => page.sent("POST", "/changes/" + input.change + "/approve-and-merge")[0],
+  "the current passed run was not sent for approval");
+expect(initial.body.run_id === input.run && initial.body.target_id === input.target &&
+  initial.body.expected_head_commit === input.tip && initial.body.target_branch === "main",
+  "approval did not name the exact run, target and observed destination");
+await until(() => dialog(page) && page.text("main").includes("Your approval is saved.") &&
+  page.text("main").includes("The branch moved"), "the refused merge did not retain the approval or explain the refusal");
+expect(!findButton(page, "Approve and merge"), "the saved approval offered to approve again");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-1", search});
+const merge = await until(() => findButton(page, "Merge"), "reopening the approved run lost its retry");
+expect(page.text("main").includes(input.newTip.slice(0, 8)), "the retry did not show the new destination commit");
+merge.click();
+const retry = await until(() => page.sent("POST", "/changes/" + input.change + "/merge")[0], "retry did not send Merge");
+expect(retry.body.run_id === input.run && retry.body.target_id === input.target &&
+  retry.body.expected_head_commit === input.newTip && retry.body.report_digest === initial.body.report_digest,
+  "retry did not keep the approval and use the newly observed tip");
+expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
+  "retry recorded approval again");
+await until(() => page.text("main h1") === "Merged into main", "the landed result did not reopen");
+const doc = link(page, "Read merged design doc");
+expect(doc?.search.includes("section=review-and-verification"), "the merge did not link to its repository evidence");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-2"});
+const landed = await until(() => page.$('section[aria-label="Merged"] a[href="/views' + search + '"]'),
+  "Project did not retain the exact landed verdict link");
+landed.click();
+await until(() => page.text("main h1") === "Merged into main", "the saved merge was lost after reopening from Project");
+page.close();
+`)
+}
+
+// TestViewsPageKeepsSupersededApprovalReadable opens an earlier approval after
+// a new verification has replaced that run as the target's merge choice.
+func TestViewsPageKeepsSupersededApprovalReadable(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	original := fixture.current
+	_, err := fixture.ApproveAndMerge(t.Context(), &genhighbay.ApproveAndMergePayload{RunID: original.RunID})
+	require.ErrorContains(t, err, "The branch moved")
+	fixture.earlier = original
+	fixture.current = pageVerification("newer-result", original.TargetID, original.Agreements, true)
+	fixture.target.LatestRun.RunID = fixture.current.RunID
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{"change": original.ChangeID, "earlier": original.RunID}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.earlier});
+await until(() => page.$('main[data-view="verdict"]'), "the earlier approved result did not open");
+expect(!page.$$("main button").some(button => button.textContent.trim() === "Merge"),
+  "the superseded result still offered to retry its merge");
+expect(page.text("main h1") === "Approval on record", "the earlier approval still claimed a pending merge");
+const approval = page.$$("main a").find(link => link.textContent === "Verification and approval record");
+approval.click();
+await until(() => page.text("main").includes("Approved by"), "the superseded approval record could not be read");
+page.close();
+`)
+}
+
+// TestViewsPageOnlyTriesTheObservedCandidate refuses to show another result's
+// services and qualifies Stop with the candidate the owner actually saw.
+func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.current.ChangeID, "run": fixture.current.RunID,
+		"target": fixture.current.TargetID, "candidate": fixture.current.CandidateCommit,
+	}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
+const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
+const panel = '#live-trial[open]';
+const open = await until(() => button("Try it first"), "the passed verdict did not offer to try its result");
+open.click();
+await until(() => page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
+expect(!page.text(panel).includes("127.0.0.1") && !button("Stop running result", panel), "the trial exposed another candidate");
+button("Ask a Builder to start it", panel).click();
+const request = await until(() => page.sent("POST", "/team/messages")[0], "the browser did not ask the Builder to start the result");
+expect(request.body.to === "builder" && request.body.context.type === "live_target" &&
+  request.body.context.value.target_id === input.target && request.body.context.value.candidate_commit === input.candidate,
+  "the trial request did not name the selected build and candidate");
+await until(() => page.text(panel).includes("http://127.0.0.1:8101") && page.text(panel).includes("chat-assist") &&
+  page.text(panel).includes("rev-two") && page.text(panel).includes("test-model"), "the observed result's service, prompt and active model did not appear");
+const service = await until(() => page.$(panel + " .trial-form select"), "the running services could not be selected");
+service.value = "receipts";
+service.dispatchEvent(new page.win.Event("change", {bubbles: true}));
+const message = page.$(panel + " textarea");
+const setWords = Object.getOwnPropertyDescriptor(page.win.HTMLTextAreaElement.prototype, "value").set;
+setWords.call(message, "Try sending a receipt.");
+message.dispatchEvent(new page.win.Event("input", {bubbles: true}));
+const ask = await until(() => button("Ask Builder", panel), "the specific service request was unavailable");
+ask.click();
+const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");
+expect(selected.body.service_key === undefined && selected.body.context.value.service_key === "receipts",
+  "the trial request must select its service only inside the trial context");
+await until(() => page.text(panel).includes("Request sent to the Builder."), "the selected service request was refused");
+const model = await until(() => page.$(panel + " .trial-model input"), "the next-start model form did not open");
+const setValue = Object.getOwnPropertyDescriptor(page.win.HTMLInputElement.prototype, "value").set;
+setValue.call(model, "next-model");
+model.dispatchEvent(new page.win.Event("input", {bubbles: true}));
+const saveModel = await until(() => button("Use for next start", panel), "the next-start model could not be saved");
+saveModel.click();
+const configured = await until(() => page.sent("POST", "/cp1/model")[0], "the next-start model was not sent");
+expect(configured.body.model_name === "next-model" && configured.body.provider === "anthropic",
+  "the model form did not send the selected provider and model");
+await until(() => page.text(panel).includes("Model saved for the next start.") &&
+  page.text(panel).includes("In use · anthropic · test-model"), "saving the next model changed the running model");
+const stop = await until(() => button("Stop running result", panel), "the observed candidate could not be stopped");
+stop.click();
+const requestStop = await until(() => page.sent("DELETE", "/live-target")[0], "the browser did not send Stop");
+expect(new page.win.URLSearchParams(requestStop.search).get("candidate_commit") === input.candidate,
+  "Stop did not name the observed candidate");
+await until(() => !page.text(panel).includes("http://127.0.0.1:8101") && button("Ask a Builder to start it", panel),
+  "the stopped candidate remained visible as running");
+page.close();
+`)
+}
+
+// TestViewsPageRecognizesAnEarlierRunningCandidate finds the exact candidate
+// from an earlier verdict even when the live start has no current target ID.
+func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	target := genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	fixture.earlier = pageVerification("earlier-pass", target, fixture.current.Agreements, true)
+	fixture.earlier.CandidateCommit = strings.Repeat("e", 40)
+	fixture.earlier.Review.Approval = genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{
+		Reason: "Review the current result for approval.",
+	})
+	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
+		CandidateCommit: fixture.earlier.CandidateCommit, URL: "http://127.0.0.1:8103",
+		StartedAt: fixture.earlier.AcceptedAt, Prompts: []*genhighbay.LivePrompt{}, ActiveModel: fixture.model,
+		Services: []*genhighbay.LiveServiceTarget{{ServiceKey: "refunds", URL: "http://127.0.0.1:8103", AvailablePrompts: []string{}}},
+	})
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
+const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
+const panel = '#live-trial[open]';
+const open = await until(() => button("Try it first"), "the earlier passed verdict did not offer a trial");
+open.click();
+await until(() => page.text(panel).includes("http://127.0.0.1:8103") ||
+  page.text(panel).includes("A different result is running."), "the browser never observed the running candidate");
+expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop running result", panel),
+  "the earlier running candidate did not show its services and Stop without a target ID");
+page.close();
+`)
+}
+
+// TestViewsPageChecksTheCurrentTargetFromHistoricalEvidence starts a new check
+// of the current target while the selected report is from the previous target.
+func TestViewsPageChecksTheCurrentTargetFromHistoricalEvidence(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	fixture.earlier.TargetID = genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.current.ChangeID, "run": fixture.current.RunID,
+		"earlier": fixture.earlier.RunID, "target": fixture.current.TargetID,
+	}, `
+const page = await openPage(origin, {link: input.link,
+  search: "?change=" + input.change + "&verdict=" + input.run + "&view=evidence&run=" + input.earlier});
+const check = await until(() => page.$$("main button").find(button => button.textContent === "Check again" && !button.disabled),
+  "earlier evidence could not start a fresh check of the current target");
+expect(page.text("main").includes("1 test failed"), "the check action displaced the earlier evidence");
+check.click();
+await until(() => page.sent("POST", "/build/target/" + input.target + "/verify").length === 1,
+  "Check again did not send the current target");
+await until(() => page.text("main h1") === "Running tests against the assembled build", "the running check did not open in Build");
+page.close();
+`)
+}
+
+// TestViewsPageMergesTheExplicitEarlierResult confirms the saved passed run
+// before sending its identity from a failed verdict on the newer target.
+func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	failedRun := pageVerification(fixture.current.RunID, fixture.current.TargetID, fixture.current.Agreements, false)
+	fixture.current = failedRun
+	earlierTarget := *fixture.target.Target
+	earlierTarget.ID = genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	fixture.earlier = pageVerification("earlier-pass", earlierTarget.ID, failedRun.Agreements, true)
+	fixture.previous = &genhighbay.VerifiedBuildTarget{
+		Target: &earlierTarget, RunID: fixture.earlier.RunID, CandidateCommit: fixture.earlier.CandidateCommit,
+		ReportDigest: strings.Repeat("c", 64),
+	}
+	fixture.target.LatestRun.State = "failed"
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": failedRun.ChangeID, "run": failedRun.RunID, "earlier": fixture.earlier.RunID,
+		"earlierTarget": earlierTarget.ID, "tip": fixture.tip,
+	}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
+const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text && !button.disabled);
+const previous = await until(() => find("Merge last verified result", "main"), "the eligible earlier verification was unavailable");
+previous.click();
+const panel = "#verification-merge-earlier[open]";
+const confirm = await until(() => find("Merge verified result", panel), "the earlier result was not named for confirmation");
+expect(page.text(panel).includes("Apply the refund limit") && page.text(panel).includes("main"), "the confirmation omitted the agreements or destination");
+const post = "/changes/" + input.change + "/approve-and-merge";
+expect(page.sent("POST", post).length === 0, "opening the confirmation approved the result");
+confirm.click();
+const request = await until(() => page.sent("POST", post)[0], "the earlier verification was not sent");
+expect(request.body.run_id === input.earlier && request.body.target_id === input.earlierTarget &&
+  request.body.expected_head_commit === input.tip, "the failed target's identity replaced the earlier result");
+await until(() => page.text("main h1") === "Merged into main" && page.win.location.search.includes("verdict=" + input.earlier),
+  "the earlier result did not reopen where it landed");
+page.close();
+`)
+}
+
+// newVerificationPageFixture saves the agreement used by the project's open target.
+func newVerificationPageFixture(t *testing.T) *verificationPageFixture {
+	t.Helper()
+	cp := pageControlPlane(t, Options{})
+	const title = "Apply the refund limit"
+	card := mustPropose(t, cp, asCaller(pageOwner, CallerGuide), "refunds", title, refundAnalysis(title))
+	agreed, err := cp.ConfirmIntent(asCaller(pageOwner, CallerUser), &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples,
+	})
+	require.NoError(t, err)
+	target, summaries := viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
+	current := pageVerification("passed-result", target.Target.ID, summaries, true)
+	earlier := pageVerification("earlier-failure", target.Target.ID, summaries, false)
+	earlier.AcceptedAt = time.Unix(1, 0).UTC().Format(time.RFC3339)
+	target.AssembledCommit = &current.CandidateCommit
+	target.LatestRun = &genhighbay.VerificationRunSummary{
+		RunID: current.RunID, State: "passed", AcceptedAt: current.AcceptedAt, InputsCurrent: true,
+	}
+	model := &genhighbay.ModelConnection{Connection: genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{
+		Provider: "anthropic", ModelName: "test-model",
+	})}
+	return &verificationPageFixture{
+		ControlPlane: cp, target: target, current: current, earlier: earlier, tip: strings.Repeat("b", 40), model: model,
+		live: genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
+			CandidateCommit: strings.Repeat("f", 40), URL: "http://127.0.0.1:8100", StartedAt: current.AcceptedAt,
+			Prompts: []*genhighbay.LivePrompt{}, ActiveModel: model,
+		}),
+	}
+}
+
+// pageVerification supplies a saved result with a public or anonymous scenario identifier.
+func pageVerification(
+	runID string, targetID genhighbay.BuildTargetID, agreements []*genhighbay.AgreedChangeSummary, passed bool,
+) *genhighbay.VerificationReviewResult {
+	latest := agreements[len(agreements)-1]
+	counts := &genhighbay.VerificationCounts{Required: 1}
+	outcome, scenario := "failed", "holdout_01"
+	approval := genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{Reason: "This check failed."})
+	if passed {
+		counts.Passed, outcome, scenario = 1, "passed", "refund_limit"
+		approval = genhighbay.NewRunApprovalObservationAvailable(&genhighbay.RunApprovalAvailable{})
+	} else {
+		counts.Failed = 1
+	}
+	return &genhighbay.VerificationReviewResult{
+		RunID: runID, ChangeID: latest.ChangeID, RequestRevision: latest.RequestRevision, TargetID: targetID,
+		Agreements: agreements, AcceptedAt: time.Unix(2, 0).UTC().Format(time.RFC3339),
+		CandidateCommit: strings.Repeat("c", 40), SuiteCommit: strings.Repeat("d", 40), InputsCurrent: passed,
+		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
+			SuiteID: "refund-tests", Environment: "simulated devices", Report: &genhighbay.BuilderVerificationReport{
+				ReportDigest: strings.Repeat("c", 64), Passed: passed, Counts: counts,
+				Scenarios: []*genhighbay.VerificationScenario{{ID: scenario, Outcome: outcome}},
+			},
+		}),
+		Review: &genhighbay.VerificationReview{
+			StoryContext:  genhighbay.NewRunStoryEvidenceNotRecorded(&genhighbay.RunStoryNotRecorded{}),
+			BinaryDigests: map[string]string{"refunds": strings.Repeat("b", 64)}, Approval: approval,
+		},
+	}
+}
+
+// pageRunSummary converts the fixture's review to the general run list representation.
+func pageRunSummary(review *genhighbay.VerificationReviewResult) *genhighbay.VerificationRun {
+	return &genhighbay.VerificationRun{
+		RunID: review.RunID, ChangeID: review.ChangeID, RequestRevision: review.RequestRevision,
+		TargetID: review.TargetID, Agreements: review.Agreements, AcceptedAt: review.AcceptedAt,
+		CandidateCommit: review.CandidateCommit, SuiteCommit: review.SuiteCommit,
+		State: review.State, InputsCurrent: review.InputsCurrent, TestSource: review.TestSource,
+	}
+}
+
+// GetWorkspace reports either the open target or the saved landed result.
+func (fixture *verificationPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	run := fixture.current
+	workspace.TargetBranch, workspace.TargetBranchCommit = new("main"), new(fixture.tip)
+	workspace.AgreementSummaries = run.Agreements
+	workspace.ReadyAgreements, workspace.WaitingAgreements = nil, nil
+	if fixture.merged != nil {
+		if fixture.merged.RunID == fixture.earlier.RunID {
+			run = fixture.earlier
+		}
+		workspace.Merged = []*genhighbay.MergedChange{{
+			ChangeID: run.ChangeID, TargetID: run.TargetID, RunID: run.RunID, Summary: run.Agreements[0].Summary,
+			Landing: &genhighbay.BranchCommit{Branch: fixture.merged.Branch, HeadCommit: fixture.merged.HeadCommit},
+		}}
+		return workspace, nil
+	}
+	workspace.OpenBuild = &genhighbay.WorkspaceOpenBuild{
+		TargetProgress: fixture.target, ChangeID: run.ChangeID, RequestRevision: run.RequestRevision, StartedAt: run.AcceptedAt,
+	}
+	return workspace, nil
+}
+
+// ReviewVerification returns the requested immutable report and observed approval.
+func (fixture *verificationPageFixture) ReviewVerification(
+	_ context.Context, payload *genhighbay.ReviewVerificationPayload,
+) (*genhighbay.VerificationReviewResult, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	run := fixture.current
+	if payload.RunID != run.RunID {
+		run = fixture.earlier
+	}
+	if payload.RunID != run.RunID {
+		return nil, genhighbay.MakeNotFound(errors.New("The selected run does not exist."))
+	}
+	result, review := *run, *run.Review
+	if fixture.approval != nil && fixture.approval.RunID == run.RunID {
+		review.Approval = genhighbay.NewRunApprovalObservationRecorded(fixture.approval)
+	}
+	result.Review = &review
+	return &result, nil
+}
+
+// ListTargetVerifications reports both selected runs and the saved landing.
+func (fixture *verificationPageFixture) ListTargetVerifications(
+	context.Context, *genhighbay.ListTargetVerificationsPayload,
+) (*genhighbay.BuildVerificationList, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	list := &genhighbay.BuildVerificationList{
+		Runs:         []*genhighbay.VerificationRun{pageRunSummary(fixture.current), pageRunSummary(fixture.earlier)},
+		MergedBranch: fixture.merged, MergeablePreviousTarget: fixture.previous,
+	}
+	if fixture.merged == nil {
+		list.CurrentTargetID = &fixture.current.TargetID
+	}
+	return list, nil
+}
+
+// VerifyBuildTarget saves a new running observation for the current target.
+func (fixture *verificationPageFixture) VerifyBuildTarget(
+	context.Context, *genhighbay.VerifyBuildTargetPayload,
+) (*genhighbay.VerificationRun, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	run := *fixture.current
+	run.RunID = "fresh-check"
+	run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{StartedAt: run.AcceptedAt})
+	progress := *fixture.target
+	progress.LatestRun = &genhighbay.VerificationRunSummary{
+		RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt,
+	}
+	fixture.target, fixture.current = &progress, &run
+	return pageRunSummary(&run), nil
+}
+
+// ApproveAndMerge records the approval and simulates a branch movement for the current result.
+func (fixture *verificationPageFixture) ApproveAndMerge(
+	_ context.Context, payload *genhighbay.ApproveAndMergePayload,
+) (*genhighbay.MergedBranch, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	run := fixture.current
+	if payload.RunID == fixture.earlier.RunID {
+		run = fixture.earlier
+		fixture.merged = &genhighbay.MergedBranch{
+			TargetID: run.TargetID, RunID: run.RunID, MergedAgreements: run.Agreements, Branch: "main",
+			HeadCommit: strings.Repeat("a", 40), DesignDocPath: new("docs/design/index.md"),
+		}
+		return fixture.merged, nil
+	}
+	fixture.approval = &genhighbay.PromotionApproval{
+		RunID: run.RunID, TargetID: run.TargetID, Agreements: run.Agreements, ApprovedBy: pageOwner,
+		CandidateCommit: run.CandidateCommit, SuiteCommit: run.SuiteCommit, SuiteID: "refund-tests",
+		Environment: "simulated devices", ReportDigest: strings.Repeat("c", 64), ScenarioCount: 1,
+		Artifacts: map[string]string{}, TestSource: run.TestSource,
+	}
+	fixture.tip = strings.Repeat("e", 40)
+	return nil, genhighbay.MakeBranchChanged(errors.New("The branch moved before integration. Review the destination again."))
+}
+
+// MergeChange records where the approved target landed.
+func (fixture *verificationPageFixture) MergeChange(
+	context.Context, *genhighbay.MergeChangePayload,
+) (*genhighbay.MergedBranch, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	run := fixture.current
+	fixture.merged = &genhighbay.MergedBranch{
+		TargetID: run.TargetID, RunID: run.RunID, MergedAgreements: run.Agreements, Branch: "main",
+		HeadCommit: strings.Repeat("a", 40), DesignDocPath: new("docs/design/index.md"),
+	}
+	return fixture.merged, nil
+}
+
+// GetLiveTarget reports the candidate observed by the owner after a trial action.
+func (fixture *verificationPageFixture) GetLiveTarget(context.Context) (*genhighbay.LiveTargetStatus, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	return &genhighbay.LiveTargetStatus{LiveTarget: fixture.live}, nil
+}
+
+// GetModelConnection reports the model choice for the next start.
+func (fixture *verificationPageFixture) GetModelConnection(context.Context) (*genhighbay.ModelConnection, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	return fixture.model, nil
+}
+
+// ConfigureModel changes the requested choice for later launches only.
+func (fixture *verificationPageFixture) ConfigureModel(
+	_ context.Context, payload *genhighbay.ConfigureModelPayload,
+) (*genhighbay.ModelConfig, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if payload.Provider == nil || payload.ModelName == nil {
+		return nil, errors.New("the fixture expects a direct model")
+	}
+	fixture.model = &genhighbay.ModelConnection{Connection: genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{
+		Provider: *payload.Provider, ModelName: *payload.ModelName,
+	})}
+	return &genhighbay.ModelConfig{Provider: payload.Provider, ModelName: payload.ModelName}, nil
+}
+
+// SendTeamMessage acknowledges the request and lets the subsequent read observe
+// the Builder's response as a running candidate.
+func (fixture *verificationPageFixture) SendTeamMessage(
+	_ context.Context, payload *genhighbay.SendTeamMessagePayload,
+) (*genhighbay.TeamMessage, error) {
+	if payload.ServiceKey != nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("Select the service in the trial context."))
+	}
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	run := fixture.current
+	const service = "refunds"
+	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
+		CandidateCommit: run.CandidateCommit, TargetID: &run.TargetID, URL: "http://127.0.0.1:8101",
+		StartedAt: run.AcceptedAt, ActiveModel: fixture.model, Environment: new("simulation"),
+		Services: []*genhighbay.LiveServiceTarget{
+			{ServiceKey: service, URL: "http://127.0.0.1:8101", AvailablePrompts: []string{"chat-assist"}},
+			{ServiceKey: "receipts", URL: "http://127.0.0.1:8102", AvailablePrompts: []string{}},
+		},
+		Prompts: []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", AcceptedAt: run.AcceptedAt}},
+	})
+	message := fixtureTeamMessage("Start the selected result.")
+	return message, nil
+}
+
+// StopLiveTarget removes the observed process from the fixture's subsequent reads.
+func (fixture *verificationPageFixture) StopLiveTarget(
+	context.Context, *genhighbay.StopLiveTargetPayload,
+) (*genhighbay.StopLiveTargetResult, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	fixture.live = genhighbay.NewLiveTargetLifecycleNone(&genhighbay.LiveTargetNone{})
+	return &genhighbay.StopLiveTargetResult{Stopped: true, Message: "Stopped the selected result."}, nil
+}

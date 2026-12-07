@@ -43,8 +43,8 @@ func (c *ControlPlane) draftRevisionOrder(ctx context.Context, owner string, pro
 	included := make(map[string]struct{}, len(records))
 	finished := make(map[changeRevision]struct{})
 	for _, build := range state.Finished {
-		if build.Merged {
-			for _, agreement := range build.Targets[len(build.Targets)-1].Agreements {
+		if target := build.mergedTarget(); target != nil {
+			for _, agreement := range target.Agreements {
 				finished[changeRevision(agreement)] = struct{}{}
 			}
 		}
@@ -255,5 +255,7 @@ func (record storedChangeCard) revisionAt(revision string) (storedRevision, bool
 	return storedRevision{
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
 		madeFrom: file.MadeFrom, systemEval: file.SystemEval,
+		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,
+		skepticStatus: file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
 	}, true, nil
 }

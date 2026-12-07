@@ -363,7 +363,7 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 			assert.NotContains(t, body, private)
 		}
 	}
-	stopped, err := cp.StopLiveTarget(builder)
+	stopped, err := cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: commit})
 	require.NoError(t, err)
 	assert.False(t, stopped.Stopped)
 	assert.Contains(t, stopped.Message, "cleared")

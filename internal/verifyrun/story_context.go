@@ -24,15 +24,31 @@ type (
 		BuildNumber int `json:"build_number,omitempty"`
 		// BuildStartedAt distinguishes later starts of the same agreement.
 		BuildStartedAt time.Time `json:"build_started_at,omitzero"`
-		// AttemptID binds a Studio verification run to one open build attempt.
-		AttemptID string `json:"attempt_id,omitempty"`
+		// TargetID binds verification to the accepted target within a numbered build.
+		TargetID string `json:"target_id,omitempty"`
 		// BaseGeneration binds a Studio verification run to one base generation.
 		BaseGeneration *int `json:"base_generation,omitempty"`
 		// Stories is the immutable agreed Story; an empty recorded list is valid.
 		Stories []designeval.StorySummary `json:"stories,omitempty"`
+		// Agreements pins the ordered revisions and flow changes checked by this run.
+		Agreements []AgreementEvidence `json:"agreements,omitempty"`
+		// CheckedServices names the services whose existing checks passed for the candidate.
+		CheckedServices []string `json:"checked_services,omitempty"`
 		// TestCoverage freezes the selected accepted writer report; old and
 		// operator-evaluator requests omit it rather than invent a statement.
 		TestCoverage *TestCoverageSnapshot `json:"test_coverage,omitempty"`
+	}
+
+	// AgreementEvidence names the exact agreement and its changes to finished flows.
+	AgreementEvidence struct {
+		// ChangeID identifies the Change Card whose agreement contributed to the target.
+		ChangeID string `json:"change_id"`
+		// RequestRevision identifies the approved design revision.
+		RequestRevision string `json:"request_revision"`
+		// Summary is the title the owner agreed to at that revision.
+		Summary string `json:"summary"`
+		// FlowKeys includes added, modified and removed flow keys in design order.
+		FlowKeys []string `json:"flow_keys"`
 	}
 
 	// StoryContextState is a closed persistence enum; zero has explicit meaning.
@@ -115,7 +131,8 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
-		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.AttemptID != "" || s.BaseGeneration != nil || len(s.Stories) != 0 || s.TestCoverage != nil {
+		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || len(s.Stories) != 0 || s.TestCoverage != nil ||
+			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}
 	case StoryRecorded:
@@ -124,6 +141,16 @@ func (s StoryContext) check() error {
 		}
 		if s.BaseGeneration != nil && *s.BaseGeneration < 0 {
 			return errors.New("recorded Story context base_generation must be non-negative")
+		}
+		if len(s.Agreements) != 0 && (s.TargetID == "" || s.BaseGeneration == nil) {
+			return errors.New("recorded agreements require their target and base generation")
+		}
+		seen := make(map[string]bool, len(s.Agreements))
+		for _, agreement := range s.Agreements {
+			if agreement.ChangeID == "" || agreement.RequestRevision == "" || agreement.Summary == "" || seen[agreement.ChangeID] {
+				return errors.New("recorded agreement requires a unique change, revision and summary")
+			}
+			seen[agreement.ChangeID] = true
 		}
 		scenarios, _, err := designeval.StoryScenarios(s.Stories)
 		if err != nil {

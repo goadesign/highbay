@@ -151,8 +151,12 @@ type VerifyChangeRequestBody struct {
 type ApproveMergeRequestBody struct {
 	// Confirmed Change Card identifier.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Current request_revision of the confirmed Change Card.
+	// Exact agreed revision the selected run checked.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Exact build target the owner saw and selected.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Exact completed run the owner selected for approval.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 	// Full commit ID of the candidate being promoted (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
@@ -320,6 +324,12 @@ type MergeChangeRequestBody struct {
 	// the branch differs. Git has no merge that names its target branch, so a
 	// checkout that runs concurrently with a write itself is outside this check.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Exact target the selected run checked.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Exact verification run named for approval and merge.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Full commit ID at the tip of target_branch when the owner chose to merge.
+	ExpectedHeadCommit *string `form:"expected_head_commit,omitempty" json:"expected_head_commit,omitempty" xml:"expected_head_commit,omitempty"`
 }
 
 // ApproveAndMergeRequestBody is the type of the "highbay" service
@@ -336,6 +346,12 @@ type ApproveAndMergeRequestBody struct {
 	// immediately before each Git write and is refused with branch_changed when
 	// the branch differs.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Exact target the selected run checked.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Exact verification run named for approval and merge.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Full commit ID at the tip of target_branch when the owner chose to merge.
+	ExpectedHeadCommit *string `form:"expected_head_commit,omitempty" json:"expected_head_commit,omitempty" xml:"expected_head_commit,omitempty"`
 }
 
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
@@ -1085,8 +1101,13 @@ type GetLiveTargetResponseBody struct {
 type VerifyChangeResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -1118,8 +1139,13 @@ type VerifyChangeResponseBody struct {
 type GetVerificationResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -1592,18 +1618,40 @@ type OpenViewsResponseBody struct {
 // MergeChangeResponseBody is the type of the "highbay" service "merge_change"
 // endpoint HTTP response body.
 type MergeChangeResponseBody struct {
-	// Checked-out local branch that received the approved work.
+	// Exact target landed by the merge.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Verification run whose approved result landed.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Agreements landed together, in build order.
+	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements" json:"merged_agreements" xml:"merged_agreements"`
+	// Repository-relative path of the system design document updated by the merge.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
+	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
+	// Local Git branch name.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
-	// Resulting local branch commit.
+	// Full commit ID on that branch.
 	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
 }
 
 // ApproveAndMergeResponseBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP response body.
 type ApproveAndMergeResponseBody struct {
-	// Checked-out local branch that received the approved work.
+	// Exact target landed by the merge.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Verification run whose approved result landed.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Agreements landed together, in build order.
+	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements" json:"merged_agreements" xml:"merged_agreements"`
+	// Repository-relative path of the system design document updated by the merge.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
+	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
+	// Local Git branch name.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
-	// Resulting local branch commit.
+	// Full commit ID on that branch.
 	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
 }
 
@@ -1636,8 +1684,8 @@ type GetWorkspaceResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -1647,6 +1695,9 @@ type GetWorkspaceResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2016,8 +2067,8 @@ type DeferProposalResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2027,6 +2078,9 @@ type DeferProposalResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2047,9 +2101,12 @@ type AddToBuildResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // PauseBuildResponseBody is the type of the "highbay" service "pause_build"
@@ -2068,9 +2125,12 @@ type PauseBuildResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // ResumeBuildResponseBody is the type of the "highbay" service "resume_build"
@@ -2089,9 +2149,12 @@ type ResumeBuildResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // FinishBuildSetupResponseBody is the type of the "highbay" service
@@ -2110,9 +2173,12 @@ type FinishBuildSetupResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // StartBuildWorkersResponseBody is the type of the "highbay" service
@@ -2131,9 +2197,12 @@ type StartBuildWorkersResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -2165,8 +2234,8 @@ type SetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2176,6 +2245,9 @@ type SetAsideChangeResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2209,8 +2281,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2220,6 +2292,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2240,9 +2315,66 @@ type RebuildFromScratchResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+}
+
+// VerifyBuildTargetResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body.
+type VerifyBuildTargetResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Change Card whose agreement closes the ordered set checked by this run.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
+	// Change Card revision the run verifies.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Candidate commit the run builds and verifies.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Commit of the tests the run uses: the operator's evaluator, or the tests
+	// accepted for the change's build.
+	SuiteCommit string `form:"suite_commit" json:"suite_commit" xml:"suite_commit"`
+	// When the run was accepted.
+	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// Whether this run's agreed revision and selected tests match the current
+	// Change Card and the usable build or the stored verification settings. This
+	// observation does not establish the current candidate working tree,
+	// deployment or approval.
+	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
+	// Absolute folder containing the binaries built by this completed run.
+	// Returned only to the user when promotion settings are configured, so the
+	// user can publish these exact binaries before approval. Agents never receive
+	// this private path.
+	CandidateBinariesDir *string `form:"candidate_binaries_dir,omitempty" json:"candidate_binaries_dir,omitempty" xml:"candidate_binaries_dir,omitempty"`
+	// Exactly one of running, completed or not_completed.
+	State VerificationRunStateResponseBody `form:"state" json:"state" xml:"state"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
+}
+
+// ListTargetVerificationsResponseBody is the type of the "highbay" service
+// "list_target_verifications" endpoint HTTP response body.
+type ListTargetVerificationsResponseBody struct {
+	// The newest accepted target of this build while it remains open.
+	CurrentTargetID *string `form:"current_target_id,omitempty" json:"current_target_id,omitempty" xml:"current_target_id,omitempty"`
+	// Saved verification runs for this numbered build, in descending acceptance
+	// order.
+	Runs []*VerificationRunResponseBody `form:"runs" json:"runs" xml:"runs"`
+	// An earlier passed target the owner can explicitly approve and land while
+	// this build is open.
+	MergeablePreviousTarget *VerifiedBuildTargetResponseBody `form:"mergeable_previous_target,omitempty" json:"mergeable_previous_target,omitempty" xml:"mergeable_previous_target,omitempty"`
+	// Branch, commit, and passed run of the selected target when Highbay can
+	// observe its exact merge.
+	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -2261,9 +2393,12 @@ type RunChecksAgainResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // ReviewVerificationResponseBody is the type of the "highbay" service
@@ -2273,8 +2408,13 @@ type ReviewVerificationResponseBody struct {
 	Review *VerificationReviewResponseBody `form:"review" json:"review" xml:"review"`
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -3372,6 +3512,24 @@ type StartLiveTargetLiveTargetFailedResponseBody struct {
 // StartLiveTargetForbiddenResponseBody is the type of the "highbay" service
 // "start_live_target" endpoint HTTP response body for the "forbidden" error.
 type StartLiveTargetForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopLiveTargetConflictResponseBody is the type of the "highbay" service
+// "stop_live_target" endpoint HTTP response body for the "conflict" error.
+type StopLiveTargetConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7577,6 +7735,24 @@ type SetAsideChangeTargetChangedResponseBody struct {
 	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
 }
 
+// SetAsideChangeUnavailableResponseBody is the type of the "highbay" service
+// "set_aside_change" endpoint HTTP response body for the "unavailable" error.
+type SetAsideChangeUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SetAsideChangeForbiddenResponseBody is the type of the "highbay" service
 // "set_aside_change" endpoint HTTP response body for the "forbidden" error.
 type SetAsideChangeForbiddenResponseBody struct {
@@ -7705,6 +7881,168 @@ type RebuildFromScratchUnavailableResponseBody struct {
 // RebuildFromScratchForbiddenResponseBody is the type of the "highbay" service
 // "rebuild_from_scratch" endpoint HTTP response body for the "forbidden" error.
 type RebuildFromScratchForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// VerifyBuildTargetNotFoundResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body for the "not_found" error.
+type VerifyBuildTargetNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// VerifyBuildTargetConflictResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body for the "conflict" error.
+type VerifyBuildTargetConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// VerifyBuildTargetTargetChangedResponseBody is the type of the "highbay"
+// service "verify_build_target" endpoint HTTP response body for the
+// "target_changed" error.
+type VerifyBuildTargetTargetChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the owner can review before trying the action again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// VerifyBuildTargetNotImplementedResponseBody is the type of the "highbay"
+// service "verify_build_target" endpoint HTTP response body for the
+// "not_implemented" error.
+type VerifyBuildTargetNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// VerifyBuildTargetUnavailableResponseBody is the type of the "highbay"
+// service "verify_build_target" endpoint HTTP response body for the
+// "unavailable" error.
+type VerifyBuildTargetUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// VerifyBuildTargetForbiddenResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body for the "forbidden" error.
+type VerifyBuildTargetForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTargetVerificationsNotFoundResponseBody is the type of the "highbay"
+// service "list_target_verifications" endpoint HTTP response body for the
+// "not_found" error.
+type ListTargetVerificationsNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTargetVerificationsUnavailableResponseBody is the type of the "highbay"
+// service "list_target_verifications" endpoint HTTP response body for the
+// "unavailable" error.
+type ListTargetVerificationsUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTargetVerificationsForbiddenResponseBody is the type of the "highbay"
+// service "list_target_verifications" endpoint HTTP response body for the
+// "forbidden" error.
+type ListTargetVerificationsForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -9087,6 +9425,12 @@ type SkepticDissentResponseResponseBody struct {
 type PromotionApprovalResponseBody struct {
 	// User who approved the result.
 	ApprovedBy string `form:"approved_by" json:"approved_by" xml:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -9108,6 +9452,17 @@ type PromotionApprovalResponseBody struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
+}
+
+// AgreedChangeSummaryResponseBody is used to define fields on response body
+// types.
+type AgreedChangeSummaryResponseBody struct {
+	// Summary the owner saw at Agreement.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// Identifier of the Change Card.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // OperatorEvaluatorTestsResponseBody is used to define fields on response body
@@ -9496,6 +9851,13 @@ type RunningLiveTargetResponseBody struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*LiveServiceTargetResponseBody `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
+	// Exact target selected at start. Absent only when a stored evaluator starts a
+	// confirmed change with no open build.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Dependency profile used for this start, when one was recorded.
+	Environment *string `form:"environment,omitempty" json:"environment,omitempty" xml:"environment,omitempty"`
+	// Model connection supplied when this result started.
+	ActiveModel *ModelConnectionResponseBody `form:"active_model" json:"active_model" xml:"active_model"`
 }
 
 // LivePromptResponseBody is used to define fields on response body types.
@@ -9521,6 +9883,31 @@ type LiveServiceTargetResponseBody struct {
 	URL string `form:"url" json:"url" xml:"url"`
 	// Registered prompt IDs advertised by GET /prompts on this service.
 	AvailablePrompts []string `form:"available_prompts" json:"available_prompts" xml:"available_prompts"`
+}
+
+// ModelConnectionResponseBody is used to define fields on response body types.
+type ModelConnectionResponseBody struct {
+	// none when no model is chosen; direct with a provider and model name; gateway
+	// with a model gateway address.
+	Connection ModelEndpointResponseBody `form:"connection" json:"connection" xml:"connection"`
+}
+
+// ModelNoneResponseBody is used to define fields on response body types.
+type ModelNoneResponseBody struct {
+}
+
+// ModelDirectResponseBody is used to define fields on response body types.
+type ModelDirectResponseBody struct {
+	// Direct model provider.
+	Provider string `form:"provider" json:"provider" xml:"provider"`
+	// Provider model identifier.
+	ModelName string `form:"model_name" json:"model_name" xml:"model_name"`
+}
+
+// ModelGatewayResponseBody is used to define fields on response body types.
+type ModelGatewayResponseBody struct {
+	// Plaintext gRPC host:port of the gateway.
+	GatewayAddr string `form:"gateway_addr" json:"gateway_addr" xml:"gateway_addr"`
 }
 
 // LiveTargetNotConfirmedStoppedResponseBody is used to define fields on
@@ -9634,8 +10021,13 @@ type VerificationNotCompletedResponseBody struct {
 type VerificationRunResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -9660,24 +10052,6 @@ type VerificationRunResponseBody struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
-}
-
-// ModelNoneResponseBody is used to define fields on response body types.
-type ModelNoneResponseBody struct {
-}
-
-// ModelDirectResponseBody is used to define fields on response body types.
-type ModelDirectResponseBody struct {
-	// Direct model provider.
-	Provider string `form:"provider" json:"provider" xml:"provider"`
-	// Provider model identifier.
-	ModelName string `form:"model_name" json:"model_name" xml:"model_name"`
-}
-
-// ModelGatewayResponseBody is used to define fields on response body types.
-type ModelGatewayResponseBody struct {
-	// Plaintext gRPC host:port of the gateway.
-	GatewayAddr string `form:"gateway_addr" json:"gateway_addr" xml:"gateway_addr"`
 }
 
 // TraceSpanResponseBody is used to define fields on response body types.
@@ -9995,15 +10369,26 @@ type BuildTargetResponseBody struct {
 	ProjectBranch *string `form:"project_branch,omitempty" json:"project_branch,omitempty" xml:"project_branch,omitempty"`
 }
 
-// AgreedChangeSummaryResponseBody is used to define fields on response body
-// types.
-type AgreedChangeSummaryResponseBody struct {
-	// Summary the owner saw at Agreement.
-	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Identifier of the Change Card.
+// MergedChangeResponseBody is used to define fields on response body types.
+type MergedChangeResponseBody struct {
+	// Change Card identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Identifier of the exact saved revision.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// The target that landed.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Passed verification run of the landed result.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *BranchCommitResponseBody `form:"landing,omitempty" json:"landing,omitempty" xml:"landing,omitempty"`
+}
+
+// BranchCommitResponseBody is used to define fields on response body types.
+type BranchCommitResponseBody struct {
+	// Local Git branch name.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
 }
 
 // WorkspaceAttentionResponseBody is used to define fields on response body
@@ -10066,6 +10451,12 @@ type WorkspaceVerdictResponseBody struct {
 	// The review that was waived when agreeing to this build, with any findings
 	// received after agreement.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
+	// Exact target checked by this passed run.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// A proposal that can wait until after this target merges.
+	WaitingEnhancement *WorkspaceProposalResponseBody `form:"waiting_enhancement,omitempty" json:"waiting_enhancement,omitempty" xml:"waiting_enhancement,omitempty"`
+	// A waiting fix for a confirmed defect that holds approval of this result.
+	BlockingDefectProposal *WorkspaceProposalResponseBody `form:"blocking_defect_proposal,omitempty" json:"blocking_defect_proposal,omitempty" xml:"blocking_defect_proposal,omitempty"`
 	// Identifier of the change with this proposal.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Plain-English summary of the proposed revision.
@@ -10119,9 +10510,12 @@ type BuildTargetProgressResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // BuildTargetSetupResponseBody is used to define fields on response body types.
@@ -10158,6 +10552,24 @@ type BuildWorkerResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
+// VerificationRunSummaryResponseBody is used to define fields on response body
+// types.
+type VerificationRunSummaryResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State string `form:"state" json:"state" xml:"state"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. It does not say whether the
+	// candidate working tree, deployment or approval is current.
+	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
+	// When the server accepted the verification run.
+	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+}
+
 // ChangeSummaryResponseBody is used to define fields on response body types.
 type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
@@ -10177,22 +10589,6 @@ type ChangeSummaryResponseBody struct {
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt string `form:"saved_at" json:"saved_at" xml:"saved_at"`
-}
-
-// VerificationRunSummaryResponseBody is used to define fields on response body
-// types.
-type VerificationRunSummaryResponseBody struct {
-	// Verification run identifier; get_verification takes it.
-	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// running while the run builds or evaluates the candidate; passed or failed
-	// when its report's verdict is known; not_completed when it stopped without a
-	// report.
-	State string `form:"state" json:"state" xml:"state"`
-	// Whether this run names the agreed request_revision and the tests selected
-	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. It does not say whether the
-	// candidate working tree, deployment or approval is current.
-	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -10471,6 +10867,8 @@ type RequiredTestResponseBody struct {
 	// Concrete Example IDs declared on this finished flow in the agreed Story;
 	// omitted when the flow declares no flow-level examples.
 	ExampleIds []string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
+	// Agreements that added or changed this flow, in build order.
+	TouchingAgreements []*BuildAgreementResponseBody `form:"touching_agreements" json:"touching_agreements" xml:"touching_agreements"`
 }
 
 // ConfirmedAnswerResponseBody is used to define fields on response body types.
@@ -10534,6 +10932,10 @@ type BuildPassedTestsResponseBody struct {
 
 // BuildMergedResponseBody is used to define fields on response body types.
 type BuildMergedResponseBody struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Passed verification run matching the integrated result.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 }
 
 // BuildDroppedResponseBody is used to define fields on response body types.
@@ -10610,11 +11012,46 @@ type TestWriterAssignmentSummaryResponseBody struct {
 	Progress *TestWriterProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
 }
 
+// VerifiedBuildTargetResponseBody is used to define fields on response body
+// types.
+type VerifiedBuildTargetResponseBody struct {
+	// Target checked by the passed run.
+	Target *BuildTargetResponseBody `form:"target" json:"target" xml:"target"`
+	// Passed verification run identifier.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Full commit ID of the candidate that passed.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// SHA-256 digest of the report saved by the run.
+	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
+}
+
+// MergedBranchResponseBody is used to define fields on response body types.
+type MergedBranchResponseBody struct {
+	// Exact target landed by the merge.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Verification run whose approved result landed.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Agreements landed together, in build order.
+	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements" json:"merged_agreements" xml:"merged_agreements"`
+	// Repository-relative path of the system design document updated by the merge.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
+	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
+	// Local Git branch name.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
+}
+
 // VerificationReviewResponseBody is used to define fields on response body
 // types.
 type VerificationReviewResponseBody struct {
 	// The run's immutable Story context, or the explicit fact it was not recorded.
 	StoryContext RunStoryEvidenceResponseBody `form:"story_context" json:"story_context" xml:"story_context"`
+	// SHA-256 digests of the binaries this run built and exercised, keyed by
+	// binary name. Empty until a report is available.
+	BinaryDigests map[string]string `form:"binary_digests" json:"binary_digests" xml:"binary_digests"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
 	Approval RunApprovalObservationResponseBody `form:"approval" json:"approval" xml:"approval"`
@@ -10629,6 +11066,10 @@ type RecordedRunStoryResponseBody struct {
 	// Stories as agreed for this run, in declaration order; empty when the
 	// agreement declares none.
 	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
+	// Services whose agreed existing checks the run used, in design order.
+	CheckedServices []string `form:"checked_services" json:"checked_services" xml:"checked_services"`
+	// Flow keys added or changed by any agreement included in the run.
+	ChangedFlowKeys []string `form:"changed_flow_keys" json:"changed_flow_keys" xml:"changed_flow_keys"`
 	// The owner's exact required-test mapping for written tests, or the explicit
 	// absence of such a mapping for an operator evaluator.
 	Mapping RunStoryTestMappingResponseBody `form:"mapping" json:"mapping" xml:"mapping"`
@@ -11599,6 +12040,16 @@ type StoryFlowRefRequestBody struct {
 	Story *string `form:"story,omitempty" json:"story,omitempty" xml:"story,omitempty"`
 	// Optional flow key within the Story.
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+}
+
+// LiveTargetTrialRefRequestBody is used to define fields on request body types.
+type LiveTargetTrialRefRequestBody struct {
+	// The target that assembled the candidate when it belongs to a build target.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Full commit ID of the candidate to run or exercise.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Service the owner chose when asking about one service.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
 // TerminalClientFrameStreamingBody is used to define fields on request body
@@ -16467,6 +16918,7 @@ type TeamMessageSubjectRequestBody struct {
 	reviseAnswers       *DraftAmbiguityAnswersRequestBody
 	architectureElement *ArchitectureElementRefRequestBody
 	storyFlow           *StoryFlowRefRequestBody
+	liveTarget          *LiveTargetTrialRefRequestBody
 }
 
 // TeamMessageSubjectRequestBodyKind records which TeamMessageSubjectRequestBody branch is selected.
@@ -16481,6 +16933,8 @@ const (
 	TeamMessageSubjectRequestBodyKindArchitectureElement TeamMessageSubjectRequestBodyKind = "architecture_element"
 	// TeamMessageSubjectRequestBodyKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectRequestBodyKindStoryFlow TeamMessageSubjectRequestBodyKind = "story_flow"
+	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
+	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
 )
 
 // Kind returns the selected branch.
@@ -16584,6 +17038,30 @@ func (u *TeamMessageSubjectRequestBody) SetStoryFlow(v *StoryFlowRefRequestBody)
 	}
 }
 
+// NewTeamMessageSubjectRequestBodyLiveTarget constructs TeamMessageSubjectRequestBody with the live_target branch set.
+func NewTeamMessageSubjectRequestBodyLiveTarget(v *LiveTargetTrialRefRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:       TeamMessageSubjectRequestBodyKindLiveTarget,
+		liveTarget: v,
+	}
+}
+
+// AsLiveTarget returns the value when the live_target branch is selected.
+func (u TeamMessageSubjectRequestBody) AsLiveTarget() (_ *LiveTargetTrialRefRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindLiveTarget {
+		return
+	}
+	return u.liveTarget, true
+}
+
+// SetLiveTarget selects the live_target branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetLiveTarget(v *LiveTargetTrialRefRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:       TeamMessageSubjectRequestBodyKindLiveTarget,
+		liveTarget: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubjectRequestBody) Validate() error {
 	_, err := u.Value()
@@ -16600,6 +17078,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
 		if u.refineChange == nil {
@@ -16621,12 +17100,18 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.storyFlow, nil
+	case TeamMessageSubjectRequestBodyKindLiveTarget:
+		if u.liveTarget == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.liveTarget, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectRequestBodyKindRefineChange),
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
 }
@@ -16686,6 +17171,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(TeamMessageSubjectRequestBodyKindLiveTarget):
+		var v *LiveTargetTrialRefRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLiveTarget(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubjectRequestBody")
@@ -16695,6 +17186,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
 	return nil
@@ -18936,12 +19428,25 @@ func NewVerifyChangeResponseBody(res *highbay.VerificationRun) *VerifyChangeResp
 	body := &VerifyChangeResponseBody{
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
+		TargetID:             string(res.TargetID),
 		RequestRevision:      res.RequestRevision,
 		CandidateCommit:      res.CandidateCommit,
 		SuiteCommit:          res.SuiteCommit,
 		AcceptedAt:           res.AcceptedAt,
 		InputsCurrent:        res.InputsCurrent,
 		CandidateBinariesDir: res.CandidateBinariesDir,
+	}
+	if res.Agreements != nil {
+		body.Agreements = make([]*AgreedChangeSummaryResponseBody, len(res.Agreements))
+		for i, val := range res.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(val)
+		}
+	} else {
+		body.Agreements = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.State.Kind() != "" {
 		switch string(res.State.Kind()) {
@@ -19005,12 +19510,25 @@ func NewGetVerificationResponseBody(res *highbay.VerificationRun) *GetVerificati
 	body := &GetVerificationResponseBody{
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
+		TargetID:             string(res.TargetID),
 		RequestRevision:      res.RequestRevision,
 		CandidateCommit:      res.CandidateCommit,
 		SuiteCommit:          res.SuiteCommit,
 		AcceptedAt:           res.AcceptedAt,
 		InputsCurrent:        res.InputsCurrent,
 		CandidateBinariesDir: res.CandidateBinariesDir,
+	}
+	if res.Agreements != nil {
+		body.Agreements = make([]*AgreedChangeSummaryResponseBody, len(res.Agreements))
+		for i, val := range res.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(val)
+		}
+	} else {
+		body.Agreements = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.State.Kind() != "" {
 		switch string(res.State.Kind()) {
@@ -19787,8 +20305,23 @@ func NewOpenViewsResponseBody(res *highbay.OpenViewsResult) *OpenViewsResponseBo
 // the "merge_change" endpoint of the "highbay" service.
 func NewMergeChangeResponseBody(res *highbay.MergedBranch) *MergeChangeResponseBody {
 	body := &MergeChangeResponseBody{
-		Branch:     res.Branch,
-		HeadCommit: res.HeadCommit,
+		TargetID:      string(res.TargetID),
+		RunID:         res.RunID,
+		DesignDocPath: res.DesignDocPath,
+		Branch:        res.Branch,
+		HeadCommit:    res.HeadCommit,
+	}
+	if res.MergedAgreements != nil {
+		body.MergedAgreements = make([]*AgreedChangeSummaryResponseBody, len(res.MergedAgreements))
+		for i, val := range res.MergedAgreements {
+			if val == nil {
+				body.MergedAgreements[i] = nil
+				continue
+			}
+			body.MergedAgreements[i] = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(val)
+		}
+	} else {
+		body.MergedAgreements = []*AgreedChangeSummaryResponseBody{}
 	}
 	return body
 }
@@ -19797,8 +20330,23 @@ func NewMergeChangeResponseBody(res *highbay.MergedBranch) *MergeChangeResponseB
 // of the "approve_and_merge" endpoint of the "highbay" service.
 func NewApproveAndMergeResponseBody(res *highbay.MergedBranch) *ApproveAndMergeResponseBody {
 	body := &ApproveAndMergeResponseBody{
-		Branch:     res.Branch,
-		HeadCommit: res.HeadCommit,
+		TargetID:      string(res.TargetID),
+		RunID:         res.RunID,
+		DesignDocPath: res.DesignDocPath,
+		Branch:        res.Branch,
+		HeadCommit:    res.HeadCommit,
+	}
+	if res.MergedAgreements != nil {
+		body.MergedAgreements = make([]*AgreedChangeSummaryResponseBody, len(res.MergedAgreements))
+		for i, val := range res.MergedAgreements {
+			if val == nil {
+				body.MergedAgreements[i] = nil
+				continue
+			}
+			body.MergedAgreements[i] = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(val)
+		}
+	} else {
+		body.MergedAgreements = []*AgreedChangeSummaryResponseBody{}
 	}
 	return body
 }
@@ -19807,9 +20355,10 @@ func NewApproveAndMergeResponseBody(res *highbay.MergedBranch) *ApproveAndMergeR
 // the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
 	body := &GetWorkspaceResponseBody{
-		Version:           res.Version,
-		TargetBranch:      res.TargetBranch,
-		InitializingPhase: res.InitializingPhase,
+		Version:            res.Version,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -19911,16 +20460,16 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 		body.AgreementSummaries = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.Merged != nil {
-		body.Merged = make([]*WorkspaceChangeResponseBody, len(res.Merged))
+		body.Merged = make([]*MergedChangeResponseBody, len(res.Merged))
 		for i, val := range res.Merged {
 			if val == nil {
 				body.Merged[i] = nil
 				continue
 			}
-			body.Merged[i] = marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(val)
+			body.Merged[i] = marshalHighbayMergedChangeToMergedChangeResponseBody(val)
 		}
 	} else {
-		body.Merged = []*WorkspaceChangeResponseBody{}
+		body.Merged = []*MergedChangeResponseBody{}
 	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
@@ -20463,9 +21012,10 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary
 // of the "defer_proposal" endpoint of the "highbay" service.
 func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposalResponseBody {
 	body := &DeferProposalResponseBody{
-		Version:           res.Version,
-		TargetBranch:      res.TargetBranch,
-		InitializingPhase: res.InitializingPhase,
+		Version:            res.Version,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -20567,16 +21117,16 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 		body.AgreementSummaries = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.Merged != nil {
-		body.Merged = make([]*WorkspaceChangeResponseBody, len(res.Merged))
+		body.Merged = make([]*MergedChangeResponseBody, len(res.Merged))
 		for i, val := range res.Merged {
 			if val == nil {
 				body.Merged[i] = nil
 				continue
 			}
-			body.Merged[i] = marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(val)
+			body.Merged[i] = marshalHighbayMergedChangeToMergedChangeResponseBody(val)
 		}
 	} else {
-		body.Merged = []*WorkspaceChangeResponseBody{}
+		body.Merged = []*MergedChangeResponseBody{}
 	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
@@ -20612,8 +21162,8 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 // the "add_to_build" endpoint of the "highbay" service.
 func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResponseBody {
 	body := &AddToBuildResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -20647,6 +21197,9 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
 	return body
 }
@@ -20655,8 +21208,8 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 // the "pause_build" endpoint of the "highbay" service.
 func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResponseBody {
 	body := &PauseBuildResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -20690,6 +21243,9 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
 	return body
 }
@@ -20698,8 +21254,8 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 // the "resume_build" endpoint of the "highbay" service.
 func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildResponseBody {
 	body := &ResumeBuildResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -20733,6 +21289,9 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
 	return body
 }
@@ -20741,8 +21300,8 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 // result of the "finish_build_setup" endpoint of the "highbay" service.
 func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBuildSetupResponseBody {
 	body := &FinishBuildSetupResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -20776,6 +21335,9 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
 	return body
 }
@@ -20784,8 +21346,8 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 // result of the "start_build_workers" endpoint of the "highbay" service.
 func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBuildWorkersResponseBody {
 	body := &StartBuildWorkersResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -20820,6 +21382,9 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	}
 	return body
 }
 
@@ -20827,9 +21392,10 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 // of the "set_aside_change" endpoint of the "highbay" service.
 func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChangeResponseBody {
 	body := &SetAsideChangeResponseBody{
-		Version:           res.Version,
-		TargetBranch:      res.TargetBranch,
-		InitializingPhase: res.InitializingPhase,
+		Version:            res.Version,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -20931,16 +21497,16 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 		body.AgreementSummaries = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.Merged != nil {
-		body.Merged = make([]*WorkspaceChangeResponseBody, len(res.Merged))
+		body.Merged = make([]*MergedChangeResponseBody, len(res.Merged))
 		for i, val := range res.Merged {
 			if val == nil {
 				body.Merged[i] = nil
 				continue
 			}
-			body.Merged[i] = marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(val)
+			body.Merged[i] = marshalHighbayMergedChangeToMergedChangeResponseBody(val)
 		}
 	} else {
-		body.Merged = []*WorkspaceChangeResponseBody{}
+		body.Merged = []*MergedChangeResponseBody{}
 	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
@@ -20976,9 +21542,10 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 // result of the "restore_set_aside_change" endpoint of the "highbay" service.
 func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *RestoreSetAsideChangeResponseBody {
 	body := &RestoreSetAsideChangeResponseBody{
-		Version:           res.Version,
-		TargetBranch:      res.TargetBranch,
-		InitializingPhase: res.InitializingPhase,
+		Version:            res.Version,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -21080,16 +21647,16 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 		body.AgreementSummaries = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.Merged != nil {
-		body.Merged = make([]*WorkspaceChangeResponseBody, len(res.Merged))
+		body.Merged = make([]*MergedChangeResponseBody, len(res.Merged))
 		for i, val := range res.Merged {
 			if val == nil {
 				body.Merged[i] = nil
 				continue
 			}
-			body.Merged[i] = marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(val)
+			body.Merged[i] = marshalHighbayMergedChangeToMergedChangeResponseBody(val)
 		}
 	} else {
-		body.Merged = []*WorkspaceChangeResponseBody{}
+		body.Merged = []*MergedChangeResponseBody{}
 	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
@@ -21125,8 +21692,8 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 // result of the "rebuild_from_scratch" endpoint of the "highbay" service.
 func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *RebuildFromScratchResponseBody {
 	body := &RebuildFromScratchResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -21160,6 +21727,121 @@ func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *Rebuil
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	}
+	return body
+}
+
+// NewVerifyBuildTargetResponseBody builds the HTTP response body from the
+// result of the "verify_build_target" endpoint of the "highbay" service.
+func NewVerifyBuildTargetResponseBody(res *highbay.VerificationRun) *VerifyBuildTargetResponseBody {
+	body := &VerifyBuildTargetResponseBody{
+		RunID:                res.RunID,
+		ChangeID:             res.ChangeID,
+		TargetID:             string(res.TargetID),
+		RequestRevision:      res.RequestRevision,
+		CandidateCommit:      res.CandidateCommit,
+		SuiteCommit:          res.SuiteCommit,
+		AcceptedAt:           res.AcceptedAt,
+		InputsCurrent:        res.InputsCurrent,
+		CandidateBinariesDir: res.CandidateBinariesDir,
+	}
+	if res.Agreements != nil {
+		body.Agreements = make([]*AgreedChangeSummaryResponseBody, len(res.Agreements))
+		for i, val := range res.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(val)
+		}
+	} else {
+		body.Agreements = []*AgreedChangeSummaryResponseBody{}
+	}
+	if res.State.Kind() != "" {
+		switch string(res.State.Kind()) {
+		case "running":
+			actual, _ := res.State.AsRunning()
+			var obj *VerificationRunningResponseBody
+			if actual != nil {
+				obj = marshalHighbayVerificationRunningToVerificationRunningResponseBody(actual)
+			}
+			u := body.State
+			u.SetRunning((*VerificationRunningResponseBody)(obj))
+			body.State = u
+		case "completed":
+			actual, _ := res.State.AsCompleted()
+			var obj *VerificationCompletedResponseBody
+			if actual != nil {
+				obj = marshalHighbayVerificationCompletedToVerificationCompletedResponseBody(actual)
+			}
+			u := body.State
+			u.SetCompleted((*VerificationCompletedResponseBody)(obj))
+			body.State = u
+		case "not_completed":
+			actual, _ := res.State.AsNotCompleted()
+			var obj *VerificationNotCompletedResponseBody
+			if actual != nil {
+				obj = marshalHighbayVerificationNotCompletedToVerificationNotCompletedResponseBody(actual)
+			}
+			u := body.State
+			u.SetNotCompleted((*VerificationNotCompletedResponseBody)(obj))
+			body.State = u
+		}
+	}
+	if res.TestSource.Kind() != "" {
+		switch string(res.TestSource.Kind()) {
+		case "evaluator":
+			actual, _ := res.TestSource.AsEvaluator()
+			var obj *OperatorEvaluatorTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayOperatorEvaluatorTestsToOperatorEvaluatorTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetEvaluator((*OperatorEvaluatorTestsResponseBody)(obj))
+			body.TestSource = u
+		case "written_tests":
+			actual, _ := res.TestSource.AsWrittenTests()
+			var obj *AgentWrittenTestsResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentWrittenTestsToAgentWrittenTestsResponseBody(actual)
+			}
+			u := body.TestSource
+			u.SetWrittenTests((*AgentWrittenTestsResponseBody)(obj))
+			body.TestSource = u
+		}
+	}
+	return body
+}
+
+// NewListTargetVerificationsResponseBody builds the HTTP response body from
+// the result of the "list_target_verifications" endpoint of the "highbay"
+// service.
+func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) *ListTargetVerificationsResponseBody {
+	body := &ListTargetVerificationsResponseBody{}
+	if res.CurrentTargetID != nil {
+		currentTargetID := string(*res.CurrentTargetID)
+		body.CurrentTargetID = &currentTargetID
+	}
+	if res.Runs != nil {
+		body.Runs = make([]*VerificationRunResponseBody, len(res.Runs))
+		for i, val := range res.Runs {
+			if val == nil {
+				body.Runs[i] = nil
+				continue
+			}
+			body.Runs[i] = marshalHighbayVerificationRunToVerificationRunResponseBody(val)
+		}
+	} else {
+		body.Runs = []*VerificationRunResponseBody{}
+	}
+	if res.MergeablePreviousTarget != nil {
+		body.MergeablePreviousTarget = marshalHighbayVerifiedBuildTargetToVerifiedBuildTargetResponseBody(res.MergeablePreviousTarget)
+	}
+	if res.MergedBranch != nil {
+		body.MergedBranch = marshalHighbayMergedBranchToMergedBranchResponseBody(res.MergedBranch)
 	}
 	return body
 }
@@ -21168,8 +21850,8 @@ func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *Rebuil
 // of the "run_checks_again" endpoint of the "highbay" service.
 func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksAgainResponseBody {
 	body := &RunChecksAgainResponseBody{
-		Paused:         res.Paused,
-		VerifyingRunID: res.VerifyingRunID,
+		Paused:          res.Paused,
+		AssembledCommit: res.AssembledCommit,
 	}
 	if res.Target != nil {
 		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
@@ -21203,6 +21885,9 @@ func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksA
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.LatestRun != nil {
+		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
 	return body
 }
@@ -21213,6 +21898,7 @@ func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *R
 	body := &ReviewVerificationResponseBody{
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
+		TargetID:             string(res.TargetID),
 		RequestRevision:      res.RequestRevision,
 		CandidateCommit:      res.CandidateCommit,
 		SuiteCommit:          res.SuiteCommit,
@@ -21222,6 +21908,18 @@ func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *R
 	}
 	if res.Review != nil {
 		body.Review = marshalHighbayVerificationReviewToVerificationReviewResponseBody(res.Review)
+	}
+	if res.Agreements != nil {
+		body.Agreements = make([]*AgreedChangeSummaryResponseBody, len(res.Agreements))
+		for i, val := range res.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(val)
+		}
+	} else {
+		body.Agreements = []*AgreedChangeSummaryResponseBody{}
 	}
 	if res.State.Kind() != "" {
 		switch string(res.State.Kind()) {
@@ -22987,6 +23685,20 @@ func NewStartLiveTargetLiveTargetFailedResponseBody(res *goa.ServiceError) *Star
 // the result of the "start_live_target" endpoint of the "highbay" service.
 func NewStartLiveTargetForbiddenResponseBody(res *goa.ServiceError) *StartLiveTargetForbiddenResponseBody {
 	body := &StartLiveTargetForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopLiveTargetConflictResponseBody builds the HTTP response body from the
+// result of the "stop_live_target" endpoint of the "highbay" service.
+func NewStopLiveTargetConflictResponseBody(res *goa.ServiceError) *StopLiveTargetConflictResponseBody {
+	body := &StopLiveTargetConflictResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -26294,6 +27006,20 @@ func NewSetAsideChangeTargetChangedResponseBody(res *highbay.BuildTargetChanged)
 	return body
 }
 
+// NewSetAsideChangeUnavailableResponseBody builds the HTTP response body from
+// the result of the "set_aside_change" endpoint of the "highbay" service.
+func NewSetAsideChangeUnavailableResponseBody(res *goa.ServiceError) *SetAsideChangeUnavailableResponseBody {
+	body := &SetAsideChangeUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSetAsideChangeForbiddenResponseBody builds the HTTP response body from
 // the result of the "set_aside_change" endpoint of the "highbay" service.
 func NewSetAsideChangeForbiddenResponseBody(res *goa.ServiceError) *SetAsideChangeForbiddenResponseBody {
@@ -26401,6 +27127,137 @@ func NewRebuildFromScratchUnavailableResponseBody(res *goa.ServiceError) *Rebuil
 // service.
 func NewRebuildFromScratchForbiddenResponseBody(res *goa.ServiceError) *RebuildFromScratchForbiddenResponseBody {
 	body := &RebuildFromScratchForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewVerifyBuildTargetNotFoundResponseBody builds the HTTP response body from
+// the result of the "verify_build_target" endpoint of the "highbay" service.
+func NewVerifyBuildTargetNotFoundResponseBody(res *goa.ServiceError) *VerifyBuildTargetNotFoundResponseBody {
+	body := &VerifyBuildTargetNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewVerifyBuildTargetConflictResponseBody builds the HTTP response body from
+// the result of the "verify_build_target" endpoint of the "highbay" service.
+func NewVerifyBuildTargetConflictResponseBody(res *goa.ServiceError) *VerifyBuildTargetConflictResponseBody {
+	body := &VerifyBuildTargetConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewVerifyBuildTargetTargetChangedResponseBody builds the HTTP response body
+// from the result of the "verify_build_target" endpoint of the "highbay"
+// service.
+func NewVerifyBuildTargetTargetChangedResponseBody(res *highbay.BuildTargetChanged) *VerifyBuildTargetTargetChangedResponseBody {
+	body := &VerifyBuildTargetTargetChangedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.Target != nil {
+		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
+	}
+	return body
+}
+
+// NewVerifyBuildTargetNotImplementedResponseBody builds the HTTP response body
+// from the result of the "verify_build_target" endpoint of the "highbay"
+// service.
+func NewVerifyBuildTargetNotImplementedResponseBody(res *goa.ServiceError) *VerifyBuildTargetNotImplementedResponseBody {
+	body := &VerifyBuildTargetNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewVerifyBuildTargetUnavailableResponseBody builds the HTTP response body
+// from the result of the "verify_build_target" endpoint of the "highbay"
+// service.
+func NewVerifyBuildTargetUnavailableResponseBody(res *goa.ServiceError) *VerifyBuildTargetUnavailableResponseBody {
+	body := &VerifyBuildTargetUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewVerifyBuildTargetForbiddenResponseBody builds the HTTP response body from
+// the result of the "verify_build_target" endpoint of the "highbay" service.
+func NewVerifyBuildTargetForbiddenResponseBody(res *goa.ServiceError) *VerifyBuildTargetForbiddenResponseBody {
+	body := &VerifyBuildTargetForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListTargetVerificationsNotFoundResponseBody builds the HTTP response body
+// from the result of the "list_target_verifications" endpoint of the "highbay"
+// service.
+func NewListTargetVerificationsNotFoundResponseBody(res *goa.ServiceError) *ListTargetVerificationsNotFoundResponseBody {
+	body := &ListTargetVerificationsNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListTargetVerificationsUnavailableResponseBody builds the HTTP response
+// body from the result of the "list_target_verifications" endpoint of the
+// "highbay" service.
+func NewListTargetVerificationsUnavailableResponseBody(res *goa.ServiceError) *ListTargetVerificationsUnavailableResponseBody {
+	body := &ListTargetVerificationsUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListTargetVerificationsForbiddenResponseBody builds the HTTP response
+// body from the result of the "list_target_verifications" endpoint of the
+// "highbay" service.
+func NewListTargetVerificationsForbiddenResponseBody(res *goa.ServiceError) *ListTargetVerificationsForbiddenResponseBody {
+	body := &ListTargetVerificationsForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -27472,6 +28329,15 @@ func NewStartLiveTargetPayload(body *StartLiveTargetRequestBody) *highbay.StartL
 	return v
 }
 
+// NewStopLiveTargetPayload builds a highbay service stop_live_target endpoint
+// payload.
+func NewStopLiveTargetPayload(candidateCommit string) *highbay.StopLiveTargetPayload {
+	v := &highbay.StopLiveTargetPayload{}
+	v.CandidateCommit = candidateCommit
+
+	return v
+}
+
 // NewVerifyChangePayload builds a highbay service verify_change endpoint
 // payload.
 func NewVerifyChangePayload(body *VerifyChangeRequestBody, changeID string) *highbay.VerifyChangePayload {
@@ -27508,6 +28374,8 @@ func NewApproveMergePayload(body *ApproveMergeRequestBody) *highbay.ApproveMerge
 	v := &highbay.ApproveMergePayload{
 		ChangeID:        *body.ChangeID,
 		RequestRevision: *body.RequestRevision,
+		TargetID:        highbay.BuildTargetID(*body.TargetID),
+		RunID:           *body.RunID,
 		CandidateCommit: *body.CandidateCommit,
 		ReportDigest:    *body.ReportDigest,
 	}
@@ -27665,6 +28533,15 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
 			v.Context = u
+		case "live_target":
+			actual, _ := body.Context.AsLiveTarget()
+			var obj *highbay.LiveTargetTrialRef
+			if actual != nil {
+				obj = unmarshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef(actual)
+			}
+			u := v.Context
+			u.SetLiveTarget((*highbay.LiveTargetTrialRef)(obj))
+			v.Context = u
 		}
 	}
 
@@ -27819,10 +28696,13 @@ func NewDismissTeamNoticePayload(body *DismissTeamNoticeRequestBody) *highbay.Di
 // NewMergeChangePayload builds a highbay service merge_change endpoint payload.
 func NewMergeChangePayload(body *MergeChangeRequestBody, changeID string) *highbay.MergeChangePayload {
 	v := &highbay.MergeChangePayload{
-		RequestRevision: *body.RequestRevision,
-		CandidateCommit: *body.CandidateCommit,
-		ReportDigest:    *body.ReportDigest,
-		TargetBranch:    *body.TargetBranch,
+		RequestRevision:    *body.RequestRevision,
+		CandidateCommit:    *body.CandidateCommit,
+		ReportDigest:       *body.ReportDigest,
+		TargetBranch:       *body.TargetBranch,
+		TargetID:           highbay.BuildTargetID(*body.TargetID),
+		RunID:              *body.RunID,
+		ExpectedHeadCommit: *body.ExpectedHeadCommit,
 	}
 	v.ChangeID = changeID
 
@@ -27833,10 +28713,13 @@ func NewMergeChangePayload(body *MergeChangeRequestBody, changeID string) *highb
 // endpoint payload.
 func NewApproveAndMergePayload(body *ApproveAndMergeRequestBody, changeID string) *highbay.ApproveAndMergePayload {
 	v := &highbay.ApproveAndMergePayload{
-		RequestRevision: *body.RequestRevision,
-		CandidateCommit: *body.CandidateCommit,
-		ReportDigest:    *body.ReportDigest,
-		TargetBranch:    *body.TargetBranch,
+		RequestRevision:    *body.RequestRevision,
+		CandidateCommit:    *body.CandidateCommit,
+		ReportDigest:       *body.ReportDigest,
+		TargetBranch:       *body.TargetBranch,
+		TargetID:           highbay.BuildTargetID(*body.TargetID),
+		RunID:              *body.RunID,
+		ExpectedHeadCommit: *body.ExpectedHeadCommit,
 	}
 	v.ChangeID = changeID
 
@@ -28138,6 +29021,24 @@ func NewRestoreSetAsideChangeBuildAgreement(body *RestoreSetAsideChangeRequestBo
 // endpoint payload.
 func NewRebuildFromScratchPayload(targetID string) *highbay.RebuildFromScratchPayload {
 	v := &highbay.RebuildFromScratchPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v
+}
+
+// NewVerifyBuildTargetPayload builds a highbay service verify_build_target
+// endpoint payload.
+func NewVerifyBuildTargetPayload(targetID string) *highbay.VerifyBuildTargetPayload {
+	v := &highbay.VerifyBuildTargetPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v
+}
+
+// NewListTargetVerificationsPayload builds a highbay service
+// list_target_verifications endpoint payload.
+func NewListTargetVerificationsPayload(targetID string) *highbay.ListTargetVerificationsPayload {
+	v := &highbay.ListTargetVerificationsPayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
 
 	return v
@@ -28558,6 +29459,20 @@ func ValidateApproveMergeRequestBody(body *ApproveMergeRequestBody) (err error) 
 	if body.ReportDigest == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -28735,6 +29650,13 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "live_target":
+				actual, _ := body.Context.AsLiveTarget()
+				if actual != nil {
+					if err2 := validateLiveTargetTrialRefRequestBody(actual, "body.context.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -28884,8 +29806,17 @@ func ValidateMergeChangeRequestBody(body *MergeChangeRequestBody) (err error) {
 	if body.ReportDigest == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.ExpectedHeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_head_commit", "body"))
 	}
 	if body.RequestRevision != nil {
 		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
@@ -28904,6 +29835,17 @@ func ValidateMergeChangeRequestBody(body *MergeChangeRequestBody) (err error) {
 		if utf8.RuneCountInString(*body.TargetBranch) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", *body.TargetBranch, utf8.RuneCountInString(*body.TargetBranch), 1, true))
 		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.ExpectedHeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -28920,8 +29862,17 @@ func ValidateApproveAndMergeRequestBody(body *ApproveAndMergeRequestBody) (err e
 	if body.ReportDigest == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.ExpectedHeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_head_commit", "body"))
 	}
 	if body.RequestRevision != nil {
 		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
@@ -28940,6 +29891,17 @@ func ValidateApproveAndMergeRequestBody(body *ApproveAndMergeRequestBody) (err e
 		if utf8.RuneCountInString(*body.TargetBranch) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", *body.TargetBranch, utf8.RuneCountInString(*body.TargetBranch), 1, true))
 		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.ExpectedHeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -30304,6 +31266,46 @@ func validateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody, path string)
 	if body.Story != nil {
 		if utf8.RuneCountInString(*body.Story) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateLiveTargetTrialRefRequestBody runs the validations defined on
+// LiveTargetTrialRef
+func ValidateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateLiveTargetTrialRefRequestBody checks LiveTargetTrialRef and reports
+// errors using the path supplied by its caller
+func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, path string) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
 	return

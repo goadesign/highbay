@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -22,7 +23,7 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 	if c.runsDir == "" {
 		return nil, nil
 	}
-	runs, err := verifyrun.List(c.runsDir, owner, saved.ChangeID)
+	runs, err := verifyrun.ListBuild(c.runsDir, owner, saved.Number, saved.StartedAt)
 	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
@@ -35,17 +36,24 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 		return nil, errors.New("saved verification records could not be read")
 	}
 	var passed []verifyrun.Run
+	newest := saved.newestAcceptedTarget()
+	if newest == nil {
+		return passed, nil
+	}
 	for _, run := range runs {
-		if run.Request.Plan.RequestRevision != saved.RequestRevision ||
-			run.Request.AcceptedAt.Before(saved.StartedAt) ||
-			run.State.Kind != verifyrun.StateCompleted ||
-			!run.State.Report.Passed {
+		if run.State.Kind != verifyrun.StateCompleted || !run.State.Report.Passed {
 			continue
 		}
-		if saved.StudioBuild && !studioRunMatchesBuildIdentity(saved, run.Request) {
-			continue
+		for _, target := range saved.Targets {
+			last := target.Agreements[len(target.Agreements)-1]
+			if run.Request.StoryContext.TargetID == target.ID &&
+				run.Request.ChangeID == last.ChangeID && run.Request.Plan.RequestRevision == last.RequestRevision &&
+				len(target.Agreements) <= len(newest.Agreements) &&
+				slices.Equal(target.Agreements, newest.Agreements[:len(target.Agreements)]) {
+				passed = append(passed, run)
+				break
+			}
 		}
-		passed = append(passed, run)
 	}
 	return passed, nil
 }
@@ -100,14 +108,17 @@ func runTaken(ctx context.Context, repo, project string, run verifyrun.Run) (boo
 	return commitTaken(ctx, repo, run.Request.Plan.SuiteCommit, project)
 }
 
-// buildRunsTaken reports whether the project's checked-out commit holds any
-// exact passing candidate and its corresponding written tests, if used.
-func buildRunsTaken(ctx context.Context, repo, project string, runs []verifyrun.Run) (bool, error) {
+// buildRunTaken finds the passing candidate and corresponding written tests
+// that reached the project's checked-out commit.
+func buildRunTaken(ctx context.Context, repo, project string, runs []verifyrun.Run) (*verifyrun.Run, error) {
 	for _, run := range runs {
 		taken, err := runTaken(ctx, repo, project, run)
-		if err != nil || taken {
-			return taken, err
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return &run, nil
 		}
 	}
-	return false, nil
+	return nil, nil
 }

@@ -25,18 +25,21 @@ import (
 
 // projectChanges holds the card, build, and team facts used by both project reads.
 type projectChanges struct {
-	list             *genhighbay.ChangeList
-	records          []storedChangeCard
-	held             *genhighbay.StartedBuild
-	heldID           string
-	target           *genhighbay.BuildTargetProgress
-	agreements       agreementPlacements
-	checkableMerges  []*genhighbay.BuildTarget
-	mergedAgreements []buildAgreement
-	team             *genhighbay.TeamSnapshot
-	unreadableCards  []unreadableChangeFile
-	unreadableBriefs []unreadableChangeFile
-	unknown          []*genhighbay.UnreadableWorkspaceChange
+	list               *genhighbay.ChangeList
+	records            []storedChangeCard
+	held               *genhighbay.StartedBuild
+	heldID             string
+	target             *genhighbay.BuildTargetProgress
+	agreements         agreementPlacements
+	checkableMerges    []*genhighbay.BuildTarget
+	mergedChanges      []*genhighbay.MergedChange
+	targetBranchCommit *string
+	waitingEnhancement *genhighbay.WorkspaceProposal
+	blockingDefect     *genhighbay.WorkspaceProposal
+	team               *genhighbay.TeamSnapshot
+	unreadableCards    []unreadableChangeFile
+	unreadableBriefs   []unreadableChangeFile
+	unknown            []*genhighbay.UnreadableWorkspaceChange
 }
 
 const (
@@ -307,7 +310,7 @@ func (c *ControlPlane) readProjectChanges(
 	// repository exists. A failed read keeps the list working without a merge
 	// target, as merge_change reads the branch again before any write; span
 	// records the cause.
-	var targetBranch *string
+	var targetBranch, targetBranchCommit *string
 	if initializing == nil && openBuild != nil {
 		c.workspaceMu.RLock()
 		workspace := c.activeWorkspaceDir
@@ -318,7 +321,14 @@ func (c *ControlPlane) readProjectChanges(
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read checked-out branch")
 		case attached:
-			targetBranch = &branch
+			tip, err := runGitRead(ctx, workspace, "rev-parse", "--verify", "refs/heads/"+branch)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read branch tip for approval")
+			} else {
+				targetBranch = &branch
+				targetBranchCommit = new(strings.TrimSpace(string(tip)))
+			}
 		}
 	}
 	// The team's bounded snapshot includes the observed Chorus version. A
@@ -369,7 +379,7 @@ func (c *ControlPlane) readProjectChanges(
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
 			for _, record := range records {
 				if record.card.ChangeID == saved.ChangeID {
-					target.VerifyingRunID = c.verifyingRunID(record, saved, latest[saved.ChangeID])
+					target.LatestRun = c.latestBuildRun(record, saved, latest[saved.ChangeID])
 					break
 				}
 			}
@@ -377,41 +387,47 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var agreements agreementPlacements
 	var checkable []*genhighbay.BuildTarget
-	var merged []buildAgreement
+	var merged []*genhighbay.MergedChange
+	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
 	if c.team.Owner == owner {
 		agreements, err = projectAgreements(records, projectBuild, held, provenance)
 		if err != nil {
 			return nil, err
 		}
 		checkable = checkableMerges(projectBuild, held)
-		for _, build := range projectBuild.Finished {
-			if build.Merged {
-				merged = append(merged, build.Targets[len(build.Targets)-1].Agreements...)
+		merged = projectMergedChanges(records, projectBuild, held)
+		if target != nil && projectBuild.Current != nil {
+			c.mu.RLock()
+			waitingEnhancement, blockingDefect, err = c.targetWaitingProposals(projectBuild, *projectBuild.Current.newestAcceptedTarget())
+			c.mu.RUnlock()
+			if err != nil {
+				return nil, err
 			}
 		}
 	}
 	raw, err := json.Marshal(struct {
-		Designing         []*genhighbay.DesigningChange           `json:"designing"`
-		BriefOutcomes     map[string]int64                        `json:"brief_outcomes,omitempty"`
-		Changes           []*genhighbay.ChangeSummary             `json:"changes"`
-		Builds            []string                                `json:"builds"`
-		Studio            []string                                `json:"studio,omitempty"`
-		BaselineLayout    string                                  `json:"baseline_layout,omitempty"`
-		ApprovalAvailable bool                                    `json:"approval_available"`
-		Team              *genhighbay.TeamSnapshot                `json:"team"`
-		StoryEvaluation   storyEvaluationVersion                  `json:"story_evaluation"`
-		LiveTarget        liveTargetVersion                       `json:"live_target"`
-		Initializing      *string                                 `json:"initializing,omitempty"`
-		DraftState        *string                                 `json:"draft_state,omitempty"`
-		TargetBranch      *string                                 `json:"target_branch,omitempty"`
-		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
-		BuildTarget       *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
-		Agreements        agreementPlacements                     `json:"agreements"`
-		CheckableMerges   []*genhighbay.BuildTarget               `json:"checkable_merges"`
-		MergedAgreements  []buildAgreement                        `json:"merged_agreements"`
-		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
-		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+		Designing          []*genhighbay.DesigningChange           `json:"designing"`
+		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
+		Changes            []*genhighbay.ChangeSummary             `json:"changes"`
+		Builds             []string                                `json:"builds"`
+		Studio             []string                                `json:"studio,omitempty"`
+		BaselineLayout     string                                  `json:"baseline_layout,omitempty"`
+		ApprovalAvailable  bool                                    `json:"approval_available"`
+		Team               *genhighbay.TeamSnapshot                `json:"team"`
+		StoryEvaluation    storyEvaluationVersion                  `json:"story_evaluation"`
+		LiveTarget         liveTargetVersion                       `json:"live_target"`
+		Initializing       *string                                 `json:"initializing,omitempty"`
+		DraftState         *string                                 `json:"draft_state,omitempty"`
+		TargetBranch       *string                                 `json:"target_branch,omitempty"`
+		TargetBranchCommit *string                                 `json:"target_branch_commit,omitempty"`
+		OpenBuild          *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
+		BuildTarget        *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		Agreements         agreementPlacements                     `json:"agreements"`
+		CheckableMerges    []*genhighbay.BuildTarget               `json:"checkable_merges"`
+		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
+		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
+		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
+	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
@@ -432,19 +448,22 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	return &projectChanges{
 		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
-		checkableMerges: checkable, mergedAgreements: merged,
+		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
+		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
 		team: team, unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }
 
-// verifyingRunID reports a run only while its exact candidate and inputs
-// still belong to the newest accepted target.
-func (c *ControlPlane) verifyingRunID(record storedChangeCard, saved buildFile, run verifyrun.Run) *string {
-	if len(saved.PendingTargets) != 0 || run.State.Kind != verifyrun.StateRunning ||
-		!c.verificationInputsCurrent(record, saved, true, run.Request) {
+// latestBuildRun reports the newest run for this exact accepted target.
+// An earlier run remains readable even after its candidate stops being current.
+func (c *ControlPlane) latestBuildRun(record storedChangeCard, saved buildFile, run verifyrun.Run) *genhighbay.VerificationRunSummary {
+	story := run.Request.StoryContext
+	target := saved.newestAcceptedTarget()
+	if target == nil || run.Request.RunID == "" || story.TargetID != target.ID ||
+		story.BuildNumber != saved.Number || !story.BuildStartedAt.Equal(saved.StartedAt) {
 		return nil
 	}
-	return &run.Request.RunID
+	return latestVerification(run, c.verificationInputsCurrent(record, saved, true, run.Request))
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.
@@ -483,51 +502,47 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 // reporting only the three kinds below: no encoder between here and the
 // caller checks the state against the design's values.
 func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.VerificationRunSummary {
-	var state string
-	switch run.State.Kind {
-	case verifyrun.StateRunning:
-		state = "running"
-	case verifyrun.StateCompleted:
-		state = "failed"
-		if run.State.Report.Passed {
-			state = "passed"
-		}
-	case verifyrun.StateNotCompleted:
-		state = "not_completed"
-	}
 	return &genhighbay.VerificationRunSummary{
-		RunID: run.Request.RunID, State: state, InputsCurrent: inputsCurrent,
+		RunID: run.Request.RunID, State: verificationRunOutcome(run.State), InputsCurrent: inputsCurrent,
+		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
-// studioProvenanceRequired reports whether record, build, or req carries
-// Studio provenance that must bind to an active, undropped Studio build.
-// Legacy non-Studio cards under stored verification return false so their
-// build-independent input semantics remain unchanged.
-func studioProvenanceRequired(record storedChangeCard, build buildFile, req *verifyrun.Request) bool {
-	if isStudioBuildCard(record) || (record.card != nil && build.ChangeID == record.card.ChangeID && build.StudioBuild) {
-		return true
+// verificationRunOutcome reduces the run's observed state to its displayable outcome.
+func verificationRunOutcome(run verifyrun.State) string {
+	switch run.Kind {
+	case verifyrun.StateRunning:
+		return "running"
+	case verifyrun.StateCompleted:
+		if run.Report.Passed {
+			return "passed"
+		}
+		return "failed"
+	case verifyrun.StateNotCompleted:
+		return "not_completed"
+	default:
+		panic("unknown verification run state")
 	}
-	return req != nil && (req.StoryContext.AttemptID != "" || req.StoryContext.BaseGeneration != nil)
 }
 
 // studioRunMatchesBuildIdentity reports whether req carries the exact recorded
-// Studio build provenance (build number, start time, attempt ID, base
+// Studio build provenance (build number, start time, target ID, base
 // generation, and accepted-at bound) matching build.
 func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
-	return build.PendingBaseGen == nil && len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
+	target := build.newestAcceptedTarget()
+	return target != nil && build.PendingBaseGen == nil && len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
 		req.StoryContext.State == verifyrun.StoryRecorded &&
 		req.StoryContext.BuildNumber == build.Number &&
 		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&
-		req.StoryContext.AttemptID != "" && req.StoryContext.AttemptID == build.AttemptID &&
+		req.StoryContext.TargetID == target.ID &&
 		req.StoryContext.BaseGeneration != nil && *req.StoryContext.BaseGeneration == build.BaseGeneration
 }
 
 // verificationInputsCurrent compares only the agreed revision, Studio build
-// attempt/base generation/assembled commit bindings, and selected tests.
-// Written tests use the build already read by the owning operation; stored
-// evaluator inputs remain independent of build assignments for legacy cards
-// while Studio cards and builds require an active, undropped Studio build.
+// target, base generation, assembled commit, and selected tests.
+// Written tests use the build already read by the owning operation. Stored
+// evaluators use the configured suite. Studio runs also require an active,
+// undropped Studio build.
 // A matching run remains historical evidence of its recorded candidate; it
 // does not establish the state of a working tree, deployment or approval.
 func (c *ControlPlane) verificationInputsCurrent(
@@ -537,11 +552,22 @@ func (c *ControlPlane) verificationInputsCurrent(
 	req verifyrun.Request,
 ) bool {
 	plan := req.Plan
-	if agreed := record.agreedRevision(); agreed == "" || plan.RequestRevision != agreed {
+	revision := record.agreedRevision()
+	if build.StudioBuild && build.ChangeID == req.ChangeID {
+		revision = build.RequestRevision
+	}
+	if revision == "" || plan.RequestRevision != revision {
 		return false
 	}
-	if studioProvenanceRequired(record, build, &req) {
-		if !found || build.ChangeID != record.card.ChangeID || !build.StudioBuild || !c.usableBuild(build) || !buildInForce(build, record) {
+	if req.StoryContext.TargetID != "" {
+		target := build.newestAcceptedTarget()
+		if !found || target == nil || target.ID != req.StoryContext.TargetID ||
+			build.Number != req.StoryContext.BuildNumber || !build.StartedAt.Equal(req.StoryContext.BuildStartedAt) {
+			return false
+		}
+	}
+	if build.StudioBuild && build.ChangeID == req.ChangeID {
+		if !found || build.ChangeID != record.card.ChangeID || !c.usableBuild(build) {
 			return false
 		}
 		if build.AssembledCommit == "" || plan.CandidateCommit != build.AssembledCommit {
@@ -565,7 +591,7 @@ func (c *ControlPlane) verificationInputsCurrent(
 			plan.SuiteModule == selected.SuiteModule && plan.SuiteCommand == selected.SuiteCommand
 	case writtenTestVerification:
 		return found && build.ChangeID == record.card.ChangeID && c.usableBuild(build) &&
-			buildInForce(build, record) && plan.Tests == verify.TestsWritten && build.TestWriter.State == testsAccepted &&
+			build.RequestRevision == revision && plan.Tests == verify.TestsWritten && build.TestWriter.State == testsAccepted &&
 			plan.SuiteCommit == build.TestWriter.Commit
 	default:
 		return false

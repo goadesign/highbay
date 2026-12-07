@@ -121,8 +121,29 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
 	Attribute("unavailable_workers", ArrayOf(BuildWorker), "Assigned workers observed unavailable after setup completed.")
-	Attribute("verifying_run_id", String, "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.", func() { MinLength(1) })
+	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
+	Attribute("latest_run", VerificationRunSummary, "Most recently accepted verification run of this target, including its observed state.")
 	Required("target", "setup", "paused", "running_attached_workers", "unavailable_workers")
+})
+
+// VerifiedBuildTarget links a saved target to its eligible passing proof.
+var VerifiedBuildTarget = Type("VerifiedBuildTarget", func() {
+	Description("A saved build target with the exact passed verification run eligible for approval.")
+	Attribute("target", BuildTarget, "Target checked by the passed run.")
+	Attribute("run_id", String, "Passed verification run identifier.", func() { MinLength(1) })
+	Attribute("candidate_commit", String, "Full commit ID of the candidate that passed.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
+	Attribute("report_digest", String, "SHA-256 digest of the report saved by the run.", func() { Pattern("^[0-9a-f]{64}$") })
+	Required("target", "run_id", "candidate_commit", "report_digest")
+})
+
+// BuildVerificationList shows the run history of one numbered build.
+var BuildVerificationList = Type("BuildVerificationList", func() {
+	Description("Saved runs for the build containing the requested target, newest first, including runs for earlier targets in the same build.")
+	Attribute("current_target_id", BuildTargetID, "The newest accepted target of this build while it remains open.")
+	Attribute("runs", ArrayOf(VerificationRun), "Saved verification runs for this numbered build, in descending acceptance order.")
+	Attribute("mergeable_previous_target", VerifiedBuildTarget, "An earlier passed target the owner can explicitly approve and land while this build is open.")
+	Attribute("merged_branch", MergedBranch, "Branch, commit, and passed run of the selected target when Highbay can observe its exact merge.")
+	Required("runs")
 })
 
 // BuildTargetChanged gives the owner the accepted membership to review.
@@ -290,12 +311,14 @@ func buildTargetMethods() {
 		Error("not_found", ErrorResult, "The agreement could not be found.")
 		Error("target_changed", BuildTargetChanged, "The agreement entered another target after the owner opened the confirmation.")
 		Error("conflict", ErrorResult, "The agreement changed after the owner opened the confirmation.")
+		Error("unavailable", ErrorResult, "Highbay could not read the current target in the project checkout.")
 		HTTP(func() {
 			POST("/build/set-aside")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("target_changed", StatusConflict)
 			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 
@@ -328,6 +351,46 @@ func buildTargetMethods() {
 			Response(StatusOK)
 			Response("target_changed", StatusConflict)
 			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("verify_build_target", func() {
+		Description("Start a new verification of the exact current assembled target selected by the owner. Highbay chooses the candidate and accepted tests, records the run, and continues it if the browser disconnects.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Current assembled target the owner chose to verify again.")
+			Required("target_id")
+		})
+		Result(VerificationRun)
+		Error("not_found", ErrorResult, "The requested target does not exist.")
+		Error("conflict", ErrorResult, "The target is no longer current, or its candidate or tests are not ready.")
+		Error("target_changed", BuildTargetChanged, "The target was replaced or its build ended before verification was accepted.")
+		Error("not_implemented", ErrorResult, "Verification is not configured on this server.")
+		Error("unavailable", ErrorResult, "Highbay could not read or accept verification for this target.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/verify")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("target_changed", StatusConflict)
+			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list_target_verifications", func() {
+		Description("List the selected numbered build's verification runs by exact target, including historical runs after a target changes or a build ends.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "A current or historical target belonging to the numbered build to review.")
+			Required("target_id")
+		})
+		Result(BuildVerificationList)
+		Error("not_found", ErrorResult, "The requested target does not exist.")
+		Error("unavailable", ErrorResult, "Highbay could not read the saved verification history for this build.")
+		HTTP(func() {
+			GET("/build/target/{target_id}/verifications")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

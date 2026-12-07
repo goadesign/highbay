@@ -121,7 +121,12 @@ func TestBuildReadIgnoresExternalDiff(t *testing.T) {
 	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\ntouch '"+marker+"'\nexit 0\n"), 0o700))
 	productionBuildGit(t, workspace, "config", "diff.external", script)
 	productionBuildGit(t, workspace, "config", "diff.trustExitCode", "true")
-	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("a", 32), saved.StartedAt.Add(time.Nanosecond), true, candidate)
+	saved.AssembledCommit = candidate
+	require.NoError(t, cp.cards.saveOpenBuild(saved))
+	writeTargetVerificationFixture(t, cp, saved, passingReport(t, card.RequestRevision, candidate, reportSpec{
+		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
+	}))
 	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
 	require.NoError(t, err)
 	started, ok := read.Build.AsStarted()
@@ -375,7 +380,10 @@ func TestDropAcceptsMergedBuild(t *testing.T) {
 	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	productionBuildGit(t, workspace, "switch", "--quiet", "-")
 	productionBuildGit(t, workspace, "merge", "--quiet", "--no-ff", "-m", "Take candidate", candidate)
-	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("a", 32), saved.StartedAt.Add(time.Second), true, candidate)
+	writeTargetVerificationFixture(t, cp, saved, passingReport(t, card.RequestRevision, candidate, reportSpec{
+		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
+	}))
 	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
 	require.NoError(t, err)
 	started, ok := read.Build.AsStarted()

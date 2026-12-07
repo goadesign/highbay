@@ -15,8 +15,12 @@ type (
 	ApproveMergePayloadTransport struct {
 		// Confirmed Change Card identifier.
 		ChangeID *string `json:"change_id"`
-		// Current request_revision of the confirmed Change Card.
+		// Exact agreed revision the selected run checked.
 		RequestRevision *string `json:"request_revision"`
+		// Exact build target the owner saw and selected.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Exact completed run the owner selected for approval.
+		RunID *string `json:"run_id"`
 		// Full commit ID of the candidate being promoted (40 or 64 lowercase hex
 		// characters).
 		CandidateCommit *string `json:"candidate_commit"`
@@ -934,8 +938,13 @@ type (
 	GetVerificationResultTransport struct {
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID *string `json:"change_id"`
+		// Exact build target Highbay accepted for this run.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummaryTransport `json:"agreements"`
 		// Change Card revision the run verifies.
 		RequestRevision *string `json:"request_revision"`
 		// Candidate commit the run builds and verifies.
@@ -1504,8 +1513,13 @@ type (
 		Review *VerificationReviewTransport `json:"review"`
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID *string `json:"change_id"`
+		// Exact build target Highbay accepted for this run.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummaryTransport `json:"agreements"`
 		// Change Card revision the run verifies.
 		RequestRevision *string `json:"request_revision"`
 		// Candidate commit the run builds and verifies.
@@ -1690,6 +1704,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	StopLiveTargetPayloadTransport struct {
+		// Full candidate commit returned by start_live_target or get_live_target.
+		CandidateCommit *string `json:"candidate_commit"`
 	}
 	// StopLiveTargetResultTransport is the internal JSON transport type for StopLiveTargetResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1810,8 +1826,13 @@ type (
 	VerifyChangeResultTransport struct {
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID *string `json:"change_id"`
+		// Exact build target Highbay accepted for this run.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummaryTransport `json:"agreements"`
 		// Change Card revision the run verifies.
 		RequestRevision *string `json:"request_revision"`
 		// Candidate commit the run builds and verifies.
@@ -1930,6 +1951,18 @@ type (
 		// not isolated from the builder.
 		Notice *string `json:"notice"`
 	}
+	// AgreedChangeSummaryTransport is the internal JSON transport type for AgreedChangeSummaryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AgreedChangeSummaryTransport struct {
+		// Summary the owner saw at Agreement.
+		Summary *string `json:"summary"`
+		// Identifier of the Change Card.
+		ChangeID *string `json:"change_id"`
+		// Identifier of the exact saved revision.
+		RequestRevision *string `json:"request_revision"`
+	}
 	// AmbiguityQuestionTransport is the internal JSON transport type for AmbiguityQuestionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2030,6 +2063,10 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BuildMergedTransport struct {
+		// Exact accepted target whose candidate and tests reached the project branch.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Passed verification run matching the integrated result.
+		RunID *string `json:"run_id"`
 	}
 	// BuildNotStartedTransport is the internal JSON transport type for BuildNotStartedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2115,9 +2152,12 @@ type (
 		RunningAttachedWorkers []*BuildWorkerTransport `json:"running_attached_workers"`
 		// Assigned workers observed unavailable after setup completed.
 		UnavailableWorkers []*BuildWorkerTransport `json:"unavailable_workers"`
-		// Identifier of a verification run currently running for this exact target.
-		// Omitted when no verification of this target is running.
-		VerifyingRunID *string `json:"verifying_run_id,omitempty"`
+		// Exact candidate available for verification or trial when the target has
+		// assembled.
+		AssembledCommit *string `json:"assembled_commit,omitempty"`
+		// Most recently accepted verification run of this target, including its
+		// observed state.
+		LatestRun *VerificationRunSummaryTransport `json:"latest_run,omitempty"`
 	}
 	// BuildTargetSetupTransport is the internal JSON transport type for BuildTargetSetupTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2829,6 +2869,39 @@ type (
 		// When the start began.
 		Since *string `json:"since"`
 	}
+	// ModelConnectionTransport is the internal JSON transport type for ModelConnectionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ModelConnectionTransport struct {
+		// none when no model is chosen; direct with a provider and model name; gateway
+		// with a model gateway address.
+		Connection *ModelEndpoint `json:"connection"`
+	}
+	// ModelDirectTransport is the internal JSON transport type for ModelDirectTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ModelDirectTransport struct {
+		// Direct model provider.
+		Provider *string `json:"provider"`
+		// Provider model identifier.
+		ModelName *string `json:"model_name"`
+	}
+	// ModelGatewayTransport is the internal JSON transport type for ModelGatewayTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ModelGatewayTransport struct {
+		// Plaintext gRPC host:port of the gateway.
+		GatewayAddr *string `json:"gateway_addr"`
+	}
+	// ModelNoneTransport is the internal JSON transport type for ModelNoneTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ModelNoneTransport struct {
+	}
 	// OpenBuildSummaryTransport is the internal JSON transport type for OpenBuildSummaryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2854,6 +2927,12 @@ type (
 	PromotionApprovalTransport struct {
 		// User who approved the result.
 		ApprovedBy *string `json:"approved_by"`
+		// Exact verification run the owner approved.
+		RunID *string `json:"run_id"`
+		// Target whose verification run the owner approved.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Agreements included in the approved run, in design order.
+		Agreements []*AgreedChangeSummaryTransport `json:"agreements"`
 		// SHA-256 digest of the approved CP4 verification report.
 		ReportDigest *string `json:"report_digest"`
 		// Candidate commit the report was checked against.
@@ -2949,6 +3028,10 @@ type (
 		// Stories as agreed for this run, in declaration order; empty when the
 		// agreement declares none.
 		Stories []*StorySummaryTransport `json:"stories"`
+		// Services whose agreed existing checks the run used, in design order.
+		CheckedServices []string `json:"checked_services"`
+		// Flow keys added or changed by any agreement included in the run.
+		ChangedFlowKeys []string `json:"changed_flow_keys"`
 		// The owner's exact required-test mapping for written tests, or the explicit
 		// absence of such a mapping for an operator evaluator.
 		Mapping *RunStoryTestMapping `json:"mapping"`
@@ -3031,6 +3114,8 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []*string `json:"example_ids,omitempty"`
+		// Agreements that added or changed this flow, in build order.
+		TouchingAgreements []*BuildAgreementTransport `json:"touching_agreements"`
 	}
 	// RunApprovalAvailableTransport is the internal JSON transport type for RunApprovalAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3083,6 +3168,13 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTargetTransport `json:"services,omitempty"`
+		// Exact target selected at start. Absent only when a stored evaluator starts a
+		// confirmed change with no open build.
+		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
+		// Dependency profile used for this start, when one was recorded.
+		Environment *string `json:"environment,omitempty"`
+		// Model connection supplied when this result started.
+		ActiveModel *ModelConnectionTransport `json:"active_model"`
 	}
 	// SkepticDissentResponseTransport is the internal JSON transport type for SkepticDissentResponseTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4301,6 +4393,9 @@ type (
 	VerificationReviewTransport struct {
 		// The run's immutable Story context, or the explicit fact it was not recorded.
 		StoryContext *RunStoryEvidence `json:"story_context"`
+		// SHA-256 digests of the binaries this run built and exercised, keyed by
+		// binary name. Empty until a report is available.
+		BinaryDigests map[string]string `json:"binary_digests"`
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
 		Approval *RunApprovalObservation `json:"approval"`
@@ -4321,6 +4416,8 @@ type (
 		// suite in the stored verification settings. It does not say whether the
 		// candidate working tree, deployment or approval is current.
 		InputsCurrent *bool `json:"inputs_current"`
+		// When the server accepted the verification run.
+		AcceptedAt *string `json:"accepted_at"`
 	}
 	// VerificationRunTransport is the internal JSON transport type for VerificationRunTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4329,8 +4426,13 @@ type (
 	VerificationRunTransport struct {
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID *string `json:"change_id"`
+		// Exact build target Highbay accepted for this run.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummaryTransport `json:"agreements"`
 		// Change Card revision the run verifies.
 		RequestRevision *string `json:"request_revision"`
 		// Candidate commit the run builds and verifies.

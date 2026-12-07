@@ -152,10 +152,18 @@ func fixtureOpenBuild(
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	require.NotNil(t, record.madeFrom)
 	workspace, _, _ := cp.currentWorkspaceTarget()
+	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	targetID, err := newStudioAttemptID()
+	require.NoError(t, err)
 	return buildFile{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, StartedAt: time.Now().UTC(),
-		Number: 1, Base: productionBuildGit(t, workspace, "rev-parse", "HEAD"),
-		MadeFrom: *record.madeFrom, Roles: roles,
+		Number: 1, Base: base, AttemptID: targetID,
+		Targets: []publishedBuildTarget{{buildTarget: buildTarget{
+			ID: targetID, ProjectCommit: base, DesignCommit: record.designCommit, Cause: buildTargetAgreement,
+			Agreements: []buildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		}, BaseCommit: base}},
+		TargetSetup: buildTargetSetup{State: "ready"},
+		MadeFrom:    *record.madeFrom, Roles: roles,
 		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit,
 		Answers: confirmedAnswers(card), Examples: card.Examples, PreservedBehaviors: card.PreservedBehaviors,
 		TestWriter: testWriterAssignment{State: testsAssigned},
@@ -201,7 +209,6 @@ func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighb
 		if found {
 			saved.Number = previous.Number + 1
 		}
-		saved.AttemptID = fmt.Sprintf("fixture-attempt-%d", saved.Number)
 		err = cp.cards.saveOpenBuild(saved)
 	}
 	cp.mu.Unlock()
@@ -246,15 +253,33 @@ func saveStoredCardBuildFixture(
 	t *testing.T, cp *ControlPlane, approval *genhighbay.PromotionApproval,
 ) *genhighbay.ChangeCard {
 	t.Helper()
-	saveCard(t, cp, approval)
+	saveCard(t, cp, nil)
 	card := attachBuildSnapshot(t, cp, "chg")
-	saveStoredBuildFixture(t, cp, card)
+	build := saveStoredBuildFixture(t, cp, card)
+	if approval != nil {
+		report := passingReport(t, card.RequestRevision, approval.CandidateCommit, reportSpec{
+			SuiteID: approval.SuiteID, SuiteCommit: approval.SuiteCommit,
+			Environment: approval.Environment, Artifacts: approval.Artifacts,
+		})
+		run := writeTargetVerificationFixture(t, cp, build, report)
+		recorded := *approval
+		recorded.RunID, recorded.TargetID = run.RunID, genhighbay.BuildTargetID(run.StoryContext.TargetID)
+		recorded.ReportDigest, recorded.ScenarioCount = report.Digest, report.Counts.Required
+		recorded.Agreements = []*genhighbay.AgreedChangeSummary{{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
+		}}
+		recorded.TestSource = approvalTestSource(run.Plan.Tests, run.Plan.SuiteCommit)
+		stored := loadMetadataRecord(t, cp, card.ChangeID)
+		stored.card.Approval = &recorded
+		saveMetadataRecord(t, cp, stored)
+		card = stored.card
+	}
 	return card
 }
 
 // saveStoredBuildFixture supplies an explicit builder-only numbered record for
 // stored-evaluator unit tests. It exercises consumers, not build production.
-func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) {
+func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) buildFile {
 	t.Helper()
 	cp.builderCopyTurn <- struct{}{}
 	defer func() { <-cp.builderCopyTurn }()
@@ -263,6 +288,7 @@ func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.Cha
 	err := cp.cards.saveOpenBuild(build)
 	cp.mu.Unlock()
 	require.NoError(t, err)
+	return build
 }
 
 // singleAgreementStart returns the newly accepted setup and the public build

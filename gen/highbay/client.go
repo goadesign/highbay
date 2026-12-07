@@ -88,6 +88,8 @@ type Client struct {
 	SetAsideChangeEndpoint              goa.Endpoint
 	RestoreSetAsideChangeEndpoint       goa.Endpoint
 	RebuildFromScratchEndpoint          goa.Endpoint
+	VerifyBuildTargetEndpoint           goa.Endpoint
+	ListTargetVerificationsEndpoint     goa.Endpoint
 	RunChecksAgainEndpoint              goa.Endpoint
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
@@ -108,7 +110,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -183,6 +185,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		SetAsideChangeEndpoint:              setAsideChange,
 		RestoreSetAsideChangeEndpoint:       restoreSetAsideChange,
 		RebuildFromScratchEndpoint:          rebuildFromScratch,
+		VerifyBuildTargetEndpoint:           verifyBuildTarget,
+		ListTargetVerificationsEndpoint:     listTargetVerifications,
 		RunChecksAgainEndpoint:              runChecksAgain,
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
@@ -370,12 +374,13 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 // StopLiveTarget calls the "stop_live_target" endpoint of the "highbay"
 // service.
 // StopLiveTarget may return the following errors:
+//   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
 //   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped; stop and start Highbay.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) StopLiveTarget(ctx context.Context) (res *StopLiveTargetResult, err error) {
+func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (res *StopLiveTargetResult, err error) {
 	var ires any
-	ires, err = c.StopLiveTargetEndpoint(ctx, nil)
+	ires, err = c.StopLiveTargetEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
@@ -867,7 +872,7 @@ func (c *Client) OpenViews(ctx context.Context) (res *OpenViewsResult, err error
 // MergeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owned Change Card does not exist.
 //   - "not_approved" (type *goa.ServiceError): The current live approval, verification report or open build does not match this request.
-//   - "branch_changed" (type *goa.ServiceError): The project's checked-out branch is no longer target_branch when the merge starts or before one of its Git writes; the message names the branch. Review the change again before merging.
+//   - "branch_changed" (type *goa.ServiceError): The checked-out branch or its tip changed before integration; the message names the expected and observed values. Review the destination again before merging.
 //   - "detached_head" (type *goa.ServiceError): Check out a local branch before merging.
 //   - "dirty_worktree" (type *goa.ServiceError): Commit or remove tracked changes before merging; untracked files may remain.
 //   - "merge_conflict" (type *goa.ServiceError): Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
@@ -894,7 +899,7 @@ func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *M
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no verification configuration bound to it.
 //   - "build_branch_mismatch" (type *goa.ServiceError): The run's candidate is no longer on the build's branch, or that branch now holds another build's work: the builder verifies again, then the user approves that run.
 //   - "not_approved" (type *goa.ServiceError): The approval was saved, but the open build or approval changed before the merge; review the current result.
-//   - "branch_changed" (type *goa.ServiceError): The approval was saved, but the project's checked-out branch is no longer target_branch; the message names both.
+//   - "branch_changed" (type *goa.ServiceError): The approval was saved, but the checked-out branch or its tip changed before integration; the message names the expected and observed values.
 //   - "detached_head" (type *goa.ServiceError): The approval was saved, but the project has a detached HEAD; check out a local branch and merge again.
 //   - "dirty_worktree" (type *goa.ServiceError): The approval was saved, but tracked changes block the merge; commit or remove them and merge again.
 //   - "merge_conflict" (type *goa.ServiceError): The approval was saved, but Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
@@ -1327,6 +1332,7 @@ func (c *Client) StartBuildWorkers(ctx context.Context, p *StartBuildWorkersPayl
 //   - "not_found" (type *goa.ServiceError): The agreement could not be found.
 //   - "target_changed" (type *BuildTargetChanged): The agreement entered another target after the owner opened the confirmation.
 //   - "conflict" (type *goa.ServiceError): The agreement changed after the owner opened the confirmation.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the current target in the project checkout.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (res *WorkspaceOverview, err error) {
@@ -1369,6 +1375,41 @@ func (c *Client) RebuildFromScratch(ctx context.Context, p *RebuildFromScratchPa
 		return
 	}
 	return ires.(*BuildTargetProgress), nil
+}
+
+// VerifyBuildTarget calls the "verify_build_target" endpoint of the "highbay"
+// service.
+// VerifyBuildTarget may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The requested target does not exist.
+//   - "conflict" (type *goa.ServiceError): The target is no longer current, or its candidate or tests are not ready.
+//   - "target_changed" (type *BuildTargetChanged): The target was replaced or its build ended before verification was accepted.
+//   - "not_implemented" (type *goa.ServiceError): Verification is not configured on this server.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or accept verification for this target.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) VerifyBuildTarget(ctx context.Context, p *VerifyBuildTargetPayload) (res *VerificationRun, err error) {
+	var ires any
+	ires, err = c.VerifyBuildTargetEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*VerificationRun), nil
+}
+
+// ListTargetVerifications calls the "list_target_verifications" endpoint of
+// the "highbay" service.
+// ListTargetVerifications may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The requested target does not exist.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the saved verification history for this build.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListTargetVerifications(ctx context.Context, p *ListTargetVerificationsPayload) (res *BuildVerificationList, err error) {
+	var ires any
+	ires, err = c.ListTargetVerificationsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildVerificationList), nil
 }
 
 // RunChecksAgain calls the "run_checks_again" endpoint of the "highbay"

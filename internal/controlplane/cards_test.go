@@ -259,11 +259,10 @@ func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
 	commit := commitBuilderCandidateFixture(t, cp, card)
 	target.report = passingReport(t, card.RequestRevision, commit, spec)
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	payload := approveTargetFixture(t, cp, target.report)
 	approved := make(chan error, 1)
 	go func() {
-		_, err := cp.ApproveMerge(alice, &genhighbay.ApproveMergePayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: target.report.Digest,
-		})
+		_, err := cp.ApproveMerge(alice, payload)
 		approved <- err
 	}()
 	<-target.loading
@@ -382,7 +381,7 @@ func TestAFailedSaveKeepsThePreviousCard(t *testing.T) {
 	assert.Equal(t, card, got)
 }
 
-// TestASavedApprovalNeedsAPromotionTarget OnlyWhenConfigured saves an approved
+// TestASavedApprovalNeedsAPromotionTarget saves an approved
 // card and verifies that without promotion settings it is returned in Approval,
 // while with promotion settings whose release binaries cannot be read it is
 // returned in UnverifiedApproval without mutating the saved card on disk.
@@ -390,20 +389,16 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	recorded := &genhighbay.PromotionApproval{
-		ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
+		ApprovedBy: "alice@example.com", CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 5,
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	}
-	expectedApproval := *recorded
-	expectedApproval.TestSource = genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
-
-	// Without promotion settings, the saved approval is valid as long as the
-	// chosen tests' commit matches.
+	// Without promotion settings, the recorded run proves the saved approval.
 	cpNoTarget := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
-	saveStoredCardBuildFixture(t, cpNoTarget, recorded)
+	withoutPromotion := saveStoredCardBuildFixture(t, cpNoTarget, recorded)
 	gotNoTarget, err := cpNoTarget.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Equal(t, &expectedApproval, gotNoTarget.Approval)
+	assert.Equal(t, withoutPromotion.Approval, gotNoTarget.Approval)
 	assert.Nil(t, gotNoTarget.UnverifiedApproval)
 
 	// With promotion settings whose release binaries cannot be read, the card
@@ -416,9 +411,9 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, got.Approval)
 	require.NotNil(t, got.UnverifiedApproval)
-	assert.Equal(t, &expectedApproval, got.UnverifiedApproval.Approval)
+	assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
 	assert.Contains(t, got.UnverifiedApproval.Reason, "read the approval again")
-	assert.Contains(t, got.UnverifiedApproval.Reason, "highbay promotion remove")
+	assert.Contains(t, got.UnverifiedApproval.Reason, "Open Verification evidence to find that run")
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -430,58 +425,30 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	assert.Equal(t, approved, got, "the rest of the card is served with unverified_approval")
 }
 
-// TestSavedCardInTodaysUntaggedFormWithApprovalDecodes verifies that a card
-// file written in today's untagged form with an Approval record (and no
-// TestSource field) decodes and stays visible while the selected stored
-// evaluator matches its SuiteCommit, independently of build assignments.
-func TestSavedCardInTodaysUntaggedFormWithApprovalDecodes(t *testing.T) {
+// TestSavedApprovalReadsItsRunWithoutAnOpenBuild checks that saved approval
+// evidence remains readable after the build that produced it is closed.
+func TestSavedApprovalReadsItsRunWithoutAnOpenBuild(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
-	suiteCommit := strings.Repeat("b", 40)
-	candidateCommit := strings.Repeat("c", 40)
-	reportDigest := strings.Repeat("d", 64)
 	artifactDigest := strings.Repeat("e", 64)
-	confirmedBy := "alice@example.com"
-	base := &genhighbay.ChangeCard{
-		ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds up to $50 are instant.",
-		Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.AmbiguityQuestion{},
-		Answers: map[string]string{}, PreservedBehaviors: []string{}, ConfirmedBy: &confirmedBy,
-		Examples: []*genhighbay.AcceptanceExample{{
-			ID: "chg-check-01", Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
-			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
-		}},
-	}
-	rev, err := computeCanonicalRevision(base, "alice@example.com", "")
-	require.NoError(t, err)
-	rawFile := `{"card":{"ChangeID":"chg","Status":"confirmed","Prompt":"Refunds up to $50 are instant.",` +
-		`"Summary":"Refunds up to $50 are instant.","Ambiguities":[],"Answers":{},` +
-		`"Examples":[{"ID":"chg-check-01","Scenario":"Refund at the limit","InputSummary":"Order total $50.00","ExpectedOutcome":"Instant store credit","VerificationKind":"deterministic"}],` +
-		`"PreservedBehaviors":[],"ConfirmedBy":"alice@example.com","RequestRevision":"` + rev + `",` +
-		`"Approval":{"ApprovedBy":"alice@example.com","ReportDigest":"` + reportDigest + `","CandidateCommit":"` + candidateCommit + `",` +
-		`"SuiteID":"orders","SuiteCommit":"` + suiteCommit + `","Environment":"sim","Artifacts":{"orders":"` + artifactDigest + `"},"ScenarioCount":5}},` +
-		`"owner":"alice@example.com","saved_at":"2026-11-01T10:00:00Z"}`
-
 	cfg := verificationConfig(t)
-	cfg.Plan.SuiteCommit = suiteCommit
 	target := &promotionTargetStub{artifacts: map[string]string{"orders": artifactDigest}}
-	cp := newControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg, PromotionTarget: target})
-	require.NoError(t, os.WriteFile(cp.cards.path("chg"), []byte(rawFile), 0o600))
+	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg, PromotionTarget: target}))
+	approved := saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
+		ApprovedBy: "alice@example.com", CandidateCommit: strings.Repeat("c", 40),
+		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim", Artifacts: target.artifacts,
+	})
+	require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, openBuildRecordFile)))
 	got, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	require.NotNil(t, got.Approval, "returned while the chooser gives its SuiteCommit")
-	assert.Equal(t, &genhighbay.PromotionApproval{
-		ApprovedBy: "alice@example.com", ReportDigest: reportDigest, CandidateCommit: candidateCommit,
-		SuiteID: "orders", SuiteCommit: suiteCommit, Environment: "sim",
-		Artifacts: map[string]string{"orders": artifactDigest}, ScenarioCount: 5,
-		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
-	}, got.Approval)
-
-	// When the chooser gives another commit, the saved approval is hidden.
-	cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = strings.Repeat("9", 40)
-	hidden, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
+	assert.Equal(t, approved.Approval, got.Approval)
+	require.NoError(t, os.Remove(filepath.Join(cp.runsDir, approved.Approval.RunID, "request.json")))
+	unproved, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Nil(t, hidden.Approval)
-	assert.Nil(t, hidden.UnverifiedApproval)
+	assert.Nil(t, unproved.Approval)
+	require.NotNil(t, unproved.UnverifiedApproval)
+	assert.Equal(t, approved.Approval, unproved.UnverifiedApproval.Approval)
+	assert.Contains(t, unproved.UnverifiedApproval.Reason, "The run saved with this approval could not be read")
 }
 
 // TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval verifies that cardStore.save
@@ -515,7 +482,9 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 					ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("a", 64),
 					CandidateCommit: strings.Repeat("b", 40), SuiteID: "orders",
 					SuiteCommit: strings.Repeat("c", 40), Environment: "sim",
-					Artifacts: map[string]string{"orders": strings.Repeat("d", 64)}, ScenarioCount: 3,
+					RunID: strings.Repeat("1", 32), TargetID: genhighbay.BuildTargetID(strings.Repeat("2", 32)),
+					TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+					Artifacts:  map[string]string{"orders": strings.Repeat("d", 64)}, ScenarioCount: 3,
 				},
 				UnverifiedApproval: &genhighbay.UnverifiedApproval{
 					Approval: &genhighbay.PromotionApproval{ApprovedBy: "must-not-persist"},
@@ -544,6 +513,11 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 			rev, err := computeCanonicalRevision(tc.card, "alice@example.com", "")
 			require.NoError(t, err)
 			tc.card.RequestRevision = rev
+			if tc.card.Approval != nil {
+				tc.card.Approval.Agreements = []*genhighbay.AgreedChangeSummary{{
+					ChangeID: tc.card.ChangeID, RequestRevision: rev, Summary: tc.card.Summary,
+				}}
+			}
 			require.NoError(t, cp.cards.save(storedChangeCard{
 				card: tc.card, owner: "alice@example.com",
 			}))

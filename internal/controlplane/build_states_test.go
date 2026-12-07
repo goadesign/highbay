@@ -103,7 +103,10 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 				require.NoError(t, err)
 				started, ok := read.Build.AsStarted()
 				require.True(t, ok)
-				assert.Equal(t, []*genhighbay.RequiredTest{{Story: "Refunds", FlowKey: "refund-over-limit", Scenario: "refund_over_limit", Hook: "RefundOverLimit"}}, started.RequiredTests)
+				assert.Equal(t, []*genhighbay.RequiredTest{{
+					Story: "Refunds", FlowKey: "refund-over-limit", Scenario: "refund_over_limit", Hook: "RefundOverLimit",
+					TouchingAgreements: []*genhighbay.BuildAgreement{},
+				}}, started.RequiredTests)
 			}
 
 			status, body = httpCall(t, srv.URL, "builder", http.MethodGet, "/assignments/builder/chg", "")

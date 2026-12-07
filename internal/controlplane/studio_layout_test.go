@@ -953,6 +953,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		f.write(t, "diagram/layout.json", "{\n  \"landscape\": {\n    \"oncall_engineer\": {\"x\": 80, \"y\": 60}\n  }\n}\n")
 		productionBuildGit(t, f.repo, "add", "diagram/layout.json")
 		productionBuildGit(t, f.repo, "commit", "-m", "Add initial landscape layout")
+		f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
 
 		// Save a "containers" layout on the Change Card.
 		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{

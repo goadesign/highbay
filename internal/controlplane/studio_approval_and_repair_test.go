@@ -136,6 +136,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			},
 		},
 	}
+	targetID := addVerificationTargetFixture(t, &baseSaved)
 
 	strPtr := func(s string) *string { return &s }
 	sysEval := &designeval.SystemEvaluation{
@@ -229,7 +230,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				},
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-					AttemptID: "attempt-mixed", BaseGeneration: &gen1, Stories: stories,
+					TargetID: targetID, BaseGeneration: &gen1, Stories: stories,
 				},
 			},
 			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
@@ -570,7 +571,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			build.PreservedBehaviors = []string{}
 		}
 		build.StudioBuild = true
-		build.AttemptID = "attempt-current"
 		build.BaseGeneration = 1
 		build.BaseCommits = map[int]string{0: build.Base, 1: build.Base}
 		build.AssembledCommit = commit
@@ -589,6 +589,9 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 
 	writeRun := func(req verifyrun.Request, rep verify.Report) {
 		t.Helper()
+		if req.StoryContext.State == verifyrun.StoryRecorded {
+			req.StoryContext.Agreements = f.req.StoryContext.Agreements
+		}
 		dir := filepath.Join(f.cfg.RunsDir, req.RunID)
 		require.NoError(t, os.MkdirAll(dir, 0o700))
 		for name, val := range map[string]any{
@@ -605,15 +608,15 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
 	}
 
-	// 1. Pre-update run from newReviewFixture lacks attempt_id and base_generation.
+	// 1. The run accepted before Studio assembly uses the earlier base generation.
 	staleReview, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
-	assert.False(t, staleReview.InputsCurrent, "pre-update Studio run lacking attempt_id/base_generation must not be InputsCurrent")
+	assert.False(t, staleReview.InputsCurrent, "earlier base generation must not be InputsCurrent")
 	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, staleReview.Review.Approval.Kind(), "ReviewVerification must block approval on pre-update Studio run")
 
 	_, err = cp.ApproveMerge(user, reviewApprovalPayload(f))
-	require.Error(t, err, "ApproveMerge must refuse stale pre-update Studio digest")
-	assert.Equal(t, "unprocessable", goaErrorName(err))
+	require.Error(t, err, "ApproveMerge must refuse the earlier base generation")
+	assert.Equal(t, "conflict", goaErrorName(err))
 	cardAfterStale, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, cardAfterStale.Approval, "refused ApproveMerge must persist no approval")
@@ -630,28 +633,28 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			name: "wrong attempt_id",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-				AttemptID: "attempt-old", BaseGeneration: &gen1,
+				TargetID: "attempt-old", BaseGeneration: &gen1,
 			},
 		},
 		{
 			name: "wrong base_generation",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-				AttemptID: build.AttemptID, BaseGeneration: &gen0,
+				TargetID: build.AttemptID, BaseGeneration: &gen0,
 			},
 		},
 		{
 			name: "wrong build_number",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number + 1, BuildStartedAt: build.StartedAt,
-				AttemptID: build.AttemptID, BaseGeneration: &gen1,
+				TargetID: build.AttemptID, BaseGeneration: &gen1,
 			},
 		},
 		{
 			name: "wrong build_started_at",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt.Add(-time.Second),
-				AttemptID: build.AttemptID, BaseGeneration: &gen1,
+				TargetID: build.AttemptID, BaseGeneration: &gen1,
 			},
 		},
 		{
@@ -679,9 +682,10 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			_, aErr := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
 				ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
 				CandidateCommit: commit, ReportDigest: rep.Digest,
+				TargetID: genhighbay.BuildTargetID(build.AttemptID), RunID: req.RunID,
 			})
 			require.Error(t, aErr)
-			assert.Equal(t, "unprocessable", goaErrorName(aErr))
+			assert.Contains(t, []string{"unprocessable", "conflict"}, goaErrorName(aErr))
 		})
 	}
 
@@ -697,7 +701,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	currentReq.AcceptedAt = build.StartedAt.Add(2 * time.Second)
 	currentReq.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen1,
+		TargetID: build.AttemptID, BaseGeneration: &gen1,
 	}
 	writeRun(currentReq, currentReport)
 
@@ -709,6 +713,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	currentPayload := &genhighbay.ApproveMergePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
 		CandidateCommit: commit, ReportDigest: currentReport.Digest,
+		TargetID: genhighbay.BuildTargetID(build.AttemptID), RunID: currentReq.RunID,
 	}
 	approvedCard, err := cp.ApproveMerge(user, currentPayload)
 	require.NoError(t, err)
@@ -743,11 +748,12 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	reviewAfterBump, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: currentReq.RunID})
 	require.NoError(t, err)
 	assert.False(t, reviewAfterBump.InputsCurrent)
-	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewAfterBump.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindRecorded, reviewAfterBump.Review.Approval.Kind(), "the original approval remains in run history")
 
 	_, mergeErr := cp.MergeChange(user, &genhighbay.MergeChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
 		CandidateCommit: commit, ReportDigest: currentReport.Digest, TargetBranch: "main",
+		TargetID: currentPayload.TargetID, RunID: currentPayload.RunID, ExpectedHeadCommit: build.Base,
 	})
 	require.Error(t, mergeErr)
 	assert.Equal(t, "not_approved", goaErrorName(mergeErr))
@@ -765,7 +771,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	g2Req.AcceptedAt = build.StartedAt.Add(3 * time.Second)
 	g2Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen2,
+		TargetID: build.AttemptID, BaseGeneration: &gen2,
 	}
 	writeRun(g2Req, g2Report)
 
@@ -788,6 +794,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 		_, aErr := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
 			ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
 			CandidateCommit: commit, ReportDigest: g2Report.Digest,
+			TargetID: genhighbay.BuildTargetID(build.AttemptID), RunID: g2Req.RunID,
 		})
 		approveDone <- aErr
 	}()
@@ -827,7 +834,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	g3Req.AcceptedAt = build.StartedAt.Add(4 * time.Second)
 	g3Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen3,
+		TargetID: build.AttemptID, BaseGeneration: &gen3,
 	}
 	writeRun(g3Req, g3Report)
 
@@ -874,12 +881,13 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	g4Req.AcceptedAt = build.StartedAt.Add(5 * time.Second)
 	g4Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen4,
+		TargetID: build.AttemptID, BaseGeneration: &gen4,
 	}
 	writeRun(g4Req, g4Report)
 	approvedG4, err := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
 		CandidateCommit: commit, ReportDigest: g4Report.Digest,
+		TargetID: genhighbay.BuildTargetID(build.AttemptID), RunID: g4Req.RunID,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, approvedG4.Approval)
@@ -908,7 +916,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	reviewDroppedG4, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: g4Req.RunID})
 	require.NoError(t, err)
 	assert.False(t, reviewDroppedG4.InputsCurrent, "dropped Studio build run must not flip to InputsCurrent=true")
-	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewDroppedG4.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindRecorded, reviewDroppedG4.Review.Approval.Kind(), "the original approval remains in run history")
 
 	reviewDroppedPreUpdate, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)

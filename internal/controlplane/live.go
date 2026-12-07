@@ -64,10 +64,24 @@ type (
 		StartTimeout time.Duration
 	}
 
+	// livePlanKey binds the accepted revision and base used by the trial's
+	// candidate contract checks to the exact target that supplied them.
+	livePlanKey struct {
+		revision   string
+		baseCommit string
+		targetID   string
+		// assembled is true when the launch names this ready target's candidate.
+		assembled bool
+	}
+
 	// liveTarget is a started live target and the client(s) bound to it.
 	liveTarget struct {
 		// commit is the candidate commit it was built from.
 		commit string
+		// targetID is the accepted build target used for this live start, when present.
+		targetID *genhighbay.BuildTargetID
+		// model is the connection snapshotted for this launch, without credentials.
+		model genhighbay.ModelEndpoint
 		// launchedAt is when its start began.
 		launchedAt time.Time
 		// readyAt is when it became ready and was bound; zero while it
@@ -259,12 +273,12 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		return nil, err
 	}
 	if nextGateKey != gateKey {
-		verCfg, _, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
+		verCfg, nextGateKey, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
 		if err != nil {
 			return nil, err
 		}
 	}
-	env, settings, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
+	env, settings, model, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +310,13 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	}
 	// The control plane owns the target from launch, so a target whose
 	// cleanup fails is never forgotten.
-	lt := &liveTarget{commit: p.CandidateCommit, launchedAt: launchedAt, proc: proc, key: key, drafts: map[liveDraftKey]liveDraft{}}
+	lt := &liveTarget{
+		commit: p.CandidateCommit, model: model, launchedAt: launchedAt, proc: proc, key: key,
+		drafts: map[liveDraftKey]liveDraft{},
+	}
+	if nextGateKey.assembled {
+		lt.targetID = new(genhighbay.BuildTargetID(nextGateKey.targetID))
+	}
 	c.owned = lt
 	c.show(lt, livePhaseStarting)
 	startCtx, cancel := context.WithTimeout(c.serverCtx, timeout)
@@ -368,16 +388,16 @@ func (c *ControlPlane) livePlan(
 	principal Principal,
 	changeID, candidateCommit string,
 	runContractGate bool,
-) (VerificationConfig, string, error) {
+) (VerificationConfig, livePlanKey, error) {
 	c.mu.RLock()
 	if c.serverCtx.Err() != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, "", genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
+		return VerificationConfig{}, livePlanKey{}, genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
 	}
 	record, err := c.confirmedCard(principal, changeID)
 	if err != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, "", err
+		return VerificationConfig{}, livePlanKey{}, err
 	}
 	revision := record.card.RequestRevision
 	selection, err := c.testsChoice(principal, changeID, revision)
@@ -389,13 +409,13 @@ func (c *ControlPlane) livePlan(
 		open, found, loadErr := c.cards.loadOpenBuild()
 		if loadErr != nil {
 			c.mu.RUnlock()
-			return VerificationConfig{}, "", loadErr
+			return VerificationConfig{}, livePlanKey{}, loadErr
 		}
 		if found && open.StudioBuild && open.ChangeID == changeID && open.RequestRevision == revision {
 			active, actErr := c.activeBuildFound(open, found)
 			if actErr != nil {
 				c.mu.RUnlock()
-				return VerificationConfig{}, "", actErr
+				return VerificationConfig{}, livePlanKey{}, actErr
 			}
 			if active {
 				studioBuild = open
@@ -404,9 +424,13 @@ func (c *ControlPlane) livePlan(
 		}
 	}
 	c.mu.RUnlock()
-	gateKey := revision
+	gateKey := livePlanKey{revision: revision}
 	if hasStudioBuild {
-		gateKey = revision + ":" + studioBuild.CurrentBaseCommit()
+		gateKey.baseCommit = studioBuild.CurrentBaseCommit()
+		if target := studioBuild.newestAcceptedTarget(); target != nil {
+			gateKey.targetID = target.ID
+			gateKey.assembled = studioBuild.TargetSetup.State == "ready" && studioBuild.AssembledCommit == candidateCommit
+		}
 	}
 	if err == nil && hasStudioBuild && runContractGate {
 		c.workspaceMu.RLock()
@@ -417,9 +441,9 @@ func (c *ControlPlane) livePlan(
 			// map an outside-design gate refusal onto conflict so HTTP/MCP return 409.
 			var svcErr *goa.ServiceError
 			if errors.As(gateErr, &svcErr) && svcErr.Name == "design_changed_outside" {
-				return VerificationConfig{}, "", genhighbay.MakeConflict(errors.New(svcErr.Message))
+				return VerificationConfig{}, livePlanKey{}, genhighbay.MakeConflict(errors.New(svcErr.Message))
 			}
-			return VerificationConfig{}, "", gateErr
+			return VerificationConfig{}, livePlanKey{}, gateErr
 		}
 	}
 	cfg, planErr := c.verificationPlanForTests(
@@ -428,8 +452,11 @@ func (c *ControlPlane) livePlan(
 	return cfg, gateKey, planErr
 }
 
-// StopLiveTarget stops the running live target, if any.
-func (c *ControlPlane) StopLiveTarget(ctx context.Context) (*genhighbay.StopLiveTargetResult, error) {
+// StopLiveTarget stops the observed candidate. A request for an earlier
+// candidate never stops a replacement that won the live-target lock first.
+func (c *ControlPlane) StopLiveTarget(
+	ctx context.Context, p *genhighbay.StopLiveTargetPayload,
+) (*genhighbay.StopLiveTargetResult, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
@@ -437,22 +464,28 @@ func (c *ControlPlane) StopLiveTarget(ctx context.Context) (*genhighbay.StopLive
 	defer span.End()
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
-	running := c.owned != nil
-	c.bindMu.RLock()
-	hadEnded := c.ended != nil
-	c.bindMu.RUnlock()
+	if c.owned == nil {
+		c.bindMu.Lock()
+		defer c.bindMu.Unlock()
+		if c.ended != nil && c.ended.CandidateCommit == p.CandidateCommit {
+			c.ended = nil
+			return &genhighbay.StopLiveTargetResult{
+				Stopped: false, Message: "No live target was running; the ended notice was cleared.",
+			}, nil
+		}
+		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running."}, nil
+	}
+	if c.owned.commit != p.CandidateCommit {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"Candidate %s is running. Refresh the trial before stopping it.", c.owned.commit,
+		))
+	}
 	if err := c.stopOwnedLocked(); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "stop live target failed")
 		return nil, genhighbay.MakeLiveTargetStopFailed(errors.New(msgStopFailed))
 	}
 	c.show(nil, livePhaseNone)
-	if !running && hadEnded {
-		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running; the ended notice was cleared."}, nil
-	}
-	if !running {
-		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running."}, nil
-	}
 	return &genhighbay.StopLiveTargetResult{Stopped: true, Message: "The live target is stopped; its prompt drafts are discarded and draft_override is no longer bound to it."}, nil
 }
 
@@ -703,8 +736,15 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTargetLifecycle {
 				})
 			}
 		}
+		var environment *string
+		if lt.proc.Environment != "" {
+			environment = &lt.proc.Environment
+		}
 		return genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 			CandidateCommit: lt.commit,
+			TargetID:        lt.targetID,
+			Environment:     environment,
+			ActiveModel:     &genhighbay.ModelConnection{Connection: lt.model},
 			URL:             lt.proc.URL,
 			StartedAt:       liveTime(lt.readyAt),
 			Prompts:         prompts,

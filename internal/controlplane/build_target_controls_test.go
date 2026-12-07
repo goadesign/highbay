@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -112,20 +114,72 @@ func TestRebuildFromScratch(t *testing.T) {
 	assert.FileExists(t, filepath.Join(repo, "operator.txt"))
 }
 
+// TestVerifyBuildTargetRecordsCurrentInputs verifies that the owner's check
+// binds a fresh run to the saved candidate and that an obsolete target cannot
+// start another check.
+func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	build := mustOpenBuildFile(t, f.cp)
+	target := build.newestAcceptedTarget()
+	build.AssembledCommit = f.req.Plan.CandidateCommit
+	now := time.Now().UTC()
+	build.Slices = []sliceAssignment{{
+		ServiceKey: "orders", State: "checked", LastCheckAt: &now,
+		BaseGeneration: build.BaseGeneration, SliceCommit: build.AssembledCommit,
+	}}
+	saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &build})
+	user := asCaller("alice@example.com", CallerUser)
+	request := &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
+
+	run, err := f.cp.VerifyBuildTarget(user, request)
+	require.NoError(t, err)
+	assert.NotEqual(t, f.req.RunID, run.RunID)
+	assert.Equal(t, request.TargetID, run.TargetID)
+	assert.Equal(t, f.req.Plan.CandidateCommit, run.CandidateCommit)
+	assert.Equal(t, f.req.Plan.SuiteCommit, run.SuiteCommit)
+	require.NoError(t, verifyrun.Wait(f.cfg.RunsDir, run.RunID))
+	saved, _, err := verifyrun.Read(f.cfg.RunsDir, run.RunID)
+	require.NoError(t, err)
+	assert.Equal(t, f.req.StoryContext.Agreements, saved.StoryContext.Agreements)
+	assert.Equal(t, []string{"orders"}, saved.StoryContext.CheckedServices)
+
+	stale := *request
+	stale.TargetID = genhighbay.BuildTargetID(strings.Repeat("f", 32))
+	_, err = f.cp.VerifyBuildTarget(user, &stale)
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	assert.Equal(t, request.TargetID, changed.Target.ID)
+	history, err := f.cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{TargetID: request.TargetID})
+	require.NoError(t, err)
+	require.Len(t, history.Runs, 2)
+	assert.Equal(t, run.RunID, history.Runs[0].RunID)
+}
+
 // TestRunChecksAgain recognizes exact prior merges and keeps the original
 // merge when the current checkout starts a new checks-only build.
 func TestRunChecksAgain(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
+	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
+	runsDir, reportDir := t.TempDir(), t.TempDir()
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: layout.workspace, RunsDir: runsDir,
+		BuildCacheDir: t.TempDir(), HighbayVersion: testHighbayVersion,
+		WrittenTestRuns: &WrittenTestRuns{
+			ReportDir: reportDir, Timeout: time.Minute,
+			Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
+		},
+	})
 	user := asCaller("alice@example.com", CallerUser)
 	checksCard := buildableChange(t, cp, "check-refunds")
 	serviceCard := buildableChange(t, cp, "implement-refunds")
 	checks := numberedTargetFixture(t, cp, checksCard, 1)
 	services := numberedTargetFixture(t, cp, serviceCard, 2)
 	prior := projectBuilds{Finished: []finishedBuild{
-		{Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, Merged: true, ChecksOnly: true,
+		{Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, Merge: &buildMerge{TargetID: checks.Targets[0].ID, RunID: "passed-checks"}, ChecksOnly: true,
 			Targets: []buildTarget{*checks.newestAcceptedTarget()}},
-		{Number: 2, ChangeID: services.ChangeID, StartedAt: services.StartedAt, Merged: true,
+		{Number: 2, ChangeID: services.ChangeID, StartedAt: services.StartedAt, Merge: &buildMerge{TargetID: services.Targets[0].ID, RunID: "passed-services"},
 			Targets: []buildTarget{*services.newestAcceptedTarget()}},
 	}}
 	saveProjectTargetFixture(t, cp, prior)
@@ -152,7 +206,7 @@ func TestRunChecksAgain(t *testing.T) {
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Setup.Progress.Kind())
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Contains(t, view.Merged, &genhighbay.WorkspaceChange{ChangeID: checksCard.ChangeID, Summary: checksCard.Summary, State: "merged"})
+	assert.Contains(t, view.Merged, &genhighbay.MergedChange{ChangeID: checksCard.ChangeID, Summary: checksCard.Summary, TargetID: genhighbay.BuildTargetID(checks.Targets[0].ID), RunID: "passed-checks"})
 	current := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 3, current.Number)
 	assert.True(t, current.TestWriterOnly)
@@ -161,6 +215,44 @@ func TestRunChecksAgain(t *testing.T) {
 	_, err = cp.RunChecksAgain(user, request)
 	assertRefusalSays(t, err, "conflict", "Finish the open build")
 	assert.Equal(t, before, readBuildFile(t, cp, checks.ChangeID))
+
+	testRequest := &genhighbay.VerifyBuildTargetPayload{TargetID: result.Target.ID}
+	_, err = cp.VerifyBuildTarget(user, testRequest)
+	assertRefusalSays(t, err, "conflict", "the tests of this build are not accepted")
+	testsCopy, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(current.Number), commit)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, testsCopy.Project(), map[string]string{"eval/acceptance/recheck.go": "package acceptance\n"})
+	productionBuildGit(t, testsCopy.Project(), "add", "eval/acceptance/recheck.go")
+	productionBuildGit(t, testsCopy.Project(), "commit", "-m", "Record the repeated check")
+	tests := productionBuildGit(t, testsCopy.Project(), "rev-parse", "HEAD")
+	acceptTests(t, cp, checks.ChangeID, tests)
+
+	run, err := cp.VerifyBuildTarget(user, testRequest)
+	require.NoError(t, err)
+	assert.Equal(t, commit, run.CandidateCommit)
+	assert.Equal(t, tests, run.SuiteCommit)
+	require.NoError(t, verifyrun.Wait(runsDir, run.RunID))
+	saved, _, err := verifyrun.Read(runsDir, run.RunID)
+	require.NoError(t, err)
+	report := passingReport(t, run.RequestRevision, commit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: tests, Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, verifyrun.Run{
+		Request: saved, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
+	landing, err := cp.ApproveAndMerge(user, &genhighbay.ApproveAndMergePayload{
+		ChangeID: checks.ChangeID, RequestRevision: run.RequestRevision,
+		CandidateCommit: commit, ReportDigest: report.Digest, TargetBranch: "project",
+		TargetID: result.Target.ID, RunID: run.RunID, ExpectedHeadCommit: commit,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, run.RunID, landing.RunID)
+	assert.FileExists(t, filepath.Join(repo, "eval", "acceptance", "recheck.go"))
+	history, err := cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{TargetID: result.Target.ID})
+	require.NoError(t, err)
+	assert.Equal(t, landing, history.MergedBranch)
+
 	require.NoError(t, cp.Close())
 	_, err = cp.RunChecksAgain(user, request)
 	assertRefusalSays(t, err, "unavailable", "the server is shutting down")

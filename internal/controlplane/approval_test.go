@@ -147,6 +147,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 	require.NoError(t, err)
 	baseReport := passingReport(t, seedCard.RequestRevision, commit, spec)
 
+	seeded := map[*ControlPlane]*genhighbay.ApproveMergePayload{}
 	// setup materializes the pre-built confirmed card and candidate commit in
 	// fresh temporary directories and binds a passing report for spec.
 	setup := func(t *testing.T) (*ControlPlane, *promotionTargetStub, *genhighbay.ChangeCard) {
@@ -169,12 +170,17 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			PromotionTarget: target,
 		})
 		cardCopy := *seedCard
+		seeded[cp] = approveTargetFixture(t, cp, baseReport)
 		return cp, target, &cardCopy
 	}
 	approveAt := func(ctx context.Context, cp *ControlPlane, revision, candidate, digest string) (*genhighbay.ChangeCard, error) {
-		return cp.ApproveMerge(ctx, &genhighbay.ApproveMergePayload{
+		payload := genhighbay.ApproveMergePayload{
 			ChangeID: "chg", RequestRevision: revision, CandidateCommit: candidate, ReportDigest: digest,
-		})
+		}
+		if seed := seeded[cp]; seed != nil {
+			payload.TargetID, payload.RunID = seed.TargetID, seed.RunID
+		}
+		return cp.ApproveMerge(ctx, &payload)
 	}
 	approve := func(ctx context.Context, cp *ControlPlane, card *genhighbay.ChangeCard, digest string) (*genhighbay.ChangeCard, error) {
 		return approveAt(ctx, cp, card.RequestRevision, commit, digest)
@@ -194,7 +200,9 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		assert.Equal(t, &genhighbay.PromotionApproval{
 			ApprovedBy: "alice@example.com", ReportDigest: target.report.Digest, CandidateCommit: commit,
 			SuiteID: "orders_acceptance", SuiteCommit: "suite-1", Environment: "sim",
-			Artifacts: map[string]string{"orders": "d1"}, ScenarioCount: 2,
+			TargetID: seeded[cp].TargetID, RunID: seeded[cp].RunID,
+			Agreements: []*genhighbay.AgreedChangeSummary{{ChangeID: "chg", RequestRevision: seedCard.RequestRevision, Summary: seedCard.Summary}},
+			Artifacts:  map[string]string{"orders": "d1"}, ScenarioCount: 2,
 			TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		}, approved.Approval)
 		assert.Nil(t, approved.UnverifiedApproval)
@@ -235,14 +243,16 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			Verification:  cfg,
 		})
 		card := *seedCard
-		writeReportFile(t, cfg.Plan.ReportDir, baseReport)
+		seeded[cp] = approveTargetFixture(t, cp, baseReport)
 
 		approved, err := approve(aliceCtx, cp, &card, baseReport.Digest)
 		require.NoError(t, err)
 		assert.Equal(t, &genhighbay.PromotionApproval{
 			ApprovedBy: "alice@example.com", ReportDigest: baseReport.Digest, CandidateCommit: commit,
 			SuiteID: "orders_acceptance", SuiteCommit: "suite-1", Environment: "sim",
-			Artifacts: map[string]string{}, ScenarioCount: 2,
+			TargetID: seeded[cp].TargetID, RunID: seeded[cp].RunID,
+			Agreements: []*genhighbay.AgreedChangeSummary{{ChangeID: "chg", RequestRevision: seedCard.RequestRevision, Summary: seedCard.Summary}},
+			Artifacts:  map[string]string{}, ScenarioCount: 2,
 			TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		}, approved.Approval)
 		assert.Nil(t, approved.UnverifiedApproval)
@@ -331,8 +341,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		assert.Contains(t, read.UnverifiedApproval.Reason, "because the release binaries could not be read")
 		assert.Contains(t, read.UnverifiedApproval.Reason, "in a folder named after the commit")
 		assert.Contains(t, read.UnverifiedApproval.Reason, "read the approval again")
-		assert.Contains(t, read.UnverifiedApproval.Reason, "approve a newly verified run")
-		assert.Contains(t, read.UnverifiedApproval.Reason, "highbay promotion remove")
+		assert.Contains(t, read.UnverifiedApproval.Reason, "Check again in Verification evidence")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "/")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "get_change")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "approve_merge")
@@ -486,8 +495,10 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		{"caller does not own the card", bobCtx, "bob-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			return target.report.Digest
 		}, "is not the owner", false, http.StatusForbidden},
-		{"target returns a different report", aliceCtx, "alice-token", func(_ *ControlPlane, _ *promotionTargetStub, _ *genhighbay.ChangeCard) string {
-			return strings.Repeat("0", 64)
+		{"target returns a different report", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
+			digest := target.report.Digest
+			target.report = failingReport(t, card.RequestRevision, commit, spec)
+			return digest
 		}, "returned report", false, http.StatusInternalServerError},
 		{"measured binary differs", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			target.artifacts = map[string]string{"orders": "rebuilt"}
@@ -505,10 +516,11 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
 			return target.report.Digest
 		}, "the report ran the tests at suite-1; this project's stored verification settings name the suite at suite-2: the builder verifies the candidate again; then approve that run", false, http.StatusUnprocessableEntity},
-		{"report did not pass", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
+		{"report did not pass", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
 			target.report = failingReport(t, card.RequestRevision, commit, spec)
+			seeded[cp] = approveTargetFixture(t, cp, target.report)
 			return target.report.Digest
-		}, "did not pass", true, http.StatusUnprocessableEntity},
+		}, "did not pass", false, http.StatusUnprocessableEntity},
 	}
 	for _, c := range rejections {
 		t.Run(c.name, func(t *testing.T) {
@@ -528,6 +540,8 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 				"request_revision": card.RequestRevision,
 				"candidate_commit": commit,
 				"report_digest":    digest,
+				"target_id":        seeded[cp].TargetID,
+				"run_id":           seeded[cp].RunID,
 			})
 			require.NoError(t, err)
 			req := httptest.NewRequest(http.MethodPost, "/changes/approve", bytes.NewReader(body))
@@ -557,6 +571,7 @@ func TestApproveMergeWithoutVerification(t *testing.T) {
 		RequestRevision: card.RequestRevision,
 		CandidateCommit: strings.Repeat("a", 40),
 		ReportDigest:    strings.Repeat("0", 64),
+		TargetID:        genhighbay.BuildTargetID(strings.Repeat("a", 32)), RunID: strings.Repeat("b", 32),
 	}
 	_, err := cp.ApproveMerge(alice, payload)
 	assertServiceError(t, err, "not_implemented")
@@ -568,6 +583,7 @@ func TestApproveMergeWithoutVerification(t *testing.T) {
 		"request_revision": payload.RequestRevision,
 		"candidate_commit": payload.CandidateCommit,
 		"report_digest":    payload.ReportDigest,
+		"target_id":        string(payload.TargetID), "run_id": payload.RunID,
 	})
 	require.NoError(t, err)
 	req := httptest.NewRequest(http.MethodPost, "/changes/approve", bytes.NewReader(body))
@@ -746,7 +762,17 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				}
 				target.report = passingReport(t, card.RequestRevision, candidate, spec)
 				srv := roleServer(t, cp)
-				reqBody := `{"change_id":"chg","request_revision":"` + card.RequestRevision + `","candidate_commit":"` + candidate + `","report_digest":"` + target.report.Digest + `"}`
+				payload := &genhighbay.ApproveMergePayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidate,
+					ReportDigest: target.report.Digest, TargetID: genhighbay.BuildTargetID(strings.Repeat("0", 32)),
+					RunID: strings.Repeat("1", 32),
+				}
+				if tc.stored || tc.startBuild {
+					payload = approveTargetFixture(t, cp, target.report)
+				}
+				args, err := genhighbay.EncodeApproveMergePayload(payload)
+				require.NoError(t, err)
+				reqBody := string(args)
 
 				if tc.wantRefusal != "" {
 					wantMsg := tc.wantStep(card.RequestRevision)
@@ -779,6 +805,8 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 					assert.Equal(t, &genhighbay.PromotionApproval{
 						ApprovedBy: "alice@example.com", ReportDigest: target.report.Digest,
 						CandidateCommit: candidate, SuiteID: "shop_acceptance",
+						TargetID: payload.TargetID, RunID: payload.RunID,
+						Agreements:  []*genhighbay.AgreedChangeSummary{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary}},
 						SuiteCommit: commitT, Environment: "written-env",
 						Artifacts: maps.Clone(artifacts), ScenarioCount: 2,
 						TestSource: tc.wantSource,
@@ -791,6 +819,8 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 					assert.Equal(t, &genhighbay.PromotionApproval{
 						ApprovedBy: "alice@example.com", ReportDigest: target.report.Digest,
 						CandidateCommit: candidate, SuiteID: "shop_acceptance",
+						TargetID: payload.TargetID, RunID: payload.RunID,
+						Agreements:  []*genhighbay.AgreedChangeSummary{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary}},
 						SuiteCommit: commitT, Environment: "written-env",
 						Artifacts: maps.Clone(artifacts), ScenarioCount: 2,
 						TestSource: tc.wantSource,
@@ -832,9 +862,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 
 	spec := reportSpec{SuiteID: "shop_acceptance", SuiteCommit: commitT, Environment: "sim", Artifacts: maps.Clone(artifacts)}
 	target.report = passingReport(t, card.RequestRevision, candidate, spec)
-	approved, err := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate, ReportDigest: target.report.Digest,
-	})
+	approved, err := cp.ApproveMerge(user, approveTargetFixture(t, cp, target.report))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
 	assert.Equal(t, genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commitT, Notice: writtenTestsNotice}), approved.Approval.TestSource)
@@ -903,11 +931,10 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 		SuiteID: "shop_acceptance", SuiteCommit: commitT, Environment: "sim", Artifacts: maps.Clone(artifacts),
 	})
 
+	payload := approveTargetFixture(t, cp, target.report)
 	errc := make(chan error, 1)
 	go func() {
-		_, err := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate, ReportDigest: target.report.Digest,
-		})
+		_, err := cp.ApproveMerge(user, payload)
 		errc <- err
 	}()
 	<-target.loading
@@ -1058,9 +1085,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	// State 2: current approval.
 	commit := commitBuilderCandidateFixture(t, cp, card)
 	target.report = passingReport(t, card.RequestRevision, commit, spec)
-	approved, err := cp.ApproveMerge(aliceCtx, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: target.report.Digest,
-	})
+	approved, err := cp.ApproveMerge(aliceCtx, approveTargetFixture(t, cp, target.report))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
 	for _, got := range []*genhighbay.ChangeCard{
@@ -1107,8 +1132,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		assert.Contains(t, got.UnverifiedApproval.Reason, "because the release binaries could not be read")
 		assert.Contains(t, got.UnverifiedApproval.Reason, "in a folder named after the commit")
 		assert.Contains(t, got.UnverifiedApproval.Reason, "read the approval again")
-		assert.Contains(t, got.UnverifiedApproval.Reason, "approve a newly verified run")
-		assert.Contains(t, got.UnverifiedApproval.Reason, "highbay promotion remove")
+		assert.Contains(t, got.UnverifiedApproval.Reason, "Check again in Verification evidence")
 		assert.NotContains(t, got.UnverifiedApproval.Reason, "get_change")
 		assert.NotContains(t, got.UnverifiedApproval.Reason, "approve_merge")
 		assert.NotContains(t, got.UnverifiedApproval.Reason, "/")

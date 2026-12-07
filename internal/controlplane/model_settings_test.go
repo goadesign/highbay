@@ -97,7 +97,7 @@ func TestHandOverModelSettingsReplacesOrKeepsByProvider(t *testing.T) {
 		t.Run(step.name, func(t *testing.T) {
 			res := handOverSettings(t, cp, step.payload)
 			assert.Equal(t, step.held, res.Held)
-			_, settings, err := cp.liveLaunch(false)
+			_, settings, _, err := cp.liveLaunch(false)
 			require.NoError(t, err)
 			require.Len(t, settings, 1, "the default anthropic choice launches with its provider's settings")
 			assert.Equal(t, step.launched, settings[0].Environ())
@@ -698,7 +698,7 @@ func TestSavedFilesHoldNoHandedOverValue(t *testing.T) {
 	assertTreeHoldsNoSentinel(t, cardsDir)
 	assertTreeHoldsNoSentinel(t, runsDir)
 
-	_, err = cp.StopLiveTarget(builder)
+	_, err = cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	dirs, err = verifyrunLeftovers(cardsDir)
 	require.NoError(t, err)
@@ -963,7 +963,7 @@ func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
 		connection, err := next.GetModelConnection(user)
 		require.NoError(t, err)
 		assert.Equal(t, directModel("openai", custom), connection.Connection)
-		_, settings, err := next.liveLaunch(true)
+		_, settings, _, err := next.liveLaunch(true)
 		require.NoError(t, err)
 		require.Len(t, settings, 1)
 		assert.Equal(t, []string{"OPENAI_API_KEY=" + sentinelOpenAIKey}, settings[0].Environ())

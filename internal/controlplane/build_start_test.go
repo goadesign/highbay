@@ -84,10 +84,16 @@ func TestStartedBuildDerivesRequiredTestCount(t *testing.T) {
 			assert.NotNil(t, build.RequiredTests)
 			assert.Len(t, build.RequiredTests, tc.count)
 			if tc.count > 0 {
-				assert.Equal(t, &genhighbay.RequiredTest{Story: "Refunds", FlowKey: "refund-over-limit", Scenario: "refund_over_limit", Hook: "RefundOverLimit"}, build.RequiredTests[0])
+				assert.Equal(t, &genhighbay.RequiredTest{
+					Story: "Refunds", FlowKey: "refund-over-limit", Scenario: "refund_over_limit", Hook: "RefundOverLimit",
+					TouchingAgreements: []*genhighbay.BuildAgreement{},
+				}, build.RequiredTests[0])
 			}
 			if tc.count == 2 {
-				assert.Equal(t, &genhighbay.RequiredTest{Story: "Receipts", FlowKey: "receipt-refund", Scenario: "receipt_refund", Hook: "ReceiptRefund"}, build.RequiredTests[1])
+				assert.Equal(t, &genhighbay.RequiredTest{
+					Story: "Receipts", FlowKey: "receipt-refund", Scenario: "receipt_refund", Hook: "ReceiptRefund",
+					TouchingAgreements: []*genhighbay.BuildAgreement{},
+				}, build.RequiredTests[1])
 			}
 			assert.Equal(t, tc.count, build.RequiredTestCount)
 		})

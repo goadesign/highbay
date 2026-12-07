@@ -212,6 +212,9 @@ var verificationTestProvenance = Type("VerificationTestProvenance", func() {
 var PromotionApproval = Type("PromotionApproval", func() {
 	Description("Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read.")
 	Attribute("approved_by", String, "User who approved the result.")
+	Attribute("run_id", String, "Exact verification run the owner approved.", func() { MinLength(1) })
+	Attribute("target_id", BuildTargetID, "Target whose verification run the owner approved.")
+	Attribute("agreements", ArrayOf(AgreedChangeSummary), "Agreements included in the approved run, in design order.", func() { MinLength(1) })
 	Attribute("report_digest", String, "SHA-256 digest of the approved CP4 verification report.")
 	Attribute("candidate_commit", String, "Candidate commit the report was checked against.")
 	Attribute("suite_id", String, "Suite identifier the tests at suite_commit declared in the report (shown, not compared).")
@@ -220,7 +223,7 @@ var PromotionApproval = Type("PromotionApproval", func() {
 	Attribute("artifacts", MapOf(String, String), "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.")
 	Attribute("scenario_count", Int, "Number of declared scenarios in the report, every one of which passed.")
 	Extend(verificationTestProvenance)
-	Required("approved_by", "report_digest", "candidate_commit", "suite_id", "suite_commit", "environment", "artifacts", "scenario_count", "test_source")
+	Required("approved_by", "report_digest", "candidate_commit", "suite_id", "suite_commit", "environment", "artifacts", "scenario_count", "test_source", "target_id", "run_id", "agreements")
 })
 
 // UnverifiedApproval wraps a saved CP5 approval whose current promotion
@@ -521,7 +524,10 @@ var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
 	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
 	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
-	Required("candidate_commit", "url", "started_at", "prompts")
+	Attribute("target_id", BuildTargetID, "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.")
+	Attribute("environment", String, "Dependency profile used for this start, when one was recorded.")
+	Attribute("active_model", ModelConnection, "Model connection supplied when this result started.")
+	Required("candidate_commit", "url", "started_at", "prompts", "active_model")
 })
 
 // LiveTargetNotConfirmedStopped is a live target whose processes could not
@@ -588,7 +594,7 @@ var ModelGateway = Type("ModelGateway", func() {
 
 // ModelConnection is the model choice live targets started afterwards use.
 var ModelConnection = Type("ModelConnection", func() {
-	Description("The model live targets started afterwards use, as get_model_connection reports it.")
+	Description("A model connection for the agents in the application: none, a direct provider, or a gateway.")
 	OneOf("connection", "none when no model is chosen; direct with a provider and model name; gateway with a model gateway address.", func() {
 		TypeName("ModelEndpoint")
 		Meta("oneof:json:flatten")
@@ -604,14 +610,16 @@ var ModelConnection = Type("ModelConnection", func() {
 var ApproveMergePayload = Type("ApproveMergePayload", func() {
 	Description("Identifies the confirmed Change Card revision, the candidate commit being promoted, and the verification report to check. Which tests' commit the report must have run comes from the project's stored verification settings or the tests Highbay accepted for the revision's build, and the report itself and the measured candidate binary digests come from the control plane's promotion target, never from the caller.")
 	Attribute("change_id", String, "Confirmed Change Card identifier.")
-	Attribute("request_revision", String, "Current request_revision of the confirmed Change Card.")
+	Attribute("request_revision", String, "Exact agreed revision the selected run checked.")
+	Attribute("target_id", BuildTargetID, "Exact build target the owner saw and selected.")
+	Attribute("run_id", String, "Exact completed run the owner selected for approval.", func() { MinLength(1) })
 	Attribute("candidate_commit", String, "Full commit ID of the candidate being promoted (40 or 64 lowercase hex characters).", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
 	Attribute("report_digest", String, "SHA-256 digest of the CP4 verification report written by highbay verify (64 lowercase hex characters).", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
-	Required("change_id", "request_revision", "candidate_commit", "report_digest")
+	Required("change_id", "request_revision", "candidate_commit", "report_digest", "target_id", "run_id")
 })
 
 // DiffPayload is the input to the structural design and module diff tool.
@@ -728,7 +736,9 @@ var VerificationNotCompleted = Type("VerificationNotCompleted", func() {
 var VerificationRun = Type("VerificationRun", func() {
 	Description("One Checkpoint 4 verification run of a candidate commit for a confirmed Change Card revision, and its current state. The run keeps the revision it was started for, so a later confirm_intent does not change it.")
 	Attribute("run_id", String, "Verification run identifier; get_verification takes it.")
-	Attribute("change_id", String, "Change Card the run verifies.")
+	Attribute("change_id", String, "Change Card whose agreement closes the ordered set checked by this run.")
+	Attribute("target_id", BuildTargetID, "Exact build target Highbay accepted for this run.")
+	Attribute("agreements", ArrayOf(AgreedChangeSummary), "Agreements checked by this run in design order, including after another target replaces it.", func() { MinLength(1) })
 	Attribute("request_revision", String, "Change Card revision the run verifies.")
 	Attribute("candidate_commit", String, "Candidate commit the run builds and verifies.")
 	Attribute("suite_commit", String, "Commit of the tests the run uses: the operator's evaluator, or the tests accepted for the change's build.")
@@ -742,7 +752,7 @@ var VerificationRun = Type("VerificationRun", func() {
 		Attribute("completed", VerificationCompleted)
 		Attribute("not_completed", VerificationNotCompleted)
 	})
-	Required("run_id", "change_id", "request_revision", "candidate_commit", "suite_commit", "accepted_at", "inputs_current", "test_source", "state")
+	Required("run_id", "change_id", "request_revision", "candidate_commit", "suite_commit", "accepted_at", "inputs_current", "test_source", "state", "target_id", "agreements")
 })
 
 // OperatorEvaluatorTests is a run whose tests are the operator's evaluator.
@@ -954,13 +964,22 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("stop_live_target", func() {
-		Description("Stop this server's live CP3 target, if one runs, and unbind draft_override from it. Stopping when none runs is not an error.")
+		Description("Stop the running candidate named in the request and unbind its prompt drafts. Refuse if the running candidate has changed. If none runs, report that and clear an ended notice for this commit.")
+		Payload(func() {
+			Attribute("candidate_commit", String, "Full candidate commit returned by start_live_target or get_live_target.", func() {
+				Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
+			})
+			Required("candidate_commit")
+		})
 		Result(StopLiveTargetResult)
+		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
 		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped; stop and start Highbay.")
-		Tool("stop_live_target", "Stop this server's live CP3 target, if one runs. This discards every prompt draft applied to it; prompt text survives only when it is committed.")
+		Tool("stop_live_target", "Stop the candidate_commit returned by start_live_target or get_live_target. This discards every prompt draft applied to it. If a different candidate is now running, read get_live_target again.")
 		HTTP(func() {
 			DELETE("/live-target")
+			Param("candidate_commit")
 			Response(StatusOK)
+			Response("conflict", StatusConflict)
 			Response("live_target_stop_failed", StatusInternalServerError)
 		})
 	})
@@ -1049,7 +1068,7 @@ var _ = Service("highbay", func() {
 		Error("unprocessable", ErrorResult, "The verification report did not pass or does not match the Change Card, the chosen tests' commit, or (when promotion settings are configured) the promotion target's staged binary digests.")
 		Error("not_implemented", ErrorResult, "This control plane has no verification configuration bound to it.")
 		Error("build_branch_mismatch", ErrorResult, "The run's candidate is no longer on the build's branch, or that branch now holds another build's work: the builder verifies again, then the user approves that run.")
-		Tool("approve_merge", "Approve the confirmed Change Card revision after its CP4 verification report passed for the candidate commit and the tests chosen for the revision. When promotion settings are configured with highbay promotion set, also checks that the staged release binaries match the report.")
+		Tool("approve_merge", "Approve the passed run_id for the exact target_id, agreement, candidate and verification report the owner reviewed. With promotion settings, also checks that the staged release binaries match the report.")
 		HTTP(func() {
 			POST("/changes/approve")
 			Response(StatusOK)

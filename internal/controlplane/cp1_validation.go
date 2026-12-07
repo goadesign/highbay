@@ -648,7 +648,9 @@ func (c *ControlPlane) confirm(
 		designHistory:        record.designHistory,
 		editableDocuments:    record.editableDocuments,
 	}
-	saved.rememberDesign(record.revisionInForce())
+	priorAgreement := record.revisionInForce()
+	priorAgreement.skepticFindings = slices.Concat(priorAgreement.skepticFindings, record.earlyAgreementReview.Findings)
+	saved.rememberDesign(priorAgreement)
 	if adopting {
 		saved.rememberDesign(*record.proposed)
 	}

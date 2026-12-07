@@ -4528,6 +4528,7 @@ type TeamMessageSubject struct {
 	reviseAnswers       *DraftAmbiguityAnswers
 	architectureElement *ArchitectureElementRef
 	storyFlow           *StoryFlowRef
+	liveTarget          *LiveTargetTrialRef
 }
 
 // TeamMessageSubjectKind records which TeamMessageSubject branch is selected.
@@ -4542,6 +4543,8 @@ const (
 	TeamMessageSubjectKindArchitectureElement TeamMessageSubjectKind = "architecture_element"
 	// TeamMessageSubjectKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectKindStoryFlow TeamMessageSubjectKind = "story_flow"
+	// TeamMessageSubjectKindLiveTarget identifies the live_target branch.
+	TeamMessageSubjectKindLiveTarget TeamMessageSubjectKind = "live_target"
 )
 
 // Kind returns the selected branch.
@@ -4645,6 +4648,30 @@ func (u *TeamMessageSubject) SetStoryFlow(v *StoryFlowRef) {
 	}
 }
 
+// NewTeamMessageSubjectLiveTarget constructs TeamMessageSubject with the live_target branch set.
+func NewTeamMessageSubjectLiveTarget(v *LiveTargetTrialRef) TeamMessageSubject {
+	return TeamMessageSubject{
+		kind:       TeamMessageSubjectKindLiveTarget,
+		liveTarget: v,
+	}
+}
+
+// AsLiveTarget returns the value when the live_target branch is selected.
+func (u TeamMessageSubject) AsLiveTarget() (_ *LiveTargetTrialRef, ok bool) {
+	if u.kind != TeamMessageSubjectKindLiveTarget {
+		return
+	}
+	return u.liveTarget, true
+}
+
+// SetLiveTarget selects the live_target branch and stores v.
+func (u *TeamMessageSubject) SetLiveTarget(v *LiveTargetTrialRef) {
+	*u = TeamMessageSubject{
+		kind:       TeamMessageSubjectKindLiveTarget,
+		liveTarget: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubject) Validate() error {
 	_, err := u.Value()
@@ -4661,6 +4688,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
+			string(TeamMessageSubjectKindLiveTarget),
 		})
 	case TeamMessageSubjectKindRefineChange:
 		if u.refineChange == nil {
@@ -4682,12 +4710,18 @@ func (u TeamMessageSubject) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
 		}
 		return u.storyFlow, nil
+	case TeamMessageSubjectKindLiveTarget:
+		if u.liveTarget == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
+		}
+		return u.liveTarget, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectKindRefineChange),
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
+			string(TeamMessageSubjectKindLiveTarget),
 		})
 	}
 }
@@ -4747,6 +4781,12 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(TeamMessageSubjectKindLiveTarget):
+		var v *LiveTargetTrialRef
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLiveTarget(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubject")
@@ -4756,6 +4796,7 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
+			string(TeamMessageSubjectKindLiveTarget),
 		})
 	}
 	return nil

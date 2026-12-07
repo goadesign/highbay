@@ -344,7 +344,7 @@ func runLive(ctx context.Context, c Command, artifacts []string, key string, std
 	// From here Live's processes may use the store, so it is removed only
 	// after Done reports that they have exited.
 	defer func() { err = errors.Join(err, candidate.RemoveStore(store)) }()
-	ready := LiveReady{URL: target.URL, Services: target.Services}
+	ready := LiveReady{URL: target.URL, Environment: c.Environment, Services: target.Services}
 	if err := validateReadyBinaries(ready, c.Binaries); err != nil {
 		cancel()
 		return errors.Join(err, <-target.Done)

@@ -4,7 +4,6 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -62,14 +61,20 @@ func (c *ControlPlane) ReviewVerification(
 			span.SetStatus(codes.Error, "read verification binaries location")
 		}
 	}
+	digests := map[string]string{}
+	if state.Kind == verifyrun.StateCompleted {
+		for binary, digest := range state.Report.Binding.Artifacts {
+			digests[binary] = digest
+		}
+	}
 	status := statusResult(req, state, inputsCurrent, binaries)
 	return &genhighbay.VerificationReviewResult{
-		RunID: status.RunID, ChangeID: status.ChangeID,
+		RunID: status.RunID, ChangeID: status.ChangeID, TargetID: status.TargetID, Agreements: status.Agreements,
 		RequestRevision: status.RequestRevision, CandidateCommit: status.CandidateCommit,
 		SuiteCommit: status.SuiteCommit, AcceptedAt: status.AcceptedAt,
 		InputsCurrent: status.InputsCurrent, CandidateBinariesDir: status.CandidateBinariesDir,
 		TestSource: status.TestSource, State: status.State,
-		Review: &genhighbay.VerificationReview{StoryContext: story, Approval: approval},
+		Review: &genhighbay.VerificationReview{StoryContext: story, Approval: approval, BinaryDigests: digests},
 	}, nil
 }
 
@@ -80,11 +85,14 @@ func runStoryContext(req verifyrun.Request) (genhighbay.RunStoryEvidence, error)
 	if context.State == verifyrun.StoryNotRecorded {
 		return genhighbay.NewRunStoryEvidenceNotRecorded(&genhighbay.RunStoryNotRecorded{}), nil
 	}
+	changedFlows, flowAgreements := runFlowAgreements(context.Agreements)
 	recorded := &genhighbay.RecordedRunStory{
-		BuildNumber:    context.BuildNumber,
-		BuildStartedAt: context.BuildStartedAt.UTC().Format(time.RFC3339Nano),
-		Stories:        storySummaryItems(context.Stories),
-		TestCoverage:   genhighbay.NewRunTestCoverageEvidenceNotRecorded(&genhighbay.TestCoverageNotRecorded{}),
+		ChangedFlowKeys: changedFlows,
+		CheckedServices: nonNilSlice(context.CheckedServices),
+		BuildNumber:     context.BuildNumber,
+		BuildStartedAt:  context.BuildStartedAt.UTC().Format(time.RFC3339Nano),
+		Stories:         storySummaryItems(context.Stories),
+		TestCoverage:    genhighbay.NewRunTestCoverageEvidenceNotRecorded(&genhighbay.TestCoverageNotRecorded{}),
 	}
 	if context.TestCoverage != nil {
 		recorded.TestCoverage = genhighbay.NewRunTestCoverageEvidenceRecorded((*genhighbay.RecordedTestCoverage)(context.TestCoverage))
@@ -95,6 +103,9 @@ func runStoryContext(req verifyrun.Request) (genhighbay.RunStoryEvidence, error)
 		required, err := requiredStoryTests(context.Stories)
 		if err != nil {
 			return genhighbay.RunStoryEvidence{}, err
+		}
+		for _, flow := range required {
+			flow.TouchingAgreements = nonNilSlice(flowAgreements[flow.FlowKey])
 		}
 		recorded.Mapping = genhighbay.NewRunStoryTestMappingMapped(&genhighbay.RunStoryMapping{RequiredTests: required})
 	}
@@ -112,114 +123,77 @@ func (c *ControlPlane) reviewRunApproval(
 	if !state.Report.Passed {
 		return blockedRunApproval("This run did not pass. The builder corrects the reported failures and verifies again."), nil
 	}
-	c.mu.RLock()
-	record, err := c.ownedCard(principal, req.ChangeID)
-	var (
-		openBuild    buildFile
-		openFound    bool
-		activeFound  bool
-		openErr      error
-		studioRunCur = true
-	)
-	if err == nil {
-		openBuild, openFound, openErr = c.cards.loadOpenBuild()
-		if openErr == nil {
-			activeFound, openErr = c.activeBuildFound(openBuild, openFound)
-		}
-		if openErr == nil && studioProvenanceRequired(record, openBuild, &req) {
-			studioRunCur = activeFound && openBuild.ChangeID == req.ChangeID &&
-				openBuild.StudioBuild && c.usableBuild(openBuild) &&
-				c.verificationInputsCurrent(record, openBuild, true, req)
-		}
+	payload := &genhighbay.ApproveMergePayload{
+		ChangeID: req.ChangeID, RequestRevision: req.Plan.RequestRevision,
+		TargetID: genhighbay.BuildTargetID(req.StoryContext.TargetID), RunID: req.RunID,
+		CandidateCommit: req.Plan.CandidateCommit, ReportDigest: state.Report.Digest,
 	}
-	c.mu.RUnlock()
+	revision, err := c.reviewApprovalCard(principal, payload)
 	if err != nil {
 		return genhighbay.RunApprovalObservation{}, err
 	}
-	if openErr != nil {
-		return genhighbay.RunApprovalObservation{}, openErr
-	}
-	if studioRunCur {
-		card, err := c.currentCard(ctx, record)
+	if revision != nil && matchesApprovalRun(revision.Approval, payload) {
+		card, _ := c.observeSavedApproval(ctx, principal.ID, revision, c.resolvePromotion)
+		latest, err := c.reviewApprovalCard(principal, payload)
 		if err != nil {
 			return genhighbay.RunApprovalObservation{}, err
 		}
-		if card.RequestRevision == req.Plan.RequestRevision {
-			var saved *genhighbay.PromotionApproval
-			if card.Approval != nil {
-				saved = card.Approval
-			} else if card.UnverifiedApproval != nil {
-				saved = card.UnverifiedApproval.Approval
-			}
-			if saved != nil && saved.ReportDigest == state.Report.Digest &&
-				saved.CandidateCommit == req.Plan.CandidateCommit && saved.SuiteCommit == req.Plan.SuiteCommit {
-				// currentCard performs external reads; do not return a record for an
-				// agreement or selected tests that changed during those reads.
-				c.mu.RLock()
-				now, readErr := c.ownedCard(principal, req.ChangeID)
-				var tests string
-				nowStudioCur := true
-				if readErr == nil {
-					var selection testSelection
-					selection, readErr = c.testsChoice(principal, req.ChangeID, req.Plan.RequestRevision)
-					tests = selection.commit
-				}
-				if readErr == nil {
-					nowBuild, nowFound, bErr := c.cards.loadOpenBuild()
-					var nowActive bool
-					if bErr == nil {
-						nowActive, bErr = c.activeBuildFound(nowBuild, nowFound)
-					}
-					if bErr != nil {
-						readErr = bErr
-					} else if studioProvenanceRequired(now, nowBuild, &req) {
-						nowStudioCur = nowActive && nowBuild.ChangeID == req.ChangeID &&
-							nowBuild.StudioBuild && c.usableBuild(nowBuild) &&
-							c.verificationInputsCurrent(now, nowBuild, true, req)
-					}
-				}
-				unchanged := readErr == nil && nowStudioCur && now.card.RequestRevision == req.Plan.RequestRevision &&
-					now.card.Approval != nil && now.card.Approval.ReportDigest == saved.ReportDigest &&
-					tests == saved.SuiteCommit
-				c.mu.RUnlock()
-				if readErr != nil && !expectedRequestRefusal(readErr) {
-					return genhighbay.RunApprovalObservation{}, readErr
-				}
-				if !unchanged {
-					return blockedRunApproval("The agreement or tests changed while reading this approval. Refresh this result."), nil
-				}
-				if card.UnverifiedApproval != nil {
-					return genhighbay.NewRunApprovalObservationUnverified(card.UnverifiedApproval), nil
-				}
-				return genhighbay.NewRunApprovalObservationRecorded(saved), nil
-			}
+		if latest == nil || !matchesApprovalRun(latest.Approval, payload) {
+			return blockedRunApproval("The approval changed while reading this result. Refresh the verification review."), nil
 		}
+		if card.UnverifiedApproval != nil {
+			return genhighbay.NewRunApprovalObservationUnverified(card.UnverifiedApproval), nil
+		}
+		if card.Approval == nil {
+			return blockedRunApproval("The staged binaries no longer match this run. Publish its binaries before approving."), nil
+		}
+		return genhighbay.NewRunApprovalObservationRecorded(card.Approval), nil
 	}
-	payload := &genhighbay.ApproveMergePayload{
-		ChangeID: req.ChangeID, RequestRevision: req.Plan.RequestRevision,
-		CandidateCommit: req.Plan.CandidateCommit, ReportDigest: state.Report.Digest,
-	}
-	inputs, err := c.readApprovalInputs(ctx, principal, payload)
+	inputs, err := c.approvalInputsForRun(ctx, principal, payload, verifyrun.Run{Request: req, State: state})
 	if err == nil {
 		report, loadErr := c.loadApprovalReport(ctx, inputs.target, payload.ReportDigest)
 		err = loadErr
 		var checked approvalChecks
 		if err == nil {
-			checked, err = c.checkApprovalReport(ctx, principal, payload, inputs, report, &req)
+			checked, err = c.checkApprovalReport(ctx, payload, inputs, report)
 		}
 		if err == nil {
 			c.mu.RLock()
-			_, _, err = c.recheckApproval(principal, payload, inputs, checked)
+			_, err = c.recheckApproval(principal, payload, inputs, checked)
 			c.mu.RUnlock()
 		}
 	}
 	if err != nil {
 		if expectedRequestRefusal(err) {
-			return blockedRunApproval(fmt.Sprint(err)), nil
+			return blockedRunApproval(err.Error()), nil
 		}
 		return genhighbay.RunApprovalObservation{}, err
 	}
 	return genhighbay.NewRunApprovalObservationAvailable(&genhighbay.RunApprovalAvailable{}), nil
+}
+
+// reviewApprovalCard opens the exact revision that owns the selected run's
+// approval, including a prior agreement retained in the card's design history.
+func (c *ControlPlane) reviewApprovalCard(
+	principal Principal, payload *genhighbay.ApproveMergePayload,
+) (*genhighbay.ChangeCard, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	record, err := c.ownedCard(principal, payload.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	revision, found, err := record.revisionAt(payload.RequestRevision)
+	if err != nil || !found {
+		return nil, err
+	}
+	return revision.card, nil
+}
+
+// matchesApprovalRun compares every identity carried by a verification approval.
+func matchesApprovalRun(saved *genhighbay.PromotionApproval, p *genhighbay.ApproveMergePayload) bool {
+	return saved != nil && saved.RunID == p.RunID && saved.TargetID == p.TargetID &&
+		saved.CandidateCommit == p.CandidateCommit && saved.ReportDigest == p.ReportDigest
 }
 
 // blockedRunApproval centralizes the required owner reason for unavailable offers.

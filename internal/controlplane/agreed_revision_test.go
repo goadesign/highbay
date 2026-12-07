@@ -61,9 +61,8 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	commit := commitBuilderCandidateFixture(t, cp, agreed)
 	report := passingReport(t, agreed.RequestRevision, commit, spec)
 	target.update(func(p *pageTarget) { p.report = report })
-	approved, err := cp.ApproveMerge(agreedUser, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit, ReportDigest: report.Digest,
-	})
+	payload := approveTargetFixture(t, cp, report)
+	approved, err := cp.ApproveMerge(agreedUser, payload)
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
 	before := savedSections(t, cp, "chg")
@@ -93,25 +92,21 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	assertServiceError(t, err, "unprocessable")
 	assert.ErrorContains(t, err, "design must declare at least one Goa API or Service container", "preview accepted the agreed revision and applied its saved Story-only architecture checks")
 
-	run, err := cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit})
-	require.NoError(t, err, "verification of the agreed revision is accepted")
-	assert.Equal(t, agreed.RequestRevision, run.RequestRevision)
-
-	reapproved, err := cp.ApproveMerge(agreedUser, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit, ReportDigest: report.Digest,
-	})
+	reapproved, err := cp.ApproveMerge(agreedUser, payload)
 	require.NoError(t, err, "the agreed revision is still approvable")
 	require.NotNil(t, reapproved.Approval)
 	require.NotNil(t, reapproved.ProposedRevision, "approving keeps the proposal waiting")
+
+	run, err := cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit})
+	require.NoError(t, err, "verification of the agreed revision is accepted")
+	assert.Equal(t, agreed.RequestRevision, run.RequestRevision)
 
 	adoptProposal(t, cp, "chg", proposal)
 	_, err = cp.PreviewArchitecture(agreedGuide, &genhighbay.PreviewArchitecturePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
 	assertServiceError(t, err, "conflict")
 	_, err = cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit})
 	assertServiceError(t, err, "conflict")
-	_, err = cp.ApproveMerge(agreedUser, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit, ReportDigest: report.Digest,
-	})
+	_, err = cp.ApproveMerge(agreedUser, payload)
 	assertServiceError(t, err, "conflict")
 }
 
@@ -147,9 +142,9 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
-		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
+		ApprovedBy: agreedOwner, CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	agreed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
@@ -187,9 +182,9 @@ func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
-		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
+		ApprovedBy: agreedOwner, CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	before := savedSections(t, cp, "chg")
 	agreed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})

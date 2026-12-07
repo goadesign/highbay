@@ -184,7 +184,7 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				restarted, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{ChangeID: card.ChangeID, CandidateCommit: c2})
 				require.NoError(t, err, "starting C2 replaces the C1 target")
 				assert.Equal(t, "SYSTEM="+text, askLive(t, restarted.URL), "C2 carries the committed text without any draft")
-				stopped, err := cp.StopLiveTarget(builder)
+				stopped, err := cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: c2})
 				require.NoError(t, err)
 				assert.True(t, stopped.Stopped)
 			}

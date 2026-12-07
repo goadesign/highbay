@@ -69,6 +69,8 @@ type (
 	LiveProcess struct {
 		// URL is the candidate's loopback origin from the suite's ready line.
 		URL string
+		// Environment is the dependency profile reported in the suite's ready line.
+		Environment string
 		// Services holds the ready service origins and prompt IDs from a
 		// multi-service suite's ready line; nil for single-binary suites.
 		Services map[string]suite.LiveService
@@ -107,6 +109,8 @@ type (
 	liveLine struct {
 		// URL is the ready target's origin.
 		URL string `json:"url,omitempty"`
+		// Environment is the suite's dependency profile when reported.
+		Environment string `json:"environment,omitempty"`
 		// Services is the ready multi-service target registry.
 		Services map[string]suite.LiveService `json:"services,omitempty"`
 		// Error is why the target could not start.
@@ -396,7 +400,7 @@ func Live(
 		if line.URL == "" {
 			return reportLive(out, errLog, liveSuiteSummary(req.Plan), errors.New("suite printed no valid ready line"))
 		}
-		if err := json.NewEncoder(out).Encode(liveLine{URL: line.URL, Services: line.Services}); err != nil {
+		if err := json.NewEncoder(out).Encode(line); err != nil {
 			fmt.Fprintln(errLog, err)
 			return endGroup()
 		}
@@ -424,6 +428,7 @@ func (p *LiveProcess) AwaitReady(ctx context.Context) error {
 			return p.startError(p.summary, fmt.Errorf("%w before it was ready", ErrLiveEnded))
 		}
 		p.URL = line.URL
+		p.Environment = line.Environment
 		p.Services = line.Services
 		return nil
 	case <-ctx.Done():
@@ -539,7 +544,7 @@ func readFirstLine(r *os.File) (liveLine, error) {
 	ready, err := suite.DecodeLiveReady([]byte(sc.Text()))
 	var line liveLine
 	if err == nil {
-		line = liveLine{URL: ready.URL, Services: ready.Services}
+		line = liveLine{URL: ready.URL, Environment: ready.Environment, Services: ready.Services}
 	}
 	go func() {
 		// Discard the suite's later output; its lines carry nothing the
@@ -565,17 +570,17 @@ func decodeLiveLine(text string) (liveLine, error) {
 		return liveLine{}, errors.New("decode live line: trailing data")
 	}
 	if line.Error != "" {
-		if line.URL != "" || line.Services != nil {
+		if line.URL != "" || line.Environment != "" || line.Services != nil {
 			return liveLine{}, errors.New("decode live line: error line must not carry readiness fields")
 		}
 		return line, nil
 	}
-	if line.URL != "" || line.Services != nil {
+	if line.URL != "" || line.Environment != "" || line.Services != nil {
 		ready, err := suite.DecodeLiveReady([]byte(text))
 		if err != nil {
 			return liveLine{}, fmt.Errorf("decode live line: %w", err)
 		}
-		return liveLine{URL: ready.URL, Services: ready.Services}, nil
+		return liveLine{URL: ready.URL, Environment: ready.Environment, Services: ready.Services}, nil
 	}
 	return line, nil
 }

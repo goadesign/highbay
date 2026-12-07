@@ -40,12 +40,13 @@ func projectAgreements(
 	member := map[buildAgreement]struct{}{}
 	var previousProjectCommit string
 	for _, build := range state.Finished {
-		if build.Merged {
-			for _, agreement := range build.Targets[len(build.Targets)-1].Agreements {
+		if target := build.mergedTarget(); target != nil {
+			previousProjectCommit, merged = target.ProjectCommit, target.Agreements
+			for _, agreement := range target.Agreements {
 				member[agreement] = struct{}{}
 			}
 			if build.ChecksOnly {
-				visible = append(visible, build.Targets[len(build.Targets)-1].Agreements...)
+				visible = append(visible, target.Agreements...)
 			}
 		}
 	}

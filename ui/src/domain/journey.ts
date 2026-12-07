@@ -21,17 +21,31 @@ type ProposalAddress = { revision: string } & (
   { design: DesignPosition; decision?: never; walk?: never }
 );
 
+// VerdictAddress keeps the originating verdict fixed while another run is read.
+export interface VerdictAddress {
+  kind: "verdict";
+  id: string;
+  runID: string;
+  evidence?: { kind: "runs"; runID: string } | { kind: "approval" };
+}
+
 // WorkspaceAddress is what an ordinary link or a history entry opens.
 export type WorkspaceAddress =
   | { kind: "project" | "needs-you" | "build" }
   | { kind: "project-design"; design: DesignPosition }
   | { kind: "change"; id: string; proposal?: ProposalAddress }
-  | { kind: "verdict"; id: string; runID: string };
+  | VerdictAddress;
 
 // workspaceURL builds a stable address for the subject shown in the browser.
 export function workspaceURL(address: WorkspaceAddress): string {
   if (address.kind === "verdict") {
-    return "/views?" + new URLSearchParams({ change: address.id, verdict: address.runID });
+    const query = new URLSearchParams({ change: address.id, verdict: address.runID });
+    if (address.evidence?.kind === "runs") {
+      query.set("view", "evidence");
+      if (address.evidence.runID !== address.runID) query.set("run", address.evidence.runID);
+    }
+    if (address.evidence?.kind === "approval") query.set("view", "approval");
+    return "/views?" + query;
   }
   if (address.kind === "project-design") {
     const query = new URLSearchParams();
@@ -65,7 +79,12 @@ export function addressFromURL(search: string): WorkspaceAddress {
   const change = query.get("change");
   if (change !== null && change !== "") {
     const runID = query.get("verdict");
-    if (runID !== null && runID !== "") return { kind: "verdict", id: change, runID };
+    if (runID !== null && runID !== "") {
+      const section = query.get("view");
+      return { kind: "verdict", id: change, runID,
+        evidence: section === "evidence" ? { kind: "runs", runID: query.get("run") || runID }
+          : section === "approval" ? { kind: "approval" } : undefined };
+    }
     const revision = query.get("revision");
     if (revision !== null && revision !== "") {
       const walk = walkFromURL(query);

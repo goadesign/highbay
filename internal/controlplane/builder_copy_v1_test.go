@@ -212,16 +212,14 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 					SuiteID: "shop", SuiteCommit: suite, Environment: "test", Artifacts: target.artifacts,
 				})
 				cp.promotionTarget = target
+				payload := approveTargetFixture(t, cp, target.report)
 				if scenario == "no build" {
 					require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, openBuildRecordFile)))
 					target.loading = nil
 				}
 				finished := make(chan error, 1)
 				go func() {
-					_, err := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), &genhighbay.ApproveMergePayload{
-						ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-						CandidateCommit: candidate, ReportDigest: target.report.Digest,
-					})
+					_, err := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), payload)
 					finished <- err
 				}()
 				if scenario != "no build" {
@@ -258,7 +256,7 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 					} else {
 						assert.Error(t, err)
 						if scenario == "dropped build" {
-							assertRefusalSays(t, err, "no_build", "stop work on it; make no more edits or commits for it")
+							assertRefusalSays(t, err, "conflict", "This run's build no longer accepts approval.")
 						}
 						if scenario == "reset branch" || scenario == "deleted branch" {
 							assert.ErrorContains(t, err, "Ask the builder")
@@ -284,7 +282,7 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 			Foreign: []testwriter.ForeignWork{{MergeBase: "foreign", Branch: "highbay/build-2", Files: files, FileCount: len(files) * 2}},
 		}
 		for _, reader := range []struct {
-			refuse func(string, string, string, testwriter.CommitCheck) error
+			refuse func(string, buildFile, testwriter.CommitCheck) error
 			goal   string
 			remake string
 			next   string
@@ -302,7 +300,7 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 				next:   "call verify_change again; then approve that run",
 			},
 		} {
-			err := reader.refuse("candidate", "base", "highbay/build-1", check)
+			err := reader.refuse("candidate", buildFile{Base: "base", Number: 1}, check)
 			require.Error(t, err)
 			var refusal *goa.ServiceError
 			require.ErrorAs(t, err, &refusal)

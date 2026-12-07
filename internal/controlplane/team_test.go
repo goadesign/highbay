@@ -1159,6 +1159,11 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 		SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"shop": strings.Repeat("a", 64)},
 	}
+	savedBuild := mustOpenBuildFile(t, cp)
+	cp.mu.RLock()
+	story, storyErr := cp.acceptedVerificationStory(savedBuild, savedBuild.newestAcceptedTarget(), nil)
+	cp.mu.RUnlock()
+	require.NoError(t, storyErr)
 	saveRun := func(changeID, revision string, acceptedAt time.Time, resultJSON string) string {
 		runID := verifyrun.NewRunID()
 		dir := filepath.Join(runsDir, runID)
@@ -1172,7 +1177,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 		}
 		raw, err := json.Marshal(verifyrun.Request{
 			RunID: runID, Owner: "alice@example.com", ChangeID: changeID,
-			AcceptedAt: acceptedAt.UTC(), Timeout: time.Hour, Plan: plan,
+			AcceptedAt: acceptedAt.UTC(), Timeout: time.Hour, Plan: plan, StoryContext: story,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
@@ -1237,9 +1242,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.True(t, bFull.Read)
 
 	// Approval changes nothing with or without promotion settings.
-	_, err = cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: passBefore.Digest,
-	})
+	_, err = cp.ApproveMerge(user, approveTargetFixture(t, cp, passBefore))
 	require.NoError(t, err)
 	cp.promotionTarget = &promotionTargetStub{report: passBefore, artifacts: spec.Artifacts}
 	afterApproval, err := cp.assignmentGenerations(t.Context())

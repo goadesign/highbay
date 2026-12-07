@@ -274,6 +274,23 @@ its saved record and staging directory.
 
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 
+### Verification and merge ownership
+
+When the Builder verifies an assembled candidate or the owner chooses
+**Check again**, the control plane checks the accepted target and supplies
+its candidate, selected tests, and ordered agreements to
+`internal/verifyrun`. The saved request pins that target and keeps its
+Story and public test mapping. A later target can accept work while the
+earlier run's result remains readable.
+
+The control plane rechecks the chosen target and run when it records approval
+and again before integrating it. It compares the destination branch and
+commit the owner saw with the current Git checkout. The Git transaction lands
+the candidate, written tests when used, and generated design evidence. The
+closed build holds the actual run and landing so the browser can reopen them.
+The repository records what the run tested, even when the destination branch
+has received other commits. [Verification and approval](REFERENCE.md#verification-and-approval).
+
 ### The stdio connection and global setup
 
 `cmd/highbay/setup.go` owns registration of the installed `highbay stdio`

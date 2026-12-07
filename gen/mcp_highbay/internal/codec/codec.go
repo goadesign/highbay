@@ -19,12 +19,25 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// ApproveMergePayloadBuildTargetIDTransport stores JSON fields until they have been validated.
+type ApproveMergePayloadBuildTargetIDTransport string
+
+// ValidateApproveMergePayloadBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergePayloadBuildTargetIDTransport(value ApproveMergePayloadBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // ApproveMergePayloadTransport stores JSON fields until they have been validated.
 type ApproveMergePayloadTransport struct {
 	// Confirmed Change Card identifier.
 	ChangeID *string `json:"change_id"`
-	// Current request_revision of the confirmed Change Card.
+	// Exact agreed revision the selected run checked.
 	RequestRevision *string `json:"request_revision"`
+	// Exact build target the owner saw and selected.
+	TargetID *ApproveMergePayloadBuildTargetIDTransport `json:"target_id"`
+	// Exact completed run the owner selected for approval.
+	RunID *string `json:"run_id"`
 	// Full commit ID of the candidate being promoted (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit *string `json:"candidate_commit"`
@@ -49,6 +62,20 @@ func ValidateApproveMergePayloadTransport(value *ApproveMergePayloadTransport) (
 	}
 	if value.ReportDigest == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
 	}
 	if value.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -126,6 +153,49 @@ func ValidateApproveMergeResultAgentWrittenTestsTransport(value *ApproveMergeRes
 	return err
 }
 
+// ApproveMergeResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type ApproveMergeResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateApproveMergeResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultAgreedChangeSummaryTransport(value *ApproveMergeResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ApproveMergeResultAmbiguityQuestionTransport stores JSON fields until they have been validated.
 type ApproveMergeResultAmbiguityQuestionTransport struct {
 	// Stable question identifier.
@@ -160,6 +230,15 @@ func ValidateApproveMergeResultAmbiguityQuestionTransport(value *ApproveMergeRes
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	return err
+}
+
+// ApproveMergeResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ApproveMergeResultBuildTargetIDTransport string
+
+// ValidateApproveMergeResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultBuildTargetIDTransport(value ApproveMergeResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -790,6 +869,12 @@ func ValidateApproveMergeResultOperatorEvaluatorTestsTransport(value *ApproveMer
 type ApproveMergeResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *ApproveMergeResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*ApproveMergeResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -844,6 +929,33 @@ func ValidateApproveMergeResultPromotionApprovalTransport(value *ApproveMergeRes
 	}
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.TestSource != nil {
 
@@ -2000,6 +2112,49 @@ func ValidateConfirmIntentResultAgentWrittenTestsTransport(value *ConfirmIntentR
 	return err
 }
 
+// ConfirmIntentResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateConfirmIntentResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultAgreedChangeSummaryTransport(value *ConfirmIntentResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ConfirmIntentResultAmbiguityQuestionTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultAmbiguityQuestionTransport struct {
 	// Stable question identifier.
@@ -2034,6 +2189,15 @@ func ValidateConfirmIntentResultAmbiguityQuestionTransport(value *ConfirmIntentR
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	return err
+}
+
+// ConfirmIntentResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultBuildTargetIDTransport string
+
+// ValidateConfirmIntentResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultBuildTargetIDTransport(value ConfirmIntentResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -2664,6 +2828,12 @@ func ValidateConfirmIntentResultOperatorEvaluatorTestsTransport(value *ConfirmIn
 type ConfirmIntentResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *ConfirmIntentResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*ConfirmIntentResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -2718,6 +2888,33 @@ func ValidateConfirmIntentResultPromotionApprovalTransport(value *ConfirmIntentR
 	}
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.TestSource != nil {
 
@@ -3675,6 +3872,49 @@ func ValidateDeclineRevisionResultAgentWrittenTestsTransport(value *DeclineRevis
 	return err
 }
 
+// DeclineRevisionResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateDeclineRevisionResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultAgreedChangeSummaryTransport(value *DeclineRevisionResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // DeclineRevisionResultAmbiguityQuestionTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultAmbiguityQuestionTransport struct {
 	// Stable question identifier.
@@ -3709,6 +3949,15 @@ func ValidateDeclineRevisionResultAmbiguityQuestionTransport(value *DeclineRevis
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	return err
+}
+
+// DeclineRevisionResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultBuildTargetIDTransport string
+
+// ValidateDeclineRevisionResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultBuildTargetIDTransport(value DeclineRevisionResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -4339,6 +4588,12 @@ func ValidateDeclineRevisionResultOperatorEvaluatorTestsTransport(value *Decline
 type DeclineRevisionResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *DeclineRevisionResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*DeclineRevisionResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -4393,6 +4648,33 @@ func ValidateDeclineRevisionResultPromotionApprovalTransport(value *DeclineRevis
 	}
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.TestSource != nil {
 
@@ -5796,6 +6078,10 @@ func ValidateGetBuildResultBuildDroppedTransport(value *GetBuildResultBuildDropp
 
 // GetBuildResultBuildMergedTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildMergedTransport struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run matching the integrated result.
+	RunID *string `json:"run_id"`
 }
 
 // ValidateGetBuildResultBuildMergedTransport checks decoded JSON before it becomes a service value.
@@ -5803,7 +6089,20 @@ func ValidateGetBuildResultBuildMergedTransport(value *GetBuildResultBuildMerged
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
 	return err
 }
 
@@ -5994,9 +6293,12 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	RunningAttachedWorkers []*GetBuildResultBuildWorkerTransport `json:"running_attached_workers"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*GetBuildResultBuildWorkerTransport `json:"unavailable_workers"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `json:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `json:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *GetBuildResultVerificationRunSummaryTransport `json:"latest_run,omitempty"`
 }
 
 // ValidateGetBuildResultBuildTargetProgressTransport checks decoded JSON before it becomes a service value.
@@ -6048,9 +6350,12 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 			}
 		}
 	}
-	if value.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*value.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *value.VerifyingRunID, utf8.RuneCountInString(*value.VerifyingRunID), 1, true))
+	if value.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.LatestRun != nil {
+		if err2 := ValidateGetBuildResultVerificationRunSummaryTransport(value.LatestRun); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -6405,6 +6710,8 @@ type GetBuildResultRequiredTestTransport struct {
 	// Concrete Example IDs declared on this finished flow in the agreed Story;
 	// omitted when the flow declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Agreements that added or changed this flow, in build order.
+	TouchingAgreements []*GetBuildResultBuildAgreementTransport `json:"touching_agreements"`
 }
 
 // ValidateGetBuildResultRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -6424,6 +6731,9 @@ func ValidateGetBuildResultRequiredTestTransport(value *GetBuildResultRequiredTe
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
 	}
+	if value.TouchingAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("touching_agreements", "body"))
+	}
 	for _, e := range value.ExampleIds {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
@@ -6431,6 +6741,13 @@ func ValidateGetBuildResultRequiredTestTransport(value *GetBuildResultRequiredTe
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.TouchingAgreements {
+		if e != nil {
+			if err2 := ValidateGetBuildResultBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -6819,6 +7136,13 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "merged":
+				actual, _ := value.Taking.AsMerged()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultBuildMergedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "dropped":
 				actual, _ := value.Taking.AsDropped()
 				if actual != nil {
@@ -7186,6 +7510,51 @@ func ValidateGetBuildResultTransport(value *GetBuildResultTransport) (err error)
 	return err
 }
 
+// GetBuildResultVerificationRunSummaryTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationRunSummaryTransport struct {
+	// Verification run identifier; get_verification takes it.
+	RunID *string `json:"run_id"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State *string `json:"state"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. It does not say whether the
+	// candidate working tree, deployment or approval is current.
+	InputsCurrent *bool `json:"inputs_current"`
+	// When the server accepted the verification run.
+	AcceptedAt *string `json:"accepted_at"`
+}
+
+// ValidateGetBuildResultVerificationRunSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationRunSummaryTransport(value *GetBuildResultVerificationRunSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetBuilderAssignmentPayloadTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentPayloadTransport struct {
 	// Change Card identifier from list_builder_assignments.
@@ -7460,6 +7829,49 @@ func ValidateGetChangeResultAgentWrittenTestsTransport(value *GetChangeResultAge
 	return err
 }
 
+// GetChangeResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type GetChangeResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetChangeResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultAgreedChangeSummaryTransport(value *GetChangeResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // GetChangeResultAmbiguityQuestionTransport stores JSON fields until they have been validated.
 type GetChangeResultAmbiguityQuestionTransport struct {
 	// Stable question identifier.
@@ -7494,6 +7906,15 @@ func ValidateGetChangeResultAmbiguityQuestionTransport(value *GetChangeResultAmb
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	return err
+}
+
+// GetChangeResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type GetChangeResultBuildTargetIDTransport string
+
+// ValidateGetChangeResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultBuildTargetIDTransport(value GetChangeResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -8124,6 +8545,12 @@ func ValidateGetChangeResultOperatorEvaluatorTestsTransport(value *GetChangeResu
 type GetChangeResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *GetChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*GetChangeResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -8178,6 +8605,33 @@ func ValidateGetChangeResultPromotionApprovalTransport(value *GetChangeResultPro
 	}
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateGetChangeResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.TestSource != nil {
 
@@ -9037,6 +9491,15 @@ func ValidateGetChangeResultUnverifiedApprovalTransport(value *GetChangeResultUn
 	return err
 }
 
+// GetLiveTargetResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultBuildTargetIDTransport string
+
+// ValidateGetLiveTargetResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultBuildTargetIDTransport(value GetLiveTargetResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // GetLiveTargetResultLivePromptTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultLivePromptTransport struct {
 	// Service key owning this prompt in a multi-service live target.
@@ -9206,6 +9669,115 @@ func ValidateGetLiveTargetResultLiveTargetStartingTransport(value *GetLiveTarget
 	return err
 }
 
+// GetLiveTargetResultModelConnectionTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultModelConnectionTransport struct {
+	// none when no model is chosen; direct with a provider and model name; gateway
+	// with a model gateway address.
+	Connection *GetLiveTargetResultModelEndpointTransport `json:"connection"`
+}
+
+// ValidateGetLiveTargetResultModelConnectionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultModelConnectionTransport(value *GetLiveTargetResultModelConnectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Connection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("connection", "body"))
+	}
+	if value.Connection != nil {
+
+		if err2 := value.Connection.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Connection.Kind()) {
+			case "direct":
+				actual, _ := value.Connection.AsDirect()
+				if actual != nil {
+					if err2 := ValidateGetLiveTargetResultModelDirectTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "gateway":
+				actual, _ := value.Connection.AsGateway()
+				if actual != nil {
+					if err2 := ValidateGetLiveTargetResultModelGatewayTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetLiveTargetResultModelDirectTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultModelDirectTransport struct {
+	// Direct model provider.
+	Provider *string `json:"provider"`
+	// Provider model identifier.
+	ModelName *string `json:"model_name"`
+}
+
+// ValidateGetLiveTargetResultModelDirectTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultModelDirectTransport(value *GetLiveTargetResultModelDirectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Provider == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("provider", "body"))
+	}
+	if value.ModelName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("model_name", "body"))
+	}
+	if value.Provider != nil {
+		if !(*value.Provider == "anthropic" || *value.Provider == "openai") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provider", *value.Provider, []any{"anthropic", "openai"}))
+		}
+	}
+	if value.ModelName != nil {
+		if utf8.RuneCountInString(*value.ModelName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.model_name", *value.ModelName, utf8.RuneCountInString(*value.ModelName), 1, true))
+		}
+	}
+	return err
+}
+
+// GetLiveTargetResultModelGatewayTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultModelGatewayTransport struct {
+	// Plaintext gRPC host:port of the gateway.
+	GatewayAddr *string `json:"gateway_addr"`
+}
+
+// ValidateGetLiveTargetResultModelGatewayTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultModelGatewayTransport(value *GetLiveTargetResultModelGatewayTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.GatewayAddr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gateway_addr", "body"))
+	}
+	if value.GatewayAddr != nil {
+		if utf8.RuneCountInString(*value.GatewayAddr) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.gateway_addr", *value.GatewayAddr, utf8.RuneCountInString(*value.GatewayAddr), 1, true))
+		}
+	}
+	return err
+}
+
+// GetLiveTargetResultModelNoneTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultModelNoneTransport struct {
+}
+
+// ValidateGetLiveTargetResultModelNoneTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultModelNoneTransport(value *GetLiveTargetResultModelNoneTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetLiveTargetResultRunningLiveTargetTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultRunningLiveTargetTransport struct {
 	// The commit it was built from.
@@ -9220,6 +9792,13 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*GetLiveTargetResultLiveServiceTargetTransport `json:"services,omitempty"`
+	// Exact target selected at start. Absent only when a stored evaluator starts a
+	// confirmed change with no open build.
+	TargetID *GetLiveTargetResultBuildTargetIDTransport `json:"target_id,omitempty"`
+	// Dependency profile used for this start, when one was recorded.
+	Environment *string `json:"environment,omitempty"`
+	// Model connection supplied when this result started.
+	ActiveModel *GetLiveTargetResultModelConnectionTransport `json:"active_model"`
 }
 
 // ValidateGetLiveTargetResultRunningLiveTargetTransport checks decoded JSON before it becomes a service value.
@@ -9239,6 +9818,9 @@ func ValidateGetLiveTargetResultRunningLiveTargetTransport(value *GetLiveTargetR
 	if value.Prompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompts", "body"))
 	}
+	if value.ActiveModel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("active_model", "body"))
+	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
 	}
@@ -9254,6 +9836,14 @@ func ValidateGetLiveTargetResultRunningLiveTargetTransport(value *GetLiveTargetR
 			if err2 := ValidateGetLiveTargetResultLiveServiceTargetTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.ActiveModel != nil {
+		if err2 := ValidateGetLiveTargetResultModelConnectionTransport(value.ActiveModel); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -12669,6 +13259,39 @@ func ValidateGetTestWriterAssignmentResultAcceptanceExampleTransport(value *GetT
 	return err
 }
 
+// GetTestWriterAssignmentResultBuildAgreementTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultBuildAgreementTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetTestWriterAssignmentResultBuildAgreementTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultBuildAgreementTransport(value *GetTestWriterAssignmentResultBuildAgreementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // GetTestWriterAssignmentResultConfirmedAnswerTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultConfirmedAnswerTransport struct {
 	// Question identifier on the Change Card.
@@ -12709,6 +13332,8 @@ type GetTestWriterAssignmentResultRequiredTestTransport struct {
 	// Concrete Example IDs declared on this finished flow in the agreed Story;
 	// omitted when the flow declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Agreements that added or changed this flow, in build order.
+	TouchingAgreements []*GetTestWriterAssignmentResultBuildAgreementTransport `json:"touching_agreements"`
 }
 
 // ValidateGetTestWriterAssignmentResultRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -12728,6 +13353,9 @@ func ValidateGetTestWriterAssignmentResultRequiredTestTransport(value *GetTestWr
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
 	}
+	if value.TouchingAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("touching_agreements", "body"))
+	}
 	for _, e := range value.ExampleIds {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
@@ -12735,6 +13363,13 @@ func ValidateGetTestWriterAssignmentResultRequiredTestTransport(value *GetTestWr
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.TouchingAgreements {
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -13424,6 +14059,58 @@ func ValidateGetVerificationResultAgentWrittenTestsTransport(value *GetVerificat
 	return err
 }
 
+// GetVerificationResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type GetVerificationResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetVerificationResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultAgreedChangeSummaryTransport(value *GetVerificationResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// GetVerificationResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type GetVerificationResultBuildTargetIDTransport string
+
+// ValidateGetVerificationResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultBuildTargetIDTransport(value GetVerificationResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // GetVerificationResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
 type GetVerificationResultBuilderVerificationReportTransport struct {
 	// SHA-256 digest of the full report the evaluator saved; approve_merge and
@@ -13492,8 +14179,13 @@ func ValidateGetVerificationResultOperatorEvaluatorTestsTransport(value *GetVeri
 type GetVerificationResultTransport struct {
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `json:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *GetVerificationResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*GetVerificationResultAgreedChangeSummaryTransport `json:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `json:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -13551,6 +14243,25 @@ func ValidateGetVerificationResultTransport(value *GetVerificationResultTranspor
 	}
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateGetVerificationResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
@@ -14283,6 +14994,8 @@ type ListChangesResultVerificationRunSummaryTransport struct {
 	// suite in the stored verification settings. It does not say whether the
 	// candidate working tree, deployment or approval is current.
 	InputsCurrent *bool `json:"inputs_current"`
+	// When the server accepted the verification run.
+	AcceptedAt *string `json:"accepted_at"`
 }
 
 // ValidateListChangesResultVerificationRunSummaryTransport checks decoded JSON before it becomes a service value.
@@ -14299,10 +15012,16 @@ func ValidateListChangesResultVerificationRunSummaryTransport(value *ListChanges
 	if value.InputsCurrent == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
 	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
 	if value.State != nil {
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "not_completed"}))
 		}
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -14807,6 +15526,58 @@ func ValidateListVerificationsResultAgentWrittenTestsTransport(value *ListVerifi
 	return err
 }
 
+// ListVerificationsResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type ListVerificationsResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateListVerificationsResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultAgreedChangeSummaryTransport(value *ListVerificationsResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// ListVerificationsResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ListVerificationsResultBuildTargetIDTransport string
+
+// ValidateListVerificationsResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultBuildTargetIDTransport(value ListVerificationsResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // ListVerificationsResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
 type ListVerificationsResultBuilderVerificationReportTransport struct {
 	// SHA-256 digest of the full report the evaluator saved; approve_merge and
@@ -15035,8 +15806,13 @@ func ValidateListVerificationsResultVerificationNotCompletedTransport(value *Lis
 type ListVerificationsResultVerificationRunTransport struct {
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `json:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *ListVerificationsResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*ListVerificationsResultAgreedChangeSummaryTransport `json:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `json:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -15094,6 +15870,25 @@ func ValidateListVerificationsResultVerificationRunTransport(value *ListVerifica
 	}
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateListVerificationsResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
@@ -15881,6 +16676,49 @@ func ValidateProposeChangeResultAgentWrittenTestsTransport(value *ProposeChangeR
 	return err
 }
 
+// ProposeChangeResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type ProposeChangeResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateProposeChangeResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultAgreedChangeSummaryTransport(value *ProposeChangeResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ProposeChangeResultAmbiguityQuestionTransport stores JSON fields until they have been validated.
 type ProposeChangeResultAmbiguityQuestionTransport struct {
 	// Stable question identifier.
@@ -15915,6 +16753,15 @@ func ValidateProposeChangeResultAmbiguityQuestionTransport(value *ProposeChangeR
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	return err
+}
+
+// ProposeChangeResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ProposeChangeResultBuildTargetIDTransport string
+
+// ValidateProposeChangeResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultBuildTargetIDTransport(value ProposeChangeResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -16545,6 +17392,12 @@ func ValidateProposeChangeResultOperatorEvaluatorTestsTransport(value *ProposeCh
 type ProposeChangeResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *ProposeChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*ProposeChangeResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -16599,6 +17452,33 @@ func ValidateProposeChangeResultPromotionApprovalTransport(value *ProposeChangeR
 	}
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.TestSource != nil {
 
@@ -18989,6 +19869,91 @@ func ValidateReviewVerificationResultAgentWrittenTestsTransport(value *ReviewVer
 	return err
 }
 
+// ReviewVerificationResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateReviewVerificationResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultAgreedChangeSummaryTransport(value *ReviewVerificationResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// ReviewVerificationResultBuildAgreementTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultBuildAgreementTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateReviewVerificationResultBuildAgreementTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultBuildAgreementTransport(value *ReviewVerificationResultBuildAgreementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// ReviewVerificationResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultBuildTargetIDTransport string
+
+// ValidateReviewVerificationResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultBuildTargetIDTransport(value ReviewVerificationResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // ReviewVerificationResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultBuilderVerificationReportTransport struct {
 	// SHA-256 digest of the full report the evaluator saved; approve_merge and
@@ -19084,6 +20049,12 @@ func ValidateReviewVerificationResultOperatorEvaluatorTestsTransport(value *Revi
 type ReviewVerificationResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *ReviewVerificationResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*ReviewVerificationResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -19139,6 +20110,33 @@ func ValidateReviewVerificationResultPromotionApprovalTransport(value *ReviewVer
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
 	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateReviewVerificationResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if value.TestSource != nil {
 
 		if err2 := value.TestSource.Validate(); err2 != nil {
@@ -19168,6 +20166,10 @@ type ReviewVerificationResultRecordedRunStoryTransport struct {
 	// Stories as agreed for this run, in declaration order; empty when the
 	// agreement declares none.
 	Stories []*ReviewVerificationResultStorySummaryTransport `json:"stories"`
+	// Services whose agreed existing checks the run used, in design order.
+	CheckedServices []string `json:"checked_services"`
+	// Flow keys added or changed by any agreement included in the run.
+	ChangedFlowKeys []string `json:"changed_flow_keys"`
 	// The owner's exact required-test mapping for written tests, or the explicit
 	// absence of such a mapping for an operator evaluator.
 	Mapping *ReviewVerificationResultRunStoryTestMappingTransport `json:"mapping"`
@@ -19189,6 +20191,12 @@ func ValidateReviewVerificationResultRecordedRunStoryTransport(value *ReviewVeri
 	}
 	if value.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.CheckedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_services", "body"))
+	}
+	if value.ChangedFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changed_flow_keys", "body"))
 	}
 	if value.Mapping == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mapping", "body"))
@@ -19328,6 +20336,8 @@ type ReviewVerificationResultRequiredTestTransport struct {
 	// Concrete Example IDs declared on this finished flow in the agreed Story;
 	// omitted when the flow declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Agreements that added or changed this flow, in build order.
+	TouchingAgreements []*ReviewVerificationResultBuildAgreementTransport `json:"touching_agreements"`
 }
 
 // ValidateReviewVerificationResultRequiredTestTransport checks decoded JSON before it becomes a service value.
@@ -19347,6 +20357,9 @@ func ValidateReviewVerificationResultRequiredTestTransport(value *ReviewVerifica
 	if value.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
 	}
+	if value.TouchingAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("touching_agreements", "body"))
+	}
 	for _, e := range value.ExampleIds {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
@@ -19354,6 +20367,13 @@ func ValidateReviewVerificationResultRequiredTestTransport(value *ReviewVerifica
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.TouchingAgreements {
+		if e != nil {
+			if err2 := ValidateReviewVerificationResultBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -19741,8 +20761,13 @@ type ReviewVerificationResultTransport struct {
 	Review *ReviewVerificationResultVerificationReviewTransport `json:"review"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `json:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *ReviewVerificationResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*ReviewVerificationResultAgreedChangeSummaryTransport `json:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `json:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -19804,9 +20829,28 @@ func ValidateReviewVerificationResultTransport(value *ReviewVerificationResultTr
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
 	if value.Review != nil {
 		if err2 := ValidateReviewVerificationResultVerificationReviewTransport(value.Review); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateReviewVerificationResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.AcceptedAt != nil {
@@ -20031,6 +21075,9 @@ func ValidateReviewVerificationResultVerificationNotCompletedTransport(value *Re
 type ReviewVerificationResultVerificationReviewTransport struct {
 	// The run's immutable Story context, or the explicit fact it was not recorded.
 	StoryContext *ReviewVerificationResultRunStoryEvidenceTransport `json:"story_context"`
+	// SHA-256 digests of the binaries this run built and exercised, keyed by
+	// binary name. Empty until a report is available.
+	BinaryDigests map[string]string `json:"binary_digests"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
 	Approval *ReviewVerificationResultRunApprovalObservationTransport `json:"approval"`
@@ -20046,6 +21093,9 @@ func ValidateReviewVerificationResultVerificationReviewTransport(value *ReviewVe
 	}
 	if value.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if value.BinaryDigests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("binary_digests", "body"))
 	}
 	if value.StoryContext != nil {
 
@@ -20513,6 +21563,49 @@ func ValidateReviseChangeResultAgentWrittenTestsTransport(value *ReviseChangeRes
 	return err
 }
 
+// ReviseChangeResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type ReviseChangeResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateReviseChangeResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultAgreedChangeSummaryTransport(value *ReviseChangeResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ReviseChangeResultAmbiguityQuestionTransport stores JSON fields until they have been validated.
 type ReviseChangeResultAmbiguityQuestionTransport struct {
 	// Stable question identifier.
@@ -20547,6 +21640,15 @@ func ValidateReviseChangeResultAmbiguityQuestionTransport(value *ReviseChangeRes
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	return err
+}
+
+// ReviseChangeResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ReviseChangeResultBuildTargetIDTransport string
+
+// ValidateReviseChangeResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultBuildTargetIDTransport(value ReviseChangeResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -21177,6 +22279,12 @@ func ValidateReviseChangeResultOperatorEvaluatorTestsTransport(value *ReviseChan
 type ReviseChangeResultPromotionApprovalTransport struct {
 	// User who approved the result.
 	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *ReviseChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*ReviseChangeResultAgreedChangeSummaryTransport `json:"agreements"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `json:"report_digest"`
 	// Candidate commit the report was checked against.
@@ -21231,6 +22339,33 @@ func ValidateReviseChangeResultPromotionApprovalTransport(value *ReviseChangeRes
 	}
 	if value.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.TestSource != nil {
 
@@ -22148,6 +23283,26 @@ func ValidateStartLiveTargetResultTransport(value *StartLiveTargetResultTranspor
 	return err
 }
 
+// StopLiveTargetPayloadTransport stores JSON fields until they have been validated.
+type StopLiveTargetPayloadTransport struct {
+	// Full candidate commit returned by start_live_target or get_live_target.
+	CandidateCommit *string `json:"candidate_commit"`
+}
+
+// ValidateStopLiveTargetPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateStopLiveTargetPayloadTransport(value *StopLiveTargetPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // StopLiveTargetResultTransport stores JSON fields until they have been validated.
 type StopLiveTargetResultTransport struct {
 	// True when a live target was running and is now stopped; false when none was
@@ -22890,6 +24045,58 @@ func ValidateVerifyChangeResultAgentWrittenTestsTransport(value *VerifyChangeRes
 	return err
 }
 
+// VerifyChangeResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type VerifyChangeResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateVerifyChangeResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultAgreedChangeSummaryTransport(value *VerifyChangeResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// VerifyChangeResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type VerifyChangeResultBuildTargetIDTransport string
+
+// ValidateVerifyChangeResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultBuildTargetIDTransport(value VerifyChangeResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // VerifyChangeResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
 type VerifyChangeResultBuilderVerificationReportTransport struct {
 	// SHA-256 digest of the full report the evaluator saved; approve_merge and
@@ -22958,8 +24165,13 @@ func ValidateVerifyChangeResultOperatorEvaluatorTestsTransport(value *VerifyChan
 type VerifyChangeResultTransport struct {
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `json:"change_id"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *VerifyChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*VerifyChangeResultAgreedChangeSummaryTransport `json:"agreements"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `json:"request_revision"`
 	// Candidate commit the run builds and verifies.
@@ -23017,6 +24229,25 @@ func ValidateVerifyChangeResultTransport(value *VerifyChangeResultTransport) (er
 	}
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateVerifyChangeResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
@@ -27971,6 +29202,148 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) MarshalJSON() ([]byte, 
 	return json.Marshal(fields)
 }
 
+// GetLiveTargetResultModelEndpointTransport stores exactly one selected Goa OneOf branch.
+type GetLiveTargetResultModelEndpointTransport struct {
+	kind    GetLiveTargetResultModelEndpointTransportKind
+	None    *GetLiveTargetResultModelNoneTransport
+	Direct  *GetLiveTargetResultModelDirectTransport
+	Gateway *GetLiveTargetResultModelGatewayTransport
+}
+
+// GetLiveTargetResultModelEndpointTransportKind identifies the selected branch of GetLiveTargetResultModelEndpointTransport.
+type GetLiveTargetResultModelEndpointTransportKind string
+
+const (
+	GetLiveTargetResultModelEndpointTransportKindNone    GetLiveTargetResultModelEndpointTransportKind = "none"
+	GetLiveTargetResultModelEndpointTransportKindDirect  GetLiveTargetResultModelEndpointTransportKind = "direct"
+	GetLiveTargetResultModelEndpointTransportKindGateway GetLiveTargetResultModelEndpointTransportKind = "gateway"
+)
+
+// Kind returns the selected branch.
+func (u GetLiveTargetResultModelEndpointTransport) Kind() GetLiveTargetResultModelEndpointTransportKind {
+	return u.kind
+}
+
+// NewGetLiveTargetResultModelEndpointTransportNone creates GetLiveTargetResultModelEndpointTransport with its none branch selected.
+func NewGetLiveTargetResultModelEndpointTransportNone(value *GetLiveTargetResultModelNoneTransport) GetLiveTargetResultModelEndpointTransport {
+	return GetLiveTargetResultModelEndpointTransport{kind: GetLiveTargetResultModelEndpointTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u GetLiveTargetResultModelEndpointTransport) AsNone() (_ *GetLiveTargetResultModelNoneTransport, ok bool) {
+	if u.kind != GetLiveTargetResultModelEndpointTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *GetLiveTargetResultModelEndpointTransport) SetNone(value *GetLiveTargetResultModelNoneTransport) {
+	u.kind = GetLiveTargetResultModelEndpointTransportKindNone
+	u.None = value
+}
+
+// NewGetLiveTargetResultModelEndpointTransportDirect creates GetLiveTargetResultModelEndpointTransport with its direct branch selected.
+func NewGetLiveTargetResultModelEndpointTransportDirect(value *GetLiveTargetResultModelDirectTransport) GetLiveTargetResultModelEndpointTransport {
+	return GetLiveTargetResultModelEndpointTransport{kind: GetLiveTargetResultModelEndpointTransportKindDirect, Direct: value}
+}
+
+// AsDirect returns the direct branch when it is selected.
+func (u GetLiveTargetResultModelEndpointTransport) AsDirect() (_ *GetLiveTargetResultModelDirectTransport, ok bool) {
+	if u.kind != GetLiveTargetResultModelEndpointTransportKindDirect {
+		return
+	}
+	return u.Direct, true
+}
+
+// SetDirect selects the direct branch.
+func (u *GetLiveTargetResultModelEndpointTransport) SetDirect(value *GetLiveTargetResultModelDirectTransport) {
+	u.kind = GetLiveTargetResultModelEndpointTransportKindDirect
+	u.Direct = value
+}
+
+// NewGetLiveTargetResultModelEndpointTransportGateway creates GetLiveTargetResultModelEndpointTransport with its gateway branch selected.
+func NewGetLiveTargetResultModelEndpointTransportGateway(value *GetLiveTargetResultModelGatewayTransport) GetLiveTargetResultModelEndpointTransport {
+	return GetLiveTargetResultModelEndpointTransport{kind: GetLiveTargetResultModelEndpointTransportKindGateway, Gateway: value}
+}
+
+// AsGateway returns the gateway branch when it is selected.
+func (u GetLiveTargetResultModelEndpointTransport) AsGateway() (_ *GetLiveTargetResultModelGatewayTransport, ok bool) {
+	if u.kind != GetLiveTargetResultModelEndpointTransportKindGateway {
+		return
+	}
+	return u.Gateway, true
+}
+
+// SetGateway selects the gateway branch.
+func (u *GetLiveTargetResultModelEndpointTransport) SetGateway(value *GetLiveTargetResultModelGatewayTransport) {
+	u.kind = GetLiveTargetResultModelEndpointTransportKindGateway
+	u.Gateway = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetLiveTargetResultModelEndpointTransport) Validate() error {
+	switch u.kind {
+	case GetLiveTargetResultModelEndpointTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "GetLiveTargetResultModelEndpointTransport")
+		}
+		return nil
+	case GetLiveTargetResultModelEndpointTransportKindDirect:
+		if u.Direct == nil {
+			return goa.MissingFieldError("value", "GetLiveTargetResultModelEndpointTransport")
+		}
+		return nil
+	case GetLiveTargetResultModelEndpointTransportKindGateway:
+		if u.Gateway == nil {
+			return goa.MissingFieldError("value", "GetLiveTargetResultModelEndpointTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetLiveTargetResultModelEndpointTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetLiveTargetResultModelEndpointTransportKindNone), string(GetLiveTargetResultModelEndpointTransportKindDirect), string(GetLiveTargetResultModelEndpointTransportKindGateway)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetLiveTargetResultModelEndpointTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetLiveTargetResultModelEndpointTransportKindNone:
+		value = u.None
+	case GetLiveTargetResultModelEndpointTransportKindDirect:
+		value = u.Direct
+	case GetLiveTargetResultModelEndpointTransportKindGateway:
+		value = u.Gateway
+	default:
+		return nil, fmt.Errorf("unexpected GetLiveTargetResultModelEndpointTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetLiveTargetResultModelEndpointTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // GetTestWriterAssignmentResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
 type GetTestWriterAssignmentResultWrittenTestProgressTransport struct {
 	kind         GetTestWriterAssignmentResultWrittenTestProgressTransportKind
@@ -32455,6 +33828,8 @@ func DecodeApproveMergePayload(data []byte) (out *highbay.ApproveMergePayload, e
 		out = &highbay.ApproveMergePayload{
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
+			TargetID:        highbay.BuildTargetID(*body.TargetID),
+			RunID:           *body.RunID,
 			CandidateCommit: *body.CandidateCommit,
 			ReportDigest:    *body.ReportDigest,
 		}
@@ -33919,6 +35294,16 @@ func EncodeGetVerificationResult(in *highbay.VerificationRun) ([]byte, error) {
 			InputsCurrent:        &in.InputsCurrent,
 			CandidateBinariesDir: in.CandidateBinariesDir,
 		}
+		targetID := GetVerificationResultBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+		body.Agreements = make([]*GetVerificationResultAgreedChangeSummaryTransport, len(in.Agreements))
+		for i, val := range in.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = encodeAgreedChangeSummaryToGetVerificationResultAgreedChangeSummaryTransport(val)
+		}
 		var stateValue GetVerificationResultVerificationRunStateTransport
 		switch string(in.State.Kind()) {
 		case "running":
@@ -34841,7 +36226,17 @@ func EncodeReviewVerificationResult(in *highbay.VerificationReviewResult) ([]byt
 			InputsCurrent:        &in.InputsCurrent,
 			CandidateBinariesDir: in.CandidateBinariesDir,
 		}
+		targetID := ReviewVerificationResultBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
 		body.Review = encodeVerificationReviewToReviewVerificationResultVerificationReviewTransport(in.Review)
+		body.Agreements = make([]*ReviewVerificationResultAgreedChangeSummaryTransport, len(in.Agreements))
+		for i, val := range in.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport3(val)
+		}
 		var stateValue ReviewVerificationResultVerificationRunStateTransport
 		switch string(in.State.Kind()) {
 		case "running":
@@ -35095,6 +36490,31 @@ func EncodeStartLiveTargetResult(in *highbay.LiveTargetRecord) ([]byte, error) {
 		return nil, fmt.Errorf("encode StartLiveTargetResult JSON: %w", err)
 	}
 	return data, nil
+}
+
+// DecodeStopLiveTargetPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeStopLiveTargetPayload(data []byte) (out *highbay.StopLiveTargetPayload, err error) {
+	var body *StopLiveTargetPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StopLiveTargetPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StopLiveTargetPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StopLiveTargetPayload JSON after first value: %w", err)
+	}
+	if err := ValidateStopLiveTargetPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate StopLiveTargetPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.StopLiveTargetPayload{
+			CandidateCommit: *body.CandidateCommit,
+		}
+	}
+	return out, nil
 }
 
 // EncodeStopLiveTargetResult turns a service value into JSON using the field names in the Goa design.
@@ -35355,6 +36775,16 @@ func EncodeVerifyChangeResult(in *highbay.VerificationRun) ([]byte, error) {
 			AcceptedAt:           &in.AcceptedAt,
 			InputsCurrent:        &in.InputsCurrent,
 			CandidateBinariesDir: in.CandidateBinariesDir,
+		}
+		targetID := VerifyChangeResultBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+		body.Agreements = make([]*VerifyChangeResultAgreedChangeSummaryTransport, len(in.Agreements))
+		for i, val := range in.Agreements {
+			if val == nil {
+				body.Agreements[i] = nil
+				continue
+			}
+			body.Agreements[i] = encodeAgreedChangeSummaryToVerifyChangeResultAgreedChangeSummaryTransport(val)
 		}
 		var stateValue VerifyChangeResultVerificationRunStateTransport
 		switch string(in.State.Kind()) {
@@ -36128,6 +37558,186 @@ func encodeAgentWrittenTestsToVerifyChangeResultAgentWrittenTestsTransport(v *hi
 	return res
 }
 
+func encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ApproveMergeResultAgreedChangeSummaryTransport {
+	res := &ApproveMergeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ApproveMergeResultAgreedChangeSummaryTransport {
+	res := &ApproveMergeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ConfirmIntentResultAgreedChangeSummaryTransport {
+	res := &ConfirmIntentResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ConfirmIntentResultAgreedChangeSummaryTransport {
+	res := &ConfirmIntentResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *DeclineRevisionResultAgreedChangeSummaryTransport {
+	res := &DeclineRevisionResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *DeclineRevisionResultAgreedChangeSummaryTransport {
+	res := &DeclineRevisionResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *GetChangeResultAgreedChangeSummaryTransport {
+	res := &GetChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *GetChangeResultAgreedChangeSummaryTransport {
+	res := &GetChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToGetVerificationResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *GetVerificationResultAgreedChangeSummaryTransport {
+	res := &GetVerificationResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToListVerificationsResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ListVerificationsResultAgreedChangeSummaryTransport {
+	res := &ListVerificationsResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
+	res := &ProposeChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
+	res := &ProposeChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ReviewVerificationResultAgreedChangeSummaryTransport {
+	res := &ReviewVerificationResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ReviewVerificationResultAgreedChangeSummaryTransport {
+	res := &ReviewVerificationResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *ReviewVerificationResultAgreedChangeSummaryTransport {
+	res := &ReviewVerificationResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
+	res := &ReviseChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
+	res := &ReviseChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToVerifyChangeResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *VerifyChangeResultAgreedChangeSummaryTransport {
+	res := &VerifyChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeAmbiguityQuestionToApproveMergeResultAmbiguityQuestionTransport(v *highbay.AmbiguityQuestion) *ApproveMergeResultAmbiguityQuestionTransport {
 	res := &ApproveMergeResultAmbiguityQuestionTransport{
 		ID:          &v.ID,
@@ -36410,8 +38020,35 @@ func encodeBuildAgreementToGetBuildResultBuildAgreementTransport2(v *highbay.Bui
 	return res
 }
 
+func encodeBuildAgreementToGetBuildResultBuildAgreementTransport3(v *highbay.BuildAgreement) *GetBuildResultBuildAgreementTransport {
+	res := &GetBuildResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeBuildAgreementToGetStudioSnapshotResultBuildAgreementTransport(v *highbay.BuildAgreement) *GetStudioSnapshotResultBuildAgreementTransport {
 	res := &GetStudioSnapshotResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToGetTestWriterAssignmentResultBuildAgreementTransport(v *highbay.BuildAgreement) *GetTestWriterAssignmentResultBuildAgreementTransport {
+	res := &GetTestWriterAssignmentResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToReviewVerificationResultBuildAgreementTransport(v *highbay.BuildAgreement) *ReviewVerificationResultBuildAgreementTransport {
+	res := &ReviewVerificationResultBuildAgreementTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 	}
@@ -36436,7 +38073,11 @@ func encodeBuildDroppedToGetBuildResultBuildDroppedTransport(v *highbay.BuildDro
 }
 
 func encodeBuildMergedToGetBuildResultBuildMergedTransport(v *highbay.BuildMerged) *GetBuildResultBuildMergedTransport {
-	res := &GetBuildResultBuildMergedTransport{}
+	res := &GetBuildResultBuildMergedTransport{
+		RunID: &v.RunID,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }
@@ -36512,8 +38153,8 @@ func encodeBuildSetupStateStoppedToGetBuildResultBuildSetupStateStoppedTransport
 
 func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *highbay.BuildTargetProgress) *GetBuildResultBuildTargetProgressTransport {
 	res := &GetBuildResultBuildTargetProgressTransport{
-		Paused:         &v.Paused,
-		VerifyingRunID: v.VerifyingRunID,
+		Paused:          &v.Paused,
+		AssembledCommit: v.AssembledCommit,
 	}
 	res.Target = encodeBuildTargetToGetBuildResultBuildTargetTransport(v.Target)
 	if v.PreviousTarget != nil {
@@ -36535,6 +38176,9 @@ func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *hi
 			continue
 		}
 		res.UnavailableWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(val)
+	}
+	if v.LatestRun != nil {
+		res.LatestRun = encodeVerificationRunSummaryToGetBuildResultVerificationRunSummaryTransport(v.LatestRun)
 	}
 
 	return res
@@ -39142,6 +40786,66 @@ func encodeLiveTargetStartingToGetLiveTargetResultLiveTargetStartingTransport(v 
 	return res
 }
 
+func encodeModelConnectionToGetLiveTargetResultModelConnectionTransport(v *highbay.ModelConnection) *GetLiveTargetResultModelConnectionTransport {
+	res := &GetLiveTargetResultModelConnectionTransport{}
+	var connectionValue GetLiveTargetResultModelEndpointTransport
+	switch string(v.Connection.Kind()) {
+	case "none":
+		actual, _ := v.Connection.AsNone()
+		var obj *GetLiveTargetResultModelNoneTransport
+		if actual != nil {
+			obj = encodeModelNoneToGetLiveTargetResultModelNoneTransport(actual)
+		}
+		u := connectionValue
+		u.SetNone((*GetLiveTargetResultModelNoneTransport)(obj))
+		connectionValue = u
+	case "direct":
+		actual, _ := v.Connection.AsDirect()
+		var obj *GetLiveTargetResultModelDirectTransport
+		if actual != nil {
+			obj = encodeModelDirectToGetLiveTargetResultModelDirectTransport(actual)
+		}
+		u := connectionValue
+		u.SetDirect((*GetLiveTargetResultModelDirectTransport)(obj))
+		connectionValue = u
+	case "gateway":
+		actual, _ := v.Connection.AsGateway()
+		var obj *GetLiveTargetResultModelGatewayTransport
+		if actual != nil {
+			obj = encodeModelGatewayToGetLiveTargetResultModelGatewayTransport(actual)
+		}
+		u := connectionValue
+		u.SetGateway((*GetLiveTargetResultModelGatewayTransport)(obj))
+		connectionValue = u
+	}
+	res.Connection = &connectionValue
+
+	return res
+}
+
+func encodeModelDirectToGetLiveTargetResultModelDirectTransport(v *highbay.ModelDirect) *GetLiveTargetResultModelDirectTransport {
+	res := &GetLiveTargetResultModelDirectTransport{
+		Provider:  &v.Provider,
+		ModelName: &v.ModelName,
+	}
+
+	return res
+}
+
+func encodeModelGatewayToGetLiveTargetResultModelGatewayTransport(v *highbay.ModelGateway) *GetLiveTargetResultModelGatewayTransport {
+	res := &GetLiveTargetResultModelGatewayTransport{
+		GatewayAddr: &v.GatewayAddr,
+	}
+
+	return res
+}
+
+func encodeModelNoneToGetLiveTargetResultModelNoneTransport(v *highbay.ModelNone) *GetLiveTargetResultModelNoneTransport {
+	res := &GetLiveTargetResultModelNoneTransport{}
+
+	return res
+}
+
 func encodeOpenBuildSummaryToListChangesResultOpenBuildSummaryTransport(v *highbay.OpenBuildSummary) *ListChangesResultOpenBuildSummaryTransport {
 	res := &ListChangesResultOpenBuildSummaryTransport{
 		ChangeID:        &v.ChangeID,
@@ -39269,12 +40973,23 @@ func encodeOperatorEvaluatorTestsToVerifyChangeResultOperatorEvaluatorTestsTrans
 func encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ApproveMergeResultPromotionApprovalTransport {
 	res := &ApproveMergeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ApproveMergeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ApproveMergeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39311,12 +41026,23 @@ func encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport(v *hi
 func encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *ApproveMergeResultPromotionApprovalTransport {
 	res := &ApproveMergeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ApproveMergeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ApproveMergeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39353,12 +41079,23 @@ func encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport2(v *h
 func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ConfirmIntentResultPromotionApprovalTransport {
 	res := &ConfirmIntentResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ConfirmIntentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ConfirmIntentResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39395,12 +41132,23 @@ func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport(v *h
 func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *ConfirmIntentResultPromotionApprovalTransport {
 	res := &ConfirmIntentResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ConfirmIntentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ConfirmIntentResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39437,12 +41185,23 @@ func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport2(v *
 func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport(v *highbay.PromotionApproval) *DeclineRevisionResultPromotionApprovalTransport {
 	res := &DeclineRevisionResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := DeclineRevisionResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*DeclineRevisionResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39479,12 +41238,23 @@ func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport(v 
 func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *DeclineRevisionResultPromotionApprovalTransport {
 	res := &DeclineRevisionResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := DeclineRevisionResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*DeclineRevisionResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39521,12 +41291,23 @@ func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport2(v
 func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport(v *highbay.PromotionApproval) *GetChangeResultPromotionApprovalTransport {
 	res := &GetChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := GetChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*GetChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39563,12 +41344,23 @@ func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport(v *highb
 func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *GetChangeResultPromotionApprovalTransport {
 	res := &GetChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := GetChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*GetChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39605,12 +41397,23 @@ func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport2(v *high
 func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
 	res := &ProposeChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ProposeChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39647,12 +41450,23 @@ func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport(v *h
 func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
 	res := &ProposeChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ProposeChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39689,12 +41503,23 @@ func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport2(v *
 func encodePromotionApprovalToReviewVerificationResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ReviewVerificationResultPromotionApprovalTransport {
 	res := &ReviewVerificationResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviewVerificationResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviewVerificationResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39731,12 +41556,23 @@ func encodePromotionApprovalToReviewVerificationResultPromotionApprovalTransport
 func encodePromotionApprovalToReviewVerificationResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *ReviewVerificationResultPromotionApprovalTransport {
 	res := &ReviewVerificationResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviewVerificationResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviewVerificationResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39773,12 +41609,23 @@ func encodePromotionApprovalToReviewVerificationResultPromotionApprovalTransport
 func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ReviseChangeResultPromotionApprovalTransport {
 	res := &ReviseChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviseChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -39815,12 +41662,23 @@ func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport(v *hi
 func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport2(v *highbay.PromotionApproval) *ReviseChangeResultPromotionApprovalTransport {
 	res := &ReviseChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviseChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport2(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -40359,6 +42217,14 @@ func encodeRecordedRunStoryToReviewVerificationResultRecordedRunStoryTransport(v
 		}
 		res.Stories[i] = encodeStorySummaryToReviewVerificationResultStorySummaryTransport(val)
 	}
+	res.CheckedServices = make([]string, len(v.CheckedServices))
+	for i, val := range v.CheckedServices {
+		res.CheckedServices[i] = val
+	}
+	res.ChangedFlowKeys = make([]string, len(v.ChangedFlowKeys))
+	for i, val := range v.ChangedFlowKeys {
+		res.ChangedFlowKeys[i] = val
+	}
 	var mappingValue ReviewVerificationResultRunStoryTestMappingTransport
 	switch string(v.Mapping.Kind()) {
 	case "mapped":
@@ -40454,6 +42320,14 @@ func encodeRequiredTestToGetBuildResultRequiredTestTransport(v *highbay.Required
 			res.ExampleIds[i] = &transformed
 		}
 	}
+	res.TouchingAgreements = make([]*GetBuildResultBuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToGetBuildResultBuildAgreementTransport3(val)
+	}
 
 	return res
 }
@@ -40473,6 +42347,14 @@ func encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport(v *h
 			res.ExampleIds[i] = &transformed
 		}
 	}
+	res.TouchingAgreements = make([]*GetTestWriterAssignmentResultBuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToGetTestWriterAssignmentResultBuildAgreementTransport(val)
+	}
 
 	return res
 }
@@ -40491,6 +42373,14 @@ func encodeRequiredTestToReviewVerificationResultRequiredTestTransport(v *highba
 			transformed = val
 			res.ExampleIds[i] = &transformed
 		}
+	}
+	res.TouchingAgreements = make([]*ReviewVerificationResultBuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToReviewVerificationResultBuildAgreementTransport(val)
 	}
 
 	return res
@@ -40541,6 +42431,11 @@ func encodeRunningLiveTargetToGetLiveTargetResultRunningLiveTargetTransport(v *h
 		CandidateCommit: &v.CandidateCommit,
 		URL:             &v.URL,
 		StartedAt:       &v.StartedAt,
+		Environment:     v.Environment,
+	}
+	if v.TargetID != nil {
+		targetID := GetLiveTargetResultBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*GetLiveTargetResultLivePromptTransport, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -40560,6 +42455,7 @@ func encodeRunningLiveTargetToGetLiveTargetResultRunningLiveTargetTransport(v *h
 			res.Services[i] = encodeLiveServiceTargetToGetLiveTargetResultLiveServiceTargetTransport(val)
 		}
 	}
+	res.ActiveModel = encodeModelConnectionToGetLiveTargetResultModelConnectionTransport(v.ActiveModel)
 
 	return res
 }
@@ -46925,6 +48821,12 @@ func encodeVerificationReviewToReviewVerificationResultVerificationReviewTranspo
 		storyContextValue = u
 	}
 	res.StoryContext = &storyContextValue
+	res.BinaryDigests = make(map[string]string, len(v.BinaryDigests))
+	for key, val := range v.BinaryDigests {
+		tk := key
+		tv := val
+		res.BinaryDigests[tk] = tv
+	}
 	var approvalValue ReviewVerificationResultRunApprovalObservationTransport
 	switch string(v.Approval.Kind()) {
 	case "available":
@@ -46969,11 +48871,23 @@ func encodeVerificationReviewToReviewVerificationResultVerificationReviewTranspo
 	return res
 }
 
+func encodeVerificationRunSummaryToGetBuildResultVerificationRunSummaryTransport(v *highbay.VerificationRunSummary) *GetBuildResultVerificationRunSummaryTransport {
+	res := &GetBuildResultVerificationRunSummaryTransport{
+		RunID:         &v.RunID,
+		State:         &v.State,
+		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
+	}
+
+	return res
+}
+
 func encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransport(v *highbay.VerificationRunSummary) *ListChangesResultVerificationRunSummaryTransport {
 	res := &ListChangesResultVerificationRunSummaryTransport{
 		RunID:         &v.RunID,
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
 	}
 
 	return res
@@ -46989,6 +48903,16 @@ func encodeVerificationRunToListVerificationsResultVerificationRunTransport(v *h
 		AcceptedAt:           &v.AcceptedAt,
 		InputsCurrent:        &v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
+	}
+	targetID := ListVerificationsResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ListVerificationsResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToListVerificationsResultAgreedChangeSummaryTransport(val)
 	}
 	var stateValue ListVerificationsResultVerificationRunStateTransport
 	switch string(v.State.Kind()) {

@@ -585,14 +585,14 @@ func TestChangeListOperationsFollowTheRoleTable(t *testing.T) {
 // under runsDir, with its report, as a verify-run supervisor leaves it.
 func writeListedRun(t *testing.T, runsDir, owner string, card *genhighbay.ChangeCard, runID string, accepted time.Time, passed bool) {
 	t.Helper()
-	writeListedRunAt(t, runsDir, owner, card, runID, accepted, passed, strings.Repeat("1", 40))
+	writeListedRunAt(t, runsDir, owner, card, runID, accepted, passed, strings.Repeat("1", 40), verifyrun.StoryContext{})
 }
 
 // writeListedRunAt binds a complete fixture report and request to the supplied
 // candidate, including a real commit for public-consumer branch recovery tests.
 func writeListedRunAt(
 	t *testing.T, runsDir, owner string, card *genhighbay.ChangeCard,
-	runID string, accepted time.Time, passed bool, commit string,
+	runID string, accepted time.Time, passed bool, commit string, story verifyrun.StoryContext,
 ) {
 	t.Helper()
 	spec := reportSpec{SuiteID: "orders_acceptance", SuiteCommit: strings.Repeat("2", 40), Environment: "sim", Artifacts: map[string]string{"orders": strings.Repeat("a", 64)}}
@@ -609,6 +609,7 @@ func writeListedRunAt(
 	require.NoError(t, os.MkdirAll(dir, 0o700))
 	req, err := json.Marshal(verifyrun.Request{
 		RunID: runID, Owner: owner, ChangeID: card.ChangeID, AcceptedAt: accepted,
+		StoryContext: story,
 		Plan: verify.Plan{
 			CandidateCommit: commit, RequestRevision: card.RequestRevision, SuiteCommit: spec.SuiteCommit, ReportDir: reportDir,
 			WorkDir: filepath.Join(dir, "work"),

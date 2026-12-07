@@ -371,33 +371,15 @@ func newReviewFixture(t *testing.T) reviewFixture {
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	plan := cfg.Plan
-	plan.CandidateCommit, plan.RequestRevision, plan.Tests = commit, card.RequestRevision, verify.TestsEvaluator
-	req := verifyrun.Request{RunID: verifyrun.NewRunID(), Owner: "alice@example.com", ChangeID: card.ChangeID,
-		AcceptedAt: time.Now().UTC(), Plan: plan, StoryContext: verifyrun.StoryContext{
-			State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		}}
-	dir := filepath.Join(cfg.RunsDir, req.RunID)
-	require.NoError(t, os.MkdirAll(dir, 0o700))
-	for name, value := range map[string]any{
-		"request.json": req,
-		"result.json":  verifyrun.Result{Kind: verifyrun.ResultReport, ReportDigest: report.Digest},
-	} {
-		raw, err := json.Marshal(value)
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), raw, 0o600))
-	}
-	raw, err := json.Marshal(report)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(cfg.Plan.ReportDir, report.Digest+".json"), raw, 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
+	req := writeTargetVerificationFixture(t, cp, build, report)
 	return reviewFixture{cp: cp, card: card, cfg: cfg, req: req, report: report, target: target}
 }
 
 // reviewApprovalPayload binds approval to the exact saved report in a fixture.
 func reviewApprovalPayload(f reviewFixture) *genhighbay.ApproveMergePayload {
 	return &genhighbay.ApproveMergePayload{ChangeID: f.req.ChangeID, RequestRevision: f.req.Plan.RequestRevision,
-		CandidateCommit: f.req.Plan.CandidateCommit, ReportDigest: f.report.Digest}
+		CandidateCommit: f.req.Plan.CandidateCommit, ReportDigest: f.report.Digest,
+		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID), RunID: f.req.RunID}
 }
 
 // changeReviewAgreement changes a real confirmed example while retaining identity.

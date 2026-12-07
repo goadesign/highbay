@@ -70,7 +70,7 @@ func (c *ControlPlane) RebuildFromScratch(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.saveFreshBuild(work, repo, string(p.TargetID), number)
+	saved, err := c.saveFreshBuild(work, workspace, repo, string(p.TargetID), number)
 	if err != nil {
 		return nil, err
 	}
@@ -81,10 +81,12 @@ func (c *ControlPlane) RebuildFromScratch(
 
 // saveFreshBuild records the owner's decision to discard only the selected
 // build's copies. Ref and copy effects begin after the new target is saved.
-func (c *ControlPlane) saveFreshBuild(ctx context.Context, repo, targetID string, number int) (buildFile, error) {
+func (c *ControlPlane) saveFreshBuild(
+	ctx context.Context, workspace, repo, targetID string, number int,
+) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, err := c.buildAtTarget(ctx, repo, targetID)
+	current, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}
@@ -103,7 +105,7 @@ func (c *ControlPlane) saveFreshBuild(ctx context.Context, repo, targetID string
 	if err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
-	state.finishCurrentBuild(false)
+	state.finishCurrentBuild(nil)
 	saved := current
 	target.ID, target.Cause = id, buildTargetRebuild
 	saved.Targets = []publishedBuildTarget{target}

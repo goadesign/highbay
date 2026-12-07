@@ -28,6 +28,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -45,7 +46,11 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	const localHighbayVer = "v0.99.0-test"
 	configureStudioGateHighbayProxy(t, localHighbayVer)
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		if opts.BuildCacheDir == "" {
+			opts.BuildCacheDir = t.TempDir()
+		}
+	})
 	twoFiles, _, _, _ := studioTwoServiceDesign(t)
 
 	// Add github.com/goadesign/highbay so generated services/<svc>/cmd/<svc>/main.go
@@ -196,15 +201,18 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	// 4. StartLiveTarget runs the same Studio candidate gate via livePlan and
 	// refuses tampered candidates before touching any live target.
 	cp.liveConfigured = true
+	cp.runsDir = t.TempDir()
 	cp.verifier = writtenTestVerification{runs: &VerificationConfig{
-		RunsDir: t.TempDir(),
+		RunsDir: cp.runsDir,
 		Plan:    verify.Plan{ReportDir: t.TempDir()},
+		Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
 		Timeout: time.Minute,
 	}}
 	cp.mu.Lock()
 	saved.TestWriter.State = testsAccepted
 	saved.TestWriter.Commit = testsCommit
 	saved.TestWriter.CheckedAt = time.Now().UTC()
+	saved.ReportNumber = 1
 	saveErr := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
@@ -240,6 +248,52 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	saveErr = cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
+
+	// Start the candidate assembled after a later accepted target. The live
+	// observation must carry that target, even though the numbered build kept
+	// its original attempt ID.
+	next := saved.Targets[len(saved.Targets)-1]
+	next.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	next.Cause = buildTargetDependencies
+	saved.Targets = append(saved.Targets, next)
+	saved.AssembledCommit = cleanCandidate
+	checkedAt := time.Now().UTC()
+	for i := range saved.Slices {
+		slice := &saved.Slices[i]
+		slice.State, slice.SliceCommit = "checked", cleanCandidate
+		slice.TreeDigest = productionBuildGit(t, repo, "rev-parse", cleanCandidate+":services/"+slice.ServiceKey)
+		slice.ProofDigest = computeSliceProofDigest(saved.AttemptID, saved.BaseGeneration,
+			slice.ServiceKey, slice.SliceCommit, slice.TreeDigest, "target-fixture")
+		slice.LastCheckAt = &checkedAt
+	}
+	productionBuildGit(t, repo, "update-ref", "refs/heads/"+testwriter.BuilderRole.Branch(saved.Number), cleanCandidate)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	self, err := os.Executable()
+	require.NoError(t, err)
+	cp.liveCommand = []string{self}
+	cp.liveBaseEnv = append(os.Environ(), liveTargetModeEnv+"=serve")
+	gateway := "127.0.0.1:9191"
+	_, err = cp.ConfigureModel(userCtx, &genhighbay.ConfigureModelPayload{GatewayAddr: &gateway})
+	require.NoError(t, err)
+	_, err = cp.StartLiveTarget(userCtx, &genhighbay.StartLiveTargetPayload{
+		ChangeID: card.ChangeID, CandidateCommit: cleanCandidate,
+	})
+	require.NoError(t, err)
+	observed := readRunning(t, cp)
+	require.NotNil(t, observed.TargetID)
+	assert.Equal(t, genhighbay.BuildTargetID(next.ID), *observed.TargetID)
+	assert.Equal(t, cleanCandidate, observed.CandidateCommit)
+
+	run, err := cp.VerifyBuildTarget(userCtx, &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(next.ID)})
+	require.NoError(t, err)
+	assert.Equal(t, *observed.TargetID, run.TargetID)
+	assert.Equal(t, cleanCandidate, run.CandidateCommit)
+	require.NoError(t, verifyrun.Wait(cp.runsDir, run.RunID))
+	req, _, err := verifyrun.Read(cp.runsDir, run.RunID)
+	require.NoError(t, err)
+	assert.Equal(t, next.ID, req.StoryContext.TargetID)
+	assert.Equal(t, []string{"alpha", "beta"}, req.StoryContext.CheckedServices)
 }
 
 // TestStudioVerificationInputsCurrentAndRepairWakeupRouting verifies:
@@ -312,6 +366,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			},
 		},
 	}
+	targetID := addVerificationTargetFixture(t, &saved)
 	cp.mu.Lock()
 	saveErr := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
@@ -336,7 +391,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			State:          verifyrun.StoryRecorded,
 			BuildNumber:    1,
 			BuildStartedAt: startedAt,
-			AttemptID:      "attempt-alpha",
+			TargetID:       targetID,
 			BaseGeneration: &gen1,
 		},
 	}
@@ -347,7 +402,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, staleGen), "mismatched base_generation must invalidate run")
 
 	staleAttempt := currentReq
-	staleAttempt.StoryContext.AttemptID = "attempt-other"
+	staleAttempt.StoryContext.TargetID = "attempt-other"
 	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, staleAttempt), "mismatched attempt_id must invalidate run")
 
 	staleBase := currentReq
@@ -359,7 +414,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingStory), "missing StoryContext must fail closed on Studio build")
 
 	missingAttempt := currentReq
-	missingAttempt.StoryContext.AttemptID = ""
+	missingAttempt.StoryContext.TargetID = ""
 	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingAttempt), "missing AttemptID must fail closed on Studio build")
 
 	missingGen := currentReq
@@ -705,6 +760,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 			},
 		},
 	}
+	targetID := addVerificationTargetFixture(t, &baseSaved)
 	gen1 := 1
 	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
 	makeRun := func(runID string, accepted time.Time, publicPassed, holdoutPassed bool, publicDiag string) verifyrun.Run {
@@ -747,7 +803,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 				},
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-					AttemptID: "attempt-wt", BaseGeneration: &gen1,
+					TargetID: targetID, BaseGeneration: &gen1,
 				},
 			},
 			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},

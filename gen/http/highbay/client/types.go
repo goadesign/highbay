@@ -151,8 +151,12 @@ type VerifyChangeRequestBody struct {
 type ApproveMergeRequestBody struct {
 	// Confirmed Change Card identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Current request_revision of the confirmed Change Card.
+	// Exact agreed revision the selected run checked.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Exact build target the owner saw and selected.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Exact completed run the owner selected for approval.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 	// Full commit ID of the candidate being promoted (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
@@ -320,6 +324,12 @@ type MergeChangeRequestBody struct {
 	// the branch differs. Git has no merge that names its target branch, so a
 	// checkout that runs concurrently with a write itself is outside this check.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Exact target the selected run checked.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Exact verification run named for approval and merge.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Full commit ID at the tip of target_branch when the owner chose to merge.
+	ExpectedHeadCommit string `form:"expected_head_commit" json:"expected_head_commit" xml:"expected_head_commit"`
 }
 
 // ApproveAndMergeRequestBody is the type of the "highbay" service
@@ -336,6 +346,12 @@ type ApproveAndMergeRequestBody struct {
 	// immediately before each Git write and is refused with branch_changed when
 	// the branch differs.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Exact target the selected run checked.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Exact verification run named for approval and merge.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Full commit ID at the tip of target_branch when the owner chose to merge.
+	ExpectedHeadCommit string `form:"expected_head_commit" json:"expected_head_commit" xml:"expected_head_commit"`
 }
 
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
@@ -1085,8 +1101,13 @@ type GetLiveTargetResponseBody struct {
 type VerifyChangeResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Candidate commit the run builds and verifies.
@@ -1118,8 +1139,13 @@ type VerifyChangeResponseBody struct {
 type GetVerificationResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Candidate commit the run builds and verifies.
@@ -1592,18 +1618,40 @@ type OpenViewsResponseBody struct {
 // MergeChangeResponseBody is the type of the "highbay" service "merge_change"
 // endpoint HTTP response body.
 type MergeChangeResponseBody struct {
-	// Checked-out local branch that received the approved work.
+	// Exact target landed by the merge.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Verification run whose approved result landed.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Agreements landed together, in build order.
+	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements,omitempty" json:"merged_agreements,omitempty" xml:"merged_agreements,omitempty"`
+	// Repository-relative path of the system design document updated by the merge.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
+	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
+	// Local Git branch name.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// Resulting local branch commit.
+	// Full commit ID on that branch.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 }
 
 // ApproveAndMergeResponseBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP response body.
 type ApproveAndMergeResponseBody struct {
-	// Checked-out local branch that received the approved work.
+	// Exact target landed by the merge.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Verification run whose approved result landed.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Agreements landed together, in build order.
+	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements,omitempty" json:"merged_agreements,omitempty" xml:"merged_agreements,omitempty"`
+	// Repository-relative path of the system design document updated by the merge.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
+	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
+	// Local Git branch name.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// Resulting local branch commit.
+	// Full commit ID on that branch.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 }
 
@@ -1636,8 +1684,8 @@ type GetWorkspaceResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges,omitempty" json:"checkable_merges,omitempty" xml:"checkable_merges,omitempty"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -1647,6 +1695,9 @@ type GetWorkspaceResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2016,8 +2067,8 @@ type DeferProposalResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges,omitempty" json:"checkable_merges,omitempty" xml:"checkable_merges,omitempty"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2027,6 +2078,9 @@ type DeferProposalResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2047,9 +2101,12 @@ type AddToBuildResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // PauseBuildResponseBody is the type of the "highbay" service "pause_build"
@@ -2068,9 +2125,12 @@ type PauseBuildResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // ResumeBuildResponseBody is the type of the "highbay" service "resume_build"
@@ -2089,9 +2149,12 @@ type ResumeBuildResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // FinishBuildSetupResponseBody is the type of the "highbay" service
@@ -2110,9 +2173,12 @@ type FinishBuildSetupResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // StartBuildWorkersResponseBody is the type of the "highbay" service
@@ -2131,9 +2197,12 @@ type StartBuildWorkersResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -2165,8 +2234,8 @@ type SetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges,omitempty" json:"checkable_merges,omitempty" xml:"checkable_merges,omitempty"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2176,6 +2245,9 @@ type SetAsideChangeResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2209,8 +2281,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges,omitempty" json:"checkable_merges,omitempty" xml:"checkable_merges,omitempty"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
-	// The held build, if its passing result is present in the checked-out branch.
-	Merged []*WorkspaceChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// Agreed changes whose passing result is present in the project branch.
+	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2220,6 +2292,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 	// The checked-out local branch for the open build, absent when unavailable.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit at the tip of the checked-out branch in this workspace read. Send it
+	// when approving or retrying a merge.
+	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
 }
@@ -2240,9 +2315,66 @@ type RebuildFromScratchResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+}
+
+// VerifyBuildTargetResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body.
+type VerifyBuildTargetResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Change Card whose agreement closes the ordered set checked by this run.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
+	// Change Card revision the run verifies.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Candidate commit the run builds and verifies.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Commit of the tests the run uses: the operator's evaluator, or the tests
+	// accepted for the change's build.
+	SuiteCommit *string `form:"suite_commit,omitempty" json:"suite_commit,omitempty" xml:"suite_commit,omitempty"`
+	// When the run was accepted.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// Whether this run's agreed revision and selected tests match the current
+	// Change Card and the usable build or the stored verification settings. This
+	// observation does not establish the current candidate working tree,
+	// deployment or approval.
+	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
+	// Absolute folder containing the binaries built by this completed run.
+	// Returned only to the user when promotion settings are configured, so the
+	// user can publish these exact binaries before approval. Agents never receive
+	// this private path.
+	CandidateBinariesDir *string `form:"candidate_binaries_dir,omitempty" json:"candidate_binaries_dir,omitempty" xml:"candidate_binaries_dir,omitempty"`
+	// Exactly one of running, completed or not_completed.
+	State *VerificationRunStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource *VerificationTestSourceResponseBody `form:"test_source,omitempty" json:"test_source,omitempty" xml:"test_source,omitempty"`
+}
+
+// ListTargetVerificationsResponseBody is the type of the "highbay" service
+// "list_target_verifications" endpoint HTTP response body.
+type ListTargetVerificationsResponseBody struct {
+	// The newest accepted target of this build while it remains open.
+	CurrentTargetID *string `form:"current_target_id,omitempty" json:"current_target_id,omitempty" xml:"current_target_id,omitempty"`
+	// Saved verification runs for this numbered build, in descending acceptance
+	// order.
+	Runs []*VerificationRunResponseBody `form:"runs,omitempty" json:"runs,omitempty" xml:"runs,omitempty"`
+	// An earlier passed target the owner can explicitly approve and land while
+	// this build is open.
+	MergeablePreviousTarget *VerifiedBuildTargetResponseBody `form:"mergeable_previous_target,omitempty" json:"mergeable_previous_target,omitempty" xml:"mergeable_previous_target,omitempty"`
+	// Branch, commit, and passed run of the selected target when Highbay can
+	// observe its exact merge.
+	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -2261,9 +2393,12 @@ type RunChecksAgainResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // ReviewVerificationResponseBody is the type of the "highbay" service
@@ -2273,8 +2408,13 @@ type ReviewVerificationResponseBody struct {
 	Review *VerificationReviewResponseBody `form:"review,omitempty" json:"review,omitempty" xml:"review,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Candidate commit the run builds and verifies.
@@ -3372,6 +3512,24 @@ type StartLiveTargetLiveTargetFailedResponseBody struct {
 // StartLiveTargetForbiddenResponseBody is the type of the "highbay" service
 // "start_live_target" endpoint HTTP response body for the "forbidden" error.
 type StartLiveTargetForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopLiveTargetConflictResponseBody is the type of the "highbay" service
+// "stop_live_target" endpoint HTTP response body for the "conflict" error.
+type StopLiveTargetConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7577,6 +7735,24 @@ type SetAsideChangeTargetChangedResponseBody struct {
 	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
 }
 
+// SetAsideChangeUnavailableResponseBody is the type of the "highbay" service
+// "set_aside_change" endpoint HTTP response body for the "unavailable" error.
+type SetAsideChangeUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // SetAsideChangeForbiddenResponseBody is the type of the "highbay" service
 // "set_aside_change" endpoint HTTP response body for the "forbidden" error.
 type SetAsideChangeForbiddenResponseBody struct {
@@ -7705,6 +7881,168 @@ type RebuildFromScratchUnavailableResponseBody struct {
 // RebuildFromScratchForbiddenResponseBody is the type of the "highbay" service
 // "rebuild_from_scratch" endpoint HTTP response body for the "forbidden" error.
 type RebuildFromScratchForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// VerifyBuildTargetNotFoundResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body for the "not_found" error.
+type VerifyBuildTargetNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// VerifyBuildTargetConflictResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body for the "conflict" error.
+type VerifyBuildTargetConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// VerifyBuildTargetTargetChangedResponseBody is the type of the "highbay"
+// service "verify_build_target" endpoint HTTP response body for the
+// "target_changed" error.
+type VerifyBuildTargetTargetChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What the owner can review before trying the action again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// VerifyBuildTargetNotImplementedResponseBody is the type of the "highbay"
+// service "verify_build_target" endpoint HTTP response body for the
+// "not_implemented" error.
+type VerifyBuildTargetNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// VerifyBuildTargetUnavailableResponseBody is the type of the "highbay"
+// service "verify_build_target" endpoint HTTP response body for the
+// "unavailable" error.
+type VerifyBuildTargetUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// VerifyBuildTargetForbiddenResponseBody is the type of the "highbay" service
+// "verify_build_target" endpoint HTTP response body for the "forbidden" error.
+type VerifyBuildTargetForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListTargetVerificationsNotFoundResponseBody is the type of the "highbay"
+// service "list_target_verifications" endpoint HTTP response body for the
+// "not_found" error.
+type ListTargetVerificationsNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListTargetVerificationsUnavailableResponseBody is the type of the "highbay"
+// service "list_target_verifications" endpoint HTTP response body for the
+// "unavailable" error.
+type ListTargetVerificationsUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListTargetVerificationsForbiddenResponseBody is the type of the "highbay"
+// service "list_target_verifications" endpoint HTTP response body for the
+// "forbidden" error.
+type ListTargetVerificationsForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -9087,6 +9425,12 @@ type SkepticDissentResponseResponseBody struct {
 type PromotionApprovalResponseBody struct {
 	// User who approved the result.
 	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
+	// Exact verification run the owner approved.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Target whose verification run the owner approved.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
 	// SHA-256 digest of the approved CP4 verification report.
 	ReportDigest *string `form:"report_digest,omitempty" json:"report_digest,omitempty" xml:"report_digest,omitempty"`
 	// Candidate commit the report was checked against.
@@ -9108,6 +9452,17 @@ type PromotionApprovalResponseBody struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource *VerificationTestSourceResponseBody `form:"test_source,omitempty" json:"test_source,omitempty" xml:"test_source,omitempty"`
+}
+
+// AgreedChangeSummaryResponseBody is used to define fields on response body
+// types.
+type AgreedChangeSummaryResponseBody struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
 // OperatorEvaluatorTestsResponseBody is used to define fields on response body
@@ -9496,6 +9851,13 @@ type RunningLiveTargetResponseBody struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*LiveServiceTargetResponseBody `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
+	// Exact target selected at start. Absent only when a stored evaluator starts a
+	// confirmed change with no open build.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Dependency profile used for this start, when one was recorded.
+	Environment *string `form:"environment,omitempty" json:"environment,omitempty" xml:"environment,omitempty"`
+	// Model connection supplied when this result started.
+	ActiveModel *ModelConnectionResponseBody `form:"active_model,omitempty" json:"active_model,omitempty" xml:"active_model,omitempty"`
 }
 
 // LivePromptResponseBody is used to define fields on response body types.
@@ -9521,6 +9883,31 @@ type LiveServiceTargetResponseBody struct {
 	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
 	// Registered prompt IDs advertised by GET /prompts on this service.
 	AvailablePrompts []string `form:"available_prompts,omitempty" json:"available_prompts,omitempty" xml:"available_prompts,omitempty"`
+}
+
+// ModelConnectionResponseBody is used to define fields on response body types.
+type ModelConnectionResponseBody struct {
+	// none when no model is chosen; direct with a provider and model name; gateway
+	// with a model gateway address.
+	Connection *ModelEndpointResponseBody `form:"connection,omitempty" json:"connection,omitempty" xml:"connection,omitempty"`
+}
+
+// ModelNoneResponseBody is used to define fields on response body types.
+type ModelNoneResponseBody struct {
+}
+
+// ModelDirectResponseBody is used to define fields on response body types.
+type ModelDirectResponseBody struct {
+	// Direct model provider.
+	Provider *string `form:"provider,omitempty" json:"provider,omitempty" xml:"provider,omitempty"`
+	// Provider model identifier.
+	ModelName *string `form:"model_name,omitempty" json:"model_name,omitempty" xml:"model_name,omitempty"`
+}
+
+// ModelGatewayResponseBody is used to define fields on response body types.
+type ModelGatewayResponseBody struct {
+	// Plaintext gRPC host:port of the gateway.
+	GatewayAddr *string `form:"gateway_addr,omitempty" json:"gateway_addr,omitempty" xml:"gateway_addr,omitempty"`
 }
 
 // LiveTargetNotConfirmedStoppedResponseBody is used to define fields on
@@ -9634,8 +10021,13 @@ type VerificationNotCompletedResponseBody struct {
 type VerificationRunResponseBody struct {
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Change Card the run verifies.
+	// Change Card whose agreement closes the ordered set checked by this run.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact build target Highbay accepted for this run.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Agreements checked by this run in design order, including after another
+	// target replaces it.
+	Agreements []*AgreedChangeSummaryResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
 	// Change Card revision the run verifies.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Candidate commit the run builds and verifies.
@@ -9660,24 +10052,6 @@ type VerificationRunResponseBody struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource *VerificationTestSourceResponseBody `form:"test_source,omitempty" json:"test_source,omitempty" xml:"test_source,omitempty"`
-}
-
-// ModelNoneResponseBody is used to define fields on response body types.
-type ModelNoneResponseBody struct {
-}
-
-// ModelDirectResponseBody is used to define fields on response body types.
-type ModelDirectResponseBody struct {
-	// Direct model provider.
-	Provider *string `form:"provider,omitempty" json:"provider,omitempty" xml:"provider,omitempty"`
-	// Provider model identifier.
-	ModelName *string `form:"model_name,omitempty" json:"model_name,omitempty" xml:"model_name,omitempty"`
-}
-
-// ModelGatewayResponseBody is used to define fields on response body types.
-type ModelGatewayResponseBody struct {
-	// Plaintext gRPC host:port of the gateway.
-	GatewayAddr *string `form:"gateway_addr,omitempty" json:"gateway_addr,omitempty" xml:"gateway_addr,omitempty"`
 }
 
 // TraceSpanResponseBody is used to define fields on response body types.
@@ -9995,15 +10369,26 @@ type BuildTargetResponseBody struct {
 	ProjectBranch *string `form:"project_branch,omitempty" json:"project_branch,omitempty" xml:"project_branch,omitempty"`
 }
 
-// AgreedChangeSummaryResponseBody is used to define fields on response body
-// types.
-type AgreedChangeSummaryResponseBody struct {
-	// Summary the owner saw at Agreement.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// Identifier of the Change Card.
+// MergedChangeResponseBody is used to define fields on response body types.
+type MergedChangeResponseBody struct {
+	// Change Card identifier.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Identifier of the exact saved revision.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Summary of the agreed change that landed.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// The target that landed.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Passed verification run of the landed result.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *BranchCommitResponseBody `form:"landing,omitempty" json:"landing,omitempty" xml:"landing,omitempty"`
+}
+
+// BranchCommitResponseBody is used to define fields on response body types.
+type BranchCommitResponseBody struct {
+	// Local Git branch name.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Full commit ID on that branch.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 }
 
 // WorkspaceAttentionResponseBody is used to define fields on response body
@@ -10066,6 +10451,12 @@ type WorkspaceVerdictResponseBody struct {
 	// The review that was waived when agreeing to this build, with any findings
 	// received after agreement.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
+	// Exact target checked by this passed run.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// A proposal that can wait until after this target merges.
+	WaitingEnhancement *WorkspaceProposalResponseBody `form:"waiting_enhancement,omitempty" json:"waiting_enhancement,omitempty" xml:"waiting_enhancement,omitempty"`
+	// A waiting fix for a confirmed defect that holds approval of this result.
+	BlockingDefectProposal *WorkspaceProposalResponseBody `form:"blocking_defect_proposal,omitempty" json:"blocking_defect_proposal,omitempty" xml:"blocking_defect_proposal,omitempty"`
 	// Identifier of the change with this proposal.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Plain-English summary of the proposed revision.
@@ -10119,9 +10510,12 @@ type BuildTargetProgressResponseBody struct {
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
 	// Assigned workers observed unavailable after setup completed.
 	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
-	// Identifier of a verification run currently running for this exact target.
-	// Omitted when no verification of this target is running.
-	VerifyingRunID *string `form:"verifying_run_id,omitempty" json:"verifying_run_id,omitempty" xml:"verifying_run_id,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Most recently accepted verification run of this target, including its
+	// observed state.
+	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
 }
 
 // BuildTargetSetupResponseBody is used to define fields on response body types.
@@ -10158,6 +10552,24 @@ type BuildWorkerResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
+// VerificationRunSummaryResponseBody is used to define fields on response body
+// types.
+type VerificationRunSummaryResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. It does not say whether the
+	// candidate working tree, deployment or approval is current.
+	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
+	// When the server accepted the verification run.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+}
+
 // ChangeSummaryResponseBody is used to define fields on response body types.
 type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
@@ -10177,22 +10589,6 @@ type ChangeSummaryResponseBody struct {
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `form:"saved_at,omitempty" json:"saved_at,omitempty" xml:"saved_at,omitempty"`
-}
-
-// VerificationRunSummaryResponseBody is used to define fields on response body
-// types.
-type VerificationRunSummaryResponseBody struct {
-	// Verification run identifier; get_verification takes it.
-	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// running while the run builds or evaluates the candidate; passed or failed
-	// when its report's verdict is known; not_completed when it stopped without a
-	// report.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Whether this run names the agreed request_revision and the tests selected
-	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. It does not say whether the
-	// candidate working tree, deployment or approval is current.
-	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -10471,6 +10867,8 @@ type RequiredTestResponseBody struct {
 	// Concrete Example IDs declared on this finished flow in the agreed Story;
 	// omitted when the flow declares no flow-level examples.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
+	// Agreements that added or changed this flow, in build order.
+	TouchingAgreements []*BuildAgreementResponseBody `form:"touching_agreements,omitempty" json:"touching_agreements,omitempty" xml:"touching_agreements,omitempty"`
 }
 
 // ConfirmedAnswerResponseBody is used to define fields on response body types.
@@ -10534,6 +10932,10 @@ type BuildPassedTestsResponseBody struct {
 
 // BuildMergedResponseBody is used to define fields on response body types.
 type BuildMergedResponseBody struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Passed verification run matching the integrated result.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 }
 
 // BuildDroppedResponseBody is used to define fields on response body types.
@@ -10610,11 +11012,46 @@ type TestWriterAssignmentSummaryResponseBody struct {
 	Progress *TestWriterProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
+// VerifiedBuildTargetResponseBody is used to define fields on response body
+// types.
+type VerifiedBuildTargetResponseBody struct {
+	// Target checked by the passed run.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+	// Passed verification run identifier.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Full commit ID of the candidate that passed.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// SHA-256 digest of the report saved by the run.
+	ReportDigest *string `form:"report_digest,omitempty" json:"report_digest,omitempty" xml:"report_digest,omitempty"`
+}
+
+// MergedBranchResponseBody is used to define fields on response body types.
+type MergedBranchResponseBody struct {
+	// Exact target landed by the merge.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Verification run whose approved result landed.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Agreements landed together, in build order.
+	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements,omitempty" json:"merged_agreements,omitempty" xml:"merged_agreements,omitempty"`
+	// Repository-relative path of the system design document updated by the merge.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
+	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
+	// Local Git branch name.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Full commit ID on that branch.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+}
+
 // VerificationReviewResponseBody is used to define fields on response body
 // types.
 type VerificationReviewResponseBody struct {
 	// The run's immutable Story context, or the explicit fact it was not recorded.
 	StoryContext *RunStoryEvidenceResponseBody `form:"story_context,omitempty" json:"story_context,omitempty" xml:"story_context,omitempty"`
+	// SHA-256 digests of the binaries this run built and exercised, keyed by
+	// binary name. Empty until a report is available.
+	BinaryDigests map[string]string `form:"binary_digests,omitempty" json:"binary_digests,omitempty" xml:"binary_digests,omitempty"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
 	Approval *RunApprovalObservationResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
@@ -10629,6 +11066,10 @@ type RecordedRunStoryResponseBody struct {
 	// Stories as agreed for this run, in declaration order; empty when the
 	// agreement declares none.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	// Services whose agreed existing checks the run used, in design order.
+	CheckedServices []string `form:"checked_services,omitempty" json:"checked_services,omitempty" xml:"checked_services,omitempty"`
+	// Flow keys added or changed by any agreement included in the run.
+	ChangedFlowKeys []string `form:"changed_flow_keys,omitempty" json:"changed_flow_keys,omitempty" xml:"changed_flow_keys,omitempty"`
 	// The owner's exact required-test mapping for written tests, or the explicit
 	// absence of such a mapping for an operator evaluator.
 	Mapping *RunStoryTestMappingResponseBody `form:"mapping,omitempty" json:"mapping,omitempty" xml:"mapping,omitempty"`
@@ -11599,6 +12040,16 @@ type StoryFlowRefRequestBody struct {
 	Story string `form:"story" json:"story" xml:"story"`
 	// Optional flow key within the Story.
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+}
+
+// LiveTargetTrialRefRequestBody is used to define fields on request body types.
+type LiveTargetTrialRefRequestBody struct {
+	// The target that assembled the candidate when it belongs to a build target.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Full commit ID of the candidate to run or exercise.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Service the owner chose when asking about one service.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
 // TerminalClientFrameStreamingBody is used to define fields on request body
@@ -16467,6 +16918,7 @@ type TeamMessageSubjectRequestBody struct {
 	reviseAnswers       *DraftAmbiguityAnswersRequestBody
 	architectureElement *ArchitectureElementRefRequestBody
 	storyFlow           *StoryFlowRefRequestBody
+	liveTarget          *LiveTargetTrialRefRequestBody
 }
 
 // TeamMessageSubjectRequestBodyKind records which TeamMessageSubjectRequestBody branch is selected.
@@ -16481,6 +16933,8 @@ const (
 	TeamMessageSubjectRequestBodyKindArchitectureElement TeamMessageSubjectRequestBodyKind = "architecture_element"
 	// TeamMessageSubjectRequestBodyKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectRequestBodyKindStoryFlow TeamMessageSubjectRequestBodyKind = "story_flow"
+	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
+	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
 )
 
 // Kind returns the selected branch.
@@ -16584,6 +17038,30 @@ func (u *TeamMessageSubjectRequestBody) SetStoryFlow(v *StoryFlowRefRequestBody)
 	}
 }
 
+// NewTeamMessageSubjectRequestBodyLiveTarget constructs TeamMessageSubjectRequestBody with the live_target branch set.
+func NewTeamMessageSubjectRequestBodyLiveTarget(v *LiveTargetTrialRefRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:       TeamMessageSubjectRequestBodyKindLiveTarget,
+		liveTarget: v,
+	}
+}
+
+// AsLiveTarget returns the value when the live_target branch is selected.
+func (u TeamMessageSubjectRequestBody) AsLiveTarget() (_ *LiveTargetTrialRefRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindLiveTarget {
+		return
+	}
+	return u.liveTarget, true
+}
+
+// SetLiveTarget selects the live_target branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetLiveTarget(v *LiveTargetTrialRefRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:       TeamMessageSubjectRequestBodyKindLiveTarget,
+		liveTarget: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubjectRequestBody) Validate() error {
 	_, err := u.Value()
@@ -16600,6 +17078,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
 		if u.refineChange == nil {
@@ -16621,12 +17100,18 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.storyFlow, nil
+	case TeamMessageSubjectRequestBodyKindLiveTarget:
+		if u.liveTarget == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.liveTarget, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectRequestBodyKindRefineChange),
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
 }
@@ -16686,6 +17171,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(TeamMessageSubjectRequestBodyKindLiveTarget):
+		var v *LiveTargetTrialRefRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLiveTarget(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubjectRequestBody")
@@ -16695,6 +17186,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
 	return nil
@@ -18321,6 +18813,8 @@ func NewApproveMergeRequestBody(p *highbay.ApproveMergePayload) *ApproveMergeReq
 	body := &ApproveMergeRequestBody{
 		ChangeID:        p.ChangeID,
 		RequestRevision: p.RequestRevision,
+		TargetID:        string(p.TargetID),
+		RunID:           p.RunID,
 		CandidateCommit: p.CandidateCommit,
 		ReportDigest:    p.ReportDigest,
 	}
@@ -18469,6 +18963,15 @@ func NewSendTeamMessageRequestBody(p *highbay.SendTeamMessagePayload) *SendTeamM
 			u := contextValue
 			u.SetStoryFlow((*StoryFlowRefRequestBody)(obj))
 			contextValue = u
+		case "live_target":
+			actual, _ := p.Context.AsLiveTarget()
+			var obj *LiveTargetTrialRefRequestBody
+			if actual != nil {
+				obj = marshalHighbayLiveTargetTrialRefToLiveTargetTrialRefRequestBody(actual)
+			}
+			u := contextValue
+			u.SetLiveTarget((*LiveTargetTrialRefRequestBody)(obj))
+			contextValue = u
 		}
 		body.Context = &contextValue
 	}
@@ -18593,10 +19096,13 @@ func NewDismissTeamNoticeRequestBody(p *highbay.DismissTeamNoticePayload) *Dismi
 // the "merge_change" endpoint of the "highbay" service.
 func NewMergeChangeRequestBody(p *highbay.MergeChangePayload) *MergeChangeRequestBody {
 	body := &MergeChangeRequestBody{
-		RequestRevision: p.RequestRevision,
-		CandidateCommit: p.CandidateCommit,
-		ReportDigest:    p.ReportDigest,
-		TargetBranch:    p.TargetBranch,
+		RequestRevision:    p.RequestRevision,
+		CandidateCommit:    p.CandidateCommit,
+		ReportDigest:       p.ReportDigest,
+		TargetBranch:       p.TargetBranch,
+		TargetID:           string(p.TargetID),
+		RunID:              p.RunID,
+		ExpectedHeadCommit: p.ExpectedHeadCommit,
 	}
 	return body
 }
@@ -18605,10 +19111,13 @@ func NewMergeChangeRequestBody(p *highbay.MergeChangePayload) *MergeChangeReques
 // of the "approve_and_merge" endpoint of the "highbay" service.
 func NewApproveAndMergeRequestBody(p *highbay.ApproveAndMergePayload) *ApproveAndMergeRequestBody {
 	body := &ApproveAndMergeRequestBody{
-		RequestRevision: p.RequestRevision,
-		CandidateCommit: p.CandidateCommit,
-		ReportDigest:    p.ReportDigest,
-		TargetBranch:    p.TargetBranch,
+		RequestRevision:    p.RequestRevision,
+		CandidateCommit:    p.CandidateCommit,
+		ReportDigest:       p.ReportDigest,
+		TargetBranch:       p.TargetBranch,
+		TargetID:           string(p.TargetID),
+		RunID:              p.RunID,
+		ExpectedHeadCommit: p.ExpectedHeadCommit,
 	}
 	return body
 }
@@ -20175,6 +20684,21 @@ func NewStopLiveTargetResultOK(body *StopLiveTargetResponseBody) *highbay.StopLi
 	return v
 }
 
+// NewStopLiveTargetConflict builds a highbay service stop_live_target endpoint
+// conflict error.
+func NewStopLiveTargetConflict(body *StopLiveTargetConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewStopLiveTargetLiveTargetStopFailed builds a highbay service
 // stop_live_target endpoint live_target_stop_failed error.
 func NewStopLiveTargetLiveTargetStopFailed(body *StopLiveTargetLiveTargetStopFailedResponseBody) *goa.ServiceError {
@@ -20281,12 +20805,21 @@ func NewVerifyChangeVerificationRunOK(body *VerifyChangeResponseBody) *highbay.V
 	v := &highbay.VerificationRun{
 		RunID:                *body.RunID,
 		ChangeID:             *body.ChangeID,
+		TargetID:             highbay.BuildTargetID(*body.TargetID),
 		RequestRevision:      *body.RequestRevision,
 		CandidateCommit:      *body.CandidateCommit,
 		SuiteCommit:          *body.SuiteCommit,
 		AcceptedAt:           *body.AcceptedAt,
 		InputsCurrent:        *body.InputsCurrent,
 		CandidateBinariesDir: body.CandidateBinariesDir,
+	}
+	v.Agreements = make([]*highbay.AgreedChangeSummary, len(body.Agreements))
+	for i, val := range body.Agreements {
+		if val == nil {
+			v.Agreements[i] = nil
+			continue
+		}
+		v.Agreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
 	switch string(body.State.Kind()) {
 	case "running":
@@ -20531,12 +21064,21 @@ func NewGetVerificationVerificationRunOK(body *GetVerificationResponseBody) *hig
 	v := &highbay.VerificationRun{
 		RunID:                *body.RunID,
 		ChangeID:             *body.ChangeID,
+		TargetID:             highbay.BuildTargetID(*body.TargetID),
 		RequestRevision:      *body.RequestRevision,
 		CandidateCommit:      *body.CandidateCommit,
 		SuiteCommit:          *body.SuiteCommit,
 		AcceptedAt:           *body.AcceptedAt,
 		InputsCurrent:        *body.InputsCurrent,
 		CandidateBinariesDir: body.CandidateBinariesDir,
+	}
+	v.Agreements = make([]*highbay.AgreedChangeSummary, len(body.Agreements))
+	for i, val := range body.Agreements {
+		if val == nil {
+			v.Agreements[i] = nil
+			continue
+		}
+		v.Agreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
 	switch string(body.State.Kind()) {
 	case "running":
@@ -22713,8 +23255,19 @@ func NewOpenViewsForbidden(body *OpenViewsForbiddenResponseBody) *goa.ServiceErr
 // endpoint result from a HTTP "OK" response.
 func NewMergeChangeMergedBranchOK(body *MergeChangeResponseBody) *highbay.MergedBranch {
 	v := &highbay.MergedBranch{
-		Branch:     *body.Branch,
-		HeadCommit: *body.HeadCommit,
+		TargetID:      highbay.BuildTargetID(*body.TargetID),
+		RunID:         *body.RunID,
+		DesignDocPath: body.DesignDocPath,
+		Branch:        *body.Branch,
+		HeadCommit:    *body.HeadCommit,
+	}
+	v.MergedAgreements = make([]*highbay.AgreedChangeSummary, len(body.MergedAgreements))
+	for i, val := range body.MergedAgreements {
+		if val == nil {
+			v.MergedAgreements[i] = nil
+			continue
+		}
+		v.MergedAgreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
 
 	return v
@@ -22844,8 +23397,19 @@ func NewMergeChangeForbidden(body *MergeChangeForbiddenResponseBody) *goa.Servic
 // "approve_and_merge" endpoint result from a HTTP "OK" response.
 func NewApproveAndMergeMergedBranchOK(body *ApproveAndMergeResponseBody) *highbay.MergedBranch {
 	v := &highbay.MergedBranch{
-		Branch:     *body.Branch,
-		HeadCommit: *body.HeadCommit,
+		TargetID:      highbay.BuildTargetID(*body.TargetID),
+		RunID:         *body.RunID,
+		DesignDocPath: body.DesignDocPath,
+		Branch:        *body.Branch,
+		HeadCommit:    *body.HeadCommit,
+	}
+	v.MergedAgreements = make([]*highbay.AgreedChangeSummary, len(body.MergedAgreements))
+	for i, val := range body.MergedAgreements {
+		if val == nil {
+			v.MergedAgreements[i] = nil
+			continue
+		}
+		v.MergedAgreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
 
 	return v
@@ -23065,9 +23629,10 @@ func NewApproveAndMergeForbidden(body *ApproveAndMergeForbiddenResponseBody) *go
 // "get_workspace" endpoint result from a HTTP "OK" response.
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:           *body.Version,
-		TargetBranch:      body.TargetBranch,
-		InitializingPhase: body.InitializingPhase,
+		Version:            *body.Version,
+		TargetBranch:       body.TargetBranch,
+		TargetBranchCommit: body.TargetBranchCommit,
+		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -23134,13 +23699,13 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 		}
 		v.AgreementSummaries[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
-	v.Merged = make([]*highbay.WorkspaceChange, len(body.Merged))
+	v.Merged = make([]*highbay.MergedChange, len(body.Merged))
 	for i, val := range body.Merged {
 		if val == nil {
 			v.Merged[i] = nil
 			continue
 		}
-		v.Merged[i] = unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(val)
+		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
@@ -24416,9 +24981,10 @@ func NewReportTestsFinishedForbidden(body *ReportTestsFinishedForbiddenResponseB
 // "defer_proposal" endpoint result from a HTTP "OK" response.
 func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:           *body.Version,
-		TargetBranch:      body.TargetBranch,
-		InitializingPhase: body.InitializingPhase,
+		Version:            *body.Version,
+		TargetBranch:       body.TargetBranch,
+		TargetBranchCommit: body.TargetBranchCommit,
+		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -24485,13 +25051,13 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 		}
 		v.AgreementSummaries[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
-	v.Merged = make([]*highbay.WorkspaceChange, len(body.Merged))
+	v.Merged = make([]*highbay.MergedChange, len(body.Merged))
 	for i, val := range body.Merged {
 		if val == nil {
 			v.Merged[i] = nil
 			continue
 		}
-		v.Merged[i] = unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(val)
+		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
@@ -24565,8 +25131,8 @@ func NewDeferProposalForbidden(body *DeferProposalForbiddenResponseBody) *goa.Se
 // endpoint result from a HTTP "OK" response.
 func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -24588,6 +25154,9 @@ func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.B
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -24836,8 +25405,8 @@ func NewAddToBuildForbidden(body *AddToBuildForbiddenResponseBody) *goa.ServiceE
 // endpoint result from a HTTP "OK" response.
 func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -24859,6 +25428,9 @@ func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.B
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -24912,8 +25484,8 @@ func NewPauseBuildTargetChanged(body *PauseBuildTargetChangedResponseBody) *high
 // "resume_build" endpoint result from a HTTP "OK" response.
 func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -24935,6 +25507,9 @@ func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -25003,8 +25578,8 @@ func NewResumeBuildForbidden(body *ResumeBuildForbiddenResponseBody) *goa.Servic
 // "finish_build_setup" endpoint result from a HTTP "OK" response.
 func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -25026,6 +25601,9 @@ func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -25094,8 +25672,8 @@ func NewFinishBuildSetupForbidden(body *FinishBuildSetupForbiddenResponseBody) *
 // "start_build_workers" endpoint result from a HTTP "OK" response.
 func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -25117,6 +25695,9 @@ func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBo
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -25200,9 +25781,10 @@ func NewStartBuildWorkersForbidden(body *StartBuildWorkersForbiddenResponseBody)
 // "set_aside_change" endpoint result from a HTTP "OK" response.
 func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:           *body.Version,
-		TargetBranch:      body.TargetBranch,
-		InitializingPhase: body.InitializingPhase,
+		Version:            *body.Version,
+		TargetBranch:       body.TargetBranch,
+		TargetBranchCommit: body.TargetBranchCommit,
+		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -25269,13 +25851,13 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 		}
 		v.AgreementSummaries[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
-	v.Merged = make([]*highbay.WorkspaceChange, len(body.Merged))
+	v.Merged = make([]*highbay.MergedChange, len(body.Merged))
 	for i, val := range body.Merged {
 		if val == nil {
 			v.Merged[i] = nil
 			continue
 		}
-		v.Merged[i] = unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(val)
+		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
@@ -25344,6 +25926,21 @@ func NewSetAsideChangeTargetChanged(body *SetAsideChangeTargetChangedResponseBod
 	return v
 }
 
+// NewSetAsideChangeUnavailable builds a highbay service set_aside_change
+// endpoint unavailable error.
+func NewSetAsideChangeUnavailable(body *SetAsideChangeUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewSetAsideChangeForbidden builds a highbay service set_aside_change
 // endpoint forbidden error.
 func NewSetAsideChangeForbidden(body *SetAsideChangeForbiddenResponseBody) *goa.ServiceError {
@@ -25363,9 +25960,10 @@ func NewSetAsideChangeForbidden(body *SetAsideChangeForbiddenResponseBody) *goa.
 // "restore_set_aside_change" endpoint result from a HTTP "OK" response.
 func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:           *body.Version,
-		TargetBranch:      body.TargetBranch,
-		InitializingPhase: body.InitializingPhase,
+		Version:            *body.Version,
+		TargetBranch:       body.TargetBranch,
+		TargetBranchCommit: body.TargetBranchCommit,
+		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -25432,13 +26030,13 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 		}
 		v.AgreementSummaries[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
-	v.Merged = make([]*highbay.WorkspaceChange, len(body.Merged))
+	v.Merged = make([]*highbay.MergedChange, len(body.Merged))
 	for i, val := range body.Merged {
 		if val == nil {
 			v.Merged[i] = nil
 			continue
 		}
-		v.Merged[i] = unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(val)
+		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
@@ -25512,8 +26110,8 @@ func NewRestoreSetAsideChangeForbidden(body *RestoreSetAsideChangeForbiddenRespo
 // "rebuild_from_scratch" endpoint result from a HTTP "OK" response.
 func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -25535,6 +26133,9 @@ func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponse
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -25599,12 +26200,247 @@ func NewRebuildFromScratchForbidden(body *RebuildFromScratchForbiddenResponseBod
 	return v
 }
 
+// NewVerifyBuildTargetVerificationRunOK builds a "highbay" service
+// "verify_build_target" endpoint result from a HTTP "OK" response.
+func NewVerifyBuildTargetVerificationRunOK(body *VerifyBuildTargetResponseBody) *highbay.VerificationRun {
+	v := &highbay.VerificationRun{
+		RunID:                *body.RunID,
+		ChangeID:             *body.ChangeID,
+		TargetID:             highbay.BuildTargetID(*body.TargetID),
+		RequestRevision:      *body.RequestRevision,
+		CandidateCommit:      *body.CandidateCommit,
+		SuiteCommit:          *body.SuiteCommit,
+		AcceptedAt:           *body.AcceptedAt,
+		InputsCurrent:        *body.InputsCurrent,
+		CandidateBinariesDir: body.CandidateBinariesDir,
+	}
+	v.Agreements = make([]*highbay.AgreedChangeSummary, len(body.Agreements))
+	for i, val := range body.Agreements {
+		if val == nil {
+			v.Agreements[i] = nil
+			continue
+		}
+		v.Agreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
+	}
+	switch string(body.State.Kind()) {
+	case "running":
+		actual, _ := body.State.AsRunning()
+		var obj *highbay.VerificationRunning
+		if actual != nil {
+			obj = unmarshalVerificationRunningResponseBodyToHighbayVerificationRunning(actual)
+		}
+		u := v.State
+		u.SetRunning((*highbay.VerificationRunning)(obj))
+		v.State = u
+	case "completed":
+		actual, _ := body.State.AsCompleted()
+		var obj *highbay.VerificationCompleted
+		if actual != nil {
+			obj = unmarshalVerificationCompletedResponseBodyToHighbayVerificationCompleted(actual)
+		}
+		u := v.State
+		u.SetCompleted((*highbay.VerificationCompleted)(obj))
+		v.State = u
+	case "not_completed":
+		actual, _ := body.State.AsNotCompleted()
+		var obj *highbay.VerificationNotCompleted
+		if actual != nil {
+			obj = unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotCompleted(actual)
+		}
+		u := v.State
+		u.SetNotCompleted((*highbay.VerificationNotCompleted)(obj))
+		v.State = u
+	}
+	switch string(body.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := body.TestSource.AsEvaluator()
+		var obj *highbay.OperatorEvaluatorTests
+		if actual != nil {
+			obj = unmarshalOperatorEvaluatorTestsResponseBodyToHighbayOperatorEvaluatorTests(actual)
+		}
+		u := v.TestSource
+		u.SetEvaluator((*highbay.OperatorEvaluatorTests)(obj))
+		v.TestSource = u
+	case "written_tests":
+		actual, _ := body.TestSource.AsWrittenTests()
+		var obj *highbay.AgentWrittenTests
+		if actual != nil {
+			obj = unmarshalAgentWrittenTestsResponseBodyToHighbayAgentWrittenTests(actual)
+		}
+		u := v.TestSource
+		u.SetWrittenTests((*highbay.AgentWrittenTests)(obj))
+		v.TestSource = u
+	}
+
+	return v
+}
+
+// NewVerifyBuildTargetNotFound builds a highbay service verify_build_target
+// endpoint not_found error.
+func NewVerifyBuildTargetNotFound(body *VerifyBuildTargetNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewVerifyBuildTargetConflict builds a highbay service verify_build_target
+// endpoint conflict error.
+func NewVerifyBuildTargetConflict(body *VerifyBuildTargetConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewVerifyBuildTargetTargetChanged builds a highbay service
+// verify_build_target endpoint target_changed error.
+func NewVerifyBuildTargetTargetChanged(body *VerifyBuildTargetTargetChangedResponseBody) *highbay.BuildTargetChanged {
+	v := &highbay.BuildTargetChanged{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	if body.Target != nil {
+		v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
+	}
+
+	return v
+}
+
+// NewVerifyBuildTargetNotImplemented builds a highbay service
+// verify_build_target endpoint not_implemented error.
+func NewVerifyBuildTargetNotImplemented(body *VerifyBuildTargetNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewVerifyBuildTargetUnavailable builds a highbay service verify_build_target
+// endpoint unavailable error.
+func NewVerifyBuildTargetUnavailable(body *VerifyBuildTargetUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewVerifyBuildTargetForbidden builds a highbay service verify_build_target
+// endpoint forbidden error.
+func NewVerifyBuildTargetForbidden(body *VerifyBuildTargetForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListTargetVerificationsBuildVerificationListOK builds a "highbay" service
+// "list_target_verifications" endpoint result from a HTTP "OK" response.
+func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificationsResponseBody) *highbay.BuildVerificationList {
+	v := &highbay.BuildVerificationList{}
+	if body.CurrentTargetID != nil {
+		currentTargetID := highbay.BuildTargetID(*body.CurrentTargetID)
+		v.CurrentTargetID = &currentTargetID
+	}
+	v.Runs = make([]*highbay.VerificationRun, len(body.Runs))
+	for i, val := range body.Runs {
+		if val == nil {
+			v.Runs[i] = nil
+			continue
+		}
+		v.Runs[i] = unmarshalVerificationRunResponseBodyToHighbayVerificationRun(val)
+	}
+	if body.MergeablePreviousTarget != nil {
+		v.MergeablePreviousTarget = unmarshalVerifiedBuildTargetResponseBodyToHighbayVerifiedBuildTarget(body.MergeablePreviousTarget)
+	}
+	if body.MergedBranch != nil {
+		v.MergedBranch = unmarshalMergedBranchResponseBodyToHighbayMergedBranch(body.MergedBranch)
+	}
+
+	return v
+}
+
+// NewListTargetVerificationsNotFound builds a highbay service
+// list_target_verifications endpoint not_found error.
+func NewListTargetVerificationsNotFound(body *ListTargetVerificationsNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListTargetVerificationsUnavailable builds a highbay service
+// list_target_verifications endpoint unavailable error.
+func NewListTargetVerificationsUnavailable(body *ListTargetVerificationsUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListTargetVerificationsForbidden builds a highbay service
+// list_target_verifications endpoint forbidden error.
+func NewListTargetVerificationsForbidden(body *ListTargetVerificationsForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewRunChecksAgainBuildTargetProgressOK builds a "highbay" service
 // "run_checks_again" endpoint result from a HTTP "OK" response.
 func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
-		Paused:         *body.Paused,
-		VerifyingRunID: body.VerifyingRunID,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
 	}
 	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
 	if body.PreviousTarget != nil {
@@ -25626,6 +26462,9 @@ func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *h
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.LatestRun != nil {
+		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
 
 	return v
@@ -25697,6 +26536,7 @@ func NewReviewVerificationVerificationReviewResultOK(body *ReviewVerificationRes
 	v := &highbay.VerificationReviewResult{
 		RunID:                *body.RunID,
 		ChangeID:             *body.ChangeID,
+		TargetID:             highbay.BuildTargetID(*body.TargetID),
 		RequestRevision:      *body.RequestRevision,
 		CandidateCommit:      *body.CandidateCommit,
 		SuiteCommit:          *body.SuiteCommit,
@@ -25705,6 +26545,14 @@ func NewReviewVerificationVerificationReviewResultOK(body *ReviewVerificationRes
 		CandidateBinariesDir: body.CandidateBinariesDir,
 	}
 	v.Review = unmarshalVerificationReviewResponseBodyToHighbayVerificationReview(body.Review)
+	v.Agreements = make([]*highbay.AgreedChangeSummary, len(body.Agreements))
+	for i, val := range body.Agreements {
+		if val == nil {
+			v.Agreements[i] = nil
+			continue
+		}
+		v.Agreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
+	}
 	switch string(body.State.Kind()) {
 	case "running":
 		actual, _ := body.State.AsRunning()
@@ -28337,6 +29185,25 @@ func ValidateVerifyChangeResponseBody(body *VerifyChangeResponseBody) (err error
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
@@ -28425,6 +29292,25 @@ func ValidateGetVerificationResponseBody(body *GetVerificationResponseBody) (err
 	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
@@ -29251,11 +30137,51 @@ func ValidateOpenViewsResponseBody(body *OpenViewsResponseBody) (err error) {
 // ValidateMergeChangeResponseBody runs the validations defined on
 // MergeChangeResponseBody
 func ValidateMergeChangeResponseBody(body *MergeChangeResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.MergedAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("merged_agreements", "body"))
+	}
 	if body.Branch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
 	}
 	if body.HeadCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if len(body.MergedAgreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.merged_agreements", body.MergedAgreements, len(body.MergedAgreements), 1, true))
+	}
+	for _, e := range body.MergedAgreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.merged_agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DesignDocPath != nil {
+		if utf8.RuneCountInString(*body.DesignDocPath) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_doc_path", *body.DesignDocPath, utf8.RuneCountInString(*body.DesignDocPath), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -29263,11 +30189,51 @@ func ValidateMergeChangeResponseBody(body *MergeChangeResponseBody) (err error) 
 // ValidateApproveAndMergeResponseBody runs the validations defined on
 // ApproveAndMergeResponseBody
 func ValidateApproveAndMergeResponseBody(body *ApproveAndMergeResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.MergedAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("merged_agreements", "body"))
+	}
 	if body.Branch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
 	}
 	if body.HeadCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if len(body.MergedAgreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.merged_agreements", body.MergedAgreements, len(body.MergedAgreements), 1, true))
+	}
+	for _, e := range body.MergedAgreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.merged_agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DesignDocPath != nil {
+		if utf8.RuneCountInString(*body.DesignDocPath) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_doc_path", *body.DesignDocPath, utf8.RuneCountInString(*body.DesignDocPath), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -29377,7 +30343,7 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	}
 	for _, e := range body.Merged {
 		if e != nil {
-			if err2 := validateWorkspaceChangeResponseBody(e, "body.merged[*]"); err2 != nil {
+			if err2 := validateMergedChangeResponseBody(e, "body.merged[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -29393,6 +30359,9 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 		if err2 := validateWorkspaceOpenBuildResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.TargetBranchCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_branch_commit", *body.TargetBranchCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -30051,7 +31020,7 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 	}
 	for _, e := range body.Merged {
 		if e != nil {
-			if err2 := validateWorkspaceChangeResponseBody(e, "body.merged[*]"); err2 != nil {
+			if err2 := validateMergedChangeResponseBody(e, "body.merged[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -30067,6 +31036,9 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 		if err2 := validateWorkspaceOpenBuildResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.TargetBranchCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_branch_commit", *body.TargetBranchCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -30118,9 +31090,12 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30173,9 +31148,12 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30228,9 +31206,12 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30283,9 +31264,12 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30338,9 +31322,12 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30451,7 +31438,7 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 	}
 	for _, e := range body.Merged {
 		if e != nil {
-			if err2 := validateWorkspaceChangeResponseBody(e, "body.merged[*]"); err2 != nil {
+			if err2 := validateMergedChangeResponseBody(e, "body.merged[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -30467,6 +31454,9 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 		if err2 := validateWorkspaceOpenBuildResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.TargetBranchCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_branch_commit", *body.TargetBranchCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -30576,7 +31566,7 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	for _, e := range body.Merged {
 		if e != nil {
-			if err2 := validateWorkspaceChangeResponseBody(e, "body.merged[*]"); err2 != nil {
+			if err2 := validateMergedChangeResponseBody(e, "body.merged[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -30592,6 +31582,9 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 		if err2 := validateWorkspaceOpenBuildResponseBody(body.OpenBuild, "body.open_build"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.TargetBranchCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_branch_commit", *body.TargetBranchCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -30643,9 +31636,149 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetResponseBody runs the validations defined on
+// VerifyBuildTargetResponseBody
+func ValidateVerifyBuildTargetResponseBody(body *VerifyBuildTargetResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.SuiteCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_commit", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if body.TestSource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.CandidateBinariesDir != nil {
+		if utf8.RuneCountInString(*body.CandidateBinariesDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.candidate_binaries_dir", *body.CandidateBinariesDir, utf8.RuneCountInString(*body.CandidateBinariesDir), 1, true))
+		}
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "running":
+				actual, _ := body.State.AsRunning()
+				if actual != nil {
+					if err2 := validateVerificationRunningResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "completed":
+				actual, _ := body.State.AsCompleted()
+				if actual != nil {
+					if err2 := validateVerificationCompletedResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "not_completed":
+				actual, _ := body.State.AsNotCompleted()
+				if actual != nil {
+					if err2 := validateVerificationNotCompletedResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.TestSource != nil {
+
+		if err2 := body.TestSource.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.TestSource.Kind()) {
+			case "written_tests":
+				actual, _ := body.TestSource.AsWrittenTests()
+				if actual != nil {
+					if err2 := validateAgentWrittenTestsResponseBody(actual, "body.test_source.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateListTargetVerificationsResponseBody runs the validations defined on
+// ListTargetVerificationsResponseBody
+func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsResponseBody) (err error) {
+	if body.Runs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
+	}
+	if body.CurrentTargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", *body.CurrentTargetID, "^[0-9a-f]{32}$"))
+	}
+	for _, e := range body.Runs {
+		if e != nil {
+			if err2 := validateVerificationRunResponseBody(e, "body.runs[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.MergeablePreviousTarget != nil {
+		if err2 := validateVerifiedBuildTargetResponseBody(body.MergeablePreviousTarget, "body.mergeable_previous_target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.MergedBranch != nil {
+		if err2 := validateMergedBranchResponseBody(body.MergedBranch, "body.merged_branch"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30698,9 +31831,12 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -30739,9 +31875,28 @@ func ValidateReviewVerificationResponseBody(body *ReviewVerificationResponseBody
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
 	if body.Review != nil {
 		if err2 := validateVerificationReviewResponseBody(body.Review, "body.review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.AcceptedAt != nil {
@@ -32899,6 +34054,30 @@ func ValidateStartLiveTargetLiveTargetFailedResponseBody(body *StartLiveTargetLi
 // ValidateStartLiveTargetForbiddenResponseBody runs the validations defined on
 // StartLiveTargetForbiddenResponseBody
 func ValidateStartLiveTargetForbiddenResponseBody(body *StartLiveTargetForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopLiveTargetConflictResponseBody runs the validations defined on
+// StopLiveTargetConflictResponseBody
+func ValidateStopLiveTargetConflictResponseBody(body *StopLiveTargetConflictResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -38396,6 +39575,30 @@ func ValidateSetAsideChangeTargetChangedResponseBody(body *SetAsideChangeTargetC
 	return
 }
 
+// ValidateSetAsideChangeUnavailableResponseBody runs the validations defined
+// on SetAsideChangeUnavailableResponseBody
+func ValidateSetAsideChangeUnavailableResponseBody(body *SetAsideChangeUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateSetAsideChangeForbiddenResponseBody runs the validations defined on
 // SetAsideChangeForbiddenResponseBody
 func ValidateSetAsideChangeForbiddenResponseBody(body *SetAsideChangeForbiddenResponseBody) (err error) {
@@ -38560,6 +39763,215 @@ func ValidateRebuildFromScratchUnavailableResponseBody(body *RebuildFromScratchU
 // ValidateRebuildFromScratchForbiddenResponseBody runs the validations defined
 // on RebuildFromScratchForbiddenResponseBody
 func ValidateRebuildFromScratchForbiddenResponseBody(body *RebuildFromScratchForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetNotFoundResponseBody runs the validations defined
+// on VerifyBuildTargetNotFoundResponseBody
+func ValidateVerifyBuildTargetNotFoundResponseBody(body *VerifyBuildTargetNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetConflictResponseBody runs the validations defined
+// on VerifyBuildTargetConflictResponseBody
+func ValidateVerifyBuildTargetConflictResponseBody(body *VerifyBuildTargetConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetTargetChangedResponseBody runs the validations
+// defined on VerifyBuildTargetTargetChangedResponseBody
+func ValidateVerifyBuildTargetTargetChangedResponseBody(body *VerifyBuildTargetTargetChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetNotImplementedResponseBody runs the validations
+// defined on VerifyBuildTargetNotImplementedResponseBody
+func ValidateVerifyBuildTargetNotImplementedResponseBody(body *VerifyBuildTargetNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetUnavailableResponseBody runs the validations
+// defined on VerifyBuildTargetUnavailableResponseBody
+func ValidateVerifyBuildTargetUnavailableResponseBody(body *VerifyBuildTargetUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateVerifyBuildTargetForbiddenResponseBody runs the validations defined
+// on VerifyBuildTargetForbiddenResponseBody
+func ValidateVerifyBuildTargetForbiddenResponseBody(body *VerifyBuildTargetForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListTargetVerificationsNotFoundResponseBody runs the validations
+// defined on ListTargetVerificationsNotFoundResponseBody
+func ValidateListTargetVerificationsNotFoundResponseBody(body *ListTargetVerificationsNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListTargetVerificationsUnavailableResponseBody runs the validations
+// defined on ListTargetVerificationsUnavailableResponseBody
+func ValidateListTargetVerificationsUnavailableResponseBody(body *ListTargetVerificationsUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListTargetVerificationsForbiddenResponseBody runs the validations
+// defined on ListTargetVerificationsForbiddenResponseBody
+func ValidateListTargetVerificationsForbiddenResponseBody(body *ListTargetVerificationsForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -40797,6 +42209,33 @@ func ValidatePromotionApprovalResponseBody(body *PromotionApprovalResponseBody) 
 	if body.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.TestSource != nil {
 
 		if err2 := body.TestSource.Validate(); err2 != nil {
@@ -40847,6 +42286,33 @@ func validatePromotionApprovalResponseBody(body *PromotionApprovalResponseBody, 
 	if body.TestSource == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", path))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", path))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, path+".agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.TestSource != nil {
 
 		if err2 := body.TestSource.Validate(); err2 != nil {
@@ -40863,6 +42329,68 @@ func validatePromotionApprovalResponseBody(body *PromotionApprovalResponseBody, 
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateAgreedChangeSummaryResponseBody runs the validations defined on
+// AgreedChangeSummary
+func ValidateAgreedChangeSummaryResponseBody(body *AgreedChangeSummaryResponseBody) (err error) {
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Summary != nil {
+		if utf8.RuneCountInString(*body.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
+		}
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateAgreedChangeSummaryResponseBody checks AgreedChangeSummary and
+// reports errors using the path supplied by its caller
+func validateAgreedChangeSummaryResponseBody(body *AgreedChangeSummaryResponseBody, path string) (err error) {
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.Summary != nil {
+		if utf8.RuneCountInString(*body.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
+		}
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }
@@ -42192,6 +43720,9 @@ func ValidateRunningLiveTargetResponseBody(body *RunningLiveTargetResponseBody) 
 	if body.Prompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompts", "body"))
 	}
+	if body.ActiveModel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("active_model", "body"))
+	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
 	}
@@ -42207,6 +43738,14 @@ func ValidateRunningLiveTargetResponseBody(body *RunningLiveTargetResponseBody) 
 			if err2 := validateLiveServiceTargetResponseBody(e, "body.services[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ActiveModel != nil {
+		if err2 := validateModelConnectionResponseBody(body.ActiveModel, "body.active_model"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -42227,6 +43766,9 @@ func validateRunningLiveTargetResponseBody(body *RunningLiveTargetResponseBody, 
 	if body.Prompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompts", path))
 	}
+	if body.ActiveModel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("active_model", path))
+	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
 	}
@@ -42242,6 +43784,14 @@ func validateRunningLiveTargetResponseBody(body *RunningLiveTargetResponseBody, 
 			if err2 := validateLiveServiceTargetResponseBody(e, path+".services[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ActiveModel != nil {
+		if err2 := validateModelConnectionResponseBody(body.ActiveModel, path+".active_model"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -42327,6 +43877,142 @@ func validateLiveServiceTargetResponseBody(body *LiveServiceTargetResponseBody, 
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateModelConnectionResponseBody runs the validations defined on
+// ModelConnection
+func ValidateModelConnectionResponseBody(body *ModelConnectionResponseBody) (err error) {
+	if body.Connection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("connection", "body"))
+	}
+	if body.Connection != nil {
+
+		if err2 := body.Connection.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Connection.Kind()) {
+			case "direct":
+				actual, _ := body.Connection.AsDirect()
+				if actual != nil {
+					if err2 := validateModelDirectResponseBody(actual, "body.connection.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "gateway":
+				actual, _ := body.Connection.AsGateway()
+				if actual != nil {
+					if err2 := validateModelGatewayResponseBody(actual, "body.connection.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateModelConnectionResponseBody checks ModelConnection and reports
+// errors using the path supplied by its caller
+func validateModelConnectionResponseBody(body *ModelConnectionResponseBody, path string) (err error) {
+	if body.Connection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("connection", path))
+	}
+	if body.Connection != nil {
+
+		if err2 := body.Connection.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Connection.Kind()) {
+			case "direct":
+				actual, _ := body.Connection.AsDirect()
+				if actual != nil {
+					if err2 := validateModelDirectResponseBody(actual, path+".connection.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "gateway":
+				actual, _ := body.Connection.AsGateway()
+				if actual != nil {
+					if err2 := validateModelGatewayResponseBody(actual, path+".connection.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateModelDirectResponseBody runs the validations defined on ModelDirect
+func ValidateModelDirectResponseBody(body *ModelDirectResponseBody) (err error) {
+	if body.Provider == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("provider", "body"))
+	}
+	if body.ModelName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("model_name", "body"))
+	}
+	if body.Provider != nil {
+		if !(*body.Provider == "anthropic" || *body.Provider == "openai") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provider", *body.Provider, []any{"anthropic", "openai"}))
+		}
+	}
+	if body.ModelName != nil {
+		if utf8.RuneCountInString(*body.ModelName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.model_name", *body.ModelName, utf8.RuneCountInString(*body.ModelName), 1, true))
+		}
+	}
+	return
+}
+
+// validateModelDirectResponseBody checks ModelDirect and reports errors using
+// the path supplied by its caller
+func validateModelDirectResponseBody(body *ModelDirectResponseBody, path string) (err error) {
+	if body.Provider == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("provider", path))
+	}
+	if body.ModelName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("model_name", path))
+	}
+	if body.Provider != nil {
+		if !(*body.Provider == "anthropic" || *body.Provider == "openai") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provider", *body.Provider, []any{"anthropic", "openai"}))
+		}
+	}
+	if body.ModelName != nil {
+		if utf8.RuneCountInString(*body.ModelName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".model_name", *body.ModelName, utf8.RuneCountInString(*body.ModelName), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateModelGatewayResponseBody runs the validations defined on ModelGateway
+func ValidateModelGatewayResponseBody(body *ModelGatewayResponseBody) (err error) {
+	if body.GatewayAddr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gateway_addr", "body"))
+	}
+	if body.GatewayAddr != nil {
+		if utf8.RuneCountInString(*body.GatewayAddr) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.gateway_addr", *body.GatewayAddr, utf8.RuneCountInString(*body.GatewayAddr), 1, true))
+		}
+	}
+	return
+}
+
+// validateModelGatewayResponseBody checks ModelGateway and reports errors
+// using the path supplied by its caller
+func validateModelGatewayResponseBody(body *ModelGatewayResponseBody, path string) (err error) {
+	if body.GatewayAddr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gateway_addr", path))
+	}
+	if body.GatewayAddr != nil {
+		if utf8.RuneCountInString(*body.GatewayAddr) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".gateway_addr", *body.GatewayAddr, utf8.RuneCountInString(*body.GatewayAddr), 1, true))
 		}
 	}
 	return
@@ -42730,6 +44416,25 @@ func ValidateVerificationRunResponseBody(body *VerificationRunResponseBody) (err
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
@@ -42819,6 +44524,25 @@ func validateVerificationRunResponseBody(body *VerificationRunResponseBody, path
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
+	for _, e := range body.Agreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, path+".agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
@@ -42874,76 +44598,6 @@ func validateVerificationRunResponseBody(body *VerificationRunResponseBody, path
 			}
 		}
 
-	}
-	return
-}
-
-// ValidateModelDirectResponseBody runs the validations defined on ModelDirect
-func ValidateModelDirectResponseBody(body *ModelDirectResponseBody) (err error) {
-	if body.Provider == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("provider", "body"))
-	}
-	if body.ModelName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("model_name", "body"))
-	}
-	if body.Provider != nil {
-		if !(*body.Provider == "anthropic" || *body.Provider == "openai") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provider", *body.Provider, []any{"anthropic", "openai"}))
-		}
-	}
-	if body.ModelName != nil {
-		if utf8.RuneCountInString(*body.ModelName) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.model_name", *body.ModelName, utf8.RuneCountInString(*body.ModelName), 1, true))
-		}
-	}
-	return
-}
-
-// validateModelDirectResponseBody checks ModelDirect and reports errors using
-// the path supplied by its caller
-func validateModelDirectResponseBody(body *ModelDirectResponseBody, path string) (err error) {
-	if body.Provider == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("provider", path))
-	}
-	if body.ModelName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("model_name", path))
-	}
-	if body.Provider != nil {
-		if !(*body.Provider == "anthropic" || *body.Provider == "openai") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provider", *body.Provider, []any{"anthropic", "openai"}))
-		}
-	}
-	if body.ModelName != nil {
-		if utf8.RuneCountInString(*body.ModelName) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".model_name", *body.ModelName, utf8.RuneCountInString(*body.ModelName), 1, true))
-		}
-	}
-	return
-}
-
-// ValidateModelGatewayResponseBody runs the validations defined on ModelGateway
-func ValidateModelGatewayResponseBody(body *ModelGatewayResponseBody) (err error) {
-	if body.GatewayAddr == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gateway_addr", "body"))
-	}
-	if body.GatewayAddr != nil {
-		if utf8.RuneCountInString(*body.GatewayAddr) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.gateway_addr", *body.GatewayAddr, utf8.RuneCountInString(*body.GatewayAddr), 1, true))
-		}
-	}
-	return
-}
-
-// validateModelGatewayResponseBody checks ModelGateway and reports errors
-// using the path supplied by its caller
-func validateModelGatewayResponseBody(body *ModelGatewayResponseBody, path string) (err error) {
-	if body.GatewayAddr == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("gateway_addr", path))
-	}
-	if body.GatewayAddr != nil {
-		if utf8.RuneCountInString(*body.GatewayAddr) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".gateway_addr", *body.GatewayAddr, utf8.RuneCountInString(*body.GatewayAddr), 1, true))
-		}
 	}
 	return
 }
@@ -44010,8 +45664,8 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if body.State != nil {
-		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "proposal" || *body.State == "merged") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "proposal", "merged"}))
+		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "proposal") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
 	return
@@ -44030,8 +45684,8 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
 	if body.State != nil {
-		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "proposal" || *body.State == "merged") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"brief_saved", "reading", "proposal", "merged"}))
+		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "proposal") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
 	return
@@ -44184,64 +45838,122 @@ func validateBuildTargetResponseBody(body *BuildTargetResponseBody, path string)
 	return
 }
 
-// ValidateAgreedChangeSummaryResponseBody runs the validations defined on
-// AgreedChangeSummary
-func ValidateAgreedChangeSummaryResponseBody(body *AgreedChangeSummaryResponseBody) (err error) {
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
+// ValidateMergedChangeResponseBody runs the validations defined on MergedChange
+func ValidateMergedChangeResponseBody(body *MergedChangeResponseBody) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
 	}
 	if body.Summary != nil {
 		if utf8.RuneCountInString(*body.Summary) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
 		}
 	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-		if utf8.RuneCountInString(*body.ChangeID) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
 		}
 	}
-	if body.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	if body.Landing != nil {
+		if err2 := validateBranchCommitResponseBody(body.Landing, "body.landing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
 
-// validateAgreedChangeSummaryResponseBody checks AgreedChangeSummary and
-// reports errors using the path supplied by its caller
-func validateAgreedChangeSummaryResponseBody(body *AgreedChangeSummaryResponseBody, path string) (err error) {
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
-	}
+// validateMergedChangeResponseBody checks MergedChange and reports errors
+// using the path supplied by its caller
+func validateMergedChangeResponseBody(body *MergedChangeResponseBody, path string) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
 	}
 	if body.Summary != nil {
 		if utf8.RuneCountInString(*body.Summary) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
 		}
 	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-		if utf8.RuneCountInString(*body.ChangeID) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
 		}
 	}
-	if body.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	if body.Landing != nil {
+		if err2 := validateBranchCommitResponseBody(body.Landing, path+".landing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBranchCommitResponseBody runs the validations defined on BranchCommit
+func ValidateBranchCommitResponseBody(body *BranchCommitResponseBody) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validateBranchCommitResponseBody checks BranchCommit and reports errors
+// using the path supplied by its caller
+func validateBranchCommitResponseBody(body *BranchCommitResponseBody, path string) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", path))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -44497,6 +46209,9 @@ func ValidateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody) (e
 	if body.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
@@ -44514,6 +46229,19 @@ func ValidateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.WaitingEnhancement != nil {
+		if err2 := validateWorkspaceProposalResponseBody(body.WaitingEnhancement, "body.waiting_enhancement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.BlockingDefectProposal != nil {
+		if err2 := validateWorkspaceProposalResponseBody(body.BlockingDefectProposal, "body.blocking_defect_proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -44525,6 +46253,9 @@ func validateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody, pa
 	}
 	if body.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
 	}
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
@@ -44540,6 +46271,19 @@ func validateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody, pa
 	}
 	if body.EarlyAgreementReview != nil {
 		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, path+".early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.WaitingEnhancement != nil {
+		if err2 := validateWorkspaceProposalResponseBody(body.WaitingEnhancement, path+".waiting_enhancement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.BlockingDefectProposal != nil {
+		if err2 := validateWorkspaceProposalResponseBody(body.BlockingDefectProposal, path+".blocking_defect_proposal"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -44659,9 +46403,12 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -44714,9 +46461,12 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			}
 		}
 	}
-	if body.VerifyingRunID != nil {
-		if utf8.RuneCountInString(*body.VerifyingRunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".verifying_run_id", *body.VerifyingRunID, utf8.RuneCountInString(*body.VerifyingRunID), 1, true))
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LatestRun != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, path+".latest_run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -44889,6 +46639,58 @@ func validateBuildWorkerResponseBody(body *BuildWorkerResponseBody, path string)
 	return
 }
 
+// ValidateVerificationRunSummaryResponseBody runs the validations defined on
+// VerificationRunSummary
+func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateVerificationRunSummaryResponseBody checks VerificationRunSummary and
+// reports errors using the path supplied by its caller
+func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", path))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateChangeSummaryResponseBody runs the validations defined on
 // ChangeSummary
 func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err error) {
@@ -44953,46 +46755,6 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".saved_at", *body.SavedAt, goa.FormatDateTime))
-	}
-	return
-}
-
-// ValidateVerificationRunSummaryResponseBody runs the validations defined on
-// VerificationRunSummary
-func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody) (err error) {
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
-	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if body.InputsCurrent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
-	}
-	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
-		}
-	}
-	return
-}
-
-// validateVerificationRunSummaryResponseBody checks VerificationRunSummary and
-// reports errors using the path supplied by its caller
-func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody, path string) (err error) {
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
-	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
-	}
-	if body.InputsCurrent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", path))
-	}
-	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
-		}
 	}
 	return
 }
@@ -45510,6 +47272,13 @@ func ValidateStartedBuildResponseBody(body *StartedBuildResponseBody) (err error
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "merged":
+				actual, _ := body.Taking.AsMerged()
+				if actual != nil {
+					if err2 := validateBuildMergedResponseBody(actual, "body.taking.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "dropped":
 				actual, _ := body.Taking.AsDropped()
 				if actual != nil {
@@ -45647,6 +47416,13 @@ func validateStartedBuildResponseBody(body *StartedBuildResponseBody, path strin
 				actual, _ := body.Taking.AsPassed()
 				if actual != nil {
 					if err2 := validateBuildPassedResponseBody(actual, path+".taking.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := body.Taking.AsMerged()
+				if actual != nil {
+					if err2 := validateBuildMergedResponseBody(actual, path+".taking.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -46080,6 +47856,9 @@ func ValidateRequiredTestResponseBody(body *RequiredTestResponseBody) (err error
 	if body.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
 	}
+	if body.TouchingAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("touching_agreements", "body"))
+	}
 	for _, e := range body.ExampleIds {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
@@ -46087,6 +47866,13 @@ func ValidateRequiredTestResponseBody(body *RequiredTestResponseBody) (err error
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range body.TouchingAgreements {
+		if e != nil {
+			if err2 := validateBuildAgreementResponseBody(e, "body.touching_agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -46108,6 +47894,9 @@ func validateRequiredTestResponseBody(body *RequiredTestResponseBody, path strin
 	if body.Hook == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hook", path))
 	}
+	if body.TouchingAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("touching_agreements", path))
+	}
 	for _, e := range body.ExampleIds {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError(path+".example_ids", "[*]"))
@@ -46115,6 +47904,13 @@ func validateRequiredTestResponseBody(body *RequiredTestResponseBody, path strin
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError(path+".example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range body.TouchingAgreements {
+		if e != nil {
+			if err2 := validateBuildAgreementResponseBody(e, path+".touching_agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -46358,6 +48154,45 @@ func validateBuildPassedTestsResponseBody(body *BuildPassedTestsResponseBody, pa
 	return
 }
 
+// ValidateBuildMergedResponseBody runs the validations defined on BuildMerged
+func ValidateBuildMergedResponseBody(body *BuildMergedResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	return
+}
+
+// validateBuildMergedResponseBody checks BuildMerged and reports errors using
+// the path supplied by its caller
+func validateBuildMergedResponseBody(body *BuildMergedResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateBuildDroppedResponseBody runs the validations defined on BuildDropped
 func ValidateBuildDroppedResponseBody(body *BuildDroppedResponseBody) (err error) {
 	if body.KeptBranches == nil {
@@ -46540,6 +48375,177 @@ func validateTestWriterAssignmentSummaryResponseBody(body *TestWriterAssignmentS
 	return
 }
 
+// ValidateVerifiedBuildTargetResponseBody runs the validations defined on
+// VerifiedBuildTarget
+func ValidateVerifiedBuildTargetResponseBody(body *VerifiedBuildTargetResponseBody) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ReportDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.report_digest", *body.ReportDigest, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateVerifiedBuildTargetResponseBody checks VerifiedBuildTarget and
+// reports errors using the path supplied by its caller
+func validateVerifiedBuildTargetResponseBody(body *VerifiedBuildTargetResponseBody, path string) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", path))
+	}
+	if body.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", path))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, path+".target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ReportDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".report_digest", *body.ReportDigest, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateMergedBranchResponseBody runs the validations defined on MergedBranch
+func ValidateMergedBranchResponseBody(body *MergedBranchResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.MergedAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("merged_agreements", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if len(body.MergedAgreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.merged_agreements", body.MergedAgreements, len(body.MergedAgreements), 1, true))
+	}
+	for _, e := range body.MergedAgreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, "body.merged_agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DesignDocPath != nil {
+		if utf8.RuneCountInString(*body.DesignDocPath) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_doc_path", *body.DesignDocPath, utf8.RuneCountInString(*body.DesignDocPath), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validateMergedBranchResponseBody checks MergedBranch and reports errors
+// using the path supplied by its caller
+func validateMergedBranchResponseBody(body *MergedBranchResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.MergedAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("merged_agreements", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if len(body.MergedAgreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".merged_agreements", body.MergedAgreements, len(body.MergedAgreements), 1, true))
+	}
+	for _, e := range body.MergedAgreements {
+		if e != nil {
+			if err2 := validateAgreedChangeSummaryResponseBody(e, path+".merged_agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DesignDocPath != nil {
+		if utf8.RuneCountInString(*body.DesignDocPath) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".design_doc_path", *body.DesignDocPath, utf8.RuneCountInString(*body.DesignDocPath), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidateVerificationReviewResponseBody runs the validations defined on
 // VerificationReview
 func ValidateVerificationReviewResponseBody(body *VerificationReviewResponseBody) (err error) {
@@ -46548,6 +48554,9 @@ func ValidateVerificationReviewResponseBody(body *VerificationReviewResponseBody
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.BinaryDigests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("binary_digests", "body"))
 	}
 	if body.StoryContext != nil {
 
@@ -46608,6 +48617,9 @@ func validateVerificationReviewResponseBody(body *VerificationReviewResponseBody
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
+	}
+	if body.BinaryDigests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("binary_digests", path))
 	}
 	if body.StoryContext != nil {
 
@@ -46671,6 +48683,12 @@ func ValidateRecordedRunStoryResponseBody(body *RecordedRunStoryResponseBody) (e
 	}
 	if body.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if body.CheckedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_services", "body"))
+	}
+	if body.ChangedFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changed_flow_keys", "body"))
 	}
 	if body.Mapping == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mapping", "body"))
@@ -46741,6 +48759,12 @@ func validateRecordedRunStoryResponseBody(body *RecordedRunStoryResponseBody, pa
 	}
 	if body.Stories == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stories", path))
+	}
+	if body.CheckedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_services", path))
+	}
+	if body.ChangedFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changed_flow_keys", path))
 	}
 	if body.Mapping == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mapping", path))
@@ -50164,6 +52188,36 @@ func ValidateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody) (err error) 
 func validateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody, path string) (err error) {
 	if utf8.RuneCountInString(body.Story) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".story", body.Story, utf8.RuneCountInString(body.Story), 1, true))
+	}
+	return
+}
+
+// ValidateLiveTargetTrialRefRequestBody runs the validations defined on
+// LiveTargetTrialRef
+func ValidateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody) (err error) {
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateLiveTargetTrialRefRequestBody checks LiveTargetTrialRef and reports
+// errors using the path supplied by its caller
+func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, path string) (err error) {
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
 	}
 	return
 }

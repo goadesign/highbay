@@ -10,9 +10,20 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 	Attribute("change_id", String, "Server-issued identifier used to open the brief or evaluated Change Card.")
 	Attribute("summary", String, "The brief's first line or the evaluated change's plain-English summary.")
 	Attribute("state", String, "Current stage of the saved change.", func() {
-		Enum("brief_saved", "reading", "proposal", "merged")
+		Enum("brief_saved", "reading", "proposal")
 	})
 	Required("change_id", "summary", "state")
+})
+
+// MergedChange identifies a change integrated into a project branch.
+var MergedChange = Type("MergedChange", func() {
+	Description("A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.")
+	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
+	Attribute("summary", String, "Summary of the agreed change that landed.", func() { MinLength(1) })
+	Attribute("target_id", BuildTargetID, "The target that landed.")
+	Attribute("run_id", String, "Passed verification run of the landed result.", func() { MinLength(1) })
+	Attribute("landing", BranchCommit, "Exact branch and resulting commit when Highbay recorded the integration.")
+	Required("change_id", "summary", "target_id", "run_id")
 })
 
 // UnreadableWorkspaceChange reports a saved change that could not be read.
@@ -71,7 +82,10 @@ var WorkspaceVerdict = Type("WorkspaceVerdict", func() {
 	Attribute("started_at", String, "When this build was started.", func() { Format(FormatDateTime) })
 	Attribute("run_id", String, "Passing verification result; get_verification takes this identifier.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The review that was waived when agreeing to this build, with any findings received after agreement.")
-	Required("started_at", "run_id")
+	Attribute("target_id", BuildTargetID, "Exact target checked by this passed run.")
+	Attribute("waiting_enhancement", WorkspaceProposal, "A proposal that can wait until after this target merges.")
+	Attribute("blocking_defect_proposal", WorkspaceProposal, "A waiting fix for a confirmed defect that holds approval of this result.")
+	Required("started_at", "run_id", "target_id")
 })
 
 // WorkspaceDesignUpdate identifies a Design update that needs the project owner.
@@ -109,11 +123,12 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Agreements set aside by the owner, including the revisions to name to restore them.")
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
-	Attribute("merged", ArrayOf(WorkspaceChange), "The held build, if its passing result is present in the checked-out branch.")
+	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
+	Attribute("target_branch_commit", String, "Commit at the tip of the checked-out branch in this workspace read. Send it when approving or retrying a merge.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
 	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "waiting", "unreadable")

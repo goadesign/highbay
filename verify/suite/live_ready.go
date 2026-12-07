@@ -18,6 +18,8 @@ type (
 	LiveReady struct {
 		// URL is the system's entry point and names one of its ready services.
 		URL string `json:"url"`
+		// Environment identifies the selected dependency profile for this live start.
+		Environment string `json:"environment,omitempty"`
 		// Services identifies the ready service processes by their design keys.
 		// Single-binary suites omit this field during the Studio cutover.
 		Services map[string]LiveService `json:"services,omitempty"`

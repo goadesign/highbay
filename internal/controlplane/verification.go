@@ -127,25 +127,27 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 			err = genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
 		}
 	}
-	if err == nil {
-		var check testwriter.CommitCheck
-		check, err = c.checkCandidateBuildCommit(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
-		if err == nil {
-			err = candidateBuildRefusal(p.CandidateCommit, held.file.Base, testwriter.BuilderRole.Branch(held.file.Number), check)
-		}
-		if err == nil {
-			if held.file.StudioBuild {
-				err = c.checkStudioCandidateContracts(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
-			} else {
-				err = c.checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
-			}
-		}
-	}
 	c.workspaceMu.RUnlock()
 	if err != nil {
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
-	verCfg, coverage, err := c.verificationPlan(ctx, principal, p.ChangeID, p.RequestRevision, p.CandidateCommit)
+	return c.acceptVerificationRun(ctx, principal, held.file, p.CandidateCommit, span)
+}
+
+// acceptVerificationRun verifies the candidate and records the same immutable
+// target and tests for Builder starts and owner requests to check again.
+func (c *ControlPlane) acceptVerificationRun(
+	ctx context.Context, principal Principal, held buildFile, candidate string, span trace.Span,
+) (*genhighbay.VerificationRun, error) {
+	target := held.newestAcceptedTarget()
+	if target == nil || held.TargetSetup.State != "ready" {
+		return nil, genhighbay.MakeConflict(errors.New("Finish preparing this build target before verifying it."))
+	}
+	workspace := c.currentWorkspaceDir()
+	if err := c.checkVerificationCandidate(ctx, workspace, held, candidate); err != nil {
+		return nil, verificationStartInputError(span, held.ChangeID, err)
+	}
+	verCfg, coverage, err := c.verificationPlan(ctx, principal, held.ChangeID, held.RequestRevision, candidate)
 	if err != nil {
 		return nil, err
 	}
@@ -154,61 +156,44 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	// The work directory lives inside the run's own directory, which only
 	// the evaluator can read; it is kept as the run's evidence.
 	plan.WorkDir = filepath.Join(verCfg.RunsDir, runID, "work")
-	storyCtx := verifyrun.StoryContext{
-		State:          verifyrun.StoryRecorded,
-		BuildNumber:    held.file.Number,
-		BuildStartedAt: held.file.StartedAt,
-		Stories:        held.file.Stories,
-		TestCoverage:   coverage,
-	}
-	if held.file.StudioBuild {
-		baseGen := held.file.BaseGeneration
-		storyCtx.AttemptID = held.file.AttemptID
-		storyCtx.BaseGeneration = &baseGen
-	}
-	req := verifyrun.Request{
-		RunID:        runID,
-		Owner:        principal.ID,
-		ChangeID:     p.ChangeID,
-		AcceptedAt:   time.Now().UTC(),
-		Timeout:      verCfg.Timeout,
-		Plan:         plan,
-		StoryContext: storyCtx,
-	}
-	// Observe the selected inputs before accepting work. A later edit can
-	// invalidate this observation, but no failed read can hide an accepted run.
-	// On Studio builds, studioRunMu serializes run acceptance against repair
-	// reopening so an older failed run cannot clear AssembledCommit while this
-	// run is being started.
-	if held.file.StudioBuild {
-		c.studioRunMu.Lock()
-		defer c.studioRunMu.Unlock()
-	}
-	c.mu.RLock()
-	currentBuild, buildErr := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
-	if buildErr != nil {
-		c.mu.RUnlock()
-		return nil, verificationStartInputError(span, p.ChangeID, buildErr)
-	}
-	if currentBuild.file.Number != held.file.Number ||
-		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) ||
-		(held.file.StudioBuild && (currentBuild.file.AttemptID != held.file.AttemptID ||
-			currentBuild.file.BaseGeneration != held.file.BaseGeneration ||
-			currentBuild.file.AssembledCommit != p.CandidateCommit ||
-			(!currentBuild.file.TestWriterOnly && !allSlicesCheckedAt(currentBuild.file)))) {
-		c.mu.RUnlock()
-		return nil, genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
-	}
-	inputsCurrent, err := c.currentVerificationInputs(principal, p.ChangeID, req)
-	c.mu.RUnlock()
-	if err != nil {
-		return nil, verificationStartInputError(span, p.ChangeID, err)
-	}
-	// Only the operator's stored evaluator receives provider settings, every
-	// held provider's, snapshotted now: later hand-overs affect later runs.
+	// Provider settings are supplied only to the operator's evaluator.
 	var settings []modelsettings.Settings
 	if plan.Tests == verify.TestsEvaluator {
 		settings = c.evaluatorSettings()
+	}
+	// Hold the target comparison through request publication. A pending target
+	// or repair cannot take effect between the comparison and acceptance.
+	c.studioRunMu.Lock()
+	defer c.studioRunMu.Unlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	current, err := c.buildForVerificationStart(ctx, principal, workspace, held, target.ID)
+	if err != nil {
+		return nil, verificationStartInputError(span, held.ChangeID, err)
+	}
+	if current.Number != held.Number || !current.StartedAt.Equal(held.StartedAt) ||
+		current.BaseGeneration != held.BaseGeneration ||
+		(current.StudioBuild && (current.AssembledCommit != candidate ||
+			(!current.TestWriterOnly && !allSlicesCheckedAt(current)))) {
+		return nil, genhighbay.MakeConflict(errors.New("The candidate changed while preparing verification. Review the current build and verify again."))
+	}
+	story, err := c.acceptedVerificationStory(current, target, coverage)
+	if err != nil {
+		return nil, verificationStartInputError(span, held.ChangeID, err)
+	}
+	req := verifyrun.Request{
+		RunID: runID, Owner: principal.ID, ChangeID: current.ChangeID,
+		AcceptedAt: time.Now().UTC(), Timeout: verCfg.Timeout, Plan: plan, StoryContext: story,
+	}
+	inputsCurrent, err := c.currentVerificationInputs(principal, current.ChangeID, req)
+	if err != nil {
+		return nil, verificationStartInputError(span, held.ChangeID, err)
+	}
+	if !inputsCurrent {
+		return nil, genhighbay.MakeConflict(errors.New("The agreed inputs or selected tests changed before the run was accepted. Review the current build and verify again."))
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if _, err := verifyrun.Start(
 		verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir, c.verificationEnv...,
@@ -218,6 +203,48 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, fmt.Errorf("start verification: %w", err)
 	}
 	return statusResult(req, verifyrun.State{Kind: verifyrun.StateRunning}, inputsCurrent, nil), nil
+}
+
+// checkVerificationCandidate applies the same Git and agreement checks to both
+// ways of starting verification.
+func (c *ControlPlane) checkVerificationCandidate(
+	ctx context.Context, workspace string, build buildFile, candidate string,
+) error {
+	check, err := c.checkCandidateBuildCommit(ctx, workspace, build, candidate)
+	if err != nil {
+		return err
+	}
+	if err := candidateBuildRefusal(candidate, build, check); err != nil {
+		return err
+	}
+	if build.checksCurrentProject(candidate) {
+		// The accepted project commit is itself the candidate. The plan
+		// checks its build layout and binds the newly accepted test commit.
+		return nil
+	}
+	if build.StudioBuild {
+		return c.checkStudioCandidateContracts(ctx, workspace, build, candidate)
+	}
+	return c.checkCandidateDesign(ctx, workspace, build, candidate)
+}
+
+// buildForVerificationStart is the owning operation's final admission read.
+// Callers hold c.mu through acceptance.
+func (c *ControlPlane) buildForVerificationStart(
+	ctx context.Context, principal Principal, workspace string, held buildFile, targetID string,
+) (buildFile, error) {
+	if principal.Kind == CallerUser {
+		return c.buildAtTarget(ctx, workspace, targetID)
+	}
+	current, err := c.verificationBuild(principal, held.ChangeID, held.RequestRevision)
+	if err != nil {
+		return buildFile{}, err
+	}
+	target := current.file.newestAcceptedTarget()
+	if target == nil || target.ID != targetID || current.file.TargetSetup.State != "ready" {
+		return buildFile{}, genhighbay.MakeConflict(errors.New("The open build changed while preparing verification. Read your current assignment and verify again."))
+	}
+	return current.file, nil
 }
 
 // verificationStartInputError preserves declared refusals and keeps raw input
@@ -553,6 +580,8 @@ func statusResult(
 	res := &genhighbay.VerificationRun{
 		RunID:                req.RunID,
 		ChangeID:             req.ChangeID,
+		TargetID:             genhighbay.BuildTargetID(req.StoryContext.TargetID),
+		Agreements:           runAgreementSummaries(req.StoryContext.Agreements),
 		RequestRevision:      req.Plan.RequestRevision,
 		CandidateCommit:      req.Plan.CandidateCommit,
 		SuiteCommit:          req.Plan.SuiteCommit,

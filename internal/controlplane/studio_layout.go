@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -855,82 +856,86 @@ func cloneRawMessageMap(in map[string]json.RawMessage) map[string]json.RawMessag
 	return out
 }
 
-// diagramLayoutMatchesCommit reports whether diagram/layout.json at commit
-// already holds every view_key in diagramLayouts with identical canonical JSON.
-func diagramLayoutMatchesCommit(ctx context.Context, repo, commit, prefix string, diagramLayouts map[string]json.RawMessage) (bool, error) {
-	if len(diagramLayouts) == 0 {
-		return true, nil
-	}
-	raw, found, err := readGitBlob(ctx, repo, commit, prefix+diagramLayoutPath)
-	if err != nil || !found {
-		return false, err
-	}
-	existing, parseErr := decodeStrictRawObject(raw)
-	if parseErr != nil {
-		return false, nil
-	}
-	desired, marshalErr := marshalPrettyMergedLayout(existing, diagramLayouts)
-	return marshalErr == nil && bytes.Equal(raw, desired), marshalErr
-}
-
-// buildMergedLayoutCommit synthesizes a Git commit object parented at
-// parentCommit that merges overrides by view_key into diagram/layout.json
-// without touching the working tree until git merge fast-forwards onto it.
-func buildMergedLayoutCommit(ctx context.Context, repo, parentCommit, prefix, changeID string, overrides map[string]json.RawMessage) (commitOID string, changed bool, retErr error) {
-	if len(overrides) == 0 {
-		return "", false, nil
-	}
-	raw, found, err := readGitBlob(ctx, repo, parentCommit, prefix+diagramLayoutPath)
-	if err != nil {
-		return "", false, err
-	}
-	var existing map[string]json.RawMessage
-	if found {
-		existing, err = decodeStrictRawObject(raw)
+// buildMergedProjectFiles applies layout and review evidence to a prepared
+// integration commit using one temporary index. The project worktree is unchanged.
+func buildMergedProjectFiles(
+	ctx context.Context, repo, parentCommit, prefix, integrationBase, hooks, branch string,
+	overrides map[string]json.RawMessage, evidence mergedDesignEvidence,
+) (commitOID, designPath string, retErr error) {
+	files := map[string][]byte{}
+	if len(overrides) != 0 {
+		raw, found, err := readGitBlob(ctx, repo, parentCommit, prefix+diagramLayoutPath)
 		if err != nil {
-			return "", false, fmt.Errorf("parse %s at %s: %w", diagramLayoutPath, parentCommit, err)
+			return "", "", err
+		}
+		var existing map[string]json.RawMessage
+		if found {
+			existing, err = decodeStrictRawObject(raw)
+			if err != nil {
+				return "", "", fmt.Errorf("parse %s at %s: %w", diagramLayoutPath, parentCommit, err)
+			}
+		}
+		desired, err := marshalPrettyMergedLayout(existing, overrides)
+		if err != nil {
+			return "", "", err
+		}
+		if !bytes.Equal(raw, desired) {
+			files[prefix+diagramLayoutPath] = desired
 		}
 	}
-	desired, err := marshalPrettyMergedLayout(existing, overrides)
+	designPath, design, err := mergedSystemDocument(ctx, repo, parentCommit, prefix)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
-	if found && bytes.Equal(raw, desired) {
-		return "", false, nil
+	if designPath != "" {
+		who, err := runGitRead(ctx, repo, "var", "GIT_COMMITTER_IDENT")
+		if err != nil {
+			return "", "", err
+		}
+		name, _, _ := strings.Cut(string(who), " <")
+		updated, err := renderMergedDesign(design, evidence, name, integrationBase)
+		if err != nil {
+			return "", "", err
+		}
+		if !bytes.Equal(design, updated) {
+			files[designPath] = updated
+		}
+	}
+	if len(files) == 0 {
+		return parentCommit, designPath, nil
 	}
 
-	tmpDir, err := os.MkdirTemp("", "highbay-layout-index-*")
+	tmpDir, err := os.MkdirTemp("", "highbay-merged-index-*")
 	if err != nil {
-		return "", false, fmt.Errorf("create temporary Git index directory: %w", err)
+		return "", "", fmt.Errorf("create temporary Git index directory: %w", err)
 	}
 	defer func() {
 		retErr = errors.Join(retErr, os.RemoveAll(tmpDir))
 	}()
-	indexFile := filepath.Join(tmpDir, "index")
-
-	blobOID, err := runGitPlumbingWithStdin(ctx, repo, indexFile, desired, "hash-object", "-w", "--stdin")
+	index := filepath.Join(tmpDir, "index")
+	if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "read-tree", parentCommit); err != nil {
+		return "", "", err
+	}
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		blob, err := runGitPlumbingWithStdin(ctx, repo, index, files[file], "hash-object", "-w", "--stdin")
+		if err != nil {
+			return "", "", err
+		}
+		entry := fmt.Sprintf("100644,%s,%s", blob, file)
+		if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "update-index", "--add", "--cacheinfo", entry); err != nil {
+			return "", "", err
+		}
+	}
+	tree, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "write-tree")
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
-	if _, err := runGitPlumbingWithStdin(ctx, repo, indexFile, nil, "read-tree", parentCommit); err != nil {
-		return "", false, err
-	}
-	cacheSpec := fmt.Sprintf("100644,%s,%s", blobOID, prefix+diagramLayoutPath)
-	if _, err := runGitPlumbingWithStdin(ctx, repo, indexFile, nil, "update-index", "--add", "--cacheinfo", cacheSpec); err != nil {
-		return "", false, err
-	}
-	treeOID, err := runGitPlumbingWithStdin(ctx, repo, indexFile, nil, "write-tree")
+	commit, err := runMergeGit(ctx, repo, hooks, branch,
+		"commit-tree", tree, "-p", parentCommit, "-m", "Record build review and verification")
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
-	commitOID, err = runGitPlumbingWithStdin(
-		ctx, repo, indexFile, nil,
-		"commit-tree", treeOID, "-p", parentCommit, "-m", "Save C4 diagram layout for "+changeID,
-	)
-	if err != nil {
-		return "", false, err
-	}
-	return commitOID, true, nil
+	return strings.TrimSpace(commit), designPath, nil
 }
 
 // runGitPlumbingWithStdin executes a non-interactive Git plumbing command

@@ -44,8 +44,14 @@ func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
 	for _, tc := range scenarios {
 		t.Run(tc.name, func(t *testing.T) {
 			runs := t.TempDir()
-			cp := newControlPlane(t, Options{RunsDir: runs})
-			card := mustPropose(t, cp, asCaller("alice@example.com", CallerGuide), "x", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
+			cp := newBuildControlPlane(t, Options{RunsDir: runs})
+			card := buildableChange(t, cp, "x")
+			saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+			saved.StartedAt = start
+			cp.mu.RLock()
+			story, err := cp.acceptedVerificationStory(saved, saved.newestAcceptedTarget(), nil)
+			cp.mu.RUnlock()
+			require.NoError(t, err)
 			for _, fixture := range tc.runs {
 				snapshot := *card
 				owner := "alice@example.com"
@@ -55,9 +61,9 @@ func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
 				if fixture.revision != "" {
 					snapshot.RequestRevision = fixture.revision
 				}
-				writeListedRun(t, runs, owner, &snapshot, strings.Repeat(fixture.id, 32), start.Add(fixture.after), fixture.passed)
+				writeListedRunAt(t, runs, owner, &snapshot, strings.Repeat(fixture.id, 32),
+					start.Add(fixture.after), fixture.passed, strings.Repeat("1", 40), story)
 			}
-			saved := buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start}
 			got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", saved)
 			require.NoError(t, err)
 			if tc.want == "" {
@@ -75,13 +81,17 @@ func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
 func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
 	t.Parallel()
 	runs := t.TempDir()
-	cp := newControlPlane(t, Options{RunsDir: runs})
-	card := mustPropose(t, cp, asCaller("alice@example.com", CallerGuide), "x", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
-	start := time.Now().UTC()
+	cp := newBuildControlPlane(t, Options{RunsDir: runs})
+	card := buildableChange(t, cp, "x")
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	cp.mu.RLock()
+	story, err := cp.acceptedVerificationStory(saved, saved.newestAcceptedTarget(), nil)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
 	id := strings.Repeat("a", 32)
-	writeListedRun(t, runs, "alice@example.com", card, id, start, true)
+	writeListedRunAt(t, runs, "alice@example.com", card, id, saved.StartedAt, true, strings.Repeat("1", 40), story)
 	require.NoError(t, os.WriteFile(filepath.Join(runs, id, "result.json"), []byte("{"), 0o600))
-	got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start})
+	got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", saved)
 	assert.Error(t, err)
 	assert.Nil(t, got)
 }
