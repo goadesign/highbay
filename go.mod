@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/goadesign/chorus v1.2.0
-	github.com/goadesign/highbay/story v0.0.0-20261129213426-ab9461376076
+	github.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/openai/openai-go/v3 v3.108.0

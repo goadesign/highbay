@@ -130,6 +130,8 @@ type (
 		Decision *DecisionExpr
 		// Label is the distinct human-facing choice text.
 		Label string
+		// Commitment records exactly what a person authorizes by choosing this option.
+		Commitment string
 		// Description explains trade-offs of choosing this option.
 		Description string
 		// Draft marks an early exploratory option whose structural deltas are not finalized yet.
@@ -260,7 +262,8 @@ func (d *DecisionExpr) EvalName() string {
 	return fmt.Sprintf("decision %q", d.Key)
 }
 
-// Validate checks Decision prompt, optional finding ID, and unique valid Options.
+// Validate checks the prompt, optional finding ID, and unique option labels
+// and commitments within this decision.
 func (d *DecisionExpr) Validate() error {
 	var verr eval.ValidationErrors
 	if strings.TrimSpace(d.Prompt) == "" {
@@ -270,6 +273,7 @@ func (d *DecisionExpr) Validate() error {
 		verr.Add(d, "invalid finding ID %q", d.AddressesFindingID)
 	}
 	labels := make(map[string]struct{}, len(d.Options))
+	commitments := make(map[string]string, len(d.Options))
 	for _, opt := range d.Options {
 		if strings.TrimSpace(opt.Label) == "" {
 			verr.Add(d, "decision option label must not be empty")
@@ -279,6 +283,13 @@ func (d *DecisionExpr) Validate() error {
 			verr.Add(d, "duplicate decision option %q", opt.Label)
 		}
 		labels[opt.Label] = struct{}{}
+		if opt.Commitment != "" {
+			if label, exists := commitments[opt.Commitment]; exists {
+				verr.Add(opt, "options %q and %q must declare distinct commitment text", label, opt.Label)
+			} else {
+				commitments[opt.Commitment] = opt.Label
+			}
+		}
 		validateOption(&verr, opt)
 	}
 	return &verr
@@ -289,10 +300,13 @@ func (o *OptionExpr) EvalName() string {
 	return fmt.Sprintf("option %q in %s", o.Label, o.Decision.EvalName())
 }
 
-// validateOption enforces that finalized Decision Options declare either explicit
-// structural deltas or NoStructuralChange, and validates every delta's keys.
+// validateOption checks commitments and structural choices on finalized
+// options, including the keys referenced by their deltas.
 func validateOption(verr *eval.ValidationErrors, opt *OptionExpr) {
 	if opt.Draft {
+		if opt.Commitment != "" {
+			verr.Add(opt, "draft option %q cannot declare a commitment; use Option(...) instead", opt.Label)
+		}
 		if opt.NoChange || len(opt.Deltas) > 0 {
 			verr.Add(opt, "draft option %q cannot declare structural deltas; use Option(...) instead", opt.Label)
 		}

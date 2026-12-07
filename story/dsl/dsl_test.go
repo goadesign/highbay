@@ -26,7 +26,9 @@ func TestStoryFinishedAndUnfinishedFlows(t *testing.T) {
 				StartsWith("request-refund", "customer", "Requests a refund", func() {
 					Description("The request exceeds the automatic approval limit.")
 				})
-				Step("approve-refund", "insurance-agent", "Approves the refund")
+				Step("approve-refund", "insurance-agent", "Approves the refund", func() {
+					Assumption("The receipt is available during approval.")
+				})
 				Outcome("refund-paid", "customer", "Receives the refund")
 				Outcome("stock-returned", "warehouse-worker", "Receives the returned goods")
 			})
@@ -66,6 +68,7 @@ func TestStoryFinishedAndUnfinishedFlows(t *testing.T) {
 	finished := story.Flows[0]
 	assert.Equal(t, "Approve and pay a refund.", finished.Description)
 	assert.Equal(t, "The request exceeds the automatic approval limit.", finished.Steps[0].Description)
+	assert.Equal(t, []string{"The receipt is available during approval."}, finished.Steps[1].Assumptions)
 	assert.Equal(t, []expr.StepKind{expr.Start, expr.Action, expr.Outcome, expr.Outcome}, []expr.StepKind{
 		finished.Steps[0].Kind, finished.Steps[1].Kind, finished.Steps[2].Kind, finished.Steps[3].Kind,
 	})
