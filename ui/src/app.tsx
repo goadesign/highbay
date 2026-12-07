@@ -9,6 +9,7 @@ import { BriefSources, BriefView, OriginalBrief } from "./features/brief/brief-v
 import { NeedsYou, ProjectHome, WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./features/project/session-view";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
+import { SupportInfo } from "./features/project/support-info";
 import { VerdictView } from "./features/verdict/verdict-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
@@ -164,12 +165,15 @@ export function bootstrapViewsPage() {
   let terminalRevision = 0;
   let terminalError: string | null = null;
   let supportOpen = false;
+  let supportRefreshing = false;
+  let supportRefreshed = false;
   let referenceOpen = false;
   let supportError: string | null = null;
   let traces: TraceSpan[] = [];
   let updateStatus: UpdateStatusResult | null = null;
   let updateProgress: UpdateProgress | null = null;
   let buildChanged = false;
+  let confirmedReload = false;
 
   function unsaved(): boolean {
     const key = proposalAnswerKey(address);
@@ -762,13 +766,25 @@ export function bootstrapViewsPage() {
     void refresh();
   }
 
-  async function openSupport() {
+  function openSupport() {
     supportOpen = true;
+    void readSupport(false);
+  }
+
+  async function readSupport(refreshOperations: boolean) {
+    if (supportRefreshing) return;
+    supportRefreshing = true;
+    supportRefreshed = false;
     supportError = null;
     render();
-    const recent = await request("list_traces", { status: "all", limit: 20 });
+    const [recent, workspaceRefreshed] = await Promise.all([
+      request("list_traces", { status: "all", limit: 20 }),
+      refreshOperations ? refresh() : null,
+    ]);
     if (recent.ok) traces = recent.result.spans;
-    else supportError = recent.message;
+    supportError = !recent.ok ? recent.message : workspaceRefreshed === false ? readError : null;
+    supportRefreshed = recent.ok && workspaceRefreshed === true;
+    supportRefreshing = false;
     render();
   }
 
@@ -817,8 +833,11 @@ export function bootstrapViewsPage() {
         </section>
       ) : null}
       <UpdateBanner available={updateStatus} progress={updateProgress} uiBuildChanged={buildChanged}
-        hasUnsavedInput={unsaved()} disabled={disabled} onInstall={() => void installUpdate()}
-        onCheckRestart={(target) => void checkUpdate(target)} onReload={() => window.location.reload()} />
+        selectedFileNames={[...files, ...channelFiles].map(({ name }) => name)} disabled={disabled}
+        onInstall={() => void installUpdate()} onCheckRestart={(target) => void checkUpdate(target)} onReload={() => {
+          confirmedReload = true;
+          window.location.reload();
+        }} />
     </>);
 
     if (sessionStatus === "starting") {
@@ -1086,7 +1105,7 @@ export function bootstrapViewsPage() {
             if (field instanceof HTMLTextAreaElement) field.focus();
           });
         }}
-        onSupport={() => void openSupport()}
+        onSupport={openSupport}
         onReference={() => { referenceOpen = true; render(); }}
         onAgents={() => {
           if (agentsOpen) closeAgents();
@@ -1115,25 +1134,13 @@ export function bootstrapViewsPage() {
         onClose={() => { referenceOpen = false; render(); }}
         footer={<Button variant="ghost" onClick={() => {
           referenceOpen = false;
-          void openSupport();
+          openSupport();
         }}>Support info <Icon name="arrow" /></Button>}>
-        <WorkspaceReference />
+        <WorkspaceReference snapshot={address.kind === "project-design" ? mergedDesign ?? undefined : selected?.design?.snapshot} />
       </ModalDialog>
-      <ModalDialog id="workspace-support" open={supportOpen} title="Support info"
-        onClose={() => { supportOpen = false; render(); }}
-        footer={<Button variant="secondary" disabled={disabled} onClick={() => void openSupport()}>Refresh</Button>}>
-        <p>{session.project_name} · Highbay {session.version}</p>
-        {workspace.target_branch === undefined ? null : <p>Target branch · {workspace.target_branch}</p>}
-        {supportError === null ? null : <p role="alert">{supportError}</p>}
-        {traces.length === 0 ? null : (
-          <>
-            <h3>Recent operations</h3>
-            <ul>
-              {traces.map((span) => <li key={span.span_id}>{span.summary || span.name} · {span.duration_ms} ms</li>)}
-            </ul>
-          </>
-        )}
-      </ModalDialog>
+      <SupportInfo open={supportOpen} session={session} workspace={workspace} traces={traces}
+        refreshing={supportRefreshing} refreshed={supportRefreshed} error={supportError} disabled={disabled}
+        onClose={() => { supportOpen = false; render(); }} onRefresh={() => void readSupport(true)} />
       {agentsOpen ? <Dock<AgentsTab> label="Agents" value={agentsTab} onClose={closeAgents}
         onChange={(tab) => {
           agentsTab = tab;
@@ -1220,7 +1227,7 @@ export function bootstrapViewsPage() {
     }
   });
   window.addEventListener("beforeunload", (event) => {
-    if (unsaved()) event.preventDefault();
+    if (!confirmedReload && unsaved()) event.preventDefault();
   });
   window.addEventListener("popstate", () => {
     address = addressFromURL(window.location.search);

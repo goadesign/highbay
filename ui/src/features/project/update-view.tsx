@@ -1,10 +1,9 @@
 // update-banner.tsx renders Highbay's non-intrusive release update and UI-reload
-// banner at the top of the workspace, modeled on Chorus's update banner while
-// preserving unsaved Change Card and composer drafts until the user clicks Reload.
+// banner at the top of the workspace and warns before selected files are lost.
 
-import React from "react";
+import React, { useState } from "react";
 import type { UpdateStatusResult } from "../../types";
-import { Alert, Badge, Button } from "../../ui";
+import { Alert, Badge, Button, ModalDialog } from "../../ui";
 
 // UpdateProgress tracks an explicit user-initiated self-update across install,
 // in-place server restart, readiness, conflict, and recoverable errors.
@@ -22,7 +21,7 @@ export interface UpdateBannerProps {
   available: UpdateStatusResult | null;
   progress: UpdateProgress | null;
   uiBuildChanged: boolean;
-  hasUnsavedInput: boolean;
+  selectedFileNames: string[];
   disabled: boolean;
   onInstall: () => void;
   onCheckRestart: (targetVersion: string) => void;
@@ -54,12 +53,13 @@ export function UpdateBanner({
   available,
   progress,
   uiBuildChanged,
-  hasUnsavedInput,
+  selectedFileNames,
   disabled,
   onInstall,
   onCheckRestart,
   onReload,
 }: UpdateBannerProps) {
+  const [confirmReload, setConfirmReload] = useState(false);
   const offerAvailable = available !== null && available.update_available ? available : null;
   if (progress === null && !uiBuildChanged && offerAvailable === null) {
     return null;
@@ -111,7 +111,7 @@ export function UpdateBanner({
     message = null;
   }
 
-  return (
+  return <>
     <Alert
       id="highbay-update-banner"
       variant={variant}
@@ -138,7 +138,10 @@ export function UpdateBanner({
         </div>
         <div className="highbay-toolbar-actions">
           {showReload ? (
-            <Button id="highbay-update-reload" variant="secondary" onClick={onReload}>
+            <Button id="highbay-update-reload" variant="secondary" onClick={() => {
+              if (selectedFileNames.length > 0) setConfirmReload(true);
+              else onReload();
+            }}>
               Reload
             </Button>
           ) : progress?.kind === "restart_failed" ? (
@@ -166,11 +169,15 @@ export function UpdateBanner({
           ) : null}
         </div>
       </div>
-      {showReload && hasUnsavedInput ? (
-        <p id="highbay-update-unsaved-hint" className="highbay-muted">
-          Save or copy your unsaved edits on this page before reloading.
-        </p>
-      ) : null}
     </Alert>
-  );
+    <ModalDialog id="highbay-update-reload-confirmation" open={showReload && confirmReload && selectedFileNames.length > 0}
+      title="Reload with selected files?" description="Your draft text will be here after reload. Attach these files again before sending."
+      onClose={() => setConfirmReload(false)}
+      footer={<>
+        <Button variant="primary" onClick={() => setConfirmReload(false)}>Keep editing</Button>
+        <Button variant="secondary" onClick={onReload}>Reload</Button>
+      </>}>
+      <ul>{selectedFileNames.map((name, index) => <li key={index}>{name}</li>)}</ul>
+    </ModalDialog>
+  </>;
 }

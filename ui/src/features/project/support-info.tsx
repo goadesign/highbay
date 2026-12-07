@@ -1,0 +1,88 @@
+// Support info presents the observed project state and recent operations.
+import React, { useState } from "react";
+import { describeRoleChip } from "../../domain/roles";
+import type { BrowserSessionResult, TraceSpan, WorkspaceOverview } from "../../types";
+import { Button, ModalDialog } from "../../ui";
+
+/** SupportInfo copies the same named facts and operations shown in its report. */
+export function SupportInfo({ open, session, workspace, traces, refreshing, refreshed, error, disabled, onClose, onRefresh }: {
+  open: boolean;
+  session: BrowserSessionResult;
+  workspace: WorkspaceOverview;
+  traces: TraceSpan[];
+  refreshing: boolean;
+  refreshed: boolean;
+  error: string | null;
+  disabled: boolean;
+  onClose: () => void;
+  onRefresh: () => void;
+}) {
+  const [copyResult, setCopyResult] = useState<string>();
+  const active = [...workspace.designing, ...workspace.building];
+  const bands = [
+    workspace.building.length > 0 ? `${workspace.building.length} in build` : "",
+    workspace.designing.length > 0 ? `${workspace.designing.length} designing` : "",
+  ].filter(Boolean);
+  const build = workspace.open_build;
+  const activeBuild = build === undefined ? undefined : build.total_slices === undefined || build.checked_slices === undefined ?
+    "Building" : `Building · ${build.checked_slices} of ${build.total_slices} services checked`;
+  const facts = [
+    ["Project", session.project_name],
+    ["Highbay version", session.version],
+    ["Target branch", workspace.target_branch],
+    ["Changes", active.length === 0 ? undefined : `${active.length} active · ${bands.join(", ")}`],
+    ["Active build", activeBuild],
+    ["Roles", workspace.team.roles.map((role) => {
+      const { title, statusLabel } = describeRoleChip(role, role.role, active);
+      return (role.service_key === undefined ? title : `${title} · ${role.service_key}`) + ": " + statusLabel;
+    }).join(" · ")],
+  ].filter((fact): fact is [string, string] => fact[1] !== undefined && fact[1] !== "");
+  const operations = traces.map((span) => ({
+    key: span.span_id,
+    title: span.name,
+    details: (span.status === "ok" ? "Complete" : span.status === "error" ? "Failed" : "Recorded") + ` · ${span.duration_ms} ms`,
+    summary: span.summary,
+  }));
+
+  async function copy() {
+    const report = facts.map(([label, value]) => label + ": " + value);
+    if (operations.length > 0) {
+      report.push("", "Recent operations", ...operations.map(({ title, details, summary }) =>
+        [title, details, summary].filter(Boolean).join(" · ")));
+    }
+    try {
+      await navigator.clipboard.writeText(report.join("\n"));
+      setCopyResult("Support info copied.");
+    } catch {
+      setCopyResult("Clipboard unavailable. Select and copy the support info below.");
+    }
+  }
+
+  return <ModalDialog id="workspace-support" open={open} title="Support info" onClose={() => {
+    setCopyResult(undefined);
+    onClose();
+  }}>
+    <div className="workspace-actions">
+      <Button variant="secondary" onClick={() => void copy()}>Copy support info</Button>
+      <Button variant="ghost" disabled={disabled || refreshing} onClick={() => { setCopyResult(undefined); onRefresh(); }}>
+        {refreshing ? "Refreshing…" : "Refresh operations"}
+      </Button>
+    </div>
+    {copyResult === undefined ? null : <p role="status">{copyResult}</p>}
+    <dl className="support-facts" aria-label="Project status">
+      {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+    {operations.length === 0 ? null : <section aria-label="Recent operations">
+      <h3>Recent operations</h3>
+      <ul className="support-operations">{operations.map(({ key, title, details, summary }) => (
+        <li key={key}>
+          <strong>{title}</strong>
+          <span>{details}</span>
+          {summary === "" ? null : <small>{summary}</small>}
+        </li>
+      ))}</ul>
+    </section>}
+    {error === null ? null : <p role="alert">{error}</p>}
+    {!refreshed ? null : <p role="status">Operations refreshed.</p>}
+  </ModalDialog>;
+}

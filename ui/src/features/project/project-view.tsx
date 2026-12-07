@@ -3,10 +3,14 @@ import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink } from "../../ui";
 import { ROLE_TITLES } from "../../domain/roles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import type { TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceWaitingItem } from "../../types";
+import type { StudioSnapshotResult, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceWaitingItem } from "../../types";
 
 // WorkspaceReference explains the design stages and when the team needs the user.
-export function WorkspaceReference() {
+export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshotResult }) {
+  const outcome = snapshot?.flows.flatMap((flow) => flow.steps).find((step) => step.is_outcome);
+  const step = snapshot?.flows.find((flow) => flow.steps.length > 0)?.steps[0];
+  const example = snapshot?.flows.find((flow) => flow.examples.length > 0)?.examples[0];
+  const service = snapshot?.service_contracts.find((item) => item.description !== undefined);
   return (
     <div className="workspace-reference">
       <section>
@@ -15,19 +19,27 @@ export function WorkspaceReference() {
           <strong> Outcomes</strong>, <strong>Flows</strong>, <strong>Backward check</strong>,
           <strong> System boundary</strong>, and <strong>Architecture</strong> before offering a proposal.</p>
         <dl>
-          <div><dt>Outcome</dt><dd>A goal from your brief. Every complete path through a flow leads to one.</dd></div>
-          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, with named branches when conditions differ.</dd></div>
+          <div><dt>Outcome</dt><dd>A goal from your brief. Every complete path through a flow leads to one.
+            {outcome === undefined ? null : <em className="reference-example">In this project · {outcome.summary}</em>}
+          </dd></div>
+          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, with named branches when conditions differ.
+            {step === undefined ? null : <em className="reference-example">In this project · {step.summary}</em>}
+          </dd></div>
           <div><dt>Walk the design</dt><dd>Rehearse each flow and its cases beside the diagram before agreeing.</dd></div>
           <div><dt>Backward check</dt><dd>Trace each condition an outcome requires to the step that covers it.</dd></div>
           <div><dt>System boundary</dt><dd>Decide what this project handles and what other systems provide.</dd></div>
-          <div><dt>Example</dt><dd>Concrete inputs and expected results that the Tester can use to check the build.</dd></div>
+          <div><dt>Example</dt><dd>Concrete inputs and expected results that the Tester can use to check the build.
+            {example === undefined ? null : <em className="reference-example">In this project · {example.input} → {example.expect}</em>}
+          </dd></div>
         </dl>
       </section>
       <section>
         <h2>Keeping boundaries clean (Domain-Driven Design)</h2>
         <p>Architecture uses C4 diagrams to show the project as one system and the services within it.</p>
         <dl>
-          <div><dt>Data ownership</dt><dd>Each service owns its stored data. Other services use its API or event stream.</dd></div>
+          <div><dt>Data ownership</dt><dd>Each service owns its stored data. Other services use its API or event stream.
+            {service === undefined ? null : <em className="reference-example">In this project · <code>{service.service_key}</code> · {service.description}</em>}
+          </dd></div>
           <div><dt>Same words everywhere</dt><dd>Terms from the brief carry through to flows, APIs, code, and tests.</dd></div>
         </dl>
       </section>
