@@ -109,9 +109,8 @@ func (s *Server) EnsureSkeptic(ctx context.Context) error {
 	return nil
 }
 
-// StopWorkers ends the worker terminals of a build that was merged or
-// dropped. It does nothing for any other build, for a build whose workers it
-// already stopped, or while a worker still has work.
+// StopWorkers ends managed terminals for the exact paused, merged, or dropped
+// build. Pausing keeps the assignments and permits resuming the same build.
 func (s *Server) StopWorkers(ctx context.Context, build controlplane.BuildIdentity) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
@@ -127,8 +126,11 @@ func (s *Server) StopWorkers(ctx context.Context, build controlplane.BuildIdenti
 		return stateUnavailable(ctx, "assignments", err)
 	}
 	current := assignments.BuildIdentity
-	if current == nil || !sameBuild(*current, build) || !assignments.Merged && !assignments.Dropped ||
-		assignments.BuilderHasWork || assignments.TestWriterHasWork {
+	if current == nil || !sameBuild(*current, build) {
+		return nil
+	}
+	finished := assignments.Merged || assignments.Dropped
+	if !assignments.Paused && (!finished || assignments.BuilderHasWork || assignments.TestWriterHasWork) {
 		return nil
 	}
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
@@ -140,7 +142,9 @@ func (s *Server) StopWorkers(ctx context.Context, build controlplane.BuildIdenti
 			return teamUnavailable(ctx, "stop_workers", "hc")
 		}
 	}
-	s.team.lastStopped = build
+	if finished {
+		s.team.lastStopped = build
+	}
 	return nil
 }
 

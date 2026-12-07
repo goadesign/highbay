@@ -151,6 +151,8 @@ type (
 		// Merged and Dropped end workers only for the exact observed build.
 		Merged  bool
 		Dropped bool
+		// Paused means the user stopped new work on the saved build.
+		Paused bool
 		// ReportCheckInFlight prevents another test-writer invocation while its report is checked.
 		ReportCheckInFlight bool
 		// VerificationInFlight prevents a builder invocation while verification runs.
@@ -731,8 +733,9 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
 			result.BuildIdentity = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 			result.Dropped = hasProvenance && buildDropped(provenance, saved)
+			result.Paused = saved.Paused
 			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported
-			if !result.Dropped && c.usableBuild(saved) {
+			if !result.Dropped && !result.Paused && c.usableBuild(saved) {
 				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
 			}
 		}

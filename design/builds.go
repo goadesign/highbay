@@ -180,6 +180,7 @@ var EarlyAgreementReview = Type("EarlyAgreementReview", func() {
 // StartedBuild is a change's build as the user started it.
 var StartedBuild = Type("StartedBuild", func() {
 	Description("The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.")
+	Attribute("target_progress", BuildTargetProgress, "Accepted target membership, saved setup state, and whether its build work is paused.")
 	Attribute("request_revision", String, "Change Card revision the user built.")
 	Attribute("started_at", String, "When the user started this build.", func() { Format(FormatDateTime) })
 	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.")

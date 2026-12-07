@@ -43,6 +43,12 @@ type (
 		ReportNumber int `json:"report_number"`
 		// Number names this build's highbay/build-N and highbay/tests-N branches.
 		Number int `json:"number"`
+		// Targets are the build's generated targets in publication order.
+		Targets []savedBuildTarget `json:"targets,omitempty"`
+		// PendingTargets keeps accepted targets in order before branch writes.
+		PendingTargets []pendingBuildTarget `json:"pending_targets,omitempty"`
+		// Paused preserves the current build while stopping its work admission.
+		Paused bool `json:"paused,omitempty"`
 		// Base is the project commit from which this build's branches begin.
 		Base string `json:"base"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.
@@ -186,6 +192,9 @@ func decodeOpenBuild(data []byte) (buildFile, error) {
 		return buildFile{}, err
 	}
 	if err := validateStoredCoverage(saved); err != nil {
+		return buildFile{}, err
+	}
+	if err := validateBuildTargets(saved); err != nil {
 		return buildFile{}, err
 	}
 	return saved, nil

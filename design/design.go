@@ -1207,6 +1207,7 @@ var _ = Service("highbay", func() {
 	changeListMethods()
 	briefMethods()
 	buildMethods()
+	buildTargetMethods()
 	buildQueueMethods()
 	verificationReviewMethod()
 	studioMethods()
