@@ -3,6 +3,8 @@ package controlplane
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,9 +43,52 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhig
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}
 	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
+	target.LatestRun = &genhighbay.VerificationRunSummary{
+		RunID: "passed-build", State: "passed", InputsCurrent: true, AcceptedAt: open.StartedAt,
+	}
 	addWorkspaceBuild(overview, record.card.Summary, open, &projectChanges{held: view, target: target})
 	overview.AgreementSummaries = summaries
+	if proposal := record.latest().card; proposal.RequestRevision != record.card.RequestRevision {
+		for _, item := range overview.Waiting {
+			if verdict, ok := item.Request.AsVerdict(); ok && verdict.RunID == "passed-build" {
+				verdict.WaitingEnhancement = &genhighbay.WorkspaceProposal{
+					ChangeID: record.card.ChangeID, RequestRevision: proposal.RequestRevision, Summary: proposal.Summary,
+				}
+			}
+		}
+	}
 	return overview, nil
+}
+
+// ReviewVerification opens the exact passed run for this test's saved agreement.
+func (fixture earlyReviewPageFixture) ReviewVerification(
+	ctx context.Context, payload *genhighbay.ReviewVerificationPayload,
+) (*genhighbay.VerificationReviewResult, error) {
+	if payload.RunID != "passed-build" {
+		return nil, genhighbay.MakeNotFound(errors.New("The selected run does not exist."))
+	}
+	card, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: fixture.build.ChangeID})
+	if err != nil {
+		return nil, err
+	}
+	progress, agreements := viewsBuildTargetFixture(card.ChangeID, fixture.build.RequestRevision, card.Summary, "main")
+	return pageVerification(payload.RunID, progress.Target.ID, agreements, true), nil
+}
+
+// ListTargetVerifications includes the saved passed run addressed by Verdict.
+func (fixture earlyReviewPageFixture) ListTargetVerifications(
+	ctx context.Context, payload *genhighbay.ListTargetVerificationsPayload,
+) (*genhighbay.BuildVerificationList, error) {
+	if payload.TargetID != genhighbay.BuildTargetID(strings.Repeat("a", 32)) {
+		return nil, genhighbay.MakeNotFound(errors.New("The selected build does not exist."))
+	}
+	run, err := fixture.ReviewVerification(ctx, &genhighbay.ReviewVerificationPayload{RunID: "passed-build"})
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.BuildVerificationList{
+		CurrentTargetID: &run.TargetID, Runs: []*genhighbay.VerificationRun{pageRunSummary(run)},
+	}, nil
 }
 
 // TestViewsPageShowsReviewAfterAgreement reads the same verdict before and
@@ -116,13 +161,13 @@ requests.click();
 const verdict = await until(() => page.$('.workspace-waiting a[href="' + address + '"]'), "the verdict was not listed");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
-expect(page.text("main h1") === "Verification passed.", "the verdict did not show the verification result");
+expect(page.text("main h1") === "1 test passed", "the verdict did not show the verification result");
 expect(page.text('.workspace-journey [aria-current="step"]') === "Verdict", "the workspace did not mark the verdict stage");
 await control(origin, "act", { key: "file-late-review" });
 await until(() => review()?.textContent.includes(input.want), "the open verdict did not show the submitted review");
 expect(!review().textContent.includes(pending), "the old pending message remained");
 if (input.nextRevision) {
-  const next = page.$$("main a").find((link) => link.textContent.trim() === "Read the new proposal");
+  const next = page.$$("main a").find((link) => link.textContent.trim() === "Read the update");
   const query = new page.win.URLSearchParams(next?.search);
   expect(query.get("change") === input.change && query.get("revision") === input.nextRevision,
     "the review must link to the exact waiting proposal");
@@ -133,14 +178,14 @@ if (input.nextRevision) {
   await until(() => review()?.textContent.includes(input.want), "back did not recover the same verdict");
 }
 const original = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.agreedRevision + '"]');
-expect(original?.textContent.trim() === "Read what you agreed to", "the verified result lost the link to the agreement");
+expect(original?.textContent.trim() === input.agreedSummary, "the verified result lost the link to the agreement");
 original.click();
 await until(() => page.text("main h1") === input.agreedSummary && page.$(".brief-original"), "the old agreement did not reopen");
 page.win.history.back();
 await until(() => review()?.textContent.includes(input.want), "back did not recover the verification result");
 page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=another-run");
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
-await until(() => page.text("main h1") === "This result is no longer awaiting review.", "an old verdict address opened a different run");
+await until(() => page.text("main h1") === "The result could not be opened", "an old verdict address opened a different run");
 expect(review() === null, "the old verdict showed evidence from the other run");
 page.win.history.pushState(null, "", "/views?change=" + input.change);
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));

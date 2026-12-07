@@ -91,7 +91,6 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
 
 // ProjectHome shows bands only when they contain real work.
 export function ProjectHome({ workspace, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
-  const verdict = workspace.waiting.find(({ request }) => request.type === "verdict")?.request;
   if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
     workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
     return <main className="workspace-main workspace-first">
@@ -117,7 +116,7 @@ export function ProjectHome({ workspace, composer, build, setAside, mergeChecks,
         <h2>Merged</h2>
         {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}
           change={change} onNavigate={onNavigate}
-          verdictRunID={verdict?.type === "verdict" && verdict.value.change_id === change.change_id ? verdict.value.run_id : undefined} />)}</ul>}
+          verdictRunID={change.run_id} />)}</ul>}
         {mergeChecks.length === 0 ? null : <div className="workspace-actions">
           {mergeChecks.map(({ id, title, run, disabled }) => <Button key={id} variant="secondary" onClick={run} disabled={disabled}>
             Run checks again for {title}

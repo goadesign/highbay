@@ -18,7 +18,7 @@ interface BuildAgreementRow {
 }
 
 // The confirmation retains the exact action and consequence shown when the menu opened.
-interface SetAsideSelection {
+export interface SetAsideSelection {
   title: string;
   endsBuild: boolean;
   hasDependentChanges: boolean;
@@ -72,6 +72,7 @@ interface BuildViewProps {
   verdict?: WorkspaceAddress;
   onAddWaiting?: () => void;
   activity?: React.ReactNode;
+  onTry?: () => void;
   agreedDesign?: React.ReactNode;
   testFeedback?: React.ReactNode;
   notice?: string;
@@ -256,7 +257,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 
 // BuildView shows waiting agreements separately from the ones being built.
 export function BuildView({
-  heading, services, included, waiting, proposals, onNavigate, verdict, onAddWaiting, activity, agreedDesign, testFeedback, notice, recovery, controls, busy,
+  heading, services, included, waiting, proposals, onNavigate, verdict, onAddWaiting, activity, onTry, agreedDesign, testFeedback, notice, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
@@ -272,6 +273,7 @@ export function BuildView({
           </div>}
         </header>
         {verdict === undefined ? null : <WorkspaceLink address={verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
+        {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try running services</Button>}
         {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
         {recovery === undefined ? null : <Alert variant="warning">
           <p>{recovery.reason}</p>
@@ -402,7 +404,7 @@ function BuildActionMenu({ label, action, onSelect }: { label: string; action: s
 }
 
 // SetAsideDialog explains whether the build continues and invokes the exact action shown.
-function SetAsideDialog({ selection, busy, onClose }: {
+export function SetAsideDialog({ selection, busy, onClose }: {
   selection: SetAsideSelection | undefined;
   busy: boolean;
   onClose: () => void;
