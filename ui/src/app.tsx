@@ -17,18 +17,23 @@ import { ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement } from "./features/proposal/proposal-agreement";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
 import { InspectView } from "./features/inspect/inspect-view";
+import { DesignUpdates } from "./features/inspect/design-updates";
+import { keepDocumentDrafts } from "./features/inspect/document-drafts";
+import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, Textarea, WorkspaceBar, WorkspaceLink,
-  renderMessageMarkdown, type QuestionDraft,
+  Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, Textarea, TextInput, WorkspaceBar, WorkspaceLink,
+  renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ROLE_TITLES, type AgentRole } from "./domain/roles";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { encodeAttachments } from "./domain/attachments";
+import { matchingGeneratedMarkers } from "./domain/document-text";
+import { designChangePosition } from "./domain/design-path";
 import { send } from "./transport";
 import type {
   BrowserSessionResult, ChangeCardResult, ListTeamAgentOptionsResponseBody, OperationName, Operations,
-  ProposedRevisionItem, RoleAgentChoice, StudioSnapshotResult, SubmittedBrief, TeamConversation, TeamRoleState,
+  DesignUpdateItem, ProposedRevisionItem, RoleAgentChoice, StudioSnapshotResult, SubmittedBrief, TeamConversation, TeamRoleState,
   TraceSpan, UpdateStatusResult, WorkspaceOverview,
 } from "./types";
 const sessionKey = "highbay.session";
@@ -39,6 +44,10 @@ const updateDeadlineMS = 30000;
 
 type SessionStatus = "starting" | "active" | "ended" | "signed-out";
 type AgentsTab = "channel" | "terminals" | "models";
+type DesignNoteContext =
+  | { kind: "correction" }
+  | { kind: "walk"; location: string; flowKey: string }
+  | { kind: "document"; location: string };
 
 function browserLink(): string | null {
   return new URLSearchParams(window.location.hash.slice(1)).get("link") || null;
@@ -50,6 +59,21 @@ function storedValue(key: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** lastDocumentEdit finds the last accepted update for a file that matches the requested state. */
+function lastDocumentEdit(items: readonly DesignUpdateItem[], file: string, match: (status: DesignUpdateItem["status"]) => boolean) {
+  for (let index = items.length - 1; index >= 0; index--) {
+    const item = items[index];
+    if (item.input.kind === "document_edit" && item.input.path === file && match(item.status)) {
+      return { update_id: item.update_id, source: item.source, input: item.input, status: item.status };
+    }
+  }
+}
+
+/** pendingDocumentEdit finds the accepted text still in progress for this file. */
+function pendingDocumentEdit(items: readonly DesignUpdateItem[], file: string) {
+  return lastDocumentEdit(items, file, ({ state }) => state === "pending" || state === "applying" || state === "needs_attention");
 }
 
 function saveStoredValue(key: string, value: string | null) {
@@ -121,6 +145,7 @@ export function bootstrapViewsPage() {
     brief: SubmittedBrief;
     card?: ChangeCardResult;
     design?: { revision: ChangeCardResult | ProposedRevisionItem; snapshot: StudioSnapshotResult };
+    earlierDesign?: StudioSnapshotResult;
   } | null = null;
   let readError: string | null = null;
   let subjectError: string | null = null;
@@ -156,9 +181,13 @@ export function bootstrapViewsPage() {
   let channelError: string | null = null;
   let channelReadError: string | null = null;
   let designNote: { key: string; changeID: string; subject: string; words: string; error: string | null;
-    walk?: { location: string; flowKey: string } } | null = null;
+    context: DesignNoteContext } | null = null;
   let sentWalkNote: { location: string; words: string } | null = null;
   let sendingDesignNote = false;
+  let openDesignUpdates: string | null = null;
+  let designUpdatePending = false;
+  let designUpdateError: string | null = null;
+  let editablePath: { changeID: string; file: string; path?: string; error?: string } | null = null;
   let terminal: TeamRoleState | null = null;
   let terminalAutoFocus = false;
   let restartRole = false;
@@ -174,13 +203,20 @@ export function bootstrapViewsPage() {
   let updateProgress: UpdateProgress | null = null;
   let buildChanged = false;
   let confirmedReload = false;
+  const documentDrafts = keepDocumentDrafts({
+    submit: (input) => request("submit_design_update", input),
+    available: () => sessionStatus === "active" && !reconnecting && pendingLink === null,
+    changed: render,
+    refresh: () => { void refresh(); },
+  });
+  const exportAgreed: AgreedDiagramExport = (input) => request("export_agreed_design_view", input);
 
   function unsaved(): boolean {
     const key = proposalAnswerKey(address);
     const answer = answerDraft?.key === key ? answerDraft.value : readProposalAnswer(key);
     return draft.words.length > 0 || draft.fileNames.length > 0 ||
       channelWords.length > 0 || channelFiles.length > 0 || (designNote?.words.length ?? 0) > 0 ||
-      answer.choice !== "" || answer.words !== "";
+      answer.choice !== "" || answer.words !== "" || documentDrafts.unsent().length > 0;
   }
 
   function saveDraft(next: BriefDraft) {
@@ -216,8 +252,9 @@ export function bootstrapViewsPage() {
     const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
       (next.kind === "change" && next.proposal?.design !== undefined);
     const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && next.kind === "change" &&
-      content?.brief.change_id === next.id && content.design !== undefined &&
-      next.proposal?.revision === content.design.revision.request_revision;
+      content?.brief.change_id === next.id && next.proposal !== undefined &&
+      (next.proposal.revision === content.design?.revision.request_revision ||
+        next.proposal.design !== undefined && next.proposal.revision === content.earlierDesign?.request_revision);
     const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && mergedDesign !== null && subjectError === null;
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
@@ -296,6 +333,7 @@ export function bootstrapViewsPage() {
           subjectError = null;
         } else {
           const card = proposal.result;
+          documentDrafts.observe(card.change_id, card.design_updates?.items ?? []);
           if (current.kind === "verdict" || verdictAt(current, card, latest.waiting) !== undefined) {
             selected = { brief: brief.result, card };
             subjectError = null;
@@ -303,15 +341,18 @@ export function bootstrapViewsPage() {
             const revision = current.proposal === undefined
               ? card.proposed_revision ?? card
               : card.proposed_revision?.request_revision === current.proposal.revision ? card.proposed_revision : card;
-            if (current.proposal !== undefined && revision.request_revision !== current.proposal.revision) {
+            const earlier = current.proposal !== undefined && revision.request_revision !== current.proposal.revision;
+            if (earlier && current.proposal?.design === undefined) {
               subjectError = "This proposal has changed.";
             } else {
+              const requested = current.proposal?.revision ?? revision.request_revision;
               const snapshot = await request("get_studio_snapshot", {
-                change_id: current.id, request_revision: revision.request_revision,
+                change_id: current.id, request_revision: requested,
               }, controller.signal);
               if (controller.signal.aborted) return false;
-              if (snapshot.ok && snapshot.result.request_revision === revision.request_revision) {
-                selected = { brief: brief.result, card, design: { revision, snapshot: snapshot.result } };
+              if (snapshot.ok && snapshot.result.request_revision === requested) {
+                selected = earlier ? { brief: brief.result, card, earlierDesign: snapshot.result } :
+                  { brief: brief.result, card, design: { revision, snapshot: snapshot.result } };
                 subjectError = null;
               } else if (!snapshot.ok && snapshot.kind === "session") return false;
               else {
@@ -325,6 +366,7 @@ export function bootstrapViewsPage() {
     workspace = latest;
     reconnecting = false;
     readError = null;
+    documentDrafts.resume();
     render();
     const agreement = selected?.design?.snapshot.agreement?.state;
     if (!agentOptionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
@@ -544,9 +586,10 @@ export function bootstrapViewsPage() {
     return result.ok;
   }
 
-  function openDesignNote(changeID: string, subject: string, walk?: { location: string; flowKey: string }) {
-    const key = "highbay.design-note:" + (walk?.location ?? changeID + ":" + subject);
-    designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, walk };
+  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext = { kind: "correction" }) {
+    const key = "highbay.design-note:" + (context.kind === "walk" ? context.location :
+      (context.kind === "document" ? context.location : changeID) + ":" + subject);
+    designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
     render();
   }
 
@@ -590,13 +633,16 @@ export function bootstrapViewsPage() {
     sendingDesignNote = true;
     note.error = null;
     render();
+    const context = note.context;
+    const quote = "> " + note.subject.replaceAll("\n", "\n> ");
+    const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location :
+      context.kind === "document" ? note.words + "\n\n" + quote + "\n\nDesign document: " + context.location :
+        "Correction for change " + note.changeID + "\n\n" + quote + "\n\n" + note.words;
     const result = await request("send_team_message", {
       to: "guide",
-      text: note.walk === undefined
-        ? "Correction for change " + note.changeID + "\n\n> " + note.subject.replaceAll("\n", "\n> ") + "\n\n" + note.words
-        : note.words + "\n\nDesign in view: " + note.walk.location,
-      context: note.walk === undefined ? undefined : { type: "story_flow", value: {
-        change_id: note.changeID, flow_key: note.walk.flowKey, story: note.subject,
+      text,
+      context: context.kind !== "walk" ? undefined : { type: "story_flow", value: {
+        change_id: note.changeID, flow_key: context.flowKey, story: note.subject,
       } },
       attachments: [],
     });
@@ -604,10 +650,60 @@ export function bootstrapViewsPage() {
     if (result.ok) {
       saveStoredValue(note.key, null);
       if (designNote === note) designNote = null;
-      status.textContent = "Correction sent to the Architect.";
-      if (note.walk === undefined) openAgents();
-      else sentWalkNote = { location: note.walk.location, words: note.words };
+      status.textContent = context.kind === "document" ? "Question sent to the Architect." : "Correction sent to the Architect.";
+      if (context.kind === "walk") sentWalkNote = { location: context.location, words: note.words };
+      else openAgents();
     } else note.error = result.message;
+    render();
+  }
+
+  async function changeDesignUpdate<K extends "cancel_design_update" | "resolve_design_update" | "undo_design_update" | "restore_design_revision">(
+    operation: K, payload: Operations[K]["request"], retryKey?: string,
+  ) {
+    if (designUpdatePending || sessionStatus !== "active" || reconnecting) return;
+    designUpdatePending = true;
+    designUpdateError = null;
+    render();
+    const outcome = await request(operation, payload);
+    designUpdatePending = false;
+    if (outcome.ok) {
+      if (retryKey !== undefined) saveStoredValue(retryKey, null);
+      await refresh();
+    }
+    else designUpdateError = outcome.message;
+    render();
+  }
+
+  function requestDesignAction(changeID: string, revision: string, action: "undo" | "restore", target: string) {
+    const retryKey = "highbay.design-action:" + JSON.stringify([changeID, revision, action, target]);
+    const idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
+    saveStoredValue(retryKey, idempotencyKey);
+    if (action === "undo") {
+      void changeDesignUpdate("undo_design_update", { change_id: changeID, update_id: target, idempotency_key: idempotencyKey }, retryKey);
+    } else {
+      void changeDesignUpdate("restore_design_revision", {
+        change_id: changeID, base_revision: revision, target_revision: target, idempotency_key: idempotencyKey,
+      }, retryKey);
+    }
+  }
+
+  async function copyEditablePath(changeID: string, revision: string, file: string) {
+    const opening = { changeID, file };
+    editablePath = opening;
+    render();
+    const outcome = await request("open_design_document", { change_id: changeID, request_revision: revision, path: file });
+    if (editablePath !== opening) return;
+    if (!outcome.ok) editablePath = { ...opening, error: outcome.message };
+    else {
+      const path = outcome.result.editable_path;
+      try {
+        await navigator.clipboard.writeText(path);
+        status.textContent = "Editable path copied.";
+        if (editablePath === opening) editablePath = null;
+      } catch {
+        if (editablePath === opening) editablePath = { ...opening, path };
+      }
+    }
     render();
   }
 
@@ -798,7 +894,7 @@ export function bootstrapViewsPage() {
       ? questionDraft.choice.slice("option:".length) : questionDraft.words;
     notices.render(<>
       {sessionStatus === "ended" ? (
-        <SessionEndedNotice unsavedLines={[draft.words, channelWords, designNote?.words ?? "", unsentAnswer].filter(Boolean)}
+        <SessionEndedNotice unsavedLines={[draft.words, channelWords, designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
           fileNames={[...draft.fileNames, ...channelFiles.map((file) => file.name)]} />
       ) : null}
       {readError !== null && workspace !== null && sessionStatus === "active" ? (
@@ -826,9 +922,14 @@ export function bootstrapViewsPage() {
               designNote = null;
               if (answerKey !== null) saveStoredValue(answerKey, null);
               answerDraft = null;
+              documentDrafts.discard();
               void signIn(link);
             }}>Open link and discard unsent text</Button>
-            <Button variant="ghost" onClick={() => { pendingLink = null; render(); }}>Stay on this page</Button>
+            <Button variant="ghost" onClick={() => {
+              pendingLink = null;
+              documentDrafts.resume();
+              render();
+            }}>Stay on this page</Button>
           </div>
         </section>
       ) : null}
@@ -875,6 +976,15 @@ export function bootstrapViewsPage() {
       unreadable.find((change) => change.change_id === current)?.summary;
     const card = selected?.card;
     const successor = card?.proposed_revision;
+    const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : undefined;
+    const selectedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
+    const changeUpdates = card?.design_updates;
+    const pendingUpdates = changeUpdates?.pending_count ?? 0;
+    const historyButton = card === undefined || changeUpdates === undefined ? undefined : (
+      <Button variant="ghost" onClick={() => { openDesignUpdates = card.change_id; designUpdateError = null; render(); }}>
+        {pendingUpdates > 0 ? `Design updates · ${pendingUpdates} pending` : "Design updates"}
+      </Button>
+    );
     const verdict = card !== undefined && (subjectError === null || reconnecting) ? verdictAt(address, card, waiting) : undefined;
     const composer = (
       <BriefComposer first={!projectHasChanges}
@@ -937,6 +1047,19 @@ export function bootstrapViewsPage() {
         <h1>This result is no longer awaiting review.</h1>
         <WorkspaceLink address={{ kind: "change", id: address.id }} onNavigate={navigate}>Open the current change</WorkspaceLink>
       </main>;
+    } else if (address.kind === "change" && address.proposal?.design !== undefined && selected?.earlierDesign !== undefined) {
+      const position = address.proposal.design;
+      const newerRevision = successor?.request_revision ?? card?.request_revision;
+      body = <InspectView snapshot={selected.earlierDesign} position={address.proposal.design} historical
+        exportAgreed={exportAgreed}
+        subject={{ title: "Earlier design", changeID: address.id, revision: address.proposal.revision }}
+        onNavigate={(next) => navigate(next, selected)} documentHistory={<>
+          {position.kind !== "document" || newerRevision === undefined ? null : (
+            <WorkspaceLink address={{ kind: "change", id: address.id, proposal: { revision: newerRevision, design: position } }}
+              onNavigate={(next) => navigate(next, selected)}>Open current design</WorkspaceLink>
+          )}
+          {historyButton}
+        </>} />;
     } else if (address.kind === "change" && selected?.design !== undefined) {
       const { brief, design } = selected;
       const savedCard = selected.card;
@@ -961,11 +1084,62 @@ export function bootstrapViewsPage() {
       const walk = address.proposal?.walk;
       const walkLocation = walk?.kind !== "flow" ? undefined : workspaceURL({ kind: "change", id: changeID,
         proposal: { revision: requestRevision, walk: { kind: "flow", flowKey: walk.flowKey, path: walk.path } } });
-      const inlineNote = walkLocation !== undefined && designNote?.walk?.location === walkLocation ? designNote : null;
+      const inlineNote = designNote?.context.kind === "walk" && designNote.context.location === walkLocation ? designNote : null;
       const sentNote = walkLocation !== undefined && sentWalkNote?.location === walkLocation ? sentWalkNote : null;
       const walkFlowKeys = new Set(design.snapshot.proposal_flow_keys);
       const walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key));
       const proposalDisabled = disabled || proposalPending || subjectError !== null;
+      const currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision);
+      const updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates");
+      const documentEditing: DocumentEditing | undefined = !currentDesign || changeUpdates === undefined ||
+        workspace.merged.some((item) => item.change_id === changeID) ? undefined : {
+        disabled: proposalDisabled,
+        read: (file, evaluated) => {
+          const update = pendingDocumentEdit(changeUpdates.items, file);
+          if (update?.source === "outside_file" && !matchingGeneratedMarkers(evaluated, update.input.markdown)) return undefined;
+          return update === undefined ? documentDrafts.read(changeID, file, { from: { kind: "revision", request_revision: requestRevision } }, evaluated) :
+            documentDrafts.read(changeID, file, { from: { kind: "update", update_id: update.update_id } }, update.input.markdown);
+        },
+        actions: (file) => {
+          const path = editablePath?.changeID === changeID && editablePath.file === file ? editablePath : undefined;
+          const opening = path !== undefined && path.path === undefined && path.error === undefined;
+          return <Button variant="ghost" disabled={proposalDisabled || opening} onClick={() => void copyEditablePath(changeID, requestRevision, file)}>
+            {opening ? "Opening…" : "Copy path"}
+          </Button>;
+        },
+        pending: (file) => documentDrafts.status(changeID, file).accepted || pendingDocumentEdit(changeUpdates.items, file) !== undefined,
+        feedback: (file, jump) => {
+          const path = editablePath?.changeID === changeID && editablePath.file === file ? editablePath : undefined;
+          const draft = documentDrafts.status(changeID, file);
+          const pending = pendingDocumentEdit(changeUpdates.items, file);
+          const applied = lastDocumentEdit(changeUpdates.items, file, (status) =>
+            status.state === "applied" && status.request_revision === requestRevision);
+          const dismissKey = applied === undefined ? undefined : "highbay.design-result:" + JSON.stringify([changeID, applied.update_id]);
+          return <div className="document-update-feedback">
+            {path?.error === undefined ? null : <p role="alert">{path.error}</p>}
+            {draft.error === null ? null : <div role="alert"><p>{draft.error}</p>
+              <Button variant="ghost" disabled={proposalDisabled} onClick={draft.retry}>Retry save</Button>
+            </div>}
+            {pending?.source === "outside_file" ? <div className="workspace-actions">
+              <p role="status">This file changed on disk.</p>
+              {jump === undefined ? null : <Button variant="ghost" onClick={jump}>Jump to change</Button>}
+            </div> :
+              draft.sending ? <p role="status">Saving…</p> : null}
+            {applied?.status.state !== "applied" || (applied.status.changes.length === 0 && !applied.status.reworded) ||
+              (dismissKey !== undefined && storedValue(dismissKey) !== null) ? null : (
+              <div className="workspace-actions">
+                <strong>{applied.status.changes.length === 0 ? "Reworded by Architect" : "Updated design"}</strong>
+                {applied.status.changes.map((change) => <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])}
+                  address={{ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designChangePosition(change) } }}
+                  onNavigate={(next) => navigate(next, selected)}>{change.title}</WorkspaceLink>)}
+                <Button variant="ghost" disabled={proposalDisabled || designUpdatePending}
+                  onClick={() => requestDesignAction(changeID, requestRevision, "undo", applied.update_id)}>Undo</Button>
+                {dismissKey === undefined ? null : <Button variant="ghost" onClick={() => { saveStoredValue(dismissKey, "true"); render(); }}>Dismiss</Button>}
+              </div>
+            )}
+          </div>;
+        },
+      };
       const launchChoices = agents.length > 0 ? (
           <LaunchChoicesBox roles={buildRoles} choices={buildChoices} agents={agents}
             skipPermissions={launchDraft.skipPermissions}
@@ -996,9 +1170,14 @@ export function bootstrapViewsPage() {
         }, { kind: "change", id: changeID })} />;
       body = address.proposal?.design !== undefined ? (
         <InspectView snapshot={design.snapshot} position={address.proposal.design} onNavigate={(next) => navigate(next, selected)}
+          documentEditing={documentEditing} documentHistory={historyButton} exportAgreed={exportAgreed}
+          onDocumentQuestion={(file, passage) => openDesignNote(changeID, passage, { kind: "document", location: workspaceURL({
+            kind: "change", id: changeID, proposal: { revision: requestRevision, design: { kind: "document", file } },
+          }) })}
           subject={{ title: design.revision.summary, changeID, revision: requestRevision }} />
       ) : walk !== undefined ? (
         <WalkView key={requestRevision} changeID={changeID} revision={requestRevision} position={walk}
+          exportAgreed={exportAgreed}
           flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
           snapshot={design.snapshot} agreement={agreement} disabled={proposalDisabled}
           note={inlineNote === null ? sentNote === null ? undefined : (
@@ -1007,8 +1186,13 @@ export function bootstrapViewsPage() {
             saving={sendingDesignNote} disabled={proposalDisabled} onWords={draftDesignNote}
             onCancel={() => { designNote = null; render(); }} onSend={() => void sendDesignNote()} />}
           onNavigate={(next) => navigate(next, selected)} onCorrect={(subject) => openDesignNote(changeID, subject,
-            walkLocation === undefined || walk.kind !== "flow" ? undefined : { location: walkLocation, flowKey: walk.flowKey })} />
+            walkLocation === undefined || walk.kind !== "flow" ? undefined : { kind: "walk", location: walkLocation, flowKey: walk.flowKey })} />
       ) : <ProposalView key={requestRevision} revision={design.revision} snapshot={design.snapshot}
+        updateNotice={updateBlocker === undefined ? undefined :
+          <div className="workspace-actions" role="status">
+            <strong>{updateBlocker.message}</strong>
+            {historyButton}
+          </div>}
         decisionKey={address.proposal?.decision} questionsToAnswer={questionsToAnswer} original={<OriginalBrief brief={brief} />}
         boundary={boundary === undefined ? undefined : renderMessageMarkdown(boundary)}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
@@ -1112,17 +1296,41 @@ export function bootstrapViewsPage() {
           else openAgents();
         }} />
       {body}
-      <ModalDialog id="workspace-design-note" open={designNote !== null && designNote.walk === undefined} title="Tell the Architect what should change"
+      <ModalDialog id="highbay-workspace-editable-file" open={editablePath?.path !== undefined} title="Editable file"
+        onClose={() => { editablePath = null; render(); }}>
+        <TextInput aria-label="Editable file path" value={editablePath?.path ?? ""} readOnly
+          onFocus={(event) => event.currentTarget.select()} />
+      </ModalDialog>
+      {card === undefined || changeUpdates === undefined ? null : (
+        <DesignUpdates key={card.change_id} changeID={card.change_id} revision={successor?.request_revision ?? card.request_revision}
+          updates={changeUpdates} open={openDesignUpdates === card.change_id || selectedUpdate !== undefined} selected={selectedUpdate}
+          disabled={disabled || designUpdatePending} error={designUpdateError}
+          onClose={() => {
+            openDesignUpdates = null;
+            if (addressedDocument?.design?.kind === "document" && selectedUpdate !== undefined) {
+              navigate({ kind: "change", id: card.change_id, proposal: {
+                revision: addressedDocument.revision, design: { ...addressedDocument.design, update: undefined },
+              } }, selected);
+            } else render();
+          }}
+          onNavigate={(next) => { openDesignUpdates = null; navigate(next, selected); }}
+          onCancel={(updateID) => void changeDesignUpdate("cancel_design_update", { change_id: card.change_id, update_id: updateID })}
+          onResolve={(updateID, resolution) => void changeDesignUpdate("resolve_design_update", { change_id: card.change_id, update_id: updateID, resolution })}
+          onUndo={(id) => requestDesignAction(card.change_id, successor?.request_revision ?? card.request_revision, "undo", id)}
+          onRestore={(revision) => requestDesignAction(card.change_id, successor?.request_revision ?? card.request_revision, "restore", revision)} />
+      )}
+      <ModalDialog id="workspace-design-note" open={designNote !== null && designNote.context.kind !== "walk"}
+        title={designNote?.context.kind === "document" ? "Ask the Architect" : "Tell the Architect what should change"}
         dismissible={!sendingDesignNote} onClose={() => { designNote = null; render(); }}
         footer={<Button variant="primary" type="submit" form="workspace-design-note-form"
           disabled={disabled || sendingDesignNote || (designNote?.words.trim() ?? "") === ""}>
-          {sendingDesignNote ? "Sending…" : "Send correction"}
+          {sendingDesignNote ? "Sending…" : designNote?.context.kind === "document" ? "Send question" : "Send correction"}
         </Button>}>
         {designNote === null ? null : (
           <>
             <blockquote>{designNote.subject}</blockquote>
             <form id="workspace-design-note-form" onSubmit={(event) => { event.preventDefault(); void sendDesignNote(); }}>
-              <Textarea aria-label="Correction" value={designNote.words}
+              <Textarea aria-label={designNote.context.kind === "document" ? "Question" : "Correction"} value={designNote.words}
                 rows={4} maxLength={3000} readOnly={sendingDesignNote}
                 onChange={(event) => draftDesignNote(event.currentTarget.value)} />
             </form>
@@ -1136,7 +1344,8 @@ export function bootstrapViewsPage() {
           referenceOpen = false;
           openSupport();
         }}>Support info <Icon name="arrow" /></Button>}>
-        <WorkspaceReference snapshot={address.kind === "project-design" ? mergedDesign ?? undefined : selected?.design?.snapshot} />
+        <WorkspaceReference snapshot={address.kind === "project-design" ? mergedDesign ?? undefined :
+          selected?.earlierDesign ?? selected?.design?.snapshot} />
       </ModalDialog>
       <SupportInfo open={supportOpen} session={session} workspace={workspace} traces={traces}
         refreshing={supportRefreshing} refreshed={supportRefreshed} error={supportError} disabled={disabled}

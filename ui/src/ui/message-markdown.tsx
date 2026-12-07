@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 interface MarkdownOptions {
   heading?: (text: string, level: number, key: string, content: React.ReactNode) => React.ReactNode;
   link?: (text: string, destination: string, key: string) => React.ReactNode;
+  paragraph?: (firstLine: number, pastLastLine: number, key: string, content: React.ReactNode) => React.ReactNode;
 }
 
 function isGfmTableDelimiter(line: string): boolean {
@@ -290,6 +291,7 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
       continue;
     }
 
+    const firstLine = index;
     const paragraphLines: string[] = [lines[index++]];
     while (
       index < lines.length &&
@@ -298,16 +300,14 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
     ) {
       paragraphLines.push(lines[index++]);
     }
-    blocks.push(
-      <p key={"p-" + index} >
-        {paragraphLines.map((pLine, pIdx) => (
-          <React.Fragment key={String(pIdx)}>
-            {pIdx > 0 ? <br /> : null}
-            {inline(pLine)}
-          </React.Fragment>
-        ))}
-      </p>
-    );
+    const key = "p-" + index;
+    const content = paragraphLines.map((pLine, pIdx) => (
+      <React.Fragment key={String(pIdx)}>
+        {pIdx > 0 ? <br /> : null}
+        {inline(pLine)}
+      </React.Fragment>
+    ));
+    blocks.push(options?.paragraph === undefined ? <p key={key}>{content}</p> : options.paragraph(firstLine, index, key, content));
   }
 
   return blocks.length > 0 ? blocks : <p>{text}</p>;

@@ -6579,6 +6579,11 @@ export function isChangeListVersion(value: unknown): value is ChangeListVersion 
   return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
 }
 
+// isDesignUpdateBase validates a parsed answer against the generated DesignUpdateBase schema.
+export function isDesignUpdateBase(value: unknown): value is DesignUpdateBase {
+  return matchesSchema(value, { $ref: "#/$defs/DesignUpdateBase" });
+}
+
 // isDesignUpdateItem validates a parsed answer against the generated DesignUpdateItem schema.
 export function isDesignUpdateItem(value: unknown): value is DesignUpdateItem {
   return matchesSchema(value, { $ref: "#/$defs/DesignUpdateItem" });

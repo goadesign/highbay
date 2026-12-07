@@ -47,7 +47,7 @@ opened a view expecting that result.
 | `Stage` | Show where the Architect is in the design. |
 | `Ledger`, `LedgerRow` | List design items and give each correction its own subject. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
-| `DesignDiagram` | Fit a named scope with Model, select items, and download the drawing. |
+| `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `TerminalPane` | Attach to a role's existing terminal using a fresh ticket and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |
 

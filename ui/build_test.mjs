@@ -1,6 +1,7 @@
 // These tests exercise the failure consumer from both the unmodified generated
 // server contract and authored schemas for additional composition cases.
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -76,6 +77,108 @@ function generatedConsumer(openApi) {
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams, console });
   return module.exports;
 }
+
+test("document autosaves retry the same input and chain later words to the saved edit", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/features/inspect/document-drafts.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  const scheduled = new Map();
+  const stored = new Map();
+  let timer = 0;
+  const window = {
+    setTimeout: (next) => { scheduled.set(++timer, next); return timer; },
+    clearTimeout: (id) => scheduled.delete(id),
+    sessionStorage: {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+      removeItem: (key) => stored.delete(key),
+    },
+  };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, window, crypto: webcrypto, URLSearchParams });
+  const sent = [];
+  let answer;
+  const openEditor = () => module.exports.keepDocumentDrafts({
+    submit: (input) => { sent.push(input); return new Promise((resolve) => { answer = resolve; }); },
+    available: () => true, changed: () => {}, refresh: () => {},
+  });
+  const drafts = openEditor();
+  function tick() {
+    assert.equal(scheduled.size, 1);
+    const [[id, callback]] = scheduled;
+    scheduled.delete(id);
+    callback();
+  }
+  const settled = () => new Promise(setImmediate);
+  const change = "delivery";
+  const file = "docs/design/index.md";
+  const editor = drafts.read(change, file, { from: { kind: "revision", request_revision: "original" } }, "Notify after 5 minutes.");
+  editor.write("Notify after 10 minutes.");
+  tick();
+  answer({ ok: false, kind: "network", status: 0, message: "Connection lost" });
+  await settled();
+  assert.equal(drafts.status(change, file).error, "Connection lost");
+  drafts.status(change, file).retry();
+  assert.equal(sent[1].idempotency_key, sent[0].idempotency_key);
+  assert.equal(sent[1].markdown, sent[0].markdown);
+  answer({ ok: true, result: { update_id: "first" } });
+  await settled();
+  drafts.observe(change, [{ update_id: "first" }]);
+  editor.write("Notify after 15 minutes.");
+  tick();
+  assert.equal(sent[2].base.from.kind, "update");
+  assert.equal(sent[2].base.from.update_id, "first");
+  editor.write("Notify after 20 minutes.");
+  answer({ ok: true, result: { update_id: "second" } });
+  await settled();
+  tick();
+  assert.equal(sent[3].base.from.update_id, "second");
+  assert.equal(sent[3].markdown, "Notify after 20 minutes.");
+  answer({ ok: true, result: { update_id: "third" } });
+  await settled();
+  drafts.observe(change, [{ update_id: "third" }]);
+  assert.equal(drafts.unsent().length, 0);
+  assert.equal(stored.size, 0);
+
+  editor.write("Notify after 25 minutes.");
+  tick();
+  answer({ ok: false, kind: "network", status: 0, message: "Connection lost" });
+  await settled();
+  const reopened = openEditor();
+  const current = reopened.read(change, file, { from: { kind: "revision", request_revision: "newer" } }, "Newer proposal.");
+  assert.equal(current.markdown, "Notify after 25 minutes.");
+  reopened.resume();
+  tick();
+  assert.equal(sent[5].idempotency_key, sent[4].idempotency_key);
+  assert.equal(sent[5].base.from.update_id, "third");
+  assert.equal(sent[5].markdown, sent[4].markdown);
+  answer({ ok: true, result: { update_id: "fourth" } });
+  await settled();
+  reopened.observe(change, [{ update_id: "fourth" }]);
+  assert.equal(stored.size, 0);
+
+  current.write("Send this update.");
+  tick();
+  const oldReply = answer;
+  current.write("Discard these unsent words.");
+  reopened.discard();
+  assert.equal(stored.size, 0);
+  assert.equal(scheduled.size, 0);
+
+  const fresh = reopened.read(change, file, { from: { kind: "revision", request_revision: "fresh" } }, "Read from the new link.");
+  fresh.write("Save this from the new link.");
+  tick();
+  assert.equal(sent.at(-1).base.from.request_revision, "fresh");
+  oldReply({ ok: true, result: { update_id: "accepted-before-discard" } });
+  await settled();
+  assert.equal(scheduled.size, 0, "the old reply must not reschedule a discarded draft");
+  assert.equal(reopened.status(change, file).sending, true);
+  answer({ ok: true, result: { update_id: "accepted-after-discard" } });
+  await settled();
+  reopened.observe(change, [{ update_id: "accepted-after-discard" }]);
+  assert.equal(stored.size, 0);
+});
 
 test("declared typed failures preserve the change identity and submission time", () => {
   const generated = consumer();

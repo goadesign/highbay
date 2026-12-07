@@ -193,6 +193,10 @@ export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onO
             <li key={waitingKey(request)}>
               <WorkspaceLink address={request.type === "verdict"
                 ? { kind: "verdict", id: request.value.change_id, runID: request.value.run_id }
+                : request.type === "design_update" ? {
+                  kind: "change", id: request.value.change_id,
+                  proposal: { revision: request.value.request_revision, design: { kind: "document", update: request.value.update_id } },
+                }
                 : {
                   kind: "change", id: request.value.change_id,
                   proposal: {
@@ -200,12 +204,13 @@ export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onO
                     decision: request.type === "question" ? request.value.decision_key : undefined,
                   },
                 }} onNavigate={onNavigate}>
-                <Badge variant={request.type === "question" ? "accent" : "success"}>
-                  {request.type === "question" ? "Question" : request.type === "verdict" ? "Verdict" : "Proposal"}
+                <Badge variant={request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success"}>
+                  {request.type === "design_update" ? "Design update" :
+                    request.type === "question" ? "Question" : request.type === "verdict" ? "Verdict" : "Proposal"}
                 </Badge>
                 <strong>{request.value.summary}</strong>
                 <span className="workspace-request-detail">
-                  {request.type === "question" ? request.value.prompt :
+                  {request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt :
                     request.type === "verdict" ? "Verification passed" : "Awaiting review"}
                 </span>
                 <Icon name="chevron" />
@@ -235,6 +240,7 @@ const smallCounts = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", 
 
 // waitingKey distinguishes separate questions and results for the same change.
 function waitingKey(request: Exclude<WorkspaceWaitingItem["request"], { type: "agent" }>) {
+  if (request.type === "design_update") return request.value.change_id + "/design_update/" + request.value.update_id;
   return request.value.change_id + "/" + request.type +
     (request.type === "question" ? "/" + request.value.decision_key : "");
 }

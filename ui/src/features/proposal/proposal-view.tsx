@@ -13,6 +13,7 @@ interface ProposalViewProps {
   decisionKey: string | undefined;
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
+  updateNotice?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
   disabled: boolean;
@@ -34,7 +35,7 @@ interface ProposalViewProps {
 
 // ProposalView presents the owner's evaluated facts and gate without recomputing readiness.
 export function ProposalView({
-  revision, snapshot, decisionKey, questionsToAnswer, original, boundary, privateSources, disabled, error, draft, onDraft, onOpenCurrent, onOpenAgreed,
+  revision, snapshot, decisionKey, questionsToAnswer, original, updateNotice, boundary, privateSources, disabled, error, draft, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
   onDecision, onAnswer, onDecline, onCorrect,
 }: ProposalViewProps) {
@@ -84,6 +85,7 @@ export function ProposalView({
   return (
     <main className="workspace-main" data-view="proposal" data-ready-walk={readyToWalk && decisionKey === undefined}>
       <h1>{revision.summary}</h1>
+      {updateNotice}
       {snapshot.stale ? <p>Showing the last evaluated design.</p> : null}
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {onOpenCurrent === undefined ? null : (

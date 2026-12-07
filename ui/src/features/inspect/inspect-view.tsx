@@ -2,10 +2,10 @@
 import React, { useState } from "react";
 import { designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import { Button, DesignDiagram, Ledger, LedgerRow, WorkspaceLink } from "../../ui";
+import { Button, DesignDiagram, Ledger, LedgerRow, WorkspaceLink, type AgreedDiagramExport } from "../../ui";
 import type { StudioChangeItem, StudioFlowItem, StudioSnapshotResult } from "../../types";
 import { ContractsView } from "./contracts-view";
-import { DesignDocument } from "./design-document";
+import { DesignDocument, type DocumentEditing } from "./design-document";
 
 interface InspectViewProps {
   snapshot: StudioSnapshotResult;
@@ -13,6 +13,11 @@ interface InspectViewProps {
   subject: { title: string; changeID: string; revision: string } | undefined;
   layout?: LayoutEditor;
   onNavigate: (address: WorkspaceAddress) => void;
+  onDocumentQuestion?: (file: string, passage: string) => void;
+  documentEditing?: DocumentEditing;
+  documentHistory?: React.ReactNode;
+  historical?: boolean;
+  exportAgreed?: AgreedDiagramExport;
 }
 
 interface LayoutEditor {
@@ -24,12 +29,14 @@ interface LayoutEditor {
 }
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
-export function InspectView({ snapshot, position, subject, layout, onNavigate }: InspectViewProps) {
+export function InspectView({ snapshot, position, subject, layout, onNavigate, onDocumentQuestion,
+  documentEditing, documentHistory, historical, exportAgreed }: InspectViewProps) {
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
     ? { kind: "project-design", design }
     : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, design } };
-  const back: WorkspaceAddress = subject === undefined ? { kind: "project" }
-    : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision } };
+  const back: WorkspaceAddress = subject === undefined ? { kind: "project" } : {
+    kind: "change", id: subject.changeID, proposal: historical ? undefined : { revision: subject.revision },
+  };
   const navigation: { label: string; view: DesignPosition }[] = [
     { label: subject === undefined ? "All flows" : "Overview", view: { kind: "overview" } },
     { label: "Architecture", view: { kind: "architecture" } },
@@ -41,8 +48,13 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate }:
   const path = selectedFlow === undefined ? undefined : designPath(selectedFlow, snapshot.trace_ticks);
   return <main className="inspect-page" data-view="inspect" data-section={position.kind}>
     <header className="inspect-header">
-      <WorkspaceLink address={back} onNavigate={onNavigate}>{subject === undefined ? "‹ Project" : "‹ The proposal"}</WorkspaceLink>
-      <h1>{subject?.title ?? "The system as merged"}</h1>
+      <WorkspaceLink address={back} onNavigate={onNavigate}>
+        {subject === undefined ? "‹ Project" : historical ? "‹ Current proposal" : "‹ The proposal"}
+      </WorkspaceLink>
+      <div className="inspect-heading">
+        <h1>{subject?.title ?? "The system as merged"}</h1>
+        {position.kind === "document" ? documentHistory : null}
+      </div>
       <nav className="walk-paths" aria-label="Evaluated design">
         {navigation.map(({ label, view }) => <WorkspaceLink key={view.kind} address={address(view)}
           onNavigate={onNavigate} current={view.kind === position.kind}>{label}</WorkspaceLink>)}
@@ -58,7 +70,8 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate }:
       </div>
     )}
     {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate} /> : null}
-    {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position} onNavigate={onNavigate} /> : null}
+    {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
+      onNavigate={onNavigate} onAsk={onDocumentQuestion} editing={documentEditing} /> : null}
     {position.kind === "changes" ? <DesignChanges changes={snapshot.changes} base={snapshot.compared_with === "confirmed_revision"
       ? "The agreed design" : snapshot.base_commit === undefined ? "" : `Project commit ${snapshot.base_commit.slice(0, 8)}`} /> : null}
     {position.kind === "overview" ? (
@@ -81,13 +94,14 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate }:
             {selectedFlow.description === undefined ? null : <p>{selectedFlow.description}</p>}
           </>}
           <InspectArchitecture snapshot={snapshot} position={{ kind: "architecture", viewKey: selectedFlow === undefined ? undefined : snapshot.services_views[0]?.view_key }}
-            address={address} onNavigate={onNavigate}
+            address={address} onNavigate={onNavigate} exportAgreed={exportAgreed}
             highlighted={selectedFlow === undefined || path === undefined ? undefined : highlightedPath(selectedFlow, path.ticks)} />
         </section>
       </div>
     ) : null}
     {position.kind === "architecture" ? <div className="inspect-record">
-      <InspectArchitecture key={position.viewKey ?? "default"} snapshot={snapshot} position={position} address={address} layout={layout} onNavigate={onNavigate} />
+      <InspectArchitecture key={position.viewKey ?? "default"} snapshot={snapshot} position={position} address={address}
+        layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
     </div> : null}
   </main>;
 }
@@ -133,13 +147,14 @@ function FlowLane({ flow, snapshot, subject, address, onNavigate }: {
 }
 
 // InspectArchitecture fits an authored view and lets the reader inspect the selected record.
-function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout }: {
+function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed }: {
   snapshot: StudioSnapshotResult;
   position: Extract<DesignPosition, { kind: "architecture" }>;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   highlighted?: ReadonlySet<string>;
   layout?: LayoutEditor;
+  exportAgreed?: AgreedDiagramExport;
 }) {
   const [editing, setEditing] = useState(false);
   const views = [
@@ -181,6 +196,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
         <WorkspaceLink address={address({ kind: "contracts", serviceKey: item.service_key })} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
       </LedgerRow>)}</Ledger>}
     </> : <DesignDiagram scope={view.scope} snapshot={snapshot} viewKey={view.view_key} address={address} onNavigate={onNavigate}
+      exportAgreed={exportAgreed}
       arrangement={{ saved: layoutToDraw(snapshot.layout_json, view.view_key, draft), editing,
         onChange: editing && !editor?.saving ? editor?.onChange : undefined }}
       diffMarks={diagramChanges(snapshot)} highlightedKeys={highlighted} dimUnhighlighted={highlighted !== undefined}
