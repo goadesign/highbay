@@ -403,8 +403,9 @@ func candidateDesignRefusal(candidate string, files []string) error {
 
 // candidateBuildRefusal gives the builder the branch and working-copy repair
 // goal, including uncommitted file changes retained by a soft reset.
-func candidateBuildRefusal(candidate, base, branch string, check testwriter.CommitCheck) error {
-	reasons := buildCommitReasons(candidate, base, branch, check)
+func candidateBuildRefusal(candidate string, build buildFile, check testwriter.CommitCheck) error {
+	base, branch := build.Base, testwriter.BuilderRole.Branch(build.Number)
+	reasons := buildCommitReasons(candidate, build, branch, check)
 	if reasons == "" {
 		return nil
 	}
@@ -413,8 +414,9 @@ func candidateBuildRefusal(candidate, base, branch string, check testwriter.Comm
 
 // approvalBuildRefusal tells the user to have the builder repair and verify
 // the build again; approval never asks the user to make the builder's commits.
-func approvalBuildRefusal(candidate, base, branch string, check testwriter.CommitCheck) error {
-	reasons := buildCommitReasons(candidate, base, branch, check)
+func approvalBuildRefusal(candidate string, build buildFile, check testwriter.CommitCheck) error {
+	base, branch := build.Base, testwriter.BuilderRole.Branch(build.Number)
+	reasons := buildCommitReasons(candidate, build, branch, check)
 	if reasons == "" {
 		return nil
 	}
@@ -423,15 +425,15 @@ func approvalBuildRefusal(candidate, base, branch string, check testwriter.Commi
 
 // buildCommitReasons describes failed invariants without inventing file names
 // for zero-file merges. L1 already bounds files and counts them all.
-func buildCommitReasons(candidate, base, branch string, check testwriter.CommitCheck) string {
+func buildCommitReasons(candidate string, build buildFile, branch string, check testwriter.CommitCheck) string {
 	var reasons []string
 	if !check.OnBranch {
 		reasons = append(reasons, fmt.Sprintf("candidate commit %s is not on %s", candidate, branch))
 	}
 	if !check.FromBase {
-		reasons = append(reasons, fmt.Sprintf("candidate commit %s does not descend from this build's base %s", candidate, base))
+		reasons = append(reasons, fmt.Sprintf("candidate commit %s does not descend from this build's base %s", candidate, build.Base))
 	}
-	if check.IsBase {
+	if check.IsBase && !build.checksCurrentProject(candidate) {
 		reasons = append(reasons, fmt.Sprintf("candidate commit %s is this build's base and holds no builder work", candidate))
 	}
 	reasons = append(reasons, foreignBuildWorkReasons(check.Foreign)...)

@@ -282,7 +282,7 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 			Foreign: []testwriter.ForeignWork{{MergeBase: "foreign", Branch: "highbay/build-2", Files: files, FileCount: len(files) * 2}},
 		}
 		for _, reader := range []struct {
-			refuse func(string, string, string, testwriter.CommitCheck) error
+			refuse func(string, buildFile, testwriter.CommitCheck) error
 			goal   string
 			remake string
 			next   string
@@ -300,7 +300,7 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 				next:   "call verify_change again; then approve that run",
 			},
 		} {
-			err := reader.refuse("candidate", "base", "highbay/build-1", check)
+			err := reader.refuse("candidate", buildFile{Base: "base", Number: 1}, check)
 			require.Error(t, err)
 			var refusal *goa.ServiceError
 			require.ErrorAs(t, err, &refusal)

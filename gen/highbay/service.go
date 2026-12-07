@@ -2696,8 +2696,9 @@ type MergedBranch struct {
 	// Agreements landed together, in build order.
 	MergedAgreements []*AgreedChangeSummary
 	// Repository-relative path of the system design document updated by the merge.
-	// Absent when the merged project has no system design document under
-	// docs/design/.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
 	DesignDocPath *string
 	// Local Git branch name.
 	Branch string
@@ -10754,8 +10755,9 @@ type jsonMergedBranchTransport struct {
 	// Agreements landed together, in build order.
 	MergedAgreements []*jsonAgreedChangeSummaryTransport `json:"merged_agreements"`
 	// Repository-relative path of the system design document updated by the merge.
-	// Absent when the merged project has no system design document under
-	// docs/design/.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
 	DesignDocPath *string `json:"design_doc_path,omitempty"`
 	// Local Git branch name.
 	Branch *string `json:"branch"`
@@ -71731,7 +71733,7 @@ func validateBuildVerificationListJSONValue11(path string, value any, descriptio
 		case "design_doc_path":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative path of the system design document updated by the merge. Absent when the merged project has no system design document under docs/design/.",
+				typed[key], "Repository-relative path of the system design document updated by the merge. Highbay uses docs/design/index.md when it is a regular file, or the only regular Markdown file at the top of docs/design/. The result omits the path when neither identifies a document.",
 			); err != nil {
 				return err
 			}

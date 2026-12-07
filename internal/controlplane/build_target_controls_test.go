@@ -160,7 +160,17 @@ func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 // merge when the current checkout starts a new checks-only build.
 func TestRunChecksAgain(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
+	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
+	runsDir, reportDir := t.TempDir(), t.TempDir()
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: layout.workspace, RunsDir: runsDir,
+		BuildCacheDir: t.TempDir(), HighbayVersion: testHighbayVersion,
+		WrittenTestRuns: &WrittenTestRuns{
+			ReportDir: reportDir, Timeout: time.Minute,
+			Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
+		},
+	})
 	user := asCaller("alice@example.com", CallerUser)
 	checksCard := buildableChange(t, cp, "check-refunds")
 	serviceCard := buildableChange(t, cp, "implement-refunds")
@@ -205,6 +215,44 @@ func TestRunChecksAgain(t *testing.T) {
 	_, err = cp.RunChecksAgain(user, request)
 	assertRefusalSays(t, err, "conflict", "Finish the open build")
 	assert.Equal(t, before, readBuildFile(t, cp, checks.ChangeID))
+
+	testRequest := &genhighbay.VerifyBuildTargetPayload{TargetID: result.Target.ID}
+	_, err = cp.VerifyBuildTarget(user, testRequest)
+	assertRefusalSays(t, err, "conflict", "the tests of this build are not accepted")
+	testsCopy, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(current.Number), commit)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, testsCopy.Project(), map[string]string{"eval/acceptance/recheck.go": "package acceptance\n"})
+	productionBuildGit(t, testsCopy.Project(), "add", "eval/acceptance/recheck.go")
+	productionBuildGit(t, testsCopy.Project(), "commit", "-m", "Record the repeated check")
+	tests := productionBuildGit(t, testsCopy.Project(), "rev-parse", "HEAD")
+	acceptTests(t, cp, checks.ChangeID, tests)
+
+	run, err := cp.VerifyBuildTarget(user, testRequest)
+	require.NoError(t, err)
+	assert.Equal(t, commit, run.CandidateCommit)
+	assert.Equal(t, tests, run.SuiteCommit)
+	require.NoError(t, verifyrun.Wait(runsDir, run.RunID))
+	saved, _, err := verifyrun.Read(runsDir, run.RunID)
+	require.NoError(t, err)
+	report := passingReport(t, run.RequestRevision, commit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: tests, Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	writeStudioRunOnDisk(t, runsDir, reportDir, verifyrun.Run{
+		Request: saved, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
+	landing, err := cp.ApproveAndMerge(user, &genhighbay.ApproveAndMergePayload{
+		ChangeID: checks.ChangeID, RequestRevision: run.RequestRevision,
+		CandidateCommit: commit, ReportDigest: report.Digest, TargetBranch: "project",
+		TargetID: result.Target.ID, RunID: run.RunID, ExpectedHeadCommit: commit,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, run.RunID, landing.RunID)
+	assert.FileExists(t, filepath.Join(repo, "eval", "acceptance", "recheck.go"))
+	history, err := cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{TargetID: result.Target.ID})
+	require.NoError(t, err)
+	assert.Equal(t, landing, history.MergedBranch)
+
 	require.NoError(t, cp.Close())
 	_, err = cp.RunChecksAgain(user, request)
 	assertRefusalSays(t, err, "unavailable", "the server is shutting down")

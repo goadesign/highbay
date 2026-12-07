@@ -255,5 +255,7 @@ func (record storedChangeCard) revisionAt(revision string) (storedRevision, bool
 	return storedRevision{
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
 		madeFrom: file.MadeFrom, systemEval: file.SystemEval,
+		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,
+		skepticStatus: file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
 	}, true, nil
 }

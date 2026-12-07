@@ -53,6 +53,25 @@ func writeTargetVerificationFixture(
 	return req
 }
 
+// addVerificationTargetFixture binds a synthetic build to the target its
+// verification requests will name. The numbered build keeps its own
+// independent attempt ID for slice proofs.
+func addVerificationTargetFixture(t *testing.T, build *buildFile) string {
+	t.Helper()
+	id, err := newStudioAttemptID()
+	require.NoError(t, err)
+	build.Targets = []publishedBuildTarget{{
+		buildTarget: buildTarget{
+			ID: id, ProjectCommit: build.Base, DesignCommit: build.DesignCommit,
+			Agreements: []buildAgreement{{ChangeID: build.ChangeID, RequestRevision: build.RequestRevision}},
+			Cause:      buildTargetAgreement,
+		},
+		BaseCommit: build.Base,
+	}}
+	build.TargetSetup = buildTargetSetup{State: "ready"}
+	return id
+}
+
 // approveTargetFixture records the request a user sees for a completed fixture run.
 func approveTargetFixture(t *testing.T, cp *ControlPlane, report verify.Report) *genhighbay.ApproveMergePayload {
 	t.Helper()
@@ -60,7 +79,7 @@ func approveTargetFixture(t *testing.T, cp *ControlPlane, report verify.Report) 
 	return &genhighbay.ApproveMergePayload{
 		ChangeID: run.ChangeID, RequestRevision: run.Plan.RequestRevision,
 		CandidateCommit: run.Plan.CandidateCommit, ReportDigest: report.Digest,
-		RunID: run.RunID, TargetID: genhighbay.BuildTargetID(run.StoryContext.AttemptID),
+		RunID: run.RunID, TargetID: genhighbay.BuildTargetID(run.StoryContext.TargetID),
 	}
 }
 

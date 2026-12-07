@@ -33,7 +33,7 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 		{name: "old request without field", state: StoryNotRecorded},
 		{name: "explicit not recorded", context: `{"state":"not_recorded"}`, state: StoryNotRecorded},
 		{name: "recorded empty Story", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","stories":[]}`, state: StoryRecorded},
-		{name: "recorded Studio attempt and base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","attempt_id":"att-1","base_generation":2,"stories":[]}`, state: StoryRecorded},
+		{name: "recorded Studio attempt and base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","target_id":"att-1","base_generation":2,"stories":[]}`, state: StoryRecorded},
 		{name: "recorded negative base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","base_generation":-1}`, wantErr: "non-negative"},
 		{name: "missing state", context: `{}`, wantErr: "state is required"},
 		{name: "null context", context: `null`, wantErr: "state is required"},
@@ -41,7 +41,7 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 		{name: "unknown field", context: `{"state":"not_recorded","guess":true}`, wantErr: "unknown field"},
 		{name: "recorded without binding", context: `{"state":"recorded"}`, wantErr: "requires its build"},
 		{name: "unrecorded with evidence", context: `{"state":"not_recorded","build_number":1}`, wantErr: "must not carry"},
-		{name: "unrecorded with attempt_id", context: `{"state":"not_recorded","attempt_id":"att-1"}`, wantErr: "must not carry"},
+		{name: "unrecorded with target_id", context: `{"state":"not_recorded","target_id":"att-1"}`, wantErr: "must not carry"},
 		{name: "unrecorded with base_generation", context: `{"state":"not_recorded","base_generation":0}`, wantErr: "must not carry"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 }
 
 // TestRequestStoryContextStudioAttemptAndFlowExampleCoverage proves that the
-// combined 2B-3 + D1-B StoryContext persistence contract preserves AttemptID
+// combined 2B-3 + D1-B StoryContext persistence contract preserves TargetID
 // and BaseGeneration while validating TestCoverage references against flow-owned
 // ExampleIDs when card-level Examples is empty.
 func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
@@ -90,7 +90,7 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 			State:          StoryRecorded,
 			BuildNumber:    1,
 			BuildStartedAt: time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC),
-			AttemptID:      "attempt-seam-1",
+			TargetID:       "attempt-seam-1",
 			BaseGeneration: &gen,
 			Stories: []designeval.StorySummary{{
 				Name:   "Incidents",
@@ -125,7 +125,7 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 	got, err := decodeRequest(runID, raw)
 	require.NoError(t, err)
 	assert.Equal(t, StoryRecorded, got.StoryContext.State)
-	assert.Equal(t, "attempt-seam-1", got.StoryContext.AttemptID)
+	assert.Equal(t, "attempt-seam-1", got.StoryContext.TargetID)
 	require.NotNil(t, got.StoryContext.BaseGeneration)
 	assert.Equal(t, 2, *got.StoryContext.BaseGeneration)
 	require.NotNil(t, got.StoryContext.TestCoverage)
@@ -133,7 +133,7 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 	require.Len(t, got.StoryContext.TestCoverage.CoverageStatements, 1)
 	assert.Equal(t, []genhighbay.TestCoverageReference{"ex_open_valid"}, got.StoryContext.TestCoverage.CoverageStatements[0].ExampleIds)
 
-	// Reject a foreign example_id even when AttemptID and BaseGeneration are valid.
+	// Reject a foreign example_id even when TargetID and BaseGeneration are valid.
 	req.StoryContext.TestCoverage.CoverageStatements[0].ExampleIds = []genhighbay.TestCoverageReference{"ex_unknown"}
 	badRaw, err := json.Marshal(req)
 	require.NoError(t, err)

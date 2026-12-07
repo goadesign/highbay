@@ -197,7 +197,7 @@ func (c *ControlPlane) mergeApproved(
 		return nil, BuildIdentity{}, cardErr
 	}
 	req, observed, err := verifyrun.Read(c.runsDir, p.RunID)
-	if err != nil || req.Owner != principal.ID || req.StoryContext.AttemptID != string(p.TargetID) ||
+	if err != nil || req.Owner != principal.ID || req.StoryContext.TargetID != string(p.TargetID) ||
 		req.ChangeID != p.ChangeID || req.Plan.CandidateCommit != p.CandidateCommit ||
 		req.Plan.RequestRevision != p.RequestRevision || observed.Kind != verifyrun.StateCompleted ||
 		!observed.Report.Passed || observed.Report.Digest != p.ReportDigest {
@@ -218,16 +218,13 @@ func (c *ControlPlane) mergeApproved(
 			return result, BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}, nil
 		}
 	}
-	record, build, target, err := c.approvalBuild(principal, approval, run)
+	selected, err := c.approvalBuild(principal, approval, run)
 	c.mu.RUnlock()
-	if err != nil || !matchesApprovalRun(record.card.Approval, approval) {
+	if err != nil || !matchesApprovalRun(selected.card.Approval, approval) {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
 	workspace := c.activeWorkspaceDir
-	card, err := c.currentCardAt(work, record, workspace)
-	if err != nil {
-		return nil, BuildIdentity{}, err
-	}
+	card := c.currentCardAt(work, selected.record.owner, selected.card, workspace)
 	if !matchesApprovalRun(card.Approval, approval) || card.UnverifiedApproval != nil {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
@@ -247,8 +244,8 @@ func (c *ControlPlane) mergeApproved(
 	// artifact reads. Keep the lock through the Git integration and closure.
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	now, current, pinned, err := c.approvalBuild(principal, approval, run)
-	if err != nil || current.Number != build.Number || pinned.BaseCommit != target.BaseCommit ||
+	now, err := c.approvalBuild(principal, approval, run)
+	if err != nil || now.build.Number != selected.build.Number || now.target.BaseCommit != selected.target.BaseCommit ||
 		!matchesApprovalRun(now.card.Approval, approval) ||
 		!maps.Equal(now.card.Approval.Artifacts, card.Approval.Artifacts) {
 		return nil, BuildIdentity{}, mergeNotApproved()
@@ -257,12 +254,24 @@ func (c *ControlPlane) mergeApproved(
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	evidence, err := c.mergedDesignEvidence(pinned.buildTarget, run)
+	current := now.build
+	evidence, err := c.mergedDesignEvidence(workspace, now.target.buildTarget, run)
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
+	layouts := now.record.diagramLayouts
+	if now.record.card.RequestRevision != now.card.RequestRevision {
+		archived := now.record.designHistory[now.card.RequestRevision]
+		layouts = archived.Layouts
+		if len(archived.AgreedLayout) != 0 {
+			layouts, err = decodeStrictRawObject(archived.AgreedLayout)
+			if err != nil {
+				return nil, BuildIdentity{}, fmt.Errorf("read the approved revision's diagram layout: %w", err)
+			}
+		}
+	}
 	landing, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch, p.ExpectedHeadCommit,
-		evidence, cloneRawMessageMap(now.diagramLayouts))
+		evidence, layouts)
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
@@ -277,7 +286,7 @@ func (c *ControlPlane) mergeApproved(
 	if err := c.cards.saveProjectBuilds(state); err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	return mergedBranchResult(proof, run), BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}, nil
+	return mergedBranchResult(proof, run), BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt}, nil
 }
 
 // mergedBranchResult combines Git's landing with the original run agreements.

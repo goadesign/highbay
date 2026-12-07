@@ -24,8 +24,8 @@ type (
 		BuildNumber int `json:"build_number,omitempty"`
 		// BuildStartedAt distinguishes later starts of the same agreement.
 		BuildStartedAt time.Time `json:"build_started_at,omitzero"`
-		// AttemptID binds a Studio verification run to one open build attempt.
-		AttemptID string `json:"attempt_id,omitempty"`
+		// TargetID binds verification to the accepted target within a numbered build.
+		TargetID string `json:"target_id,omitempty"`
 		// BaseGeneration binds a Studio verification run to one base generation.
 		BaseGeneration *int `json:"base_generation,omitempty"`
 		// Stories is the immutable agreed Story; an empty recorded list is valid.
@@ -131,7 +131,7 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
-		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.AttemptID != "" || s.BaseGeneration != nil || len(s.Stories) != 0 || s.TestCoverage != nil ||
+		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || len(s.Stories) != 0 || s.TestCoverage != nil ||
 			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}
@@ -142,7 +142,7 @@ func (s StoryContext) check() error {
 		if s.BaseGeneration != nil && *s.BaseGeneration < 0 {
 			return errors.New("recorded Story context base_generation must be non-negative")
 		}
-		if len(s.Agreements) != 0 && (s.AttemptID == "" || s.BaseGeneration == nil) {
+		if len(s.Agreements) != 0 && (s.TargetID == "" || s.BaseGeneration == nil) {
 			return errors.New("recorded agreements require their target and base generation")
 		}
 		seen := make(map[string]bool, len(s.Agreements))

@@ -564,6 +564,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"set_aside_change", http.MethodPost, "/build/set-aside", fmt.Sprintf(`{"agreement":{"change_id":"change","request_revision":%q},"from":{"kind":"waiting"}}`, revision)},
 		{"restore_set_aside_change", http.MethodPost, "/build/set-aside/restore", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"rebuild_from_scratch", http.MethodPost, target + "/rebuild", ""},
+		{"verify_build_target", http.MethodPost, target + "/verify", ""},
+		{"list_target_verifications", http.MethodGet, target + "/verifications", ""},
 		{"run_checks_again", http.MethodPost, target + "/check-again", ""},
 		{"golden_path", "GET", "/golden-path", ""},
 		{"model_diagram_writing", "GET", "/model-diagram-writing", ""},

@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,19 +23,22 @@ type mergedDesignEvidence struct {
 	run         verifyrun.Run
 	projectBase string
 	revisions   []storedRevision
+	localPaths  *regexp.Regexp
 }
-
-// machinePath removes absolute local paths from generated evidence sentences.
-var machinePath = regexp.MustCompile(`(^|[[:space:](\x60"'])((file://|~)/?[^[:space:]\x60"')]+|/(?:[^[:space:]/\x60"')]+/)+[^[:space:]\x60"')]+)`)
 
 // mergedDesignEvidence reads the exact saved revisions of the selected target.
 // The caller holds the card lock through the merge.
 func (c *ControlPlane) mergedDesignEvidence(
-	target buildTarget, run verifyrun.Run,
+	workspace string, target buildTarget, run verifyrun.Run,
 ) (mergedDesignEvidence, error) {
+	roots := []string{workspace, c.cards.dir, c.runsDir, c.buildCacheDir, os.TempDir()}
+	if home, err := os.UserHomeDir(); err == nil {
+		roots = append(roots, home)
+	}
 	evidence := mergedDesignEvidence{
 		run: run, projectBase: target.ProjectCommit,
-		revisions: make([]storedRevision, 0, len(target.Agreements)),
+		revisions:  make([]storedRevision, 0, len(target.Agreements)),
+		localPaths: mergeEvidencePaths(roots...),
 	}
 	for _, agreement := range target.Agreements {
 		record, exists, err := c.cards.load(agreement.ChangeID)
@@ -112,7 +117,7 @@ func renderMergedDesign(
 				return ""
 			}
 		}
-		text = machinePath.ReplaceAllString(text, "${1}[local path omitted]")
+		text = evidence.localPaths.ReplaceAllString(text, "${1}[local path omitted]")
 		return strings.Join(strings.Fields(strings.ReplaceAll(text, "<", "&lt;")), " ")
 	}
 	var review strings.Builder
@@ -214,6 +219,28 @@ func renderMergedDesign(
 	}
 	text, err := replaceGeneratedMarkdown(markdown, "verification", review.String(), "")
 	return []byte(text), err
+}
+
+// mergeEvidencePaths recognizes this server's filesystem roots and explicit
+// file URLs or home paths. Service routes and web URLs remain readable.
+func mergeEvidencePaths(roots ...string) *regexp.Regexp {
+	const pathToken = `[^[:space:]\x60"')]`
+	alternatives := []string{`(?:file://|~/)` + pathToken + "+"}
+	for _, root := range roots {
+		if !filepath.IsAbs(root) {
+			continue
+		}
+		paths := []string{filepath.Clean(root)}
+		if resolved, err := filepath.EvalSymlinks(root); err == nil && resolved != paths[0] {
+			paths = append(paths, resolved)
+		}
+		for _, absolute := range paths {
+			if absolute != string(filepath.Separator) {
+				alternatives = append(alternatives, regexp.QuoteMeta(absolute)+`(?:/`+pathToken+`*|\b)`)
+			}
+		}
+	}
+	return regexp.MustCompile(`(^|[[:space:](\x60"'])(?:` + strings.Join(alternatives, "|") + `)`)
 }
 
 // mappedRunFlows counts actual scenario-to-flow bindings only for written tests.

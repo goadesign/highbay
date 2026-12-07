@@ -136,6 +136,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			},
 		},
 	}
+	targetID := addVerificationTargetFixture(t, &baseSaved)
 
 	strPtr := func(s string) *string { return &s }
 	sysEval := &designeval.SystemEvaluation{
@@ -229,7 +230,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				},
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-					AttemptID: "attempt-mixed", BaseGeneration: &gen1, Stories: stories,
+					TargetID: targetID, BaseGeneration: &gen1, Stories: stories,
 				},
 			},
 			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
@@ -632,28 +633,28 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			name: "wrong attempt_id",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-				AttemptID: "attempt-old", BaseGeneration: &gen1,
+				TargetID: "attempt-old", BaseGeneration: &gen1,
 			},
 		},
 		{
 			name: "wrong base_generation",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-				AttemptID: build.AttemptID, BaseGeneration: &gen0,
+				TargetID: build.AttemptID, BaseGeneration: &gen0,
 			},
 		},
 		{
 			name: "wrong build_number",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number + 1, BuildStartedAt: build.StartedAt,
-				AttemptID: build.AttemptID, BaseGeneration: &gen1,
+				TargetID: build.AttemptID, BaseGeneration: &gen1,
 			},
 		},
 		{
 			name: "wrong build_started_at",
 			ctx: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt.Add(-time.Second),
-				AttemptID: build.AttemptID, BaseGeneration: &gen1,
+				TargetID: build.AttemptID, BaseGeneration: &gen1,
 			},
 		},
 		{
@@ -700,7 +701,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	currentReq.AcceptedAt = build.StartedAt.Add(2 * time.Second)
 	currentReq.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen1,
+		TargetID: build.AttemptID, BaseGeneration: &gen1,
 	}
 	writeRun(currentReq, currentReport)
 
@@ -770,7 +771,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	g2Req.AcceptedAt = build.StartedAt.Add(3 * time.Second)
 	g2Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen2,
+		TargetID: build.AttemptID, BaseGeneration: &gen2,
 	}
 	writeRun(g2Req, g2Report)
 
@@ -833,7 +834,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	g3Req.AcceptedAt = build.StartedAt.Add(4 * time.Second)
 	g3Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen3,
+		TargetID: build.AttemptID, BaseGeneration: &gen3,
 	}
 	writeRun(g3Req, g3Report)
 
@@ -880,7 +881,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	g4Req.AcceptedAt = build.StartedAt.Add(5 * time.Second)
 	g4Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: build.AttemptID, BaseGeneration: &gen4,
+		TargetID: build.AttemptID, BaseGeneration: &gen4,
 	}
 	writeRun(g4Req, g4Report)
 	approvedG4, err := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{

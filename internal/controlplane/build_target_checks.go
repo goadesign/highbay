@@ -177,6 +177,14 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 	return saved, c.cards.saveProjectBuilds(state)
 }
 
+// checksCurrentProject requires the exact project commit accepted when the
+// owner reopened a completed check, without imposing new Builder work.
+func (saved buildFile) checksCurrentProject(candidate string) bool {
+	target := saved.newestAcceptedTarget()
+	return target != nil && target.Cause == buildTargetCheckAgain && saved.TestWriterOnly &&
+		target.ProjectCommit == candidate && saved.AssembledCommit == candidate
+}
+
 // sameAcceptedTarget compares the identity held by two reads of one build.
 func sameAcceptedTarget(a, b buildFile) bool {
 	x, y := a.newestAcceptedTarget(), b.newestAcceptedTarget()

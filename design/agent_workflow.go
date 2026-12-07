@@ -130,6 +130,6 @@ var MergedBranch = Type("MergedBranch", func() {
 	Attribute("target_id", BuildTargetID, "Exact target landed by the merge.")
 	Attribute("run_id", String, "Verification run whose approved result landed.", func() { MinLength(1) })
 	Attribute("merged_agreements", ArrayOf(AgreedChangeSummary), "Agreements landed together, in build order.", func() { MinLength(1) })
-	Attribute("design_doc_path", String, "Repository-relative path of the system design document updated by the merge. Absent when the merged project has no system design document under docs/design/.", func() { MinLength(1) })
+	Attribute("design_doc_path", String, "Repository-relative path of the system design document updated by the merge. Highbay uses docs/design/index.md when it is a regular file, or the only regular Markdown file at the top of docs/design/. The result omits the path when neither identifies a document.", func() { MinLength(1) })
 	Required("target_id", "run_id", "merged_agreements")
 })

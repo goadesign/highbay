@@ -56658,7 +56658,7 @@ components:
                     minLength: 1
                 design_doc_path:
                     type: string
-                    description: Repository-relative path of the system design document updated by the merge. Absent when the merged project has no system design document under docs/design/.
+                    description: Repository-relative path of the system design document updated by the merge. Highbay uses docs/design/index.md when it is a regular file, or the only regular Markdown file at the top of docs/design/. The result omits the path when neither identifies a document.
                     example: l
                     minLength: 1
                 head_commit:

@@ -46,7 +46,7 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 		}
 		for _, target := range saved.Targets {
 			last := target.Agreements[len(target.Agreements)-1]
-			if run.Request.StoryContext.AttemptID == target.ID &&
+			if run.Request.StoryContext.TargetID == target.ID &&
 				run.Request.ChangeID == last.ChangeID && run.Request.Plan.RequestRevision == last.RequestRevision &&
 				len(target.Agreements) <= len(newest.Agreements) &&
 				slices.Equal(target.Agreements, newest.Agreements[:len(target.Agreements)]) {

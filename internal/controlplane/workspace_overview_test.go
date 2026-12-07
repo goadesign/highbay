@@ -166,12 +166,12 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 	open := &genhighbay.OpenBuildSummary{
 		ChangeID: row.ChangeID, RequestRevision: "agreed-revision", StartedAt: "2026-11-06T00:00:00Z",
 	}
+	target, _ := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, row.Summary, "main")
 	held := &genhighbay.StartedBuild{
 		InForce: true,
 		Taking:  genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passed-run"}),
 		Slices:  []*genhighbay.BuilderSliceProgress{{State: "checked"}, {State: "active"}},
 	}
-	target, _ := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, row.Summary, "main")
 	state := &projectChanges{held: held, target: target}
 	addWorkspaceBuild(overview, row.Summary, open, state)
 	require.Len(t, overview.Waiting, 1)
@@ -189,5 +189,6 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 	held.InForce = false
 	overview.Waiting = nil
 	addWorkspaceBuild(overview, row.Summary, open, state)
-	assert.Empty(t, overview.Waiting)
+	require.Len(t, overview.Waiting, 1, "the target can finish with its held agreement")
+
 }

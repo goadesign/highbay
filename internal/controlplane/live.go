@@ -70,6 +70,8 @@ type (
 		revision   string
 		baseCommit string
 		targetID   string
+		// assembled is true when the launch names this ready target's candidate.
+		assembled bool
 	}
 
 	// liveTarget is a started live target and the client(s) bound to it.
@@ -312,7 +314,7 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		commit: p.CandidateCommit, model: model, launchedAt: launchedAt, proc: proc, key: key,
 		drafts: map[liveDraftKey]liveDraft{},
 	}
-	if nextGateKey.targetID != "" {
+	if nextGateKey.assembled {
 		lt.targetID = new(genhighbay.BuildTargetID(nextGateKey.targetID))
 	}
 	c.owned = lt
@@ -425,7 +427,10 @@ func (c *ControlPlane) livePlan(
 	gateKey := livePlanKey{revision: revision}
 	if hasStudioBuild {
 		gateKey.baseCommit = studioBuild.CurrentBaseCommit()
-		gateKey.targetID = studioBuild.AttemptID
+		if target := studioBuild.newestAcceptedTarget(); target != nil {
+			gateKey.targetID = target.ID
+			gateKey.assembled = studioBuild.TargetSetup.State == "ready" && studioBuild.AssembledCommit == candidateCommit
+		}
 	}
 	if err == nil && hasStudioBuild && runContractGate {
 		c.workspaceMu.RLock()

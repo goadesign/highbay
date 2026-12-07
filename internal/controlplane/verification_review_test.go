@@ -379,7 +379,7 @@ func newReviewFixture(t *testing.T) reviewFixture {
 func reviewApprovalPayload(f reviewFixture) *genhighbay.ApproveMergePayload {
 	return &genhighbay.ApproveMergePayload{ChangeID: f.req.ChangeID, RequestRevision: f.req.Plan.RequestRevision,
 		CandidateCommit: f.req.Plan.CandidateCommit, ReportDigest: f.report.Digest,
-		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.AttemptID), RunID: f.req.RunID}
+		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID), RunID: f.req.RunID}
 }
 
 // changeReviewAgreement changes a real confirmed example while retaining identity.

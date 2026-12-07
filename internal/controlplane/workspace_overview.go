@@ -169,7 +169,7 @@ func addWorkspaceBuild(
 		}
 		build.CheckedSlices, build.TotalSlices = &checked, &total
 	}
-	if passed, ok := held.Taking.AsPassed(); ok && held.InForce && target != nil {
+	if passed, ok := held.Taking.AsPassed(); ok && target != nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,

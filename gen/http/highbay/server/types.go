@@ -1625,8 +1625,9 @@ type MergeChangeResponseBody struct {
 	// Agreements landed together, in build order.
 	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements" json:"merged_agreements" xml:"merged_agreements"`
 	// Repository-relative path of the system design document updated by the merge.
-	// Absent when the merged project has no system design document under
-	// docs/design/.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
 	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
 	// Local Git branch name.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
@@ -1644,8 +1645,9 @@ type ApproveAndMergeResponseBody struct {
 	// Agreements landed together, in build order.
 	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements" json:"merged_agreements" xml:"merged_agreements"`
 	// Repository-relative path of the system design document updated by the merge.
-	// Absent when the merged project has no system design document under
-	// docs/design/.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
 	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
 	// Local Git branch name.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
@@ -11032,8 +11034,9 @@ type MergedBranchResponseBody struct {
 	// Agreements landed together, in build order.
 	MergedAgreements []*AgreedChangeSummaryResponseBody `form:"merged_agreements" json:"merged_agreements" xml:"merged_agreements"`
 	// Repository-relative path of the system design document updated by the merge.
-	// Absent when the merged project has no system design document under
-	// docs/design/.
+	// Highbay uses docs/design/index.md when it is a regular file, or the only
+	// regular Markdown file at the top of docs/design/. The result omits the path
+	// when neither identifies a document.
 	DesignDocPath *string `form:"design_doc_path,omitempty" json:"design_doc_path,omitempty" xml:"design_doc_path,omitempty"`
 	// Local Git branch name.
 	Branch string `form:"branch" json:"branch" xml:"branch"`

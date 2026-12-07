@@ -125,27 +125,20 @@ func (c *ControlPlane) reviewRunApproval(
 	}
 	payload := &genhighbay.ApproveMergePayload{
 		ChangeID: req.ChangeID, RequestRevision: req.Plan.RequestRevision,
-		TargetID: genhighbay.BuildTargetID(req.StoryContext.AttemptID), RunID: req.RunID,
+		TargetID: genhighbay.BuildTargetID(req.StoryContext.TargetID), RunID: req.RunID,
 		CandidateCommit: req.Plan.CandidateCommit, ReportDigest: state.Report.Digest,
 	}
-	c.mu.RLock()
-	record, err := c.ownedCard(principal, req.ChangeID)
-	c.mu.RUnlock()
+	revision, err := c.reviewApprovalCard(principal, payload)
 	if err != nil {
 		return genhighbay.RunApprovalObservation{}, err
 	}
-	if matchesApprovalRun(record.card.Approval, payload) {
-		card, _, err := c.observeSavedApproval(ctx, record, c.resolvePromotion)
+	if revision != nil && matchesApprovalRun(revision.Approval, payload) {
+		card, _ := c.observeSavedApproval(ctx, principal.ID, revision, c.resolvePromotion)
+		latest, err := c.reviewApprovalCard(principal, payload)
 		if err != nil {
 			return genhighbay.RunApprovalObservation{}, err
 		}
-		c.mu.RLock()
-		latest, err := c.ownedCard(principal, req.ChangeID)
-		c.mu.RUnlock()
-		if err != nil {
-			return genhighbay.RunApprovalObservation{}, err
-		}
-		if !matchesApprovalRun(latest.card.Approval, payload) {
+		if latest == nil || !matchesApprovalRun(latest.Approval, payload) {
 			return blockedRunApproval("The approval changed while reading this result. Refresh the verification review."), nil
 		}
 		if card.UnverifiedApproval != nil {
@@ -166,7 +159,7 @@ func (c *ControlPlane) reviewRunApproval(
 		}
 		if err == nil {
 			c.mu.RLock()
-			_, _, err = c.recheckApproval(principal, payload, inputs, checked)
+			_, err = c.recheckApproval(principal, payload, inputs, checked)
 			c.mu.RUnlock()
 		}
 	}
@@ -177,6 +170,24 @@ func (c *ControlPlane) reviewRunApproval(
 		return genhighbay.RunApprovalObservation{}, err
 	}
 	return genhighbay.NewRunApprovalObservationAvailable(&genhighbay.RunApprovalAvailable{}), nil
+}
+
+// reviewApprovalCard opens the exact revision that owns the selected run's
+// approval, including a prior agreement retained in the card's design history.
+func (c *ControlPlane) reviewApprovalCard(
+	principal Principal, payload *genhighbay.ApproveMergePayload,
+) (*genhighbay.ChangeCard, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	record, err := c.ownedCard(principal, payload.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	revision, found, err := record.revisionAt(payload.RequestRevision)
+	if err != nil || !found {
+		return nil, err
+	}
+	return revision.card, nil
 }
 
 // matchesApprovalRun compares every identity carried by a verification approval.

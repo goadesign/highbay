@@ -459,7 +459,7 @@ func (c *ControlPlane) readProjectChanges(
 func (c *ControlPlane) latestBuildRun(record storedChangeCard, saved buildFile, run verifyrun.Run) *genhighbay.VerificationRunSummary {
 	story := run.Request.StoryContext
 	target := saved.newestAcceptedTarget()
-	if target == nil || run.Request.RunID == "" || story.AttemptID != target.ID ||
+	if target == nil || run.Request.RunID == "" || story.TargetID != target.ID ||
 		story.BuildNumber != saved.Number || !story.BuildStartedAt.Equal(saved.StartedAt) {
 		return nil
 	}
@@ -525,31 +525,21 @@ func verificationRunOutcome(run verifyrun.State) string {
 	}
 }
 
-// studioProvenanceRequired reports whether record, build, or req carries
-// Studio provenance that must bind to an active, undropped Studio build.
-// Legacy non-Studio cards under stored verification return false so their
-// build-independent input semantics remain unchanged.
-func studioProvenanceRequired(record storedChangeCard, build buildFile, req *verifyrun.Request) bool {
-	if isStudioBuildCard(record) || (record.card != nil && build.ChangeID == record.card.ChangeID && build.StudioBuild) {
-		return true
-	}
-	return req != nil && (req.StoryContext.AttemptID != "" || req.StoryContext.BaseGeneration != nil)
-}
-
 // studioRunMatchesBuildIdentity reports whether req carries the exact recorded
-// Studio build provenance (build number, start time, attempt ID, base
+// Studio build provenance (build number, start time, target ID, base
 // generation, and accepted-at bound) matching build.
 func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
-	return build.PendingBaseGen == nil && len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
+	target := build.newestAcceptedTarget()
+	return target != nil && build.PendingBaseGen == nil && len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
 		req.StoryContext.State == verifyrun.StoryRecorded &&
 		req.StoryContext.BuildNumber == build.Number &&
 		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&
-		req.StoryContext.AttemptID != "" && req.StoryContext.AttemptID == build.AttemptID &&
+		req.StoryContext.TargetID == target.ID &&
 		req.StoryContext.BaseGeneration != nil && *req.StoryContext.BaseGeneration == build.BaseGeneration
 }
 
 // verificationInputsCurrent compares only the agreed revision, Studio build
-// attempt/base generation/assembled commit bindings, and selected tests.
+// target, base generation, assembled commit, and selected tests.
 // Written tests use the build already read by the owning operation; stored
 // evaluator inputs remain independent of build assignments for legacy cards
 // while Studio cards and builds require an active, undropped Studio build.
@@ -562,18 +552,22 @@ func (c *ControlPlane) verificationInputsCurrent(
 	req verifyrun.Request,
 ) bool {
 	plan := req.Plan
-	if agreed := record.agreedRevision(); agreed == "" || plan.RequestRevision != agreed {
+	revision := record.agreedRevision()
+	if build.StudioBuild && build.ChangeID == req.ChangeID {
+		revision = build.RequestRevision
+	}
+	if revision == "" || plan.RequestRevision != revision {
 		return false
 	}
-	if req.StoryContext.AttemptID != "" {
+	if req.StoryContext.TargetID != "" {
 		target := build.newestAcceptedTarget()
-		if !found || target == nil || target.ID != req.StoryContext.AttemptID ||
+		if !found || target == nil || target.ID != req.StoryContext.TargetID ||
 			build.Number != req.StoryContext.BuildNumber || !build.StartedAt.Equal(req.StoryContext.BuildStartedAt) {
 			return false
 		}
 	}
-	if build.StudioBuild && studioProvenanceRequired(record, build, &req) {
-		if !found || build.ChangeID != record.card.ChangeID || !c.usableBuild(build) || !buildInForce(build, record) {
+	if build.StudioBuild && build.ChangeID == req.ChangeID {
+		if !found || build.ChangeID != record.card.ChangeID || !c.usableBuild(build) {
 			return false
 		}
 		if build.AssembledCommit == "" || plan.CandidateCommit != build.AssembledCommit {
@@ -597,7 +591,7 @@ func (c *ControlPlane) verificationInputsCurrent(
 			plan.SuiteModule == selected.SuiteModule && plan.SuiteCommand == selected.SuiteCommand
 	case writtenTestVerification:
 		return found && build.ChangeID == record.card.ChangeID && c.usableBuild(build) &&
-			buildInForce(build, record) && plan.Tests == verify.TestsWritten && build.TestWriter.State == testsAccepted &&
+			build.RequestRevision == revision && plan.Tests == verify.TestsWritten && build.TestWriter.State == testsAccepted &&
 			plan.SuiteCommit == build.TestWriter.Commit
 	default:
 		return false

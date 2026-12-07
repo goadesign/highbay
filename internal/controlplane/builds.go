@@ -708,12 +708,12 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 	}
 	if merged != nil {
 		return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{
-			TargetID: genhighbay.BuildTargetID(merged.Request.StoryContext.AttemptID), RunID: merged.Request.RunID,
+			TargetID: genhighbay.BuildTargetID(merged.Request.StoryContext.TargetID), RunID: merged.Request.RunID,
 		}))
 	}
 	newest := held.file.newestAcceptedTarget()
 	runIndex := slices.IndexFunc(runs, func(run verifyrun.Run) bool {
-		return run.Request.StoryContext.AttemptID == newest.ID &&
+		return run.Request.StoryContext.TargetID == newest.ID &&
 			run.Request.Plan.CandidateCommit == held.file.AssembledCommit
 	})
 	if runIndex < 0 {

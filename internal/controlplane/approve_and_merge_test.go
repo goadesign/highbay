@@ -5,7 +5,9 @@ package controlplane
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -196,6 +198,80 @@ func TestApproveAndMerge(t *testing.T) {
 		assert.Equal(t, f.payload.RunID, approved.Approval.RunID)
 	})
 
+	t.Run("an agreed enhancement waiting outside the build keeps the earlier result eligible", func(t *testing.T) {
+		f := newUnapprovedStudioMergeFixture(t)
+		report := f.writeReport(t, passingReport)
+
+		proposed := proposeRevision(t, f.cp, f.payload.ChangeID, f.payload.RequestRevision, "Show the refund in the account history")
+		require.NotNil(t, proposed.ProposedRevision)
+		enhancement := adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
+		require.NotEqual(t, f.payload.RequestRevision, enhancement.RequestRevision)
+		workspace, err := f.cp.GetWorkspace(f.ctx)
+		require.NoError(t, err)
+		var verdict *genhighbay.WorkspaceVerdict
+		for _, pending := range workspace.Waiting {
+			if item, ok := pending.Request.AsVerdict(); ok {
+				verdict = item
+				break
+			}
+		}
+		require.NotNil(t, verdict)
+		assert.Equal(t, f.payload.TargetID, verdict.TargetID)
+		assert.Equal(t, f.payload.RunID, verdict.RunID)
+		require.NotNil(t, verdict.WaitingEnhancement)
+		assert.Equal(t, enhancement.RequestRevision, verdict.WaitingEnhancement.RequestRevision)
+
+		selected := &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID}
+		before, err := f.cp.ReviewVerification(f.ctx, selected)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.RunApprovalObservationKindAvailable, before.Review.Approval.Kind())
+		approved, err := f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		require.NoError(t, err)
+		require.NotNil(t, approved.Approval)
+		assert.Equal(t, f.payload.RunID, approved.Approval.RunID)
+		assert.Equal(t, f.payload.RequestRevision, approved.RequestRevision)
+
+		reread, err := f.cp.ReviewVerification(f.ctx, selected)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.RunApprovalObservationKindRecorded, reread.Review.Approval.Kind())
+		landing, err := f.cp.MergeChange(f.ctx, &f.payload)
+		require.NoError(t, err)
+		assert.Equal(t, f.payload.RunID, landing.RunID)
+		require.Len(t, landing.MergedAgreements, 1)
+		assert.Equal(t, f.payload.RequestRevision, landing.MergedAgreements[0].RequestRevision)
+		assert.Equal(t, report.Digest, approved.Approval.ReportDigest)
+		current, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, enhancement.RequestRevision, current.RequestRevision)
+		assert.Nil(t, current.Approval)
+	})
+
+	t.Run("confirming a fix outside the build keeps the earlier result blocked", func(t *testing.T) {
+		f := newUnapprovedStudioMergeFixture(t)
+		f.writeReport(t, passingReport)
+		record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
+		record.earlyAgreementReview = savedEarlyAgreementReview{
+			ProposalRevision: record.card.RequestRevision,
+			Findings: []*genhighbay.SkepticFinding{{
+				ID: "refund-confirmation", TargetKey: "refund", Kind: "defect",
+				Title: "Refund confirmation can be lost", ReviewedRevision: record.card.RequestRevision,
+				SkepticView: "The account history can lose an accepted refund.", Rechecks: []*genhighbay.SkepticRecheck{},
+			}},
+		}
+		saveMetadataRecord(t, f.cp, record)
+		proposed := proposeRevision(t, f.cp, f.payload.ChangeID, f.payload.RequestRevision, "Keep every accepted refund in account history")
+		require.NotNil(t, proposed.ProposedRevision)
+		adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
+
+		review, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID})
+		require.NoError(t, err)
+		blocked, ok := review.Review.Approval.AsBlocked()
+		require.True(t, ok)
+		assert.Contains(t, blocked.Reason, "waiting fix for a confirmed defect")
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		requireMergeRefusal(t, err, "conflict", "waiting fix for a confirmed defect")
+	})
+
 	t.Run("approval survives a moved tip and the exact landing reopens", func(t *testing.T) {
 		f := newUnapprovedMergeFixture(t)
 		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "docs", "design"), 0o755))
@@ -245,6 +321,28 @@ func TestApproveAndMerge(t *testing.T) {
 	})
 }
 
+// TestMergeEvidencePaths preserves the routes discussed in test evidence
+// while removing paths tied to the machine that ran the merge.
+func TestMergeEvidencePaths(t *testing.T) {
+	t.Parallel()
+	paths := mergeEvidencePaths("/Volumes/Work/Refund service", "/Users/alice")
+	for _, tc := range []struct {
+		name, sentence, want string
+	}{
+		{"route", "POST /orders/refunds rejects an excess refund.", "POST /orders/refunds rejects an excess refund."},
+		{"path parameter", "GET /v1/shipments/{id} returns the shipment.", "GET /v1/shipments/{id} returns the shipment."},
+		{"workspace", "Checked /Volumes/Work/Refund service/config.yaml.", "Checked [local path omitted]"},
+		{"home", "Read `/Users/alice/.cache/result.json`.", "Read `[local path omitted]`."},
+		{"home shorthand", "Read `~/captures/current.json`.", "Read `[local path omitted]`."},
+		{"file URL", "Open (file:///test/run.json) for diagnostics.", "Open ([local path omitted]) for diagnostics."},
+		{"HTTP URL", "Called https://example.test/v1/orders.", "Called https://example.test/v1/orders."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, paths.ReplaceAllString(tc.sentence, "${1}[local path omitted]"))
+		})
+	}
+}
+
 // TestChangeListNamesTheMergeTarget checks that the list shows the branch an
 // open build would merge into, and that a branch switch changes its version
 // so the page never offers a stale target.
@@ -281,6 +379,28 @@ func newUnapprovedMergeFixture(t *testing.T) *mergeFixture {
 	return f
 }
 
+// newUnapprovedStudioMergeFixture selects an assembled, checked candidate
+// from the open Studio build without running its service checks.
+func newUnapprovedStudioMergeFixture(t *testing.T) *mergeFixture {
+	t.Helper()
+	f := newUnapprovedMergeFixture(t)
+	f.build.StudioBuild = true
+	f.build.Answers = nonNilSlice(f.build.Answers)
+	f.build.Examples = nonNilSlice(f.build.Examples)
+	f.build.PreservedBehaviors = nonNilSlice(f.build.PreservedBehaviors)
+	f.build.BaseCommits = map[int]string{0: f.build.Base}
+	f.build.AssembledCommit = f.payload.CandidateCommit
+	f.build.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 1, Handle: "builder-1"}}
+	now := time.Now().UTC()
+	f.build.Slices = []sliceAssignment{{
+		ServiceKey: "orders", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
+		SliceCommit: f.payload.CandidateCommit, TreeDigest: strings.Repeat("a", 40),
+		ProofDigest: strings.Repeat("b", 64), LastCheckAt: &now, Read: true,
+	}}
+	saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &f.build})
+	return f
+}
+
 // writeReport stores a report for the fixture's candidate and revision where
 // the verifier keeps reports, and returns it.
 func (f *mergeFixture) writeReport(
@@ -292,7 +412,7 @@ func (f *mergeFixture) writeReport(
 	})
 	require.NoError(t, os.MkdirAll(f.reportDir, 0o700))
 	run := writeTargetVerificationFixture(t, f.cp, f.build, report)
-	f.payload.TargetID = genhighbay.BuildTargetID(run.StoryContext.AttemptID)
+	f.payload.TargetID = genhighbay.BuildTargetID(run.StoryContext.TargetID)
 	f.payload.RunID = run.RunID
 	f.payload.ReportDigest = report.Digest
 	return report

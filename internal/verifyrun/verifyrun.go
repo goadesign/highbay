@@ -509,7 +509,7 @@ func matchingRuns(root string, match func(Request) bool) ([]Run, error) {
 // exact target without opening any report or worker result.
 func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	requests, err := publishedRequests(root, func(req Request) bool {
-		return req.Owner == owner && req.StoryContext.AttemptID == targetID
+		return req.Owner == owner && req.StoryContext.TargetID == targetID
 	})
 	if err != nil || len(requests) == 0 {
 		return Request{}, false, err

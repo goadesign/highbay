@@ -214,8 +214,13 @@ func (c *ControlPlane) checkVerificationCandidate(
 	if err != nil {
 		return err
 	}
-	if err := candidateBuildRefusal(candidate, build.Base, testwriter.BuilderRole.Branch(build.Number), check); err != nil {
+	if err := candidateBuildRefusal(candidate, build, check); err != nil {
 		return err
+	}
+	if build.checksCurrentProject(candidate) {
+		// The accepted project commit is itself the candidate. The plan
+		// checks its build layout and binds the newly accepted test commit.
+		return nil
 	}
 	if build.StudioBuild {
 		return c.checkStudioCandidateContracts(ctx, workspace, build, candidate)
@@ -575,7 +580,7 @@ func statusResult(
 	res := &genhighbay.VerificationRun{
 		RunID:                req.RunID,
 		ChangeID:             req.ChangeID,
-		TargetID:             genhighbay.BuildTargetID(req.StoryContext.AttemptID),
+		TargetID:             genhighbay.BuildTargetID(req.StoryContext.TargetID),
 		Agreements:           runAgreementSummaries(req.StoryContext.Agreements),
 		RequestRevision:      req.Plan.RequestRevision,
 		CandidateCommit:      req.Plan.CandidateCommit,

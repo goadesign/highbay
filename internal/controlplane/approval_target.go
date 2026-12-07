@@ -34,12 +34,16 @@ func (c *ControlPlane) approvalTarget(
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run's build no longer accepts approval."))
 	}
 	at := slices.IndexFunc(build.Targets, func(target publishedBuildTarget) bool {
-		return target.ID == req.StoryContext.AttemptID
+		return target.ID == req.StoryContext.TargetID
 	})
 	if at < 0 {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("The run has no published build target. Review the current build."))
 	}
 	target := build.Targets[at]
+	last := target.Agreements[len(target.Agreements)-1]
+	if req.ChangeID != last.ChangeID || req.Plan.RequestRevision != last.RequestRevision {
+		return publishedBuildTarget{}, genhighbay.MakeUnprocessable(errors.New("The run does not identify the agreement that supplied the target's design."))
+	}
 	newest := build.newestAcceptedTarget()
 	if len(target.Agreements) > len(newest.Agreements) ||
 		!slices.Equal(target.Agreements, newest.Agreements[:len(target.Agreements)]) {

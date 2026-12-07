@@ -97,7 +97,7 @@ func (c *ControlPlane) ListTargetVerifications(
 			c.verificationInputsCurrent(currentRecord, *current, true, run.Request)
 		list.Runs = append(list.Runs, statusResult(run.Request, run.State, inputsCurrent, nil))
 		if current != nil && list.MergeablePreviousTarget == nil &&
-			run.Request.StoryContext.AttemptID != string(*list.CurrentTargetID) &&
+			run.Request.StoryContext.TargetID != string(*list.CurrentTargetID) &&
 			run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
 			target, err := c.approvalTarget(principal.ID, builds, run)
 			if err == nil {
@@ -163,7 +163,7 @@ func (c *ControlPlane) acceptedVerificationStory(
 ) (verifyrun.StoryContext, error) {
 	story := verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
-		AttemptID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
+		TargetID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
 		TestCoverage: coverage,
 		Agreements:   make([]verifyrun.AgreementEvidence, 0, len(target.Agreements)),
 	}

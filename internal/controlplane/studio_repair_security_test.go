@@ -113,6 +113,7 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 				ReportNumber: 1,
 				TestWriter:   testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: startedAt, Read: true},
 			}
+			targetID := addVerificationTargetFixture(t, &saved)
 			cp.mu.Lock()
 			saveErr := cp.cards.saveOpenBuild(saved)
 			cp.mu.Unlock()
@@ -133,7 +134,7 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 					},
 					StoryContext: verifyrun.StoryContext{
 						State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-						AttemptID: "attempt-race-1", BaseGeneration: &gen0,
+						TargetID: targetID, BaseGeneration: &gen0,
 					},
 				}
 			}
@@ -276,6 +277,7 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 		ReportNumber: 1,
 		TestWriter:   testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: startedAt, Read: true},
 	}
+	targetID := addVerificationTargetFixture(t, &saved)
 	cp.mu.Lock()
 	saveErr := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
@@ -315,7 +317,7 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 			},
 			StoryContext: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-				AttemptID: "attempt-drop-1", BaseGeneration: &gen0,
+				TargetID: targetID, BaseGeneration: &gen0,
 			},
 		},
 		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
@@ -376,61 +378,36 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 
 	cp.mu.Lock()
 	build, found, err := cp.cards.loadOpenBuild()
-	var rec storedChangeCard
-	var recFound bool
 	if err == nil && found {
-		if build.Answers == nil {
-			build.Answers = []*genhighbay.ConfirmedAnswer{}
-		}
-		if build.Examples == nil {
-			build.Examples = []*genhighbay.AcceptanceExample{}
-		}
-		if build.PreservedBehaviors == nil {
-			build.PreservedBehaviors = []string{}
-		}
+		build.Answers = nonNilSlice(build.Answers)
+		build.Examples = nonNilSlice(build.Examples)
+		build.PreservedBehaviors = nonNilSlice(build.PreservedBehaviors)
 		build.StudioBuild = true
-		build.AttemptID = "attempt-path-redaction"
-		build.BaseGeneration = 0
 		build.BaseCommits = map[int]string{0: build.Base}
 		build.AssembledCommit = commit
 		build.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 1, Handle: "builder-1"}}
 		now := time.Now().UTC()
 		build.Slices = []sliceAssignment{{
 			ServiceKey: "orders", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
-			BaseGeneration: 0, SliceCommit: commit, TreeDigest: strings.Repeat("a", 40),
+			SliceCommit: commit, TreeDigest: strings.Repeat("a", 40),
 			ProofDigest: strings.Repeat("b", 64), LastCheckAt: &now, Read: true,
 		}}
 		err = cp.cards.saveOpenBuild(build)
 	}
-	if err == nil {
-		rec, recFound, err = cp.cards.load(f.card.ChangeID)
-	}
-	if err == nil && recFound {
-		// Seed a saved approval matching the current build and suite so
-		// GetChange enters currentCardWithPromotion -> findCurrentStudioRunForDigest.
-		approvedCard := *rec.card
-		approvedCard.Approval = &genhighbay.PromotionApproval{
-			ApprovedBy:      "alice@example.com",
-			ReportDigest:    f.target.report.Digest,
-			CandidateCommit: commit,
-			SuiteID:         f.target.report.Binding.SuiteID,
-			SuiteCommit:     f.cfg.Plan.SuiteCommit,
-			Environment:     f.target.report.Binding.Environment,
-			Artifacts:       f.target.artifacts,
-			ScenarioCount:   f.target.report.Counts.Required,
-		}
-		rec.card = &approvedCard
-		err = cp.cards.save(rec)
-	}
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	require.True(t, recFound)
+	approval := reviewApprovalPayload(f)
+	approved, err := cp.ApproveMerge(user, approval)
+	require.NoError(t, err)
+	require.NotNil(t, approved.Approval)
+	rec := loadMetadataRecord(t, cp, f.card.ChangeID)
 
-	// Create a directory named request.json under a fresh run directory so
-	// os.ReadFile fails with a real *os.PathError containing f.cfg.RunsDir.
-	badRunDir := filepath.Join(f.cfg.RunsDir, verifyrun.NewRunID())
-	require.NoError(t, os.MkdirAll(filepath.Join(badRunDir, "request.json"), 0o700))
+	// Replacing the exact request file with a directory produces a real
+	// os.PathError when the server tries to reopen the saved approval.
+	requestFile := filepath.Join(f.cfg.RunsDir, approval.RunID, "request.json")
+	require.NoError(t, os.Remove(requestFile))
+	require.NoError(t, os.Mkdir(requestFile, 0o700))
 
 	_, listErr := cp.ListBuilderAssignments(builder)
 	require.Error(t, listErr)
@@ -452,9 +429,13 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	require.Error(t, approveErr)
 	assert.NotContains(t, approveErr.Error(), f.cfg.RunsDir, "ApproveMerge must not leak runsDir")
 
-	_, getChangeErr := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.Error(t, getChangeErr, "GetChange with saved Studio approval must fail when runsDir is unreadable")
-	assert.NotContains(t, getChangeErr.Error(), f.cfg.RunsDir, "GetChange must not leak runsDir")
+	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, card.Approval)
+	require.NotNil(t, card.UnverifiedApproval)
+	assert.Equal(t, approval.RunID, card.UnverifiedApproval.Approval.RunID)
+	assert.Contains(t, card.UnverifiedApproval.Reason, "could not be read")
+	assert.NotContains(t, card.UnverifiedApproval.Reason, f.cfg.RunsDir, "GetChange must not leak runsDir")
 }
 
 // TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter proves that
@@ -514,6 +495,7 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 		ReportNumber: 1,
 		TestWriter:   testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: startedAt, Read: true},
 	}
+	targetID := addVerificationTargetFixture(t, &saved)
 	cp.mu.Lock()
 	saveErr := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
@@ -553,7 +535,7 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 			},
 			StoryContext: verifyrun.StoryContext{
 				State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-				AttemptID: "attempt-lock-1", BaseGeneration: &gen0,
+				TargetID: targetID, BaseGeneration: &gen0,
 			},
 		},
 		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
@@ -719,6 +701,7 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		},
 		TestWriter: testWriterAssignment{State: testsAccepted, Commit: testsCommit},
 	}
+	targetID := addVerificationTargetFixture(t, &saved)
 
 	// 1. SuiteError != "" or abnormal SuiteExit (2) disables narrowing and
 	// uses NoticeVerificationRepair across every slice and slot.
@@ -806,7 +789,7 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		},
 		StoryContext: verifyrun.StoryContext{
 			State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
-			AttemptID: "attempt-edge", BaseGeneration: &gen0,
+			TargetID: targetID, BaseGeneration: &gen0,
 		},
 	}
 	assert.False(t, cp.verificationInputsCurrent(rec, staleBuild, true, req), "!buildInForce Studio build must fail verificationInputsCurrent")
