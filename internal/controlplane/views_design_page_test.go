@@ -164,11 +164,14 @@ const included = await until(() => page.$('.build-membership a'), "the build did
 const agreement = new page.win.URLSearchParams(included.search);
 expect(agreement.get("change") === input.change && agreement.get("revision") === input.agreed,
   "the build rail linked to a different agreement");
-const review = await until(() => page.$$("main a").find((link) => link.textContent.trim() === "Read the update"),
-  "the build did not link to the waiting proposal");
-expect(review.search === base + input.newer, "the build linked to a different proposal");
-review.click();
-await until(() => page.text("main").includes("Read agreed design"), "the waiting proposal did not link back to its agreement");
+expect(!page.$$('main a').some((link) => link.textContent.trim() === "Read the update"),
+  "the build offered an update whose design could not compile");
+const waiting = await openPage(origin, { search: base + input.newer, storage: page.win.localStorage });
+const previous = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "Read agreed design"),
+  "the waiting proposal did not offer its agreement");
+previous.click();
+await until(() => waiting.win.location.search === base + input.agreed, "the waiting proposal opened a different agreement");
+waiting.close();
 const agreedContracts = await openPage(origin, { search: base + input.agreed + "&view=contracts&service=intake", storage: page.win.localStorage });
 await until(() => agreedContracts.$('main[data-section="contracts"]') || agreedContracts.$('main [role="alert"]'), "the page did not resolve the agreement");
 expect(agreedContracts.$('main[data-section="contracts"]'), "the agreement did not open: " + agreedContracts.text("main"));
