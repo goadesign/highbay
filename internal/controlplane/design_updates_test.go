@@ -31,6 +31,13 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
 	require.NotEmpty(t, agreed.RequestRevision)
+	readChange := &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID}
+	initial, err := cp.GetChange(user, readChange)
+	require.NoError(t, err)
+	require.Equal(t, &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdateItem{}}, initial.DesignUpdates)
+	guideCard, err := cp.GetChange(guide, readChange)
+	require.NoError(t, err)
+	require.Nil(t, guideCard.DesignUpdates)
 	opener, err := cp.OpenDesignDocument(user, &genhighbay.OpenDesignDocumentPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Path: document,
 	})

@@ -1224,7 +1224,8 @@ func (c *ControlPlane) Close() error {
 // UnverifiedApproval when no promotion target is configured or the target
 // cannot measure the candidate's binaries (see currentCard). A revision
 // proposed beside a confirmed card is returned in ProposedRevision while it
-// waits.
+// waits. The owning user also receives the Design updates queue, including
+// before the first edit.
 func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePayload) (*genhighbay.ChangeCardResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -1246,7 +1247,7 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	if err != nil {
 		return nil, err
 	}
-	if principal.Kind == CallerUser && len(record.designUpdates) > 0 {
+	if principal.Kind == CallerUser {
 		result.DesignUpdates = record.designUpdateView()
 	}
 	return result, nil
