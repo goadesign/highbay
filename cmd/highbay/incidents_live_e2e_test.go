@@ -178,8 +178,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		DecisionKey:     "rollback_gate",
-		SeenRevision:    proposed.RequestRevision,
-		Answer:          "Always require on-call confirmation before rollback",
+		Answer:          genhighbay.NewAnswerSelectedOption("Always require on-call confirmation before rollback"),
 	})
 	require.NoError(t, err)
 

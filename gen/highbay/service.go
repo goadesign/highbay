@@ -642,14 +642,12 @@ type Service interface {
 	// Return the System Studio snapshot for repository HEAD (when change_id is
 	// omitted) or for a Change Card revision (in force or proposed).
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshotResult, err error)
-	// Record the user's answer to one Studio Decision bound to seen_revision. If a
-	// concurrent Architect revision changed that Decision's options since
-	// seen_revision, the answer is recorded as options_updated requiring
-	// reconfirmation; an option marked NoStructuralChange confirms immediately
-	// (confirmed); a DraftOption choice records draft until modeled; and an option
-	// declaring structural Option deltas or custom user text records
-	// pending_architect, notifies the Architect to revise the draft, and verifies
-	// the structural deltas on revise_change.
+	// Save the person's answer to a Decision on the current proposal. The server
+	// refuses an answer to an older revision. Selecting an option authorizes its
+	// exact declared commitment. The answer carries forward while that commitment
+	// stays the same, and Agreement waits for independent checks of any structural
+	// changes. An exploratory choice or an answer in the person's own words asks
+	// the Architect to prepare a declared option for confirmation.
 	AnswerDecision(context.Context, *AnswerDecisionPayload) (res *StudioSnapshotResult, err error)
 	// Record the read-only Skeptic's domain, failure-mode, and trust-boundary
 	// review findings for a Change Card revision, carrying findings forward by
@@ -763,19 +761,24 @@ type AmbiguityQuestion struct {
 	Explanation *string `json:"explanation,omitempty"`
 }
 
+// The person's answer in their own words.
+type AnswerBranchCustomAnswer string
+
+// Exact label of the option on this proposal.
+type AnswerBranchSelectedOption string
+
 // AnswerDecisionPayload is the payload type of the highbay service
 // answer_decision method.
 type AnswerDecisionPayload struct {
 	// Change Card identifier.
 	ChangeID string
-	// Target Change Card or proposed revision digest.
+	// Exact proposal revision the person saw when answering.
 	RequestRevision string
 	// Answered Decision key.
 	DecisionKey string
-	// Revision visible to the user when choosing the answer.
-	SeenRevision string
-	// Selected option label or custom user text.
-	Answer string
+	// Select an option by its label or give the Architect an answer in the
+	// person's own words.
+	Answer Answer
 }
 
 // Checkpoint 5 approval recorded by approve_merge after the verification
@@ -1663,6 +1666,9 @@ type DecisionAnswerStateItem struct {
 	DecisionKey string
 	// Chosen option label or custom user text.
 	Answer string
+	// Exact promise the person authorized by selecting a declared option. Free
+	// text and exploratory choices do not authorize a declared promise.
+	Commitment *string
 	// request_revision visible to the user when the answer was submitted.
 	SeenRevision string
 	// request_revision where the chosen Option's structural deltas were verified.
@@ -3065,6 +3071,9 @@ type StudioDecisionItem struct {
 type StudioDecisionOptionItem struct {
 	// Short label that says what happens under this choice.
 	Label string
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string
 	// Optional explanation of this choice's tradeoff in one or two plain sentences.
 	Summary *string
 	// True when DraftOption marked this choice in the Story DSL.
@@ -3209,6 +3218,9 @@ type StudioFlowStepItem struct {
 	Description *string
 	// Context visible to the actor before a Trigger fires.
 	Sees *string
+	// Assumptions declared on this step in source order. Empty when the step
+	// declares none.
+	Assumptions []string
 	// Predecessor step keys that precede this step.
 	After []string
 	// Preceding step key that triggers a Reaction.
@@ -4831,18 +4843,35 @@ func validatejsonAmbiguityQuestionTransport(value *jsonAmbiguityQuestionTranspor
 	return err
 }
 
+// jsonAnswerBranchCustomAnswerTransport stores JSON fields until they have been validated.
+type jsonAnswerBranchCustomAnswerTransport string
+
+// validatejsonAnswerBranchCustomAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonAnswerBranchCustomAnswerTransport(value jsonAnswerBranchCustomAnswerTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
+// jsonAnswerBranchSelectedOptionTransport stores JSON fields until they have been validated.
+type jsonAnswerBranchSelectedOptionTransport string
+
+// validatejsonAnswerBranchSelectedOptionTransport checks decoded JSON before it becomes a service value.
+func validatejsonAnswerBranchSelectedOptionTransport(value jsonAnswerBranchSelectedOptionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
 // jsonAnswerDecisionPayloadTransport stores JSON fields until they have been validated.
 type jsonAnswerDecisionPayloadTransport struct {
 	// Change Card identifier.
 	ChangeID *string `json:"change_id"`
-	// Target Change Card or proposed revision digest.
+	// Exact proposal revision the person saw when answering.
 	RequestRevision *string `json:"request_revision"`
 	// Answered Decision key.
 	DecisionKey *string `json:"decision_key"`
-	// Revision visible to the user when choosing the answer.
-	SeenRevision *string `json:"seen_revision"`
-	// Selected option label or custom user text.
-	Answer *string `json:"answer"`
+	// Select an option by its label or give the Architect an answer in the
+	// person's own words.
+	Answer *jsonAnswerTransport `json:"answer"`
 }
 
 // validatejsonAnswerDecisionPayloadTransport checks decoded JSON before it becomes a service value.
@@ -4858,9 +4887,6 @@ func validatejsonAnswerDecisionPayloadTransport(value *jsonAnswerDecisionPayload
 	}
 	if value.DecisionKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
-	}
-	if value.SeenRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
 	}
 	if value.Answer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
@@ -4878,11 +4904,21 @@ func validatejsonAnswerDecisionPayloadTransport(value *jsonAnswerDecisionPayload
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
 		}
 	}
-	if value.SeenRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
-	}
 	if value.Answer != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+
+		if err2 := value.Answer.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Answer.Kind()) {
+			case "selected_option":
+				actual, _ := value.Answer.AsSelectedOption()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "custom_answer":
+				actual, _ := value.Answer.AsCustomAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			}
+		}
+
 	}
 	return err
 }
@@ -6890,6 +6926,9 @@ type jsonDecisionAnswerStateItemTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// Chosen option label or custom user text.
 	Answer *string `json:"answer"`
+	// Exact promise the person authorized by selecting a declared option. Free
+	// text and exploratory choices do not authorize a declared promise.
+	Commitment *string `json:"commitment,omitempty"`
 	// request_revision visible to the user when the answer was submitted.
 	SeenRevision *string `json:"seen_revision"`
 	// request_revision where the chosen Option's structural deltas were verified.
@@ -10500,6 +10539,9 @@ func validatejsonStudioDecisionItemTransport(value *jsonStudioDecisionItemTransp
 type jsonStudioDecisionOptionItemTransport struct {
 	// Short label that says what happens under this choice.
 	Label *string `json:"label"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `json:"commitment,omitempty"`
 	// Optional explanation of this choice's tradeoff in one or two plain sentences.
 	Summary *string `json:"summary,omitempty"`
 	// True when DraftOption marked this choice in the Story DSL.
@@ -10944,6 +10986,9 @@ type jsonStudioFlowStepItemTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Context visible to the actor before a Trigger fires.
 	Sees *string `json:"sees,omitempty"`
+	// Assumptions declared on this step in source order. Empty when the step
+	// declares none.
+	Assumptions []string `json:"assumptions"`
 	// Predecessor step keys that precede this step.
 	After []string `json:"after"`
 	// Preceding step key that triggers a Reaction.
@@ -10979,6 +11024,9 @@ func validatejsonStudioFlowStepItemTransport(value *jsonStudioFlowStepItemTransp
 	}
 	if value.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Assumptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "body"))
 	}
 	if value.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", "body"))
@@ -14732,6 +14780,9 @@ func validateAmbiguityQuestionOriginal(value *AmbiguityQuestion) (err error) {
 
 // validateAnswerDecisionPayloadOriginal checks the original typed value before JSON conversion.
 func validateAnswerDecisionPayloadOriginal(value *AnswerDecisionPayload) (err error) {
+	if value.Answer.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "value"))
+	}
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
@@ -14739,8 +14790,20 @@ func validateAnswerDecisionPayloadOriginal(value *AnswerDecisionPayload) (err er
 	if utf8.RuneCountInString(value.DecisionKey) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.decision_key", value.DecisionKey, utf8.RuneCountInString(value.DecisionKey), 1, true))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.seen_revision", value.SeenRevision, "^[0-9a-f]{64}$"))
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.answer", value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+
+	if err2 := value.Answer.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := value.Answer.AsSelectedOption()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "custom_answer":
+			actual, _ := value.Answer.AsCustomAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+
 	return err
 }
 
@@ -17080,6 +17143,9 @@ func validateStudioFlowItemOriginal(value *StudioFlowItem) (err error) {
 
 // validateStudioFlowStepItemOriginal checks the original typed value before JSON conversion.
 func validateStudioFlowStepItemOriginal(value *StudioFlowStepItem) (err error) {
+	if value.Assumptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "value"))
+	}
 	if value.After == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("after", "value"))
 	}
@@ -18279,6 +18345,149 @@ func validateWorkspaceWaitingItemOriginal(value *WorkspaceWaitingItem) (err erro
 func validateWorkspaceVerdictOriginal(value *WorkspaceVerdict) (err error) {
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
 	return err
+}
+
+// jsonAnswerTransport stores exactly one selected Goa OneOf branch.
+type jsonAnswerTransport struct {
+	kind           jsonAnswerTransportKind
+	SelectedOption jsonAnswerBranchSelectedOptionTransport
+	CustomAnswer   jsonAnswerBranchCustomAnswerTransport
+}
+
+// jsonAnswerTransportKind identifies the selected branch of jsonAnswerTransport.
+type jsonAnswerTransportKind string
+
+const (
+	jsonAnswerTransportKindSelectedOption jsonAnswerTransportKind = "selected_option"
+	jsonAnswerTransportKindCustomAnswer   jsonAnswerTransportKind = "custom_answer"
+)
+
+// Kind returns the selected branch.
+func (u jsonAnswerTransport) Kind() jsonAnswerTransportKind {
+	return u.kind
+}
+
+// newjsonAnswerTransportSelectedOption creates jsonAnswerTransport with its selected_option branch selected.
+func newjsonAnswerTransportSelectedOption(value jsonAnswerBranchSelectedOptionTransport) jsonAnswerTransport {
+	return jsonAnswerTransport{kind: jsonAnswerTransportKindSelectedOption, SelectedOption: value}
+}
+
+// AsSelectedOption returns the selected_option branch when it is selected.
+func (u jsonAnswerTransport) AsSelectedOption() (_ jsonAnswerBranchSelectedOptionTransport, ok bool) {
+	if u.kind != jsonAnswerTransportKindSelectedOption {
+		return
+	}
+	return u.SelectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch.
+func (u *jsonAnswerTransport) SetSelectedOption(value jsonAnswerBranchSelectedOptionTransport) {
+	u.kind = jsonAnswerTransportKindSelectedOption
+	u.SelectedOption = value
+}
+
+// newjsonAnswerTransportCustomAnswer creates jsonAnswerTransport with its custom_answer branch selected.
+func newjsonAnswerTransportCustomAnswer(value jsonAnswerBranchCustomAnswerTransport) jsonAnswerTransport {
+	return jsonAnswerTransport{kind: jsonAnswerTransportKindCustomAnswer, CustomAnswer: value}
+}
+
+// AsCustomAnswer returns the custom_answer branch when it is selected.
+func (u jsonAnswerTransport) AsCustomAnswer() (_ jsonAnswerBranchCustomAnswerTransport, ok bool) {
+	if u.kind != jsonAnswerTransportKindCustomAnswer {
+		return
+	}
+	return u.CustomAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch.
+func (u *jsonAnswerTransport) SetCustomAnswer(value jsonAnswerBranchCustomAnswerTransport) {
+	u.kind = jsonAnswerTransportKindCustomAnswer
+	u.CustomAnswer = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonAnswerTransport) Validate() error {
+	switch u.kind {
+	case jsonAnswerTransportKindSelectedOption:
+		return nil
+	case jsonAnswerTransportKindCustomAnswer:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonAnswerTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAnswerTransportKindSelectedOption), string(jsonAnswerTransportKindCustomAnswer)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonAnswerTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonAnswerTransportKindSelectedOption:
+		value = u.SelectedOption
+	case jsonAnswerTransportKindCustomAnswer:
+		value = u.CustomAnswer
+	default:
+		return nil, fmt.Errorf("unexpected jsonAnswerTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonAnswerTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonAnswerTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonAnswerTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonAnswerTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonAnswerTransportKindSelectedOption):
+		var value jsonAnswerBranchSelectedOptionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAnswerTransportKindSelectedOption
+		u.SelectedOption = value
+	case string(jsonAnswerTransportKindCustomAnswer):
+		var value jsonAnswerBranchCustomAnswerTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAnswerTransportKindCustomAnswer
+		u.CustomAnswer = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAnswerTransportKindSelectedOption), string(jsonAnswerTransportKindCustomAnswer)})
+	}
+	return u.Validate()
 }
 
 // jsonApprovalTestSourceTransport stores exactly one selected Goa OneOf branch.
@@ -22600,9 +22809,25 @@ func EncodeAnswerDecisionPayload(in *AnswerDecisionPayload) ([]byte, error) {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 			DecisionKey:     &in.DecisionKey,
-			SeenRevision:    &in.SeenRevision,
-			Answer:          &in.Answer,
 		}
+		var answerValue jsonAnswerTransport
+		switch string(in.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := in.Answer.AsSelectedOption()
+			obj := jsonAnswerBranchSelectedOptionTransport(actual)
+
+			u := answerValue
+			u.SetSelectedOption((jsonAnswerBranchSelectedOptionTransport)(obj))
+			answerValue = u
+		case "custom_answer":
+			actual, _ := in.Answer.AsCustomAnswer()
+			obj := jsonAnswerBranchCustomAnswerTransport(actual)
+
+			u := answerValue
+			u.SetCustomAnswer((jsonAnswerBranchCustomAnswerTransport)(obj))
+			answerValue = u
+		}
+		body.Answer = &answerValue
 	}
 	if err := validatejsonAnswerDecisionPayloadTransport(body); err != nil {
 		return nil, fmt.Errorf("validate AnswerDecisionPayload JSON: %w", err)
@@ -22635,9 +22860,25 @@ func ValidateAnswerDecisionPayloadValue(in *AnswerDecisionPayload) error {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 			DecisionKey:     &in.DecisionKey,
-			SeenRevision:    &in.SeenRevision,
-			Answer:          &in.Answer,
 		}
+		var answerValue jsonAnswerTransport
+		switch string(in.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := in.Answer.AsSelectedOption()
+			obj := jsonAnswerBranchSelectedOptionTransport(actual)
+
+			u := answerValue
+			u.SetSelectedOption((jsonAnswerBranchSelectedOptionTransport)(obj))
+			answerValue = u
+		case "custom_answer":
+			actual, _ := in.Answer.AsCustomAnswer()
+			obj := jsonAnswerBranchCustomAnswerTransport(actual)
+
+			u := answerValue
+			u.SetCustomAnswer((jsonAnswerBranchCustomAnswerTransport)(obj))
+			answerValue = u
+		}
+		body.Answer = &answerValue
 	}
 	if err := validatejsonAnswerDecisionPayloadTransport(body); err != nil {
 		return fmt.Errorf("validate AnswerDecisionPayload value: %w", err)
@@ -22674,8 +22915,22 @@ func DecodeAnswerDecisionPayload(data []byte) (out *AnswerDecisionPayload, err e
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
 			DecisionKey:     *body.DecisionKey,
-			SeenRevision:    *body.SeenRevision,
-			Answer:          *body.Answer,
+		}
+		switch string(body.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := body.Answer.AsSelectedOption()
+			obj := AnswerBranchSelectedOption(actual)
+
+			u := out.Answer
+			u.SetSelectedOption((AnswerBranchSelectedOption)(obj))
+			out.Answer = u
+		case "custom_answer":
+			actual, _ := body.Answer.AsCustomAnswer()
+			obj := AnswerBranchCustomAnswer(actual)
+
+			u := out.Answer
+			u.SetCustomAnswer((AnswerBranchCustomAnswer)(obj))
+			out.Answer = u
 		}
 	}
 	return out, nil
@@ -27506,6 +27761,7 @@ func EncodeDecisionAnswerStateItem(in *DecisionAnswerStateItem) ([]byte, error) 
 		body = &jsonDecisionAnswerStateItemTransport{
 			DecisionKey:        &in.DecisionKey,
 			Answer:             &in.Answer,
+			Commitment:         in.Commitment,
 			SeenRevision:       &in.SeenRevision,
 			VerifiedAtRevision: in.VerifiedAtRevision,
 			Status:             &in.Status,
@@ -27542,6 +27798,7 @@ func ValidateDecisionAnswerStateItemValue(in *DecisionAnswerStateItem) error {
 		body = &jsonDecisionAnswerStateItemTransport{
 			DecisionKey:        &in.DecisionKey,
 			Answer:             &in.Answer,
+			Commitment:         in.Commitment,
 			SeenRevision:       &in.SeenRevision,
 			VerifiedAtRevision: in.VerifiedAtRevision,
 			Status:             &in.Status,
@@ -27582,6 +27839,7 @@ func DecodeDecisionAnswerStateItem(data []byte) (out *DecisionAnswerStateItem, e
 		out = &DecisionAnswerStateItem{
 			DecisionKey:        *body.DecisionKey,
 			Answer:             *body.Answer,
+			Commitment:         body.Commitment,
 			SeenRevision:       *body.SeenRevision,
 			VerifiedAtRevision: body.VerifiedAtRevision,
 			Status:             *body.Status,
@@ -37035,6 +37293,7 @@ func EncodeStudioDecisionOptionItem(in *StudioDecisionOptionItem) ([]byte, error
 	{
 		body = &jsonStudioDecisionOptionItemTransport{
 			Label:              &in.Label,
+			Commitment:         in.Commitment,
 			Summary:            in.Summary,
 			Draft:              &in.Draft,
 			NoStructuralChange: &in.NoStructuralChange,
@@ -37077,6 +37336,7 @@ func ValidateStudioDecisionOptionItemValue(in *StudioDecisionOptionItem) error {
 	{
 		body = &jsonStudioDecisionOptionItemTransport{
 			Label:              &in.Label,
+			Commitment:         in.Commitment,
 			Summary:            in.Summary,
 			Draft:              &in.Draft,
 			NoStructuralChange: &in.NoStructuralChange,
@@ -37123,6 +37383,7 @@ func DecodeStudioDecisionOptionItem(data []byte) (out *StudioDecisionOptionItem,
 	{
 		out = &StudioDecisionOptionItem{
 			Label:              *body.Label,
+			Commitment:         body.Commitment,
 			Summary:            body.Summary,
 			Draft:              *body.Draft,
 			NoStructuralChange: *body.NoStructuralChange,
@@ -38072,7 +38333,7 @@ func DecodeStudioFlowPoolJobItem(data []byte) (out *StudioFlowPoolJobItem, err e
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowPoolJobItem JSON: %w", err)
 	}
-	if err := validateStudioFlowItemJSONValue13("", root, ""); err != nil {
+	if err := validateStudioFlowItemJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowPoolJobItem JSON: %w", err)
 	}
 	var body *jsonStudioFlowPoolJobItemTransport
@@ -38123,6 +38384,10 @@ func EncodeStudioFlowStepItem(in *StudioFlowStepItem) ([]byte, error) {
 			RequiresConfirmation: &in.RequiresConfirmation,
 			IsOutcome:            &in.IsOutcome,
 			BranchLabel:          in.BranchLabel,
+		}
+		body.Assumptions = make([]string, len(in.Assumptions))
+		for i, val := range in.Assumptions {
+			body.Assumptions[i] = val
 		}
 		body.After = make([]string, len(in.After))
 		for i, val := range in.After {
@@ -38203,6 +38468,10 @@ func ValidateStudioFlowStepItemValue(in *StudioFlowStepItem) error {
 			IsOutcome:            &in.IsOutcome,
 			BranchLabel:          in.BranchLabel,
 		}
+		body.Assumptions = make([]string, len(in.Assumptions))
+		for i, val := range in.Assumptions {
+			body.Assumptions[i] = val
+		}
 		body.After = make([]string, len(in.After))
 		for i, val := range in.After {
 			body.After[i] = val
@@ -38252,7 +38521,7 @@ func DecodeStudioFlowStepItem(data []byte) (out *StudioFlowStepItem, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowStepItem JSON: %w", err)
 	}
-	if err := validateStudioFlowItemJSONValue9("", root, ""); err != nil {
+	if err := validateStudioFlowItemJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowStepItem JSON: %w", err)
 	}
 	var body *jsonStudioFlowStepItemTransport
@@ -38285,6 +38554,10 @@ func DecodeStudioFlowStepItem(data []byte) (out *StudioFlowStepItem, err error) 
 			RequiresConfirmation: *body.RequiresConfirmation,
 			IsOutcome:            *body.IsOutcome,
 			BranchLabel:          body.BranchLabel,
+		}
+		out.Assumptions = make([]string, len(body.Assumptions))
+		for i, val := range body.Assumptions {
+			out.Assumptions[i] = val
 		}
 		out.After = make([]string, len(body.After))
 		for i, val := range body.After {
@@ -38385,7 +38658,7 @@ func DecodeStudioFlowStreamEventItem(data []byte) (out *StudioFlowStreamEventIte
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowStreamEventItem JSON: %w", err)
 	}
-	if err := validateStudioFlowItemJSONValue5("", root, ""); err != nil {
+	if err := validateStudioFlowItemJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowStreamEventItem JSON: %w", err)
 	}
 	var body *jsonStudioFlowStreamEventItemTransport
@@ -47271,6 +47544,7 @@ func decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(v *jsonDeci
 	res := &DecisionAnswerStateItem{
 		DecisionKey:        *v.DecisionKey,
 		Answer:             *v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       *v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             *v.Status,
@@ -48095,6 +48369,7 @@ func decodeStudioDecisionItemTransportToStudioDecisionItem(v *jsonStudioDecision
 func decodeStudioDecisionOptionItemTransportToStudioDecisionOptionItem(v *jsonStudioDecisionOptionItemTransport) *StudioDecisionOptionItem {
 	res := &StudioDecisionOptionItem{
 		Label:              *v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              *v.Draft,
 		NoStructuralChange: *v.NoStructuralChange,
@@ -48288,6 +48563,10 @@ func decodeStudioFlowStepItemTransportToStudioFlowStepItem(v *jsonStudioFlowStep
 		RequiresConfirmation: *v.RequiresConfirmation,
 		IsOutcome:            *v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
+	}
+	res.Assumptions = make([]string, len(v.Assumptions))
+	for i, val := range v.Assumptions {
+		res.Assumptions[i] = val
 	}
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
@@ -49779,6 +50058,7 @@ func encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(v *Decision
 	res := &jsonDecisionAnswerStateItemTransport{
 		DecisionKey:        &v.DecisionKey,
 		Answer:             &v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       &v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             &v.Status,
@@ -50849,6 +51129,7 @@ func encodeStudioDecisionItemToStudioDecisionItemTransport(v *StudioDecisionItem
 func encodeStudioDecisionOptionItemToStudioDecisionOptionItemTransport(v *StudioDecisionOptionItem) *jsonStudioDecisionOptionItemTransport {
 	res := &jsonStudioDecisionOptionItemTransport{
 		Label:              &v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              &v.Draft,
 		NoStructuralChange: &v.NoStructuralChange,
@@ -51043,6 +51324,10 @@ func encodeStudioFlowStepItemToStudioFlowStepItemTransport(v *StudioFlowStepItem
 		RequiresConfirmation: &v.RequiresConfirmation,
 		IsOutcome:            &v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
+	}
+	res.Assumptions = make([]string, len(v.Assumptions))
+	for i, val := range v.Assumptions {
+		res.Assumptions[i] = val
 	}
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
@@ -52417,9 +52702,9 @@ func validateAnswerDecisionPayloadJSONValue(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "answer":
-			if err := validateAgentPolicyItemJSONValue2(
+			if err := validateAnswerDecisionPayloadJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected option label or custom user text.",
+				typed[key], "Select an option by its label or give the Architect an answer in the person's own words.",
 			); err != nil {
 				return err
 			}
@@ -52440,14 +52725,7 @@ func validateAnswerDecisionPayloadJSONValue(path string, value any, description 
 		case "request_revision":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Target Change Card or proposed revision digest.",
-			); err != nil {
-				return err
-			}
-		case "seen_revision":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Revision visible to the user when choosing the answer.",
+				typed[key], "Exact proposal revision the person saw when answering.",
 			); err != nil {
 				return err
 			}
@@ -52457,11 +52735,46 @@ func validateAnswerDecisionPayloadJSONValue(path string, value any, description 
 				"change_id",
 				"decision_key",
 				"request_revision",
-				"seen_revision",
 			})
 		}
 	}
 	return nil
+}
+
+// validateAnswerDecisionPayloadJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAnswerDecisionPayloadJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "selected_option":
+		return validateAgentPolicyItemJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exact label of the option on this proposal.")
+	case "custom_answer":
+		return validateAgentPolicyItemJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The person's answer in their own words.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateApprovalItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -58784,6 +59097,13 @@ func validateDecisionAnswerStateItemJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "commitment":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise the person authorized by selecting a declared option. Free text and exploratory choices do not authorize a declared promise.",
+			); err != nil {
+				return err
+			}
 		case "decision_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -58822,6 +59142,7 @@ func validateDecisionAnswerStateItemJSONValue(path string, value any, descriptio
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
+				"commitment",
 				"decision_key",
 				"seen_revision",
 				"status",
@@ -63911,6 +64232,13 @@ func validateStudioDecisionItemJSONValue3(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "commitment":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
+			); err != nil {
+				return err
+			}
 		case "deltas":
 			if err := validateStudioDecisionItemJSONValue4(
 				generatedJSONChildPath(path, key, false),
@@ -63948,6 +64276,7 @@ func validateStudioDecisionItemJSONValue3(path string, value any, description st
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"commitment",
 				"deltas",
 				"draft",
 				"label",
@@ -64633,7 +64962,7 @@ func validateStudioFlowItemJSONValue(path string, value any, description string)
 				return err
 			}
 		case "decisions":
-			if err := validateStudioFlowItemJSONValue6(
+			if err := validateStudioFlowItemJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flow- and step-anchored Decisions.",
 			); err != nil {
@@ -64647,7 +64976,7 @@ func validateStudioFlowItemJSONValue(path string, value any, description string)
 				return err
 			}
 		case "examples":
-			if err := validateStudioFlowItemJSONValue7(
+			if err := validateStudioFlowItemJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete per-flow Examples.",
 			); err != nil {
@@ -64661,7 +64990,7 @@ func validateStudioFlowItemJSONValue(path string, value any, description string)
 				return err
 			}
 		case "steps":
-			if err := validateStudioFlowItemJSONValue8(
+			if err := validateStudioFlowItemJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All trunk and branch steps in declaration order.",
 			); err != nil {
@@ -64717,33 +65046,6 @@ func validateStudioFlowItemJSONValue2(path string, value any, description string
 	return nil
 }
 
-// validateStudioFlowItemJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowItemJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioDecisionItemJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioFlowItemJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioFlowItemJSONValue7(path string, value any, description string) error {
 	field := path
@@ -64761,7 +65063,7 @@ func validateStudioFlowItemJSONValue7(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowExampleItemJSONValue(
+		if err := validateStudioDecisionItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -64788,7 +65090,7 @@ func validateStudioFlowItemJSONValue8(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue9(
+		if err := validateStudioFlowExampleItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -64800,6 +65102,33 @@ func validateStudioFlowItemJSONValue8(path string, value any, description string
 
 // validateStudioFlowItemJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioFlowItemJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioFlowItemJSONValue10(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowItemJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -64826,7 +65155,7 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 				return err
 			}
 		case "after":
-			if err := validateStudioFlowItemJSONValue10(
+			if err := validateStudioFlowItemJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Predecessor step keys that precede this step.",
 			); err != nil {
@@ -64836,6 +65165,13 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Area key hosting this step when assigned.",
+			); err != nil {
+				return err
+			}
+		case "assumptions":
+			if err := validateStudioFlowItemJSONValue12(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assumptions declared on this step in source order. Empty when the step declares none.",
 			); err != nil {
 				return err
 			}
@@ -64854,7 +65190,7 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 				return err
 			}
 		case "calls":
-			if err := validateStudioFlowItemJSONValue11(
+			if err := validateStudioFlowItemJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Synchronous Goa RPC or MCP calls performed by this step.",
 			); err != nil {
@@ -64875,7 +65211,7 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 				return err
 			}
 		case "dispatches":
-			if err := validateStudioFlowItemJSONValue12(
+			if err := validateStudioFlowItemJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs dispatched by this step.",
 			); err != nil {
@@ -64903,14 +65239,14 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 				return err
 			}
 		case "processes":
-			if err := validateStudioFlowItemJSONValue3(
+			if err := validateStudioFlowItemJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs processed by this step.",
 			); err != nil {
 				return err
 			}
 		case "publishes":
-			if err := validateStudioFlowItemJSONValue4(
+			if err := validateStudioFlowItemJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse stream topics published by this step.",
 			); err != nil {
@@ -64949,6 +65285,7 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 				"actor_key",
 				"after",
 				"area_key",
+				"assumptions",
 				"branch_label",
 				"by_agent",
 				"calls",
@@ -64970,8 +65307,8 @@ func validateStudioFlowItemJSONValue9(path string, value any, description string
 	return nil
 }
 
-// validateStudioFlowItemJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowItemJSONValue10(path string, value any, description string) error {
+// validateStudioFlowItemJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -64994,8 +65331,32 @@ func validateStudioFlowItemJSONValue10(path string, value any, description strin
 	return nil
 }
 
-// validateStudioFlowItemJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowItemJSONValue11(path string, value any, description string) error {
+// validateStudioFlowItemJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowItemJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -65021,8 +65382,8 @@ func validateStudioFlowItemJSONValue11(path string, value any, description strin
 	return nil
 }
 
-// validateStudioFlowItemJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowItemJSONValue12(path string, value any, description string) error {
+// validateStudioFlowItemJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -65038,7 +65399,7 @@ func validateStudioFlowItemJSONValue12(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue13(
+		if err := validateStudioFlowItemJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -65048,8 +65409,8 @@ func validateStudioFlowItemJSONValue12(path string, value any, description strin
 	return nil
 }
 
-// validateStudioFlowItemJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowItemJSONValue13(path string, value any, description string) error {
+// validateStudioFlowItemJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -65092,33 +65453,6 @@ func validateStudioFlowItemJSONValue13(path string, value any, description strin
 	return nil
 }
 
-// validateStudioFlowItemJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowItemJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioFlowItemJSONValue13(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioFlowItemJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioFlowItemJSONValue4(path string, value any, description string) error {
 	field := path
@@ -65136,7 +65470,7 @@ func validateStudioFlowItemJSONValue4(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue5(
+		if err := validateStudioFlowItemJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -65148,6 +65482,33 @@ func validateStudioFlowItemJSONValue4(path string, value any, description string
 
 // validateStudioFlowItemJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioFlowItemJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioFlowItemJSONValue6(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowItemJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowItemJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -65770,7 +66131,7 @@ func validateStudioServiceContractItemJSONValue8(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue13(
+		if err := validateStudioFlowItemJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -65848,7 +66209,7 @@ func validateStudioServiceContractItemJSONValue11(path string, value any, descri
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue13(
+		if err := validateStudioFlowItemJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -65875,7 +66236,7 @@ func validateStudioServiceContractItemJSONValue12(path string, value any, descri
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue5(
+		if err := validateStudioFlowItemJSONValue6(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -65902,7 +66263,7 @@ func validateStudioServiceContractItemJSONValue3(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue5(
+		if err := validateStudioFlowItemJSONValue6(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70404,12 +70765,34 @@ func checkAnswerDecisionPayloadAnswerDecisionPayloadValue(in *AnswerDecisionPayl
 		if !utf8.ValidString(string(in.DecisionKey)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "decision_key", false))
 		}
-		if !utf8.ValidString(string(in.SeenRevision)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "seen_revision", false))
+		if branch1, ok := in.Answer.AsSelectedOption(); ok {
+			_ = branch1
+			if err := checkAnswerDecisionPayloadanswerSelectedOptionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
+				return err
+			}
 		}
-		if !utf8.ValidString(string(in.Answer)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "answer", false))
+		if branch1, ok := in.Answer.AsCustomAnswer(); ok {
+			_ = branch1
+			if err := checkAnswerDecisionPayloadanswerCustomAnswerValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
+				return err
+			}
 		}
+	}
+	return nil
+}
+
+// checkAnswerDecisionPayloadanswerSelectedOptionValue checks one generated value on the active path.
+func checkAnswerDecisionPayloadanswerSelectedOptionValue(in AnswerBranchSelectedOption, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkAnswerDecisionPayloadanswerCustomAnswerValue checks one generated value on the active path.
+func checkAnswerDecisionPayloadanswerCustomAnswerValue(in AnswerBranchCustomAnswer, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
 	}
 	return nil
 }
@@ -73339,6 +73722,11 @@ func checkDecisionAnswerStateItemDecisionAnswerStateItemValue(in *DecisionAnswer
 		}
 		if !utf8.ValidString(string(in.Answer)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "answer", false))
+		}
+		if in.Commitment != nil {
+			if !utf8.ValidString(string(*in.Commitment)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "commitment", false))
+			}
 		}
 		if !utf8.ValidString(string(in.SeenRevision)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "seen_revision", false))
@@ -76539,6 +76927,11 @@ func checkStudioDecisionItemStudioDecisionOptionItemValue(in *StudioDecisionOpti
 		if !utf8.ValidString(string(in.Label)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "label", false))
 		}
+		if in.Commitment != nil {
+			if !utf8.ValidString(string(*in.Commitment)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "commitment", false))
+			}
+		}
 		if in.Summary != nil {
 			if !utf8.ValidString(string(*in.Summary)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
@@ -76968,6 +77361,13 @@ func checkStudioFlowItemStudioFlowStepItemValue(in *StudioFlowStepItem, field st
 		if in.Sees != nil {
 			if !utf8.ValidString(string(*in.Sees)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "sees", false))
+			}
+		}
+		for index1, item1 := range in.Assumptions {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "assumptions", false), strconv.Itoa(index1), true))
 			}
 		}
 		for index1, item1 := range in.After {

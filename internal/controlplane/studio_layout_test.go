@@ -205,8 +205,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 			ChangeID:        day2Card.ChangeID,
 			RequestRevision: day2Card.RequestRevision,
 			DecisionKey:     dec.Key,
-			SeenRevision:    day2Card.RequestRevision,
-			Answer:          dec.Options[0].Label,
+			Answer:          genhighbay.NewAnswerSelectedOption(genhighbay.AnswerBranchSelectedOption(dec.Options[0].Label)),
 		})
 		require.NoError(t, err)
 	}

@@ -354,7 +354,6 @@ func (c *ControlPlane) saveRevision(
 	}
 	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
 	revTargets := cloneRevisionTargets(current.revisionTargets)
-	revDecOpts := cloneRevisionTargets(current.revisionDecisionOptions)
 	var revOrder []string
 	if next.systemEval != nil {
 		next.draftSeq = c.nextDraftSeqLocked()
@@ -364,41 +363,34 @@ func (c *ControlPlane) saveRevision(
 			}
 			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
 		}
-		if opts := decisionOptionsFingerprints(next.systemEval); len(opts) > 0 {
-			if revDecOpts == nil {
-				revDecOpts = make(map[string]map[string]string, 1)
-			}
-			revDecOpts[next.card.RequestRevision] = opts
-		}
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	} else if len(current.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	}
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
-		card:                    next.card,
-		owner:                   principal.ID,
-		designSource:            next.designSource,
-		designDeps:              next.designDeps,
-		stories:                 next.stories,
-		architecture:            next.architecture,
-		systemEval:              next.systemEval,
-		goMod:                   next.goMod,
-		madeFrom:                next.madeFrom,
-		baselineCommit:          next.baselineCommit,
-		baselineDesignSource:    next.baselineDesignSource,
-		baselineEval:            next.baselineEval,
-		skepticStatus:           next.skepticStatus,
-		skepticFindings:         next.skepticFindings,
-		decisionAnswers:         next.decisionAnswers,
-		pendingOptionChecks:     maps.Clone(next.pendingOptionChecks),
-		verifiedTransitions:     next.verifiedTransitions,
-		revisionTargets:         revTargets,
-		revisionDecisionOptions: revDecOpts,
-		revisionOrder:           revOrder,
-		draftSeq:                next.draftSeq,
-		diagramLayouts:          cloneRawMessageMap(current.diagramLayouts),
-		answers:                 carried,
+		card:                 next.card,
+		owner:                principal.ID,
+		designSource:         next.designSource,
+		designDeps:           next.designDeps,
+		stories:              next.stories,
+		architecture:         next.architecture,
+		systemEval:           next.systemEval,
+		goMod:                next.goMod,
+		madeFrom:             next.madeFrom,
+		baselineCommit:       next.baselineCommit,
+		baselineDesignSource: next.baselineDesignSource,
+		baselineEval:         next.baselineEval,
+		skepticStatus:        next.skepticStatus,
+		skepticFindings:      next.skepticFindings,
+		decisionAnswers:      next.decisionAnswers,
+		pendingOptionChecks:  maps.Clone(next.pendingOptionChecks),
+		verifiedTransitions:  next.verifiedTransitions,
+		revisionTargets:      revTargets,
+		revisionOrder:        revOrder,
+		draftSeq:             next.draftSeq,
+		diagramLayouts:       cloneRawMessageMap(current.diagramLayouts),
+		answers:              carried,
 	}
 	summary := "Revised Change Card (needs_confirmation)."
 	if current.card.Status == StatusConfirmed {
@@ -406,7 +398,6 @@ func (c *ControlPlane) saveRevision(
 		saved.proposed = &next
 		saved.deferredSkepticFindings = nil
 		saved.revisionTargets = revTargets
-		saved.revisionDecisionOptions = revDecOpts
 		saved.revisionOrder = revOrder
 		saved.answers = carried
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
@@ -456,10 +447,6 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 		delete(record.revisionTargets, declinedRev)
 		if len(record.revisionTargets) == 0 {
 			record.revisionTargets = nil
-		}
-		delete(record.revisionDecisionOptions, declinedRev)
-		if len(record.revisionDecisionOptions) == 0 {
-			record.revisionDecisionOptions = nil
 		}
 		pruned := make([]string, 0, len(record.revisionOrder))
 		for _, r := range record.revisionOrder {

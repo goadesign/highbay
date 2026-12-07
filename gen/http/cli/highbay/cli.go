@@ -1225,7 +1225,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-build-paused: The user pauses or resumes the build queue on the views page. While paused, Highbay starts no queued change automatically; the open build and its agents keep working unless the user drops the build. Resuming lets the queue start its next change at once when no open build holds it. Returns the change list, whose build_paused shows the result.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
-	fmt.Fprintln(os.Stderr, `    answer-decision: Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.`)
+	fmt.Fprintln(os.Stderr, `    answer-decision: Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
@@ -2394,7 +2394,7 @@ func highbayAnswerDecisionUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.`)
+	fmt.Fprintln(os.Stderr, `Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2402,7 +2402,7 @@ func highbayAnswerDecisionUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decision --body '{\n      \"answer\": \"\U000b49b8\",\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\",\n      \"seen_revision\": \"6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51\"\n   }' --change-id \"h\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decision --body '{\n      \"answer\": {\n         \"type\": \"selected_option\",\n         \"value\": \"\U000432fd\"\n      },\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\"\n   }' --change-id \"h\"")
 }
 
 func highbaySubmitDesignReviewUsage() {

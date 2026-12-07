@@ -98,12 +98,15 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.Len(t, snapshot.Decisions, 1)
 	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
 		ChangeID: change, RequestRevision: revision, DecisionKey: snapshot.Decisions[0].Key,
-		SeenRevision: revision, Answer: "Routed",
+		Answer: genhighbay.NewAnswerSelectedOption("Routed"),
 	})
 	require.NoError(t, err)
 
 	story := filepath.Join(draft.DraftFolder, "design/stories/routing.go")
-	replaceOnce(t, story, `DraftOption("Routed")`, `Option("Routed", func() { NoStructuralChange() })`)
+	replaceOnce(t, story, `DraftOption("Routed")`, `Option("Routed", func() {
+		Commitment("The receipt says the request was routed.")
+		NoStructuralChange()
+	})`)
 	replaceOnce(t, story, "tracked/queued/recorded", "routed/queued/recorded")
 	refresh = trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
 	args, err = genhighbay.EncodeReviseChangePayload(&genhighbay.ReviseChangePayload{
@@ -124,6 +127,11 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
 	require.NoError(t, err)
 	require.NotEqual(t, revision, revised.RequestRevision)
+	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
+		ChangeID: change, RequestRevision: revised.RequestRevision, DecisionKey: snapshot.Decisions[0].Key,
+		Answer: genhighbay.NewAnswerSelectedOption("Routed"),
+	})
+	require.NoError(t, err)
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,

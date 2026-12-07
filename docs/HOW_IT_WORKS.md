@@ -88,9 +88,10 @@ fresh review. See [the agreement gate](REFERENCE.md#agreement-gate).
 
 Agreement applies to one exact proposal and its answers. If the Architect
 changes an agreed design, the new proposal waits alongside the agreed
-revision. You can adopt the proposal or decline it. If a Decision's options
-changed between the version you read and your answer, Highbay asks for a
-fresh answer.
+revision. You can adopt the proposal or decline it. An answer applies to
+the commitment you chose on the proposal you read. It carries forward when
+the same commitment is available and the new design passes its checks. If
+the commitment changes, you choose again.
 
 The [change operations](REFERENCE.md#changes) describe how the user and
 agents read or act on each revision.

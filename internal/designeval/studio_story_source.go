@@ -42,6 +42,7 @@ type (
 		ActorKey, AreaKey, Chapter, Description, Sees, When, ByAgent, BranchLabel *string
 		RequiresConfirmation, IsOutcome bool
 		After []string
+		Assumptions []string
 		Calls []studioCall
 		Publishes []studioEvent
 		Dispatches, Processes []studioJob
@@ -65,6 +66,7 @@ type (
 	studioOption struct {
 		Label string
 		Summary *string
+		Commitment *string
 		Draft, NoStructuralChange bool
 		Deltas []studioDelta
 	}
@@ -201,6 +203,7 @@ func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) {
 		Description: studioText(step.Description), Sees: studioText(step.SeesText),
 		When: studioText(step.WhenKey), ByAgent: studioText(step.AgentKey), BranchLabel: studioText(branch),
 		RequiresConfirmation: step.RequiresConfirmation, IsOutcome: step.ResolvesOutcome(),
+		Assumptions: append([]string{}, step.Assumptions...),
 		After: append([]string{}, step.AfterKeys...), Calls: []studioCall{}, Publishes: []studioEvent{},
 		Dispatches: []studioJob{}, Processes: []studioJob{},
 	}
@@ -234,6 +237,7 @@ func snapshotStudioDecision(flow, step string, decision *storyexpr.DecisionExpr)
 	for _, option := range decision.Options {
 		view := studioOption{
 			Label: option.Label, Summary: studioText(option.Description), Draft: option.Draft,
+			Commitment: studioText(option.Commitment),
 			NoStructuralChange: option.NoChange, Deltas: make([]studioDelta, 0, len(option.Deltas)),
 		}
 		for _, delta := range option.Deltas {

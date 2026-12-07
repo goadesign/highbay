@@ -86,9 +86,11 @@ var _ = Story("Live Incident Response", func() {
 				ArchitectView("Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.")
 				AddressesFinding("finding_01")
 				Option("Always require on-call confirmation before rollback", func() {
+					Commitment("Only the on-call responder can confirm a rollback before it runs.")
 					NoStructuralChange()
 				})
 				Option("Auto-rollback Sev-1 canaries under 5 minutes old", func() {
+					Commitment("Roll back a canary automatically during a Sev-1 incident while it is less than five minutes old.")
 					ChangesContainer("commander", "Execute Sev-1 canary rollbacks automatically without responder confirmation")
 				})
 			})

@@ -12057,6 +12057,10 @@ func unmarshalStudioFlowStepItemResponseBodyToHighbayStudioFlowStepItem(v *Studi
 		IsOutcome:            *v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
 	}
+	res.Assumptions = make([]string, len(v.Assumptions))
+	for i, val := range v.Assumptions {
+		res.Assumptions[i] = val
+	}
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
@@ -12199,6 +12203,7 @@ func unmarshalStudioDecisionItemResponseBodyToHighbayStudioDecisionItem(v *Studi
 func unmarshalStudioDecisionOptionItemResponseBodyToHighbayStudioDecisionOptionItem(v *StudioDecisionOptionItemResponseBody) *highbay.StudioDecisionOptionItem {
 	res := &highbay.StudioDecisionOptionItem{
 		Label:              *v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              *v.Draft,
 		NoStructuralChange: *v.NoStructuralChange,
@@ -12239,6 +12244,7 @@ func unmarshalDecisionAnswerStateItemResponseBodyToHighbayDecisionAnswerStateIte
 	res := &highbay.DecisionAnswerStateItem{
 		DecisionKey:        *v.DecisionKey,
 		Answer:             *v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       *v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             *v.Status,

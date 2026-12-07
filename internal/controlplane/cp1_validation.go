@@ -575,19 +575,12 @@ func (c *ControlPlane) confirmLocked(
 	}
 	confirmed.RequestRevision = rev
 	revTargets := cloneRevisionTargets(record.revisionTargets)
-	revDecOpts := cloneRevisionTargets(record.revisionDecisionOptions)
 	if base.systemEval != nil {
 		if isCompleteStudioDraft(base.systemEval) {
 			if revTargets == nil {
 				revTargets = make(map[string]map[string]string, 1)
 			}
 			revTargets[rev] = allTargetFingerprints(base.systemEval)
-		}
-		if opts := decisionOptionsFingerprints(base.systemEval); len(opts) > 0 {
-			if revDecOpts == nil {
-				revDecOpts = make(map[string]map[string]string, 1)
-			}
-			revDecOpts[rev] = opts
 		}
 	}
 	var revOrder []string
@@ -597,28 +590,27 @@ func (c *ControlPlane) confirmLocked(
 	// Adopting empties the proposal slot; the adopted revision carries no
 	// approval, since the user has approved no result of it.
 	saved := storedChangeCard{
-		card:                    confirmed,
-		owner:                   record.owner,
-		designSource:            base.designSource,
-		designDeps:              maps.Clone(base.designDeps),
-		stories:                 cloneStorySummaries(base.stories),
-		architecture:            base.architecture,
-		systemEval:              base.systemEval,
-		goMod:                   base.goMod,
-		madeFrom:                base.madeFrom,
-		baselineCommit:          base.baselineCommit,
-		baselineDesignSource:    base.baselineDesignSource,
-		baselineEval:            base.baselineEval,
-		skepticStatus:           effectiveSkepticStatus,
-		skepticFindings:         cloneSkepticFindings(base.skepticFindings),
-		decisionAnswers:         cloneDecisionAnswers(base.decisionAnswers),
-		pendingOptionChecks:     maps.Clone(base.pendingOptionChecks),
-		verifiedTransitions:     slices.Clone(base.verifiedTransitions),
-		revisionTargets:         revTargets,
-		revisionDecisionOptions: revDecOpts,
-		revisionOrder:           revOrder,
-		draftSeq:                base.draftSeq,
-		diagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
+		card:                 confirmed,
+		owner:                record.owner,
+		designSource:         base.designSource,
+		designDeps:           maps.Clone(base.designDeps),
+		stories:              cloneStorySummaries(base.stories),
+		architecture:         base.architecture,
+		systemEval:           base.systemEval,
+		goMod:                base.goMod,
+		madeFrom:             base.madeFrom,
+		baselineCommit:       base.baselineCommit,
+		baselineDesignSource: base.baselineDesignSource,
+		baselineEval:         base.baselineEval,
+		skepticStatus:        effectiveSkepticStatus,
+		skepticFindings:      cloneSkepticFindings(base.skepticFindings),
+		decisionAnswers:      cloneDecisionAnswers(base.decisionAnswers),
+		pendingOptionChecks:  maps.Clone(base.pendingOptionChecks),
+		verifiedTransitions:  slices.Clone(base.verifiedTransitions),
+		revisionTargets:      revTargets,
+		revisionOrder:        revOrder,
+		draftSeq:             base.draftSeq,
+		diagramLayouts:       cloneRawMessageMap(record.diagramLayouts),
 	}
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err

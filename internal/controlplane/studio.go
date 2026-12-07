@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -73,17 +72,17 @@ const (
 	// decisionStatusPendingArchitect marks an Option with structural deltas or
 	// custom answer awaiting an Architect draft revision.
 	decisionStatusPendingArchitect = "pending_architect"
-	// decisionStatusOptionsUpdated marks an answer whose Decision prompt or
-	// options changed after seen_revision and requires user reconfirmation.
+	// decisionStatusOptionsUpdated means the proposal no longer offers the
+	// commitment the person authorized.
 	decisionStatusOptionsUpdated = "options_updated"
 	// decisionStatusSuperseded marks a previously verified Decision whose
 	// structural post-state was altered by a later Decision or manual edit.
 	decisionStatusSuperseded = "superseded"
 )
 
-// AnswerDecision records the user's answer to one Studio Decision Pin bound to
-// seen_revision, notifying the Architect when the chosen option requires a
-// draft update and returning the updated StudioSnapshotResult.
+// AnswerDecision records the person's answer to one Decision on the proposal
+// they saw. It notifies the Architect when there is work to do and returns the
+// saved proposal state. A stale proposal is refused before any state changes.
 func (c *ControlPlane) AnswerDecision(
 	ctx context.Context,
 	p *genhighbay.AnswerDecisionPayload,
@@ -96,14 +95,6 @@ func (c *ControlPlane) AnswerDecision(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := genhighbay.ValidateAnswerDecisionPayloadValue(p); err != nil {
-		return nil, genhighbay.MakeUnprocessable(err)
-	}
-	answerText := strings.TrimSpace(p.Answer)
-	if answerText == "" {
-		return nil, genhighbay.MakeUnprocessable(errors.New("decision answer must not be blank"))
-	}
-
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.answer_decision")
 	defer span.End()
 	span.SetAttributes(
@@ -155,24 +146,24 @@ func (c *ControlPlane) AnswerDecision(
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", p.DecisionKey, p.ChangeID))
 	}
 
-	status, verifiedAt, pendingCheck, notifyArchitect, seenErr := classifyDecisionAnswer(current, latest, decision, p.SeenRevision, p.Answer)
-	if seenErr != nil {
+	item, pendingCheck, err := prepareDecisionAnswer(latest, decision, p.Answer)
+	if err != nil {
 		c.mu.Unlock()
-		return nil, genhighbay.MakeUnprocessable(seenErr)
+		return nil, err
 	}
-	item := &genhighbay.DecisionAnswerStateItem{
-		DecisionKey:        p.DecisionKey,
-		Answer:             p.Answer,
-		SeenRevision:       p.SeenRevision,
-		VerifiedAtRevision: verifiedAt,
-		Status:             status,
+	verified := latest.verifiedTransitions
+	priorAnswer := findRecordedDecisionAnswer(latest.decisionAnswers, item.DecisionKey)
+	if priorAnswer == nil || derefStr(priorAnswer.Commitment) != derefStr(item.Commitment) {
+		verified = removeDecisionTransition(slices.Clone(verified), p.DecisionKey)
 	}
 	if current.proposed != nil {
 		current.proposed.decisionAnswers = upsertDecisionAnswer(current.proposed.decisionAnswers, item)
 		current.proposed.pendingOptionChecks = setPendingOptionCheck(current.proposed.pendingOptionChecks, p.DecisionKey, pendingCheck)
+		current.proposed.verifiedTransitions = verified
 	} else {
 		current.decisionAnswers = upsertDecisionAnswer(current.decisionAnswers, item)
 		current.pendingOptionChecks = setPendingOptionCheck(current.pendingOptionChecks, p.DecisionKey, pendingCheck)
+		current.verifiedTransitions = verified
 	}
 	if err := c.cards.save(current); err != nil {
 		c.mu.Unlock()
@@ -185,10 +176,10 @@ func (c *ControlPlane) AnswerDecision(
 	decisionKey := decision.Key
 	c.mu.Unlock()
 
-	if notifyArchitect {
+	if item.Status == decisionStatusPendingArchitect || item.Status == decisionStatusDraft {
 		msgText := fmt.Sprintf(
 			"Decision %q (%s): apply answer %q in the system design draft, run refresh_story, and call revise_change.",
-			decisionKey, decisionPrompt, p.Answer,
+			decisionKey, decisionPrompt, item.Answer,
 		)
 		var ctxUnion genhighbay.Context
 		ctxUnion.SetRefineChange(&genhighbay.RefineChangeContext{
@@ -414,87 +405,65 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 	linkSkepticFindingsToDecisions(carriedFindings, next.systemEval.Decisions)
 	next.skepticFindings = carriedFindings
 
-	var priorDecisions []*genhighbay.StudioDecisionItem
-	if prior.systemEval != nil {
-		priorDecisions = prior.systemEval.Decisions
-	}
-	nextDecisions := next.systemEval.Decisions
-
-	verifiedKeys := make(map[string]bool, len(next.verifiedTransitions))
-	for _, vt := range next.verifiedTransitions {
-		verifiedKeys[vt.DecisionKey] = true
-	}
-
 	updatedAnswers := make([]*genhighbay.DecisionAnswerStateItem, 0, len(prior.decisionAnswers))
 	for _, oldAns := range prior.decisionAnswers {
 		ans := cloneSingleDecisionAnswer(oldAns)
-		nextDec := findDecision(nextDecisions, ans.DecisionKey)
+		nextDec := findDecision(next.systemEval.Decisions, ans.DecisionKey)
 		if nextDec == nil {
 			delete(pendingChecks, ans.DecisionKey)
+			next.verifiedTransitions = removeDecisionTransition(next.verifiedTransitions, ans.DecisionKey)
 			continue
 		}
-		priorDec := findDecision(priorDecisions, ans.DecisionKey)
-
-		if ans.Status == decisionStatusPendingArchitect || ans.Status == decisionStatusDraft {
-			pending, hasPending := pendingChecks[ans.DecisionKey]
-			if !hasPending && prior.systemEval != nil && priorDec != nil {
-				if priorOpt := findDecisionOption(priorDec.Options, ans.Answer); priorOpt != nil && !priorOpt.Draft && !priorOpt.NoStructuralChange {
-					pending = pendingDecisionOptionCheck{
-						FlowKey:     priorDec.FlowKey,
-						Expectation: optionExpectationFromItem(priorDec.FlowKey, priorOpt),
-						Before:      prior.systemEval.Structural,
-					}
-					hasPending = true
-				}
-			}
-			nextOpt := findDecisionOption(nextDec.Options, ans.Answer)
-
-			switch {
-			case refreshed && hasPending:
-				diags := designeval.VerifyOptionTransition(
-					ans.DecisionKey,
-					pending.Expectation,
-					pending.Before,
-					next.systemEval.Structural,
-				)
-				if len(diags) == 0 {
-					verRev := next.card.RequestRevision
-					ans.Status = decisionStatusConfirmed
-					ans.VerifiedAtRevision = &verRev
-					ans.SupersededBy = nil
-					delete(pendingChecks, ans.DecisionKey)
-					verifiedKeys[ans.DecisionKey] = true
-					next.verifiedTransitions = append(next.verifiedTransitions, designeval.VerifiedDecisionTransition{
-						DecisionKey: ans.DecisionKey,
-						Expectation: pending.Expectation,
-						Before:      pending.Before,
-						After:       next.systemEval.Structural,
-					})
-				} else {
-					appendOptionMismatchDiagnostics(next.systemEval, diags)
-					ans.Status = decisionStatusPendingArchitect
-					if pendingChecks == nil {
-						pendingChecks = make(map[string]pendingDecisionOptionCheck, 1)
-					}
-					pendingChecks[ans.DecisionKey] = pending
-				}
-			case !hasPending && nextOpt != nil && !nextOpt.Draft && nextOpt.NoStructuralChange:
-				verRev := next.card.RequestRevision
-				ans.Status = decisionStatusConfirmed
-				ans.VerifiedAtRevision = &verRev
-				ans.SupersededBy = nil
-			case !hasPending && priorDec != nil && !sameDecisionPromptAndOptions(priorDec, nextDec):
-				ans.Status = decisionStatusOptionsUpdated
-			}
-		} else if ans.Status == decisionStatusConfirmed {
-			if !verifiedKeys[ans.DecisionKey] && findDecisionOption(nextDec.Options, ans.Answer) == nil {
-				ans.Status = decisionStatusOptionsUpdated
-				ans.VerifiedAtRevision = nil
-			}
-		} else if priorDec != nil && !sameDecisionPromptAndOptions(priorDec, nextDec) {
-			ans.Status = decisionStatusOptionsUpdated
-		}
 		updatedAnswers = append(updatedAnswers, ans)
+		if ans.Commitment == nil || ans.Status == decisionStatusOptionsUpdated {
+			continue
+		}
+		opt := optionWithCommitment(nextDec, *ans.Commitment)
+		if opt == nil {
+			ans.Status = decisionStatusOptionsUpdated
+			ans.VerifiedAtRevision = nil
+			ans.SupersededBy = nil
+			delete(pendingChecks, ans.DecisionKey)
+			next.verifiedTransitions = removeDecisionTransition(next.verifiedTransitions, ans.DecisionKey)
+			continue
+		}
+		if !refreshed {
+			continue
+		}
+		check, pending := pendingChecks[ans.DecisionKey]
+		if !pending {
+			check, pending = revisedDecisionMechanism(prior, nextDec, opt)
+		}
+		if !pending {
+			continue
+		}
+		diags := designeval.VerifyOptionTransition(
+			ans.DecisionKey, check.Expectation, check.Before, next.systemEval.Structural,
+		)
+		if len(diags) > 0 {
+			appendOptionMismatchDiagnostics(next.systemEval, diags)
+			ans.Status = decisionStatusPendingArchitect
+			ans.VerifiedAtRevision = nil
+			ans.SupersededBy = nil
+			if pendingChecks == nil {
+				pendingChecks = make(map[string]pendingDecisionOptionCheck)
+			}
+			pendingChecks[ans.DecisionKey] = check
+			continue
+		}
+		ans.Status = decisionStatusConfirmed
+		ans.VerifiedAtRevision = &next.card.RequestRevision
+		ans.SupersededBy = nil
+		delete(pendingChecks, ans.DecisionKey)
+		next.verifiedTransitions = append(
+			removeDecisionTransition(next.verifiedTransitions, ans.DecisionKey),
+			designeval.VerifiedDecisionTransition{
+				DecisionKey: ans.DecisionKey,
+				Expectation: check.Expectation,
+				Before:      check.Before,
+				After:       next.systemEval.Structural,
+			},
+		)
 	}
 
 	if len(next.verifiedTransitions) > 0 {
@@ -555,65 +524,89 @@ func studioCardVersionDigest(record storedChangeCard) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// classifyDecisionAnswer computes the initial DecisionAnswerStateItem status,
-// verified_at_revision pointer, optional pendingDecisionOptionCheck for
-// multi-revision verification, and whether the Architect must be notified.
-func classifyDecisionAnswer(
-	record storedChangeCard,
+// prepareDecisionAnswer records the chosen option's promise or the person's
+// own words. It freezes the current structure when there is a delta to verify.
+func prepareDecisionAnswer(
 	latest storedRevision,
 	decision *genhighbay.StudioDecisionItem,
-	seenRevision, answer string,
-) (
-	status string,
-	verifiedAt *string,
-	pendingCheck *pendingDecisionOptionCheck,
-	notifyArchitect bool,
-	seenErr error,
-) {
-	latestRev := latest.card.RequestRevision
-	if seenRevision != latestRev {
-		_, knownInTargets := record.revisionTargets[seenRevision]
-		_, knownInDecOpts := record.revisionDecisionOptions[seenRevision]
-		known := knownInTargets || knownInDecOpts ||
-			record.card.RequestRevision == seenRevision ||
-			slices.Contains(record.revisionOrder, seenRevision)
-		if !known {
-			return "", nil, nil, false, fmt.Errorf(
-				"seen_revision %q does not belong to change_id %q",
-				seenRevision, record.card.ChangeID,
-			)
-		}
-		unchanged := false
-		if seenOpts, ok := record.revisionDecisionOptions[seenRevision]; ok {
-			latestOpts := decisionOptionsFingerprints(latest.systemEval)
-			seenDigest := seenOpts[decision.Key]
-			unchanged = seenDigest != "" && seenDigest == latestOpts[decision.Key]
-		} else if record.card.RequestRevision == seenRevision && record.systemEval != nil {
-			if seenDec := findDecision(record.systemEval.Decisions, decision.Key); seenDec != nil {
-				unchanged = sameDecisionPromptAndOptions(seenDec, decision)
-			}
-		}
-		if !unchanged {
-			return decisionStatusOptionsUpdated, nil, nil, false, nil
-		}
+	answer genhighbay.Answer,
+) (*genhighbay.DecisionAnswerStateItem, *pendingDecisionOptionCheck, error) {
+	item := &genhighbay.DecisionAnswerStateItem{
+		DecisionKey:  decision.Key,
+		SeenRevision: latest.card.RequestRevision,
+		Status:       decisionStatusPendingArchitect,
 	}
+	if words, ok := answer.AsCustomAnswer(); ok {
+		item.Answer = string(words)
+		return item, nil, nil
+	}
+	label, ok := answer.AsSelectedOption()
+	if !ok {
+		return nil, nil, genhighbay.MakeUnprocessable(errors.New("select an option or enter your own answer"))
+	}
+	opt := findDecisionOption(decision.Options, string(label))
+	if opt == nil {
+		return nil, nil, genhighbay.MakeUnprocessable(fmt.Errorf("decision %q has no option %q", decision.Key, label))
+	}
+	item.Answer = opt.Label
+	if opt.Draft {
+		item.Status = decisionStatusDraft
+		return item, nil, nil
+	}
+	if opt.Commitment == nil {
+		return nil, nil, genhighbay.MakeUnprocessable(fmt.Errorf("option %q has no declared commitment to authorize", label))
+	}
+	item.Commitment = opt.Commitment
+	prior := findRecordedDecisionAnswer(latest.decisionAnswers, decision.Key)
+	if prior != nil && prior.Commitment != nil && *prior.Commitment == *opt.Commitment &&
+		prior.Status != decisionStatusOptionsUpdated {
+		item.Status = prior.Status
+		item.VerifiedAtRevision = prior.VerifiedAtRevision
+		item.SupersededBy = prior.SupersededBy
+		if check, pending := latest.pendingOptionChecks[decision.Key]; pending {
+			return item, &check, nil
+		}
+		return item, nil, nil
+	}
+	if opt.NoStructuralChange {
+		item.Status = decisionStatusConfirmed
+		item.VerifiedAtRevision = &item.SeenRevision
+		return item, nil, nil
+	}
+	return item, &pendingDecisionOptionCheck{
+		Expectation: optionExpectationFromItem(decision.FlowKey, opt),
+		Before:      latest.systemEval.Structural,
+	}, nil
+}
 
-	matched := findDecisionOption(decision.Options, answer)
-	switch {
-	case matched != nil && !matched.Draft && matched.NoStructuralChange:
-		rev := latestRev
-		return decisionStatusConfirmed, &rev, nil, false, nil
-	case matched != nil && matched.Draft:
-		return decisionStatusDraft, nil, nil, true, nil
-	case matched != nil && !matched.Draft:
-		return decisionStatusPendingArchitect, nil, &pendingDecisionOptionCheck{
-			FlowKey:     decision.FlowKey,
-			Expectation: optionExpectationFromItem(decision.FlowKey, matched),
-			Before:      latest.systemEval.Structural,
-		}, true, nil
-	default:
-		return decisionStatusPendingArchitect, nil, nil, true, nil
+// revisedDecisionMechanism starts a fresh check when the Architect declares
+// different structural changes for the same commitment. Earlier unfinished
+// checks keep their original expectations and baseline.
+func revisedDecisionMechanism(
+	prior storedRevision,
+	decision *genhighbay.StudioDecisionItem,
+	opt *genhighbay.StudioDecisionOptionItem,
+) (pendingDecisionOptionCheck, bool) {
+	if prior.systemEval == nil || opt.NoStructuralChange {
+		return pendingDecisionOptionCheck{}, false
 	}
+	before := findDecision(prior.systemEval.Decisions, decision.Key)
+	if before == nil {
+		return pendingDecisionOptionCheck{}, false
+	}
+	prevOpt := optionWithCommitment(before, *opt.Commitment)
+	if prevOpt == nil {
+		return pendingDecisionOptionCheck{}, false
+	}
+	previous := optionExpectationFromItem(before.FlowKey, prevOpt)
+	expectation := optionExpectationFromItem(decision.FlowKey, opt)
+	if previous.FlowKey == expectation.FlowKey && slices.Equal(previous.Deltas, expectation.Deltas) {
+		return pendingDecisionOptionCheck{}, false
+	}
+	return pendingDecisionOptionCheck{
+		Expectation: expectation,
+		Before:      prior.systemEval.Structural,
+	}, true
 }
 
 // setPendingOptionCheck updates or clears key in in without mutating callers' maps.
@@ -720,21 +713,39 @@ func findDecisionOption(
 	return nil
 }
 
-// sameDecisionPromptAndOptions reports whether two Decision declarations expose
-// identical prompts and option contracts.
-func sameDecisionPromptAndOptions(a, b *genhighbay.StudioDecisionItem) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	if a.Prompt != b.Prompt || len(a.Options) != len(b.Options) {
-		return false
-	}
-	for i := range a.Options {
-		if !reflect.DeepEqual(a.Options[i], b.Options[i]) {
-			return false
+// optionWithCommitment finds the option that carries the exact authorized
+// promise, independent of its label and how the draft implements it.
+func optionWithCommitment(
+	decision *genhighbay.StudioDecisionItem, commitment string,
+) *genhighbay.StudioDecisionOptionItem {
+	for _, opt := range decision.Options {
+		if opt.Commitment != nil && *opt.Commitment == commitment {
+			return opt
 		}
 	}
-	return true
+	return nil
+}
+
+// removeDecisionTransition drops a replaced mechanism from the owned history
+// so it cannot make its own replacement look superseded.
+func removeDecisionTransition(
+	history []designeval.VerifiedDecisionTransition, key string,
+) []designeval.VerifiedDecisionTransition {
+	return slices.DeleteFunc(history, func(check designeval.VerifiedDecisionTransition) bool {
+		return check.DecisionKey == key
+	})
+}
+
+// findRecordedDecisionAnswer locates the person's previous answer to this decision.
+func findRecordedDecisionAnswer(
+	answers []*genhighbay.DecisionAnswerStateItem, key string,
+) *genhighbay.DecisionAnswerStateItem {
+	for _, answer := range answers {
+		if answer.DecisionKey == key {
+			return answer
+		}
+	}
+	return nil
 }
 
 // upsertDecisionAnswer replaces an existing answer for item.DecisionKey or
@@ -770,6 +781,10 @@ func cloneDecisionAnswers(in []*genhighbay.DecisionAnswerStateItem) []*genhighba
 // cloneSingleDecisionAnswer deep-copies one DecisionAnswerStateItem.
 func cloneSingleDecisionAnswer(in *genhighbay.DecisionAnswerStateItem) *genhighbay.DecisionAnswerStateItem {
 	cp := *in
+	if in.Commitment != nil {
+		s := *in.Commitment
+		cp.Commitment = &s
+	}
 	if in.VerifiedAtRevision != nil {
 		s := *in.VerifiedAtRevision
 		cp.VerifiedAtRevision = &s

@@ -26,7 +26,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Area** | A group of business rules inside one service. A Story declares it with `Area` and places it in a service with `InContainer`. |
 | **Flow** | One causal path through a Story. It starts with one `Trigger` and continues with `Happens` and `Reaction` steps linked by `After` and `When`. It can declare branches. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every branch has steps and an outcome, and every step is reachable from the trigger. Each finished flow requires one test. It can still have open Decisions. |
 | **Example** | A concrete case declared on a flow with `Example`: its `Input`, optional `StepValue`s, the `Expect`ed outcome and its `Kind` (`deterministic` or `model_judged`). |
-| **Decision** | An open choice declared on a flow or step. Each option declares the structural change it makes, such as `AddsContainer` or `AddsCall`, or declares `NoStructuralChange()`. [`answer_decision`](#answer_decision) binds the user's answer to the revision they saw. |
+| **Decision** | An open choice declared on a flow or step. Each finalized option states what the person authorizes in `Commitment(...)` and declares its structural changes or `NoStructuralChange()`. [`answer_decision`](#answer_decision) binds the answer to the revision they saw. |
 | **Review note** | A finding the Skeptic submitted (`skeptic_findings`). A `needs_decision` note blocks agreement until a Decision that addresses it is settled or the user dismisses it with a reason; a note whose target changed since the review no longer blocks. |
 | **Change Card** | The saved record of one change: the request, the Architect's summary, examples, preserved behaviors, the design and Story it was made from, the user's Decision answers, review notes and any approval. |
 | **`request_revision`** | The SHA-256 hex digest of a Change Card's content, including its design source and Story. Previews, builds, verification runs and approvals name the revision they are for, so editing the agreed answers or examples, or adopting another revision, leaves them attached to the earlier revision. |
@@ -1570,7 +1570,7 @@ Builders use it to see the same design.
 | `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the snapshot shows the last design that evaluated. A `compile_error` diagnostic then carries the failure. |
 | `diagnostics` | The evaluation's [diagnostics](#design-evaluation) (`code`, `file?`, `line?`, `flow_key?`, `target_key?`, `message`). |
-| `areas`, `flows`, `decisions` | The Story's Areas, causal flows (steps with `kind` `trigger`, `happens` or `reaction`, `after`, `when`, branches, examples, Decisions), and every Decision with its options and their declared `deltas`. |
+| `areas`, `flows`, `decisions` | The Story's Areas, causal flows, examples, and Decisions. Both trunk and branch steps include their declared `assumptions` in order. Each finalized Decision option can declare a `commitment` and separate structural `deltas`. |
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decision`](#answer_decision)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
@@ -1588,34 +1588,30 @@ Builders use it to see the same design.
 
 #### `answer_decision`
 
-`POST /changes/{change_id}/decisions/answer`, the user only. **Input:**
-`change_id`, `request_revision` (the change's latest revision), `decision_key`,
-`seen_revision` (the revision the user saw when choosing), `answer` (an
-option's label, or the user's own words). **Output:** `StudioSnapshotResult` of
-the latest revision.
+`POST /changes/{change_id}/decisions/answer`, the user only. Pass the
+`change_id`, `request_revision` on screen, `decision_key`, and one answer.
 
-This records an answer to a Decision. Highbay saves the answer on the latest
-revision, bound to `seen_revision`, then gives it a status:
+- `{"type":"selected_option","value":"Require approval"}` selects the option
+  with that exact label on the proposal and records its declared commitment.
+- `{"type":"custom_answer","value":"Only the requester can approve"}` sends the
+  person's own words to the Architect. The Architect offers a finalized option
+  with its commitment for the person to confirm. Selecting an exploratory
+  option also asks the Architect to prepare a choice.
 
-| The answer | Status | What follows |
-| --- | --- | --- |
-| An option declaring `NoStructuralChange()` | `confirmed` | Nothing; the Decision is settled. |
-| An option the Architect marked `DraftOption` | `draft` | Highbay messages the Architect to model the option's effect. |
-| An option declaring structural changes, or the user's own words | `pending_architect` | Highbay messages the Architect: `Decision "<key>" (<prompt>): apply answer "<answer>" in the system design draft, run refresh_story, and call revise_change.` The next [`revise_change`](#revise_change) checks that the revision makes the option's changes. |
-| Any answer, when the Decision's prompt or options differ between `seen_revision` and the latest revision | `options_updated` | No message; the user chooses again. |
-
-A message that cannot be posted fails the call, but the answer stays saved.
-Later revisions can change the status to `confirmed`, `options_updated` or
-`superseded` (see [`revise_change`](#revise_change)). For the
-[agreement gate](#agreement-gate), an answer is settled when it is
-`confirmed`, or `superseded` by another Decision whose answer is settled.
+The operation returns the saved proposal's `StudioSnapshotResult`. An option
+that the draft already implements is confirmed immediately. If the option
+declares structural changes, the Architect revises the design and Highbay
+verifies the changes before Agreement. A new revision retains the answer as
+long as it offers the same commitment under the same Decision key. When the
+commitment changes, the person chooses again. A delivery failure leaves the
+answer saved.
 
 | Refusal | When |
 | --- | --- |
-| `not_found` (`404`) | No card has this `change_id`, the revision has no evaluated system design, or it declares no Decision `decision_key`. |
+| `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `conflict` (`409`) | `request_revision` is not the latest revision, or the card is agreed and no proposed revision waits (`this Change Card revision is already confirmed; ask the Architect to propose a new revision before changing decisions`). |
-| `unprocessable` (`422`) | A blank answer, or a `seen_revision` that is not a revision of this card. |
+| `conflict` (`409`) | `request_revision` no longer identifies the current proposal, or the change is agreed with no proposal waiting. |
+| `unprocessable` (`422`) | The label selects no option, or it selects a finalized option that has no declared commitment. |
 
 #### `submit_design_review`
 

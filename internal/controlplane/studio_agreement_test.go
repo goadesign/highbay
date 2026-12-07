@@ -172,8 +172,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		ChangeID:        card.ChangeID,
 		RequestRevision: "0000000000000000000000000000000000000000000000000000000000000000",
 		DecisionKey:     "draft_escalation_channel",
-		SeenRevision:    proposedRev,
-		Answer:          "Voice call",
+		Answer:          genhighbay.NewAnswerSelectedOption("Voice call"),
 	})
 	var svcErr *goa.ServiceError
 	require.ErrorAs(t, err, &svcErr)
@@ -185,8 +184,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		ChangeID:        card.ChangeID,
 		RequestRevision: proposedRev,
 		DecisionKey:     "draft_escalation_channel",
-		SeenRevision:    proposedRev,
-		Answer:          "Voice call",
+		Answer:          genhighbay.NewAnswerSelectedOption("Voice call"),
 	})
 	require.NoError(t, err)
 	assert.True(t, answerSavedBeforeSend, "accepted Decision answer must be saved before messaging guide")
@@ -456,27 +454,29 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				Complete:    true,
 				Steps: []*genhighbay.StudioFlowStepItem{
 					{
-						Key:        "webhook_arrives",
-						Kind:       "trigger",
-						AreaKey:    &areaIngest,
-						Summary:    "Alert webhook arrives",
-						After:      []string{},
-						Calls:      []*genhighbay.StudioFlowCallItem{{ServiceKey: "intake", Operation: "ingest_alert"}},
-						Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
-						Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
-						Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+						Key:         "webhook_arrives",
+						Kind:        "trigger",
+						AreaKey:     &areaIngest,
+						Summary:     "Alert webhook arrives",
+						Assumptions: []string{},
+						After:       []string{},
+						Calls:       []*genhighbay.StudioFlowCallItem{{ServiceKey: "intake", Operation: "ingest_alert"}},
+						Publishes:   []*genhighbay.StudioFlowStreamEventItem{},
+						Dispatches:  []*genhighbay.StudioFlowPoolJobItem{},
+						Processes:   []*genhighbay.StudioFlowPoolJobItem{},
 					},
 					{
-						Key:        "rollback_executed",
-						Kind:       "reaction",
-						AreaKey:    &areaMitigate,
-						Summary:    "Confirmed canary rollback completes",
-						IsOutcome:  true,
-						After:      []string{"webhook_arrives"},
-						Calls:      []*genhighbay.StudioFlowCallItem{},
-						Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
-						Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
-						Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+						Key:         "rollback_executed",
+						Kind:        "reaction",
+						AreaKey:     &areaMitigate,
+						Summary:     "Confirmed canary rollback completes",
+						Assumptions: []string{},
+						IsOutcome:   true,
+						After:       []string{"webhook_arrives"},
+						Calls:       []*genhighbay.StudioFlowCallItem{},
+						Publishes:   []*genhighbay.StudioFlowStreamEventItem{},
+						Dispatches:  []*genhighbay.StudioFlowPoolJobItem{},
+						Processes:   []*genhighbay.StudioFlowPoolJobItem{},
 					},
 				},
 				Branches: []*genhighbay.StudioFlowBranchItem{},
@@ -490,6 +490,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				Options: []*genhighbay.StudioDecisionOptionItem{
 					{
 						Label:              "Stream timeline over HTTP SSE",
+						Commitment:         new("Send live timeline updates to incident responders."),
 						NoStructuralChange: true,
 						Deltas:             []*genhighbay.StudioProposedDeltaItem{},
 					},
@@ -502,6 +503,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				Options: []*genhighbay.StudioDecisionOptionItem{
 					{
 						Label:              "Record confirmed rollbacks in audit_sink",
+						Commitment:         new("Keep an audit entry for every confirmed rollback."),
 						NoStructuralChange: false,
 						Deltas: []*genhighbay.StudioProposedDeltaItem{
 							{

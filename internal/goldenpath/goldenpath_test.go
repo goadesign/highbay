@@ -48,8 +48,9 @@ func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
-	assert.Contains(t, md, "define each open choice as a `Decision` at the flow or step it affects in `design/stories/`. Send `analysis.ambiguities: []`")
-	assert.Contains(t, md, "The ambiguity rules that follow apply only to a project without a system design.")
+	assert.Contains(t, md, "Ask the user about material open choices with a `Decision` at the affected flow or step.")
+	assert.Contains(t, md, "Send `analysis.ambiguities: []` for a system design.")
+	assert.Contains(t, md, "The ambiguity rules that follow apply to a project without a system design.")
 	// Every earlier instruction to ask through ambiguities is scoped the same
 	// way: a one-service system is still a system design.
 	assert.Contains(t, md, "a `Decision` in a system design, or an entry in `ambiguities` in a project without one")
@@ -58,12 +59,12 @@ func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
 	// A draft with diagram/ or services/ is a system design before it has a
 	// Story, so no instruction may define one by design/stories/ alone.
 	assert.NotContains(t, md, "without a system design (no `design/stories/`)")
-	// How an answer is settled is the server's rule: a structural option is
-	// checked on the revision that makes its changes; a draft option or the
-	// user's own words is declared as an option that changes nothing.
-	assert.Contains(t, md, "For an option with structural changes, revise the design to apply the option's promised changes")
+	// The person authorizes the commitment, and the server checks the
+	// chosen mechanism. Exploratory answers need a finalized option.
+	assert.Contains(t, md, "write a `Commitment(\"...\")` that says exactly what the person authorizes")
+	assert.Contains(t, md, "Highbay verifies declared changes on the revised design")
 	assert.NotContains(t, md, "so it makes exactly those changes")
-	assert.Contains(t, md, "For a `DraftOption` or the user's own words, revise the design to implement the answer and declare it as an `Option` with `NoStructuralChange()`")
+	assert.Contains(t, md, "prepare a finalized option with its commitment for them to confirm")
 	assert.NotContains(t, md, "which revises the design so the Decision's options match it")
 	assert.NotContains(t, md, "Studio 4-layer systems")
 }
