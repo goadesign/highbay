@@ -1538,8 +1538,10 @@ waived_while_running`. Review notes that have already landed are never waived.
 When another blocker remains, the call is refused with that blocker's
 message; when the review already finished, it is refused with `Skeptic review
 already finished (<status>); waive_skeptic applies only while Skeptic review
-is pending or running`. Notes the Skeptic submits after the user agreed this
-way are held for the change's next revision.
+is pending or running`. Highbay records which proposal the person accepted
+before review finished. The associated build verdict reports that waiver,
+whether the Skeptic has reported, and any observations received after
+agreement. The Architect can address late findings in the next proposal.
 
 | Refusal | When |
 | --- | --- |
@@ -1582,7 +1584,7 @@ Builders use it to see the same design.
 | --- | --- |
 | No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
 | `change_id` | The latest revision: `proposal` while the card waits for agreement or a proposed revision waits beside it, `confirmed` otherwise. |
-| `change_id` and `request_revision` | The named revision: the card's own revision (`confirmed` once agreed, `proposal` before), or the waiting proposed revision (`proposal`). |
+| `change_id` and `request_revision` | The named revision. The card's current revision is `confirmed` once agreed and `proposal` before. A waiting draft is `proposal`. The `early_agreement_review.proposal_revision` returns the accepted design as `confirmed`, using the proposal ID the Skeptic needs to report. |
 
 | Field | Meaning |
 | --- | --- |
@@ -1603,7 +1605,7 @@ Builders use it to see the same design.
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `conflict` (`409`) | `request_revision` names neither the revision in force nor the waiting proposed revision. |
+| `conflict` (`409`) | `request_revision` does not identify the current revision, waiting proposal, or accepted proposal whose review was waived. |
 
 #### `answer_decision`
 
@@ -1659,6 +1661,17 @@ That includes changes confined to `docs/design/`. Retrying the same review
 returns the saved findings and rechecks. A stale recheck returns `conflict`
 (`409`). An unknown target, missing recheck, or unexpected recheck returns
 `unprocessable` (`422`).
+
+A report on a proposal accepted before review finished is saved with that
+agreement, even when another proposal is waiting. Read
+`early_agreement_review.proposal_revision` from the Change Card and submit
+that revision with empty `rechecks`. The verdict for that
+agreement's build shows the outcome of the late review. A report with zero
+findings still records completion. Retrying the same late report returns the
+saved evidence. A different report on the already completed review returns
+`conflict` (`409`).
+When another draft was agreed instead, Highbay carries a delayed report on
+the earlier draft into the next proposal.
 
 #### `record_dissent_response`
 
@@ -3064,6 +3077,7 @@ returns the same required fact in its `ChangeBuild` result.
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `passed` (with `run_id`, `candidate_commit`, `candidate_branch` `highbay/build-<n>`, `tests`—`evaluator` or `written_tests` with `commit` and `branch` `highbay/tests-<n>`—and `base_in_branch`), `merged`, or `dropped` (with `kept_branches`). |
+| `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
 | `base_generation`, `slices` | For a system's build: the current base commit's generation `k` (`highbay/base-<n>-g<k>`), and one entry per affected service (absent for a build that is the Tester's only), described below. |

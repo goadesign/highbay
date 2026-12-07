@@ -344,11 +344,10 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	priorRev := current.latest()
-	if current.card.Status == StatusConfirmed && current.proposed == nil && len(current.deferredSkepticFindings) > 0 {
-		combined := make([]*genhighbay.SkepticFindingItem, 0, len(priorRev.skepticFindings)+len(current.deferredSkepticFindings))
-		combined = append(combined, cloneSkepticFindings(priorRev.skepticFindings)...)
-		combined = append(combined, cloneSkepticFindings(current.deferredSkepticFindings)...)
-		priorRev.skepticFindings = combined
+	if current.card.Status == StatusConfirmed && current.proposed == nil {
+		priorRev.skepticFindings = slices.Concat(
+			priorRev.skepticFindings, current.earlyAgreementReview.Findings, current.deferredSkepticFindings,
+		)
 	}
 	revisedFrom := priorRev.card
 	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities); err != nil {
@@ -450,7 +449,7 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 	record.proposed = nil
 	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
 	record.answers = nil
-	if declinedRev != record.card.RequestRevision {
+	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {
 		delete(record.revisionTargets, declinedRev)
 		if len(record.revisionTargets) == 0 {
 			record.revisionTargets = nil

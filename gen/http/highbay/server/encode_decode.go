@@ -7880,6 +7880,30 @@ func marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(v *hig
 	return res
 }
 
+// marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody builds
+// a value of type *EarlyAgreementReviewResponseBody from a value of type
+// *highbay.EarlyAgreementReview.
+func marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v *highbay.EarlyAgreementReview) *EarlyAgreementReviewResponseBody {
+	res := &EarlyAgreementReviewResponseBody{
+		ProposalRevision: v.ProposalRevision,
+		Reported:         v.Reported,
+	}
+	if v.LateFindings != nil {
+		res.LateFindings = make([]*SkepticFindingItemResponseBody, len(v.LateFindings))
+		for i, val := range v.LateFindings {
+			if val == nil {
+				res.LateFindings[i] = nil
+				continue
+			}
+			res.LateFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+		}
+	} else {
+		res.LateFindings = []*SkepticFindingItemResponseBody{}
+	}
+
+	return res
+}
+
 // unmarshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis builds a
 // value of type *highbay.CP1RevisionAnalysis from a value of type
 // *CP1RevisionAnalysisRequestBody.
@@ -8920,6 +8944,9 @@ func marshalHighbayWorkspaceVerdictToWorkspaceVerdictResponseBody(v *highbay.Wor
 		Summary:         v.Summary,
 		RequestRevision: v.RequestRevision,
 	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v.EarlyAgreementReview)
+	}
 
 	return res
 }
@@ -9265,6 +9292,9 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 		}
 	} else {
 		res.CoverageStatements = []*TestCoverageStatementResponseBody{}
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v.EarlyAgreementReview)
 	}
 	if v.Taking.Kind() != "" {
 		switch string(v.Taking.Kind()) {

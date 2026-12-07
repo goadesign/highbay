@@ -76,13 +76,12 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 			return "Highbay: The Skeptic's review needs your attention. " +
 				"Call get_change with change_id " + changeID + ". " +
 				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. " +
-				"Use the snapshot when skeptic_status is reviewed or same_model_family. " +
 				"Repair open defects, then save a revised proposal for the Skeptic to recheck. " +
 				"For a needs_decision finding whose stale_target is false and that has no addressed_by_decision_key, link a Decision and ask the person to answer it. " +
 				"Use record_dissent_response to explain why you kept the design after a dissent."
 		}
 	case "skeptic":
-		return "Highbay: a proposal is ready for independent review. Use list_changes, get_change, and get_studio_snapshot to find every pending or running review. When defects_to_recheck names issues, check those repairs. Otherwise review the proposal. Call submit_design_review on the exact reviewed_revision and give one result per assigned recheck. Then wait on `chorus watch` once none remain. Highbay reads no replies."
+		return "Highbay: design review is waiting. For each change from list_changes, read get_change to find pending proposals and any early_agreement_review whose reported field is false. Read that review's proposal_revision with get_studio_snapshot and submit it with empty rechecks. For a current proposal, check each issue listed in defects_to_recheck, or review the proposal if there are none. Use submit_design_review on the exact reviewed_revision. Then wait on `chorus watch` once no reviews remain. Highbay reads no replies."
 	case "builder":
 		switch owed.NoticeKind {
 		case controlplane.NoticeVerificationRepair:

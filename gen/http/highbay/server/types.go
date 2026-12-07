@@ -551,6 +551,9 @@ type ProposeChangeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // ReviseChangeResponseBody is the type of the "highbay" service
@@ -635,6 +638,9 @@ type ReviseChangeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // ConfirmIntentResponseBody is the type of the "highbay" service
@@ -719,6 +725,9 @@ type ConfirmIntentResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // GetChangeResponseBody is the type of the "highbay" service "get_change"
@@ -803,6 +812,9 @@ type GetChangeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // DeclineRevisionResponseBody is the type of the "highbay" service
@@ -887,6 +899,9 @@ type DeclineRevisionResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // PreviewArchitectureResponseBody is the type of the "highbay" service
@@ -1117,6 +1132,9 @@ type ApproveMergeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // DiffResponseBody is the type of the "highbay" service "diff" endpoint HTTP
@@ -7569,6 +7587,19 @@ type ProposedRevisionItemResponseBody struct {
 	ChangedDesignFiles []string `form:"changed_design_files" json:"changed_design_files" xml:"changed_design_files"`
 }
 
+// EarlyAgreementReviewResponseBody is used to define fields on response body
+// types.
+type EarlyAgreementReviewResponseBody struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision string `form:"proposal_revision" json:"proposal_revision" xml:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported bool `form:"reported" json:"reported" xml:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*SkepticFindingItemResponseBody `form:"late_findings" json:"late_findings" xml:"late_findings"`
+}
+
 // C4ContainerItemResponseBody is used to define fields on response body types.
 type C4ContainerItemResponseBody struct {
 	// Stable container identifier.
@@ -8203,6 +8234,9 @@ type WorkspaceVerdictResponseBody struct {
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 	// Passing verification result; get_verification takes this identifier.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// The review that was waived when agreeing to this build, with any findings
+	// received after agreement.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// Identifier of the change with this proposal.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Plain-English summary of the proposed revision.
@@ -8421,6 +8455,9 @@ type StartedBuildResponseBody struct {
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
+	// The waiver and later review evidence for this build's agreement, when the
+	// agreement is still in force and the person waived review.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// Whether the user has taken this build: building until a verification of it
 	// passes; passed with the commits to merge; merged once the branch checked out
 	// in the project folder holds the commits of one passed run, the builder's
@@ -14200,6 +14237,9 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCardResult) *ProposeChangeR
 	if res.ProposedRevision != nil {
 		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
 	}
+	if res.EarlyAgreementReview != nil {
+		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
+	}
 	return body
 }
 
@@ -14298,6 +14338,9 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCardResult) *ReviseChangeRes
 	}
 	if res.ProposedRevision != nil {
 		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+	}
+	if res.EarlyAgreementReview != nil {
+		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
 	}
 	return body
 }
@@ -14398,6 +14441,9 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCardResult) *ConfirmIntentR
 	if res.ProposedRevision != nil {
 		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
 	}
+	if res.EarlyAgreementReview != nil {
+		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
+	}
 	return body
 }
 
@@ -14497,6 +14543,9 @@ func NewGetChangeResponseBody(res *highbay.ChangeCardResult) *GetChangeResponseB
 	if res.ProposedRevision != nil {
 		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
 	}
+	if res.EarlyAgreementReview != nil {
+		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
+	}
 	return body
 }
 
@@ -14595,6 +14644,9 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCardResult) *DeclineRevis
 	}
 	if res.ProposedRevision != nil {
 		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+	}
+	if res.EarlyAgreementReview != nil {
+		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
 	}
 	return body
 }
@@ -15003,6 +15055,9 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCardResult) *ApproveMergeRes
 	}
 	if res.ProposedRevision != nil {
 		body.ProposedRevision = marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(res.ProposedRevision)
+	}
+	if res.EarlyAgreementReview != nil {
+		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
 	}
 	return body
 }

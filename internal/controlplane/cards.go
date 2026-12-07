@@ -27,6 +27,18 @@ import (
 )
 
 type (
+	// savedEarlyAgreementReview links the agreed revision to the review that
+	// was still pending when the person accepted the proposal.
+	savedEarlyAgreementReview struct {
+		// ProposalRevision is the exact request revision the Skeptic reviewed.
+		ProposalRevision string `json:"proposal_revision"`
+		// ReportDigest is empty until the late report arrives, including a
+		// report with no findings.
+		ReportDigest string `json:"report_digest,omitempty"`
+		// Findings is the evidence received in that report.
+		Findings []*genhighbay.SkepticFindingItem `json:"findings,omitempty"`
+	}
+
 	// unreadableChangeFile identifies a saved record within the store and why it failed to load.
 	unreadableChangeFile struct {
 		name string
@@ -140,10 +152,12 @@ type (
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticPass keeps the review identity and the receipt for its accepted report.
 		SkepticPass savedSkepticPass `json:"skeptic_pass,omitzero"`
+		// EarlyAgreementReview is the waived review for the agreed revision.
+		EarlyAgreementReview savedEarlyAgreementReview `json:"early_agreement_review,omitzero"`
 		// SkepticFindings holds the server-owned Skeptic findings on the revision in force.
 		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
-		// DeferredSkepticFindings holds late Skeptic findings arriving post-Agreement
-		// while Proposed == nil, attached to the next Proposed Revision.
+		// DeferredSkepticFindings carries late findings on superseded drafts
+		// into the next proposal when the person already agreed to another draft.
 		DeferredSkepticFindings []*genhighbay.SkepticFindingItem `json:"deferred_skeptic_findings,omitempty"`
 		// DecisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
@@ -377,6 +391,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		baselineEval:            f.BaselineEval,
 		skepticStatus:           f.SkepticStatus,
 		skepticPass:             f.SkepticPass,
+		earlyAgreementReview:    f.EarlyAgreementReview,
 		skepticFindings:         cloneSkepticFindings(f.SkepticFindings),
 		deferredSkepticFindings: cloneSkepticFindings(f.DeferredSkepticFindings),
 		decisionAnswers:         cloneDecisionAnswers(f.DecisionAnswers),
@@ -577,6 +592,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		BaselineEval:            record.baselineEval,
 		SkepticStatus:           record.skepticStatus,
 		SkepticPass:             record.skepticPass,
+		EarlyAgreementReview:    record.earlyAgreementReview,
 		SkepticFindings:         cloneSkepticFindings(record.skepticFindings),
 		DeferredSkepticFindings: cloneSkepticFindings(record.deferredSkepticFindings),
 		DecisionAnswers:         cloneDecisionAnswers(record.decisionAnswers),

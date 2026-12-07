@@ -257,10 +257,12 @@ type (
 		skepticStatus string
 		// skepticPass identifies the review started for this design.
 		skepticPass savedSkepticPass
+		// earlyAgreementReview tracks the waived review of this agreement.
+		earlyAgreementReview savedEarlyAgreementReview
 		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
 		skepticFindings []*genhighbay.SkepticFindingItem
-		// deferredSkepticFindings holds late Skeptic findings that arrived after
-		// Agreement while proposed == nil, attached to the next Proposed Revision.
+		// deferredSkepticFindings carries late findings on superseded drafts
+		// into the next proposal, when an agreement is already in force.
 		deferredSkepticFindings []*genhighbay.SkepticFindingItem
 		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		decisionAnswers []*genhighbay.DecisionAnswerStateItem

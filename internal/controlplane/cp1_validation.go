@@ -557,12 +557,24 @@ func (c *ControlPlane) confirmLocked(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
+	// The review names the proposal the person saw. The build names the
+	// confirmed revision, whose content is hashed separately.
+	var earlyAgreementReview savedEarlyAgreementReview
+	if rev == record.agreedRevision() {
+		earlyAgreementReview = record.earlyAgreementReview
+	}
+	if effectiveSkepticStatus == skepticStatusWaivedWhileRunning && base.skepticStatus != skepticStatusWaivedWhileRunning {
+		earlyAgreementReview = savedEarlyAgreementReview{ProposalRevision: base.card.RequestRevision}
+	}
+	confirmed.EarlyAgreementReview = earlyAgreementReviewItem(earlyAgreementReview)
 	if rev == existing.RequestRevision && !adopting {
 		// Same answers and examples on an already confirmed card. Agreeing
 		// to it again takes back a change to an answer the user had asked
 		// for and not yet received.
-		needSave := record.answers != nil
+		needSave := record.answers != nil ||
+			earlyAgreementReview.ProposalRevision != record.earlyAgreementReview.ProposalRevision
 		record.answers = nil
+		record.earlyAgreementReview = earlyAgreementReview
 		if effectiveSkepticStatus != "" && record.skepticStatus != effectiveSkepticStatus {
 			record.skepticStatus = effectiveSkepticStatus
 			s := effectiveSkepticStatus
@@ -607,6 +619,7 @@ func (c *ControlPlane) confirmLocked(
 		baselineEval:         base.baselineEval,
 		skepticStatus:        effectiveSkepticStatus,
 		skepticPass:          base.skepticPass,
+		earlyAgreementReview: earlyAgreementReview,
 		skepticFindings:      cloneSkepticFindings(base.skepticFindings),
 		decisionAnswers:      cloneDecisionAnswers(base.decisionAnswers),
 		pendingOptionChecks:  maps.Clone(base.pendingOptionChecks),

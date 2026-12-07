@@ -551,6 +551,9 @@ type ProposeChangeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // ReviseChangeResponseBody is the type of the "highbay" service
@@ -635,6 +638,9 @@ type ReviseChangeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // ConfirmIntentResponseBody is the type of the "highbay" service
@@ -719,6 +725,9 @@ type ConfirmIntentResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // GetChangeResponseBody is the type of the "highbay" service "get_change"
@@ -803,6 +812,9 @@ type GetChangeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // DeclineRevisionResponseBody is the type of the "highbay" service
@@ -887,6 +899,9 @@ type DeclineRevisionResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // PreviewArchitectureResponseBody is the type of the "highbay" service
@@ -1117,6 +1132,9 @@ type ApproveMergeResponseBody struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposedRevisionItemResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 }
 
 // DiffResponseBody is the type of the "highbay" service "diff" endpoint HTTP
@@ -7569,6 +7587,19 @@ type ProposedRevisionItemResponseBody struct {
 	ChangedDesignFiles []string `form:"changed_design_files,omitempty" json:"changed_design_files,omitempty" xml:"changed_design_files,omitempty"`
 }
 
+// EarlyAgreementReviewResponseBody is used to define fields on response body
+// types.
+type EarlyAgreementReviewResponseBody struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `form:"proposal_revision,omitempty" json:"proposal_revision,omitempty" xml:"proposal_revision,omitempty"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `form:"reported,omitempty" json:"reported,omitempty" xml:"reported,omitempty"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*SkepticFindingItemResponseBody `form:"late_findings,omitempty" json:"late_findings,omitempty" xml:"late_findings,omitempty"`
+}
+
 // C4ContainerItemResponseBody is used to define fields on response body types.
 type C4ContainerItemResponseBody struct {
 	// Stable container identifier.
@@ -8203,6 +8234,9 @@ type WorkspaceVerdictResponseBody struct {
 	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
 	// Passing verification result; get_verification takes this identifier.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// The review that was waived when agreeing to this build, with any findings
+	// received after agreement.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// Identifier of the change with this proposal.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Plain-English summary of the proposed revision.
@@ -8421,6 +8455,9 @@ type StartedBuildResponseBody struct {
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements,omitempty" json:"coverage_statements,omitempty" xml:"coverage_statements,omitempty"`
+	// The waiver and later review evidence for this build's agreement, when the
+	// agreement is still in force and the person waived review.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// Whether the user has taken this build: building until a verification of it
 	// passes; passed with the commits to merge; merged once the branch checked out
 	// in the project folder holds the commits of one passed run, the builder's
@@ -14843,6 +14880,9 @@ func NewProposeChangeChangeCardResultOK(body *ProposeChangeResponseBody) *highba
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
 	}
+	if body.EarlyAgreementReview != nil {
+		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
+	}
 
 	return v
 }
@@ -15009,6 +15049,9 @@ func NewReviseChangeChangeCardResultOK(body *ReviseChangeResponseBody) *highbay.
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
+	}
+	if body.EarlyAgreementReview != nil {
+		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
 	}
 
 	return v
@@ -15177,6 +15220,9 @@ func NewConfirmIntentChangeCardResultOK(body *ConfirmIntentResponseBody) *highba
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
 	}
+	if body.EarlyAgreementReview != nil {
+		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
+	}
 
 	return v
 }
@@ -15344,6 +15390,9 @@ func NewGetChangeChangeCardResultOK(body *GetChangeResponseBody) *highbay.Change
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
 	}
+	if body.EarlyAgreementReview != nil {
+		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
+	}
 
 	return v
 }
@@ -15465,6 +15514,9 @@ func NewDeclineRevisionChangeCardResultOK(body *DeclineRevisionResponseBody) *hi
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
+	}
+	if body.EarlyAgreementReview != nil {
+		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
 	}
 
 	return v
@@ -16493,6 +16545,9 @@ func NewApproveMergeChangeCardResultOK(body *ApproveMergeResponseBody) *highbay.
 	}
 	if body.ProposedRevision != nil {
 		v.ProposedRevision = unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(body.ProposedRevision)
+	}
+	if body.EarlyAgreementReview != nil {
+		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
 	}
 
 	return v
@@ -21307,6 +21362,11 @@ func ValidateProposeChangeResponseBody(body *ProposeChangeResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -21384,6 +21444,11 @@ func ValidateReviseChangeResponseBody(body *ReviseChangeResponseBody) (err error
 	}
 	if body.ProposedRevision != nil {
 		if err2 := validateProposedRevisionItemResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -21467,6 +21532,11 @@ func ValidateConfirmIntentResponseBody(body *ConfirmIntentResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -21547,6 +21617,11 @@ func ValidateGetChangeResponseBody(body *GetChangeResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -21624,6 +21699,11 @@ func ValidateDeclineRevisionResponseBody(body *DeclineRevisionResponseBody) (err
 	}
 	if body.ProposedRevision != nil {
 		if err2 := validateProposedRevisionItemResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -22051,6 +22131,11 @@ func ValidateApproveMergeResponseBody(body *ApproveMergeResponseBody) (err error
 	}
 	if body.ProposedRevision != nil {
 		if err2 := validateProposedRevisionItemResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -31600,6 +31685,56 @@ func validateProposedRevisionItemResponseBody(body *ProposedRevisionItemResponse
 	return
 }
 
+// ValidateEarlyAgreementReviewResponseBody runs the validations defined on
+// EarlyAgreementReview
+func ValidateEarlyAgreementReviewResponseBody(body *EarlyAgreementReviewResponseBody) (err error) {
+	if body.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if body.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if body.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if body.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *body.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range body.LateFindings {
+		if e != nil {
+			if err2 := validateSkepticFindingItemResponseBody(e, "body.late_findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateEarlyAgreementReviewResponseBody checks EarlyAgreementReview and
+// reports errors using the path supplied by its caller
+func validateEarlyAgreementReviewResponseBody(body *EarlyAgreementReviewResponseBody, path string) (err error) {
+	if body.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", path))
+	}
+	if body.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", path))
+	}
+	if body.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", path))
+	}
+	if body.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".proposal_revision", *body.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range body.LateFindings {
+		if e != nil {
+			if err2 := validateSkepticFindingItemResponseBody(e, path+".late_findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateC4ContainerItemResponseBody runs the validations defined on
 // C4ContainerItem
 func ValidateC4ContainerItemResponseBody(body *C4ContainerItemResponseBody) (err error) {
@@ -33940,6 +34075,11 @@ func ValidateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody) (e
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
 	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -33963,6 +34103,11 @@ func validateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody, pa
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, path+".early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -34645,6 +34790,11 @@ func ValidateStartedBuildResponseBody(body *StartedBuildResponseBody) (err error
 			}
 		}
 	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Taking != nil {
 
 		if err2 := body.Taking.Validate(); err2 != nil {
@@ -34773,6 +34923,11 @@ func validateStartedBuildResponseBody(body *StartedBuildResponseBody, path strin
 			if err2 := validateTestCoverageStatementResponseBody(e, path+".coverage_statements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, path+".early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Taking != nil {

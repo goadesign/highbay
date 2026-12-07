@@ -9,12 +9,13 @@ import { BriefSources, BriefView, OriginalBrief } from "./features/brief/brief-v
 import { NeedsYou, ProjectHome, WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./features/project/session-view";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
+import { VerdictView } from "./features/verdict/verdict-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
 import { ProposalView } from "./features/proposal/proposal-view";
 import {
-  Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, Textarea, WorkspaceBar, renderMessageMarkdown,
-  type QuestionDraft,
+  Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, Textarea, WorkspaceBar, WorkspaceLink,
+  renderMessageMarkdown, type QuestionDraft,
 } from "./ui";
 import { ROLE_TITLES, type AgentRole } from "./domain/roles";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
@@ -79,6 +80,16 @@ function readProposalAnswer(key: string | null): QuestionDraft {
   return { choice: "", words: "" };
 }
 
+// verdictAt selects the exact waiting run and agreement without displacing a newer proposal.
+function verdictAt(address: WorkspaceAddress, card: ChangeCardResult, waiting: WorkspaceOverview["waiting"]) {
+  if (address.kind === "change" && (address.proposal !== undefined || card.proposed_revision !== undefined)) return undefined;
+  if (address.kind !== "change" && address.kind !== "verdict") return undefined;
+  const match = waiting.find(({ request }) => request.type === "verdict" &&
+    request.value.change_id === address.id && request.value.request_revision === card.request_revision &&
+    (address.kind !== "verdict" || request.value.run_id === address.runID));
+  return match?.request.type === "verdict" ? match.request.value : undefined;
+}
+
 // bootstrapViewsPage owns session, navigation, and the saved state behind /views.
 export function bootstrapViewsPage() {
   const rootElement = document.getElementById("highbay-checkpoint-root");
@@ -101,6 +112,7 @@ export function bootstrapViewsPage() {
   let conversation: TeamConversation | null = null;
   let selected: {
     brief: SubmittedBrief;
+    card?: ChangeCardResult;
     design?: { revision: ChangeCardResult | ProposedRevisionItem; snapshot: StudioSnapshotResult };
   } | null = null;
   let readError: string | null = null;
@@ -225,7 +237,7 @@ export function bootstrapViewsPage() {
     }
     const latest = overview.result;
 
-    if (current.kind === "change") {
+    if (current.kind === "change" || current.kind === "verdict") {
       if (latest.unreadable.some((item) => item.change_id === current.id)) {
         subjectError = "Retry or ask the Architect to check the saved design.";
       } else {
@@ -254,22 +266,27 @@ export function bootstrapViewsPage() {
           subjectError = null;
         } else {
           const card = proposal.result;
-          const revision = current.proposal === undefined
-            ? card.proposed_revision ?? card
-            : card.proposed_revision?.request_revision === current.proposal.revision ? card.proposed_revision : card;
-          if (current.proposal !== undefined && revision.request_revision !== current.proposal.revision) {
-            subjectError = "This proposal has changed.";
+          if (current.kind === "verdict" || verdictAt(current, card, latest.waiting) !== undefined) {
+            selected = { brief: brief.result, card };
+            subjectError = null;
           } else {
-            const snapshot = await request("get_studio_snapshot", {
-              change_id: current.id, request_revision: revision.request_revision,
-            }, controller.signal);
-            if (controller.signal.aborted) return false;
-            if (snapshot.ok && snapshot.result.request_revision === revision.request_revision) {
-              selected = { brief: brief.result, design: { revision, snapshot: snapshot.result } };
-              subjectError = null;
-            } else if (!snapshot.ok && snapshot.kind === "session") return false;
-            else {
-              subjectError = !snapshot.ok ? snapshot.message : "The design changed while you were opening it.";
+            const revision = current.proposal === undefined
+              ? card.proposed_revision ?? card
+              : card.proposed_revision?.request_revision === current.proposal.revision ? card.proposed_revision : card;
+            if (current.proposal !== undefined && revision.request_revision !== current.proposal.revision) {
+              subjectError = "This proposal has changed.";
+            } else {
+              const snapshot = await request("get_studio_snapshot", {
+                change_id: current.id, request_revision: revision.request_revision,
+              }, controller.signal);
+              if (controller.signal.aborted) return false;
+              if (snapshot.ok && snapshot.result.request_revision === revision.request_revision) {
+                selected = { brief: brief.result, card, design: { revision, snapshot: snapshot.result } };
+                subjectError = null;
+              } else if (!snapshot.ok && snapshot.kind === "session") return false;
+              else {
+                subjectError = !snapshot.ok ? snapshot.message : "The design changed while you were opening it.";
+              }
             }
           }
         }
@@ -744,9 +761,12 @@ export function bootstrapViewsPage() {
     const launch = briefLaunch();
     const missingArchitect = launch.roles.includes("guide") &&
       installedClient(launch.agents, launch.choices.guide) === undefined;
-    const current = address.kind === "change" ? address.id : null;
+    const current = address.kind === "change" || address.kind === "verdict" ? address.id : null;
     const subject = changes.find((change) => change.change_id === current)?.summary ??
       unreadable.find((change) => change.change_id === current)?.summary;
+    const card = selected?.card;
+    const successor = card?.proposed_revision;
+    const verdict = card !== undefined && (subjectError === null || reconnecting) ? verdictAt(address, card, waiting) : undefined;
     const composer = (
       <BriefComposer first={!projectHasChanges}
         draft={draft} files={files} saving={saving} disabled={disabled || !draft.attempted && missingArchitect}
@@ -782,6 +802,14 @@ export function bootstrapViewsPage() {
     } else if (address.kind === "project") {
       body = <ProjectHome workspace={workspace} composer={composer} onNavigate={navigate}
         onRetry={() => void refresh()} />;
+    } else if (verdict !== undefined) {
+      body = <VerdictView verdict={verdict} onNavigate={navigate} nextProposal={successor === undefined ? undefined :
+        { kind: "change", id: verdict.change_id, proposal: { revision: successor.request_revision } }} />;
+    } else if (address.kind === "verdict" && selected !== null && subjectError === null) {
+      body = <main className="workspace-main workspace-project">
+        <h1>This result is no longer awaiting review.</h1>
+        <WorkspaceLink address={{ kind: "change", id: address.id }} onNavigate={navigate}>Open the current change</WorkspaceLink>
+      </main>;
     } else if (address.kind === "change" && selected?.design !== undefined) {
       const { brief, design } = selected;
       const changeID = brief.change_id;
@@ -898,7 +926,7 @@ export function bootstrapViewsPage() {
       change.change_id === openBuild?.change_id && change.state === "building");
     viewRoot.render(<>
       <WorkspaceBar project={projectHasChanges ? session.project_name : "Highbay"} subject={subject} address={address}
-        stage={address.kind === "change"
+        stage={verdict !== undefined || address.kind === "verdict" ? "Verdict" : address.kind === "change"
           ? address.proposal !== undefined || selected?.design?.snapshot.subject_kind === "proposal" ? "Proposal"
             : selected?.design === undefined ? "Brief"
               : openBuild?.change_id === address.id ? "Build" : "Proposal"

@@ -376,10 +376,18 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 				subjectKind = "proposal"
 			}
 			isLatest = record.proposed == nil
+		case want != "" && record.earlyAgreementReview.ProposalRevision == want:
+			// Agreement preserves the evaluated design under a new digest.
+			// The Skeptic still reports on the proposal it was asked to read.
+			targetRev = baseRev
+			card := *baseRev.card
+			card.RequestRevision = want
+			targetRev.card = &card
+			subjectKind = "confirmed"
 		default:
 			c.mu.RUnlock()
 			return nil, genhighbay.MakeConflict(fmt.Errorf(
-				"request_revision %q names neither the revision in force nor the waiting proposed revision of %q",
+				"request_revision %q does not name the current revision, waiting proposal, or proposal whose review was waived for %q",
 				want, changeID,
 			))
 		}
@@ -396,6 +404,10 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		} else {
 			subjectKind = "proposal"
 		}
+	}
+
+	if subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
+		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
 	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.

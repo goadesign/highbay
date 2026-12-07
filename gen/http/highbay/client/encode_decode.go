@@ -10633,6 +10633,26 @@ func unmarshalProposedRevisionItemResponseBodyToHighbayProposedRevisionItem(v *P
 	return res
 }
 
+// unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview
+// builds a value of type *highbay.EarlyAgreementReview from a value of type
+// *EarlyAgreementReviewResponseBody.
+func unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v *EarlyAgreementReviewResponseBody) *highbay.EarlyAgreementReview {
+	res := &highbay.EarlyAgreementReview{
+		ProposalRevision: *v.ProposalRevision,
+		Reported:         *v.Reported,
+	}
+	res.LateFindings = make([]*highbay.SkepticFindingItem, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(val)
+	}
+
+	return res
+}
+
 // marshalHighbayCP1RevisionAnalysisToCP1RevisionAnalysisRequestBody builds a
 // value of type *CP1RevisionAnalysisRequestBody from a value of type
 // *highbay.CP1RevisionAnalysis.
@@ -11821,6 +11841,9 @@ func unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict(v *Workspace
 		Summary:         *v.Summary,
 		RequestRevision: *v.RequestRevision,
 	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v.EarlyAgreementReview)
+	}
 
 	return res
 }
@@ -12194,6 +12217,9 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 			continue
 		}
 		res.CoverageStatements[i] = unmarshalTestCoverageStatementResponseBodyToHighbayTestCoverageStatement(val)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v.EarlyAgreementReview)
 	}
 	switch string(v.Taking.Kind()) {
 	case "building":

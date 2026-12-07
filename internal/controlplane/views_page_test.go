@@ -58,7 +58,8 @@ await until(() => !count() && page.text("main").includes("Expired approval can t
 expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
 page.$('a[href="/views?view=needs-you"]').click();
 await until(() => page.text("main h1") === "Nothing needs you.", "the defect still counted as a request");
-expect(!proposal(), "the proposal still appeared in Needs you");
+expect(!page.$('.workspace-waiting a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
+  "the proposal still appeared in Needs you");
 page.close();
 `)
 }
@@ -394,7 +395,9 @@ func TestViewsPageReportsUnreadableWorkspace(t *testing.T) {
 		defer cp.mu.Unlock()
 		assert.NoError(t, os.WriteFile(path, good, 0o600))
 	})
-	runPageScript(t, ps, map[string]any{"readable": first.ChangeID, "unreadable": second.ChangeID}, `
+	runPageScript(t, ps, map[string]any{
+		"readable": first.ChangeID, "revision": first.RequestRevision, "unreadable": second.ChangeID,
+	}, `
 const page = await openPage(origin, { link: input.link });
 const count = () => page.text(".workspace-count");
 await until(() => count() === "2", "the bar did not show both proposals");
@@ -409,7 +412,7 @@ expect(page.$$("main button").some((button) => button.textContent === "Ask Archi
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
 page.$('a[href="/views?view=needs-you"]').click();
-await until(() => page.$('a[href^="/views?change=' + input.readable + '&revision="]') && page.text("main h1") === "Two things need you.",
+await until(() => page.$('a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') && page.text("main h1") === "Two things need you.",
   "the workspace lost the other change after repair");
 page.close();
 `)

@@ -102,6 +102,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
 	}
 	// BeginChangePayload defines the JSON payload for the highbay.begin_change tool.
 	BeginChangePayload = struct {
@@ -256,6 +259,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
 	}
 	// DeclineRevisionPayload defines the JSON payload for the highbay.decline_revision tool.
 	DeclineRevisionPayload = struct {
@@ -346,6 +352,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
 	}
 	// DiffPayload defines the JSON payload for the highbay.diff tool.
 	DiffPayload = struct {
@@ -578,6 +587,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
 	}
 	// GetLiveTargetPayload defines the JSON payload for the highbay.get_live_target tool.
 	GetLiveTargetPayload = struct {
@@ -635,7 +647,8 @@ type (
 	GetStudioSnapshotPayload = struct {
 		// Optional Change Card identifier; omit to read repository HEAD.
 		ChangeID *string
-		// Optional specific revision (in force or waiting proposal) of change_id.
+		// Optional agreed revision, waiting proposal, or proposal_revision of the
+		// waived review on change_id.
 		RequestRevision *string
 	}
 	// GetStudioSnapshotResult defines the JSON result for the highbay.get_studio_snapshot tool.
@@ -1077,6 +1090,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
 	}
 	// ReadCheckOutputPayload defines the JSON payload for the highbay.read_check_output tool.
 	ReadCheckOutputPayload = struct {
@@ -1368,6 +1384,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
 	}
 	// StartLiveTargetPayload defines the JSON payload for the highbay.start_live_target tool.
 	StartLiveTargetPayload = struct {
@@ -1998,6 +2017,17 @@ type (
 		// parsed, with its line, or a go.mod that declares no module.
 		Problem string
 	}
+	// EarlyAgreementReview is a nested type used by the generated JSON contract.
+	EarlyAgreementReview = struct {
+		// Exact proposal revision the person accepted before its review finished.
+		ProposalRevision string
+		// True after the Skeptic submitted the waived review, including a review with
+		// no findings.
+		Reported bool
+		// Observations on that proposal received after agreement. An empty array with
+		// reported=true means the Skeptic submitted no findings.
+		LateFindings []*SkepticFindingItem
+	}
 	// ExampleItem is a nested type used by the generated JSON contract.
 	ExampleItem = struct {
 		// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -2354,6 +2384,9 @@ type (
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatement
+		// The waiver and later review evidence for this build's agreement, when the
+		// agreement is still in force and the person waived review.
+		EarlyAgreementReview *EarlyAgreementReview
 		// Whether the user has taken this build: building until a verification of it
 		// passes; passed with the commits to merge; merged once the branch checked out
 		// in the project folder holds the commits of one passed run, the builder's
