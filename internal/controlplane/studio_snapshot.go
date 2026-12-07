@@ -529,11 +529,14 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		fallbackDocs,
 	)
 	if subjectKind == "proposal" && !historical {
+		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
+		if err != nil {
+			return nil, err
+		}
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			baseline.evaluation,
-			baselineAuthored,
-			authoredFiles,
+			serviceChanges,
 			refreshState,
 			res.Diagnostics,
 			skepticStatus,

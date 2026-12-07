@@ -100,7 +100,8 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 	t.Parallel()
 	agreed := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "agreed", Summary: "Cap refunds", Status: StatusConfirmed}
 	proposal := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "update", Summary: "Review larger refunds", Status: StatusNeedsConfirmation}
-	result := workspaceOverview(&projectChanges{
+	cp := newControlPlane(t, Options{})
+	result := cp.workspaceOverview(t.Context(), &projectChanges{
 		list: &genhighbay.ChangeList{}, team: &genhighbay.TeamSnapshot{},
 		records: []storedChangeCard{{card: agreed, proposed: &storedRevision{card: proposal}}},
 		held: &genhighbay.StartedBuild{

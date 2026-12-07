@@ -7,6 +7,7 @@ package controlplane
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,6 +18,24 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 )
+
+// TestStudioSpecificationChangeNeedsExistingFinishedFlow requires evidence
+// for the affected service, even when no public contract changed.
+func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
+	t.Parallel()
+	baseline := baseStudioSystemEval()
+	baseline.Flows = []*genhighbay.StudioFlow{{
+		Key:      "intake_ping",
+		Complete: true,
+		Steps: []*genhighbay.StudioFlowStep{{
+			Key:     "ping_arrives",
+			AreaKey: new("alert_ingestion"),
+		}},
+	}}
+	changes := designeval.ChangedServices(baseline, baseline, []string{"docs/design/commander.md"})
+	require.Equal(t, []designeval.ServiceChange{{ServiceKey: "commander", SpecificationOnly: true}}, changes)
+	require.ErrorContains(t, checkStudioFlowOrExampleChange(baseline, baseline, changes), `Day-2 change modifies service "commander"`)
+}
 
 // TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate verifies that:
 // (1) AnswerDecision saves the revision-bound choice in Design updates
@@ -83,6 +102,13 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		},
 	}
 	after.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	for _, service := range after.ServiceContracts {
+		if service.ServiceKey == "commander" {
+			service.Methods = append(service.Methods, &genhighbay.StudioMethod{
+				Name: "TimeoutStatus", ExposureKey: "grpc:TimeoutStatus", Kind: "grpc",
+			})
+		}
+	}
 
 	encodedBaseline, err := designSourceFromModuleSnapshot(map[string]string{
 		"docs/design/commander.md": "# Commander v1\n",
@@ -197,6 +223,15 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		WaiveSkeptic:    true,
 	})
 	require.ErrorContains(t, err, `Day-2 change modifies service "commander"`)
+	workspace, err := cp.GetWorkspace(userCtx)
+	require.NoError(t, err)
+	assert.False(t, slices.ContainsFunc(workspace.ReadyProposals, func(proposal *genhighbay.WorkspaceProposal) bool {
+		return proposal.ChangeID == card.ChangeID
+	}))
+	assert.False(t, slices.ContainsFunc(workspace.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
+		proposal, ok := attention.Request.AsProposal()
+		return ok && proposal.ChangeID == card.ChangeID
+	}), "the Architect owes evidence for this contract change")
 
 	// Adding a Flow Example on finished Flow "auto_triage_and_rollback" (exercising commander) unblocks Agreement!
 	afterWithExample := *after
@@ -344,6 +379,15 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, snapB.Agreement)
 	assert.Equal(t, "blocked", snapB.Agreement.State, "active draft target B must stay blocked by the failed workspace refresh")
+	workspace, err = cp.GetWorkspace(userCtx)
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(workspace.ReadyProposals, func(proposal *genhighbay.WorkspaceProposal) bool {
+		return proposal.ChangeID == cardA.ChangeID
+	}))
+	assert.False(t, slices.ContainsFunc(workspace.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
+		proposal, ok := attention.Request.AsProposal()
+		return ok && proposal.ChangeID == cardB.ChangeID
+	}), "the Architect owns the active evaluation failure")
 	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        cardB.ChangeID,
 		RequestRevision: cardB.RequestRevision,
@@ -646,12 +690,12 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 			}},
 		},
 	}
-	_, err := validateStudioAgreementGate(draft, nil, nil, nil, "", "", false)
+	_, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
 	assert.ErrorContains(t, err, message)
 
 	draft.systemEval.Outcome = designeval.OutcomeSucceeded
 	draft.systemEval.Diagnostics = nil
-	status, err := validateStudioAgreementGate(draft, nil, nil, nil, "", "", false)
+	status, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
 	assert.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, status)
 }

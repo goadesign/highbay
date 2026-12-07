@@ -1522,8 +1522,14 @@ and the `blockers` in the order `confirm_intent` checks them.
 | `defect` | The Architect owes a repair and the Skeptic owes a passed recheck. An open defect keeps the proposal out of **Needs you** while any unanswered questions stay visible. | `The Architect must repair "<title>" and the Skeptic must pass its recheck before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | A service has no `docs/design/<svc>.md`, that file lacks `@service:<svc>`, or `docs/design/index.md` is missing or empty. | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
-| `missing_flow_or_example` | The system declares no Goa service; no flow is finished; or, compared with the baseline, no finished flow, flow example or service contract changed, or a changed service is exercised by no new or structurally changed finished flow and by no changed example on a finished flow. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
+| `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
 | `skeptic_running` | No other blocker, and `skeptic_status` is `pending` or `running`. | `Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)` |
+
+When only the written specification for a service changes, an existing
+finished flow that exercises the service supplies coverage. Highbay reruns
+the agreed checks and tests. A change to the evaluated service contract,
+its calls, or its Goa design source needs a new or updated finished flow or
+flow example exercising that service.
 
 The baseline is the agreed revision's evaluation when adopting a proposal, and
 the project commit's evaluation captured by `propose_change` when confirming a
@@ -3600,7 +3606,9 @@ the same tab can open a new session while keeping the draft. The page
 asks the browser to confirm leaving while unsent words remain.
 
 **Needs you** lists proposals, questions, agent requests, and passing
-verifications awaiting review. **Project channel** shows the conversation
+verifications awaiting review. A proposal blocked on work the team owes
+stays off this list while any unanswered questions remain available.
+**Project channel** shows the conversation
 and lets you open a managed terminal by selecting its agent. The page uses one
 [`wait_for_changes`](#wait_for_changes) request while visible, then rereads
 the [workspace overview](#get_workspace) and open change when the version changes.

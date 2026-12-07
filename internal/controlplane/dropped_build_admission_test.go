@@ -324,7 +324,7 @@ func assertRefuseChangedDropRecoveryInputs(t *testing.T, cp *ControlPlane, saved
 			target := *saved.proposed
 			tc.change(&target)
 			cp.mu.RLock()
-			comparison, _, err := cp.studioAgreementBaseline(t.Context(), saved, target, true)
+			comparison, err := cp.studioAgreementBaseline(t.Context(), saved, target, true)
 			cp.mu.RUnlock()
 			require.NoError(t, err)
 			assert.Same(t, saved.systemEval, comparison.evaluation)

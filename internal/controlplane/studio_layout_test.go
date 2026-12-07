@@ -130,9 +130,8 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	productionBuildGit(t, repoDir, "commit", "-m", "Commit updated baseline diagram layout")
 	headSHA := productionBuildGit(t, repoDir, "rev-parse", "HEAD")
 
-	// Verify that an initial unconfirmed Day-2 Change Card against ProjectCommit=HEAD
-	// reports the exact same missing_flow_or_example blocker in both GetStudioSnapshot
-	// and ConfirmIntent.
+	// An initial Day-2 proposal based on the committed project can change only
+	// a service specification and use the evidence from its existing finished flows.
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
 	_, err = cp.UpdateDraft(guideCtx)
 	require.NoError(t, err)
@@ -150,7 +149,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	for k, v := range committedAuthored {
 		day2Authored[k] = v
 	}
-	day2Authored["docs/design/commander.md"] += "\nAdditional timeout note without new Flow Example.\n"
+	day2Authored["docs/design/commander.md"] += "\nUse one rule to check an expired timeout wherever it is read.\n"
 	day2Eval, err := cp.evaluator.EvaluateSystem(userCtx, day2Authored, map[string]string{
 		"go.mod": string(goModRaw),
 		"go.sum": string(goSumRaw),
@@ -212,9 +211,9 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	day2Snap, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &day2Card.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, day2Snap.Agreement)
-	assert.Equal(t, "blocked", day2Snap.Agreement.State)
-	require.NotEmpty(t, day2Snap.Agreement.Blockers)
-	assert.Equal(t, "missing_flow_or_example", day2Snap.Agreement.Blockers[0].Kind)
+	assert.Equal(t, "skeptic_running", day2Snap.Agreement.State)
+	assert.Empty(t, day2Snap.ProposalFlowKeys)
+	assert.Empty(t, changedFinishedFlowKeys(loadMetadataRecord(t, cp, day2Card.ChangeID).baselineEval, day2Eval))
 
 	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        day2Card.ChangeID,
@@ -223,7 +222,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		Examples:        day2Card.Examples,
 		WaiveSkeptic:    true,
 	})
-	require.ErrorContains(t, err, day2Snap.Agreement.Blockers[0].Message)
+	require.NoError(t, err)
 
 	// When committed HEAD has an uncompilable 4-layer design, ProposeChange from
 	// a repaired draft evaluation still succeeds without aborting on HEAD's baseline.
