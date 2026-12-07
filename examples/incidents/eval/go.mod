@@ -44,7 +44,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/goadesign/highbay/story v0.0.0-20261129213426-ab9461376076 // indirect
+	github.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/gohugoio/hashstructure v1.1.0 // indirect
 	github.com/golang/mock v1.7.0-rc.1 // indirect
