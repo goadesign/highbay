@@ -985,6 +985,7 @@ all act for that owner.
 | [`get_story_refresh`](#get_story_refresh) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`update_draft`](#update_draft) | | ✓ | | | | | MCP tool and HTTP |
 | [`highbay://golden-path`](#mcp-resources) (`golden_path`) | ✓ | ✓ | ✓ | ✓ | ✓ | | MCP resource and HTTP |
+| [`highbay://model-diagram-writing`](#mcp-resources) (`model_diagram_writing`) | ✓ | ✓ | ✓ | | | | MCP resource and HTTP |
 | [`open_views`](#open_views) | ✓ | ✓ | | | | | MCP tool and HTTP |
 | [`init_project`](#init_project) | | ✓ | | | | | MCP tool and HTTP |
 | [`generate_code`](#generate_code) | | | | ✓ | | | MCP tool and HTTP |
@@ -3587,6 +3588,11 @@ Changing this contract breaks every target that implements it.
   a JSON string from `GET /golden-path`). The
   [Golden Path playbook](../internal/goldenpath/GOLDEN_PATH.md) for Goa and
   Goa-AI platforms.
+- **`highbay://model-diagram-writing`** (`text/markdown` through MCP
+  `resources/read`, a JSON string from `GET /model-diagram-writing`).
+  The project owner, Architect, and Skeptic read the C4 writing guide bundled
+  with the Model version that evaluates their project. The Golden Path defines
+  Highbay's required views and design checks.
 
 ---
 

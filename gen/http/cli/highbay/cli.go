@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout)",
 	}
 }
 
@@ -95,6 +95,8 @@ func ParseEndpoint(
 		highbayFlags = flag.NewFlagSet("highbay", flag.ContinueOnError)
 
 		highbayGoldenPathFlags = flag.NewFlagSet("golden-path", flag.ExitOnError)
+
+		highbayModelDiagramWritingFlags = flag.NewFlagSet("model-diagram-writing", flag.ExitOnError)
 
 		highbayProposeChangeFlags    = flag.NewFlagSet("propose-change", flag.ExitOnError)
 		highbayProposeChangeBodyFlag = new(cliStringFlag)
@@ -413,6 +415,7 @@ func ParseEndpoint(
 
 	highbayFlags.Usage = highbayUsage
 	highbayGoldenPathFlags.Usage = highbayGoldenPathUsage
+	highbayModelDiagramWritingFlags.Usage = highbayModelDiagramWritingUsage
 	highbayProposeChangeFlags.Usage = highbayProposeChangeUsage
 	highbayReviseChangeFlags.Usage = highbayReviseChangeUsage
 	highbayConfirmIntentFlags.Usage = highbayConfirmIntentUsage
@@ -558,6 +561,9 @@ func ParseEndpoint(
 			switch epn {
 			case "golden-path":
 				epf = highbayGoldenPathFlags
+
+			case "model-diagram-writing":
+				epf = highbayModelDiagramWritingFlags
 
 			case "propose-change":
 				epf = highbayProposeChangeFlags
@@ -829,6 +835,8 @@ func ParseEndpoint(
 			switch epn {
 			case "golden-path":
 				endpoint = c.GoldenPath()
+			case "model-diagram-writing":
+				endpoint = c.ModelDiagramWriting()
 			case "propose-change":
 				endpoint = c.ProposeChange()
 				data, err = highbayc.BuildProposeChangePayload(highbayProposeChangeBodyFlag.value)
@@ -1229,6 +1237,7 @@ func highbayUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] highbay COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    golden-path: Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.`)
+	fmt.Fprintln(os.Stderr, `    model-diagram-writing: Serve the writing guide from Highbay's pinned Model version. The Architect uses it to write C4 designs and the Skeptic uses it to review the evaluated diagrams.`)
 	fmt.Fprintln(os.Stderr, `    propose-change: Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
 	fmt.Fprintln(os.Stderr, `    revise-change: Save the next revision of an existing Checkpoint 1 Change Card from the change's complete feature request as it now stands, a note saying what this revision changes and why, and the guide's analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision's request_revision when one waits, otherwise the card's. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft's design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user's review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user's recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.`)
 	fmt.Fprintln(os.Stderr, `    confirm-intent: Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.`)
@@ -1319,6 +1328,22 @@ func highbayGoldenPathUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay golden-path")
+}
+
+func highbayModelDiagramWritingUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay model-diagram-writing", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Serve the writing guide from Highbay's pinned Model version. The Architect uses it to write C4 designs and the Skeptic uses it to review the evaluated diagrams.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay model-diagram-writing")
 }
 
 func highbayProposeChangeUsage() {

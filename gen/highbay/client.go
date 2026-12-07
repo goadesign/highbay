@@ -16,6 +16,7 @@ import (
 // Client is the "highbay" service client.
 type Client struct {
 	GoldenPathEndpoint                  goa.Endpoint
+	ModelDiagramWritingEndpoint         goa.Endpoint
 	ProposeChangeEndpoint               goa.Endpoint
 	ReviseChangeEndpoint                goa.Endpoint
 	ConfirmIntentEndpoint               goa.Endpoint
@@ -91,9 +92,10 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
+		ModelDiagramWritingEndpoint:         modelDiagramWriting,
 		ProposeChangeEndpoint:               proposeChange,
 		ReviseChangeEndpoint:                reviseChange,
 		ConfirmIntentEndpoint:               confirmIntent,
@@ -176,6 +178,20 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 func (c *Client) GoldenPath(ctx context.Context) (res string, err error) {
 	var ires any
 	ires, err = c.GoldenPathEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(string), nil
+}
+
+// ModelDiagramWriting calls the "model_diagram_writing" endpoint of the
+// "highbay" service.
+// ModelDiagramWriting may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error) {
+	var ires any
+	ires, err = c.ModelDiagramWritingEndpoint(ctx, nil)
 	if err != nil {
 		return
 	}

@@ -321,6 +321,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"When the Skeptic starts a review, point the user to the Skeptic in the Team panel on the Highbay page. Any notes that need their decision appear with the other choices in Flows.",
 			"Write summary in one or two short sentences about what changes for the user.",
 			"Draft the design for each change from what the user provided before asking for design decisions.",
+			"Read highbay://model-diagram-writing before authoring a C4 design.",
 			"Ask each open design question on the Highbay page.",
 			"Use bullets for separate points in design docs and chat.",
 			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
@@ -336,6 +337,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		}},
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
+			"Read highbay://model-diagram-writing before reviewing a C4 design.",
 			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
 			"if its skeptic_status is pending or running",
 			"any early_agreement_review whose reported field is false",

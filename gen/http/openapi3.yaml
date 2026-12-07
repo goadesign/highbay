@@ -25047,6 +25047,35 @@ paths:
                                 name: live_target_unavailable
                                 temporary: false
                                 timeout: false
+    /model-diagram-writing:
+        get:
+            tags:
+                - highbay
+            summary: model_diagram_writing highbay
+            description: Serve the writing guide from Highbay's pinned Model version. The Architect uses it to write C4 designs and the Skeptic uses it to review the evaluated diagrams.
+            operationId: highbay#model_diagram_writing
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                type: string
+                                example: Pariatur aut et.
+                            example: Pariatur aut et.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
     /project/attach-guide:
         post:
             tags:

@@ -921,6 +921,24 @@ func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context) (string, error) {
 	return result, nil
 }
 
+// invokeMCPMethod43 sends validated input to the configured ModelDiagramWriting endpoint
+// and returns its declared result. An unexpected Go type is an internal error.
+func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context) (string, error) {
+	// The original endpoint middleware observes its authored service and method.
+	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+	ctx = context.WithValue(ctx, goa.MethodKey, "model_diagram_writing")
+	raw, err := a.endpoints.ModelDiagramWriting(ctx, nil)
+	var zero string
+	if err != nil {
+		return zero, err
+	}
+	result, ok := raw.(string)
+	if !ok {
+		return zero, &endpointResultError{method: "ModelDiagramWriting"}
+	}
+	return result, nil
+}
+
 // endpointResultError identifies a configured endpoint that returned a value
 // outside its declared Go contract. Applications cannot remap this invariant error.
 type endpointResultError struct {
@@ -2445,6 +2463,7 @@ func (a *MCPAdapter) ResourcesList(ctx context.Context, p *ResourcesListPayload)
 	}
 	resources := []*ResourceInfo{
 		{URI: "highbay://golden-path", Name: "golden_path", Description: stringPtr("Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms."), MimeType: stringPtr("text/markdown")},
+		{URI: "highbay://model-diagram-writing", Name: "model_diagram_writing", Description: stringPtr("Serve the writing guide from Highbay's pinned Model version. The Architect uses it to write C4 designs and the Skeptic uses it to review the evaluated diagrams."), MimeType: stringPtr("text/markdown")},
 	}
 	return &ResourcesListResult{ResultType: "complete", Meta: resultMeta(), TTLMs: 0, CacheScope: "private", Resources: resources}, nil
 }
@@ -2457,6 +2476,22 @@ func (a *MCPAdapter) ResourcesRead(ctx context.Context, p *ResourcesReadPayload)
 	switch p.URI {
 	case "highbay://golden-path":
 		result, err := a.invokeMCPMethod42(ctx)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			return nil, a.mapError(err, isEndpointFault(err)).err
+		}
+		text := string(result)
+		res := &ResourcesReadCompleteResult{
+			Meta: resultMeta(), TTLMs: 0, CacheScope: "private",
+			Contents: []*ResourceContent{
+				{URI: p.URI, MimeType: stringPtr("text/markdown"), Text: &text},
+			},
+		}
+
+		return &ResourcesReadResult{Outcome: NewResourcesReadOutcomeComplete(res)}, nil
+	case "highbay://model-diagram-writing":
+		result, err := a.invokeMCPMethod43(ctx)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())

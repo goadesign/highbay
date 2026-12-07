@@ -97,6 +97,83 @@ func DecodeGoldenPathResponse(decoder func(*http.Response) goahttp.Decoder, rest
 	}
 }
 
+// BuildModelDiagramWritingRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "model_diagram_writing"
+// endpoint
+func (c *Client) BuildModelDiagramWritingRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ModelDiagramWritingHighbayPath()}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "model_diagram_writing", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeModelDiagramWritingResponse returns a decoder for responses returned
+// by the highbay model_diagram_writing endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeModelDiagramWritingResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeModelDiagramWritingResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "model_diagram_writing", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "model_diagram_writing", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body string
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "model_diagram_writing", err)
+			}
+			return body, nil
+		case http.StatusForbidden:
+			var (
+				body ModelDiagramWritingForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "model_diagram_writing", err)
+			}
+			err = ValidateModelDiagramWritingForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "model_diagram_writing", err)
+			}
+			return nil, NewModelDiagramWritingForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "model_diagram_writing", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "model_diagram_writing", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildProposeChangeRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "propose_change" endpoint
 func (c *Client) BuildProposeChangeRequest(ctx context.Context, v any) (*http.Request, error) {

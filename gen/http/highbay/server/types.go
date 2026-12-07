@@ -2240,6 +2240,25 @@ type GoldenPathForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ModelDiagramWritingForbiddenResponseBody is the type of the "highbay"
+// service "model_diagram_writing" endpoint HTTP response body for the
+// "forbidden" error.
+type ModelDiagramWritingForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ProposeChangeNotFoundResponseBody is the type of the "highbay" service
 // "propose_change" endpoint HTTP response body for the "not_found" error.
 type ProposeChangeNotFoundResponseBody struct {
@@ -16866,6 +16885,21 @@ func NewWriteBaselineLayoutResponseBody(res *highbay.WriteBaselineLayoutResult) 
 // result of the "golden_path" endpoint of the "highbay" service.
 func NewGoldenPathForbiddenResponseBody(res *goa.ServiceError) *GoldenPathForbiddenResponseBody {
 	body := &GoldenPathForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewModelDiagramWritingForbiddenResponseBody builds the HTTP response body
+// from the result of the "model_diagram_writing" endpoint of the "highbay"
+// service.
+func NewModelDiagramWritingForbiddenResponseBody(res *goa.ServiceError) *ModelDiagramWritingForbiddenResponseBody {
+	body := &ModelDiagramWritingForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
