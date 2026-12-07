@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -55,6 +56,8 @@ type (
 	cardStore struct {
 		// dir holds one <hex sha256(change_id)>.json file per card.
 		dir string
+		// designInitMu serializes the first creation of the design repository.
+		designInitMu sync.Mutex
 		// lock is the open lock file whose flock keeps other processes out.
 		// close sets it to nil; the store then refuses to read or write, so
 		// a request still running when the lock is released cannot write to

@@ -1,0 +1,69 @@
+// This file checks the private Git lifetime of a saved design.
+package controlplane
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestDesignCommitSurvivesCardWriterRestart checks that a commit anchored before
+// the card write can be reused after a restart, and older source remains readable.
+func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
+	t.Parallel()
+	first := map[string]string{
+		"go.mod":               "module example.com/orders\n",
+		"design/design.go":     "package design\n",
+		"docs/design/index.md": "# Enter an order\n",
+	}
+	dir := t.TempDir()
+	initial, err := openCardStore(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, initial.close()) })
+	prepared, err := initial.prepareDesignCommit(t.Context(), first)
+	require.NoError(t, err)
+	firstCommit, err := initial.anchorDesignCommit(t.Context(), prepared)
+	require.NoError(t, err)
+	require.NoError(t, initial.close())
+
+	store, err := openCardStore(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	retry, err := store.prepareDesignCommit(t.Context(), first)
+	require.NoError(t, err)
+	repo := filepath.Join(dir, designRepoName)
+	// Git may create a different commit object for the same tree on a later
+	// attempt. Give the retry distinct metadata to exercise that case.
+	retry.commit, err = runGitPlumbingWithStdin(
+		t.Context(), repo, "", nil, "commit-tree", retry.tree, "-m", "Record a second attempt",
+	)
+	require.NoError(t, err)
+	require.NotEqual(t, firstCommit, retry.commit)
+	replayedCommit, err := store.anchorDesignCommit(t.Context(), retry)
+	require.NoError(t, err)
+	assert.Equal(t, firstCommit, replayedCommit)
+
+	second := map[string]string{
+		"go.mod":               first["go.mod"],
+		"design/design.go":     first["design/design.go"],
+		"docs/design/index.md": "# Confirm an order\n",
+	}
+	prepared, err = store.prepareDesignCommit(t.Context(), second)
+	require.NoError(t, err)
+	secondCommit, err := store.anchorDesignCommit(t.Context(), prepared)
+	require.NoError(t, err)
+	assert.NotEqual(t, firstCommit, secondCommit)
+
+	// Reflogs do not protect the commits. The design refs must do that.
+	refs, err := runGitRead(t.Context(), repo, "for-each-ref", "--format=%(objectname)", "refs/highbay/design/")
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{firstCommit, secondCommit}, strings.Fields(string(refs)))
+	for commit, want := range map[string]map[string]string{firstCommit: first, secondCommit: second} {
+		files, err := store.readDesignCommit(t.Context(), commit)
+		require.NoError(t, err)
+		assert.Equal(t, want, files)
+	}
+}
