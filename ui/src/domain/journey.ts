@@ -1,8 +1,31 @@
 // Workspace addresses identify the project, the user's requests, or one change.
+// WalkPath names a case or alternate branch declared in an evaluated flow.
+export type WalkPath = { kind: "example" | "branch"; key: string };
+
+// WalkPosition bookmarks one flow and case, or the scope at the end of a walk.
+export type WalkPosition =
+  | { kind: "scope" }
+  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; sequence?: true };
+
+// DesignPosition identifies an evaluated record within a proposal or the merged project.
+export type DesignPosition =
+  | { kind: "overview"; flowKey?: string }
+  | { kind: "architecture"; viewKey?: string; selection?: string }
+  | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string }
+  | { kind: "document"; file?: string; section?: string; format?: "markdown" | "go" }
+  | { kind: "changes" };
+
+type ProposalAddress = { revision: string } & (
+  { decision?: string; walk?: never; design?: never } |
+  { walk: WalkPosition; decision?: never; design?: never } |
+  { design: DesignPosition; decision?: never; walk?: never }
+);
+
 // WorkspaceAddress is what an ordinary link or a history entry opens.
 export type WorkspaceAddress =
   | { kind: "project" | "needs-you" }
-  | { kind: "change"; id: string; proposal?: { revision: string; decision?: string } }
+  | { kind: "project-design"; design: DesignPosition }
+  | { kind: "change"; id: string; proposal?: ProposalAddress }
   | { kind: "verdict"; id: string; runID: string };
 
 // workspaceURL builds a stable address for the subject shown in the browser.
@@ -10,11 +33,26 @@ export function workspaceURL(address: WorkspaceAddress): string {
   if (address.kind === "verdict") {
     return "/views?" + new URLSearchParams({ change: address.id, verdict: address.runID });
   }
+  if (address.kind === "project-design") {
+    const query = new URLSearchParams();
+    writeDesignPosition(query, address.design);
+    return "/views?" + query;
+  }
   if (address.kind === "change") {
     const query = new URLSearchParams({ change: address.id });
     if (address.proposal !== undefined) {
       query.set("revision", address.proposal.revision);
       if (address.proposal.decision !== undefined) query.set("decision", address.proposal.decision);
+      const walk = address.proposal.walk;
+      if (walk?.kind === "scope") query.set("walk", "scope");
+      if (walk?.kind === "flow") {
+        query.set("walk", "flow");
+        query.set("flow", walk.flowKey);
+        if (walk.path !== undefined) query.set(walk.path.kind, walk.path.key);
+        if (walk.tick !== undefined) query.set("tick", String(walk.tick));
+        if (walk.sequence) query.set("diagram", "sequence");
+      }
+      if (address.proposal.design !== undefined) writeDesignPosition(query, address.proposal.design);
     }
     return "/views?" + query;
   }
@@ -30,9 +68,73 @@ export function addressFromURL(search: string): WorkspaceAddress {
     if (runID !== null && runID !== "") return { kind: "verdict", id: change, runID };
     const revision = query.get("revision");
     if (revision !== null && revision !== "") {
+      const walk = walkFromURL(query);
+      if (walk !== undefined) return { kind: "change", id: change, proposal: { revision, walk } };
+      const design = designFromURL(query);
+      if (design !== undefined) return { kind: "change", id: change, proposal: { revision, design } };
       return { kind: "change", id: change, proposal: { revision, decision: query.get("decision") || undefined } };
     }
     return { kind: "change", id: change };
   }
+  const design = designFromURL(query);
+  if (design !== undefined) return { kind: "project-design", design };
   return { kind: query.get("view") === "needs-you" ? "needs-you" : "project" };
+}
+
+// writeDesignPosition encodes only the identifiers the current design view reads.
+function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
+  query.set("view", design.kind);
+  switch (design.kind) {
+    case "overview":
+      if (design.flowKey !== undefined) query.set("flow", design.flowKey);
+      break;
+    case "architecture":
+      if (design.viewKey !== undefined) query.set("diagram", design.viewKey);
+      if (design.selection !== undefined) query.set("element", design.selection);
+      break;
+    case "contracts":
+      if (design.serviceKey !== undefined) query.set("service", design.serviceKey);
+      if (design.exposure !== undefined) query.set("exposure", design.exposure);
+      if (design.typeKey !== undefined) query.set("type", design.typeKey);
+      break;
+    case "document":
+      if (design.file !== undefined) query.set("file", design.file);
+      if (design.section !== undefined) query.set("section", design.section);
+      if (design.format !== undefined) query.set("format", design.format);
+      break;
+  }
+}
+
+// designFromURL reopens the same declared view or contract at its saved revision.
+function designFromURL(query: URLSearchParams): DesignPosition | undefined {
+  switch (query.get("view")) {
+    case "overview": return { kind: "overview", flowKey: query.get("flow") || undefined };
+    case "architecture": return { kind: "architecture", viewKey: query.get("diagram") || undefined, selection: query.get("element") || undefined };
+    case "contracts": return { kind: "contracts", serviceKey: query.get("service") || undefined,
+      exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined };
+    case "document": {
+      const format = query.get("format");
+      return { kind: "document", file: query.get("file") || undefined, section: query.get("section") || undefined,
+        format: format === "markdown" || format === "go" ? format : undefined };
+    }
+    case "changes": return { kind: "changes" };
+  }
+}
+
+// walkFromURL reads the addressed flow, authored path, and recorded tick.
+function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
+  const view = query.get("walk");
+  if (view === "scope") return { kind: "scope" };
+  const flowKey = query.get("flow");
+  if (view !== "flow" || !flowKey) return undefined;
+  const example = query.get("example");
+  const branch = query.get("branch");
+  const path: WalkPath | undefined = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : undefined;
+  const rawTick = query.get("tick");
+  const tick = rawTick ? Number(rawTick) : Number.NaN;
+  return {
+    kind: "flow", flowKey, path,
+    tick: Number.isSafeInteger(tick) && tick >= 0 ? tick : undefined,
+    sequence: query.get("diagram") === "sequence" ? true : undefined,
+  };
 }

@@ -16,6 +16,7 @@ assert(temporary, "the owning Go test must supply its temporary folder");
 const copiedPage = path.join(temporary, "ui");
 fs.cpSync(pageSource, copiedPage, { recursive: true, filter: (source) => path.basename(source) !== "node_modules" });
 fs.symlinkSync(path.join(pageSource, "node_modules"), path.join(copiedPage, "node_modules"), "dir");
+fs.copyFileSync(path.join(root, "go.mod"), path.join(temporary, "go.mod"));
 
 const contract = JSON.parse(fs.readFileSync(path.join(root, "gen/http/openapi3.json"), "utf8"));
 const probes = {

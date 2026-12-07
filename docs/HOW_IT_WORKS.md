@@ -103,6 +103,19 @@ links a Decision for you to answer. See [the agreement gate](REFERENCE.md#agreem
 
 ### Agreeing
 
+Open **Walk the design** on a ready proposal to rehearse its flows. Choose a
+case to see the expected outcome, the steps that run together, and the steps
+that wait for them. A named branch is readable even when the Architect has
+written no example for it. You can send a correction from the case and
+continue reading. Use **Agree and build** when you want to start.
+
+Open **Inspect** to read the architecture, service contracts, and design
+document for the revision you are reading. For example, a method exposed over
+HTTP and gRPC has a separate contract for each transport. Once the system has
+merged, **Design** on the project page opens the merged version. In its
+architecture view, **Arrange layout** lets you move items. **Save layout**
+writes the arrangement to `diagram/layout.json` when the working tree is clean.
+
 Agreement applies to one exact proposal and its answers. If the Architect
 changes an agreed design, the new proposal waits alongside the agreed
 revision. You can adopt the proposal or decline it. An answer applies to

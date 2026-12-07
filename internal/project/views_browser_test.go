@@ -46,6 +46,7 @@ type (
 		OpenChangeID     string   `json:"open_change_id,omitempty"`
 		ConfirmBody      string   `json:"confirm_body,omitempty"`
 		BriefGuide       string   `json:"brief_guide,omitempty"`
+		DiagramExport    bool     `json:"diagram_export,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.
@@ -63,6 +64,7 @@ type (
 		Reload       reloadFacts            `json:"reload,omitempty"`
 		LinkRecovery linkRecoveryFacts      `json:"link_recovery,omitempty"`
 		Brief        *briefBrowserFacts     `json:"brief,omitempty"`
+		Diagram      *diagramBrowserFacts   `json:"diagram,omitempty"`
 	}
 
 	// briefBrowserFacts records what Chromium observed across the first submission.
@@ -71,6 +73,13 @@ type (
 		Files bool `json:"files"`
 		Saved bool `json:"saved"`
 		Read  bool `json:"read"`
+	}
+
+	// diagramBrowserFacts records the diagram's width and export behavior in Chromium.
+	diagramBrowserFacts struct {
+		Width    float64 `json:"width"`
+		Retained bool    `json:"retained"`
+		Exported bool    `json:"exported"`
 	}
 
 	// responsiveWidthFacts records horizontal overflow at one viewport width.
@@ -220,6 +229,81 @@ type (
 func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("session and security", checkViewsSessionInBrowser)
 	t.Run("first brief", checkFirstBriefInBrowser)
+	t.Run("diagram export", checkDiagramExportInBrowser)
+}
+
+// checkDiagramExportInBrowser uses the actual viewer because the page harness
+// cannot measure SVG geometry or export the drawing it produced.
+func checkDiagramExportInBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
+	require.NoError(t, err)
+	vp := startViewsProject(t, controlplane.Options{})
+	addDiagramToBrowserSnapshot(t, vp)
+	link, err := vp.link()
+	require.NoError(t, err)
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, DiagramExport: true,
+	})
+	require.NotNil(t, facts.Diagram)
+	assert.Greater(t, facts.Diagram.Width, 860.0, "the architecture did not use the 960px viewport")
+	assert.True(t, facts.Diagram.Retained, "the viewer disappeared or lost its controls after an export failure")
+	assert.True(t, facts.Diagram.Exported, "retry did not export the diagram")
+	browser.stopAndCheck(t)
+}
+
+// addDiagramToBrowserSnapshot adds one authored services view to the real
+// snapshot response. Session checks and the embedded browser page run unchanged.
+func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
+	t.Helper()
+	const model = `{
+	  "name":"Order tracking",
+	  "model":{"softwareSystems":[{"id":"orders","name":"Orders","tags":"Element,Software System","containers":[
+	    {"id":"intake","name":"Order intake","tags":"Element,Container,Service","relationships":[
+	      {"id":"read","sourceId":"intake","destinationId":"stock","description":"Checks stock","tags":"Relationship"}
+	    ]},
+	    {"id":"stock","name":"Stock service","tags":"Element,Container,Service"}
+	  ]}]},
+	  "views":{"containerViews":[{"key":"services","softwareSystemId":"orders",
+	    "elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read"}]}]}
+	}`
+	modelJSON, err := json.Marshal(model)
+	require.NoError(t, err)
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/studio/snapshot" {
+			upstream.ServeHTTP(w, r)
+			return
+		}
+		response := httptest.NewRecorder()
+		upstream.ServeHTTP(response, r)
+		for key, values := range response.Header() {
+			w.Header()[key] = values
+		}
+		if response.Code != http.StatusOK {
+			w.WriteHeader(response.Code)
+			_, err := response.Body.WriteTo(w)
+			assert.NoError(t, err)
+			return
+		}
+		var body map[string]json.RawMessage
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+			t.Errorf("read evaluated snapshot response: %v", err)
+			http.Error(w, "invalid snapshot response", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Del("Content-Length")
+		body["model_json"] = modelJSON
+		body["services_views"] = json.RawMessage(`[{"view_key":"services","title":"Services"}]`)
+		assert.NoError(t, json.NewEncoder(w).Encode(body))
+	})
+	vp.handler.Store(&routed)
 }
 
 // checkFirstBriefInBrowser follows the first accepted request through the

@@ -235,6 +235,17 @@ export interface RoleAgentChoice {
   yolo: boolean;
 }
 
+export interface SaveDiagramLayoutPayload {
+  change_id?: string;
+  view_key: string;
+  view_layout_json: string;
+}
+
+export interface SaveDiagramLayoutResult {
+  baseline_layout_dirty: boolean;
+  layout_json: string;
+}
+
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
   context?: ({ "type": "refine_change"; "value": RefineChangeContext } | { "type": "revise_answers"; "value": ReviseAnswersContext } | { "type": "architecture_element"; "value": ArchitectureElementContext } | { "type": "story_flow"; "value": StoryFlowContext });
@@ -937,6 +948,11 @@ export interface WorkspaceWaitingItem {
   request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
 }
 
+export interface WriteBaselineLayoutResult {
+  baseline_layout_dirty: boolean;
+  path: string;
+}
+
 export type ExchangeBrowserLinkRequest = ExchangeBrowserLinkRequestBody;
 
 export type GetBrowserSessionRequest = Record<string, never>;
@@ -975,6 +991,10 @@ export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
 }
+
+export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
+
+export type WriteBaselineLayoutRequest = Record<string, never>;
 
 export type AnswerDecisionRequest = AnswerDecisionPayload & { "change_id": string };
 
@@ -1030,6 +1050,8 @@ export interface Operations {
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCardResult; failure: ServerError };
   get_change: { request: GetChangeRequest; result: ChangeCardResult; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshotResult; failure: ServerError };
+  save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
+  write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
   answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshotResult; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCardResult; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
@@ -1151,6 +1173,14 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeSaveDiagramLayout(request: SaveDiagramLayoutRequest): EncodedRequest {
+  return { path: "/studio/layout", body: JSON.stringify(request) };
+}
+
+function encodeWriteBaselineLayout(_request: WriteBaselineLayoutRequest): EncodedRequest {
+  return { path: "/studio/layout/write", body: undefined };
 }
 
 function encodeAnswerDecision(request: AnswerDecisionRequest): EncodedRequest {
@@ -1298,6 +1328,14 @@ function decodeGetStudioSnapshotFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeSaveDiagramLayoutFailure(_status: number, value: unknown): value is Operations["save_diagram_layout"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeWriteBaselineLayoutFailure(_status: number, value: unknown): value is Operations["write_baseline_layout"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeAnswerDecisionFailure(_status: number, value: unknown): value is Operations["answer_decision"]["failure"] {
   return isServerError(value);
 }
@@ -1361,6 +1399,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCardResult, decodeFailure: decodeConfirmIntentFailure },
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCardResult, decodeFailure: decodeGetChangeFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshotResult, decodeFailure: decodeGetStudioSnapshotFailure },
+  save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
+  write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
   answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshotResult, decodeFailure: decodeAnswerDecisionFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCardResult, decodeFailure: decodeDeclineRevisionFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
@@ -2432,6 +2472,41 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "yolo": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SaveDiagramLayoutPayload": {
+    "type": "object",
+    "required": [
+      "view_key",
+      "view_layout_json"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "view_key": {
+        "type": "string"
+      },
+      "view_layout_json": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SaveDiagramLayoutResult": {
+    "type": "object",
+    "required": [
+      "layout_json",
+      "baseline_layout_dirty"
+    ],
+    "properties": {
+      "baseline_layout_dirty": {
+        "type": "boolean"
+      },
+      "layout_json": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -5625,6 +5700,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       }
     },
     "additionalProperties": false
+  },
+  "WriteBaselineLayoutResult": {
+    "type": "object",
+    "required": [
+      "path",
+      "baseline_layout_dirty"
+    ],
+    "properties": {
+      "baseline_layout_dirty": {
+        "type": "boolean"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
   }
 };
 
@@ -5750,6 +5841,11 @@ export function isRoleAgentChoice(value: unknown): value is RoleAgentChoice {
   return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
 }
 
+// isSaveDiagramLayoutResult validates a parsed answer against the generated SaveDiagramLayoutResult schema.
+export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramLayoutResult {
+  return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
+}
+
 // isServerError validates a parsed answer against the generated ServerError schema.
 export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
@@ -5798,4 +5894,9 @@ export function isUpdateStatusResult(value: unknown): value is UpdateStatusResul
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.
 export function isWorkspaceOverview(value: unknown): value is WorkspaceOverview {
   return matchesSchema(value, { $ref: "#/$defs/WorkspaceOverview" });
+}
+
+// isWriteBaselineLayoutResult validates a parsed answer against the generated WriteBaselineLayoutResult schema.
+export function isWriteBaselineLayoutResult(value: unknown): value is WriteBaselineLayoutResult {
+  return matchesSchema(value, { $ref: "#/$defs/WriteBaselineLayoutResult" });
 }

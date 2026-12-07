@@ -56,8 +56,10 @@ export function Select(props: Omit<React.ComponentPropsWithRef<"select">, "class
 }
 
 // TextInput edits a single text value with its ordinary browser controls.
-export function TextInput(props: Omit<React.ComponentPropsWithRef<"input">, "className" | "type">) {
-  return <input className="ui-text-input" type="text" {...props} />;
+export function TextInput({ type = "text", ...props }: Omit<React.ComponentPropsWithRef<"input">, "className" | "type"> & {
+  type?: "text" | "search";
+}) {
+  return <input className="ui-text-input" type={type} {...props} />;
 }
 
 // Checkbox changes an explicitly labeled boolean choice.

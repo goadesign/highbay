@@ -14,6 +14,9 @@ opened a view expecting that result.
 
 - `src/types.ts` is generated from the Goa HTTP contract. Use `src/transport.ts`
   for requests so the workspace sends and validates the generated shapes.
+- The build checks `src/model-viewer/` against the Model version in `go.mod`.
+  When changing that pin, use the pinned `mdl viewer-bundle` to refresh these
+  files. Use the shared diagram component to draw diagrams.
 - `src/domain/` owns shared product names, addresses, and file transformations.
   `src/ui/` owns controls and layout primitives. `src/features/` composes them
   for individual journeys. Combine different features in `src/app.tsx`.
@@ -44,6 +47,7 @@ opened a view expecting that result.
 | `Stage` | Show where the Architect is in the design. |
 | `Ledger`, `LedgerRow` | List design items and give each correction its own subject. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
+| `DesignDiagram` | Fit a named scope with Model, select items, and download the drawing. |
 | `TerminalPane` | Attach to a role's existing terminal using a fresh ticket and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |
 

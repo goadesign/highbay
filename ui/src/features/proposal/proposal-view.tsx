@@ -1,6 +1,8 @@
 // The proposal shows the evaluated design and keeps each action tied to the revision the person reads.
 import React, { useState } from "react";
-import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, QuestionCard, type QuestionDraft } from "../../ui";
+import { Button, DesignDiagram, Ledger, LedgerRow, LinkButton, ModalDialog, QuestionCard, type QuestionDraft } from "../../ui";
+import { designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
+import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
   AnswerDecisionPayload, ChangeCardResult, ProposedRevisionItem, StudioFlowItem, StudioSnapshotResult,
 } from "../../types";
@@ -18,22 +20,24 @@ interface ProposalViewProps {
   draft: QuestionDraft;
   onDraft: (draft: QuestionDraft) => void;
   onOpenCurrent?: () => void;
-  launchChoices: React.ReactNode;
-  launchUnavailable: boolean;
+  onOpenAgreed?: () => void;
+  agreement: React.ReactNode;
+  walkFlows: StudioFlowItem[];
+  onWalk: (position: WalkPosition) => void;
+  designAddress: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
   onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean) => void;
-  onAgree: (early: boolean) => void;
   onDecline: () => void;
   onCorrect: (subject: string) => void;
 }
 
 // ProposalView presents the owner's evaluated facts and gate without recomputing readiness.
 export function ProposalView({
-  revision, snapshot, decisionKey, questionsToAnswer, original, boundary, privateSources, disabled, error, draft, onDraft, onOpenCurrent,
-  launchChoices, launchUnavailable,
-  onDecision, onAnswer, onAgree, onDecline, onCorrect,
+  revision, snapshot, decisionKey, questionsToAnswer, original, boundary, privateSources, disabled, error, draft, onDraft, onOpenCurrent, onOpenAgreed,
+  agreement, walkFlows, onWalk, designAddress, onNavigate,
+  onDecision, onAnswer, onDecline, onCorrect,
 }: ProposalViewProps) {
-  const [earlyAgreement, setEarlyAgreement] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [checksOpen, setChecksOpen] = useState(false);
@@ -44,7 +48,8 @@ export function ProposalView({
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
   const flow = snapshot.flows.find((item) => item.key === (decision?.flow_key ?? flowKey));
   const canAgree = snapshot.agreement?.state === "ready";
-  const canAgreeEarly = snapshot.agreement?.state === "skeptic_running";
+  const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running");
+  const firstWalk = snapshot.compared_with === "none";
   const canDecline = !("status" in revision);
   const answers = snapshot.decision_answers;
   const findings = snapshot.skeptic_findings;
@@ -77,25 +82,27 @@ export function ProposalView({
     item.kind === "missing_specification" || item.kind === "missing_flow_or_example") ?? [];
 
   return (
-    <main className="workspace-main" data-view="proposal">
+    <main className="workspace-main" data-view="proposal" data-ready-walk={readyToWalk && decisionKey === undefined}>
       <h1>{revision.summary}</h1>
       {snapshot.stale ? <p>Showing the last evaluated design.</p> : null}
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {onOpenCurrent === undefined ? null : (
         <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>
       )}
+      {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
       {decisionKey === undefined ? (
         <>
-          {canAgree ? (
-            <div className="proposal-agreement">
-              <Button variant="primary" disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>Agree and build</Button>
-              {launchChoices}
-            </div>
-          ) : canAgreeEarly ? (
-            <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
-              Agree before review finishes
-            </Button>
-          ) : null}
+          <div className="proposal-ready-actions">
+            {!readyToWalk ? null : (
+              <Button variant={canAgree && firstWalk ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
+                {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
+              </Button>
+            )}
+            {agreement}
+            {snapshot.design_docs.files.length === 0 ? null : (
+              <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton>
+            )}
+          </div>
           {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>Decline proposal</Button> : null}
           {unanswered.length > 0 ? (
             <section className="proposal-section">
@@ -165,7 +172,10 @@ export function ProposalView({
           ) : <p>This question is no longer in the proposal.</p>}
         </section>
       )}
-      {snapshot.flows.length > 0 ? (
+      {readyToWalk && decisionKey === undefined ? (
+        <ProposalPreview snapshot={snapshot} flows={walkFlows} disabled={disabled} onWalk={onWalk}
+          designAddress={designAddress} onNavigate={onNavigate} onCorrect={onCorrect} />
+      ) : snapshot.flows.length > 0 ? (
         <section className="proposal-section">
           <h2>{flow?.title ?? "Flows"}</h2>
           {flow === undefined ? (
@@ -193,16 +203,6 @@ export function ProposalView({
         </section>
       )}
       {original}
-      <ModalDialog id="workspace-agree-early" open={earlyAgreement && canAgreeEarly} title="Agree before the review finishes?"
-        onClose={() => setEarlyAgreement(false)} footer={<>
-          <Button variant="secondary" disabled={disabled || launchUnavailable}
-            onClick={() => { setEarlyAgreement(false); onAgree(true); }}>Agree now</Button>
-          <Button variant="primary" onClick={() => setEarlyAgreement(false)}>Wait for the review</Button>
-        </>}>
-        <p>The independent review continues while the build starts.</p>
-        <p>If the review finds an issue, the build keeps going and you see the issue at the verdict before you approve.</p>
-        {launchChoices}
-      </ModalDialog>
       <ModalDialog id="workspace-decline-proposal" open={declining && canDecline} title="Decline this proposal?"
         onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
           onClick={() => { setDeclining(false); onDecline(); }}>Decline proposal</Button>}>
@@ -267,6 +267,77 @@ export function ProposalView({
         )}
       </ModalDialog>
     </main>
+  );
+}
+
+// ProposalPreview gives cases and flow links the same path used by the walk.
+function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onNavigate, onCorrect }: {
+  snapshot: StudioSnapshotResult;
+  flows: StudioFlowItem[];
+  disabled: boolean;
+  onWalk: (position: WalkPosition) => void;
+  designAddress: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+  onCorrect: (subject: string) => void;
+}) {
+  const [picked, setPicked] = useState<{ flowKey: string; exampleKey: string }>();
+  const caseFlows = flows.filter((flow) => flow.examples.length > 0);
+  const active = caseFlows.find((flow) => flow.key === picked?.flowKey) ?? caseFlows[0];
+  const example = active?.examples.find((item) => item.key === picked?.exampleKey) ?? active?.examples[0];
+  const path = active === undefined || example === undefined ? undefined :
+    designPath(active, snapshot.trace_ticks, { kind: "example", key: example.key });
+  return (
+    <div className="proposal-preview">
+      <div>
+        {caseFlows.length === 0 ? null : <section className="proposal-section">
+          <h2>Cases to check</h2>
+          <Ledger label="Cases to check">
+            {caseFlows.map((flow) => {
+              const show = flow.key === active?.key ? example : flow.examples[0];
+              if (show === undefined) return null;
+              return <LedgerRow key={flow.key}>
+                <strong>{flow.title}</strong>
+                <div className="walk-paths" role="group" aria-label={flow.title}>
+                  {flow.examples.map((entry) => (
+                    <Button key={entry.key} variant="ghost" aria-pressed={entry.key === show.key}
+                      onClick={() => setPicked({ flowKey: flow.key, exampleKey: entry.key })}>{entry.title}</Button>
+                  ))}
+                </div>
+                <p>{show.input} → <strong>{show.expect}</strong></p>
+                <div className="workspace-actions">
+                  <LinkButton variant="text" disabled={disabled} onClick={() => onCorrect(`${flow.title} · ${show.title}`)}>
+                    Change what happens
+                  </LinkButton>
+                  <LinkButton variant="text" onClick={() => onWalk({ kind: "flow", flowKey: flow.key, path: { kind: "example", key: show.key } })}>
+                    Walk this flow →
+                  </LinkButton>
+                </div>
+              </LedgerRow>;
+            })}
+          </Ledger>
+        </section>}
+        <section className="proposal-section">
+          <h2>Flows</h2>
+          <Ledger label="Flows">
+            {flows.map((flow) => (
+              <LedgerRow key={flow.key}>
+                <LinkButton variant="text" onClick={() => onWalk(startFlow(flow))}>{flow.title}</LinkButton>
+                {flow.description === undefined ? null : <p>{flow.description}</p>}
+              </LedgerRow>
+            ))}
+          </Ledger>
+        </section>
+      </div>
+      {snapshot.proposal_view_key === undefined ? null : <section className="proposal-section">
+        <div className="workspace-actions"><h2>Architecture</h2>
+          <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture →</LinkButton>
+        </div>
+        <DesignDiagram scope="Proposal scope" snapshot={snapshot} viewKey={snapshot.proposal_view_key}
+          address={designAddress} onNavigate={onNavigate}
+          diffMarks={diagramChanges(snapshot)} highlightedKeys={active === undefined || path === undefined ? undefined : highlightedPath(active, path.ticks)}
+          dimUnhighlighted />
+      </section>}
+    </div>
   );
 }
 

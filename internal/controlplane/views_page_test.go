@@ -82,7 +82,10 @@ const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the proposal was not listed");
 row.click();
 await until(() => page.text("main h1") === "Cap refunds", "the selected proposal did not open");
+const previousRead = "GET /studio/snapshot";
+await control(origin, "answer-later", { key: previousRead });
 page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
+await control(origin, "wait-held", { key: previousRead });
 const note = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 page.type(note, "Show how the refund limit applies.");
 const send = () => page.$(".workspace-channel button[type=submit]");
@@ -94,6 +97,9 @@ await control(origin, "reply", {
 });
 await until(() => send().disabled && page.text("#highbay-workspace-notices").includes("Reconnecting"),
   "the outage did not pause sending");
+await control(origin, "release", { key: previousRead });
+await new Promise((resolve) => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+expect(send().disabled, "a proposal read already in flight before the outage restored sending");
 await control(origin, "act", { key: "revise" });
 const key = "GET /changes/" + input.change;
 await control(origin, "hold", { key });
