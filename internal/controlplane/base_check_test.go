@@ -120,12 +120,12 @@ func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
 	assert.Equal(t, selected.madeFrom.Start, restored.Start)
 }
 
-// TestMetadataLessCardsCannotSupplyARemake keeps legacy intent from inventing
-// provenance for an unrelated old design when the project draft is missing.
+// TestMetadataLessCardsCannotSupplyARemake keeps an unevaluated proposal from
+// replacing the project design when the draft is missing.
 func TestMetadataLessCardsCannotSupplyARemake(t *testing.T) {
 	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=0\n")
-	saveDraftSourceCardFixture(t, f.cp, "legacy", map[string]string{updateDesignFile: "package design\n\nvar A = 0\n"})
+	saveProposedCardFixture(t, f.cp, "alice@example.com", "unevaluated", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	f.project("package design\nvar A=2\n")
 	f.remake()
 	assert.Equal(t, canonicalUpdateText(t, f.projectText()), f.draft())

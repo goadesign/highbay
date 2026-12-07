@@ -17,6 +17,20 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
+// studioBaseline is the design a proposal is compared against for Agreement.
+type studioBaseline struct {
+	// comparedWith identifies the baseline kind shown with the comparison.
+	comparedWith string
+	// projectCommit identifies the project baseline when it has a commit.
+	projectCommit string
+	// evaluation and designCommit supply the baseline's facts and authored files.
+	evaluation   *designeval.SystemEvaluation
+	designCommit string
+	// recoversDroppedAgreement allows the same agreement to keep its identity
+	// after a fresh evaluation against the project following a drop.
+	recoversDroppedAgreement bool
+}
+
 // validateStudioAgreementGate enforces the 4-layer System Studio Agreement
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
 // diagnostics on declared Services, Containers, Docs, and finished Flows,
@@ -731,15 +745,11 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 // SystemEvaluation and design commit for targetRev under c.mu so GetStudioSnapshot
 // and ConfirmIntent evaluate Agreement and StudioChanges against one baseline.
 func (c *ControlPlane) studioComparisonBaseline(
+	ctx context.Context,
 	record storedChangeCard,
 	targetRev storedRevision,
 	adopting bool,
-) (
-	comparedWith, baseCommit string,
-	baseEval *designeval.SystemEvaluation,
-	baseDesignCommit string,
-	err error,
-) {
+) (studioBaseline, error) {
 	if adopting && record.systemEval != nil {
 		// Recovery compares an unchanged agreed design with the commit the new
 		// draft came from. Without a usable baseline, it still compares against
@@ -748,20 +758,33 @@ func (c *ControlPlane) studioComparisonBaseline(
 			(targetRev.baselineEval != nil && targetRev.baselineEval.Outcome != designeval.OutcomeFailed)
 		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.Dropped != nil &&
 			targetRev.baselineCommit != "" && usableBaseline &&
-			record.designCommit == targetRev.designCommit &&
 			maps.Equal(record.designDeps, targetRev.designDeps) {
 			provenance, _, err := c.cards.loadMadeFrom()
 			if err != nil {
-				return "", "", nil, "", err
+				return studioBaseline{}, err
 			}
 			if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
-				if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
-					return "base_commit", targetRev.baselineCommit, targetRev.baselineEval, targetRev.baselineDesignCommit, nil
+				// A refreshed checksum file does not change the authored design,
+				// its module requirements, or the separately checked design graph.
+				paths, err := c.cards.changedDesignCommitPaths(ctx, record.designCommit, targetRev.designCommit)
+				if err != nil {
+					return studioBaseline{}, err
 				}
-				return "none", "", targetRev.baselineEval, targetRev.baselineDesignCommit, nil
+				if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
+					baseline := studioBaseline{
+						comparedWith: "none", evaluation: targetRev.baselineEval,
+						designCommit: targetRev.baselineDesignCommit, recoversDroppedAgreement: true,
+					}
+					if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
+						baseline.comparedWith, baseline.projectCommit = "base_commit", targetRev.baselineCommit
+					}
+					return baseline, nil
+				}
 			}
 		}
-		return "confirmed_revision", "", record.systemEval, record.designCommit, nil
+		return studioBaseline{
+			comparedWith: "confirmed_revision", evaluation: record.systemEval, designCommit: record.designCommit,
+		}, nil
 	}
 
 	eval := targetRev.baselineEval
@@ -780,28 +803,28 @@ func (c *ControlPlane) studioComparisonBaseline(
 		}
 	}
 	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
-		return "none", "", nil, "", nil
+		return studioBaseline{comparedWith: "none"}, nil
 	}
 	if commitIDPattern.MatchString(commit) {
-		return "base_commit", commit, eval, src, nil
+		return studioBaseline{comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
 	}
-	return "none", "", eval, src, nil
+	return studioBaseline{comparedWith: "none", evaluation: eval, designCommit: src}, nil
 }
 
 // studioAgreementBaseline selects the design to compare against for Agreement.
 // The caller holds c.mu, so the card and any Drop come from the same state.
 func (c *ControlPlane) studioAgreementBaseline(
 	ctx context.Context, record storedChangeCard, base storedRevision, adopting bool,
-) (*designeval.SystemEvaluation, map[string]string, error) {
+) (studioBaseline, map[string]string, error) {
 	if !adopting && record.card.Status == StatusConfirmed {
-		return nil, nil, nil
+		return studioBaseline{}, nil, nil
 	}
-	_, _, baseEval, baseSrc, err := c.studioComparisonBaseline(record, base, adopting)
-	if err != nil || baseEval == nil {
-		return nil, nil, err
+	baseline, err := c.studioComparisonBaseline(ctx, record, base, adopting)
+	if err != nil || baseline.evaluation == nil {
+		return baseline, nil, err
 	}
-	authored, err := c.cards.readAuthoredDesign(ctx, baseSrc)
-	return baseEval, authored, err
+	authored, err := c.cards.readAuthoredDesign(ctx, baseline.designCommit)
+	return baseline, authored, err
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design

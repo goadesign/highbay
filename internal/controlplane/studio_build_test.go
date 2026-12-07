@@ -78,6 +78,35 @@ var (
 	studioBuildSeed sharedStudioBuildSeed
 )
 
+// TestStudioBuildCombinesProjectAndDesignChecksums builds an agreement whose
+// generator needs checksums recorded with the draft. The base commit supplies
+// other checksums that must also remain in the generated build.
+func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
+	t.Parallel()
+	repo, _, cp := newStudioBuildHarness(t)
+	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
+	files["go.sum"] = studioBuildSeed.goSum
+	const goaPrefix = "goa.design/goa/v3 "
+	const projectSum = "example.com/unrelated v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	lines := strings.Split(strings.TrimSpace(studioBuildSeed.goSum), "\n")
+	baseLines := slices.DeleteFunc(lines, func(line string) bool { return strings.HasPrefix(line, goaPrefix) })
+	baseSum := strings.Join(append(baseLines, projectSum), "\n") + "\n"
+	require.Contains(t, files["go.sum"], goaPrefix)
+	require.NotContains(t, baseSum, goaPrefix)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(baseSum), 0o600))
+	productionBuildGit(t, repo, "add", "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
+	_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
+	got := productionBuildGit(t, repo, "show", testwriter.BaseBranch(1, 0)+":go.sum")
+	assert.Contains(t, got, goaPrefix)
+	assert.Contains(t, got, projectSum)
+}
+
 // TestStudioBuildTwoServicesSequentialAndOwnership verifies that |S| == 2
 // registers 1 sequential Builder worker (.highbay-build) + Tester (.highbay-tests),
 // enforces slice path ownership, distinguishes uncommitted working-tree checks
@@ -1120,6 +1149,10 @@ func confirmStudioChange(
 		workspaceIno: wsIno,
 	}
 	require.NotNil(t, sysEval)
+	files := decodeFixtureDesign(t, encoded, goMod)
+	if sum, ok := authored["go.sum"]; ok {
+		files["go.sum"] = sum
+	}
 	op := &storyRefreshOp{
 		id:             opID,
 		state:          storyRefreshStateSucceeded,
@@ -1128,7 +1161,7 @@ func confirmStudioChange(
 		stories:        sysEval.Stories,
 		architecture:   &savedArchitecture{DesignDigest: digest, SystemName: "Studio Build System"},
 		systemEval:     sysEval,
-		files:          decodeFixtureDesign(t, encoded, goMod),
+		files:          files,
 		designDeps:     maps.Clone(designDeps),
 		madeFrom:       snapMadeFrom,
 	}

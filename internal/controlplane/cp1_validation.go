@@ -512,12 +512,12 @@ func (c *ControlPlane) confirmLocked(
 	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
-	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
+	baseline, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
 	var authored map[string]string
-	if effectiveBaseEval != nil {
+	if baseline.evaluation != nil {
 		authored, err = c.cards.readAuthoredDesign(ctx, base.designCommit)
 		if err != nil {
 			return storedChangeCard{}, false, err
@@ -528,7 +528,7 @@ func (c *ControlPlane) confirmLocked(
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}
-	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, authored, opState, opDiag, p.WaiveSkeptic)
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, baseline.evaluation, effectiveBaseAuthored, authored, opState, opDiag, p.WaiveSkeptic)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -569,6 +569,17 @@ func (c *ControlPlane) confirmLocked(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
+	if baseline.recoversDroppedAgreement && base.designCommit != record.designCommit {
+		// The fresh evaluation supplies recovery provenance. An otherwise
+		// identical agreement keeps the snapshot already pinned by its ID.
+		prior, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, record.designCommit, base.designDeps)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+		if prior == record.agreedRevision() {
+			rev, base.designCommit = prior, record.designCommit
+		}
+	}
 	// The review names the proposal the person saw. The build names the
 	// confirmed revision, whose content is hashed separately.
 	var earlyAgreementReview savedEarlyAgreementReview
@@ -602,7 +613,9 @@ func (c *ControlPlane) confirmLocked(
 	}
 	confirmed.RequestRevision = rev
 	var layoutJSON string
-	if base.systemEval != nil && base.systemEval.ModelJSON != "" {
+	if rev == record.agreedRevision() {
+		layoutJSON = record.agreedLayoutJSON
+	} else if base.systemEval != nil && base.systemEval.ModelJSON != "" {
 		var workspaceLayout map[string]json.RawMessage
 		if c.initPhase.Load() == nil {
 			repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)

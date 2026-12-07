@@ -449,16 +449,22 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NotNil(t, agreed.SkepticStatus)
 	assert.Equal(t, "waived_while_running", *agreed.SkepticStatus)
 
-	// A confirmed card refuses another Decision answer on that revision.
-	var svcErr *goa.ServiceError
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	// Repeating an agreed answer leaves the agreement as it was.
+	answered, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
 		ChangeID:        agreed.ChangeID,
 		RequestRevision: agreed.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
 		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
 	})
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "conflict", svcErr.GoaErrorName())
+	require.NoError(t, err)
+	answer := findAnswerByKey(answered.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, answer)
+	assert.Equal(t, "Stream timeline over HTTP SSE", answer.Answer)
+	assert.Equal(t, decisionStatusConfirmed, answer.Status)
+	afterAnswer, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, afterAnswer.RequestRevision)
+	assert.Empty(t, afterAnswer.DesignUpdates.Items)
 
 	// The Skeptic reports on the proposal it read. The finding appears on the next
 	// proposal without changing the result of an agreement retry.

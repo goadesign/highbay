@@ -203,6 +203,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	read(true) // A refreshed proposal still waits beside the stale agreement.
 	saved := loadMetadataRecord(t, cp, card.ChangeID)
 	require.NotNil(t, saved.proposed)
+	assert.NotEqual(t, saved.designCommit, saved.proposed.designCommit, "the refresh includes a new go.sum snapshot")
 	assert.Equal(t, productionBuildGit(t, workspace, "rev-parse", "HEAD"), saved.proposed.baselineCommit)
 	assert.Equal(t, base, saved.baselineCommit)
 	if existingDesign {
@@ -252,6 +253,10 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	adopted, err := confirm(revised)
 	require.NoError(t, err, "the same design can be agreed on after a new post-drop refresh")
 	assert.Equal(t, card.RequestRevision, adopted.RequestRevision)
+	recovered := loadMetadataRecord(t, cp, card.ChangeID)
+	assert.Equal(t, saved.designCommit, recovered.designCommit, "the same agreement still opens its original commit")
+	assert.Equal(t, saved.proposed.designCommit, recovered.designAtRevision(saved.proposed.card.RequestRevision),
+		"the newer evaluated snapshot remains available on its original proposal")
 	beforeCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, beforeCard.RequestRevision)
@@ -322,7 +327,7 @@ func assertRefuseChangedDropRecoveryInputs(t *testing.T, cp *ControlPlane, saved
 			comparison, _, err := cp.studioAgreementBaseline(t.Context(), saved, target, true)
 			cp.mu.RUnlock()
 			require.NoError(t, err)
-			assert.Same(t, saved.systemEval, comparison)
+			assert.Same(t, saved.systemEval, comparison.evaluation)
 		})
 	}
 }

@@ -170,6 +170,16 @@ func (s *cardStore) readAuthoredDesign(ctx context.Context, commit string) (map[
 // changedDesignPaths names the authored files that differ between revisions,
 // including changes to or from an intent with no evaluated design.
 func (s *cardStore) changedDesignPaths(ctx context.Context, before, after string) ([]string, error) {
+	paths, err := s.changedDesignCommitPaths(ctx, before, after)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(paths, func(path string) bool { return !validProvenancePath(path) }), nil
+}
+
+// changedDesignCommitPaths lists every changed file in the recorded snapshots,
+// including module manifests. Callers decide which inputs define their read.
+func (s *cardStore) changedDesignCommitPaths(ctx context.Context, before, after string) ([]string, error) {
 	if before == after {
 		return []string{}, nil
 	}
@@ -195,7 +205,7 @@ func (s *cardStore) changedDesignPaths(ctx context.Context, before, after string
 	}
 	changed := make([]string, 0)
 	for path := range strings.SplitSeq(string(paths), "\x00") {
-		if validProvenancePath(path) {
+		if path != "" {
 			changed = append(changed, path)
 		}
 	}

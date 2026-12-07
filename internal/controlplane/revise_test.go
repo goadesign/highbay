@@ -322,7 +322,8 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	wsDir := t.TempDir()
 	writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design // refunds\n"))
 
-	seedCP := newControlPlane(t, Options{WorkspaceDir: wsDir})
+	cardsDir := t.TempDir()
+	seedCP := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir})
 	opID := seedStoryRefreshForTest(t, seedCP, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 	proposed, err := proposeWithBriefFixture(t, seedCP, alice, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-story-saved",
@@ -346,14 +347,14 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	require.NoError(t, err)
 	savedBytes, err := os.ReadFile(seedCP.cards.path("chg-story-saved"))
 	require.NoError(t, err)
+	require.NoError(t, seedCP.Close())
 
 	// Modify workspace design/design.go on disk after the card was saved so we
 	// prove confirm_intent and revise_change (without story_refresh_op_id)
 	// carry over the saved Stories and saved design_source together without
 	// re-reading or re-evaluating the workspace.
 	writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design // workspace moved on without refreshing\n"))
-	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
-	require.NoError(t, os.WriteFile(cp.cards.path("chg-story-saved"), savedBytes, 0o600))
+	cp := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir})
 
 	loaded, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-story-saved"})
 	require.NoError(t, err)
@@ -438,6 +439,8 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	require.Len(t, card.Stories, 1)
 	assert.Len(t, card.Stories[0].Actors, 2)
 	assert.Empty(t, card.Stories[0].Flows)
+	beforeClose, err := first.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
 	require.NoError(t, first.Close())
 
 	// A later workspace edit cannot change the adopted actor-only Story/source pair.
@@ -445,7 +448,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	reopened := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: workspace})
 	loaded, err := reopened.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
-	assert.Equal(t, card, loaded)
+	assert.Equal(t, beforeClose, loaded)
 	priorID := loaded.Examples[0].ID
 	example := analysis.Examples[0]
 	revised, err := reopened.ReviseChange(alice, &genhighbay.ReviseChangePayload{

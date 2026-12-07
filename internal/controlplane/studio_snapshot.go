@@ -427,14 +427,14 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
-	comparedWith, baseCommit, baselineEval, baselineDesignCommit, err := c.studioComparisonBaseline(record, targetRev, adopting)
+	baseline, err := c.studioComparisonBaseline(ctx, record, targetRev, adopting)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
 	var baselineAuthored map[string]string
-	if baselineEval != nil {
-		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baselineDesignCommit)
+	if baseline.evaluation != nil {
+		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baseline.designCommit)
 		if err != nil {
 			return nil, err
 		}
@@ -524,7 +524,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if subjectKind == "proposal" && !historical {
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
-			baselineEval,
+			baseline.evaluation,
 			baselineAuthored,
 			authoredFiles,
 			refreshState,
@@ -533,7 +533,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			record.designUpdateAgreementBlocker(),
 		)
 	}
-	populateStudioSnapshotChanges(res, targetRev, comparedWith, baseCommit, baselineEval, baselineAuthored)
+	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid

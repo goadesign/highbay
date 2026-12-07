@@ -18,6 +18,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -428,6 +429,15 @@ func (c *ControlPlane) startStudioBuild(
 		))
 	}
 
+	if agreedSum := agreedManifests["go.sum"]; agreedSum != "" {
+		// Code generation runs with -mod=readonly. Keep sums from the
+		// checkout and add the ones required by the evaluated design.
+		lines := strings.FieldsFunc(beforeManifests["go.sum"]+"\n"+agreedSum, func(r rune) bool {
+			return r == '\n'
+		})
+		slices.Sort(lines)
+		agreedManifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
+	}
 	g0Commit, genErr := c.synthesizeStudioBaseZero(
 		work, repo, prefix, base, stageRootDir, stageModuleDir, stageRoot,
 		agreedDesign, agreedManifests, record.systemEval, number,
@@ -721,8 +731,8 @@ func (c *ControlPlane) startStudioBuild(
 	return result, nil
 }
 
-// synthesizeStudioBaseZero writes the agreed design files and manifests, runs code
-// generation + genpublish, scaffolds initial service.go stubs for brand-new
+// synthesizeStudioBaseZero writes the agreed design and the build's module
+// manifests, generates code, scaffolds initial service.go stubs for brand-new
 // services, and creates the g0 commit object with parent baseCommit (which
 // startStudioBuild publishes to refs/heads/highbay/base-<n>-g0 after saving
 // buildFile). The eval/ test suite is prepared later by testwriter.Checker.Prepare

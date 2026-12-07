@@ -79,7 +79,7 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	assert.NotEqual(t, agreed.RequestRevision, proposal.RequestRevision)
 	assert.Equal(t, "Refunds up to $60 are instant.", proposal.Summary)
 	after := savedSections(t, cp, "chg")
-	for _, section := range []string{"card", "owner", "design_source", "stories"} {
+	for _, section := range []string{"card", "owner", "design_commit", "stories"} {
 		assert.JSONEq(t, string(before[section]), string(after[section]), "the agreed revision's %s changed on disk", section)
 	}
 
@@ -181,7 +181,7 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 }
 
 // TestDecliningRestoresTheAgreedChangeExactly declines a proposal: the saved
-// file equals the one before the revision except for its saved time, and a
+// card retains the earlier agreement and archives the declined design. A
 // second decline or one naming the agreed revision is refused.
 func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	t.Parallel()
@@ -202,6 +202,11 @@ func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	assert.Nil(t, declined.ProposedRevision)
 	assert.NotNil(t, declined.Approval, "the agreed revision keeps its approval")
 	after := savedSections(t, cp, "chg")
+	var history map[string]savedHistoricalDesign
+	require.NoError(t, json.Unmarshal(after["design_history"], &history))
+	require.Contains(t, history, proposal.RequestRevision)
+	assert.Equal(t, proposal.RequestRevision, history[proposal.RequestRevision].Revision.Card.RequestRevision)
+	delete(after, "design_history")
 	delete(before, "saved_at")
 	delete(after, "saved_at")
 	assert.Equal(t, before, after, "declining did not restore the earlier saved change")
@@ -432,7 +437,9 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	valid := savedFile(t, cp, "chg")
 	var file map[string]any
 	require.NoError(t, json.Unmarshal([]byte(valid), &file))
-	file["proposed"].(map[string]any)["design_source"] = `{"design/design.go":"package design // altered\n"}`
+	file["proposed"].(map[string]any)["design_commit"] = saveDesignFixture(t, cp, map[string]string{
+		"design/design.go": "package design // altered\n",
+	})
 	altered, err := json.Marshal(file)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), altered, 0o600))

@@ -553,10 +553,11 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 		skepticStatusDidNotRun, nil, nil, nil,
 	)
 	cp1.mu.RLock()
-	unEvalCompared, unEvalCommit, unEvalBase, unEvalSrc, baseSelErr := cp1.studioComparisonBaseline(unEvalRec, unEvalTarget, false)
+	unEvalBaseline, baseSelErr := cp1.studioComparisonBaseline(t.Context(), unEvalRec, unEvalTarget, false)
 	cp1.mu.RUnlock()
 	require.NoError(t, baseSelErr)
-	populateStudioSnapshotChanges(unEvalSnap, unEvalTarget, unEvalCompared, unEvalCommit, unEvalBase, authoredDesignFixture(t, cp1, unEvalSrc))
+	populateStudioSnapshotChanges(unEvalSnap, unEvalTarget, unEvalBaseline.comparedWith, unEvalBaseline.projectCommit,
+		unEvalBaseline.evaluation, authoredDesignFixture(t, cp1, unEvalBaseline.designCommit))
 	assert.Equal(t, "none", unEvalSnap.ComparedWith)
 	assert.Empty(t, unEvalSnap.Changes)
 
@@ -574,11 +575,12 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 		skepticStatusDidNotRun, nil, nil, nil,
 	)
 	cp1.mu.RLock()
-	mcCompared, mcCommit, mcBase, mcSrc, mcSelErr := cp1.studioComparisonBaseline(missingCommitRec, missingCommitTarget, false)
+	missingBaseline, mcSelErr := cp1.studioComparisonBaseline(t.Context(), missingCommitRec, missingCommitTarget, false)
 	cp1.mu.RUnlock()
 	require.NoError(t, mcSelErr)
-	assert.NotNil(t, mcBase, "missing commit SHA must still preserve baselineEval for Agreement")
-	populateStudioSnapshotChanges(missingCommitSnap, missingCommitTarget, mcCompared, mcCommit, mcBase, authoredDesignFixture(t, cp1, mcSrc))
+	assert.NotNil(t, missingBaseline.evaluation, "missing commit SHA must still preserve baselineEval for Agreement")
+	populateStudioSnapshotChanges(missingCommitSnap, missingCommitTarget, missingBaseline.comparedWith, missingBaseline.projectCommit,
+		missingBaseline.evaluation, authoredDesignFixture(t, cp1, missingBaseline.designCommit))
 	assert.Equal(t, "none", missingCommitSnap.ComparedWith)
 	assert.Nil(t, missingCommitSnap.BaseCommit)
 	assert.Empty(t, missingCommitSnap.Changes)

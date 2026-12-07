@@ -227,6 +227,17 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	}
 	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
 
+	// Read the immutable design before preparing the test copy. If preparation
+	// is interrupted, the reply can still include the design and saved verdict.
+	authored, err := c.cards.readAuthoredDesign(work, owned.file.DesignCommit)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read agreed design")
+	}
+	source, err := encodeDesignSource(authored)
+	if err != nil {
+		return nil, recordBuildError(span, err, "encode agreed design")
+	}
+
 	workspace, _, _ := c.currentWorkspaceTarget()
 	readCtx, readCancel := context.WithTimeout(work, layoutReadTimeout)
 	repo, prefix, err := resolveStarterRepo(readCtx, workspace)
@@ -342,14 +353,6 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	required, err := requiredStoryTests(held.file.Stories)
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
-	}
-	authored, err := c.cards.readAuthoredDesign(work, held.file.DesignCommit)
-	if err != nil {
-		return nil, recordBuildError(span, err, "read agreed design")
-	}
-	source, err := encodeDesignSource(authored)
-	if err != nil {
-		return nil, recordBuildError(span, err, "encode agreed design")
 	}
 	item := testWriterAssignmentItem(held)
 	findings := []string{}

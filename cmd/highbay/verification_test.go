@@ -2,9 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -200,7 +197,7 @@ var _ = Service("shop", func() {
 		guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
 		brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add coupon validation"})
 		require.NoError(t, err)
-		_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
+		card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
 			ChangeID:         brief.ChangeID,
 			Prompt:           "Add coupon validation",
 			StoryRefreshOpID: refresh.OpID,
@@ -217,16 +214,15 @@ var _ = Service("shop", func() {
 			},
 		})
 		require.NoError(t, err)
-		// The saved card records the evaluated draft selected by op_id.
-		sum := sha256.Sum256([]byte(brief.ChangeID))
-		raw, err := os.ReadFile(filepath.Join(opts.CardsDir, hex.EncodeToString(sum[:])+".json"))
+		// The snapshot exposes the design selected by op_id even after the
+		// caller changes the working copy.
+		snapshot, err := cp.GetStudioSnapshot(alice, &genhighbay.GetStudioSnapshotPayload{
+			ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
+		})
 		require.NoError(t, err)
-		var saved struct {
-			DesignSource string `json:"design_source"`
-		}
-		require.NoError(t, json.Unmarshal(raw, &saved))
-		assert.Contains(t, saved.DesignSource, "shop workspace design", "stored verification settings preserve adoption of the bound project's evaluated draft")
-		assert.NotContains(t, saved.DesignSource, "later project edit")
+		require.NotNil(t, snapshot.DesignDocs)
+		assert.Equal(t, files["design/design.go"], snapshot.DesignDocs.SourceFiles["design/design.go"],
+			"stored verification settings preserve adoption of the bound project's evaluated draft")
 	})
 }
 
