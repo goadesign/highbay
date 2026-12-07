@@ -31,7 +31,16 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 // The comparison occurs in the same serialized operation as role selection.
 func (s *Server) StartBuildWorkers(ctx context.Context, targetID genhighbay.BuildTargetID) error {
 	_, err := s.startAgents(ctx, nil, targetID)
+	if err == nil {
+		signalChange(s.team.wakeAssignments)
+	}
 	return err
+}
+
+// AssignmentNotified reports the observation recorded when Chorus accepted
+// the exact assignment notice.
+func (s *Server) AssignmentNotified(owed controlplane.AssignmentGeneration) bool {
+	return s.team.observed.notifiedOf(owed)
 }
 
 // startAgents selects roles from the saved assignments reported by Highbay.

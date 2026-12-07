@@ -169,7 +169,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 					require.NoError(t, err)
 					previous, conflict, err := testwriter.TransplantOntoBase(t.Context(), repo, base, next, tip)
 					require.NoError(t, err)
-					require.False(t, conflict)
+					require.Empty(t, conflict)
 					productionBuildGit(t, repo, "update-ref", ref, previous, tip)
 					previousRef = previous
 				})

@@ -42,6 +42,8 @@ type (
 		// BaseCommit and Services are saved before publishing the generated ref.
 		BaseCommit string   `json:"base_commit,omitempty"`
 		Services   []string `json:"services,omitempty"`
+		// RecheckingService is the carried slice currently undergoing a check.
+		RecheckingService string `json:"rechecking_service,omitempty"`
 	}
 
 	// buildTargetSetup records the preparation stage reached for the open build.

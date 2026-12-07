@@ -126,7 +126,7 @@ func builderSlotCopyFolder(
 // rebaseActiveSliceCopy rebases an active slice branch from oldBase onto
 // targetBase only when the working copy is clean and conflict-free, leaving
 // dirty or conflicting worktrees untouched with explicit Git recovery steps.
-func rebaseActiveSliceCopy(
+func (c *ControlPlane) rebaseActiveSliceCopy(
 	ctx context.Context,
 	wc testwriter.WorkingCopy,
 	role testwriter.Role,
@@ -163,6 +163,9 @@ func rebaseActiveSliceCopy(
 			UncommittedCount: facts.UncommittedCount,
 		}
 	case testwriter.SliceRebaseConflict:
+		if err := c.saveSliceConflicts(saved, sl.ServiceKey, targetGen, facts.ConflictPaths); err != nil {
+			return err
+		}
 		branch := sliceBranch
 		msg := fmt.Sprintf(
 			"Studio base generation advanced to %s, and rebasing %s onto %s reported a merge conflict. Highbay left your working copy untouched. Run `git rebase %s` in your working folder, resolve conflicts keeping only changes under services/%s/, finish the rebase, and call %s again.",
@@ -180,6 +183,24 @@ func rebaseActiveSliceCopy(
 	default:
 		return nil
 	}
+}
+
+// saveSliceConflicts retains Git's conflicting paths while this slice still
+// needs to join the same base generation.
+func (c *ControlPlane) saveSliceConflicts(saved buildFile, service string, generation int, conflicts []string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	current, found, err := c.cards.loadOpenBuild()
+	if err != nil || !found || current.AttemptID != saved.AttemptID || current.BaseGeneration != generation {
+		return err
+	}
+	for i := range current.Slices {
+		if slice := &current.Slices[i]; slice.ServiceKey == service {
+			slice.ConflictPaths = conflicts
+			return c.cards.saveOpenBuild(current)
+		}
+	}
+	return nil
 }
 
 // allSlicesCheckedAt reports whether every slice in saved is "checked" at
@@ -212,6 +233,14 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 		return nil
 	}
 	items := make([]*genhighbay.BuilderSliceProgress, len(saved.Slices))
+	published := make(map[string]genhighbay.BuildTargetID, len(saved.Targets))
+	for _, target := range saved.Targets {
+		published[target.BaseCommit] = genhighbay.BuildTargetID(target.ID)
+	}
+	rechecking := ""
+	if len(saved.PendingTargets) > 0 && saved.TargetSetup.State == "preparing" {
+		rechecking = saved.PendingTargets[0].RecheckingService
+	}
 	for i, sl := range saved.Slices {
 		branch := testwriter.SliceBranch(saved.Number, sl.ServiceKey)
 		item := &genhighbay.BuilderSliceProgress{
@@ -221,6 +250,21 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 			BaseGeneration:  sl.BaseGeneration,
 			FindingCount:    sl.FindingCount,
 			LastCheckPassed: sl.LastCheckPassed,
+			ConflictPaths:   append([]string{}, sl.ConflictPaths...),
+		}
+		if target, exists := published[saved.BaseCommits[sl.BaseGeneration]]; exists {
+			item.AdoptedTargetID = &target
+		}
+		switch {
+		case sl.ServiceKey == rechecking:
+			state := "rechecking"
+			item.UpdateState = &state
+		case sl.PendingBaseGen != nil:
+			state := "waiting"
+			item.UpdateState = &state
+		case len(saved.Targets) > 1 && sl.BaseGeneration == saved.BaseGeneration && isWorkingSliceState(sl.State):
+			state := "updating"
+			item.UpdateState = &state
 		}
 		if sl.WorkerHandle != "" {
 			wh := sl.WorkerHandle
@@ -465,7 +509,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		}
 		if !factsBefore.Detached && factsBefore.Branch == sliceBranch && sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
 			oldBase := owned.file.BaseCommits[sl.BaseGeneration]
-			if rebaseErr := rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
+			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
 				return nil, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
 			}
 			rebasedGen = targetGen
@@ -494,7 +538,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 			}
 			if sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
 				oldBase := owned.file.BaseCommits[sl.BaseGeneration]
-				if rebaseErr := rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
+				if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
 					return nil, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
 				}
 				rebasedGen = targetGen
@@ -532,6 +576,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		if rebasedGen > curSlice.BaseGeneration {
 			curSlice.BaseGeneration = rebasedGen
 			curSlice.PendingBaseGen = nil
+			curSlice.ConflictPaths = nil
 			changed = true
 		}
 	} else if waitingOnly && slot == verifierBuilderSlot(held.file) && !held.file.Builder.Read {
@@ -679,7 +724,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			targetGen := saved.BaseGeneration
 			oldBase := saved.BaseCommits[sl.BaseGeneration]
 			targetBase := saved.BaseCommits[targetGen]
-			if rebaseErr := rebaseActiveSliceCopy(work, wc, role, saved, sl, targetGen, oldBase, targetBase, operation); rebaseErr != nil {
+			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, saved, sl, targetGen, oldBase, targetBase, operation); rebaseErr != nil {
 				return builderReadyCopy{}, rebaseErr
 			}
 			c.mu.Lock()
@@ -689,6 +734,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 					if idx := activeSliceIndexForSlot(cur, slot); idx >= 0 && cur.Slices[idx].ServiceKey == sl.ServiceKey {
 						cur.Slices[idx].BaseGeneration = targetGen
 						cur.Slices[idx].PendingBaseGen = nil
+						cur.Slices[idx].ConflictPaths = nil
 						cur.Slices[idx].Read = true
 						cur.Slices[idx].RepairNoticeKind = ""
 						if saveErr := c.cards.saveOpenBuild(cur); saveErr == nil {

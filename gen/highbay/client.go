@@ -80,8 +80,16 @@ type Client struct {
 	WaitForTestWriterAssignmentEndpoint goa.Endpoint
 	GetTestWriterAssignmentEndpoint     goa.Endpoint
 	ReportTestsFinishedEndpoint         goa.Endpoint
-	SetBuildQueueEndpoint               goa.Endpoint
-	SetBuildPausedEndpoint              goa.Endpoint
+	DeferProposalEndpoint               goa.Endpoint
+	AddToBuildEndpoint                  goa.Endpoint
+	PauseBuildEndpoint                  goa.Endpoint
+	ResumeBuildEndpoint                 goa.Endpoint
+	FinishBuildSetupEndpoint            goa.Endpoint
+	StartBuildWorkersEndpoint           goa.Endpoint
+	SetAsideChangeEndpoint              goa.Endpoint
+	RestoreSetAsideChangeEndpoint       goa.Endpoint
+	RebuildFromScratchEndpoint          goa.Endpoint
+	RunChecksAgainEndpoint              goa.Endpoint
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
 	AnswerDecisionEndpoint              goa.Endpoint
@@ -101,7 +109,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -168,8 +176,16 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		WaitForTestWriterAssignmentEndpoint: waitForTestWriterAssignment,
 		GetTestWriterAssignmentEndpoint:     getTestWriterAssignment,
 		ReportTestsFinishedEndpoint:         reportTestsFinished,
-		SetBuildQueueEndpoint:               setBuildQueue,
-		SetBuildPausedEndpoint:              setBuildPaused,
+		DeferProposalEndpoint:               deferProposal,
+		AddToBuildEndpoint:                  addToBuild,
+		PauseBuildEndpoint:                  pauseBuild,
+		ResumeBuildEndpoint:                 resumeBuild,
+		FinishBuildSetupEndpoint:            finishBuildSetup,
+		StartBuildWorkersEndpoint:           startBuildWorkers,
+		SetAsideChangeEndpoint:              setAsideChange,
+		RestoreSetAsideChangeEndpoint:       restoreSetAsideChange,
+		RebuildFromScratchEndpoint:          rebuildFromScratch,
+		RunChecksAgainEndpoint:              runChecksAgain,
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
 		AnswerDecisionEndpoint:              answerDecision,
@@ -1228,34 +1244,170 @@ func (c *Client) ReportTestsFinished(ctx context.Context, p *ReportTestsFinished
 	return ires.(*TestWriterAssignmentSummary), nil
 }
 
-// SetBuildQueue calls the "set_build_queue" endpoint of the "highbay" service.
-// SetBuildQueue may return the following errors:
-//   - "forbidden" (type *goa.ServiceError): The caller is not the project owner whose team builds the queue.
-//   - "not_found" (type *goa.ServiceError): No Change Card exists with one of the change_ids.
-//   - "conflict" (type *goa.ServiceError): One of the changes is not confirmed, so there is no agreed revision to build; the user agrees to it first.
-//   - "unprocessable" (type *goa.ServiceError): A change_id appears more than once.
+// DeferProposal calls the "defer_proposal" endpoint of the "highbay" service.
+// DeferProposal may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named Change Card does not exist.
+//   - "conflict" (type *goa.ServiceError): The proposed revision changed or has already been confirmed.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) SetBuildQueue(ctx context.Context, p *SetBuildQueuePayload) (res *ChangeList, err error) {
+func (c *Client) DeferProposal(ctx context.Context, p *ChangeRevision) (res *WorkspaceOverview, err error) {
 	var ires any
-	ires, err = c.SetBuildQueueEndpoint(ctx, p)
+	ires, err = c.DeferProposalEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeList), nil
+	return ires.(*WorkspaceOverview), nil
 }
 
-// SetBuildPaused calls the "set_build_paused" endpoint of the "highbay"
-// service.
-// SetBuildPaused may return the following errors:
-//   - "forbidden" (type *goa.ServiceError): The caller is not the project owner whose team builds the queue.
+// AddToBuild calls the "add_to_build" endpoint of the "highbay" service.
+// AddToBuild may return the following errors:
+//   - "not_found" (type *goa.ServiceError): An agreement named in the request could not be found.
+//   - "target_changed" (type *BuildTargetChanged): Another action changed the newest accepted target. Review its agreements before adding to the build.
+//   - "conflict" (type *goa.ServiceError): The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.
+//   - "unprocessable" (type *goa.ServiceError): The agreements require design reconciliation before Highbay can prepare their combined target.
+//   - "unavailable" (type *goa.ServiceError): The server could not accept the target. Review the saved agreements before retrying.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) SetBuildPaused(ctx context.Context, p *SetBuildPausedPayload) (res *ChangeList, err error) {
+func (c *Client) AddToBuild(ctx context.Context, p *AddToBuildPayload) (res *BuildTargetProgress, err error) {
 	var ires any
-	ires, err = c.SetBuildPausedEndpoint(ctx, p)
+	ires, err = c.AddToBuildEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeList), nil
+	return ires.(*BuildTargetProgress), nil
+}
+
+// PauseBuild calls the "pause_build" endpoint of the "highbay" service.
+// PauseBuild may return the following errors:
+//   - "target_changed" (type *BuildTargetChanged): The target changed after the owner opened the pause confirmation.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not record the pause for this build.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) PauseBuild(ctx context.Context, p *PauseBuildPayload) (res *BuildTargetProgress, err error) {
+	var ires any
+	ires, err = c.PauseBuildEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildTargetProgress), nil
+}
+
+// ResumeBuild calls the "resume_build" endpoint of the "highbay" service.
+// ResumeBuild may return the following errors:
+//   - "target_changed" (type *BuildTargetChanged): The target changed after the owner opened the paused build.
+//   - "conflict" (type *goa.ServiceError): The project needs design reconciliation before work can resume.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not record resumption for this build.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ResumeBuild(ctx context.Context, p *ResumeBuildPayload) (res *BuildTargetProgress, err error) {
+	var ires any
+	ires, err = c.ResumeBuildEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildTargetProgress), nil
+}
+
+// FinishBuildSetup calls the "finish_build_setup" endpoint of the "highbay"
+// service.
+// FinishBuildSetup may return the following errors:
+//   - "target_changed" (type *BuildTargetChanged): The target changed after the owner saw the stopped setup.
+//   - "conflict" (type *goa.ServiceError): The named target has no stopped setup to finish.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not resume setup for this build.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) FinishBuildSetup(ctx context.Context, p *FinishBuildSetupPayload) (res *BuildTargetProgress, err error) {
+	var ires any
+	ires, err = c.FinishBuildSetupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildTargetProgress), nil
+}
+
+// StartBuildWorkers calls the "start_build_workers" endpoint of the "highbay"
+// service.
+// StartBuildWorkers may return the following errors:
+//   - "target_changed" (type *BuildTargetChanged): The target changed before the owner started its workers.
+//   - "conflict" (type *goa.ServiceError): The build is paused or its setup is incomplete.
+//   - "unprocessable" (type *goa.ServiceError): An agent preference or client policy prevents the worker from starting.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not start the missing workers. The target and copies are still available.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartBuildWorkers(ctx context.Context, p *StartBuildWorkersPayload) (res *BuildTargetProgress, err error) {
+	var ires any
+	ires, err = c.StartBuildWorkersEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildTargetProgress), nil
+}
+
+// SetAsideChange calls the "set_aside_change" endpoint of the "highbay"
+// service.
+// SetAsideChange may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The agreement could not be found.
+//   - "target_changed" (type *BuildTargetChanged): The agreement entered another target after the owner opened the confirmation.
+//   - "conflict" (type *goa.ServiceError): The agreement changed after the owner opened the confirmation.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (res *WorkspaceOverview, err error) {
+	var ires any
+	ires, err = c.SetAsideChangeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*WorkspaceOverview), nil
+}
+
+// RestoreSetAsideChange calls the "restore_set_aside_change" endpoint of the
+// "highbay" service.
+// RestoreSetAsideChange may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The agreement could not be found.
+//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RestoreSetAsideChange(ctx context.Context, p *BuildAgreement) (res *WorkspaceOverview, err error) {
+	var ires any
+	ires, err = c.RestoreSetAsideChangeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*WorkspaceOverview), nil
+}
+
+// RebuildFromScratch calls the "rebuild_from_scratch" endpoint of the
+// "highbay" service.
+// RebuildFromScratch may return the following errors:
+//   - "target_changed" (type *BuildTargetChanged): The target changed after the owner opened the rebuild confirmation.
+//   - "conflict" (type *goa.ServiceError): Highbay cannot rebuild the requested target from the current project commit.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not accept the rebuild.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RebuildFromScratch(ctx context.Context, p *RebuildFromScratchPayload) (res *BuildTargetProgress, err error) {
+	var ires any
+	ires, err = c.RebuildFromScratchEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildTargetProgress), nil
+}
+
+// RunChecksAgain calls the "run_checks_again" endpoint of the "highbay"
+// service.
+// RunChecksAgain may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The earlier target could not be found.
+//   - "conflict" (type *goa.ServiceError): The target is ineligible for a checks-only build, or another build has opened.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not accept the checks-only build.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RunChecksAgain(ctx context.Context, p *RunChecksAgainPayload) (res *BuildTargetProgress, err error) {
+	var ires any
+	ires, err = c.RunChecksAgainEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BuildTargetProgress), nil
 }
 
 // ReviewVerification calls the "review_verification" endpoint of the "highbay"

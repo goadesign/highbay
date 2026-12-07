@@ -334,14 +334,54 @@ func ReportTestsFinishedHighbayPath(changeID string) string {
 	return fmt.Sprintf("/assignments/test-writer/%v/finished", changeID)
 }
 
-// SetBuildQueueHighbayPath returns the URL path to the highbay service set_build_queue HTTP endpoint.
-func SetBuildQueueHighbayPath() string {
-	return "/builds/queue"
+// DeferProposalHighbayPath returns the URL path to the highbay service defer_proposal HTTP endpoint.
+func DeferProposalHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/defer", changeID)
 }
 
-// SetBuildPausedHighbayPath returns the URL path to the highbay service set_build_paused HTTP endpoint.
-func SetBuildPausedHighbayPath() string {
-	return "/builds/paused"
+// AddToBuildHighbayPath returns the URL path to the highbay service add_to_build HTTP endpoint.
+func AddToBuildHighbayPath() string {
+	return "/build/target"
+}
+
+// PauseBuildHighbayPath returns the URL path to the highbay service pause_build HTTP endpoint.
+func PauseBuildHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/pause", targetID)
+}
+
+// ResumeBuildHighbayPath returns the URL path to the highbay service resume_build HTTP endpoint.
+func ResumeBuildHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/resume", targetID)
+}
+
+// FinishBuildSetupHighbayPath returns the URL path to the highbay service finish_build_setup HTTP endpoint.
+func FinishBuildSetupHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/finish-setup", targetID)
+}
+
+// StartBuildWorkersHighbayPath returns the URL path to the highbay service start_build_workers HTTP endpoint.
+func StartBuildWorkersHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/start-workers", targetID)
+}
+
+// SetAsideChangeHighbayPath returns the URL path to the highbay service set_aside_change HTTP endpoint.
+func SetAsideChangeHighbayPath() string {
+	return "/build/set-aside"
+}
+
+// RestoreSetAsideChangeHighbayPath returns the URL path to the highbay service restore_set_aside_change HTTP endpoint.
+func RestoreSetAsideChangeHighbayPath() string {
+	return "/build/set-aside/restore"
+}
+
+// RebuildFromScratchHighbayPath returns the URL path to the highbay service rebuild_from_scratch HTTP endpoint.
+func RebuildFromScratchHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/rebuild", targetID)
+}
+
+// RunChecksAgainHighbayPath returns the URL path to the highbay service run_checks_again HTTP endpoint.
+func RunChecksAgainHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/check-again", targetID)
 }
 
 // ReviewVerificationHighbayPath returns the URL path to the highbay service review_verification HTTP endpoint.

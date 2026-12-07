@@ -75,14 +75,8 @@ func (c *ControlPlane) RebuildFromScratch(
 		return nil, err
 	}
 	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
-	progress, err := c.readBuildTarget(accepted, team, saved.AttemptID)
-	if err != nil {
-		return nil, err
-	}
-	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
-		return nil, genhighbay.MakeUnavailable(prepareErr)
-	}
-	return progress, nil
+	release()
+	return c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
 }
 
 // saveFreshBuild records the owner's decision to discard only the selected

@@ -238,6 +238,370 @@ func (u *AcceptedTestSnapshot) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ActiveBuildState holds exactly one of its branch values.
+type ActiveBuildState struct {
+	kind          ActiveBuildStateKind
+	noOpenBuild   *ActiveBuildStateBranchNoOpenBuild
+	currentTarget *ActiveBuildStateBranchCurrentTarget
+}
+
+// ActiveBuildStateKind records which ActiveBuildState branch is selected.
+type ActiveBuildStateKind string
+
+const (
+	// ActiveBuildStateKindNoOpenBuild identifies the no_open_build branch.
+	ActiveBuildStateKindNoOpenBuild ActiveBuildStateKind = "no_open_build"
+	// ActiveBuildStateKindCurrentTarget identifies the current_target branch.
+	ActiveBuildStateKindCurrentTarget ActiveBuildStateKind = "current_target"
+)
+
+// Kind returns the selected branch.
+func (u ActiveBuildState) Kind() ActiveBuildStateKind {
+	return u.kind
+}
+
+// NewActiveBuildStateNoOpenBuild constructs ActiveBuildState with the no_open_build branch set.
+func NewActiveBuildStateNoOpenBuild(v *ActiveBuildStateBranchNoOpenBuild) ActiveBuildState {
+	return ActiveBuildState{
+		kind:        ActiveBuildStateKindNoOpenBuild,
+		noOpenBuild: v,
+	}
+}
+
+// AsNoOpenBuild returns the value when the no_open_build branch is selected.
+func (u ActiveBuildState) AsNoOpenBuild() (_ *ActiveBuildStateBranchNoOpenBuild, ok bool) {
+	if u.kind != ActiveBuildStateKindNoOpenBuild {
+		return
+	}
+	return u.noOpenBuild, true
+}
+
+// SetNoOpenBuild selects the no_open_build branch and stores v.
+func (u *ActiveBuildState) SetNoOpenBuild(v *ActiveBuildStateBranchNoOpenBuild) {
+	*u = ActiveBuildState{
+		kind:        ActiveBuildStateKindNoOpenBuild,
+		noOpenBuild: v,
+	}
+}
+
+// NewActiveBuildStateCurrentTarget constructs ActiveBuildState with the current_target branch set.
+func NewActiveBuildStateCurrentTarget(v *ActiveBuildStateBranchCurrentTarget) ActiveBuildState {
+	return ActiveBuildState{
+		kind:          ActiveBuildStateKindCurrentTarget,
+		currentTarget: v,
+	}
+}
+
+// AsCurrentTarget returns the value when the current_target branch is selected.
+func (u ActiveBuildState) AsCurrentTarget() (_ *ActiveBuildStateBranchCurrentTarget, ok bool) {
+	if u.kind != ActiveBuildStateKindCurrentTarget {
+		return
+	}
+	return u.currentTarget, true
+}
+
+// SetCurrentTarget selects the current_target branch and stores v.
+func (u *ActiveBuildState) SetCurrentTarget(v *ActiveBuildStateBranchCurrentTarget) {
+	*u = ActiveBuildState{
+		kind:          ActiveBuildStateKindCurrentTarget,
+		currentTarget: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ActiveBuildState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ActiveBuildState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ActiveBuildStateKindNoOpenBuild),
+			string(ActiveBuildStateKindCurrentTarget),
+		})
+	case ActiveBuildStateKindNoOpenBuild:
+		if u.noOpenBuild == nil {
+			return nil, goa.MissingFieldError("value", "ActiveBuildState")
+		}
+		return u.noOpenBuild, nil
+	case ActiveBuildStateKindCurrentTarget:
+		if u.currentTarget == nil {
+			return nil, goa.MissingFieldError("value", "ActiveBuildState")
+		}
+		return u.currentTarget, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ActiveBuildStateKindNoOpenBuild),
+			string(ActiveBuildStateKindCurrentTarget),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ActiveBuildState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ActiveBuildState branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ActiveBuildState) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ActiveBuildState")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ActiveBuildStateKindNoOpenBuild):
+		var v *ActiveBuildStateBranchNoOpenBuild
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoOpenBuild(v)
+	case string(ActiveBuildStateKindCurrentTarget):
+		var v *ActiveBuildStateBranchCurrentTarget
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCurrentTarget(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ActiveBuildState")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ActiveBuildStateKindNoOpenBuild),
+			string(ActiveBuildStateKindCurrentTarget),
+		})
+	}
+	return nil
+}
+
+// AgreementPlacement holds exactly one of its branch values.
+type AgreementPlacement struct {
+	kind          AgreementPlacementKind
+	waiting       *BuildWaitingAgreement
+	currentTarget *AgreementPlacementBranchCurrentTarget
+}
+
+// AgreementPlacementKind records which AgreementPlacement branch is selected.
+type AgreementPlacementKind string
+
+const (
+	// AgreementPlacementKindWaiting identifies the waiting branch.
+	AgreementPlacementKindWaiting AgreementPlacementKind = "waiting"
+	// AgreementPlacementKindCurrentTarget identifies the current_target branch.
+	AgreementPlacementKindCurrentTarget AgreementPlacementKind = "current_target"
+)
+
+// Kind returns the selected branch.
+func (u AgreementPlacement) Kind() AgreementPlacementKind {
+	return u.kind
+}
+
+// NewAgreementPlacementWaiting constructs AgreementPlacement with the waiting branch set.
+func NewAgreementPlacementWaiting(v *BuildWaitingAgreement) AgreementPlacement {
+	return AgreementPlacement{
+		kind:    AgreementPlacementKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u AgreementPlacement) AsWaiting() (_ *BuildWaitingAgreement, ok bool) {
+	if u.kind != AgreementPlacementKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *AgreementPlacement) SetWaiting(v *BuildWaitingAgreement) {
+	*u = AgreementPlacement{
+		kind:    AgreementPlacementKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewAgreementPlacementCurrentTarget constructs AgreementPlacement with the current_target branch set.
+func NewAgreementPlacementCurrentTarget(v *AgreementPlacementBranchCurrentTarget) AgreementPlacement {
+	return AgreementPlacement{
+		kind:          AgreementPlacementKindCurrentTarget,
+		currentTarget: v,
+	}
+}
+
+// AsCurrentTarget returns the value when the current_target branch is selected.
+func (u AgreementPlacement) AsCurrentTarget() (_ *AgreementPlacementBranchCurrentTarget, ok bool) {
+	if u.kind != AgreementPlacementKindCurrentTarget {
+		return
+	}
+	return u.currentTarget, true
+}
+
+// SetCurrentTarget selects the current_target branch and stores v.
+func (u *AgreementPlacement) SetCurrentTarget(v *AgreementPlacementBranchCurrentTarget) {
+	*u = AgreementPlacement{
+		kind:          AgreementPlacementKindCurrentTarget,
+		currentTarget: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgreementPlacement) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgreementPlacement) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(AgreementPlacementKindWaiting),
+			string(AgreementPlacementKindCurrentTarget),
+		})
+	case AgreementPlacementKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "AgreementPlacement")
+		}
+		return u.waiting, nil
+	case AgreementPlacementKindCurrentTarget:
+		if u.currentTarget == nil {
+			return nil, goa.MissingFieldError("value", "AgreementPlacement")
+		}
+		return u.currentTarget, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(AgreementPlacementKindWaiting),
+			string(AgreementPlacementKindCurrentTarget),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u AgreementPlacement) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("AgreementPlacement branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *AgreementPlacement) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "AgreementPlacement")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(AgreementPlacementKindWaiting):
+		var v *BuildWaitingAgreement
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(AgreementPlacementKindCurrentTarget):
+		var v *AgreementPlacementBranchCurrentTarget
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCurrentTarget(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "AgreementPlacement")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(AgreementPlacementKindWaiting),
+			string(AgreementPlacementKindCurrentTarget),
+		})
+	}
+	return nil
+}
+
 // BriefSubmissionState holds exactly one of its branch values.
 type BriefSubmissionState struct {
 	kind        BriefSubmissionStateKind
@@ -655,6 +1019,229 @@ func (u *BuildDisposition) UnmarshalJSON(data []byte) error {
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
 			string(BuildDispositionKindDropped),
+		})
+	}
+	return nil
+}
+
+// BuildSetupState holds exactly one of its branch values.
+type BuildSetupState struct {
+	kind      BuildSetupStateKind
+	preparing *BuildSetupPreparing
+	ready     *BuildSetupReady
+	stopped   *BuildSetupStateBranchStopped
+}
+
+// BuildSetupStateKind records which BuildSetupState branch is selected.
+type BuildSetupStateKind string
+
+const (
+	// BuildSetupStateKindPreparing identifies the preparing branch.
+	BuildSetupStateKindPreparing BuildSetupStateKind = "preparing"
+	// BuildSetupStateKindReady identifies the ready branch.
+	BuildSetupStateKindReady BuildSetupStateKind = "ready"
+	// BuildSetupStateKindStopped identifies the stopped branch.
+	BuildSetupStateKindStopped BuildSetupStateKind = "stopped"
+)
+
+// Kind returns the selected branch.
+func (u BuildSetupState) Kind() BuildSetupStateKind {
+	return u.kind
+}
+
+// NewBuildSetupStatePreparing constructs BuildSetupState with the preparing branch set.
+func NewBuildSetupStatePreparing(v *BuildSetupPreparing) BuildSetupState {
+	return BuildSetupState{
+		kind:      BuildSetupStateKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u BuildSetupState) AsPreparing() (_ *BuildSetupPreparing, ok bool) {
+	if u.kind != BuildSetupStateKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *BuildSetupState) SetPreparing(v *BuildSetupPreparing) {
+	*u = BuildSetupState{
+		kind:      BuildSetupStateKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewBuildSetupStateReady constructs BuildSetupState with the ready branch set.
+func NewBuildSetupStateReady(v *BuildSetupReady) BuildSetupState {
+	return BuildSetupState{
+		kind:  BuildSetupStateKindReady,
+		ready: v,
+	}
+}
+
+// AsReady returns the value when the ready branch is selected.
+func (u BuildSetupState) AsReady() (_ *BuildSetupReady, ok bool) {
+	if u.kind != BuildSetupStateKindReady {
+		return
+	}
+	return u.ready, true
+}
+
+// SetReady selects the ready branch and stores v.
+func (u *BuildSetupState) SetReady(v *BuildSetupReady) {
+	*u = BuildSetupState{
+		kind:  BuildSetupStateKindReady,
+		ready: v,
+	}
+}
+
+// NewBuildSetupStateStopped constructs BuildSetupState with the stopped branch set.
+func NewBuildSetupStateStopped(v *BuildSetupStateBranchStopped) BuildSetupState {
+	return BuildSetupState{
+		kind:    BuildSetupStateKindStopped,
+		stopped: v,
+	}
+}
+
+// AsStopped returns the value when the stopped branch is selected.
+func (u BuildSetupState) AsStopped() (_ *BuildSetupStateBranchStopped, ok bool) {
+	if u.kind != BuildSetupStateKindStopped {
+		return
+	}
+	return u.stopped, true
+}
+
+// SetStopped selects the stopped branch and stores v.
+func (u *BuildSetupState) SetStopped(v *BuildSetupStateBranchStopped) {
+	*u = BuildSetupState{
+		kind:    BuildSetupStateKindStopped,
+		stopped: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuildSetupState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuildSetupState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(BuildSetupStateKindPreparing),
+			string(BuildSetupStateKindReady),
+			string(BuildSetupStateKindStopped),
+		})
+	case BuildSetupStateKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "BuildSetupState")
+		}
+		return u.preparing, nil
+	case BuildSetupStateKindReady:
+		if u.ready == nil {
+			return nil, goa.MissingFieldError("value", "BuildSetupState")
+		}
+		return u.ready, nil
+	case BuildSetupStateKindStopped:
+		if u.stopped == nil {
+			return nil, goa.MissingFieldError("value", "BuildSetupState")
+		}
+		return u.stopped, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(BuildSetupStateKindPreparing),
+			string(BuildSetupStateKindReady),
+			string(BuildSetupStateKindStopped),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuildSetupState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("BuildSetupState branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuildSetupState) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "BuildSetupState")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuildSetupStateKindPreparing):
+		var v *BuildSetupPreparing
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(BuildSetupStateKindReady):
+		var v *BuildSetupReady
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReady(v)
+	case string(BuildSetupStateKindStopped):
+		var v *BuildSetupStateBranchStopped
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStopped(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "BuildSetupState")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(BuildSetupStateKindPreparing),
+			string(BuildSetupStateKindReady),
+			string(BuildSetupStateKindStopped),
 		})
 	}
 	return nil

@@ -38,8 +38,9 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
-		Designing: []*genhighbay.WorkspaceChange{},
-		Merged:    []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
+		Designing:      []*genhighbay.WorkspaceChange{},
+		ReadyProposals: []*genhighbay.WorkspaceProposal{},
+		Merged:         []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
 		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase,
 		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
 		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
@@ -158,11 +159,13 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 	card := revision.card
 	first := record.firstUnfinishedDesignUpdate()
 	if first == nil && !slices.ContainsFunc(revision.skepticFindings, openDefect) {
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
-				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
-			}),
-		})
+		proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
+		overview.ReadyProposals = append(overview.ReadyProposals, proposal)
+		if record.deferredProposalRevision != card.RequestRevision {
+			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+				Request: genhighbay.NewWorkspaceRequestProposal(proposal),
+			})
+		}
 	}
 	// A queued choice already records the user's response. An update's open
 	// question has its own request in Needs you.

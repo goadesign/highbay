@@ -43,14 +43,10 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 		return deps, nil
 	}
 	j.serveProjectWithRuntime(t, runtime)
-	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	j.confirmed = j.agreeStudioJourney(t, design)
-	started, err := j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
-		ChangeID: j.changeID, RequestRevision: j.confirmed,
-	})
+	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.changeID, j.confirmed))
 	require.NoError(t, err)
-	build := started.Build
+	build := j.awaitBuild(t, j.changeID)
 	require.Len(t, build.Slices, 3)
 	require.Len(t, build.RequiredTests, 1)
 	j.checkStudioJourneySlices(t)

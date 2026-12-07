@@ -65,6 +65,8 @@ type (
 	// checked for. Only the report checker saves a verdict, so a build that
 	// answers to the identity is still reported.
 	reportIdentity struct {
+		// target is the exact accepted target that owns the report.
+		target string
 		// changeID, revision and startedAt identify the build.
 		changeID, revision string
 		startedAt          time.Time
@@ -635,12 +637,16 @@ func (r *reportChecker) recordReadFailure(ctx context.Context, err error) {
 
 // reportIdentityOf returns the identity of saved's latest report.
 func reportIdentityOf(saved buildFile) reportIdentity {
-	return reportIdentity{
+	identity := reportIdentity{
 		changeID:  saved.ChangeID,
 		revision:  saved.RequestRevision,
 		startedAt: saved.StartedAt,
 		report:    saved.ReportNumber,
 	}
+	if target := saved.newestAcceptedTarget(); target != nil {
+		identity.target = target.ID
+	}
+	return identity
 }
 
 // verdictOf returns the verdict to save for a judgment that returned v and err

@@ -194,8 +194,8 @@ func (c *ControlPlane) replayedAddition(
 
 // isOpenTarget distinguishes a build taking work from one already closed.
 func isOpenTarget(progress *genhighbay.StartedBuild) bool {
-	return progress != nil && progress.Taking.Kind() != genhighbay.BuildTakingKindMerged &&
-		progress.Taking.Kind() != genhighbay.BuildTakingKindDropped
+	return progress != nil && progress.Taking.Kind() != genhighbay.BuildDispositionKindMerged &&
+		progress.Taking.Kind() != genhighbay.BuildDispositionKindDropped
 }
 
 // buildAdditionError maps start refusals to errors declared by Add to build.

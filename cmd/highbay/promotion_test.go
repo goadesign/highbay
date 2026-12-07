@@ -194,6 +194,7 @@ func (f *workflowTeamFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapsho
 		Team:                "test-workflow",
 		Channel:             "#test-workflow",
 		Roles:               []*genhighbay.TeamRoleState{},
+		RecentMessages:      []*genhighbay.TeamMessage{},
 		SavedChoices:        map[string]*genhighbay.RoleAgentChoice{},
 		DismissedNotices:    []string{},
 		ChorusStatus:        "unavailable",
@@ -277,6 +278,11 @@ func (f *workflowTeamFixture) StartAgents(
 // StartBuildWorkers refuses because this fixture has no agents to start.
 func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error {
 	return errors.New("the test host does not launch agents")
+}
+
+// AssignmentNotified reports no delivery on this fixture's unstarted team.
+func (f *workflowTeamFixture) AssignmentNotified(controlplane.AssignmentGeneration) bool {
+	return false
 }
 
 // ListAgentOptions reports that this fixture has no installed clients.

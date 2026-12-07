@@ -994,10 +994,10 @@ all act for that owner.
 | [`read_check_output`](#read_check_output) | ✓ | ✓ | | ✓ | | | MCP tool and HTTP |
 | [`preview_architecture`](#preview_architecture) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`diff`](#diff) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
-| [`start_build`](#start_build) | ✓ | | | | | | HTTP |
+| [`add_to_build`](#add_to_build) | ✓ | | | | | | HTTP |
 | [`drop_build`](#drop_build) | ✓ | | | | | | HTTP |
-| [`set_build_queue`](#set_build_queue) | ✓ | | | | | | HTTP |
-| [`set_build_paused`](#set_build_paused) | ✓ | | | | | | HTTP |
+| [Build controls](#build-controls) | ✓ | | | | | | HTTP |
+| [`defer_proposal`](#defer_proposal) | ✓ | | | | | | HTTP |
 | [`get_build`](#get_build) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
 | [`get_test_findings`](#get_test_findings) | ✓ | | | | | | HTTP |
 | [`list_builder_assignments`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
@@ -1188,7 +1188,7 @@ to edit.
 
 `GET /changes`. **Input:** none. **Output:** `ChangeList` (`changes`,
 `designing`, `version`, `approval_available`, `initializing_phase?`, `draft_state?`,
-`target_branch?`, `build_queue`, `build_paused`, `open_build?`).
+`target_branch?`, `open_build?`).
 
 Lists the project's Change Cards, most recently saved first (ties by
 `change_id`). `designing` holds saved briefs whose Change Cards have not
@@ -1216,18 +1216,15 @@ recorded on the read's span
 on each of its polls). Outside initialization, a server started by `highbay`
 always runs verification, with or without promotion settings, so there it is
 `true` unless resolving stored promotion settings fails.
-`build_queue` lists the agreed changes waiting to build, in the user's
-priority order, each as `change_id`, its pinned `request_revision` and
-`last_error?`; `build_paused` says whether the user paused automatic starts;
-and `open_build` (`change_id`, `request_revision`, `started_at`) names the
-build that holds the queue while it is started and neither merged nor dropped.
-See [`set_build_queue`](#set_build_queue).
+`open_build` gives the current evaluated revision and the time the build
+first opened. The owner reads the exact target and its agreement list with
+[`get_workspace`](#get_workspace).
 While `open_build` is present, `target_branch` names the local branch checked out in
 the project: the branch [`approve_and_merge`](#approve_and_merge) and
 [`merge_change`](#merge_change) merge into. It is omitted without `open_build`
 or HEAD is detached, and also when reading it fails; the error is then
 recorded on the read's span and the merge reads the branch again itself.
-`version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, the build queue, its pause or `open_build` changes, and also when a build, the
+`version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, agreement placement or `open_build` changes, and also when a build, the
 team, the Story evaluation or the live target changes. A card, build or run
 that cannot be read fails the call instead of being left out.
 
@@ -1497,12 +1494,9 @@ confirmation drops the answers recorded on the change (`draft_answers` and
 `pending_answers`), including one that changes nothing on an agreed card:
 agreeing to it again takes back a change to an answer the user had asked for.
 
-Confirming also queues the change to build: it joins the end of the
-[build queue](#set_build_queue) at its agreed revision, or keeps its place
-with the new revision when already queued. A revision the open build already
-built or is building is not queued again. If the queue cannot be saved, the
-confirmation is still saved and the error says so; reorder the queue to add
-the change.
+Confirmation saves the agreement at its exact revision. The owner can add
+an eligible prefix of agreements to a build. Agreements left outside the
+current target stay visible in the project workspace.
 
 <a id="agreement-gate"></a>
 
@@ -2260,7 +2254,7 @@ end. Each operation keeps at most 64 MiB; `dropped_bytes` counts the rest.
 Returns the architecture saved with the revision that `request_revision`
 names: the revision in force, whether it is confirmed or still awaiting
 confirmation, or the revision proposed beside a confirmed change. The user
-reads it before confirming, because confirming queues the change to build.
+reads it before agreeing and starting work.
 The architecture is the one the [`refresh_story`](#refresh_story) operation
 the Architect proposed or revised with evaluated: the C4 `containers` and
 `edges`, `agent_policies`, and `tools` with their `input_binding`. It reads
@@ -2759,8 +2753,8 @@ status, including `unset`, which does not prove success. `unprocessable`
 
 ## Builds and assignments
 
-When the user agrees to a change ([`confirm_intent`](#confirm_intent)), the
-build queue starts it in turn. The user can also call [`start_build`](#start_build).
+When the owner has agreed to a design, [`add_to_build`](#add_to_build) starts
+the selected agreements or adds them to the open build.
 **Who acts:** the server compares the agreed design with the design in the
 project's current commit, the build's *starting commit*, to find the
 services the change affects. It commits the build's first base commit,
@@ -2788,7 +2782,7 @@ number of affected services decides the build's shape:
 | Three or more | One Builder per service, at most four at once; the other slices wait in the queue. | `.highbay-build-1` to `.highbay-build-4`, and `.highbay-tests` |
 
 A build where no service contract, specification, flow or example changed is
-refused (see [`start_build`](#start_build)). With stored verification
+refused (see [`add_to_build`](#add_to_build)). With stored verification
 settings, a build has no Tester, and a build that would be the Tester's only
 is refused.
 
@@ -2912,88 +2906,49 @@ and registers the roles. Required tests that a stopped read did not finish
 writing are written again at the Tester's next report. A base commit
 advance that a server stop interrupted is finished when the server starts.
 
-### `start_build`
+<a id="start_build"></a>
 
-`POST /changes/{change_id}/build`. **Input:** `change_id`, `request_revision`
-(the agreed revision), `replaces?` (`OpenBuildIdentity`: `change_id`,
-`started_at`), `choices?` (see [worker choices](#start_team_agents)). Only
-`builder` and `test_writer` are valid keys in `choices`. **Output:**
-`StartBuildResult` (`build`, `team`).
+### `add_to_build`
 
-- `build` is the saved `StartedBuild`, as `get_build` returns it.
-- `team.state` is `ready` with the team result or `unavailable` with a
-  recovery `step`.
-  A team warning still means the build was saved. `ready` means the worker
-  start request completed. Inspect the observed role states to see which
-  agents are running. The page displays the outcome with its time.
+`POST /build/target`. Send the first one or more entries of the workspace's
+`ready_agreements` in the order shown. Each entry names a change and its exact
+agreed revision. Send `base.kind: no_open_build` to start, with optional worker
+choices, or `base.kind: current_target` with the latest accepted `target_id`
+to add to an open build.
 
-Every refusal below saves no build and registers no role.
+The server checks that the selected design still incorporates the earlier
+agreements and saves the full new target before preparing its branches and
+assignments. The reply is `BuildTargetProgress`. It contains the accepted
+target, its setup outcome and whether work is paused. A stale request returns
+`target_changed` (409) with the current target when one exists. The owner can
+review it without confirming the agreement again. Unreconciled designs return
+`unprocessable` (422).
 
-| Refusal | HTTP | Recovery |
+<a id="set_build_queue"></a>
+<a id="set_build_paused"></a>
+
+### Build controls
+
+These operations belong to the project owner. A control that names a target
+compares it with the latest accepted target, including one still in setup.
+
+| Action | Request | Result |
 | --- | --- | --- |
-| `not_found` | 404 | No card has this `change_id`. |
-| `conflict` | 409 | The card is not confirmed, `request_revision` is not its agreed revision, the agreed revision records no design, or `replaces` was supplied when no open build exists or after the open build changed. |
-| `previous_change_open` | 409 | Another change's open build (`OpenBuildRefusal`: `name`, `message`, `change_id` and `build`, the open build as `get_build` reports it, with its `started_at` and `taking`) is still `building` or `passed`; merge or drop it first. |
-| `unfinished_build_open` | 409 | This change's open build (`OpenBuildRefusal`) is still `building`, and `replaces` was omitted or did not match its `change_id` and `started_at`. |
-| `drafted_before_drop` | 409 | The agreed revision was made from a draft before a build was dropped; the Architect refreshes the Story and revises the change, and the user adopts the revision before building. |
-| `design_changed_outside` | 409 | A design file at the build's starting commit is not a version the agreed revision was made from: it was changed outside Highbay. The message names the file and the commit. |
-| `unprocessable` | 422 | Two finished flows would have the same test name, or one has an empty name; the Architect revises the Story. For a system: nothing to build changed from the starting commit (`No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.`), or only flows or examples changed while the project uses stored verification settings (`Only Flows or Examples changed and this project uses operator-stored verification tests, so no worker has changes to build.`). |
-| `not_repository` | 409 | Make the project folder a Git repository and commit its files. |
-| `no_commit` | 409 | Commit the project's files. |
-| `no_test_layout` | 409 | The project has neither stored verification settings nor the test layout; store verification settings, then build again. |
-| `git_identity_missing` | 409 | Configure Git's name and address, then build again. |
-| `copy_folder_in_use` | 409 | Move the project's `.highbay-build`, `.highbay-build-<k>` or `.highbay-tests` entry, which is not Highbay's working copy, out of the project. |
-| `tests_branch_in_use` | 409 | Another working copy holds one of the build's branches; the message names it and the step. |
-| `working_copy_busy` | 409 | Build again when the current build start, assignment read or report check has ended. |
-| `unavailable` | 503 | The server is stopping or the start ran out of time; build again. |
+| `pause_build` | `POST /build/target/{target_id}/pause` | Paused target progress and any attached workers still running. Highbay stops managed workers and keeps their working copies. |
+| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay prepares a successor for the new project commit. |
+| `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
+| `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
+| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | Workspace with the agreement set aside and any dependent designs awaiting reconciliation. |
+| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
+| `rebuild_from_scratch` | `POST /build/target/{target_id}/rebuild` | A fresh build using the target's agreement list. Highbay checks the project branch and commit again, replaces its managed working copies and keeps committed work on the old branches. |
+| `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 
-### `set_build_queue`
+### `defer_proposal`
 
-`PUT /builds/queue`. **Input:** `change_ids` (the whole queue, first to build
-first). **Output:** `ChangeList`.
-
-Highbay builds one change at a time. When no open build holds the queue and
-the queue is not paused, it starts the first queued change without a
-`last_error` at its pinned agreed revision, exactly as `start_build` would,
-and the change leaves the queue. The queue runs on the server: it tries when
-the server starts, after a confirmation, a reorder, a resume, a merge or a
-drop, and again shortly after a start found the working copies busy. A build
-merged with Git outside Highbay is noticed at the next of these.
-
-Each listed change must be the user's confirmed change; it is pinned to its
-agreed revision. A queued change left out leaves the queue and stays agreed.
-Reordering clears every
-listed change's `last_error`, so the queue tries each again.
-
-When the queue's start of a change is refused for a reason the user must
-resolve, such as `drafted_before_drop`, `design_changed_outside` or
-`git_identity_missing`, the refusal's message becomes that change's
-`last_error` and the queue moves on to the next change. An open build is not an
-error: the queue waits for the user to merge or drop it, even when it is a
-build of a queued change, whose passed result may still be merged. Busy
-working copies, a stopping server and faults are not the change's fault
-either: the queue tries again later, waiting longer after each such pass, up
-to five minutes, while the server runs. Pausing, removing or reordering while
-the queue is starting a change always wins: that start saves nothing.
-
-Only the project owner, whose team builds the queue, may change it or see it;
-any other caller reads an empty queue.
-
-| Refusal | When |
-| --- | --- |
-| `forbidden` (`403`) | The caller is not the project owner. |
-| `not_found` (`404`) | No card has one of the `change_ids`. |
-| `conflict` (`409`) | One of the changes is not confirmed. |
-| `unprocessable` (`422`) | A `change_id` appears more than once. |
-
-### `set_build_paused`
-
-`PUT /builds/paused`. **Input:** `paused`. **Output:** `ChangeList`.
-
-While paused, the queue starts nothing automatically. The open build and its
-agents keep working unless dropped with [`drop_build`](#drop_build).
-Resuming lets the queue start its next change at once when no open build holds
-it. A caller other than the project owner is refused with `forbidden` (`403`).
+`POST /changes/{change_id}/defer` with the exact proposal's `request_revision`.
+The proposal leaves **Needs you** and stays available in `ready_proposals`.
+A newer proposal appears in **Needs you** when it is ready. A revision that
+already changed or was agreed returns `conflict` (409).
 
 ### `drop_build`
 
@@ -3100,13 +3055,13 @@ The supervisor owns worker cleanup after a merge or drop.
 
 `drafted_before_drop` reports one precise admission condition for the current
 agreed revision: its saved record of how the design was drafted predates the
-current actual drop, so `start_build` would refuse it with that error. It stays true while a
+current actual drop, so `add_to_build` can refuse that revision. It stays true while a
 proposal waits, including a refreshed proposal, and becomes false once the
 user adopts a revision drafted after the drop, even if `request_revision`
 stays the same. To recover, the Architect calls `refresh_story` and `revise_change`
 from that refresh, then the user adopts the revision. It is false without an
 agreed revision or saved record of its draft. False does not guarantee the
-other start checks will pass; `start_build` rechecks concurrent changes. `drop_build`
+other start checks will pass; `add_to_build` rechecks concurrent changes. `drop_build`
 returns the same required fact in its `ChangeBuild` result.
 
 `build.state` is `not_started` when `change_id` is not the project's open build
@@ -3146,7 +3101,7 @@ holds the commits of one passed run: the Builder's commit and, for written
 tests, the tests commit. Stored evaluator tests are never merged. Each commit
 counts when it is in the branch's history or a squash commit holds every file
 it changed as that commit has it. A merged build no longer blocks starting
-another build; `start_build` still applies its other checks.
+another build; `add_to_build` still checks the current project and agreements.
 
 `tests.state` is `not_used` (stored verification settings), `assigned`,
 `reported`, `needs_changes` (`finding_count`, never the text), `accepted`
@@ -3978,7 +3933,7 @@ go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneW
 │   ├── studio.go                # Studio snapshot, Decision answers, Skeptic reviews, diagram layouts
 │   ├── changes.go               # The change list and the workspace's waiting read
 │   ├── builds.go                # Builds, slices and the Builders' and Tester's assignments
-│   ├── build_start.go, build_queue.go # A build start's outcome and refusals; the build queue
+│   ├── build_target_add.go, build_target_carry.go # Agreement admission and build target preparation
 │   ├── team.go                  # The user's team read and actions
 │   ├── project.go               # Management: identity, team, stop, browser link, browser session, self-update
 │   ├── story_refresh.go, traces.go, cp1_analysis.go, test_coverage.go, verification_review.go

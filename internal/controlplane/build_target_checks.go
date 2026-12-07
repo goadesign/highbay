@@ -86,14 +86,8 @@ func (c *ControlPlane) RunChecksAgain(
 		return nil, err
 	}
 	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
-	progress, err := c.readBuildTarget(accepted, team, saved.AttemptID)
-	if err != nil {
-		return nil, err
-	}
-	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
-		return nil, genhighbay.MakeUnavailable(prepareErr)
-	}
-	return progress, nil
+	release()
+	return c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
 }
 
 // checkableMerges derives the exact targets a caller may check again.
@@ -110,7 +104,7 @@ func checkableMerges(state projectBuilds, taking *genhighbay.StartedBuild) []*ge
 			}
 		}
 	}
-	if current := state.Current; current != nil && current.TestWriterOnly && taking != nil && taking.Taking.Kind() == genhighbay.BuildTakingKindMerged {
+	if current := state.Current; current != nil && current.TestWriterOnly && taking != nil && taking.Taking.Kind() == genhighbay.BuildDispositionKindMerged {
 		if target := current.newestAcceptedTarget(); target != nil && target.Cause != buildTargetCheckAgain {
 			targets = append(targets, buildTargetResult(target))
 		}
@@ -156,12 +150,12 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		Targets: []publishedBuildTarget{{buildTarget: target, BaseCommit: commit}}, TargetSetup: buildTargetSetup{State: "preparing"},
 		Base: commit, DesignCommit: revision.designCommit, MadeFrom: *revision.madeFrom, DesignDeps: maps.Clone(revision.designDeps),
 		Stories: cloneStorySummaries(revision.stories), Answers: confirmedAnswers(revision.card),
-		Examples: append([]*genhighbay.ExampleItem{}, revision.card.Examples...), PreservedBehaviors: append([]string{}, revision.card.PreservedBehaviors...),
+		Examples: append([]*genhighbay.AcceptanceExample{}, revision.card.Examples...), PreservedBehaviors: append([]string{}, revision.card.PreservedBehaviors...),
 		Roles: buildRolesTestWriterOnly, TestWriter: testWriterAssignment{State: testsAssigned}, TestWriterOnly: true,
 		StudioBuild: true, AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(taking.Taking.Kind() == genhighbay.BuildTakingKindMerged)
+		state.finishCurrentBuild(taking.Taking.Kind() == genhighbay.BuildDispositionKindMerged)
 	}
 	state.Current = &saved
 	return saved, c.cards.saveProjectBuilds(state)

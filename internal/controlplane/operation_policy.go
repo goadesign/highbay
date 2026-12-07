@@ -81,6 +81,7 @@ var operationRoles = map[string][]CallerKind{
 	"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 	"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 	"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
+	"defer_proposal":     {CallerUser},
 	"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
 	"restore_set_aside_change": {CallerUser}, "rebuild_from_scratch": {CallerUser}, "run_checks_again": {CallerUser},
 	// get_builder_assignment and get_test_writer_assignment are GET routes that
@@ -210,6 +211,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.UpdateDraft = wrap("update_draft", e.UpdateDraft)
 	e.StartBuild = wrap("start_build", e.StartBuild)
 	e.AddToBuild = wrap("add_to_build", e.AddToBuild)
+	e.DeferProposal = wrap("defer_proposal", e.DeferProposal)
 	e.PauseBuild = wrap("pause_build", e.PauseBuild)
 	e.ResumeBuild = wrap("resume_build", e.ResumeBuild)
 	e.FinishBuildSetup = wrap("finish_build_setup", e.FinishBuildSetup)

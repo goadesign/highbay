@@ -476,9 +476,9 @@ func (c *ControlPlane) startStudioBuild(
 		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
 	}
 	if len(agreements) != 0 {
-		if err := checkProjectTip(work, repo, preflightTip); err != nil {
+		if err := checkProjectCheckout(work, repo, projectBranch, preflightTip); err != nil {
 			c.mu.Unlock()
-			return nil, genhighbay.MakeConflict(errors.New("The project moved while preparing the build. Review the project and try again."))
+			return nil, err
 		}
 		if err := c.checkReadyAgreements(principal, agreements, openProgress); err != nil {
 			c.mu.Unlock()
@@ -559,7 +559,7 @@ func (c *ControlPlane) startStudioBuild(
 		}
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(openProgress.Taking.Kind() == genhighbay.BuildTakingKindMerged)
+		state.finishCurrentBuild(openProgress.Taking.Kind() == genhighbay.BuildDispositionKindMerged)
 	}
 	state.Current = &saved
 	err = c.cards.saveProjectBuilds(state)

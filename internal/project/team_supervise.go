@@ -81,7 +81,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 				"Use record_dissent_response to explain why you kept the design after a dissent."
 		}
 	case "skeptic":
-		return "Highbay: design review is waiting. For each change from list_changes, read get_change to find pending proposals and any early_agreement_review whose reported field is false. Read that review's proposal_revision with get_studio_snapshot and submit it with empty rechecks. For a current proposal, check each issue listed in defects_to_recheck, or review the proposal if there are none. Use submit_design_review on the exact reviewed_revision. Then wait on `chorus watch` once no reviews remain. Highbay reads no replies."
+		return "Highbay: design review is waiting. For each change from list_changes, read get_change to find pending proposals and any early_agreement_review whose reported field is false. Read that review's proposal_revision with get_studio_snapshot and submit it with empty rechecks. For a current proposal, read the exact earlier revisions in based_on and check that the combined design fulfills their commitments together. Check each issue listed in defects_to_recheck. Use submit_design_review on the exact reviewed_revision. Then wait on `chorus watch` once no reviews remain. Highbay reads no replies."
 	case "builder":
 		switch owed.NoticeKind {
 		case controlplane.NoticeVerificationRepair:

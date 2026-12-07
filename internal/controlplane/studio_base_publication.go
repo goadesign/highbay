@@ -272,12 +272,12 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	sl sliceAssignment,
 ) transplantedSliceOutcome {
 	newCommit, conflict, err := testwriter.TransplantOntoBase(ctx, repo, prevBaseCommit, nextBaseCommit, sl.SliceCommit)
-	if err != nil || conflict {
+	if err != nil || len(conflict) > 0 {
 		msg := "Transplant onto updated base_generation conflicted; rebase and re-run check_project."
 		if err != nil {
 			msg = fmt.Sprintf("Transplant onto updated base_generation failed: %v", err)
 		}
-		return transplantedSliceOutcome{passed: false, finding: msg}
+		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}
 	}
 	_, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
 	if err != nil || len(disallowed) > 0 {

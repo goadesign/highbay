@@ -321,17 +321,11 @@ func (c *ControlPlane) readProjectChanges(
 			targetBranch = &branch
 		}
 	}
-	// The team and its conversation are what the owner last observed, read
-	// without calling herdr-core or Chorus, so a new message or a role's
-	// changed state ends a wait the same way a saved card does.
+	// The team's bounded snapshot includes the observed Chorus version. A
+	// changed message ends a wait without reading the full conversation here.
 	var team *genhighbay.TeamSnapshot
-	var conversation *genhighbay.TeamConversation
 	if c.team.Owner == owner {
 		team, err = c.team.Service.ReadTeam(ctx)
-		if err != nil {
-			return nil, err
-		}
-		conversation, err = c.team.Service.ReadConversation(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -402,7 +396,6 @@ func (c *ControlPlane) readProjectChanges(
 		BaselineLayout    string                                  `json:"baseline_layout,omitempty"`
 		ApprovalAvailable bool                                    `json:"approval_available"`
 		Team              *genhighbay.TeamSnapshot                `json:"team"`
-		Conversation      *genhighbay.TeamConversation            `json:"conversation"`
 		StoryEvaluation   storyEvaluationVersion                  `json:"story_evaluation"`
 		LiveTarget        liveTargetVersion                       `json:"live_target"`
 		Initializing      *string                                 `json:"initializing,omitempty"`
@@ -415,7 +408,7 @@ func (c *ControlPlane) readProjectChanges(
 		MergedAgreements  []buildAgreement                        `json:"merged_agreements"`
 		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
 		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

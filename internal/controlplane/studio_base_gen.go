@@ -45,6 +45,8 @@ type (
 		proofDigest string
 		// finding describes why transplant or re-check failed when passed is false.
 		finding string
+		// conflictPaths records the files Git could not carry into the new base.
+		conflictPaths []string
 	}
 )
 
@@ -70,6 +72,7 @@ func applyCommittedBaseGeneration(
 
 	for i := range saved.Slices {
 		sl := &saved.Slices[i]
+		sl.ConflictPaths = nil
 		switch sl.State {
 		case "queued":
 			if sl.PendingBaseGen != nil {
@@ -122,6 +125,7 @@ func applyCommittedBaseGeneration(
 					sl.Findings = []string{outcome.finding}
 					sl.FindingCount = 1
 				}
+				sl.ConflictPaths = outcome.conflictPaths
 			}
 		}
 	}

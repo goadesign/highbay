@@ -271,6 +271,21 @@ func (c *ControlPlane) changeBuild(
 	if err != nil {
 		return nil, err
 	}
+	if record.owner == c.team.Owner {
+		for i, slice := range build.Slices {
+			if slice.UpdateState == nil || *slice.UpdateState != "waiting" || slice.WorkerHandle == nil {
+				continue
+			}
+			owed, err := studioSliceNotice(saved, saved.Slices[i], *slice.WorkerHandle)
+			if err != nil {
+				return nil, err
+			}
+			if c.team.Service.AssignmentNotified(owed) {
+				state := "notified"
+				slice.UpdateState = &state
+			}
+		}
+	}
 	// The branch's current commit is a fact of a build still in progress.
 	// Once a verification passed, the build names the verified commit and
 	// stays the same when its branch later moves or disappears.

@@ -26,12 +26,13 @@ func TestFinishBuildSetupKeepsWork(t *testing.T) {
 	team.register = func(_ context.Context, _ BuildFolders) error {
 		return errors.New("fixture role registration stopped")
 	}
-	_, err := cp.StartBuild(ctx, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	stopped, err := cp.AddToBuild(ctx, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
 	})
 	require.NoError(t, err)
-	stopped := mustStartedBuild(t, cp, ctx, card.ChangeID).TargetProgress
 	require.NotNil(t, stopped)
+	assert.Equal(t, stopped, mustStartedBuild(t, cp, ctx, card.ChangeID).TargetProgress)
 	refusal, ok := stopped.Setup.Progress.AsStopped()
 	require.True(t, ok)
 	assert.Equal(t, "prepare_workers", refusal.Step)

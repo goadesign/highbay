@@ -157,13 +157,18 @@ var BuilderSliceProgress = Type("BuilderSliceProgress", func() {
 	Attribute("base_generation", Int, "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.", func() {
 		Minimum(0)
 	})
+	Attribute("adopted_target_id", BuildTargetID, "Build target the service's working copy or carried commits have joined.")
+	Attribute("update_state", String, "Work to join the newest build target. Omitted when the slice has no update in progress.", func() {
+		Enum("rechecking", "updating", "waiting", "notified")
+	})
+	Attribute("conflict_paths", ArrayOf(String), "Repository paths the service's Builder must reconcile after carrying work. Empty when no paths conflicted.")
 	Attribute("slice_commit", String, "Verified commit ID of this slice when state is checked.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
 	Attribute("last_check_passed", Boolean, "Whether the latest completed check_project on this slice passed.")
 	Attribute("last_check_at", String, "Timestamp when the latest check_project on this slice completed.", func() { Format(FormatDateTime) })
 	Attribute("finding_count", Int, "Number of repair or check findings currently open on this slice.", func() { Minimum(0) })
-	Required("service_key", "state", "base_generation", "finding_count")
+	Required("service_key", "state", "base_generation", "finding_count", "conflict_paths")
 })
 
 // EarlyAgreementReview reports the review the person waived and evidence received after they agreed.

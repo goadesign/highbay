@@ -421,19 +421,6 @@ func buildTeamStep(cause string) string {
 	return "The project team could not be prepared. Retry starting the agents for this saved build."
 }
 
-// checkProjectTip returns errQueueTurnChanged when the project's HEAD is no
-// longer tip, the commit a queue start's preflight read.
-func checkProjectTip(ctx context.Context, repo, tip string) error {
-	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(string(out)) != tip {
-		return errQueueTurnChanged
-	}
-	return nil
-}
-
 // checkBuildReplacement refuses another change while the open build remains,
 // refuses an unfinished restart without consent naming the observed start, and
 // refuses any supplied replaces that no longer matches the open build.

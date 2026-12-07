@@ -149,6 +149,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 		"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 		"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
+		"defer_proposal":     {CallerUser},
 		"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
 		"restore_set_aside_change": {CallerUser}, "rebuild_from_scratch": {CallerUser}, "run_checks_again": {CallerUser},
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},

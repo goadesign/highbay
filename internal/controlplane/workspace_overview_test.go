@@ -147,14 +147,13 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 		Taking:  genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passed-run"}),
 		Slices:  []*genhighbay.BuilderSliceProgress{{State: "checked"}, {State: "active"}},
 	}
-	addWorkspaceBuild(overview, row, open, held)
+	addWorkspaceBuild(overview, row.Summary, open, held, nil)
 	require.Len(t, overview.Waiting, 1)
 	verdict, ok := overview.Waiting[0].Request.AsVerdict()
 	require.True(t, ok)
 	assert.Equal(t, open.RequestRevision, verdict.RequestRevision)
 	assert.Equal(t, open.StartedAt, verdict.StartedAt)
 	assert.Equal(t, "passed-run", verdict.RunID)
-	assert.Equal(t, "verified", row.State)
 	require.NotNil(t, overview.OpenBuild.CheckedSlices)
 	require.NotNil(t, overview.OpenBuild.TotalSlices)
 	assert.Equal(t, 1, *overview.OpenBuild.CheckedSlices)
@@ -163,7 +162,6 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 
 	held.InForce = false
 	overview.Waiting = nil
-	addWorkspaceBuild(overview, row, open, held)
+	addWorkspaceBuild(overview, row.Summary, open, held, nil)
 	assert.Empty(t, overview.Waiting)
-	assert.Equal(t, "building", row.State)
 }

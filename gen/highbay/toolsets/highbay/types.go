@@ -54,6 +54,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -214,6 +218,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -310,6 +318,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -548,6 +560,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -670,6 +686,13 @@ type (
 		ChangeID *string
 		// Bound request_revision when subject_kind is proposal or confirmed.
 		RequestRevision *string
+		// Earlier design revisions Highbay recorded with this exact design, in design
+		// order. Empty for the project design and standalone changes.
+		BasedOn []*ChangeRevision
+		// The first earlier designs whose current agreements keep the reviewed design
+		// and commitments. Stops before the first predecessor that has no matching
+		// agreement.
+		AgreedPredecessors []*BuildAgreement
 		// Repository HEAD commit when subject_kind is repository_head.
 		HeadCommit *string
 		// True when repository_head has a passed verification report; false shows
@@ -919,15 +942,8 @@ type (
 		// each Git write. Absent without open_build or while HEAD is detached. version
 		// changes with it.
 		TargetBranch *string
-		// Agreed changes waiting to build, in the project owner's priority order;
-		// empty when none wait, and always empty for any other caller. version changes
-		// with it.
-		BuildQueue []*QueuedBuild
-		// Whether the user paused the build queue: while true, no queued change starts
-		// automatically. version changes with it.
-		BuildPaused bool
-		// The open build while it holds the queue: started and neither merged nor
-		// dropped. Absent otherwise. version changes with it.
+		// The project's open build and its current revision. Absent after it closes.
+		// version changes with it.
 		OpenBuild *OpenBuildSummary
 	}
 	// ListTestWriterAssignmentsPayload defines the JSON payload for the highbay.list_test_writer_assignments tool.
@@ -1065,6 +1081,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -1382,6 +1402,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -1696,6 +1720,13 @@ type (
 		// The information from this source that matters to this change.
 		Observed string
 	}
+	// BuildAgreement is a nested type used by the generated JSON contract.
+	BuildAgreement = struct {
+		// Identifier of the Change Card.
+		ChangeID string
+		// Identifier of the exact saved revision.
+		RequestRevision string
+	}
 	// BuildBuilding is a nested type used by the generated JSON contract.
 	BuildBuilding = struct {
 	}
@@ -1738,6 +1769,66 @@ type (
 		// The build's test-writer branch, highbay/tests-<n>, where this commit was
 		// verified.
 		Branch string
+	}
+	// BuildSetupPreparing is a nested type used by the generated JSON contract.
+	BuildSetupPreparing = struct {
+	}
+	// BuildSetupReady is a nested type used by the generated JSON contract.
+	BuildSetupReady = struct {
+	}
+	// BuildSetupStateStopped is a nested type used by the generated JSON contract.
+	BuildSetupStateStopped = struct {
+		// The stage where setup stopped.
+		Step string
+		// What stopped setup and what the owner can do to retry.
+		Reason string
+	}
+	// BuildTarget is a nested type used by the generated JSON contract.
+	BuildTarget = struct {
+		// The target identity returned to a caller that needs to compare it with the
+		// current target.
+		ID BuildTargetID
+		// All agreements this target includes, in design order.
+		Agreements []*BuildAgreement
+		// Project checkout commit Highbay selected before accepting this target.
+		ProjectCommit string
+		// Project branch that supplied the commit, absent for a detached checkout.
+		ProjectBranch *string
+	}
+	// BuildTargetID is a nested type used by the generated JSON contract.
+	BuildTargetID = string
+	// BuildTargetProgress is a nested type used by the generated JSON contract.
+	BuildTargetProgress = struct {
+		// Newest accepted target, including one whose setup is still underway.
+		Target *BuildTarget
+		// Earlier published target when workers are still on it while the newest
+		// target is prepared.
+		PreviousTarget *BuildTarget
+		// The saved setup outcome for the newest target.
+		Setup *BuildTargetSetup
+		// Whether Highbay has paused build assignment and checks for the target.
+		Paused bool
+		// User-owned worker sessions still observed running after a pause.
+		RunningAttachedWorkers []*BuildWorker
+		// Assigned workers observed unavailable after setup completed.
+		UnavailableWorkers []*BuildWorker
+		// Identifier of a verification run currently running for this exact target.
+		// Omitted when no verification of this target is running.
+		VerifyingRunID *string
+	}
+	// BuildTargetSetup is a nested type used by the generated JSON contract.
+	BuildTargetSetup = struct {
+		// The target's current setup outcome.
+		Progress BuildSetupState
+	}
+	// BuildWorker is a nested type used by the generated JSON contract.
+	BuildWorker = struct {
+		// The worker's build role.
+		Role string
+		// The worker's registered project handle.
+		Handle string
+		// The service a Builder is assigned to.
+		ServiceKey *string
 	}
 	// BuilderAssignment is a nested type used by the generated JSON contract.
 	BuilderAssignment = struct {
@@ -1815,6 +1906,14 @@ type (
 		// Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice
 		// is bound to.
 		BaseGeneration int
+		// Build target the service's working copy or carried commits have joined.
+		AdoptedTargetID *BuildTargetID
+		// Work to join the newest build target. Omitted when the slice has no update
+		// in progress.
+		UpdateState *string
+		// Repository paths the service's Builder must reconcile after carrying work.
+		// Empty when no paths conflicted.
+		ConflictPaths []string
 		// Verified commit ID of this slice when state is checked.
 		SliceCommit *string
 		// Whether the latest completed check_project on this slice passed.
@@ -1977,6 +2076,13 @@ type (
 		// deterministic when code can check the outcome directly; model_judged when
 		// checking it needs judgment.
 		VerificationKind string
+	}
+	// ChangeRevision is a nested type used by the generated JSON contract.
+	ChangeRevision = struct {
+		// Identifier of the Change Card.
+		ChangeID string
+		// Identifier of the exact saved revision.
+		RequestRevision string
 	}
 	// ChangeSummary is a nested type used by the generated JSON contract.
 	ChangeSummary = struct {
@@ -2264,11 +2370,11 @@ type (
 	}
 	// OpenBuildSummary is a nested type used by the generated JSON contract.
 	OpenBuildSummary = struct {
-		// Change being built.
+		// Change whose evaluated design provides the build's source.
 		ChangeID string
-		// Agreed revision being built.
+		// Exact agreed revision that provides the evaluated design.
 		RequestRevision string
-		// When the build started, as get_build reports it.
+		// When this numbered build first started.
 		StartedAt string
 	}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
@@ -2319,6 +2425,9 @@ type (
 		// Evaluated domain Stories of this revision in declaration order; omitted when
 		// it has none. Included in its request_revision.
 		Stories []*StorySummary
+		// Earlier design revisions Highbay recorded with this proposal, in design
+		// order. Reconcile their commitments when reviewing the combination.
+		BasedOn []*ChangeRevision
 		// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 		// decline_revision declines it, and revise_change replaces it when given this
 		// value.
@@ -2354,20 +2463,6 @@ type (
 		// removed or changed), in path order; empty when both were made from the same
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string
-	}
-	// QueuedBuild is a nested type used by the generated JSON contract.
-	QueuedBuild = struct {
-		// Queued change identifier.
-		ChangeID string
-		// The agreed revision the queue will build. A revision the user has not agreed
-		// to is never built from the queue.
-		RequestRevision string
-		// Why the queue's last automatic start of this change was refused, in the
-		// user's terms with the step that resolves it, for example a build dropped
-		// after this revision was drafted. Absent until a start is refused. The queue
-		// skips a change while it has last_error; reordering the queue or confirming
-		// the change again clears it.
-		LastError *string
 	}
 	// RecordedRunStory is a nested type used by the generated JSON contract.
 	RecordedRunStory = struct {
@@ -2540,6 +2635,9 @@ type (
 	SkepticRecheckOutcome = string
 	// StartedBuild is a nested type used by the generated JSON contract.
 	StartedBuild = struct {
+		// Accepted target membership, saved setup state, and whether its build work is
+		// paused.
+		TargetProgress *BuildTargetProgress
 		// Change Card revision the user built.
 		RequestRevision string
 		// When the user started this build.

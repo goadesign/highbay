@@ -24,11 +24,19 @@ func (c *ControlPlane) SetAsideChange(
 	if err != nil {
 		return nil, err
 	}
-	if err := c.setAsideAgreement(principal, agreement, p.From); err != nil {
+	transition, ended, err := c.setAsideAgreement(principal, agreement, p.From)
+	if err != nil {
 		finish()
 		return nil, err
 	}
-	go c.prepareAcceptedTargets(accepted, finish, team)
+	if transition {
+		go c.prepareAcceptedTargets(accepted, finish, team)
+	} else {
+		defer finish()
+		if ended != nil {
+			c.stopFinishedBuildWorkers(accepted, team, *ended)
+		}
+	}
 	return c.GetWorkspace(ctx)
 }
 
@@ -50,48 +58,53 @@ func (c *ControlPlane) RestoreSetAsideChange(
 
 // setAsideAgreement writes the placement and any successor to the same record.
 // A removed prerequisite sends its dependent suffix back for reconciliation.
-func (c *ControlPlane) setAsideAgreement(principal Principal, agreement buildAgreement, from genhighbay.AgreementPlacement) error {
+func (c *ControlPlane) setAsideAgreement(
+	principal Principal, agreement buildAgreement, from genhighbay.AgreementPlacement,
+) (bool, *BuildIdentity, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, err := c.ownedCard(principal, agreement.ChangeID)
 	if err != nil {
-		return err
+		return false, nil, err
 	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return err
+		return false, nil, err
 	}
 	if slices.Contains(state.SetAside, agreement) {
-		return nil
+		return false, nil, nil
 	}
 	if _, exists := record.agreementSummary(agreement.RequestRevision); !exists {
-		return genhighbay.MakeConflict(errors.New("The named revision is no longer an agreement in this placement."))
+		return false, nil, genhighbay.MakeConflict(errors.New("The named revision is no longer an agreement in this placement."))
 	}
 	var target *buildTarget
 	if state.Current != nil {
 		active, err := c.activeBuildFound(*state.Current, true)
 		if err != nil {
-			return err
+			return false, nil, err
 		}
 		if active {
 			target = state.Current.newestAcceptedTarget()
 		}
 	}
+	var ended *BuildIdentity
+	transition := false
 	if base, included := from.AsCurrentTarget(); included {
 		if target == nil || target.ID != string(base.TargetID) || !slices.Contains(target.Agreements, agreement) {
-			return buildTargetChanged(target)
+			return false, nil, buildTargetChanged(target)
 		}
 		keep := target.Agreements[:slices.Index(target.Agreements, agreement)]
 		if len(keep) == 0 {
+			ended = &BuildIdentity{ChangeID: state.Current.ChangeID, StartedAt: state.Current.StartedAt}
 			state.finishCurrentBuild(false)
 		} else {
 			last, err := c.agreementRevision(keep[len(keep)-1])
 			if err != nil {
-				return err
+				return false, nil, err
 			}
 			id, err := newStudioAttemptID()
 			if err != nil {
-				return err
+				return false, nil, err
 			}
 			state.Current.PendingTargets = append(state.Current.PendingTargets, buildTargetTransition{
 				PredecessorID: target.ID,
@@ -101,17 +114,18 @@ func (c *ControlPlane) setAsideAgreement(principal Principal, agreement buildAgr
 				},
 			})
 			state.Current.TargetSetup = buildTargetSetup{State: "preparing"}
+			transition = true
 		}
 	} else {
 		if target != nil && slices.Contains(target.Agreements, agreement) {
-			return buildTargetChanged(target)
+			return false, nil, buildTargetChanged(target)
 		}
 		if record.agreedRevision() != agreement.RequestRevision {
-			return genhighbay.MakeConflict(errors.New("Review the current agreement before setting it aside."))
+			return false, nil, genhighbay.MakeConflict(errors.New("Review the current agreement before setting it aside."))
 		}
 	}
 	state.SetAside = append(state.SetAside, agreement)
-	return c.cards.saveProjectBuilds(state)
+	return transition, ended, c.cards.saveProjectBuilds(state)
 }
 
 // restoreAgreement releases the same saved placement the owner saw.

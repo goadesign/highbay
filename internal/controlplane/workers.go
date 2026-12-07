@@ -276,6 +276,9 @@ func (c *ControlPlane) GetTestWriterAssignment(
 				testwriter.TestsRole, owned.file.ChangeID, testwriter.TestsRole.Branch(owned.file.Number), joined, facts, "get_test_writer_assignment",
 			), "join test-writer copy")
 		}
+		if err := carryTesterWork(work, wc, repo, owned.file); err != nil {
+			return nil, recordBuildError(span, err, "carry tests to the build target")
+		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
 			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 				"The test writer's folder %s is missing: ask the user to build this change again on the views page.",

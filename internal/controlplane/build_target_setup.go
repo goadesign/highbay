@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
+	"go.opentelemetry.io/otel/codes"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -72,16 +74,31 @@ func (c *ControlPlane) FinishBuildSetup(
 		prepareErr = c.resumeInitialBuildTarget(work, team, saved)
 		release()
 	}
-	// The outcome is read from the saved target so a pause or newer acceptance
-	// during preparation is reflected in the response.
-	progress, err := c.readBuildTarget(accepted, team, string(p.TargetID))
+	return c.startPreparedBuildWorkers(accepted, team, string(p.TargetID), prepareErr)
+}
+
+// startPreparedBuildWorkers starts workers after releasing the copy turns.
+// The owner still receives a ready target if a worker cannot be started.
+func (c *ControlPlane) startPreparedBuildWorkers(
+	ctx context.Context, team Team, targetID string, prepareErr error,
+) (*genhighbay.BuildTargetProgress, error) {
+	progress, err := c.readBuildTarget(ctx, team, targetID)
 	if err != nil {
 		return nil, err
 	}
 	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
 		return nil, genhighbay.MakeUnavailable(prepareErr)
 	}
-	return progress, nil
+	if progress.Paused || progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindReady {
+		return progress, nil
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_prepared_build_workers")
+	defer span.End()
+	if err := team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(targetID)); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "start prepared build workers")
+	}
+	return c.readBuildTarget(ctx, team, targetID)
 }
 
 // resumeInitialBuildTarget resolves the project before replaying the saved
@@ -134,6 +151,51 @@ func (c *ControlPlane) restartBuildSetup(targetID string) (buildFile, error) {
 	return saved, nil
 }
 
+// resumeSavedBuildSetup continues accepted preparation after a process
+// restart. A saved failure stays available for the owner's Finish setup.
+func (c *ControlPlane) resumeSavedBuildSetup() error {
+	c.mu.RLock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err == nil && found {
+		found, err = c.activeBuildFound(saved, found)
+	}
+	c.mu.RUnlock()
+	if err != nil || !found || saved.TargetSetup.State != "preparing" {
+		return err
+	}
+	ctx := WithPrincipal(c.serverCtx, Principal{ID: c.team.Owner, CallerID: "highbay", Kind: CallerUser})
+	accepted, finish, err := c.admitBuildStart(ctx)
+	if err != nil {
+		return err
+	}
+	if len(saved.PendingTargets) > 0 {
+		go c.prepareAcceptedTargets(accepted, finish, c.team.Service)
+	} else {
+		go c.resumeSavedInitialTarget(accepted, finish, saved)
+	}
+	return nil
+}
+
+// resumeSavedInitialTarget replays the first saved target before admitting
+// its workers. The server owns the operation from acceptance through launch.
+func (c *ControlPlane) resumeSavedInitialTarget(ctx context.Context, finish func(), saved buildFile) {
+	defer finish()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.resume_build_setup")
+	defer span.End()
+	work, cancel := c.buildStartDeadline(ctx)
+	defer cancel()
+	release, err := c.holdTargetCopies(work)
+	if err == nil {
+		prepareErr := c.resumeInitialBuildTarget(work, c.team.Service, saved)
+		release()
+		_, err = c.startPreparedBuildWorkers(ctx, c.team.Service, saved.newestAcceptedTarget().ID, prepareErr)
+	}
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "resume build setup")
+	}
+}
+
 // prepareInitialBuildTarget publishes the accepted base before preparing
 // workers. The caller owns both copy turns. Each step can be repeated with
 // the same saved target after an interruption.
@@ -143,6 +205,9 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 	target := saved.newestAcceptedTarget()
 	step := "prepare_base"
 	defer func() {
+		if c.serverCtx.Err() != nil && resultErr != nil {
+			return
+		}
 		setup := buildTargetSetup{State: "ready"}
 		if resultErr != nil {
 			setup = buildTargetSetup{

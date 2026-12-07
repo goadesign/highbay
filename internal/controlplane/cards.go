@@ -182,6 +182,8 @@ type (
 		AgreedDiagramLayout json.RawMessage `json:"agreed_diagram_layout,omitempty"`
 		// DesignUpdates records accepted edits and their current status.
 		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
+		// DeferredProposalRevision removes that proposal's request from Needs you.
+		DeferredProposalRevision string `json:"deferred_proposal_revision,omitempty"`
 		// DesignHistory pins prior IDs to their evaluated designs.
 		DesignHistory map[string]savedHistoricalDesign `json:"design_history,omitempty"`
 		// EditableDocuments records the accepted base of each editor copy.
@@ -388,34 +390,35 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
 	}
 	record := storedChangeCard{
-		card:                    card,
-		owner:                   f.Owner,
-		designCommit:            f.DesignCommit,
-		designDeps:              maps.Clone(f.DesignDeps),
-		stories:                 stories,
-		architecture:            f.Architecture,
-		systemEval:              f.SystemEval,
-		madeFrom:                f.MadeFrom,
-		baselineCommit:          f.BaselineCommit,
-		baselineDesignCommit:    f.BaselineDesignCommit,
-		baselineEval:            f.BaselineEval,
-		skepticStatus:           f.SkepticStatus,
-		skepticPass:             f.SkepticPass,
-		earlyAgreementReview:    f.EarlyAgreementReview,
-		skepticFindings:         cloneSkepticFindings(f.SkepticFindings),
-		deferredSkepticFindings: cloneSkepticFindings(f.DeferredSkepticFindings),
-		decisionAnswers:         cloneDecisionAnswers(f.DecisionAnswers),
-		pendingOptionChecks:     maps.Clone(f.PendingOptionChecks),
-		verifiedTransitions:     slices.Clone(f.VerifiedTransitions),
-		revisionTargets:         cloneRevisionTargets(f.RevisionTargets),
-		revisionOrder:           slices.Clone(f.RevisionOrder),
-		draftSeq:                f.DraftSeq,
-		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
-		agreedLayoutJSON:        string(f.AgreedDiagramLayout),
-		designUpdates:           f.DesignUpdates,
-		designHistory:           f.DesignHistory,
-		editableDocuments:       f.EditableDocuments,
-		savedAt:                 f.SavedAt,
+		card:                     card,
+		owner:                    f.Owner,
+		designCommit:             f.DesignCommit,
+		designDeps:               maps.Clone(f.DesignDeps),
+		stories:                  stories,
+		architecture:             f.Architecture,
+		systemEval:               f.SystemEval,
+		madeFrom:                 f.MadeFrom,
+		baselineCommit:           f.BaselineCommit,
+		baselineDesignCommit:     f.BaselineDesignCommit,
+		baselineEval:             f.BaselineEval,
+		skepticStatus:            f.SkepticStatus,
+		skepticPass:              f.SkepticPass,
+		earlyAgreementReview:     f.EarlyAgreementReview,
+		skepticFindings:          cloneSkepticFindings(f.SkepticFindings),
+		deferredSkepticFindings:  cloneSkepticFindings(f.DeferredSkepticFindings),
+		decisionAnswers:          cloneDecisionAnswers(f.DecisionAnswers),
+		pendingOptionChecks:      maps.Clone(f.PendingOptionChecks),
+		verifiedTransitions:      slices.Clone(f.VerifiedTransitions),
+		revisionTargets:          cloneRevisionTargets(f.RevisionTargets),
+		revisionOrder:            slices.Clone(f.RevisionOrder),
+		draftSeq:                 f.DraftSeq,
+		diagramLayouts:           cloneRawMessageMap(f.DiagramLayouts),
+		agreedLayoutJSON:         string(f.AgreedDiagramLayout),
+		designUpdates:            f.DesignUpdates,
+		deferredProposalRevision: f.DeferredProposalRevision,
+		designHistory:            f.DesignHistory,
+		editableDocuments:        f.EditableDocuments,
+		savedAt:                  f.SavedAt,
 	}
 	if f.Proposed == nil {
 		return withSavedAnswerDraft(label, record, f.AnswerDraft)
@@ -623,6 +626,9 @@ func (s *cardStore) save(record storedChangeCard) error {
 		DesignHistory:           record.designHistory,
 		EditableDocuments:       record.editableDocuments,
 		SavedAt:                 time.Now().UTC(),
+	}
+	if latest := record.latest().card; latest.Status == StatusNeedsConfirmation && latest.RequestRevision == record.deferredProposalRevision {
+		file.DeferredProposalRevision = record.deferredProposalRevision
 	}
 	if p := record.proposed; p != nil {
 		file.Proposed = revisionFileOf(*p)

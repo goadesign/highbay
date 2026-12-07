@@ -63,7 +63,7 @@ func TestStudioStoredEvaluatorJourney(t *testing.T) {
 	client := &genmcphighbay.Client{ToolsCallEndpoint: wire.ToolsCall()}
 	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
+	user := &genhighbay.Client{AddToBuildEndpoint: userTransport.AddToBuild()}
 	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, promotion)
 }
 
@@ -75,10 +75,6 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	t.Helper()
 	setupCtx, cancelSetup := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelSetup()
-	// This journey starts its build itself, so it holds the build queue first:
-	// agreeing would otherwise start the build.
-	_, err := user.SetBuildPaused(setupCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	draft, err := genhighbay.DecodeDraftUpdateResult(trustedSuiteCall(t, setupCtx, client, "update_draft", []byte(`{}`)))
 	require.NoError(t, err)
 	require.Empty(t, draft.ToCorrect)
@@ -122,12 +118,10 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)
 	phaseStart = time.Now()
-	startedBuild, err := user.StartBuild(setupCtx, &genhighbay.StartBuildPayload{
-		ChangeID: changeID, RequestRevision: card.RequestRevision,
-	})
+	startedBuild, err := user.AddToBuild(setupCtx, firstBuildAgreement(changeID, card.RequestRevision))
 	t.Logf("start build: %s", time.Since(phaseStart))
 	require.NoError(t, err)
-	assert.Equal(t, card.RequestRevision, startedBuild.Build.RequestRevision)
+	assert.Equal(t, card.RequestRevision, startedBuild.Target.Agreements[0].RequestRevision)
 	args, err = genhighbaytools.MarshalGetBuilderAssignmentPayload(&genhighbaytools.GetBuilderAssignmentPayload{ChangeID: changeID})
 	require.NoError(t, err)
 	assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(t, setupCtx, client, "get_builder_assignment", args))

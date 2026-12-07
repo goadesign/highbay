@@ -473,9 +473,16 @@ func (j *wholeJourney) pageHeader() http.Header {
 	return http.Header{"Sec-Fetch-Site": {"same-origin"}, "Origin": {j.state.Origin()}}
 }
 
-// awaitQueuedBuild waits for the build queue to start change's build and
-// returns it as the page reads it.
-func (j *wholeJourney) awaitQueuedBuild(t *testing.T, change string) *genhighbay.StartedBuild {
+// firstBuildAgreement selects an exact agreement when the page sees no build.
+func firstBuildAgreement(change, revision string) *genhighbay.AddToBuildPayload {
+	return &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: change, RequestRevision: revision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	}
+}
+
+// awaitBuild waits until the agreed target is ready through the project's page read.
+func (j *wholeJourney) awaitBuild(t *testing.T, change string) *genhighbay.StartedBuild {
 	t.Helper()
 	var build *genhighbay.StartedBuild
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
@@ -490,7 +497,8 @@ func (j *wholeJourney) awaitQueuedBuild(t *testing.T, change string) *genhighbay
 			return
 		}
 		started, ok := page.Build.AsStarted()
-		if assert.True(c, ok, "the queue started the build") {
+		if assert.True(c, ok, "Highbay opened the build") && assert.NotNil(c, started.TargetProgress) &&
+			assert.Equal(c, genhighbay.BuildSetupStateKindReady, started.TargetProgress.Setup.Progress.Kind()) {
 			build = started
 		}
 	}, journeyStepWait, 50*time.Millisecond)
@@ -498,7 +506,7 @@ func (j *wholeJourney) awaitQueuedBuild(t *testing.T, change string) *genhighbay
 }
 
 // awaitTeamHandles waits until the team lists the guide and both workers the
-// queued start registered, and returns each role's handle.
+// target setup registered, and returns each role's handle.
 func (j *wholeJourney) awaitTeamHandles(t *testing.T) map[string]string {
 	t.Helper()
 	handles := map[string]string{}

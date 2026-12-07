@@ -73,6 +73,7 @@ func buildStudioSnapshotFromEval(
 	res := &genhighbay.StudioSnapshot{
 		SubjectKind:         subjectKind,
 		BasedOn:             []*genhighbay.ChangeRevision{},
+		AgreedPredecessors:  []*genhighbay.BuildAgreement{},
 		HeadVerified:        false,
 		RefreshState:        refreshState,
 		Stale:               stale,
@@ -426,6 +427,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
 		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
 	}
+	agreedPredecessors, err := c.agreedDesignPredecessors(record.owner, targetRev.card.BasedOn)
+	if err != nil {
+		c.mu.RUnlock()
+		return nil, err
+	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
 	baseline, err := c.studioComparisonBaseline(ctx, record, targetRev, adopting)
@@ -540,6 +546,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	res.ChangeID = &cid
 	res.RequestRevision = &rev
 	res.BasedOn = targetRev.card.BasedOn
+	res.AgreedPredecessors = agreedPredecessors
 	return res, nil
 }
 

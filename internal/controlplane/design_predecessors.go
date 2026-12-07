@@ -143,6 +143,32 @@ func changeRevisions(refs []*genhighbay.ChangeRevision) []changeRevision {
 	return revisions
 }
 
+// agreedDesignPredecessors resolves the prefix the owner can include without
+// asking them to agree to a predecessor they already confirmed unchanged.
+// Callers hold the card lock so an adoption cannot race this read.
+func (c *ControlPlane) agreedDesignPredecessors(owner string, basis []*genhighbay.ChangeRevision) ([]*genhighbay.BuildAgreement, error) {
+	agreements := []*genhighbay.BuildAgreement{}
+	for _, reference := range changeRevisions(basis) {
+		record, found, err := c.cards.load(reference.ChangeID)
+		if err != nil {
+			return nil, err
+		}
+		if !found || record.owner != owner || record.agreedRevision() == "" {
+			break
+		}
+		agreement := buildAgreement{ChangeID: reference.ChangeID, RequestRevision: record.agreedRevision()}
+		matching, err := sameDesignCommitments(record, reference.RequestRevision, agreement.RequestRevision)
+		if err != nil {
+			return nil, err
+		}
+		if !matching {
+			break
+		}
+		agreements = append(agreements, agreement.reference())
+	}
+	return agreements, nil
+}
+
 // designBasisMatches checks that every saved predecessor has the same design
 // and commitments as the corresponding agreement. Agreement changes approval
 // metadata, so matching can cross proposal confirmation without extra state.
@@ -155,34 +181,41 @@ func designBasisMatches(basis []changeRevision, agreements []buildAgreement, car
 		if prior.ChangeID != agreement.ChangeID {
 			return false, nil
 		}
-		if prior.RequestRevision == agreement.RequestRevision {
-			continue
-		}
 		record, found := cards[prior.ChangeID]
 		if !found {
 			return false, nil
 		}
-		planned, found, err := record.revisionAt(prior.RequestRevision)
-		if err != nil || !found {
-			return false, err
-		}
-		current, found, err := record.revisionAt(agreement.RequestRevision)
-		if err != nil || !found {
-			return false, err
-		}
-		if current.card.Status != StatusConfirmed {
-			return false, nil
-		}
-		before, err := designCommitments(planned, record.owner)
-		if err != nil {
-			return false, err
-		}
-		after, err := designCommitments(current, record.owner)
-		if err != nil || before != after {
+		matching, err := sameDesignCommitments(record, prior.RequestRevision, agreement.RequestRevision)
+		if err != nil || !matching {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// sameDesignCommitments compares the earlier reviewed design with its current
+// agreement using immutable revisions already owned by this Change Card.
+func sameDesignCommitments(record storedChangeCard, proposal, agreement string) (bool, error) {
+	if proposal == agreement {
+		return true, nil
+	}
+	planned, found, err := record.revisionAt(proposal)
+	if err != nil || !found {
+		return false, err
+	}
+	current, found, err := record.revisionAt(agreement)
+	if err != nil || !found {
+		return false, err
+	}
+	if current.card.Status != StatusConfirmed {
+		return false, nil
+	}
+	before, err := designCommitments(planned, record.owner)
+	if err != nil {
+		return false, err
+	}
+	after, err := designCommitments(current, record.owner)
+	return before == after, err
 }
 
 // designCommitments hashes the evaluated design and its effective terms.

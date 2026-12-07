@@ -136,6 +136,20 @@ var BuildTargetChanged = Type("BuildTargetChanged", func() {
 
 // buildTargetMethods declares the owner's entry point into a continuous build.
 func buildTargetMethods() {
+	Method("defer_proposal", func() {
+		Description("Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.")
+		Payload(ChangeRevision)
+		Result(WorkspaceOverview)
+		Error("not_found", ErrorResult, "The named Change Card does not exist.")
+		Error("conflict", ErrorResult, "The proposed revision changed or has already been confirmed.")
+		HTTP(func() {
+			POST("/changes/{change_id}/defer")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+
 	Method("add_to_build", func() {
 		Description("Add an ordered prefix of the waiting agreements to the build. Highbay checks the exact agreements and the newest accepted target, then saves the new target before carrying work to it. Starting without an open build takes the same action. A repeat of an accepted addition returns that target. A stale request returns the target to review.")
 		Payload(func() {

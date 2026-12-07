@@ -168,7 +168,7 @@ evaluated design and its agreement inputs.
 | The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, lazy stdio role binding, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
 | The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
-| The control plane | `internal/controlplane` | Briefs and Change Cards, the Agreement gate, the build queue, builds and assignments, the report checker, the verification plan, merging, the live target and operation diagnostics |
+| The control plane | `internal/controlplane` | Briefs, Change Cards, agreements, build targets and assignments, test reports, verification plans, merging, live targets and diagnostics |
 | The design evaluator | `internal/designeval`, `internal/designeval/designdoc` | Evaluating the four design parts together, naming the tests a Story requires, and generating a system's code and its evaluation suite |
 | The import guard | `internal/importguard` | Which packages each service's code may import, checked against the generated `gen/highbay_imports.json` |
 | Design drafts and publication | `internal/designversion`, `internal/genpublish` | Reading a draft's authored design files and their versions; replacing a module's generated files safely |
@@ -192,7 +192,7 @@ These files own the design and build steps in the control plane and evaluator.
 | The candidate-versus-base gate and the services a run starts | [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go) |
 | Routing a failed verification back to slices | [`studio_repair_routing.go`](../internal/controlplane/studio_repair_routing.go), [`studio_repair_topology.go`](../internal/controlplane/studio_repair_topology.go) |
 | Diagram layouts and agreed SVG exports | [`studio_layout.go`](../internal/controlplane/studio_layout.go), [`studio_svg.go`](../internal/controlplane/studio_svg.go) |
-| The build queue | [`build_queue.go`](../internal/controlplane/build_queue.go) |
+| Agreement placement and build targets | [`build_agreements.go`](../internal/controlplane/build_agreements.go), [`build_target_record.go`](../internal/controlplane/build_target_record.go) |
 | The Redis and Temporal servers a verification run shares, and each scenario's namespace | [`verify/suite/cluster_infrastructure.go`](../verify/suite/cluster_infrastructure.go), [`internal/pulsedev`](../internal/pulsedev/redis.go) |
 
 ### The server and its state
@@ -483,21 +483,35 @@ flowchart LR
   Snapshot --> Render["Model SVG renderer"]
 ```
 
-Agreeing to a change queues its build. The build queue, saved in
-`build_queue.json` beside the cards, holds agreed changes in the user's order,
-each pinned to the revision the user agreed to. For the server's lifetime, its
-runner starts the first queued change through `start_build` as the owner
-whenever no open build holds the queue and the user has not paused it. An open
-build holds the queue until the user merges or drops it. A start the user must
-resolve becomes that entry's `last_error`, and the runner moves to the next
-entry.
+The owner confirms a proposal, then chooses which ready agreements to add to a
+build. Each design refresh records the earlier exact revisions that its draft
+incorporates. A revision can enter the build when the earlier designs and their
+commitments match the proposed membership. Confirming an earlier proposal with
+the same design and commitments preserves that match. The last agreement in
+the ordered list provides the target's combined design.
 
-A build is the user's decision to build the agreed revision. The control plane saves one open build per project in `build.json` beside the cards, by writing a staging file (`pending-open-build`), renaming it and syncing the folder, under the card lock, and records dropped builds in `made-from.json`. The card lock (`ControlPlane.mu`) is an in-process lock that guards every read and write of a card or a build inside the server; it is not the folder lock. The build file's reader refuses unknown fields, trailing data, an unknown role selection, a negative report number and a test writer state that contradicts its other fields. A build holds:
+The control plane saves the open build, finished builds, and agreements set aside
+by the owner in one `build.json` record. It stages the file, renames it and
+syncs the folder under the card lock. An accepted target has a fixed ID,
+agreement list, design commit and project commit. Highbay saves those inputs
+before it publishes the generated base or moves a build branch.
+
+```mermaid
+flowchart LR
+  Proposal["Evaluated proposal and earlier designs"] --> Agreement["Owner agrees to the exact revision"]
+  Agreement --> Add["Owner adds the ready prefix"]
+  Add --> Target["Saved target and project commit"]
+  Target --> Git["Generated base and carried commits"]
+  Git --> Team["Builder and Tester assignments"]
+```
+
+The current build keeps these inputs and progress fields:
 
 | Field | Meaning |
 | --- | --- |
 | `change_id`, `request_revision`, `started_at` | The change, the agreed revision the build started from, and when the build started |
 | `number`, `base` | The build's number `n` and the project folder's commit the build started from |
+| `targets`, `pending_targets`, `target_setup`, `paused` | Published targets, accepted successors awaiting setup, the saved stage and reason if setup stops, and whether the owner paused work. |
 | `stories`, `design_commit`, `made_from` | The agreed Story, the private Git commit holding the evaluated design and module manifests, and the project commit and file versions the revision was made from. A base advance derives the next build's manifest from the new base commit. |
 | `answers`, `examples`, `preserved_behaviors` | The confirmed answers, the card-level examples and the preserved behaviors, as agreed, copied at the same time; the Tester, which may not read the change, receives them in its assignment. On a Studio build the concrete examples usually live on flows, and `examples` may be empty |
 | `roles` | `builder_and_test_writer`; `builder_only` when stored verification settings supply the tests; `test_writer_only` when no service changed and only flows or examples did |
@@ -515,11 +529,12 @@ The server's agent record maps each role to its folder and credential file. The 
 
 ### Studio builds
 
-A Studio build starts from a Change Card whose evaluated system declares at
-least one service. The build queue or the user calls `start_build`.
+A Studio build takes ordered agreements whose combined evaluated system
+declares at least one service. The owner calls `add_to_build` with the exact
+agreement revisions and the build state shown on the page.
 
 1. takes every Builder slot's copy turn and the Tester's working-copy turn without waiting; while another start, an assignment read, one of the Builder's tools or a report check holds one, the start is refused with `working_copy_busy` and nothing is saved;
-2. checks the agreed revision, open-build replacement (`previous_change_open` and `unfinished_build_open` with `replaces`), `drafted_before_drop`, `design_changed_outside`, that the Story's required tests have distinct names, the test layout and the Git identity, and numbers a new build; a Studio start always takes a new number, and building the open build's own change again keeps that build's base;
+2. checks that the observed project has no open build, the selected agreements form the ready prefix, and the agreed design can build on the checked-out project commit. It checks the Story's scenario names, test layout and Git identity before assigning the build number;
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
 4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes the generated contracts, clients, service commands and import inventory, and creates a minimal `services/<svc>/service.go` for each service that needs one. The base commit keeps the project's existing `eval/` module. The Tester's preparation and report check regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;

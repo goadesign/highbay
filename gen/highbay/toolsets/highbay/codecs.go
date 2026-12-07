@@ -2204,6 +2204,26 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("confirmed_by")},
 		JSONType:    "string",
 		Description: "User who confirmed the Change Card.",
@@ -2836,6 +2856,26 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("request_revision")},
@@ -4187,6 +4227,26 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("confirmed_by")},
 		JSONType:    "string",
 		Description: "User who confirmed the Change Card.",
@@ -4819,6 +4879,26 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("request_revision")},
@@ -5996,6 +6076,26 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("confirmed_by")},
 		JSONType:    "string",
 		Description: "User who confirmed the Change Card.",
@@ -6628,6 +6728,26 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("request_revision")},
@@ -7826,6 +7946,437 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress")},
+		JSONType:    "object",
+		Description: "Accepted target membership, saved setup state, and whether its build work is paused.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "Newest accepted target, including one whose setup is still underway.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "The target identity returned to a caller that needs to compare it with the current target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "All agreements this target includes, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All agreements this target includes, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Project checkout commit Highbay selected before accepting this target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("target"), tools.FixedField("project_branch")},
+		JSONType:    "string",
+		Description: "Project branch that supplied the commit, absent for a detached checkout.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target")},
+		JSONType:    "object",
+		Description: "Earlier published target when workers are still on it while the newest target is prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "The target identity returned to a caller that needs to compare it with the current target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "All agreements this target includes, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All agreements this target includes, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Project checkout commit Highbay selected before accepting this target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("previous_target"), tools.FixedField("project_branch")},
+		JSONType:    "string",
+		Description: "Project branch that supplied the commit, absent for a detached checkout.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup")},
+		JSONType:    "object",
+		Description: "The saved setup outcome for the newest target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The target's current setup outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"ready",
+			"stopped",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "Highbay is generating the target base, carrying work, or preparing roles.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The generated base and the roles' working copies are ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "ready",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "Setup stopped after the target was saved. Finish setup resumes work on the same target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("step")},
+		JSONType:    "string",
+		Description: "The stage where setup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "What stopped setup and what the owner can do to retry.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("paused")},
+		JSONType:    "boolean",
+		Description: "Whether Highbay has paused build assignment and checks for the target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("running_attached_workers")},
+		JSONType:    "array",
+		Description: "User-owned worker sessions still observed running after a pause.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("running_attached_workers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "User-owned worker sessions still observed running after a pause.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("running_attached_workers"), tools.DynamicField{}, tools.FixedField("role")},
+		JSONType:    "string",
+		Description: "The worker's build role.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("running_attached_workers"), tools.DynamicField{}, tools.FixedField("handle")},
+		JSONType:    "string",
+		Description: "The worker's registered project handle.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("running_attached_workers"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "The service a Builder is assigned to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers")},
+		JSONType:    "array",
+		Description: "Assigned workers observed unavailable after setup completed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Assigned workers observed unavailable after setup completed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}, tools.FixedField("role")},
+		JSONType:    "string",
+		Description: "The worker's build role.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}, tools.FixedField("handle")},
+		JSONType:    "string",
+		Description: "The worker's registered project handle.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "The service a Builder is assigned to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verifying_run_id")},
+		JSONType:    "string",
+		Description: "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("request_revision")},
 		JSONType:    "string",
 		Description: "Change Card revision the user built.",
@@ -7939,6 +8490,50 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("base_generation")},
 		JSONType:    "integer",
 		Description: "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("adopted_target_id")},
+		JSONType:    "string",
+		Description: "Build target the service's working copy or carried commits have joined.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("update_state")},
+		JSONType:    "string",
+		Description: "Work to join the newest build target. Omitted when the slice has no update in progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("conflict_paths")},
+		JSONType:    "array",
+		Description: "Repository paths the service's Builder must reconcile after carrying work. Empty when no paths conflicted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("slices"), tools.DynamicField{}, tools.FixedField("conflict_paths"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Repository paths the service's Builder must reconcile after carrying work. Empty when no paths conflicted.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9633,6 +10228,26 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("confirmed_by")},
 		JSONType:    "string",
 		Description: "User who confirmed the Change Card.",
@@ -10265,6 +10880,26 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("request_revision")},
@@ -11755,6 +12390,46 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
 		JSONType:    "string",
 		Description: "Bound request_revision when subject_kind is proposal or confirmed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreed_predecessors")},
+		JSONType:    "array",
+		Description: "The first earlier designs whose current agreements keep the reviewed design and commitments. Stops before the first predecessor that has no matching agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreed_predecessors"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first earlier designs whose current agreements keep the reviewed design and commitments. Stops before the first predecessor that has no matching agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreed_predecessors"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreed_predecessors"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("head_commit")},
@@ -17505,54 +18180,24 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build's approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue")},
-		JSONType:    "array",
-		Description: "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}, tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Queued change identifier.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}, tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "The agreed revision the queue will build. A revision the user has not agreed to is never built from the queue.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_queue"), tools.DynamicField{}, tools.FixedField("last_error")},
-		JSONType:    "string",
-		Description: "Why the queue's last automatic start of this change was refused, in the user's terms with the step that resolves it, for example a build dropped after this revision was drafted. Absent until a start is refused. The queue skips a change while it has last_error; reordering the queue or confirming the change again clears it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_paused")},
-		JSONType:    "boolean",
-		Description: "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("open_build")},
 		JSONType:    "object",
-		Description: "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.",
+		Description: "The project's open build and its current revision. Absent after it closes. version changes with it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change being built.",
+		Description: "Change whose evaluated design provides the build's source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Agreed revision being built.",
+		Description: "Exact agreed revision that provides the evaluated design.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("started_at")},
 		JSONType:    "string",
-		Description: "When the build started, as get_build reports it.",
+		Description: "When this numbered build first started.",
 	},
 }
 var listTestWriterAssignmentsPayloadFields = []tools.FieldMetadata{
@@ -19051,6 +19696,26 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("confirmed_by")},
 		JSONType:    "string",
 		Description: "User who confirmed the Change Card.",
@@ -19683,6 +20348,26 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("request_revision")},
@@ -23785,6 +24470,26 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Suggested choices in declaration order.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("confirmed_by")},
 		JSONType:    "string",
 		Description: "User who confirmed the Change Card.",
@@ -24417,6 +25122,26 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Suggested choices in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
+		JSONType:    "array",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("request_revision")},
@@ -30717,6 +31442,14 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -30830,6 +31563,14 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 			}
 			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
@@ -31276,6 +32017,14 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -31389,6 +32138,14 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 			}
 			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
@@ -31534,6 +32291,14 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -31647,6 +32412,14 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 			}
 			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
@@ -32476,6 +33249,14 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -32589,6 +33370,14 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 			}
 			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
@@ -32975,6 +33764,22 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		ComparedWith:        &in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
+	out.AgreedPredecessors = make([]*toolhttp.BuildAgreementTransport, len(in.AgreedPredecessors))
+	for i, val := range in.AgreedPredecessors {
+		if val == nil {
+			out.AgreedPredecessors[i] = nil
+			continue
+		}
+		out.AgreedPredecessors[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+	}
 	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
@@ -33129,6 +33934,22 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		SkepticStatus:       *in.SkepticStatus,
 		ComparedWith:        *in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
+	}
+	out.AgreedPredecessors = make([]*BuildAgreement, len(in.AgreedPredecessors))
+	for i, val := range in.AgreedPredecessors {
+		if val == nil {
+			out.AgreedPredecessors[i] = nil
+			continue
+		}
+		out.AgreedPredecessors[i] = decodeBuildAgreementTransportToBuildAgreement(val)
 	}
 	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
@@ -33856,7 +34677,6 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		InitializingPhase: in.InitializingPhase,
 		DraftState:        in.DraftState,
 		TargetBranch:      in.TargetBranch,
-		BuildPaused:       &in.BuildPaused,
 	}
 	out.Changes = make([]*toolhttp.ChangeSummaryTransport, len(in.Changes))
 	for i, val := range in.Changes {
@@ -33873,14 +34693,6 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 			continue
 		}
 		out.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
-	}
-	out.BuildQueue = make([]*toolhttp.QueuedBuildTransport, len(in.BuildQueue))
-	for i, val := range in.BuildQueue {
-		if val == nil {
-			out.BuildQueue[i] = nil
-			continue
-		}
-		out.BuildQueue[i] = encodeQueuedBuildToQueuedBuildTransport(val)
 	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
@@ -33914,7 +34726,6 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 		InitializingPhase: in.InitializingPhase,
 		DraftState:        in.DraftState,
 		TargetBranch:      in.TargetBranch,
-		BuildPaused:       *in.BuildPaused,
 	}
 	out.Changes = make([]*ChangeSummary, len(in.Changes))
 	for i, val := range in.Changes {
@@ -33931,14 +34742,6 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 			continue
 		}
 		out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
-	}
-	out.BuildQueue = make([]*QueuedBuild, len(in.BuildQueue))
-	for i, val := range in.BuildQueue {
-		if val == nil {
-			out.BuildQueue[i] = nil
-			continue
-		}
-		out.BuildQueue[i] = decodeQueuedBuildTransportToQueuedBuild(val)
 	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = decodeOpenBuildSummaryTransportToOpenBuildSummary(in.OpenBuild)
@@ -34576,6 +35379,14 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -34689,6 +35500,14 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 			}
 			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
@@ -35685,6 +36504,14 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 			out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
 	}
+	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -35798,6 +36625,14 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 			}
 			out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
+	for i, val := range in.BasedOn {
+		if val == nil {
+			out.BasedOn[i] = nil
+			continue
+		}
+		out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if in.SkepticFindings != nil {
 		out.SkepticFindings = make([]*SkepticFinding, len(in.SkepticFindings))
@@ -38022,6 +38857,13 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "based_on":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+			); err != nil {
+				return err
+			}
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -38153,6 +38995,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"ambiguities",
 				"answers",
 				"approval",
+				"based_on",
 				"change_id",
 				"confirmed_by",
 				"design_updates",
@@ -38516,6 +39359,74 @@ func validateProposeChangeResultAgentWrittenTestsTransportJSONValue(path string,
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
 				"notice",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultRootBasedOnJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRootBasedOnJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultChangeRevisionTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultChangeRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultChangeRevisionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the exact saved revision.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
 			})
 		}
 	}
@@ -39875,6 +40786,13 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 			); err != nil {
 				return err
 			}
+		case "based_on":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
+			); err != nil {
+				return err
+			}
 		case "changed_design_files":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39962,6 +40880,7 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"ambiguities",
+				"based_on",
 				"changed_design_files",
 				"draft_answers",
 				"examples",
@@ -44466,20 +45385,6 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
-		case "build_paused":
-			if err := validateBooleanJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.",
-			); err != nil {
-				return err
-			}
-		case "build_queue":
-			if err := validateListChangesResultRootBuildQueueJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.",
-			); err != nil {
-				return err
-			}
 		case "changes":
 			if err := validateListChangesResultRootChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -44511,7 +45416,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "open_build":
 			if err := validateListChangesResultOpenBuildSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.",
+				typed[key], "The project's open build and its current revision. Absent after it closes. version changes with it.",
 			); err != nil {
 				return err
 			}
@@ -44532,8 +45437,6 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"approval_available",
-				"build_paused",
-				"build_queue",
 				"changes",
 				"designing",
 				"draft_state",
@@ -44541,82 +45444,6 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 				"open_build",
 				"target_branch",
 				"version",
-			})
-		}
-	}
-	return nil
-}
-
-// validateListChangesResultRootBuildQueueJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListChangesResultRootBuildQueueJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateListChangesResultQueuedBuildTransportJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateListChangesResultQueuedBuildTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListChangesResultQueuedBuildTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Queued change identifier.",
-			); err != nil {
-				return err
-			}
-		case "last_error":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Why the queue's last automatic start of this change was refused, in the user's terms with the step that resolves it, for example a build dropped after this revision was drafted. Absent until a start is refused. The queue skips a change while it has last_error; reordering the queue or confirming the change again clears it.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The agreed revision the queue will build. A revision the user has not agreed to is never built from the queue.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"last_error",
-				"request_revision",
 			})
 		}
 	}
@@ -44890,21 +45717,21 @@ func validateListChangesResultOpenBuildSummaryTransportJSONValue(path string, va
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change being built.",
+				typed[key], "Change whose evaluated design provides the build's source.",
 			); err != nil {
 				return err
 			}
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Agreed revision being built.",
+				typed[key], "Exact agreed revision that provides the evaluated design.",
 			); err != nil {
 				return err
 			}
 		case "started_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When the build started, as get_build reports it.",
+				typed[key], "When this numbered build first started.",
 			); err != nil {
 				return err
 			}
@@ -45584,6 +46411,13 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
+		case "target_progress":
+			if err := validateGetBuildResultBuildTargetProgressTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Accepted target membership, saved setup state, and whether its build work is paused.",
+			); err != nil {
+				return err
+			}
 		case "test_writer":
 			if err := validateGetBuildResultTestWriterProgressTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -45606,6 +46440,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 				"slices",
 				"started_at",
 				"taking",
+				"target_progress",
 				"test_writer",
 			})
 		}
@@ -45977,6 +46812,13 @@ func validateGetBuildResultBuilderSliceProgressTransportJSONValue(path string, v
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "adopted_target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target the service's working copy or carried commits have joined.",
+			); err != nil {
+				return err
+			}
 		case "base_generation":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -45988,6 +46830,13 @@ func validateGetBuildResultBuilderSliceProgressTransportJSONValue(path string, v
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Git branch where this slice commits its work.",
+			); err != nil {
+				return err
+			}
+		case "conflict_paths":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository paths the service's Builder must reconcile after carrying work. Empty when no paths conflicted.",
 			); err != nil {
 				return err
 			}
@@ -46033,6 +46882,13 @@ func validateGetBuildResultBuilderSliceProgressTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "update_state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Work to join the newest build target. Omitted when the slice has no update in progress.",
+			); err != nil {
+				return err
+			}
 		case "worker_handle":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -46042,14 +46898,17 @@ func validateGetBuildResultBuilderSliceProgressTransportJSONValue(path string, v
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"adopted_target_id",
 				"base_generation",
 				"branch",
+				"conflict_paths",
 				"finding_count",
 				"last_check_at",
 				"last_check_passed",
 				"service_key",
 				"slice_commit",
 				"state",
+				"update_state",
 				"worker_handle",
 			})
 		}
@@ -46271,6 +47130,342 @@ func validateGetBuildResultBuildDroppedTransportJSONValue(path string, value any
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"kept_branches",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetProgressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "paused":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether Highbay has paused build assignment and checks for the target.",
+			); err != nil {
+				return err
+			}
+		case "previous_target":
+			if err := validateGetBuildResultBuildTargetTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier published target when workers are still on it while the newest target is prepared.",
+			); err != nil {
+				return err
+			}
+		case "running_attached_workers":
+			if err := validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "User-owned worker sessions still observed running after a pause.",
+			); err != nil {
+				return err
+			}
+		case "setup":
+			if err := validateGetBuildResultBuildTargetSetupTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The saved setup outcome for the newest target.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateGetBuildResultBuildTargetTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Newest accepted target, including one whose setup is still underway.",
+			); err != nil {
+				return err
+			}
+		case "unavailable_workers":
+			if err := validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned workers observed unavailable after setup completed.",
+			); err != nil {
+				return err
+			}
+		case "verifying_run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"paused",
+				"previous_target",
+				"running_attached_workers",
+				"setup",
+				"target",
+				"unavailable_workers",
+				"verifying_run_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agreements":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "All agreements this target includes, in design order.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The target identity returned to a caller that needs to compare it with the current target.",
+			); err != nil {
+				return err
+			}
+		case "project_branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project branch that supplied the commit, absent for a detached checkout.",
+			); err != nil {
+				return err
+			}
+		case "project_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project checkout commit Highbay selected before accepting this target.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"agreements",
+				"id",
+				"project_branch",
+				"project_commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultBuildWorkerTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildWorkerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildWorkerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "handle":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The worker's registered project handle.",
+			); err != nil {
+				return err
+			}
+		case "role":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The worker's build role.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The service a Builder is assigned to.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"handle",
+				"role",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetSetupTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetSetupTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "progress":
+			if err := validateGetBuildResultBuildTargetSetupTransportProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The target's current setup outcome.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"progress",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetSetupTransportProgressJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetSetupTransportProgressJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"preparing", "ready", "stopped"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "preparing":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "ready":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "stopped":
+		return validateGetBuildResultBuildSetupStateStoppedTransportJSONValue(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"preparing", "ready", "stopped"})
+	}
+}
+
+// validateGetBuildResultBuildSetupStateStoppedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildSetupStateStoppedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What stopped setup and what the owner can do to retry.",
+			); err != nil {
+				return err
+			}
+		case "step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The stage where setup stopped.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"step",
 			})
 		}
 	}
@@ -47831,6 +49026,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "agreed_predecessors":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The first earlier designs whose current agreements keep the reviewed design and commitments. Stops before the first predecessor that has no matching agreement.",
+			); err != nil {
+				return err
+			}
 		case "agreement":
 			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -47849,6 +49051,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Repository commit SHA compared against when compared_with is base_commit.",
+			); err != nil {
+				return err
+			}
+		case "based_on":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
 			); err != nil {
 				return err
 			}
@@ -48050,9 +49259,11 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"agreed_predecessors",
 				"agreement",
 				"areas",
 				"base_commit",
+				"based_on",
 				"baseline_layout_dirty",
 				"change_id",
 				"changes",
@@ -52823,6 +54034,14 @@ func decodeStoryQuestionTransportToStoryQuestion(v *toolhttp.StoryQuestionTransp
 
 	return res
 }
+func decodeChangeRevisionTransportToChangeRevision(v *toolhttp.ChangeRevisionTransport) *ChangeRevision {
+	res := &ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
 func decodeSkepticFindingTransportToSkepticFinding(v *toolhttp.SkepticFindingTransport) *SkepticFinding {
 	res := &SkepticFinding{
 		ID:                     *v.ID,
@@ -52964,6 +54183,14 @@ func decodeProposedRevisionTransportToProposedRevision(v *toolhttp.ProposedRevis
 			}
 			res.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
 		}
+	}
+	res.BasedOn = make([]*ChangeRevision, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*SkepticFinding, len(v.SkepticFindings))
@@ -53428,6 +54655,14 @@ func encodeStoryQuestionToStoryQuestionTransport(v *StoryQuestion) *toolhttp.Sto
 
 	return res
 }
+func encodeChangeRevisionToChangeRevisionTransport(v *ChangeRevision) *toolhttp.ChangeRevisionTransport {
+	res := &toolhttp.ChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
 func encodeSkepticFindingToSkepticFindingTransport(v *SkepticFinding) *toolhttp.SkepticFindingTransport {
 	res := &toolhttp.SkepticFindingTransport{
 		ID:                     &v.ID,
@@ -53573,6 +54808,14 @@ func encodeProposedRevisionToProposedRevisionTransport(v *ProposedRevision) *too
 			}
 			res.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
 		}
+	}
+	res.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*toolhttp.SkepticFindingTransport, len(v.SkepticFindings))
@@ -54080,6 +55323,9 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: *v.RequiredTestCount,
 	}
+	if v.TargetProgress != nil {
+		res.TargetProgress = decodeBuildTargetProgressTransportToBuildTargetProgress(v.TargetProgress)
+	}
 	if v.Slices != nil {
 		res.Slices = make([]*BuilderSliceProgress, len(v.Slices))
 		for i, val := range v.Slices {
@@ -54168,6 +55414,121 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 
 	return res
 }
+func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTargetProgressTransport) *BuildTargetProgress {
+	res := &BuildTargetProgress{
+		Paused:         *v.Paused,
+		VerifyingRunID: v.VerifyingRunID,
+	}
+	res.Target = decodeBuildTargetTransportToBuildTarget(v.Target)
+	if v.PreviousTarget != nil {
+		res.PreviousTarget = decodeBuildTargetTransportToBuildTarget(v.PreviousTarget)
+	}
+	res.Setup = decodeBuildTargetSetupTransportToBuildTargetSetup(v.Setup)
+	res.RunningAttachedWorkers = make([]*BuildWorker, len(v.RunningAttachedWorkers))
+	for i, val := range v.RunningAttachedWorkers {
+		if val == nil {
+			res.RunningAttachedWorkers[i] = nil
+			continue
+		}
+		res.RunningAttachedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+	}
+	res.UnavailableWorkers = make([]*BuildWorker, len(v.UnavailableWorkers))
+	for i, val := range v.UnavailableWorkers {
+		if val == nil {
+			res.UnavailableWorkers[i] = nil
+			continue
+		}
+		res.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+	}
+
+	return res
+}
+func decodeBuildTargetTransportToBuildTarget(v *toolhttp.BuildTargetTransport) *BuildTarget {
+	res := &BuildTarget{
+		ID:            BuildTargetID(*v.ID),
+		ProjectCommit: *v.ProjectCommit,
+		ProjectBranch: v.ProjectBranch,
+	}
+	res.Agreements = make([]*BuildAgreement, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+	}
+
+	return res
+}
+func decodeBuildAgreementTransportToBuildAgreement(v *toolhttp.BuildAgreementTransport) *BuildAgreement {
+	res := &BuildAgreement{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+func decodeBuildTargetSetupTransportToBuildTargetSetup(v *toolhttp.BuildTargetSetupTransport) *BuildTargetSetup {
+	res := &BuildTargetSetup{}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *BuildSetupPreparing
+		if actual != nil {
+			obj = decodeBuildSetupPreparingTransportToBuildSetupPreparing(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*BuildSetupPreparing)(obj))
+		res.Progress = u
+	case "ready":
+		actual, _ := v.Progress.AsReady()
+		var obj *BuildSetupReady
+		if actual != nil {
+			obj = decodeBuildSetupReadyTransportToBuildSetupReady(actual)
+		}
+		u := res.Progress
+		u.SetReady((*BuildSetupReady)(obj))
+		res.Progress = u
+	case "stopped":
+		actual, _ := v.Progress.AsStopped()
+		var obj *BuildSetupStateStopped
+		if actual != nil {
+			obj = decodeBuildSetupStateStoppedTransportToBuildSetupStateStopped(actual)
+		}
+		u := res.Progress
+		u.SetStopped((*BuildSetupStateStopped)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *toolhttp.BuildSetupPreparingTransport) *BuildSetupPreparing {
+	res := &BuildSetupPreparing{}
+
+	return res
+}
+func decodeBuildSetupReadyTransportToBuildSetupReady(v *toolhttp.BuildSetupReadyTransport) *BuildSetupReady {
+	res := &BuildSetupReady{}
+
+	return res
+}
+func decodeBuildSetupStateStoppedTransportToBuildSetupStateStopped(v *toolhttp.BuildSetupStateStoppedTransport) *BuildSetupStateStopped {
+	res := &BuildSetupStateStopped{
+		Step:   *v.Step,
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+func decodeBuildWorkerTransportToBuildWorker(v *toolhttp.BuildWorkerTransport) *BuildWorker {
+	res := &BuildWorker{
+		Role:       *v.Role,
+		Handle:     *v.Handle,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
 func decodeBuilderSliceProgressTransportToBuilderSliceProgress(v *toolhttp.BuilderSliceProgressTransport) *BuilderSliceProgress {
 	res := &BuilderSliceProgress{
 		ServiceKey:      *v.ServiceKey,
@@ -54175,10 +55536,19 @@ func decodeBuilderSliceProgressTransportToBuilderSliceProgress(v *toolhttp.Build
 		WorkerHandle:    v.WorkerHandle,
 		Branch:          v.Branch,
 		BaseGeneration:  *v.BaseGeneration,
+		UpdateState:     v.UpdateState,
 		SliceCommit:     v.SliceCommit,
 		LastCheckPassed: v.LastCheckPassed,
 		LastCheckAt:     v.LastCheckAt,
 		FindingCount:    *v.FindingCount,
+	}
+	if v.AdoptedTargetID != nil {
+		adoptedTargetID := BuildTargetID(*v.AdoptedTargetID)
+		res.AdoptedTargetID = &adoptedTargetID
+	}
+	res.ConflictPaths = make([]string, len(v.ConflictPaths))
+	for i, val := range v.ConflictPaths {
+		res.ConflictPaths[i] = val
 	}
 
 	return res
@@ -54410,6 +55780,9 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: &v.RequiredTestCount,
 	}
+	if v.TargetProgress != nil {
+		res.TargetProgress = encodeBuildTargetProgressToBuildTargetProgressTransport(v.TargetProgress)
+	}
 	if v.Slices != nil {
 		res.Slices = make([]*toolhttp.BuilderSliceProgressTransport, len(v.Slices))
 		for i, val := range v.Slices {
@@ -54500,6 +55873,124 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 
 	return res
 }
+func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgress) *toolhttp.BuildTargetProgressTransport {
+	res := &toolhttp.BuildTargetProgressTransport{
+		Paused:         &v.Paused,
+		VerifyingRunID: v.VerifyingRunID,
+	}
+	res.Target = encodeBuildTargetToBuildTargetTransport(v.Target)
+	if v.PreviousTarget != nil {
+		res.PreviousTarget = encodeBuildTargetToBuildTargetTransport(v.PreviousTarget)
+	}
+	res.Setup = encodeBuildTargetSetupToBuildTargetSetupTransport(v.Setup)
+	res.RunningAttachedWorkers = make([]*toolhttp.BuildWorkerTransport, len(v.RunningAttachedWorkers))
+	for i, val := range v.RunningAttachedWorkers {
+		if val == nil {
+			res.RunningAttachedWorkers[i] = nil
+			continue
+		}
+		res.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
+	res.UnavailableWorkers = make([]*toolhttp.BuildWorkerTransport, len(v.UnavailableWorkers))
+	for i, val := range v.UnavailableWorkers {
+		if val == nil {
+			res.UnavailableWorkers[i] = nil
+			continue
+		}
+		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
+
+	return res
+}
+func encodeBuildTargetToBuildTargetTransport(v *BuildTarget) *toolhttp.BuildTargetTransport {
+	res := &toolhttp.BuildTargetTransport{
+		ProjectCommit: &v.ProjectCommit,
+		ProjectBranch: v.ProjectBranch,
+	}
+	id := toolhttp.BuildTargetIDTransport(v.ID)
+	res.ID = &id
+	res.Agreements = make([]*toolhttp.BuildAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+	}
+
+	return res
+}
+func encodeBuildAgreementToBuildAgreementTransport(v *BuildAgreement) *toolhttp.BuildAgreementTransport {
+	res := &toolhttp.BuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+func encodeBuildTargetSetupToBuildTargetSetupTransport(v *BuildTargetSetup) *toolhttp.BuildTargetSetupTransport {
+	res := &toolhttp.BuildTargetSetupTransport{}
+	var progressValue toolhttp.BuildSetupState
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *toolhttp.BuildSetupPreparingTransport
+		if actual != nil {
+			obj = encodeBuildSetupPreparingToBuildSetupPreparingTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*toolhttp.BuildSetupPreparingTransport)(obj))
+		progressValue = u
+	case "ready":
+		actual, _ := v.Progress.AsReady()
+		var obj *toolhttp.BuildSetupReadyTransport
+		if actual != nil {
+			obj = encodeBuildSetupReadyToBuildSetupReadyTransport(actual)
+		}
+		u := progressValue
+		u.SetReady((*toolhttp.BuildSetupReadyTransport)(obj))
+		progressValue = u
+	case "stopped":
+		actual, _ := v.Progress.AsStopped()
+		var obj *toolhttp.BuildSetupStateStoppedTransport
+		if actual != nil {
+			obj = encodeBuildSetupStateStoppedToBuildSetupStateStoppedTransport(actual)
+		}
+		u := progressValue
+		u.SetStopped((*toolhttp.BuildSetupStateStoppedTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *toolhttp.BuildSetupPreparingTransport {
+	res := &toolhttp.BuildSetupPreparingTransport{}
+
+	return res
+}
+func encodeBuildSetupReadyToBuildSetupReadyTransport(v *BuildSetupReady) *toolhttp.BuildSetupReadyTransport {
+	res := &toolhttp.BuildSetupReadyTransport{}
+
+	return res
+}
+func encodeBuildSetupStateStoppedToBuildSetupStateStoppedTransport(v *BuildSetupStateStopped) *toolhttp.BuildSetupStateStoppedTransport {
+	res := &toolhttp.BuildSetupStateStoppedTransport{
+		Step:   &v.Step,
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+func encodeBuildWorkerToBuildWorkerTransport(v *BuildWorker) *toolhttp.BuildWorkerTransport {
+	res := &toolhttp.BuildWorkerTransport{
+		Role:       &v.Role,
+		Handle:     &v.Handle,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
 func encodeBuilderSliceProgressToBuilderSliceProgressTransport(v *BuilderSliceProgress) *toolhttp.BuilderSliceProgressTransport {
 	res := &toolhttp.BuilderSliceProgressTransport{
 		ServiceKey:      &v.ServiceKey,
@@ -54507,10 +55998,19 @@ func encodeBuilderSliceProgressToBuilderSliceProgressTransport(v *BuilderSlicePr
 		WorkerHandle:    v.WorkerHandle,
 		Branch:          v.Branch,
 		BaseGeneration:  &v.BaseGeneration,
+		UpdateState:     v.UpdateState,
 		SliceCommit:     v.SliceCommit,
 		LastCheckPassed: v.LastCheckPassed,
 		LastCheckAt:     v.LastCheckAt,
 		FindingCount:    &v.FindingCount,
+	}
+	if v.AdoptedTargetID != nil {
+		adoptedTargetID := toolhttp.BuildTargetIDTransport(*v.AdoptedTargetID)
+		res.AdoptedTargetID = &adoptedTargetID
+	}
+	res.ConflictPaths = make([]string, len(v.ConflictPaths))
+	for i, val := range v.ConflictPaths {
+		res.ConflictPaths[i] = val
 	}
 
 	return res
@@ -56974,15 +58474,6 @@ func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChange
 
 	return res
 }
-func decodeQueuedBuildTransportToQueuedBuild(v *toolhttp.QueuedBuildTransport) *QueuedBuild {
-	res := &QueuedBuild{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		LastError:       v.LastError,
-	}
-
-	return res
-}
 func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSummaryTransport) *OpenBuildSummary {
 	res := &OpenBuildSummary{
 		ChangeID:        *v.ChangeID,
@@ -57022,15 +58513,6 @@ func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *toolht
 		Summary:         &v.Summary,
 		SubmittedAt:     &v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
-	}
-
-	return res
-}
-func encodeQueuedBuildToQueuedBuildTransport(v *QueuedBuild) *toolhttp.QueuedBuildTransport {
-	res := &toolhttp.QueuedBuildTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		LastError:       v.LastError,
 	}
 
 	return res

@@ -102,6 +102,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("version", String, "Opaque current workspace version to pass to wait_for_changes.")
 	Attribute("team", TeamSnapshot, "The project team's last observed role states and Chorus connectivity.")
 	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes whose first agreement is still being designed or reviewed.")
+	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including proposals the owner chose to review later.")
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
@@ -114,6 +115,6 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
-	Required("version", "team", "designing", "ready_agreements", "waiting_agreements", "preparing_agreements",
+	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "waiting", "unreadable")
 })

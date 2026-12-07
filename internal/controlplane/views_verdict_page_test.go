@@ -37,11 +37,12 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhig
 	if err != nil {
 		return nil, err
 	}
-	row := &genhighbay.WorkspaceChange{ChangeID: record.card.ChangeID, Summary: record.card.Summary}
 	open := &genhighbay.OpenBuildSummary{
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}
-	addWorkspaceBuild(overview, row, open, view)
+	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
+	addWorkspaceBuild(overview, record.card.Summary, open, view, target)
+	overview.AgreementSummaries = summaries
 	return overview, nil
 }
 

@@ -40,50 +40,50 @@ const (
 // TransplantOntoBase replays the commits between oldBase and tipCommit onto
 // newBase purely in Git's object store, returning the resulting commit ID on
 // top of newBase without touching any working tree or branch ref. When Git
-// reports a content conflict (merge-tree exit 1), conflict is true and err is
+// reports a content conflict (merge-tree exit 1), the paths are returned and err is
 // nil so callers can report explicit recovery steps while leaving all files
 // untouched.
 func TransplantOntoBase(
 	ctx context.Context, project, oldBase, newBase, tipCommit string,
-) (newTip string, conflict bool, err error) {
+) (newTip string, conflictPaths []string, err error) {
 	oldB, err := requireCommit(ctx, project, oldBase)
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	newB, err := requireCommit(ctx, project, newBase)
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	tip, err := requireCommit(ctx, project, tipCommit)
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	descends, err := isAncestor(ctx, project, oldB, tip)
 	if err != nil {
-		return "", false, fmt.Errorf("check ancestry of slice %s from base %s: %w", tip, oldB, err)
+		return "", nil, fmt.Errorf("check ancestry of slice %s from base %s: %w", tip, oldB, err)
 	}
 	if !descends {
-		return "", false, fmt.Errorf("slice commit %s does not descend from base %s", tip, oldB)
+		return "", nil, fmt.Errorf("slice commit %s does not descend from base %s", tip, oldB)
 	}
 	if tip == oldB || oldB == newB {
 		if oldB == newB {
-			return tip, false, nil
+			return tip, nil, nil
 		}
-		return newB, false, nil
+		return newB, nil, nil
 	}
 	merges, err := readGit(ctx, project, "rev-list", "--merges", oldB+".."+tip)
 	if err != nil {
-		return "", false, fmt.Errorf("inspect merge commits on slice %s: %w", tip, err)
+		return "", nil, fmt.Errorf("inspect merge commits on slice %s: %w", tip, err)
 	}
 	if merges != "" {
 		return transplantNetTree(ctx, project, oldB, newB, tip)
 	}
 	revOut, err := readGit(ctx, project, "rev-list", "--reverse", oldB+".."+tip)
 	if err != nil {
-		return "", false, fmt.Errorf("list commits on slice %s: %w", tip, err)
+		return "", nil, fmt.Errorf("list commits on slice %s: %w", tip, err)
 	}
 	if revOut == "" {
-		return newB, false, nil
+		return newB, nil, nil
 	}
 	cur := newB
 	prevParent := oldB
@@ -91,22 +91,22 @@ func TransplantOntoBase(
 		if c == "" {
 			continue
 		}
-		mergedTree, hasConflict, mErr := mergeTreeOnto(ctx, project, prevParent, cur, c)
-		if mErr != nil || hasConflict {
-			return "", hasConflict, mErr
+		mergedTree, paths, mErr := mergeTreeOnto(ctx, project, prevParent, cur, c)
+		if mErr != nil || len(paths) > 0 {
+			return "", paths, mErr
 		}
 		msg, mErr := readCommitMessage(ctx, project, c)
 		if mErr != nil {
-			return "", false, mErr
+			return "", nil, mErr
 		}
 		nextCommit, cErr := git(ctx, project, nil, "commit-tree", "--no-gpg-sign", mergedTree, "-p", cur, "-m", msg)
 		if cErr != nil {
-			return "", false, fmt.Errorf("write transplanted slice commit: %w", cErr)
+			return "", nil, fmt.Errorf("write transplanted slice commit: %w", cErr)
 		}
 		cur = nextCommit
 		prevParent = c
 	}
-	return cur, false, nil
+	return cur, nil, nil
 }
 
 // CheckSliceOwnedPaths compares commit against baseCommit in project and
@@ -290,7 +290,7 @@ func CreateCandidateCommit(
 		if mErr != nil {
 			return "", mErr
 		}
-		if conflict {
+		if len(conflict) > 0 {
 			return "", fmt.Errorf("slice %s (%s) conflicts with another slice when assembling candidate on %s", svc, sliceID, baseID)
 		}
 		next, cErr := git(ctx, project, nil, "commit-tree", "--no-gpg-sign", mergedTree, "-p", baseID, "-m", "stage "+svc)
@@ -466,7 +466,8 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
-	if conflict {
+	if len(conflict) > 0 {
+		facts.ConflictPaths = conflict
 		return SliceRebaseConflict, "", facts, nil
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
@@ -632,36 +633,40 @@ func isEarlierBuilderBranch(rawBranch string, detached bool, n int) bool {
 // single commit when oldB..tip contains merge commits.
 func transplantNetTree(
 	ctx context.Context, project, oldB, newB, tip string,
-) (string, bool, error) {
+) (string, []string, error) {
 	mergedTree, conflict, err := mergeTreeOnto(ctx, project, oldB, newB, tip)
-	if err != nil || conflict {
+	if err != nil || len(conflict) > 0 {
 		return "", conflict, err
 	}
 	msg, err := readCommitMessage(ctx, project, tip)
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	commit, err := git(ctx, project, nil, "commit-tree", "--no-gpg-sign", mergedTree, "-p", newB, "-m", msg)
 	if err != nil {
-		return "", false, fmt.Errorf("write transplanted slice commit: %w", err)
+		return "", nil, fmt.Errorf("write transplanted slice commit: %w", err)
 	}
-	return commit, false, nil
+	return commit, nil, nil
 }
 
 // mergeTreeOnto runs 3-way object-store merge of commit onto onto using base
-// as the merge base, returning the merged tree OID or conflict == true on exit 1.
+// as the merge base, returning the merged tree OID or the conflicting paths.
 func mergeTreeOnto(
 	ctx context.Context, project, base, onto, commit string,
-) (tree string, conflict bool, err error) {
-	out, err := git(ctx, project, nil, "merge-tree", "--write-tree", "--merge-base="+base, onto, commit)
+) (tree string, conflictPaths []string, err error) {
+	out, err := git(ctx, project, nil, "merge-tree", "--write-tree", "--name-only", "-z", "--merge-base="+base, onto, commit)
+	tree, rest, _ := strings.Cut(out, "\x00")
 	switch {
 	case err == nil:
-		line, _, _ := strings.Cut(out, "\n")
-		return strings.TrimSpace(line), false, nil
+		return strings.TrimSpace(tree), nil, nil
 	case exitCode(err) == 1:
-		return "", true, nil
+		paths, _, _ := strings.Cut(rest, "\x00\x00")
+		if tree != "" && paths != "" {
+			return "", strings.Split(paths, "\x00"), nil
+		}
+		return "", nil, fmt.Errorf("read conflicting paths from merge-tree: %w", err)
 	default:
-		return "", false, fmt.Errorf("merge-tree %s onto %s (base %s): %w", commit, onto, base, err)
+		return "", nil, fmt.Errorf("merge-tree %s onto %s (base %s): %w", commit, onto, base, err)
 	}
 }
 

@@ -25,12 +25,12 @@ func (c *ControlPlane) ResumeBuild(
 	}
 	work, cancel := c.buildStartDeadline(accepted)
 	defer cancel()
-	target, moved, err := c.resumeBuildTarget(work, string(p.TargetID))
+	target, preparing, err := c.resumeBuildTarget(work, string(p.TargetID))
 	if err != nil {
 		finish()
 		return nil, err
 	}
-	if moved {
+	if preparing {
 		go c.prepareAcceptedTargets(accepted, finish, team)
 		return c.readBuildTarget(ctx, team, target.ID)
 	}
@@ -102,7 +102,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
-	return target, moved, nil
+	return target, len(saved.PendingTargets) > 0, nil
 }
 
 // projectCheckout returns a local branch name or an empty name on a detached

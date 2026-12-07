@@ -342,14 +342,14 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		ReviewVerificationEndpoint: transport.ReviewVerification(),
 		ApproveAndMergeEndpoint:    transport.ApproveAndMerge(),
 		ConfirmIntentEndpoint:      transport.ConfirmIntent(),
-		StartBuildEndpoint:         transport.StartBuild(),
+		AddToBuildEndpoint:         transport.AddToBuild(),
+		GetWorkspaceEndpoint:       transport.GetWorkspace(),
 		GetBuildEndpoint:           transport.GetBuild(),
 		DropBuildEndpoint:          transport.DropBuild(),
 		GetTestFindingsEndpoint:    transport.GetTestFindings(),
 		ListChangesEndpoint:        transport.ListChanges(),
 		GetChangeEndpoint:          transport.GetChange(),
 		ApproveMergeEndpoint:       transport.ApproveMerge(),
-		SetBuildPausedEndpoint:     transport.SetBuildPaused(),
 	}
 	seen, err := j.user.GetTeam(ctx)
 	require.NoError(t, err, "the user's session reads the team")
@@ -389,14 +389,15 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 		"the guide's flow is in its draft, not in the project's design")
 }
 
-// startBuild waits for the build queue to start the build of the confirmed
-// revision, build 1, which agreeing queued, then connects the builder and the
+// startBuild adds the confirmed agreement to a new build, then connects the builder and the
 // test writer with the roles and credentials that start registered, and has
 // each read its assignment. The start makes both working copies on build 1's
 // branches without changing the project's git status. The Test Writer reads
 // the required scenarios and their concrete examples from its assignment.
 func (j *wholeJourney) startBuild(t *testing.T) {
-	started := j.awaitQueuedBuild(t, j.changeID)
+	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.changeID, j.confirmed))
+	require.NoError(t, err)
+	started := j.awaitBuild(t, j.changeID)
 	assert.Equal(t, j.confirmed, started.RequestRevision)
 	assert.True(t, started.InForce)
 	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")

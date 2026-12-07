@@ -66,6 +66,8 @@ type (
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
 		// StartBuildWorkers starts missing workers only for the specified ready target.
 		StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error
+		// AssignmentNotified reports whether Chorus accepted a notice for this generation.
+		AssignmentNotified(AssignmentGeneration) bool
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
 		EnsureSkeptic(context.Context) error
@@ -724,7 +726,15 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	var saved buildFile
 	var found bool
 	if loadErr == nil {
-		saved, found, loadErr = c.cards.loadOpenBuild()
+		var state projectBuilds
+		state, loadErr = c.cards.loadProjectBuilds()
+		if state.Current != nil {
+			saved, found = *state.Current, true
+		} else if count := len(state.Finished); count > 0 {
+			finished := state.Finished[count-1]
+			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
+			result.Merged, result.Dropped = finished.Merged, !finished.Merged
+		}
 	}
 	if loadErr == nil && found {
 		var record storedChangeCard
@@ -840,43 +850,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 						if activeIdx >= 0 {
 							sl := saved.Slices[activeIdx]
 							if !sl.Read || sl.PendingBaseGen != nil {
-								var (
-									generation string
-									gErr       error
-								)
-								noticeKind := sl.RepairNoticeKind
-								if sl.PendingBaseGen != nil {
-									noticeKind = ""
-								}
-								if noticeKind != "" && saved.LastRepairedRunID != "" {
-									generation, gErr = studioRepairGeneration(saved, saved.LastRepairedRunID, noticeKind, ws.Slot)
-								} else {
-									pendingGen := -1
-									if sl.PendingBaseGen != nil {
-										pendingGen = *sl.PendingBaseGen
-									}
-									generation, gErr = assignmentGeneration(struct {
-										Change, Revision string
-										Started          time.Time
-										Slot             int
-										ServiceKey       string
-										BaseGen          int
-										PendingGen       int
-										Accepted         string
-										RepairRunID      string
-										NoticeKind       string
-									}{
-										saved.ChangeID, saved.RequestRevision, saved.StartedAt,
-										ws.Slot, sl.ServiceKey, sl.BaseGeneration, pendingGen, saved.TestWriter.Commit,
-										saved.LastRepairedRunID, noticeKind,
-									})
-								}
+								owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
 								if gErr != nil {
 									return TeamAssignments{}, gErr
 								}
-								result.Unread = append(result.Unread, AssignmentGeneration{
-									Role: "builder", Handle: ws.Handle, Generation: generation, NoticeKind: noticeKind,
-								})
+								result.Unread = append(result.Unread, owed)
 							}
 						} else if slotWork {
 							if !saved.Builder.Read {

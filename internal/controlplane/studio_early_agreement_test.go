@@ -36,11 +36,10 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 		view, err := startedBuild(held, taking)
 		require.NoError(t, err)
 		overview := &genhighbay.WorkspaceOverview{}
-		row := &genhighbay.WorkspaceChange{ChangeID: agreed.ChangeID, Summary: agreed.Summary}
 		open := &genhighbay.OpenBuildSummary{
 			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, StartedAt: view.StartedAt,
 		}
-		addWorkspaceBuild(overview, row, open, view)
+		addWorkspaceBuild(overview, agreed.Summary, open, view, nil)
 		require.Len(t, overview.Waiting, 1)
 		result, ok := overview.Waiting[0].Request.AsVerdict()
 		require.True(t, ok)

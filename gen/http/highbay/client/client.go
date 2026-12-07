@@ -276,13 +276,45 @@ type Client struct {
 	// report_tests_finished endpoint.
 	ReportTestsFinishedDoer goahttp.Doer
 
-	// SetBuildQueue Doer is the HTTP client used to make requests to the
-	// set_build_queue endpoint.
-	SetBuildQueueDoer goahttp.Doer
+	// DeferProposal Doer is the HTTP client used to make requests to the
+	// defer_proposal endpoint.
+	DeferProposalDoer goahttp.Doer
 
-	// SetBuildPaused Doer is the HTTP client used to make requests to the
-	// set_build_paused endpoint.
-	SetBuildPausedDoer goahttp.Doer
+	// AddToBuild Doer is the HTTP client used to make requests to the add_to_build
+	// endpoint.
+	AddToBuildDoer goahttp.Doer
+
+	// PauseBuild Doer is the HTTP client used to make requests to the pause_build
+	// endpoint.
+	PauseBuildDoer goahttp.Doer
+
+	// ResumeBuild Doer is the HTTP client used to make requests to the
+	// resume_build endpoint.
+	ResumeBuildDoer goahttp.Doer
+
+	// FinishBuildSetup Doer is the HTTP client used to make requests to the
+	// finish_build_setup endpoint.
+	FinishBuildSetupDoer goahttp.Doer
+
+	// StartBuildWorkers Doer is the HTTP client used to make requests to the
+	// start_build_workers endpoint.
+	StartBuildWorkersDoer goahttp.Doer
+
+	// SetAsideChange Doer is the HTTP client used to make requests to the
+	// set_aside_change endpoint.
+	SetAsideChangeDoer goahttp.Doer
+
+	// RestoreSetAsideChange Doer is the HTTP client used to make requests to the
+	// restore_set_aside_change endpoint.
+	RestoreSetAsideChangeDoer goahttp.Doer
+
+	// RebuildFromScratch Doer is the HTTP client used to make requests to the
+	// rebuild_from_scratch endpoint.
+	RebuildFromScratchDoer goahttp.Doer
+
+	// RunChecksAgain Doer is the HTTP client used to make requests to the
+	// run_checks_again endpoint.
+	RunChecksAgainDoer goahttp.Doer
 
 	// ReviewVerification Doer is the HTTP client used to make requests to the
 	// review_verification endpoint.
@@ -440,8 +472,16 @@ func NewClient(
 		WaitForTestWriterAssignmentDoer: doer,
 		GetTestWriterAssignmentDoer:     doer,
 		ReportTestsFinishedDoer:         doer,
-		SetBuildQueueDoer:               doer,
-		SetBuildPausedDoer:              doer,
+		DeferProposalDoer:               doer,
+		AddToBuildDoer:                  doer,
+		PauseBuildDoer:                  doer,
+		ResumeBuildDoer:                 doer,
+		FinishBuildSetupDoer:            doer,
+		StartBuildWorkersDoer:           doer,
+		SetAsideChangeDoer:              doer,
+		RestoreSetAsideChangeDoer:       doer,
+		RebuildFromScratchDoer:          doer,
+		RunChecksAgainDoer:              doer,
 		ReviewVerificationDoer:          doer,
 		GetStudioSnapshotDoer:           doer,
 		AnswerDecisionDoer:              doer,
@@ -1890,15 +1930,15 @@ func (c *Client) ReportTestsFinished() goa.Endpoint {
 	}
 }
 
-// SetBuildQueue returns an endpoint that makes HTTP requests to the highbay
-// service set_build_queue server.
-func (c *Client) SetBuildQueue() goa.Endpoint {
+// DeferProposal returns an endpoint that makes HTTP requests to the highbay
+// service defer_proposal server.
+func (c *Client) DeferProposal() goa.Endpoint {
 	var (
-		encodeRequest  = EncodeSetBuildQueueRequest(c.encoder)
-		decodeResponse = DecodeSetBuildQueueResponse(c.decoder, c.RestoreResponseBody)
+		encodeRequest  = EncodeDeferProposalRequest(c.encoder)
+		decodeResponse = DecodeDeferProposalResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildSetBuildQueueRequest(ctx, v)
+		req, err := c.BuildDeferProposalRequest(ctx, v)
 		if err != nil {
 			return nil, err
 		}
@@ -1906,23 +1946,23 @@ func (c *Client) SetBuildQueue() goa.Endpoint {
 		if err != nil {
 			return nil, err
 		}
-		resp, err := c.SetBuildQueueDoer.Do(req)
+		resp, err := c.DeferProposalDoer.Do(req)
 		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "set_build_queue", err)
+			return nil, goahttp.ErrRequestError("highbay", "defer_proposal", err)
 		}
 		return decodeResponse(resp)
 	}
 }
 
-// SetBuildPaused returns an endpoint that makes HTTP requests to the highbay
-// service set_build_paused server.
-func (c *Client) SetBuildPaused() goa.Endpoint {
+// AddToBuild returns an endpoint that makes HTTP requests to the highbay
+// service add_to_build server.
+func (c *Client) AddToBuild() goa.Endpoint {
 	var (
-		encodeRequest  = EncodeSetBuildPausedRequest(c.encoder)
-		decodeResponse = DecodeSetBuildPausedResponse(c.decoder, c.RestoreResponseBody)
+		encodeRequest  = EncodeAddToBuildRequest(c.encoder)
+		decodeResponse = DecodeAddToBuildResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildSetBuildPausedRequest(ctx, v)
+		req, err := c.BuildAddToBuildRequest(ctx, v)
 		if err != nil {
 			return nil, err
 		}
@@ -1930,9 +1970,171 @@ func (c *Client) SetBuildPaused() goa.Endpoint {
 		if err != nil {
 			return nil, err
 		}
-		resp, err := c.SetBuildPausedDoer.Do(req)
+		resp, err := c.AddToBuildDoer.Do(req)
 		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "set_build_paused", err)
+			return nil, goahttp.ErrRequestError("highbay", "add_to_build", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// PauseBuild returns an endpoint that makes HTTP requests to the highbay
+// service pause_build server.
+func (c *Client) PauseBuild() goa.Endpoint {
+	var (
+		decodeResponse = DecodePauseBuildResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildPauseBuildRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.PauseBuildDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "pause_build", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ResumeBuild returns an endpoint that makes HTTP requests to the highbay
+// service resume_build server.
+func (c *Client) ResumeBuild() goa.Endpoint {
+	var (
+		decodeResponse = DecodeResumeBuildResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildResumeBuildRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ResumeBuildDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "resume_build", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// FinishBuildSetup returns an endpoint that makes HTTP requests to the highbay
+// service finish_build_setup server.
+func (c *Client) FinishBuildSetup() goa.Endpoint {
+	var (
+		decodeResponse = DecodeFinishBuildSetupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildFinishBuildSetupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.FinishBuildSetupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "finish_build_setup", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartBuildWorkers returns an endpoint that makes HTTP requests to the
+// highbay service start_build_workers server.
+func (c *Client) StartBuildWorkers() goa.Endpoint {
+	var (
+		decodeResponse = DecodeStartBuildWorkersResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartBuildWorkersRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartBuildWorkersDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_build_workers", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetAsideChange returns an endpoint that makes HTTP requests to the highbay
+// service set_aside_change server.
+func (c *Client) SetAsideChange() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetAsideChangeRequest(c.encoder)
+		decodeResponse = DecodeSetAsideChangeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetAsideChangeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetAsideChangeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "set_aside_change", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RestoreSetAsideChange returns an endpoint that makes HTTP requests to the
+// highbay service restore_set_aside_change server.
+func (c *Client) RestoreSetAsideChange() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRestoreSetAsideChangeRequest(c.encoder)
+		decodeResponse = DecodeRestoreSetAsideChangeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRestoreSetAsideChangeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RestoreSetAsideChangeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "restore_set_aside_change", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RebuildFromScratch returns an endpoint that makes HTTP requests to the
+// highbay service rebuild_from_scratch server.
+func (c *Client) RebuildFromScratch() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRebuildFromScratchResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRebuildFromScratchRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RebuildFromScratchDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "rebuild_from_scratch", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RunChecksAgain returns an endpoint that makes HTTP requests to the highbay
+// service run_checks_again server.
+func (c *Client) RunChecksAgain() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRunChecksAgainResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRunChecksAgainRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RunChecksAgainDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "run_checks_again", err)
 		}
 		return decodeResponse(resp)
 	}

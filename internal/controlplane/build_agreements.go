@@ -53,10 +53,10 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			for _, accepted := range target.Agreements {
 				member[accepted] = struct{}{}
 			}
-			if held != nil && held.Taking.Kind() == genhighbay.BuildTakingKindMerged {
+			if held != nil && held.Taking.Kind() == genhighbay.BuildDispositionKindMerged {
 				previousProjectCommit = target.ProjectCommit
 				merged = target.Agreements
-			} else if held == nil || held.Taking.Kind() != genhighbay.BuildTakingKindDropped {
+			} else if held == nil || held.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
 				members = target.Agreements
 			}
 		}
@@ -92,12 +92,8 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			continue
 		}
 		visible = append(visible, agreement)
-		if previousProjectCommit != "" && record.madeFrom.Start.ProjectCommit == previousProjectCommit {
-			groups.Preparing = append(groups.Preparing, agreement.reference())
-			prefixReady = false
-			continue
-		}
 		basis := changeRevisions(record.card.BasedOn)
+		coversMerge := false
 		// A merged prefix now belongs to the project. Its exact agreement IDs
 		// still identify the design the Architect and Skeptic combined.
 		if len(merged) != 0 && len(basis) >= len(merged) {
@@ -107,7 +103,13 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			}
 			if reconciled {
 				basis = basis[len(merged):]
+				coversMerge = true
 			}
+		}
+		if previousProjectCommit != "" && record.madeFrom.Start.ProjectCommit == previousProjectCommit && !coversMerge {
+			groups.Preparing = append(groups.Preparing, agreement.reference())
+			prefixReady = false
+			continue
 		}
 		before := prefixBeforeChange(prefix, agreement.ChangeID)
 		matches, err := designBasisMatches(basis, before, cards)

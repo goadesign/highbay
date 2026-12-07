@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 
 	"go.opentelemetry.io/otel/codes"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -22,6 +24,20 @@ func (c *ControlPlane) prepareAcceptedTargets(ctx context.Context, finish func()
 	if err := c.prepareTargetTransitions(ctx, team); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "prepare build target")
+		return
+	}
+	c.mu.RLock()
+	saved, found, err := c.cards.loadOpenBuild()
+	c.mu.RUnlock()
+	if err == nil && found && !saved.Paused && saved.TargetSetup.State == "ready" {
+		target := saved.newestAcceptedTarget()
+		if target != nil {
+			err = team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(target.ID))
+		}
+	}
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "start prepared build workers")
 	}
 }
 
@@ -70,7 +86,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	c.mu.RUnlock()
 	step := "prepare_base"
 	defer func() {
-		if resultErr != nil {
+		if resultErr != nil && c.serverCtx.Err() == nil {
 			failure := buildTargetSetup{State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error()))}
 			resultErr = errors.Join(resultErr, c.stopTargetAfterFailure(next.ID, failure))
 		}
@@ -113,7 +129,17 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
 			continue
 		}
+		next.RecheckingService = slice.ServiceKey
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
 		carry[slice.ServiceKey] = c.transplantAndRecheckSlice(ctx, repo, prefix, generation, saved.CurrentBaseCommit(), next.BaseCommit, slice)
+	}
+	if next.RecheckingService != "" {
+		next.RecheckingService = ""
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -143,7 +169,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 
 	step = "prepare_workers"
 	updated := transitionBuild(saved, next, revision, generation, carry)
-	if err := c.prepareTransitionRoles(ctx, team, updated, next, workspace); err != nil {
+	if err := c.prepareTransitionRoles(ctx, team, updated, next, workspace, prefix); err != nil {
 		return err
 	}
 	return c.publishTargetRecord(ctx, next, updated)
@@ -157,6 +183,7 @@ func (c *ControlPlane) holdTargetCopies(ctx context.Context) (func(), error) {
 		for _, turn := range slices.Backward(turns) {
 			<-turn
 		}
+		turns = nil
 	}
 	for _, turn := range append(c.builderSlotTurns[:], c.workingCopyTurn) {
 		if turn == nil {
@@ -279,31 +306,39 @@ func transitionBuild(
 // prepareTransitionRoles ensures only newly required copies are created.
 // Existing assigned copies join the new target when their worker reads it.
 func (c *ControlPlane) prepareTransitionRoles(
-	ctx context.Context, team Team, updated buildFile, target buildTargetTransition, workspace string,
+	ctx context.Context, team Team, updated buildFile, target buildTargetTransition, workspace, prefix string,
 ) error {
 	var builders []BuilderWorkerSlot
-	for _, slice := range updated.Slices {
-		if slice.WorkerSlot < 0 || !isWorkingSliceState(slice.State) {
+	for _, slot := range updated.WorkerSlots {
+		idx := activeSliceIndexForSlot(updated, slot.Slot)
+		if idx < 0 {
+			idx = lastCheckedSliceIndexForSlot(updated, slot.Slot)
+		}
+		if idx < 0 {
 			continue
 		}
-		role := testwriter.BuilderSlotRole(slice.WorkerSlot)
+		slice := updated.Slices[idx]
+		role := testwriter.BuilderSlotRole(slot.Slot)
 		branch := testwriter.SliceBranch(updated.Number, slice.ServiceKey)
 		copy, exists, err := testwriter.InspectCopy(ctx, workspace, role, branch)
 		if err != nil {
 			return err
 		}
+		folder := copy.Project()
 		if !exists {
 			// An assigned but unavailable Builder keeps its previous work.
 			// Restarting the role is the project owner's explicit recovery.
 			if slice.PendingBaseGen != nil {
-				continue
-			}
-			copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, target.BaseCommit)
-			if err != nil {
-				return err
+				folder = filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
+			} else {
+				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, target.BaseCommit)
+				if err != nil {
+					return err
+				}
+				folder = copy.Project()
 			}
 		}
-		builders = append(builders, BuilderWorkerSlot{Slot: slice.WorkerSlot, Folder: copy.Project(), ServiceKey: slice.ServiceKey})
+		builders = append(builders, BuilderWorkerSlot{Slot: slot.Slot, Folder: folder, ServiceKey: slice.ServiceKey})
 	}
 	var tester string
 	if updated.Roles != buildRolesBuilderOnly {
@@ -319,7 +354,7 @@ func (c *ControlPlane) prepareTransitionRoles(
 	if len(builders) > 0 {
 		return team.RegisterBuildRoles(ctx, SliceBuilders{Builders: builders, TestWriterFolder: tester})
 	}
-	return nil
+	return errors.New("The prepared service slices have no Builder slot to take the build.")
 }
 
 // publishTargetRecord installs the target and its assignments together. An

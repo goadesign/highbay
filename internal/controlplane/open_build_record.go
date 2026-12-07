@@ -150,6 +150,8 @@ type (
 		FindingCount int `json:"finding_count"`
 		// Findings retains actionable failure notes for the Builder when a transplant re-check demotes the slice.
 		Findings []string `json:"findings,omitempty"`
+		// ConflictPaths keeps the paths Git refused to carry to the current target.
+		ConflictPaths []string `json:"conflict_paths,omitempty"`
 		// RepairNoticeKind retains NoticeVerificationRepair or NoticeVerificationHoldout
 		// when verification failure reopens this slice so sibling Builders still receive
 		// the exact repair/holdout notice even if another slot reopened the build first.
@@ -495,10 +497,12 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 	return nil
 }
 
-// testsBaseCommit returns the immutable contract base commit for .highbay-tests:
-// highbay/base-<n>-g0 on a Studio build (which already pins the design and
-// generated contracts), or Base on a pre-Studio build.
+// testsBaseCommit returns the immutable base that pins the Tester's design
+// and generated contracts for the published target.
 func (b buildFile) testsBaseCommit() string {
+	if count := len(b.Targets); count > 0 {
+		return b.Targets[count-1].BaseCommit
+	}
 	if b.StudioBuild {
 		if c := b.BaseCommits[0]; c != "" {
 			return c

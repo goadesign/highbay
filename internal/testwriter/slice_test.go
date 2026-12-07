@@ -318,7 +318,7 @@ func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
 
 	transplanted, conflict, err := TransplantOntoBase(t.Context(), repo, base1, base2, oldHead)
 	require.NoError(t, err)
-	require.False(t, conflict)
+	require.Empty(t, conflict)
 
 	// Dirty tree refuses without touching dirty file or moving branch.
 	dirtyPath := filepath.Join(wc.Project(), "services", "s1", "wip.go")
@@ -436,7 +436,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	// Merging foreignCommit from highbay/build-1-s1 into highbay/build-2 must be caught!
 	mergedForeignTree, conflict, err := mergeTreeOnto(t.Context(), repo, base0, assembled, foreignCommit)
 	require.NoError(t, err)
-	require.False(t, conflict)
+	require.Empty(t, conflict)
 	badCandidate, err := git(t.Context(), repo, nil, "commit-tree", "--no-gpg-sign", mergedForeignTree, "-p", assembled, "-p", foreignCommit, "-m", " Sneak build 1 slice")
 	require.NoError(t, err)
 	runGit(t, repo, "update-ref", "refs/heads/"+BuilderRole.Branch(2), badCandidate)

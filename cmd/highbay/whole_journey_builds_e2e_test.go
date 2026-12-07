@@ -176,40 +176,21 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	j.approvePassedRun(t)
 }
 
-// refuseSecondBuild has the user hold the build queue, the guide draft,
-// evaluate and propose a second change and the user confirm it while build 1
-// is open and unmerged, which queues it behind build 1, then the user build
-// it. The start is refused with previous_change_open, whose body names
-// build 1's change and gives the page what it shows to merge: the passed
-// run's candidate commit and tests commit, each with the branch it was
-// verified on. The second change has no build, and build 1 is as it was.
+// refuseSecondBuild agrees to a change while another target is open. A
+// stale start from a page that saw no open build returns that target's
+// exact membership and leaves both the agreement and current work intact.
 func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
-	// The user holds the queue so the start below is the only one tried.
-	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	j.muffinID, _, j.muffin = j.agreeChange(t, journeyMuffinProposal)
-	list, err := j.user.ListChanges(stepContext(t, journeyQuickWait))
+	workspace, err := j.user.GetWorkspace(stepContext(t, journeyQuickWait))
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.QueuedBuild{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, list.BuildQueue,
-		"agreeing queues the second change behind build 1")
-	require.NotNil(t, list.OpenBuild, "build 1 holds the queue")
-	assert.Equal(t, j.changeID, list.OpenBuild.ChangeID)
-	// The call is a build start whatever it answers, so it waits as one does.
-	_, err = j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
-		ChangeID: j.muffinID, RequestRevision: j.muffin,
-	})
-	var refused *genhighbay.OpenBuildRefusal
-	require.ErrorAs(t, err, &refused, "another change's build is refused while build 1 is open")
-	assert.Equal(t, "previous_change_open", refused.Name)
-	assert.Equal(t, fmt.Sprintf(
-		"Change %s still has an open build. Merge a passed run or drop that build before building %s.",
-		j.changeID, j.muffinID), refused.Message)
-	assert.Equal(t, j.changeID, refused.ChangeID, "the refusal names the open build's change")
-	require.NotNil(t, refused.Build)
-	assert.Equal(t, j.startedAt, refused.Build.StartedAt, "the refusal names build 1, which Drop would take")
-	assert.Equal(t, j.confirmed, refused.Build.RequestRevision)
-	assert.Equal(t, j.passedTaking(), refused.Build.Taking,
-		"the refusal gives the passed run's commits to merge and their branches")
+	assert.Equal(t, []*genhighbay.BuildAgreement{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, workspace.WaitingAgreements)
+	require.NotNil(t, workspace.OpenBuild)
+	require.NotNil(t, workspace.OpenBuild.TargetProgress)
+	assert.Equal(t, j.changeID, workspace.OpenBuild.ChangeID)
+	_, err = j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.muffinID, j.muffin))
+	var refused *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &refused)
+	assert.Equal(t, workspace.OpenBuild.TargetProgress.Target, refused.Target)
 
 	ctx := stepContext(t, journeyQuickWait)
 	second, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.muffinID})
@@ -385,6 +366,8 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 // commit is not in its history.
 func (j *wholeJourney) buildThirdChange(t *testing.T) {
 	j.bagelID, _, j.bagel = j.agreeChange(t, journeyBagelProposal)
+	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.bagelID, j.bagel))
+	require.NoError(t, err)
 	j.startNextBuild(t, j.bagelID, j.bagel, len(journeyBagelProposal.flows))
 	j.joinBuild(t, j.bagelID, j.bagel, 3, []string{"prices_cookie", "prices_scone", "prices_bagel"})
 
@@ -399,7 +382,7 @@ func (j *wholeJourney) buildThirdChange(t *testing.T) {
 		"the leftover commit holds the untracked file and the uncommitted edit")
 	assert.Equal(t, journeyLeftoverNotes, runTestGit(t, j.dir, "show", leftover+":"+journeyLeftoverFile))
 	assert.Contains(t, runTestGit(t, j.dir, "show", leftover+":"+journeyServicePath), journeyMuffinPrice)
-	_, err := os.Stat(filepath.Join(j.builderFolder, journeyLeftoverFile))
+	_, err = os.Stat(filepath.Join(j.builderFolder, journeyLeftoverFile))
 	assert.ErrorIs(t, err, fs.ErrNotExist, "the untracked file stays on build 2's branch, not in the copy")
 	assert.NotContains(t, journeyFile(t, filepath.Join(j.builderFolder, journeyServicePath)),
 		"muffin", "the uncommitted edit stays on build 2's branch, not in the copy")
@@ -484,16 +467,11 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, p
 	return changeID, proposed.RequestRevision, confirmed.RequestRevision
 }
 
-// startNextBuild has the build queue start change at revision once the
-// project's open build is merged or dropped, resuming the queue when the user
-// held it. It checks that both workers have assignments for the confirmed
-// revision and the user's project remains at its merged commit.
+// startNextBuild checks both workers' assignments for the next ready target
+// and that the user's project remains at its merged commit.
 func (j *wholeJourney) startNextBuild(t *testing.T, change, revision string, flows int) {
 	t.Helper()
-	// Resuming is a no-op when the user did not hold the queue.
-	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: false})
-	require.NoError(t, err)
-	started := j.awaitQueuedBuild(t, change)
+	started := j.awaitBuild(t, change)
 	builder, tests := journeyCopyState(t, j.builderFolder), journeyCopyState(t, j.testsFolder)
 	assert.Equal(t, revision, started.RequestRevision)
 	assert.True(t, started.InForce)

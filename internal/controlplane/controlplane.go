@@ -285,6 +285,8 @@ type (
 		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
+		// deferredProposalRevision is the exact proposal the owner chose to review later.
+		deferredProposalRevision string
 		// designHistory maps prior revision IDs to the evaluation and design they held.
 		designHistory map[string]savedHistoricalDesign
 		// editableDocuments identifies the saved text each local editor copy came from.
@@ -847,6 +849,9 @@ func newWithWorkspaceGitTimeout(
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()
+	if err := cp.resumeSavedBuildSetup(); err != nil {
+		return nil, errors.Join(err, cp.Close())
+	}
 	cp.designUpdateWake = make(chan struct{}, 1)
 	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
 	return cp, nil

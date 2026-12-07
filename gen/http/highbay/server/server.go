@@ -84,8 +84,16 @@ type Server struct {
 	WaitForTestWriterAssignment http.Handler
 	GetTestWriterAssignment     http.Handler
 	ReportTestsFinished         http.Handler
-	SetBuildQueue               http.Handler
-	SetBuildPaused              http.Handler
+	DeferProposal               http.Handler
+	AddToBuild                  http.Handler
+	PauseBuild                  http.Handler
+	ResumeBuild                 http.Handler
+	FinishBuildSetup            http.Handler
+	StartBuildWorkers           http.Handler
+	SetAsideChange              http.Handler
+	RestoreSetAsideChange       http.Handler
+	RebuildFromScratch          http.Handler
+	RunChecksAgain              http.Handler
 	ReviewVerification          http.Handler
 	GetStudioSnapshot           http.Handler
 	AnswerDecision              http.Handler
@@ -201,8 +209,16 @@ func New(
 			{"WaitForTestWriterAssignment", "GET", "/assignment-updates/test-writer"},
 			{"GetTestWriterAssignment", "GET", "/assignments/test-writer/{change_id}"},
 			{"ReportTestsFinished", "POST", "/assignments/test-writer/{change_id}/finished"},
-			{"SetBuildQueue", "PUT", "/builds/queue"},
-			{"SetBuildPaused", "PUT", "/builds/paused"},
+			{"DeferProposal", "POST", "/changes/{change_id}/defer"},
+			{"AddToBuild", "POST", "/build/target"},
+			{"PauseBuild", "POST", "/build/target/{target_id}/pause"},
+			{"ResumeBuild", "POST", "/build/target/{target_id}/resume"},
+			{"FinishBuildSetup", "POST", "/build/target/{target_id}/finish-setup"},
+			{"StartBuildWorkers", "POST", "/build/target/{target_id}/start-workers"},
+			{"SetAsideChange", "POST", "/build/set-aside"},
+			{"RestoreSetAsideChange", "POST", "/build/set-aside/restore"},
+			{"RebuildFromScratch", "POST", "/build/target/{target_id}/rebuild"},
+			{"RunChecksAgain", "POST", "/build/target/{target_id}/check-again"},
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
 			{"AnswerDecision", "POST", "/changes/{change_id}/decisions/answer"},
@@ -285,8 +301,16 @@ func New(
 		WaitForTestWriterAssignment: NewWaitForTestWriterAssignmentHandler(e.WaitForTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentHandler(e.GetTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
 		ReportTestsFinished:         NewReportTestsFinishedHandler(e.ReportTestsFinished, mux, decoder, encoder, errhandler, formatter),
-		SetBuildQueue:               NewSetBuildQueueHandler(e.SetBuildQueue, mux, decoder, encoder, errhandler, formatter),
-		SetBuildPaused:              NewSetBuildPausedHandler(e.SetBuildPaused, mux, decoder, encoder, errhandler, formatter),
+		DeferProposal:               NewDeferProposalHandler(e.DeferProposal, mux, decoder, encoder, errhandler, formatter),
+		AddToBuild:                  NewAddToBuildHandler(e.AddToBuild, mux, decoder, encoder, errhandler, formatter),
+		PauseBuild:                  NewPauseBuildHandler(e.PauseBuild, mux, decoder, encoder, errhandler, formatter),
+		ResumeBuild:                 NewResumeBuildHandler(e.ResumeBuild, mux, decoder, encoder, errhandler, formatter),
+		FinishBuildSetup:            NewFinishBuildSetupHandler(e.FinishBuildSetup, mux, decoder, encoder, errhandler, formatter),
+		StartBuildWorkers:           NewStartBuildWorkersHandler(e.StartBuildWorkers, mux, decoder, encoder, errhandler, formatter),
+		SetAsideChange:              NewSetAsideChangeHandler(e.SetAsideChange, mux, decoder, encoder, errhandler, formatter),
+		RestoreSetAsideChange:       NewRestoreSetAsideChangeHandler(e.RestoreSetAsideChange, mux, decoder, encoder, errhandler, formatter),
+		RebuildFromScratch:          NewRebuildFromScratchHandler(e.RebuildFromScratch, mux, decoder, encoder, errhandler, formatter),
+		RunChecksAgain:              NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
 		AnswerDecision:              NewAnswerDecisionHandler(e.AnswerDecision, mux, decoder, encoder, errhandler, formatter),
@@ -376,8 +400,16 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.WaitForTestWriterAssignment = m(s.WaitForTestWriterAssignment)
 	s.GetTestWriterAssignment = m(s.GetTestWriterAssignment)
 	s.ReportTestsFinished = m(s.ReportTestsFinished)
-	s.SetBuildQueue = m(s.SetBuildQueue)
-	s.SetBuildPaused = m(s.SetBuildPaused)
+	s.DeferProposal = m(s.DeferProposal)
+	s.AddToBuild = m(s.AddToBuild)
+	s.PauseBuild = m(s.PauseBuild)
+	s.ResumeBuild = m(s.ResumeBuild)
+	s.FinishBuildSetup = m(s.FinishBuildSetup)
+	s.StartBuildWorkers = m(s.StartBuildWorkers)
+	s.SetAsideChange = m(s.SetAsideChange)
+	s.RestoreSetAsideChange = m(s.RestoreSetAsideChange)
+	s.RebuildFromScratch = m(s.RebuildFromScratch)
+	s.RunChecksAgain = m(s.RunChecksAgain)
 	s.ReviewVerification = m(s.ReviewVerification)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
 	s.AnswerDecision = m(s.AnswerDecision)
@@ -466,8 +498,16 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountWaitForTestWriterAssignmentHandler(mux, h.WaitForTestWriterAssignment)
 	MountGetTestWriterAssignmentHandler(mux, h.GetTestWriterAssignment)
 	MountReportTestsFinishedHandler(mux, h.ReportTestsFinished)
-	MountSetBuildQueueHandler(mux, h.SetBuildQueue)
-	MountSetBuildPausedHandler(mux, h.SetBuildPaused)
+	MountDeferProposalHandler(mux, h.DeferProposal)
+	MountAddToBuildHandler(mux, h.AddToBuild)
+	MountPauseBuildHandler(mux, h.PauseBuild)
+	MountResumeBuildHandler(mux, h.ResumeBuild)
+	MountFinishBuildSetupHandler(mux, h.FinishBuildSetup)
+	MountStartBuildWorkersHandler(mux, h.StartBuildWorkers)
+	MountSetAsideChangeHandler(mux, h.SetAsideChange)
+	MountRestoreSetAsideChangeHandler(mux, h.RestoreSetAsideChange)
+	MountRebuildFromScratchHandler(mux, h.RebuildFromScratch)
+	MountRunChecksAgainHandler(mux, h.RunChecksAgain)
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
 	MountAnswerDecisionHandler(mux, h.AnswerDecision)
@@ -3836,21 +3876,21 @@ func NewReportTestsFinishedHandler(
 	})
 }
 
-// MountSetBuildQueueHandler configures the mux to serve the "highbay" service
-// "set_build_queue" endpoint.
-func MountSetBuildQueueHandler(mux goahttp.Muxer, h http.Handler) {
+// MountDeferProposalHandler configures the mux to serve the "highbay" service
+// "defer_proposal" endpoint.
+func MountDeferProposalHandler(mux goahttp.Muxer, h http.Handler) {
 	f, ok := h.(http.HandlerFunc)
 	if !ok {
 		f = func(w http.ResponseWriter, r *http.Request) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("PUT", "/builds/queue", f)
+	mux.Handle("POST", "/changes/{change_id}/defer", f)
 }
 
-// NewSetBuildQueueHandler creates a HTTP handler which loads the HTTP request
-// and calls the "highbay" service "set_build_queue" endpoint.
-func NewSetBuildQueueHandler(
+// NewDeferProposalHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "defer_proposal" endpoint.
+func NewDeferProposalHandler(
 	endpoint goa.Endpoint,
 	mux goahttp.Muxer,
 	decoder func(*http.Request) goahttp.Decoder,
@@ -3859,13 +3899,13 @@ func NewSetBuildQueueHandler(
 	formatter func(ctx context.Context, err error) goahttp.Statuser,
 ) http.Handler {
 	var (
-		decodeRequest  = DecodeSetBuildQueueRequest(mux, decoder)
-		encodeResponse = EncodeSetBuildQueueResponse(encoder)
-		encodeError    = EncodeSetBuildQueueError(encoder, formatter)
+		decodeRequest  = DecodeDeferProposalRequest(mux, decoder)
+		encodeResponse = EncodeDeferProposalResponse(encoder)
+		encodeError    = EncodeDeferProposalError(encoder, formatter)
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "set_build_queue")
+		ctx = context.WithValue(ctx, goa.MethodKey, "defer_proposal")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
@@ -3889,21 +3929,21 @@ func NewSetBuildQueueHandler(
 	})
 }
 
-// MountSetBuildPausedHandler configures the mux to serve the "highbay" service
-// "set_build_paused" endpoint.
-func MountSetBuildPausedHandler(mux goahttp.Muxer, h http.Handler) {
+// MountAddToBuildHandler configures the mux to serve the "highbay" service
+// "add_to_build" endpoint.
+func MountAddToBuildHandler(mux goahttp.Muxer, h http.Handler) {
 	f, ok := h.(http.HandlerFunc)
 	if !ok {
 		f = func(w http.ResponseWriter, r *http.Request) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("PUT", "/builds/paused", f)
+	mux.Handle("POST", "/build/target", f)
 }
 
-// NewSetBuildPausedHandler creates a HTTP handler which loads the HTTP request
-// and calls the "highbay" service "set_build_paused" endpoint.
-func NewSetBuildPausedHandler(
+// NewAddToBuildHandler creates a HTTP handler which loads the HTTP request and
+// calls the "highbay" service "add_to_build" endpoint.
+func NewAddToBuildHandler(
 	endpoint goa.Endpoint,
 	mux goahttp.Muxer,
 	decoder func(*http.Request) goahttp.Decoder,
@@ -3912,13 +3952,437 @@ func NewSetBuildPausedHandler(
 	formatter func(ctx context.Context, err error) goahttp.Statuser,
 ) http.Handler {
 	var (
-		decodeRequest  = DecodeSetBuildPausedRequest(mux, decoder)
-		encodeResponse = EncodeSetBuildPausedResponse(encoder)
-		encodeError    = EncodeSetBuildPausedError(encoder, formatter)
+		decodeRequest  = DecodeAddToBuildRequest(mux, decoder)
+		encodeResponse = EncodeAddToBuildResponse(encoder)
+		encodeError    = EncodeAddToBuildError(encoder, formatter)
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "set_build_paused")
+		ctx = context.WithValue(ctx, goa.MethodKey, "add_to_build")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountPauseBuildHandler configures the mux to serve the "highbay" service
+// "pause_build" endpoint.
+func MountPauseBuildHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/pause", f)
+}
+
+// NewPauseBuildHandler creates a HTTP handler which loads the HTTP request and
+// calls the "highbay" service "pause_build" endpoint.
+func NewPauseBuildHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodePauseBuildRequest(mux, decoder)
+		encodeResponse = EncodePauseBuildResponse(encoder)
+		encodeError    = EncodePauseBuildError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "pause_build")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountResumeBuildHandler configures the mux to serve the "highbay" service
+// "resume_build" endpoint.
+func MountResumeBuildHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/resume", f)
+}
+
+// NewResumeBuildHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "resume_build" endpoint.
+func NewResumeBuildHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeResumeBuildRequest(mux, decoder)
+		encodeResponse = EncodeResumeBuildResponse(encoder)
+		encodeError    = EncodeResumeBuildError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "resume_build")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountFinishBuildSetupHandler configures the mux to serve the "highbay"
+// service "finish_build_setup" endpoint.
+func MountFinishBuildSetupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/finish-setup", f)
+}
+
+// NewFinishBuildSetupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "finish_build_setup" endpoint.
+func NewFinishBuildSetupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeFinishBuildSetupRequest(mux, decoder)
+		encodeResponse = EncodeFinishBuildSetupResponse(encoder)
+		encodeError    = EncodeFinishBuildSetupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "finish_build_setup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStartBuildWorkersHandler configures the mux to serve the "highbay"
+// service "start_build_workers" endpoint.
+func MountStartBuildWorkersHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/start-workers", f)
+}
+
+// NewStartBuildWorkersHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "start_build_workers" endpoint.
+func NewStartBuildWorkersHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStartBuildWorkersRequest(mux, decoder)
+		encodeResponse = EncodeStartBuildWorkersResponse(encoder)
+		encodeError    = EncodeStartBuildWorkersError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "start_build_workers")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSetAsideChangeHandler configures the mux to serve the "highbay" service
+// "set_aside_change" endpoint.
+func MountSetAsideChangeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/set-aside", f)
+}
+
+// NewSetAsideChangeHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "set_aside_change" endpoint.
+func NewSetAsideChangeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSetAsideChangeRequest(mux, decoder)
+		encodeResponse = EncodeSetAsideChangeResponse(encoder)
+		encodeError    = EncodeSetAsideChangeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "set_aside_change")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRestoreSetAsideChangeHandler configures the mux to serve the "highbay"
+// service "restore_set_aside_change" endpoint.
+func MountRestoreSetAsideChangeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/set-aside/restore", f)
+}
+
+// NewRestoreSetAsideChangeHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "restore_set_aside_change" endpoint.
+func NewRestoreSetAsideChangeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRestoreSetAsideChangeRequest(mux, decoder)
+		encodeResponse = EncodeRestoreSetAsideChangeResponse(encoder)
+		encodeError    = EncodeRestoreSetAsideChangeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "restore_set_aside_change")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRebuildFromScratchHandler configures the mux to serve the "highbay"
+// service "rebuild_from_scratch" endpoint.
+func MountRebuildFromScratchHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/rebuild", f)
+}
+
+// NewRebuildFromScratchHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "rebuild_from_scratch" endpoint.
+func NewRebuildFromScratchHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRebuildFromScratchRequest(mux, decoder)
+		encodeResponse = EncodeRebuildFromScratchResponse(encoder)
+		encodeError    = EncodeRebuildFromScratchError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "rebuild_from_scratch")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRunChecksAgainHandler configures the mux to serve the "highbay" service
+// "run_checks_again" endpoint.
+func MountRunChecksAgainHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/check-again", f)
+}
+
+// NewRunChecksAgainHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "run_checks_again" endpoint.
+func NewRunChecksAgainHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRunChecksAgainRequest(mux, decoder)
+		encodeResponse = EncodeRunChecksAgainResponse(encoder)
+		encodeError    = EncodeRunChecksAgainError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "run_checks_again")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
