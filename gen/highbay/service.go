@@ -508,9 +508,9 @@ type Service interface {
 	// directly in their coding session. Reusing the same words in the same session
 	// while that brief still has no proposal returns its identity.
 	BeginChange(context.Context, *BeginChangePayload) (res *BegunChange, err error)
-	// Open the saved brief and its local attachment paths for the Architect. The
-	// first read records when the Architect opened the brief so the workspace can
-	// report it.
+	// Open the original brief and its local attachment paths for the project's
+	// Architect and Skeptic. An Architect's first read records delivery so the
+	// workspace can report it. A Skeptic read leaves delivery unchanged.
 	GetBrief(context.Context, *GetBriefPayload) (res *ArchitectBrief, err error)
 	// Save the Architect's proposed system scope and outcomes for a brief before
 	// its first proposal. Updating the report leaves the original brief and
@@ -944,18 +944,18 @@ type ApproveMergePayload struct {
 
 // ArchitectBrief is the result type of the highbay service get_brief method.
 type ArchitectBrief struct {
-	// Server-issued identity to name in propose_change.
+	// Server-issued identity of the change the person described.
 	ChangeID string
 	// The person's submitted words.
 	Brief string
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*ArchitectBriefFile
-	// The current saved direction, when the Architect has already reported
-	// outcomes for this brief.
+	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomes
 }
 
-// A brief attachment the Architect can read on this computer.
+// A brief attachment the project's Architect and Skeptic can read on this
+// computer.
 type ArchitectBriefFile struct {
 	// Original file name supplied by the person.
 	Name string
@@ -4737,7 +4737,8 @@ type TestCoverageStatement struct {
 	// scenario's required_tests[].example_ids; empty when this statement names
 	// only answers.
 	ExampleIds []TestCoverageReference
-	// Interaction or assertion the writer says exercises these requirements.
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in the verdict and the merged design.
 	Explanation string
 }
 
@@ -6371,14 +6372,13 @@ func validatejsonArchitectBriefFileTransport(value *jsonArchitectBriefFileTransp
 
 // jsonArchitectBriefTransport stores JSON fields until they have been validated.
 type jsonArchitectBriefTransport struct {
-	// Server-issued identity to name in propose_change.
+	// Server-issued identity of the change the person described.
 	ChangeID *string `json:"change_id"`
 	// The person's submitted words.
 	Brief *string `json:"brief"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*jsonArchitectBriefFileTransport `json:"attachments"`
-	// The current saved direction, when the Architect has already reported
-	// outcomes for this brief.
+	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *jsonBriefOutcomesTransport `json:"outcomes,omitempty"`
 }
 
@@ -16393,7 +16393,8 @@ type jsonTestCoverageStatementTransport struct {
 	// scenario's required_tests[].example_ids; empty when this statement names
 	// only answers.
 	ExampleIds []*jsonTestCoverageReferenceTransport `json:"example_ids"`
-	// Interaction or assertion the writer says exercises these requirements.
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in the verdict and the merged design.
 	Explanation *string `json:"explanation"`
 }
 
@@ -69380,14 +69381,14 @@ func validateArchitectBriefJSONValue(path string, value any, description string)
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-issued identity to name in propose_change.",
+				typed[key], "Server-issued identity of the change the person described.",
 			); err != nil {
 				return err
 			}
 		case "outcomes":
 			if err := validateArchitectBriefJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The current saved direction, when the Architect has already reported outcomes for this brief.",
+				typed[key], "The saved design direction, returned to the Architect after they report it.",
 			); err != nil {
 				return err
 			}
@@ -74026,7 +74027,7 @@ func validateChangeBuildJSONValue25(path string, value any, description string) 
 		case "explanation":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Interaction or assertion the writer says exercises these requirements.",
+				typed[key], "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 			); err != nil {
 				return err
 			}

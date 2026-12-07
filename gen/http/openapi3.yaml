@@ -19774,7 +19774,7 @@ paths:
             tags:
                 - highbay
             summary: get_brief highbay
-            description: Open the saved brief and its local attachment paths for the Architect. The first read records when the Architect opened the brief so the workspace can report it.
+            description: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.
             operationId: highbay#get_brief
             parameters:
                 - name: change_id
@@ -45916,11 +45916,11 @@ components:
                     example: Rerum illum est itaque est eaque optio.
                 change_id:
                     type: string
-                    description: Server-issued identity to name in propose_change.
+                    description: Server-issued identity of the change the person described.
                     example: Reiciendis dicta ut nobis quidem.
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
-            description: The submitted words and files for one change, available only to its Architect.
+            description: The submitted words and files for one change, available to its project's Architect and Skeptic.
             example:
                 attachments:
                     - name: Iure illo rerum non rerum molestiae et.
@@ -45967,7 +45967,7 @@ components:
                     type: string
                     description: Absolute path to the saved file.
                     example: Sit incidunt ipsa.
-            description: A brief attachment the Architect can read on this computer.
+            description: A brief attachment the project's Architect and Skeptic can read on this computer.
             example:
                 name: Iure illo rerum non rerum molestiae et.
                 path: Sit incidunt ipsa.
@@ -79729,7 +79729,7 @@ components:
                         - s
                 explanation:
                     type: string
-                    description: Interaction or assertion the writer says exercises these requirements.
+                    description: Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.
                     example: mn
                     minLength: 1
                 question_ids:

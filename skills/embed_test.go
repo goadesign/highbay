@@ -15,7 +15,7 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	t.Parallel()
 
 	md := string(HighbaySkillMD)
-	assert.Contains(t, md, "define a `Decision` at the flow or step it affects in `design/stories/`\n  and send `analysis.ambiguities: []`.")
+	assert.Contains(t, md, "choices in `Decision` and send `analysis.ambiguities: []`.")
 	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
 	assert.NotContains(t, md, "integration choice in `ambiguities`")
 	// Only a Change Card ambiguity's answer arrives in pending_answers.
@@ -39,9 +39,9 @@ func TestSkillKeepsProductWritingPlain(t *testing.T) {
 	md := string(HighbaySkillMD)
 	assert.Contains(t, md, "Keep `summary` to one or two short sentences")
 	assert.Contains(t, md, "Use bullets for separate points in design docs and chat.")
-	assert.Contains(t, md, "Draft the design for each change from what the user provided before asking")
+	assert.Contains(t, md, "Read `highbay://golden-path` before drafting.")
 	assert.Contains(t, md, "terms such as Story, pin, Change Card, and request revision out of")
-	assert.Contains(t, md, "Ask each open design question on the Highbay page.")
+	assert.Contains(t, md, "Ask the person's questions on the Highbay page.")
 	assert.Contains(t, md, "Give each note a short title that names the consequence.")
 	for _, obsolete := range []string{"Decision Pins", "pin open choices", "2–4 plain sentences"} {
 		assert.NotContains(t, md, obsolete)

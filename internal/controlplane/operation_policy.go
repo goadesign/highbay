@@ -49,7 +49,7 @@ var operationRoles = map[string][]CallerKind{
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
-	"begin_change": {CallerGuide}, "get_brief": {CallerGuide},
+	"begin_change": {CallerGuide}, "get_brief": {CallerGuide, CallerSkeptic},
 	"record_brief_outcomes": {CallerGuide},
 	"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
 	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},

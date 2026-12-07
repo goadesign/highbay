@@ -1806,14 +1806,13 @@ type BeginChangeResponseBody struct {
 // GetBriefResponseBody is the type of the "highbay" service "get_brief"
 // endpoint HTTP response body.
 type GetBriefResponseBody struct {
-	// Server-issued identity to name in propose_change.
+	// Server-issued identity of the change the person described.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// The person's submitted words.
 	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*ArchitectBriefFileResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
-	// The current saved direction, when the Architect has already reported
-	// outcomes for this brief.
+	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
 
@@ -10893,7 +10892,8 @@ type TestCoverageStatementResponseBody struct {
 	// scenario's required_tests[].example_ids; empty when this statement names
 	// only answers.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
-	// Interaction or assertion the writer says exercises these requirements.
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in the verdict and the merged design.
 	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
 }
 
@@ -12124,7 +12124,8 @@ type TestCoverageStatementRequestBody struct {
 	// scenario's required_tests[].example_ids; empty when this statement names
 	// only answers.
 	ExampleIds []string `form:"example_ids" json:"example_ids" xml:"example_ids"`
-	// Interaction or assertion the writer says exercises these requirements.
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in the verdict and the merged design.
 	Explanation string `form:"explanation" json:"explanation" xml:"explanation"`
 }
 

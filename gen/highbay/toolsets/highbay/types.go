@@ -442,14 +442,13 @@ type (
 	}
 	// GetBriefResult defines the JSON result for the highbay.get_brief tool.
 	GetBriefResult = struct {
-		// Server-issued identity to name in propose_change.
+		// Server-issued identity of the change the person described.
 		ChangeID string
 		// The person's submitted words.
 		Brief string
 		// The local files submitted with the brief, in attachment order.
 		Attachments []*ArchitectBriefFile
-		// The current saved direction, when the Architect has already reported
-		// outcomes for this brief.
+		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomes
 	}
 	// GetBuildPayload defines the JSON payload for the highbay.get_build tool.
@@ -3410,7 +3409,8 @@ type (
 		// scenario's required_tests[].example_ids; empty when this statement names
 		// only answers.
 		ExampleIds []TestCoverageReference
-		// Interaction or assertion the writer says exercises these requirements.
+		// Plain-language interaction or outcome the writer says exercises these
+		// requirements. The person reads it in the verdict and the merged design.
 		Explanation string
 	}
 	// TestWriterAssignmentSummary is a nested type used by the generated JSON contract.

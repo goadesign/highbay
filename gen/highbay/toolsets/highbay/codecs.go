@@ -7977,12 +7977,12 @@ var getBriefPayloadFields = []tools.FieldMetadata{
 var getBriefResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The submitted words and files for one change, available only to its Architect.",
+		Description: "The submitted words and files for one change, available to its project's Architect and Skeptic.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Server-issued identity to name in propose_change.",
+		Description: "Server-issued identity of the change the person described.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("brief")},
@@ -8012,7 +8012,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes")},
 		JSONType:    "object",
-		Description: "The current saved direction, when the Architect has already reported outcomes for this brief.",
+		Description: "The saved design direction, returned to the Architect after they report it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("revision")},
@@ -9518,7 +9518,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17954,7 +17954,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 	},
 }
 var getVerificationPayloadFields = []tools.FieldMetadata{
@@ -22597,7 +22597,7 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 	},
 }
 var reportTestsFinishedResultFields = []tools.FieldMetadata{
@@ -23891,7 +23891,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -47304,14 +47304,14 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-issued identity to name in propose_change.",
+				typed[key], "Server-issued identity of the change the person described.",
 			); err != nil {
 				return err
 			}
 		case "outcomes":
 			if err := validateGetBriefResultBriefOutcomesTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The current saved direction, when the Architect has already reported outcomes for this brief.",
+				typed[key], "The saved design direction, returned to the Architect after they report it.",
 			); err != nil {
 				return err
 			}
@@ -48059,7 +48059,7 @@ func validateGetBuildResultTestCoverageStatementTransportJSONValue(path string, 
 		case "explanation":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Interaction or assertion the writer says exercises these requirements.",
+				typed[key], "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 			); err != nil {
 				return err
 			}

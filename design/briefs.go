@@ -80,21 +80,21 @@ var BriefSubmissionRecord = Type("BriefSubmissionRecord", func() {
 	Required("submission")
 })
 
-// ArchitectBriefFile tells the local Architect where to read one file the person attached.
+// ArchitectBriefFile gives the local review team the path to one attachment.
 var ArchitectBriefFile = Type("ArchitectBriefFile", func() {
-	Description("A brief attachment the Architect can read on this computer.")
+	Description("A brief attachment the project's Architect and Skeptic can read on this computer.")
 	Attribute("name", String, "Original file name supplied by the person.")
 	Attribute("path", String, "Absolute path to the saved file.")
 	Required("name", "path")
 })
 
-// ArchitectBrief gives the Architect the actual inputs to the first proposal.
+// ArchitectBrief gives the design and review roles the original inputs for a change.
 var ArchitectBrief = Type("ArchitectBrief", func() {
-	Description("The submitted words and files for one change, available only to its Architect.")
-	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
+	Description("The submitted words and files for one change, available to its project's Architect and Skeptic.")
+	Attribute("change_id", String, "Server-issued identity of the change the person described.")
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
-	Attribute("outcomes", BriefOutcomes, "The current saved direction, when the Architect has already reported outcomes for this brief.")
+	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")
 })
 
@@ -186,14 +186,14 @@ func briefMethods() {
 		})
 	})
 	Method("get_brief", func() {
-		Description("Open the saved brief and its local attachment paths for the Architect. The first read records when the Architect opened the brief so the workspace can report it.")
+		Description("Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.")
 		Payload(func() {
 			Attribute("change_id", String, "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.", func() { MinLength(1) })
 			Required("change_id")
 		})
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
-		Tool("get_brief", "Open the person's saved words and attachments for a change. Read the attachments through their returned paths when they are relevant. Save the first proposal with the returned change_id.")
+		Tool("get_brief", "Read the person's original words and local attachment paths for a change.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)

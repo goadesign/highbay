@@ -34,8 +34,8 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	assert.Contains(t, md, "the guide calls `revise_change`")
 	assert.Contains(t, md, "is listed in `pending_answers` on `get_change`")
 	assert.Contains(t, md, "the user's exact answer among its `options`, and that answer as its `draft_option`")
-	assert.Contains(t, md, "Never invent or assume capabilities, devices, sensors, client apps, channels, data feeds, or external API features")
-	assert.Contains(t, md, "never treat unstated capabilities as product defaults")
+	assert.Contains(t, md, "Use only capabilities the person or existing contracts establish.")
+	assert.Contains(t, md, "record the dependency where the flow needs it, who can enable it, and what happens without it.")
 	assert.Contains(t, md, "without injecting unconfirmed capabilities or environment assumptions")
 	assert.NotContains(t, md, "and confirm the revised card")
 }
@@ -48,12 +48,10 @@ func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
-	assert.Contains(t, md, "Ask the user about material open choices with a `Decision` at the affected flow or step.")
+	assert.Contains(t, md, "Put material choices for the person in a `Decision` at the affected flow or step.")
 	assert.Contains(t, md, "Send `analysis.ambiguities: []` for a system design.")
 	assert.Contains(t, md, "The ambiguity rules that follow apply to a project without a system design.")
-	// Every earlier instruction to ask through ambiguities is scoped the same
-	// way: a one-service system is still a system design.
-	assert.Contains(t, md, "a `Decision` in a system design, or an entry in `ambiguities` in a project without one")
+	// A one-service system is still a system design.
 	assert.NotContains(t, md, "which capabilities are in scope in `ambiguities`")
 	assert.NotContains(t, md, "single-service project's Change Card")
 	// A draft with diagram/ or services/ is a system design before it has a

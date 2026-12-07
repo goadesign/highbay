@@ -502,14 +502,13 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetBriefResultTransport struct {
-		// Server-issued identity to name in propose_change.
+		// Server-issued identity of the change the person described.
 		ChangeID *string `json:"change_id"`
 		// The person's submitted words.
 		Brief *string `json:"brief"`
 		// The local files submitted with the brief, in attachment order.
 		Attachments []*ArchitectBriefFileTransport `json:"attachments"`
-		// The current saved direction, when the Architect has already reported
-		// outcomes for this brief.
+		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
 	}
 	// GetBuildPayloadTransport is the internal JSON transport type for GetBuildPayload.
@@ -4103,7 +4102,8 @@ type (
 		// scenario's required_tests[].example_ids; empty when this statement names
 		// only answers.
 		ExampleIds []*TestCoverageReferenceTransport `json:"example_ids"`
-		// Interaction or assertion the writer says exercises these requirements.
+		// Plain-language interaction or outcome the writer says exercises these
+		// requirements. The person reads it in the verdict and the merged design.
 		Explanation *string `json:"explanation"`
 	}
 	// TestWriterAssignmentSummaryTransport is the internal JSON transport type for TestWriterAssignmentSummaryTransport.
