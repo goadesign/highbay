@@ -540,9 +540,9 @@ func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool 
 
 // verificationInputsCurrent compares only the agreed revision, Studio build
 // target, base generation, assembled commit, and selected tests.
-// Written tests use the build already read by the owning operation; stored
-// evaluator inputs remain independent of build assignments for legacy cards
-// while Studio cards and builds require an active, undropped Studio build.
+// Written tests use the build already read by the owning operation. Stored
+// evaluators use the configured suite. Studio runs also require an active,
+// undropped Studio build.
 // A matching run remains historical evidence of its recorded candidate; it
 // does not establish the state of a working tree, deployment or approval.
 func (c *ControlPlane) verificationInputsCurrent(
