@@ -163,6 +163,19 @@ expect(request.body.to === "builder" && request.body.context.type === "live_targ
   "the trial request did not name the selected build and candidate");
 await until(() => page.text(panel).includes("http://127.0.0.1:8101") && page.text(panel).includes("chat-assist") &&
   page.text(panel).includes("rev-two") && page.text(panel).includes("test-model"), "the observed result's service, prompt and active model did not appear");
+const service = await until(() => page.$(panel + " .trial-form select"), "the running services could not be selected");
+service.value = "receipts";
+service.dispatchEvent(new page.win.Event("change", {bubbles: true}));
+const message = page.$(panel + " textarea");
+const setWords = Object.getOwnPropertyDescriptor(page.win.HTMLTextAreaElement.prototype, "value").set;
+setWords.call(message, "Try sending a receipt.");
+message.dispatchEvent(new page.win.Event("input", {bubbles: true}));
+const ask = await until(() => button("Ask Builder", panel), "the specific service request was unavailable");
+ask.click();
+const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");
+expect(selected.body.service_key === undefined && selected.body.context.value.service_key === "receipts",
+  "the trial request must select its service only inside the trial context");
+await until(() => page.text(panel).includes("Request sent to the Builder."), "the selected service request was refused");
 const model = await until(() => page.$(panel + " .trial-model input"), "the next-start model form did not open");
 const setValue = Object.getOwnPropertyDescriptor(page.win.HTMLInputElement.prototype, "value").set;
 setValue.call(model, "next-model");
@@ -474,8 +487,11 @@ func (fixture *verificationPageFixture) ConfigureModel(
 // SendTeamMessage acknowledges the request and lets the subsequent read observe
 // the Builder's response as a running candidate.
 func (fixture *verificationPageFixture) SendTeamMessage(
-	context.Context, *genhighbay.SendTeamMessagePayload,
+	_ context.Context, payload *genhighbay.SendTeamMessagePayload,
 ) (*genhighbay.TeamMessage, error) {
+	if payload.ServiceKey != nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("Select the service in the trial context."))
+	}
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	run := fixture.current
@@ -483,8 +499,11 @@ func (fixture *verificationPageFixture) SendTeamMessage(
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: run.CandidateCommit, TargetID: &run.TargetID, URL: "http://127.0.0.1:8101",
 		StartedAt: run.AcceptedAt, ActiveModel: fixture.model, Environment: new("simulation"),
-		Services: []*genhighbay.LiveServiceTarget{{ServiceKey: service, URL: "http://127.0.0.1:8101", AvailablePrompts: []string{"chat-assist"}}},
-		Prompts:  []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", AcceptedAt: run.AcceptedAt}},
+		Services: []*genhighbay.LiveServiceTarget{
+			{ServiceKey: service, URL: "http://127.0.0.1:8101", AvailablePrompts: []string{"chat-assist"}},
+			{ServiceKey: "receipts", URL: "http://127.0.0.1:8102", AvailablePrompts: []string{}},
+		},
+		Prompts: []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", AcceptedAt: run.AcceptedAt}},
 	})
 	message := fixtureTeamMessage("Start the selected result.")
 	return message, nil

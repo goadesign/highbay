@@ -1932,7 +1932,7 @@ export function bootstrapViewsPage() {
         live={trialLive} nextModel={trialModel} error={trialError} notice={trialNotice} pending={trialPending || disabled}
         onClose={() => { liveTrial = undefined; render(); }}
         onAsk={(text, service) => updateLiveTrial("send_team_message", {
-          to: "builder", text, service_key: service, context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
+          to: "builder", text, context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
         }, "Request sent to the Builder.")}
         onStop={(candidate_commit) => void updateLiveTrial("stop_live_target", { candidate_commit })}
         onConfigure={(model) => void updateLiveTrial("configure_model", model, "Model saved for the next start.")} />}
