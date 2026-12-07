@@ -75,7 +75,7 @@ type (
 func (c *ControlPlane) ApproveMerge(
 	ctx context.Context,
 	p *genhighbay.ApproveMergePayload,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -116,7 +116,7 @@ func (c *ControlPlane) ApproveMerge(
 	}
 
 	approved := *record.card
-	approved.Approval = &genhighbay.ApprovalItem{
+	approved.Approval = &genhighbay.PromotionApproval{
 		ApprovedBy:      principal.ID,
 		ReportDigest:    report.Digest,
 		CandidateCommit: p.CandidateCommit,
@@ -157,13 +157,13 @@ func studioRunBindingRefusal(build buildFile, reportDigest string) error {
 	))
 }
 
-// approvalTestSource builds an ApprovalItem's TestSource union from the
+// approvalTestSource builds a PromotionApproval's TestSource union from the
 // tests' source and commit.
-func approvalTestSource(source verify.TestsSource, commit string) genhighbay.ApprovalTestSource {
+func approvalTestSource(source verify.TestsSource, commit string) genhighbay.VerificationTestSource {
 	if source == verify.TestsEvaluator {
-		return genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
+		return genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
 	}
-	return genhighbay.NewApprovalTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commit, Notice: writtenTestsNotice})
+	return genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commit, Notice: writtenTestsNotice})
 }
 
 // readApprovalInputs checks ownership and the agreed build/test selection once.
@@ -516,7 +516,7 @@ func (c *ControlPlane) recheckApproval(
 func (c *ControlPlane) currentCard(
 	ctx context.Context,
 	record storedChangeCard,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	return c.currentCardWithPromotion(ctx, record, c.resolvePromotion)
 }
 
@@ -524,7 +524,7 @@ func (c *ControlPlane) currentCard(
 // already holds. It does not reacquire workspaceMu while a writer may wait.
 func (c *ControlPlane) currentCardAt(
 	ctx context.Context, record storedChangeCard, workspace string,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	return c.currentCardWithPromotion(ctx, record, func(ctx context.Context) (PromotionTarget, error) {
 		return c.resolvePromotionAt(ctx, workspace)
 	})
@@ -534,7 +534,7 @@ func (c *ControlPlane) currentCardAt(
 // lifetime. Promotion I/O runs without holding c.mu.
 func (c *ControlPlane) currentCardWithPromotion(
 	ctx context.Context, record storedChangeCard, resolve func(context.Context) (PromotionTarget, error),
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	card := record.card
 	saved := card.Approval
 	if saved == nil {
@@ -622,7 +622,7 @@ func (c *ControlPlane) currentCardWithPromotion(
 		span.SetStatus(codes.Error, err.Error())
 		unverified := *card
 		unverified.Approval = nil
-		unverified.UnverifiedApproval = &genhighbay.UnverifiedApprovalItem{
+		unverified.UnverifiedApproval = &genhighbay.UnverifiedApproval{
 			Approval: &a,
 			Reason: fmt.Sprintf(
 				"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and read the approval again. You can also remove the promotion settings with highbay promotion remove and restart Highbay, or approve a newly verified run.",

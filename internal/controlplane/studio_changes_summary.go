@@ -1,5 +1,5 @@
 // This file formats concise, rune-bounded plain-English Before and After
-// summaries for StudioChangeItem diffs across flows, decisions, examples,
+// summaries for StudioChange diffs across flows, decisions, examples,
 // service contracts, Pulse topology, and Markdown specifications.
 package controlplane
 
@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// maxStudioChangeSummaryRunes bounds StudioChangeItem.Before and After well
+	// maxStudioChangeSummaryRunes bounds StudioChange.Before and After well
 	// inside the Goa contract's MaxLength(2000) while keeping UI lines readable.
 	maxStudioChangeSummaryRunes = 600
 	// diffPairLeadingContextRunes keeps leading context before the first differing
@@ -26,7 +26,7 @@ const (
 )
 
 // studioChangeBeforeAfter computes rune-bounded Before and After strings for
-// one StudioChangeItem, comparing full trimmed text before windowing so
+// one StudioChange, comparing full trimmed text before windowing so
 // non-empty changed pairs never collapse to identical truncated prefixes.
 func studioChangeBeforeAfter(
 	beforeEntry, afterEntry *studioDiffEntry,
@@ -142,7 +142,7 @@ func truncateStudioChangeSummary(s string) string {
 }
 
 // summarizeStudioArea formats container placement, owned state, and description.
-func summarizeStudioArea(area *genhighbay.StudioAreaItem) string {
+func summarizeStudioArea(area *genhighbay.StudioArea) string {
 	var parts []string
 	if area.ContainerKey != nil && *area.ContainerKey != "" {
 		parts = append(parts, "in "+*area.ContainerKey)
@@ -157,7 +157,7 @@ func summarizeStudioArea(area *genhighbay.StudioAreaItem) string {
 }
 
 // summarizeStudioFlow formats step/branch structure and completion state.
-func summarizeStudioFlow(flow *genhighbay.StudioFlowItem) string {
+func summarizeStudioFlow(flow *genhighbay.StudioFlow) string {
 	stepKeys := make([]string, 0, len(flow.Steps))
 	for _, st := range flow.Steps {
 		if st != nil && st.Key != "" {
@@ -184,7 +184,7 @@ func summarizeStudioFlow(flow *genhighbay.StudioFlowItem) string {
 
 // summarizeStudioStep formats step kind, actor/area/agent placement, summary,
 // contract operations, confirmation gate, and terminal outcome state.
-func summarizeStudioStep(step *genhighbay.StudioFlowStepItem) string {
+func summarizeStudioStep(step *genhighbay.StudioFlowStep) string {
 	var parts []string
 	head := step.Kind
 	if step.ActorKey != nil && *step.ActorKey != "" {
@@ -234,7 +234,7 @@ func summarizeStudioStep(step *genhighbay.StudioFlowStepItem) string {
 }
 
 // summarizeStudioStepDetail formats secondary step attributes (chapter, branch, when, sees, description).
-func summarizeStudioStepDetail(step *genhighbay.StudioFlowStepItem) string {
+func summarizeStudioStepDetail(step *genhighbay.StudioFlowStep) string {
 	var parts []string
 	if step.Chapter != nil && strings.TrimSpace(*step.Chapter) != "" {
 		parts = append(parts, "chapter: "+strings.TrimSpace(*step.Chapter))
@@ -255,7 +255,7 @@ func summarizeStudioStepDetail(step *genhighbay.StudioFlowStepItem) string {
 }
 
 // summarizeStudioBranch formats the ordered step keys of an alternative branch.
-func summarizeStudioBranch(br *genhighbay.StudioFlowBranchItem) string {
+func summarizeStudioBranch(br *genhighbay.StudioFlowBranch) string {
 	if len(br.StepKeys) == 0 {
 		return "no steps"
 	}
@@ -263,7 +263,7 @@ func summarizeStudioBranch(br *genhighbay.StudioFlowBranchItem) string {
 }
 
 // summarizeStudioDecision formats the prompt and declared option labels/markers.
-func summarizeStudioDecision(dec *genhighbay.StudioDecisionItem) string {
+func summarizeStudioDecision(dec *genhighbay.StudioDecision) string {
 	opts := make([]string, 0, len(dec.Options))
 	for _, opt := range dec.Options {
 		if opt == nil || opt.Label == "" {
@@ -291,7 +291,7 @@ func summarizeStudioDecision(dec *genhighbay.StudioDecisionItem) string {
 }
 
 // summarizeStudioDecisionDetail formats step anchor, linked finding, architect view, and full option deltas.
-func summarizeStudioDecisionDetail(dec *genhighbay.StudioDecisionItem) string {
+func summarizeStudioDecisionDetail(dec *genhighbay.StudioDecision) string {
 	var parts []string
 	if dec.StepKey != nil && *dec.StepKey != "" {
 		parts = append(parts, "step: "+*dec.StepKey)
@@ -323,7 +323,7 @@ func summarizeStudioDecisionDetail(dec *genhighbay.StudioDecisionItem) string {
 }
 
 // summarizeProposedDelta formats all structural target, transport, kind, and summary fields on a delta.
-func summarizeProposedDelta(d *genhighbay.StudioProposedDeltaItem) string {
+func summarizeProposedDelta(d *genhighbay.StudioProposedDelta) string {
 	s := d.Op + ":" + d.Target
 	if d.Detail != nil && *d.Detail != "" {
 		s += "->" + *d.Detail
@@ -344,7 +344,7 @@ func summarizeProposedDelta(d *genhighbay.StudioProposedDeltaItem) string {
 }
 
 // summarizeStudioExample formats input -> expected outcome for a Flow Example.
-func summarizeStudioExample(ex *genhighbay.StudioFlowExampleItem) string {
+func summarizeStudioExample(ex *genhighbay.StudioFlowExample) string {
 	summary := strings.TrimSpace(ex.Input) + " -> " + strings.TrimSpace(ex.Expect)
 	if ex.VerificationKind == "model_judged" {
 		summary += " (model-judged)"
@@ -353,7 +353,7 @@ func summarizeStudioExample(ex *genhighbay.StudioFlowExampleItem) string {
 }
 
 // summarizeStudioExampleSteps formats sorted step_key=value cues for Example detail diffs.
-func summarizeStudioExampleSteps(ex *genhighbay.StudioFlowExampleItem) string {
+func summarizeStudioExampleSteps(ex *genhighbay.StudioFlowExample) string {
 	if len(ex.StepValues) == 0 {
 		return ""
 	}
@@ -370,7 +370,7 @@ func summarizeStudioExampleSteps(ex *genhighbay.StudioFlowExampleItem) string {
 }
 
 // summarizeStudioServiceContract formats transports, areas, owned state, Pulse links, and description.
-func summarizeStudioServiceContract(sc *genhighbay.StudioServiceContractItem) string {
+func summarizeStudioServiceContract(sc *genhighbay.StudioServiceContract) string {
 	var parts []string
 	if len(sc.Transports) > 0 {
 		parts = append(parts, "transports: "+strings.Join(sc.Transports, ", "))
@@ -413,7 +413,7 @@ func summarizeStudioServiceContract(sc *genhighbay.StudioServiceContractItem) st
 
 // summarizeStudioMethodExposures formats each protocol exposure's payload, result, errors, and description.
 func summarizeStudioMethodExposures(
-	exposures []*genhighbay.StudioMethodItem, types []*genhighbay.StudioContractType,
+	exposures []*genhighbay.StudioMethod, types []*genhighbay.StudioContractType,
 ) string {
 	named := make(map[string]*genhighbay.StudioContractType, len(types))
 	for _, typ := range types {
@@ -466,7 +466,7 @@ func summarizeStudioValue(
 }
 
 // summarizeAgentPolicy formats RunPolicy execution bounds, compression, and caching flags.
-func summarizeAgentPolicy(ag *genhighbay.AgentPolicyItem) string {
+func summarizeAgentPolicy(ag *genhighbay.AgentPolicy) string {
 	parts := []string{
 		fmt.Sprintf("max %ds", ag.MaxExecutionSeconds),
 		fmt.Sprintf("%d tool calls", ag.MaxToolCalls),
@@ -489,7 +489,7 @@ func summarizeAgentPolicy(ag *genhighbay.AgentPolicyItem) string {
 }
 
 // summarizeClientPackage formats target, protocol kind, and bound operations.
-func summarizeClientPackage(cl *genhighbay.StudioClientPackageItem) string {
+func summarizeClientPackage(cl *genhighbay.StudioClientPackage) string {
 	s := cl.Kind + " -> " + cl.TargetKey
 	if len(cl.Operations) > 0 {
 		s += " (" + strings.Join(cl.Operations, ", ") + ")"
@@ -498,7 +498,7 @@ func summarizeClientPackage(cl *genhighbay.StudioClientPackageItem) string {
 }
 
 // summarizePulseStream formats retention and sorted topic -> payload bindings.
-func summarizePulseStream(st *genhighbay.StudioPulseStreamItem) string {
+func summarizePulseStream(st *genhighbay.StudioPulseStream) string {
 	keys := make([]string, 0, len(st.Topics))
 	for k := range st.Topics {
 		keys = append(keys, k)
@@ -524,7 +524,7 @@ func summarizePulseStream(st *genhighbay.StudioPulseStreamItem) string {
 }
 
 // summarizePulsePool formats queue capacity, recovery grace, and sorted job -> payload bindings.
-func summarizePulsePool(pl *genhighbay.StudioPulsePoolItem) string {
+func summarizePulsePool(pl *genhighbay.StudioPulsePool) string {
 	keys := make([]string, 0, len(pl.Jobs))
 	for k := range pl.Jobs {
 		keys = append(keys, k)

@@ -8,8 +8,8 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// StudioAreaItem describes one domain responsibility Area and its optional C4 container home.
-var StudioAreaItem = Type("StudioAreaItem", func() {
+// StudioArea describes one domain responsibility Area and its optional C4 container home.
+var StudioArea = Type("StudioArea", func() {
 	Description("Domain responsibility Area grouping causal Flow steps, optionally placed inside a C4 service container.")
 	Attribute("key", String, "Stable Area identifier.", func() { MinLength(1) })
 	Attribute("title", String, "Plain-English Area title.", func() { MinLength(1) })
@@ -19,32 +19,32 @@ var StudioAreaItem = Type("StudioAreaItem", func() {
 	Required("key", "title", "owned_state")
 })
 
-// StudioFlowCallItem names a Goa service method or MCP tool invoked by a Flow step.
-var StudioFlowCallItem = Type("StudioFlowCallItem", func() {
+// StudioFlowCall names a Goa service method or MCP tool invoked by a Flow step.
+var StudioFlowCall = Type("StudioFlowCall", func() {
 	Description("Synchronous Goa service method or MCP tool call declared on a Flow step.")
 	Attribute("service_key", String, "Target Goa service / C4 container key.", func() { MinLength(1) })
 	Attribute("operation", String, "Method or MCP tool name.", func() { MinLength(1) })
 	Required("service_key", "operation")
 })
 
-// StudioFlowStreamEventItem names a Pulse stream topic published by a Flow step.
-var StudioFlowStreamEventItem = Type("StudioFlowStreamEventItem", func() {
+// StudioFlowStreamEvent names a Pulse stream topic published by a Flow step.
+var StudioFlowStreamEvent = Type("StudioFlowStreamEvent", func() {
 	Description("Pulse stream event publication declared on a Flow step.")
 	Attribute("stream_key", String, "Pulse stream key.", func() { MinLength(1) })
 	Attribute("topic", String, "Published event topic.", func() { MinLength(1) })
 	Required("stream_key", "topic")
 })
 
-// StudioFlowPoolJobItem names a Pulse worker-pool job dispatched or processed by a Flow step.
-var StudioFlowPoolJobItem = Type("StudioFlowPoolJobItem", func() {
+// StudioFlowPoolJob names a Pulse worker-pool job dispatched or processed by a Flow step.
+var StudioFlowPoolJob = Type("StudioFlowPoolJob", func() {
 	Description("Pulse worker-pool job dispatch or worker execution declared on a Flow step.")
 	Attribute("pool_key", String, "Pulse worker pool key.", func() { MinLength(1) })
 	Attribute("job_type", String, "Job type name.", func() { MinLength(1) })
 	Required("pool_key", "job_type")
 })
 
-// StudioFlowStepItem describes one causal Trigger, Happens, or Reaction step in a Studio Flow.
-var StudioFlowStepItem = Type("StudioFlowStepItem", func() {
+// StudioFlowStep describes one causal Trigger, Happens, or Reaction step in a Studio Flow.
+var StudioFlowStep = Type("StudioFlowStep", func() {
 	Description("One causal step in a Flow DAG: Trigger, Happens, or Reaction.")
 	Attribute("key", String, "Flow-scoped stable step key.", func() { MinLength(1) })
 	Attribute("kind", String, "Causal step role.", func() {
@@ -63,10 +63,10 @@ var StudioFlowStepItem = Type("StudioFlowStepItem", func() {
 	Attribute("requires_confirmation", Boolean, "True when this step gates side effects behind human Confirmation.")
 	Attribute("is_outcome", Boolean, "True when this step marks a terminal Flow or Branch outcome.")
 	Attribute("branch_label", String, "Authored Branch label when declared inside a Branch; omitted for trunk steps.")
-	Attribute("calls", ArrayOf(StudioFlowCallItem), "Synchronous Goa RPC or MCP calls performed by this step.")
-	Attribute("publishes", ArrayOf(StudioFlowStreamEventItem), "Pulse stream topics published by this step.")
-	Attribute("dispatches", ArrayOf(StudioFlowPoolJobItem), "Pulse pool jobs dispatched by this step.")
-	Attribute("processes", ArrayOf(StudioFlowPoolJobItem), "Pulse pool jobs processed by this step.")
+	Attribute("calls", ArrayOf(StudioFlowCall), "Synchronous Goa RPC or MCP calls performed by this step.")
+	Attribute("publishes", ArrayOf(StudioFlowStreamEvent), "Pulse stream topics published by this step.")
+	Attribute("dispatches", ArrayOf(StudioFlowPoolJob), "Pulse pool jobs dispatched by this step.")
+	Attribute("processes", ArrayOf(StudioFlowPoolJob), "Pulse pool jobs processed by this step.")
 	Required(
 		"key",
 		"kind",
@@ -82,8 +82,8 @@ var StudioFlowStepItem = Type("StudioFlowStepItem", func() {
 	)
 })
 
-// StudioFlowBranchItem describes an alternate or failure causal branch inside a Flow.
-var StudioFlowBranchItem = Type("StudioFlowBranchItem", func() {
+// StudioFlowBranch describes an alternate or failure causal branch inside a Flow.
+var StudioFlowBranch = Type("StudioFlowBranch", func() {
 	Description("Named alternate or failure branch inside a Studio Flow, addressed by its authored label.")
 	Attribute("label", String, "Authored branch condition label.", func() { MinLength(1) })
 	Attribute("step_keys", ArrayOf(String), "Ordered step keys declared inside this branch.")
@@ -91,8 +91,8 @@ var StudioFlowBranchItem = Type("StudioFlowBranchItem", func() {
 	Required("label", "step_keys")
 })
 
-// StudioFlowExampleItem describes one concrete per-flow Example with step-level trace values.
-var StudioFlowExampleItem = Type("StudioFlowExampleItem", func() {
+// StudioFlowExample describes one concrete per-flow Example with step-level trace values.
+var StudioFlowExample = Type("StudioFlowExample", func() {
 	Description("Concrete acceptance Example attached to a Flow, supplying input, step values, and expected outcome for Step-through and E2E generation. Incomplete drafts may hold empty input/expect until completed before Agreement.")
 	Attribute("key", String, "Flow-scoped Example key.", func() { MinLength(1) })
 	Attribute("title", String, "Short domain scenario title.")
@@ -107,8 +107,8 @@ var StudioFlowExampleItem = Type("StudioFlowExampleItem", func() {
 	Required("key", "title", "input", "step_values", "expect", "verification_kind")
 })
 
-// StudioProposedDeltaItem describes one structural graph delta previewed on Decision Option hover/focus.
-var StudioProposedDeltaItem = Type("StudioProposedDeltaItem", func() {
+// StudioProposedDelta describes one structural graph delta previewed on Decision Option hover/focus.
+var StudioProposedDelta = Type("StudioProposedDelta", func() {
 	Description("Typed structural container, call, stream, confirmation, or area-move delta previewed on Decision Option focus/hover and checked directly against StructuralSnapshot on revision transition.")
 	Attribute("op", String, "Structural operation kind.", func() {
 		Enum(
@@ -138,20 +138,20 @@ var StudioProposedDeltaItem = Type("StudioProposedDeltaItem", func() {
 	Required("op", "target")
 })
 
-// StudioDecisionOptionItem describes one selectable choice on a Studio Decision.
-var StudioDecisionOptionItem = Type("StudioDecisionOptionItem", func() {
+// StudioDecisionOption describes one selectable choice on a Studio Decision.
+var StudioDecisionOption = Type("StudioDecisionOption", func() {
 	Description("One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.")
 	Attribute("label", String, "Short label that says what happens under this choice.", func() { MinLength(1) })
 	Attribute("commitment", String, "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.")
 	Attribute("summary", String, "Optional explanation of this choice's tradeoff in one or two plain sentences.")
 	Attribute("draft", Boolean, "True when DraftOption marked this choice in the Story DSL.")
-	Attribute("deltas", ArrayOf(StudioProposedDeltaItem), "Structural deltas previewed on Flows and C4 when focusing or hovering this option.")
+	Attribute("deltas", ArrayOf(StudioProposedDelta), "Structural deltas previewed on Flows and C4 when focusing or hovering this option.")
 	Attribute("no_structural_change", Boolean, "True when this option keeps the current C4/Contract/Flow topology unchanged.")
 	Required("label", "draft", "deltas", "no_structural_change")
 })
 
-// StudioDecisionItem describes one inline Decision anchored to a Flow or Step.
-var StudioDecisionItem = Type("StudioDecisionItem", func() {
+// StudioDecision describes one inline Decision anchored to a Flow or Step.
+var StudioDecision = Type("StudioDecision", func() {
 	Description("Inline architectural or product Decision anchored to a Flow or Step. Early drafts may hold 0 or 1 option until completed before Agreement.")
 	Attribute("key", String, "Stable Decision key.", func() { MinLength(1) })
 	Attribute("flow_key", String, "Owning Flow key.", func() { MinLength(1) })
@@ -159,27 +159,27 @@ var StudioDecisionItem = Type("StudioDecisionItem", func() {
 	Attribute("prompt", String, "Ask what should happen in one plain question.")
 	Attribute("architect_view", String, "The Architect's recommendation and tradeoff in one or two plain sentences.")
 	Attribute("addresses_finding_id", String, "Optional server-owned skeptic_findings[].id this Decision resolves.")
-	Attribute("options", ArrayOf(StudioDecisionOptionItem), "Declared options.")
+	Attribute("options", ArrayOf(StudioDecisionOption), "Declared options.")
 	Required("key", "flow_key", "prompt", "options")
 })
 
-// StudioFlowItem describes one complete or draft causal Flow in the System Studio.
-var StudioFlowItem = Type("StudioFlowItem", func() {
+// StudioFlow describes one complete or draft causal Flow in the System Studio.
+var StudioFlow = Type("StudioFlow", func() {
 	Description("Causal domain Flow rendered in the Flows swimlane view and compiled into TraceTicks and E2E tests.")
 	Attribute("key", String, "Stable Flow key.", func() { MinLength(1) })
 	Attribute("title", String, "Human-facing Flow title.")
 	Attribute("description", String, "Optional summary of the Flow.")
 	Attribute("diagram_view_key", String, "Exact Model dynamic view for the trunk path when at least one step is bound to the model.", func() { MinLength(1) })
 	Attribute("complete", Boolean, "True when every trunk and branch path has a reachable outcome from the trunk Trigger.")
-	Attribute("steps", ArrayOf(StudioFlowStepItem), "All trunk and branch steps in declaration order.")
-	Attribute("branches", ArrayOf(StudioFlowBranchItem), "Declared alternate/failure branches.")
-	Attribute("examples", ArrayOf(StudioFlowExampleItem), "Concrete per-flow Examples.")
-	Attribute("decisions", ArrayOf(StudioDecisionItem), "Flow- and step-anchored Decisions.")
+	Attribute("steps", ArrayOf(StudioFlowStep), "All trunk and branch steps in declaration order.")
+	Attribute("branches", ArrayOf(StudioFlowBranch), "Declared alternate/failure branches.")
+	Attribute("examples", ArrayOf(StudioFlowExample), "Concrete per-flow Examples.")
+	Attribute("decisions", ArrayOf(StudioDecision), "Flow- and step-anchored Decisions.")
 	Required("key", "title", "complete", "steps", "branches", "examples", "decisions")
 })
 
-// TraceStepCueItem describes one simultaneously active step at a single TraceTick.
-var TraceStepCueItem = Type("TraceStepCueItem", func() {
+// TraceStepCue describes one simultaneously active step at a single TraceTick.
+var TraceStepCue = Type("TraceStepCue", func() {
 	Description("C4 container, edge keys, contract reference, and concrete Example value lit up for one active step during Step-through.")
 	Attribute("step_key", String, "Active Flow step key.", func() { MinLength(1) })
 	Attribute("area_key", String, "Area key of the step when assigned.")
@@ -191,19 +191,19 @@ var TraceStepCueItem = Type("TraceStepCueItem", func() {
 	Required("step_key", "c4_edge_keys", "unbound")
 })
 
-// TraceTickItem describes one causal rank tick in the Step-through scrubber.
-var TraceTickItem = Type("TraceTickItem", func() {
+// TraceTick describes one causal rank tick in the Step-through scrubber.
+var TraceTick = Type("TraceTick", func() {
 	Description("One causal rank tick in a Flow + Branch + Example Step-through trace.")
 	Attribute("flow_key", String, "Flow key.", func() { MinLength(1) })
 	Attribute("branch_label", String, "Selected authored Branch label; omitted for the trunk path.")
 	Attribute("example_key", String, "Selected Example key (empty when stepping without an Example).")
 	Attribute("tick_index", Int, "Zero-based topological rank index.", func() { Minimum(0) })
-	Attribute("steps", ArrayOf(TraceStepCueItem), "Steps firing concurrently at this rank.", func() { MinLength(1) })
+	Attribute("steps", ArrayOf(TraceStepCue), "Steps firing concurrently at this rank.", func() { MinLength(1) })
 	Required("flow_key", "tick_index", "steps")
 })
 
-// StudioDesignDiagnosticItem reports one structured system design evaluation diagnostic.
-var StudioDesignDiagnosticItem = Type("StudioDesignDiagnosticItem", func() {
+// StudioDesignDiagnostic reports one structured system design evaluation diagnostic.
+var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Description("Issue found while checking how the system design fits together or what its architecture views describe.")
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
@@ -224,8 +224,8 @@ var StudioDesignDiagnosticItem = Type("StudioDesignDiagnosticItem", func() {
 	Required("code", "message")
 })
 
-// StudioDesignDocRefItem records one resolved @symbol chip inside docs/design/**/*.md.
-var StudioDesignDocRefItem = Type("StudioDesignDocRefItem", func() {
+// StudioDesignDocRef records one resolved @symbol chip inside docs/design/**/*.md.
+var StudioDesignDocRef = Type("StudioDesignDocRef", func() {
 	Description("Parsed @symbol cross-reference inside a modular Markdown design specification.")
 	Attribute("file", String, "Repository-relative Markdown file path.", func() { MinLength(1) })
 	Attribute("line", Int, "1-based line number.", func() { Minimum(1) })
@@ -236,21 +236,21 @@ var StudioDesignDocRefItem = Type("StudioDesignDocRefItem", func() {
 	Required("file", "line", "kind", "target")
 })
 
-// StudioDesignDocsItem holds modular Markdown specifications and read-only source files for the Design Doc view.
-var StudioDesignDocsItem = Type("StudioDesignDocsItem", func() {
+// StudioDesignDocs holds modular Markdown specifications and read-only source files for the Design Doc view.
+var StudioDesignDocs = Type("StudioDesignDocs", func() {
 	Description("Modular docs/design/ Markdown specifications, @symbol cross-references, and read-only design/diagram Go files.")
 	Attribute("files", ArrayOf(String), "Sorted Markdown paths under docs/design/.")
 	Attribute("has_modular_index", Boolean, "True when docs/design/index.md exists and is non-empty.")
 	Attribute("service_docs", MapOf(String, String), "Map of service_key to docs/design/<service_key>.md path.")
 	Attribute("decision_docs", MapOf(String, String), "Map of decision_key to docs/design/decisions/<decision_key>.md path.")
-	Attribute("refs", ArrayOf(StudioDesignDocRefItem), "Extracted @symbol references in file/line order.")
+	Attribute("refs", ArrayOf(StudioDesignDocRef), "Extracted @symbol references in file/line order.")
 	Attribute("markdown_files", MapOf(String, String), "Full Markdown contents keyed by repository-relative path.")
 	Attribute("source_files", MapOf(String, String), "Read-only authored Go files under design/, services/*/design/, and diagram/.")
 	Required("files", "has_modular_index", "service_docs", "decision_docs", "refs", "markdown_files", "source_files")
 })
 
-// StudioMethodItem describes one Goa method's transport exposure for the Contract Sheet.
-var StudioMethodItem = Type("StudioMethodItem", func() {
+// StudioMethod describes one Goa method's transport exposure for the Contract Sheet.
+var StudioMethod = Type("StudioMethod", func() {
 	Description("A Goa method as exposed over one transport, with the evaluated declaration and wire mappings.")
 	Attribute("name", String, "Method or tool name.", func() { MinLength(1) })
 	Attribute("exposure_key", String, "Stable transport kind and operation name within this service.", func() { MinLength(1) })
@@ -270,8 +270,8 @@ var StudioMethodItem = Type("StudioMethodItem", func() {
 	Required("name", "exposure_key", "kind", "errors", "access", "wire", "callers", "doc_symbol")
 })
 
-// StudioClientPackageItem summarizes one generated isolated client wrapper under services/<caller>/clients/<pkg>/.
-var StudioClientPackageItem = Type("StudioClientPackageItem", func() {
+// StudioClientPackage summarizes one generated isolated client wrapper under services/<caller>/clients/<pkg>/.
+var StudioClientPackage = Type("StudioClientPackage", func() {
 	Description("Generated isolated client wrapper package derived from a C4 Uses relationship.")
 	Attribute("caller_service", String, "Caller service key.", func() { MinLength(1) })
 	Attribute("package_name", String, "Client package directory name under services/<caller>/clients/.", func() { MinLength(1) })
@@ -284,8 +284,8 @@ var StudioClientPackageItem = Type("StudioClientPackageItem", func() {
 	Required("caller_service", "package_name", "target_key", "kind", "operations", "doc_symbol")
 })
 
-// StudioServiceContractItem summarizes everything owned and consumed by one Goa Service / C4 Container.
-var StudioServiceContractItem = Type("StudioServiceContractItem", func() {
+// StudioServiceContract summarizes everything owned and consumed by one Goa Service / C4 Container.
+var StudioServiceContract = Type("StudioServiceContract", func() {
 	Description("Complete evaluated contract summary of one service container for the C4 Contract Sheet. container_key is omitted in a draft when a Goa Service is declared before its C4 Container.")
 	Attribute("service_key", String, "Service key.", func() { MinLength(1) })
 	Attribute("container_key", String, "C4 Container key when bound in the C4 model.", func() { MinLength(1) })
@@ -294,15 +294,15 @@ var StudioServiceContractItem = Type("StudioServiceContractItem", func() {
 	Attribute("transports", ArrayOf(String), "Exposed transports (for example http, sse, mcp, grpc, pulse).")
 	Attribute("area_keys", ArrayOf(String), "Nested domain Area keys hosted in this service.")
 	Attribute("owned_state", ArrayOf(String), "Union of durable state owned by this service's Areas.")
-	Attribute("methods", ArrayOf(StudioMethodItem), "Declared HTTP/gRPC methods and MCP tools and resources.")
+	Attribute("methods", ArrayOf(StudioMethod), "Declared HTTP/gRPC methods and MCP tools and resources.")
 	Attribute("types", ArrayOf(StudioContractType), "Named types used by this service's method exposures.")
-	Attribute("agents", ArrayOf(AgentPolicyItem), "Goa-AI durable Agents hosted in this service.")
-	Attribute("agent_tools", ArrayOf(ToolContractItem), "Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).")
-	Attribute("publishes", ArrayOf(StudioFlowStreamEventItem), "Pulse stream topics published by this service.")
-	Attribute("subscribes", ArrayOf(StudioFlowStreamEventItem), "Pulse stream topics subscribed by this service.")
-	Attribute("dispatches", ArrayOf(StudioFlowPoolJobItem), "Pulse pool jobs dispatched by this service.")
-	Attribute("processes", ArrayOf(StudioFlowPoolJobItem), "Pulse pool jobs processed by this service.")
-	Attribute("clients", ArrayOf(StudioClientPackageItem), "Generated services/<service_key>/clients/<pkg> wrappers.")
+	Attribute("agents", ArrayOf(AgentPolicy), "Goa-AI durable Agents hosted in this service.")
+	Attribute("agent_tools", ArrayOf(ToolContract), "Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).")
+	Attribute("publishes", ArrayOf(StudioFlowStreamEvent), "Pulse stream topics published by this service.")
+	Attribute("subscribes", ArrayOf(StudioFlowStreamEvent), "Pulse stream topics subscribed by this service.")
+	Attribute("dispatches", ArrayOf(StudioFlowPoolJob), "Pulse pool jobs dispatched by this service.")
+	Attribute("processes", ArrayOf(StudioFlowPoolJob), "Pulse pool jobs processed by this service.")
+	Attribute("clients", ArrayOf(StudioClientPackage), "Generated services/<service_key>/clients/<pkg> wrappers.")
 	Attribute("doc_file", String, "Path to docs/design/<service_key>.md when present.")
 	Required(
 		"service_key",
@@ -322,8 +322,8 @@ var StudioServiceContractItem = Type("StudioServiceContractItem", func() {
 	)
 })
 
-// StudioPulseStreamItem summarizes a declared story/pulse Stream.
-var StudioPulseStreamItem = Type("StudioPulseStreamItem", func() {
+// StudioPulseStream summarizes a declared story/pulse Stream.
+var StudioPulseStream = Type("StudioPulseStream", func() {
 	Description("Declared Pulse durable event stream and its typed topics.")
 	Attribute("key", String, "Stream key.", func() { MinLength(1) })
 	Attribute("description", String, "Stream responsibility.")
@@ -334,8 +334,8 @@ var StudioPulseStreamItem = Type("StudioPulseStreamItem", func() {
 	Required("key", "max_len", "unbounded", "topics", "types")
 })
 
-// StudioPulsePoolItem summarizes a declared story/pulse Worker Pool.
-var StudioPulsePoolItem = Type("StudioPulsePoolItem", func() {
+// StudioPulsePool summarizes a declared story/pulse Worker Pool.
+var StudioPulsePool = Type("StudioPulsePool", func() {
 	Description("Declared Pulse consistent-hash worker pool and its job types.")
 	Attribute("key", String, "Pool key.", func() { MinLength(1) })
 	Attribute("description", String, "Pool responsibility.")
@@ -352,8 +352,8 @@ var SkepticFindingKind = Type("SkepticFindingKind", String, func() {
 	Enum("reviewed", "defect", "dissent", "needs_decision")
 })
 
-// SkepticFindingInput is one finding submitted by the read-only Skeptic via submit_design_review.
-var SkepticFindingInput = Type("SkepticFindingInput", func() {
+// ReportedSkepticFinding is one finding submitted by the read-only Skeptic via submit_design_review.
+var ReportedSkepticFinding = Type("ReportedSkepticFinding", func() {
 	Description("One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.")
 	Attribute("target_key", String, "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.", func() {
 		Pattern(nonBlank)
@@ -376,8 +376,8 @@ var SkepticRecheckOutcome = Type("SkepticRecheckOutcome", String, func() {
 	Enum("passed", "failed")
 })
 
-// SkepticRecheckInput is the Skeptic's result for a previously filed defect.
-var SkepticRecheckInput = Type("SkepticRecheckInput", func() {
+// ReportedSkepticRecheck is the Skeptic's result for a previously filed defect.
+var ReportedSkepticRecheck = Type("ReportedSkepticRecheck", func() {
 	Description("The result of checking one assigned defect on the proposal under review.")
 	Attribute("finding_id", String, "Server-assigned ID of the open defect check.", func() { MinLength(1) })
 	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addresses the defect.")
@@ -387,8 +387,8 @@ var SkepticRecheckInput = Type("SkepticRecheckInput", func() {
 	Required("finding_id", "outcome", "observation")
 })
 
-// SkepticRecheckItem preserves one result alongside the original observation.
-var SkepticRecheckItem = Type("SkepticRecheckItem", func() {
+// SkepticRecheck preserves one result alongside the original observation.
+var SkepticRecheck = Type("SkepticRecheck", func() {
 	Description("A saved result of a Skeptic recheck of this finding on one exact proposal.")
 	Attribute("reviewed_revision", String, "Proposal revision inspected by the Skeptic.", func() { MinLength(1) })
 	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addressed the defect.")
@@ -404,8 +404,8 @@ var SkepticDissentResponse = Type("SkepticDissentResponse", func() {
 	Required("request_revision", "reason")
 })
 
-// SkepticFindingItem is the server-owned Skeptic finding record stored on a Change Card revision.
-var SkepticFindingItem = Type("SkepticFindingItem", func() {
+// SkepticFinding is the server-owned Skeptic finding record stored on a Change Card revision.
+var SkepticFinding = Type("SkepticFinding", func() {
 	Description("Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.")
 	Attribute("id", String, "Server-assigned identifier that follows the finding across proposal revisions.", func() { MinLength(1) })
 	Attribute("target_key", String, "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.", func() { MinLength(1) })
@@ -414,14 +414,14 @@ var SkepticFindingItem = Type("SkepticFindingItem", func() {
 	Attribute("skeptic_view", String, "Plain-English failure scenario or review note.", func() { MinLength(1) })
 	Attribute("reviewed_revision", String, "request_revision the Skeptic originally inspected.", func() { MinLength(1) })
 	Attribute("addressed_by_decision_key", String, "Decision key whose AddressesFinding(id) links to this finding, when present.")
-	Attribute("rechecks", ArrayOfRequired(SkepticRecheckItem), "Results checked against the original defect, in the order the server saved them.")
+	Attribute("rechecks", ArrayOfRequired(SkepticRecheck), "Results checked against the original defect, in the order the server saved them.")
 	Attribute("kept_as_designed", SkepticDissentResponse, "The Architect's recorded reason for keeping the design in response to this dissent.")
 	Attribute("stale_target", Boolean, "True when carry-forward detected that target_key was modified or removed after reviewed_revision.")
 	Required("id", "target_key", "kind", "title", "skeptic_view", "reviewed_revision", "rechecks", "stale_target")
 })
 
-// DecisionAnswerStateItem records the revision-bound state of a user's answer to one Studio Decision.
-var DecisionAnswerStateItem = Type("DecisionAnswerStateItem", func() {
+// DecisionAnswerState records the revision-bound state of a user's answer to one Studio Decision.
+var DecisionAnswerState = Type("DecisionAnswerState", func() {
 	Description("Revision-bound resolution state of one Studio Decision.")
 	Attribute("decision_key", String, "Decision key.", func() { MinLength(1) })
 	Attribute("answer", String, "Chosen option label or custom user text.", func() { MinLength(1) })
@@ -435,8 +435,8 @@ var DecisionAnswerStateItem = Type("DecisionAnswerStateItem", func() {
 	Required("decision_key", "answer", "seen_revision", "status")
 })
 
-// StudioAgreementBlockerItem describes one condition currently preventing or awaiting Agreement on a proposal revision.
-var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
+// StudioAgreementBlocker describes one condition currently preventing or awaiting Agreement on a proposal revision.
+var StudioAgreementBlocker = Type("StudioAgreementBlocker", func() {
 	Description("One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.")
 	Attribute("kind", String, "Blocker category.", func() {
 		Enum(
@@ -463,12 +463,12 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
 		Enum("ready", "skeptic_running", "blocked")
 	})
-	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
+	Attribute("blockers", ArrayOf(StudioAgreementBlocker), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
 	Required("state", "blockers")
 })
 
-// StudioChangeItem describes one added, changed, or removed item relative to a Change Card's comparison baseline.
-var StudioChangeItem = Type("StudioChangeItem", func() {
+// StudioChange describes one added, changed, or removed item relative to a Change Card's comparison baseline.
+var StudioChange = Type("StudioChange", func() {
 	Description("One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.")
 	Attribute("kind", String, "Domain item category.", func() {
 		Enum(
@@ -514,16 +514,16 @@ var StudioChangeItem = Type("StudioChangeItem", func() {
 	Required("kind", "key", "change", "title")
 })
 
-// StudioModelViewItem identifies an authored view in the returned Model JSON.
-var StudioModelViewItem = Type("StudioModelViewItem", func() {
+// StudioModelView identifies an authored view in the returned Model JSON.
+var StudioModelView = Type("StudioModelView", func() {
 	Description("An authored Model view available at the selected evaluated revision.")
 	Attribute("view_key", String, "Exact key to pass to the Model viewer.", func() { MinLength(1) })
 	Attribute("title", String, "Authored title that describes the view's scope.")
 	Required("view_key")
 })
 
-// StudioSnapshotResult is the complete live twin payload rendered by the System Studio.
-var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
+// StudioSnapshot is the complete live twin payload rendered by the System Studio.
+var StudioSnapshot = Type("StudioSnapshot", func() {
 	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
 	Attribute("subject_kind", String, "Which subject this snapshot describes.", func() {
 		Enum("repository_head", "proposal", "confirmed")
@@ -536,36 +536,36 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
 	})
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
-	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics.")
+	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics.")
 	Attribute("model_json", String, "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.")
-	Attribute("system_context_views", ArrayOf(StudioModelViewItem), "Authored System context views in model order. Empty when there is no System context view.")
-	Attribute("services_views", ArrayOf(StudioModelViewItem), "Authored Services views in model order. Empty when there is no Services view.")
+	Attribute("system_context_views", ArrayOf(StudioModelView), "Authored System context views in model order. Empty when there is no System context view.")
+	Attribute("services_views", ArrayOf(StudioModelView), "Authored Services views in model order. Empty when there is no Services view.")
 	Attribute("proposal_view_key", String, "Exact Model view for elements and connections reached by this proposal, when any are known.", func() { MinLength(1) })
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
 	Attribute("baseline_layout_dirty", Boolean, "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.")
-	Attribute("areas", ArrayOf(StudioAreaItem), "Declared domain Areas.")
-	Attribute("flows", ArrayOf(StudioFlowItem), "Declared causal Flows.")
+	Attribute("areas", ArrayOf(StudioArea), "Declared domain Areas.")
+	Attribute("flows", ArrayOf(StudioFlow), "Declared causal Flows.")
 	Attribute("proposal_flow_keys", ArrayOf(String), "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.")
-	Attribute("decisions", ArrayOf(StudioDecisionItem), "All declared Decisions across Flows.")
-	Attribute("decision_answers", ArrayOf(DecisionAnswerStateItem), "Revision-bound Decision answer records.")
+	Attribute("decisions", ArrayOf(StudioDecision), "All declared Decisions across Flows.")
+	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
-	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Server-owned Skeptic findings.")
+	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Server-owned Skeptic findings.")
 	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
-	Attribute("trace_ticks", ArrayOf(TraceTickItem), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
-	Attribute("service_contracts", ArrayOf(StudioServiceContractItem), "Per-service Contract Sheet summaries.")
-	Attribute("pulse_streams", ArrayOf(StudioPulseStreamItem), "Declared Pulse event streams.")
-	Attribute("pulse_pools", ArrayOf(StudioPulsePoolItem), "Declared Pulse worker pools.")
-	Attribute("design_docs", StudioDesignDocsItem, "Modular docs/design/ specifications and read-only Go design source tree.")
+	Attribute("trace_ticks", ArrayOf(TraceTick), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
+	Attribute("service_contracts", ArrayOf(StudioServiceContract), "Per-service Contract Sheet summaries.")
+	Attribute("pulse_streams", ArrayOf(StudioPulseStream), "Declared Pulse event streams.")
+	Attribute("pulse_pools", ArrayOf(StudioPulsePool), "Declared Pulse worker pools.")
+	Attribute("design_docs", StudioDesignDocs, "Modular docs/design/ specifications and read-only Go design source tree.")
 	Attribute("compared_with", String, "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.", func() {
 		Enum("none", "base_commit", "confirmed_revision")
 	})
 	Attribute("base_commit", String, "Repository commit SHA compared against when compared_with is base_commit.", func() {
 		Pattern("^[0-9a-f]{40}$")
 	})
-	Attribute("changes", ArrayOf(StudioChangeItem), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
+	Attribute("changes", ArrayOf(StudioChange), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
 	Required(
 		"subject_kind",
 		"head_verified",
@@ -602,8 +602,8 @@ var SubmitDesignReviewPayload = Type("SubmitDesignReviewPayload", func() {
 	Attribute("reviewed_revision", String, "Exact request_revision inspected by the Skeptic.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
-	Attribute("findings", ArrayOfRequired(SkepticFindingInput), "New findings from this review. Empty if the review found nothing to record.")
-	Attribute("rechecks", ArrayOfRequired(SkepticRecheckInput), "Results for the defects assigned on this proposal. Empty when no defects were assigned.")
+	Attribute("findings", ArrayOfRequired(ReportedSkepticFinding), "New findings from this review. Empty if the review found nothing to record.")
+	Attribute("rechecks", ArrayOfRequired(ReportedSkepticRecheck), "Results for the defects assigned on this proposal. Empty when no defects were assigned.")
 	Required("change_id", "reviewed_revision", "findings", "rechecks")
 })
 
@@ -629,7 +629,7 @@ var SubmitDesignReviewResult = Type("SubmitDesignReviewResult", func() {
 	Attribute("skeptic_status", String, "Updated skeptic_status.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
-	Attribute("findings", ArrayOf(SkepticFindingItem), "Active findings after carry-forward.")
+	Attribute("findings", ArrayOf(SkepticFinding), "Active findings after carry-forward.")
 	Required("change_id", "request_revision", "skeptic_status", "findings")
 })
 
@@ -642,6 +642,7 @@ var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
 	})
 	Attribute("decision_key", String, "Answered Decision key.", func() { MinLength(1) })
 	OneOf("answer", "Select an option by its label or give the Architect an answer in the person's own words.", func() {
+		TypeName("DecisionChoice")
 		Attribute("selected_option", String, "Exact label of the option on this proposal.", func() { Pattern(nonBlank) })
 		Attribute("custom_answer", String, "The person's answer in their own words.", func() { Pattern(nonBlank) })
 	})
@@ -684,7 +685,7 @@ func studioMethods() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
 			Attribute("request_revision", String, "Exact saved revision on change_id. Omit to open the latest revision.")
 		})
-		Result(StudioSnapshotResult)
+		Result(StudioSnapshot)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.")
 		Tool("get_studio_snapshot", "Read the evaluated System Studio snapshot (Flows, C4 model, Contract Sheets, Decisions, Skeptic findings, TraceTicks, and Design Docs) for repository HEAD or a Change Card revision.")
@@ -701,7 +702,7 @@ func studioMethods() {
 	Method("answer_decision", func() {
 		Description("Save the person's answer to a Decision on the revision they read. A choice that needs design work enters Design updates in the same order as document edits. A choice with no structural change can confirm immediately on a proposal. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes.")
 		Payload(AnswerDecisionPayload)
-		Result(StudioSnapshotResult)
+		Result(StudioSnapshot)
 		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
 		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
 		Error("unprocessable", ErrorResult, "The selected option is not on the decision or has no commitment to authorize.")
@@ -761,7 +762,7 @@ func studioMethods() {
 	Method("record_dissent_response", func() {
 		Description("Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.")
 		Payload(RecordDissentResponsePayload)
-		Result(SkepticFindingItem)
+		Result(SkepticFinding)
 		Error("not_found", ErrorResult, "No such change or finding exists on this proposal.")
 		Error("conflict", ErrorResult, "This is no longer the current proposal.")
 		Error("unprocessable", ErrorResult, "The finding is not a dissent.")

@@ -82,7 +82,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 	require.NoError(t, err)
 	droppedStarted, ok := dropped.Build.AsStarted()
 	require.True(t, ok)
-	require.Equal(t, genhighbay.BuildTakingKindDropped, droppedStarted.Taking.Kind())
+	require.Equal(t, genhighbay.BuildDispositionKindDropped, droppedStarted.Taking.Kind())
 	release()
 	assert.Error(t, <-done, "the old Builder call must refuse publication after the drop")
 
@@ -123,7 +123,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			productionBuildGit(t, repo, "update-ref", ref, tip)
 			saved.Base = base
 			saved.Answers = []*genhighbay.ConfirmedAnswer{}
-			saved.Examples = []*genhighbay.ExampleItem{}
+			saved.Examples = []*genhighbay.AcceptanceExample{}
 			saved.PreservedBehaviors = []string{}
 			saved.StudioBuild = true
 			saved.AttemptID = "replay"

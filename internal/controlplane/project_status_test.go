@@ -44,7 +44,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		}},
 	}
 
-	check := func(stage, attention string, card *genhighbay.ChangeCardResult) {
+	check := func(stage, attention string, card *genhighbay.ChangeCard) {
 		t.Helper()
 		status, err := cp.ProjectStatus(t.Context())
 		require.NoError(t, err)
@@ -125,9 +125,9 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 
 // saveStatusProposal writes an unconfirmed card under the indicated owner so
 // the callback's selection can be tested without invoking the guide flow.
-func saveStatusProposal(t *testing.T, cp *ControlPlane, owner, id string) *genhighbay.ChangeCardResult {
+func saveStatusProposal(t *testing.T, cp *ControlPlane, owner, id string) *genhighbay.ChangeCard {
 	t.Helper()
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID: id, Status: StatusNeedsConfirmation,
 		Prompt: "Add a refund receipt.", Summary: "Add a refund receipt.",
 	}

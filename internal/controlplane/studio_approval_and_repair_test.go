@@ -104,7 +104,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		Roles:              buildRolesBuilderAndTestWriter,
 		Stories:            stories,
 		Answers:            []*genhighbay.ConfirmedAnswer{},
-		Examples:           []*genhighbay.ExampleItem{},
+		Examples:           []*genhighbay.AcceptanceExample{},
 		PreservedBehaviors: []string{},
 		Builder:            builderAssignment{Read: true},
 		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: t1, Read: true},
@@ -147,40 +147,40 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				"audit_area":  "audit_ctr",
 			},
 		},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{ServiceKey: "intake", ContainerKey: strPtr("intake_ctr"), Title: "Intake"},
 			{
 				ServiceKey:   "triage",
 				ContainerKey: strPtr("triage_ctr"),
 				Title:        "Triage",
-				Subscribes:   []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "created"}},
+				Subscribes:   []*genhighbay.StudioFlowStreamEvent{{StreamKey: "alerts", Topic: "created"}},
 			},
 			{ServiceKey: "audit", ContainerKey: strPtr("audit_ctr"), Title: "Audit"},
 		},
-		Flows: []*genhighbay.StudioFlowItem{
+		Flows: []*genhighbay.StudioFlow{
 			{
 				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
 				},
 			},
 			{
 				Key: "intake-fans-out", Title: "Intake fans out alert", Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{
 						Key:       "queued",
 						Kind:      "happens",
 						AreaKey:   strPtr("intake_area"),
-						Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "created"}},
+						Publishes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "alerts", Topic: "created"}},
 						IsOutcome: true,
 					},
 				},
 			},
 			{
 				Key: "unbound-flow", Title: "Unbound flow", Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{Key: "done", Kind: "happens", AreaKey: strPtr("missing_area"), IsOutcome: true},
 				},
@@ -410,25 +410,25 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		Bindings: designeval.CrossLayerBindings{
 			AreaContainers: map[string]string{"intake_area": "intake_ctr"},
 		},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{
 				ServiceKey: "intake", ContainerKey: strPtr("intake_ctr"), Title: "Intake",
-				Clients: []*genhighbay.StudioClientPackageItem{{CallerService: "intake", PackageName: "triage", TargetKey: "triage_ctr", Kind: "grpc"}},
+				Clients: []*genhighbay.StudioClientPackage{{CallerService: "intake", PackageName: "triage", TargetKey: "triage_ctr", Kind: "grpc"}},
 			},
 			{
 				ServiceKey: "triage", ContainerKey: strPtr("triage_ctr"), Title: "Triage",
-				Publishes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "triaged"}},
+				Publishes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "alerts", Topic: "triaged"}},
 			},
 			{
 				ServiceKey: "audit", ContainerKey: strPtr("audit_ctr"), Title: "Audit",
-				Subscribes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "alerts", Topic: "triaged"}},
+				Subscribes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "alerts", Topic: "triaged"}},
 			},
 			{ServiceKey: "billing", ContainerKey: strPtr("billing_ctr"), Title: "Billing"},
 		},
-		Flows: []*genhighbay.StudioFlowItem{
+		Flows: []*genhighbay.StudioFlow{
 			{
 				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
 				},
@@ -466,29 +466,29 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	containerCallEval := &designeval.SystemEvaluation{
 		Outcome:  designeval.OutcomeSucceeded,
 		Bindings: designeval.CrossLayerBindings{AreaContainers: map[string]string{"intake_area": "intake_ctr"}},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{ServiceKey: "intake", ContainerKey: strPtr("intake_ctr"), Title: "Intake"},
 			{ServiceKey: "triage", ContainerKey: strPtr("triage_ctr"), Title: "Triage"},
 			{ServiceKey: "audit", ContainerKey: strPtr("audit_ctr"), Title: "Audit"},
 		},
-		Flows: []*genhighbay.StudioFlowItem{
+		Flows: []*genhighbay.StudioFlow{
 			{
 				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{
 						Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true,
-						Calls: []*genhighbay.StudioFlowCallItem{{ServiceKey: "triage_ctr", Operation: "classify"}},
+						Calls: []*genhighbay.StudioFlowCall{{ServiceKey: "triage_ctr", Operation: "classify"}},
 					},
 				},
 			},
 			{
 				Key: "unbound-flow", Title: "Unbound call", Complete: true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{
 						Key: "done", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true,
-						Calls: []*genhighbay.StudioFlowCallItem{{ServiceKey: "missing_target", Operation: "op"}},
+						Calls: []*genhighbay.StudioFlowCall{{ServiceKey: "missing_target", Operation: "op"}},
 					},
 				},
 			},
@@ -564,7 +564,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			build.Answers = []*genhighbay.ConfirmedAnswer{}
 		}
 		if build.Examples == nil {
-			build.Examples = []*genhighbay.ExampleItem{}
+			build.Examples = []*genhighbay.AcceptanceExample{}
 		}
 		if build.PreservedBehaviors == nil {
 			build.PreservedBehaviors = []string{}
@@ -606,10 +606,10 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	}
 
 	// 1. Pre-update run from newReviewFixture lacks attempt_id and base_generation.
-	staleReview, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	staleReview, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
 	assert.False(t, staleReview.InputsCurrent, "pre-update Studio run lacking attempt_id/base_generation must not be InputsCurrent")
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, staleReview.Review.Approval.Kind(), "ReviewVerification must block approval on pre-update Studio run")
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, staleReview.Review.Approval.Kind(), "ReviewVerification must block approval on pre-update Studio run")
 
 	_, err = cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.Error(t, err, "ApproveMerge must refuse stale pre-update Studio digest")
@@ -671,10 +671,10 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			req.StoryContext = tc.ctx
 			writeRun(req, rep)
 
-			rev, rErr := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: req.RunID})
+			rev, rErr := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: req.RunID})
 			require.NoError(t, rErr)
 			assert.False(t, rev.InputsCurrent)
-			assert.Equal(t, genhighbay.ApprovalKindBlocked, rev.Review.Approval.Kind())
+			assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, rev.Review.Approval.Kind())
 
 			_, aErr := cp.ApproveMerge(user, &genhighbay.ApproveMergePayload{
 				ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
@@ -701,10 +701,10 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	}
 	writeRun(currentReq, currentReport)
 
-	currentReview, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: currentReq.RunID})
+	currentReview, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: currentReq.RunID})
 	require.NoError(t, err)
 	assert.True(t, currentReview.InputsCurrent)
-	assert.Equal(t, genhighbay.ApprovalKindAvailable, currentReview.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindAvailable, currentReview.Review.Approval.Kind())
 
 	currentPayload := &genhighbay.ApproveMergePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
@@ -715,16 +715,16 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NotNil(t, approvedCard.Approval)
 	assert.Equal(t, currentReport.Digest, approvedCard.Approval.ReportDigest)
 
-	recordedReview, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: currentReq.RunID})
+	recordedReview, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: currentReq.RunID})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.ApprovalKindRecorded, recordedReview.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindRecorded, recordedReview.Review.Approval.Kind())
 
 	// The stale pre-update run remains blocked even after a valid run is approved.
 	f.target.report = f.report
-	staleAgain, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	staleAgain, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
 	assert.False(t, staleAgain.InputsCurrent)
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, staleAgain.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, staleAgain.Review.Approval.Kind())
 
 	// 4. Advancing BaseGeneration (g1 -> g2) invalidates the prior g1 approval on
 	// GetChange, ReviewVerification, and MergeChange.
@@ -740,10 +740,10 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, cardAfterBump.Approval, "advancing BaseGeneration must hide the superseded g1 approval")
 
-	reviewAfterBump, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: currentReq.RunID})
+	reviewAfterBump, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: currentReq.RunID})
 	require.NoError(t, err)
 	assert.False(t, reviewAfterBump.InputsCurrent)
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewAfterBump.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewAfterBump.Review.Approval.Kind())
 
 	_, mergeErr := cp.MergeChange(user, &genhighbay.MergeChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
@@ -838,7 +838,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	revResCh := make(chan *genhighbay.VerificationReviewResult, 1)
 	revErrCh := make(chan error, 1)
 	go func() {
-		res, rErr := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: g3Req.RunID})
+		res, rErr := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: g3Req.RunID})
 		revResCh <- res
 		revErrCh <- rErr
 	}()
@@ -857,7 +857,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	releaseRev()
 	revRes := <-revResCh
 	require.NoError(t, <-revErrCh)
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, revRes.Review.Approval.Kind(), "concurrent BaseGeneration advance during review must block approval offer")
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, revRes.Review.Approval.Kind(), "concurrent BaseGeneration advance during review must block approval offer")
 
 	// 6 (H3): Dropping a Studio build under storedVerification (Options.Verification)
 	// must keep InputsCurrent=false (both on the dropped run AND on pre-update runs),
@@ -905,15 +905,15 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, cardAfterDrop.Approval, "dropping a Studio build must hide its saved approval on GetChange")
 
-	reviewDroppedG4, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: g4Req.RunID})
+	reviewDroppedG4, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: g4Req.RunID})
 	require.NoError(t, err)
 	assert.False(t, reviewDroppedG4.InputsCurrent, "dropped Studio build run must not flip to InputsCurrent=true")
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewDroppedG4.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewDroppedG4.Review.Approval.Kind())
 
-	reviewDroppedPreUpdate, err := cp.ReviewVerification(user, &genhighbay.GetVerificationPayload{RunID: f.req.RunID})
+	reviewDroppedPreUpdate, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})
 	require.NoError(t, err)
 	assert.False(t, reviewDroppedPreUpdate.InputsCurrent, "dropped Studio build must never flip pre-update run to InputsCurrent=true")
-	assert.Equal(t, genhighbay.ApprovalKindBlocked, reviewDroppedPreUpdate.Review.Approval.Kind())
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewDroppedPreUpdate.Review.Approval.Kind())
 
 	// 7 (Pass 7 H1 + H2 + Pass 6 M4/M5): Corrupt run under runsDir returns a
 	// path-free error (never leaking c.runsDir) across Builder repair reads and

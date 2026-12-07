@@ -599,10 +599,10 @@ var _ = Service("orders", func() {
 	}
 	pol := preview.AgentPolicies[0]
 	if pol.MaxExecutionSeconds != 120 || pol.MaxToolCalls != 6 || pol.MaxRecoveryTurns != 2 || pol.CompressAtTurns != 20 || pol.KeepRecentTurns != 6 || !pol.CacheAfterSystem || !pol.CacheAfterTools {
-		t.Fatalf("unexpected evaluated AgentPolicyItem: %+v", pol)
+		t.Fatalf("unexpected evaluated AgentPolicy: %+v", pol)
 	}
 	if len(preview.Tools) != 1 || !preview.Tools[0].RequiresConfirmation || len(preview.Tools[0].InjectedFields) != 1 || preview.Tools[0].InjectedFields[0] != "tenant_id" {
-		t.Fatalf("unexpected evaluated ToolContractItem: %+v", preview.Tools)
+		t.Fatalf("unexpected evaluated ToolContract: %+v", preview.Tools)
 	}
 
 	// CP3: Highbay changes prompts only in a live target it runs; with none
@@ -757,18 +757,18 @@ func TestConfirmIntentRefinesNeedsConfirmationAndConfirmedCards(t *testing.T) {
 		Question: "Is $50.00 itself instant?", Options: []string{"instant", "manager"},
 	})
 	unambiguous := refundAnalysis("Refunds up to $50 are instant.")
-	propose := func(t *testing.T, analysis *genhighbay.CP1Analysis) (*ControlPlane, *genhighbay.ChangeCardResult) {
+	propose := func(t *testing.T, analysis *genhighbay.CP1Analysis) (*ControlPlane, *genhighbay.ChangeCard) {
 		t.Helper()
 		cp := newControlPlane(t, Options{})
 		return cp, mustPropose(t, cp, aliceCtx, "chg", "Refunds up to $50 are instant.", analysis)
 	}
-	confirm := func(ctx context.Context, cp *ControlPlane, rev string, answers map[string]string, examples []*genhighbay.ExampleItem) (*genhighbay.ChangeCardResult, error) {
+	confirm := func(ctx context.Context, cp *ControlPlane, rev string, answers map[string]string, examples []*genhighbay.AcceptanceExample) (*genhighbay.ChangeCard, error) {
 		return cp.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{ChangeID: "chg", RequestRevision: rev, Answers: answers, Examples: examples})
 	}
-	edited := func(card *genhighbay.ChangeCardResult, outcome string) []*genhighbay.ExampleItem {
+	edited := func(card *genhighbay.ChangeCard, outcome string) []*genhighbay.AcceptanceExample {
 		ex := *card.Examples[0]
 		ex.ExpectedOutcome = outcome
-		return []*genhighbay.ExampleItem{&ex}
+		return []*genhighbay.AcceptanceExample{&ex}
 	}
 
 	t.Run("needs_confirmation card is confirmed, then refined", func(t *testing.T) {
@@ -861,10 +861,10 @@ func TestGetChangeLetsAStaleEditorRecover(t *testing.T) {
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
 	start := mustPropose(t, cp, aliceCtx, "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
-	withOutcome := func(card *genhighbay.ChangeCardResult, outcome string) []*genhighbay.ExampleItem {
+	withOutcome := func(card *genhighbay.ChangeCard, outcome string) []*genhighbay.AcceptanceExample {
 		ex := *card.Examples[0]
 		ex.ExpectedOutcome = outcome
-		return []*genhighbay.ExampleItem{&ex}
+		return []*genhighbay.AcceptanceExample{&ex}
 	}
 
 	// Editor B saves first; editor A then submits against the revision both started from.
@@ -987,7 +987,7 @@ func mustPropose(
 	ctx context.Context,
 	changeID, prompt string,
 	analysis *genhighbay.CP1Analysis,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	card, err := proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: prompt, Analysis: analysis})
 	require.NoError(t, err)
@@ -1048,7 +1048,7 @@ func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
 	payload := &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples}
 	raw, err := genhighbay.EncodeConfirmIntentPayload(payload)
 	require.NoError(t, err)
-	send := func(token string, raw []byte) *genhighbay.ChangeCardResult {
+	send := func(token string, raw []byte) *genhighbay.ChangeCard {
 		request, err := http.NewRequest(http.MethodPost, srv.URL+"/changes/confirm", bytes.NewReader(raw))
 		require.NoError(t, err)
 		request.Header.Set("Authorization", "Bearer "+token)
@@ -1059,7 +1059,7 @@ func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
 		require.Equal(t, http.StatusOK, response.StatusCode)
 		body, err := io.ReadAll(response.Body)
 		require.NoError(t, err)
-		result, err := genhighbay.DecodeChangeCardResult(body)
+		result, err := genhighbay.DecodeChangeCard(body)
 		require.NoError(t, err)
 		return result
 	}

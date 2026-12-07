@@ -19,7 +19,7 @@ import (
 func ValidateCoverageReferences(
 	statements []*genhighbay.TestCoverageStatement,
 	answers []*genhighbay.ConfirmedAnswer,
-	examples []*genhighbay.ExampleItem,
+	examples []*genhighbay.AcceptanceExample,
 	storyScenarios []designeval.StoryScenario,
 ) error {
 	questions := make(map[genhighbay.TestCoverageReference]bool, len(answers))

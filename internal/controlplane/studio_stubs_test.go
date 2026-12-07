@@ -70,16 +70,16 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 		DecisionKey:     "d1",
-		Answer:          genhighbay.NewAnswerSelectedOption("opt1"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("opt1"),
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
 	reviewRes, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "reviewed", reviewRes.SkepticStatus)

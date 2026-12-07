@@ -794,7 +794,7 @@ func NewBrowserLinkResponseBody(res *project.BrowserLinkResult) *BrowserLinkResp
 
 // NewExchangeBrowserLinkResponseBody builds the HTTP response body from the
 // result of the "exchange_browser_link" endpoint of the "project" service.
-func NewExchangeBrowserLinkResponseBody(res *project.BrowserSessionResult) *ExchangeBrowserLinkResponseBody {
+func NewExchangeBrowserLinkResponseBody(res *project.BrowserSession) *ExchangeBrowserLinkResponseBody {
 	body := &ExchangeBrowserLinkResponseBody{
 		Session:     res.Session,
 		ProjectName: res.ProjectName,
@@ -806,7 +806,7 @@ func NewExchangeBrowserLinkResponseBody(res *project.BrowserSessionResult) *Exch
 
 // NewGetBrowserSessionResponseBody builds the HTTP response body from the
 // result of the "get_browser_session" endpoint of the "project" service.
-func NewGetBrowserSessionResponseBody(res *project.BrowserSessionResult) *GetBrowserSessionResponseBody {
+func NewGetBrowserSessionResponseBody(res *project.BrowserSession) *GetBrowserSessionResponseBody {
 	body := &GetBrowserSessionResponseBody{
 		Session:     res.Session,
 		ProjectName: res.ProjectName,

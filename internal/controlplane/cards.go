@@ -37,7 +37,7 @@ type (
 		// report with no findings.
 		ReportDigest string `json:"report_digest,omitempty"`
 		// Findings is the evidence received in that report.
-		Findings []*genhighbay.SkepticFindingItem `json:"findings,omitempty"`
+		Findings []*genhighbay.SkepticFinding `json:"findings,omitempty"`
 	}
 
 	// unreadableChangeFile identifies a saved record within the store and why it failed to load.
@@ -88,7 +88,7 @@ type (
 		// Answers maps each ambiguity question ID to its confirmed answer.
 		Answers map[string]string
 		// Examples lists concrete examples mapped to evaluator checks.
-		Examples []*genhighbay.ExampleItem
+		Examples []*genhighbay.AcceptanceExample
 		// PreservedBehaviors lists contract invariants preserved by this change.
 		PreservedBehaviors []string
 		// ConfirmedBy is the project owner whose user session confirmed the card.
@@ -156,12 +156,12 @@ type (
 		// EarlyAgreementReview is the waived review for the agreed revision.
 		EarlyAgreementReview savedEarlyAgreementReview `json:"early_agreement_review,omitzero"`
 		// SkepticFindings holds the server-owned Skeptic findings on the revision in force.
-		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
+		SkepticFindings []*genhighbay.SkepticFinding `json:"skeptic_findings,omitempty"`
 		// DeferredSkepticFindings carries late findings on superseded drafts
 		// into the next proposal when the person already agreed to another draft.
-		DeferredSkepticFindings []*genhighbay.SkepticFindingItem `json:"deferred_skeptic_findings,omitempty"`
+		DeferredSkepticFindings []*genhighbay.SkepticFinding `json:"deferred_skeptic_findings,omitempty"`
 		// DecisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
-		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
+		DecisionAnswers []*genhighbay.DecisionAnswerState `json:"decision_answers,omitempty"`
 		// PendingOptionChecks maps decision_key to pre-answer Option expectations.
 		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
 		// VerifiedTransitions holds chronological verified Decision transitions.
@@ -235,9 +235,9 @@ type (
 		// SkepticPass is the independent review of this proposal.
 		SkepticPass savedSkepticPass `json:"skeptic_pass,omitzero"`
 		// SkepticFindings holds the server-owned Skeptic findings on this proposed revision.
-		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
+		SkepticFindings []*genhighbay.SkepticFinding `json:"skeptic_findings,omitempty"`
 		// DecisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
-		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
+		DecisionAnswers []*genhighbay.DecisionAnswerState `json:"decision_answers,omitempty"`
 		// PendingOptionChecks maps decision_key to pre-answer Option expectations.
 		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
 		// VerifiedTransitions holds chronological verified Decision transitions up to this proposal.
@@ -519,10 +519,10 @@ func decodeRevision(
 	designDeps map[string]string,
 	savedStories []designeval.StorySummary,
 	skepticStatus string,
-	skepticFindings []*genhighbay.SkepticFindingItem,
-) (*genhighbay.ChangeCardResult, []designeval.StorySummary, error) {
+	skepticFindings []*genhighbay.SkepticFinding,
+) (*genhighbay.ChangeCard, []designeval.StorySummary, error) {
 	stories := cloneStorySummaries(savedStories)
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID:           saved.ChangeID,
 		Status:             saved.Status,
 		Prompt:             saved.Prompt,
@@ -544,7 +544,7 @@ func decodeRevision(
 	if len(skepticFindings) > 0 || skepticStatus != "" {
 		card.SkepticFindings = cloneSkepticFindings(skepticFindings)
 		if card.SkepticFindings == nil {
-			card.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+			card.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
 	if card.Status != StatusNeedsConfirmation && card.Status != StatusConfirmed {
@@ -688,7 +688,7 @@ func (s *cardStore) path(changeID string) string {
 
 // savedCardOf is card's saved form, without the response-only
 // UnverifiedApproval and ProposedRevision fields.
-func savedCardOf(card *genhighbay.ChangeCardResult) *savedCard {
+func savedCardOf(card *genhighbay.ChangeCard) *savedCard {
 	return &savedCard{
 		ChangeID:           card.ChangeID,
 		Status:             card.Status,
@@ -705,9 +705,9 @@ func savedCardOf(card *genhighbay.ChangeCardResult) *savedCard {
 	}
 }
 
-// approvalItemOf converts a stored approval into an ApprovalItem without
+// approvalItemOf converts a stored approval into an PromotionApproval without
 // TestSource, which currentCard derives when the approval is read.
-func approvalItemOf(saved *savedApproval) *genhighbay.ApprovalItem {
+func approvalItemOf(saved *savedApproval) *genhighbay.PromotionApproval {
 	if saved == nil {
 		return nil
 	}
@@ -715,7 +715,7 @@ func approvalItemOf(saved *savedApproval) *genhighbay.ApprovalItem {
 	if artifacts == nil {
 		artifacts = map[string]string{}
 	}
-	return &genhighbay.ApprovalItem{
+	return &genhighbay.PromotionApproval{
 		ApprovedBy:      saved.ApprovedBy,
 		ReportDigest:    saved.ReportDigest,
 		CandidateCommit: saved.CandidateCommit,
@@ -727,9 +727,9 @@ func approvalItemOf(saved *savedApproval) *genhighbay.ApprovalItem {
 	}
 }
 
-// savedApprovalOf converts an ApprovalItem into its on-disk form without the
+// savedApprovalOf converts an PromotionApproval into its on-disk form without the
 // derived TestSource union.
-func savedApprovalOf(item *genhighbay.ApprovalItem) *savedApproval {
+func savedApprovalOf(item *genhighbay.PromotionApproval) *savedApproval {
 	if item == nil {
 		return nil
 	}
@@ -747,7 +747,7 @@ func savedApprovalOf(item *genhighbay.ApprovalItem) *savedApproval {
 
 // persistedStories returns the Stories saved with card: stories, or the
 // card's own Stories when stories is empty.
-func persistedStories(card *genhighbay.ChangeCardResult, stories []designeval.StorySummary) []designeval.StorySummary {
+func persistedStories(card *genhighbay.ChangeCard, stories []designeval.StorySummary) []designeval.StorySummary {
 	out := cloneStorySummaries(stories)
 	if len(out) == 0 && len(card.Stories) > 0 {
 		out = canonicalStorySummariesFromItems(card.Stories)

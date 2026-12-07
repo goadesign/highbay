@@ -356,7 +356,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	}
 	item := testWriterAssignmentItem(held)
 	findings := []string{}
-	if item.Progress.Tests.Kind() == genhighbay.TestsKindNeedsChanges {
+	if item.Progress.Tests.Kind() == genhighbay.WrittenTestProgressKindNeedsChanges {
 		findings = slices.Clone(held.file.TestWriter.Findings)
 	}
 	return &genhighbay.TestWriterAssignment{
@@ -383,7 +383,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 func (c *ControlPlane) ReportTestsFinished(
 	ctx context.Context,
 	p *genhighbay.ReportTestsFinishedPayload,
-) (*genhighbay.TestWriterAssignmentItem, error) {
+) (*genhighbay.TestWriterAssignmentSummary, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")

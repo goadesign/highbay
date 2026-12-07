@@ -167,7 +167,7 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	assert.NotEqual(t, earlier.RunID, run.RunID, "verifying again starts a new run")
 	ctx = stepContext(t, journeyQuickWait)
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
-		assert.Equal(t, &genhighbay.LatestVerificationItem{RunID: run.RunID, State: "passed", InputsCurrent: true},
+		assert.Equal(t, &genhighbay.VerificationRunSummary{RunID: run.RunID, State: "passed", InputsCurrent: true},
 			latest, "the %s sees the new run passed, for the tests selected now", who)
 	}
 	j.passed, j.testsCommit = run, later.Commit
@@ -190,7 +190,7 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 	j.muffinID, _, j.muffin = j.agreeChange(t, journeyMuffinProposal)
 	list, err := j.user.ListChanges(stepContext(t, journeyQuickWait))
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.QueuedBuildItem{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, list.BuildQueue,
+	assert.Equal(t, []*genhighbay.QueuedBuild{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, list.BuildQueue,
 		"agreeing queues the second change behind build 1")
 	require.NotNil(t, list.OpenBuild, "build 1 holds the queue")
 	assert.Equal(t, j.changeID, list.OpenBuild.ChangeID)
@@ -214,7 +214,7 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 	ctx := stepContext(t, journeyQuickWait)
 	second, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.muffinID})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildKindNotStarted, second.Build.Kind(), "a refused start saves no build")
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, second.Build.Kind(), "a refused start saves no build")
 	for who, build := range j.buildReads(t, ctx, j.changeID) {
 		assert.Equal(t, j.startedAt, build.StartedAt, "the %s still reads build 1 as the user started it", who)
 		assert.Equal(t, j.passedTaking(), build.Taking, "the %s", who)
@@ -254,7 +254,7 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 
 	ctx := stepContext(t, journeyQuickWait)
 	for who, build := range j.buildReads(t, ctx, j.changeID) {
-		assert.Equal(t, genhighbay.NewBuildTakingMerged(&genhighbay.BuildMerged{}), build.Taking,
+		assert.Equal(t, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}), build.Taking,
 			"the %s reads the build merged from the user's own git", who)
 		assert.Equal(t, j.startedAt, build.StartedAt)
 	}
@@ -334,7 +334,7 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	build, ok := dropped.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, shown.StartedAt, build.StartedAt, "the result is the build the page showed")
-	kept := genhighbay.NewBuildTakingDropped(&genhighbay.BuildDropped{
+	kept := genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{
 		KeptBranches: []string{testwriter.BaseBranch(2, 0), testwriter.SliceBranch(2, "shop"), testwriter.TestsRole.Branch(2)},
 	})
 	assert.Equal(t, kept, build.Taking, "the Studio base, slice and tests refs remain available")
@@ -462,7 +462,7 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, p
 	// The evaluation has ended: the proposal and the confirmation save and
 	// read stored state, with their own wait.
 	ctx := stepContext(t, journeyQuickWait)
-	proposed, err := genhighbay.DecodeChangeCardResult(
+	proposed, err := genhighbay.DecodeChangeCard(
 		trustedSuiteCall(t, ctx, j.guide, "propose_change", args))
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
@@ -498,8 +498,8 @@ func (j *wholeJourney) startNextBuild(t *testing.T, change, revision string, flo
 	assert.Equal(t, revision, started.RequestRevision)
 	assert.True(t, started.InForce)
 	assert.Equal(t, flows, started.RequiredTestCount, "one test per finished flow")
-	assert.Equal(t, genhighbay.TestsKindAssigned, started.TestWriter.Tests.Kind())
-	assert.Equal(t, genhighbay.BuildTakingKindBuilding, started.Taking.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, started.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindBuilding, started.Taking.Kind())
 	assert.Len(t, j.awaitTeamHandles(t), 4, "the team lists both reviewers and both workers")
 
 	assert.NotEmpty(t, builder.branch)
@@ -535,7 +535,7 @@ func (j *wholeJourney) joinBuild(
 	assert.True(t, built.InForce)
 	assert.True(t, built.Read)
 	assert.Equal(t, j.builderFolder, built.WorkingFolder, "the builder keeps its one working copy")
-	assert.Equal(t, genhighbay.WrittenTestsKindNotYetAccepted, built.WrittenTests.Kind())
+	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotYetAccepted, built.WrittenTests.Kind())
 	base := journeyBranchTip(t, j.dir, testwriter.BaseBranch(number, 0))
 	assert.Equal(t, journeyCopy{branch: testwriter.SliceBranch(number, "shop"), commit: base},
 		journeyCopyState(t, j.builderFolder),
@@ -549,7 +549,7 @@ func (j *wholeJourney) joinBuild(
 		actual = append(actual, required.Scenario)
 	}
 	assert.Equal(t, scenarios, actual, "each finished flow requires one test")
-	assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, assignment.Progress.Tests.Kind())
 	assert.True(t, assignment.Progress.Read)
 	tests := journeyCopyState(t, j.testsFolder)
 	assert.Equal(t, testwriter.TestsRole.Branch(number), tests.branch,

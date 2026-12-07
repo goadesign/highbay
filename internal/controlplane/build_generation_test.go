@@ -100,7 +100,7 @@ func TestBuildGenerationRefusesNestedPathLinks(t *testing.T) {
 // buildGenerationFixture creates a real numbered builder copy whose agreed
 // design needs Goa, without invoking evaluation or generation during setup.
 func buildGenerationFixture(t *testing.T, prefix string) (
-	string, *ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.BuilderAssignment,
+	string, *ControlPlane, *genhighbay.ChangeCard, *genhighbay.BuilderAssignment,
 ) {
 	t.Helper()
 	return buildGenerationDesignFixture(t, prefix, buildProbeDesign)
@@ -110,7 +110,7 @@ func buildGenerationFixture(t *testing.T, prefix string) (
 // revision/base and real builder copy are selected. Workspace-only native
 // proof can use a self-contained design without changing an agreed file later.
 func buildGenerationDesignFixture(t *testing.T, prefix, design string) (
-	string, *ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.BuilderAssignment,
+	string, *ControlPlane, *genhighbay.ChangeCard, *genhighbay.BuilderAssignment,
 ) {
 	t.Helper()
 	repo, project := productionBuildProject(t, prefix, reviewEval)

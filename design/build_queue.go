@@ -6,8 +6,8 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// QueuedBuildItem is one agreed change waiting to build.
-var QueuedBuildItem = Type("QueuedBuildItem", func() {
+// QueuedBuild is one agreed change waiting to build.
+var QueuedBuild = Type("QueuedBuild", func() {
 	Description("One agreed change waiting in the build queue, pinned to the revision the user agreed to. Confirming the change again updates the pinned revision in place.")
 	Attribute("change_id", String, "Queued change identifier.")
 	Attribute("request_revision", String, "The agreed revision the queue will build. A revision the user has not agreed to is never built from the queue.")

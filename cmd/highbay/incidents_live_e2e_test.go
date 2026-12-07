@@ -170,7 +170,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
+	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
 	require.NoError(t, err)
 
 	userCtx := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser})
@@ -178,7 +178,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		DecisionKey:     "rollback_gate",
-		Answer:          genhighbay.NewAnswerSelectedOption("Always require on-call confirmation before rollback"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Always require on-call confirmation before rollback"),
 	})
 	require.NoError(t, err)
 
@@ -186,11 +186,11 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
-	card, err := genhighbay.DecodeChangeCardResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
+	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)
 
@@ -200,7 +200,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	})
 	require.NoError(t, err)
 	phaseStart = time.Now()
-	started, err := genhighbay.DecodeLiveTargetResult(trustedSuiteCall(t, stepContext(t, journeyOwnerWait), client, "start_live_target", args))
+	started, err := genhighbay.DecodeLiveTargetRecord(trustedSuiteCall(t, stepContext(t, journeyOwnerWait), client, "start_live_target", args))
 	t.Logf("start live target: %s", time.Since(phaseStart))
 	require.NoError(t, err)
 	assert.Equal(t, head, started.CandidateCommit)

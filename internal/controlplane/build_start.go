@@ -145,7 +145,7 @@ func (c *ControlPlane) startBuild(
 		// The queue never replaces an open build, not even one of the same
 		// change, whose passed result the user may still merge.
 		if kind := openProgress.Taking.Kind(); turn != nil &&
-			kind != genhighbay.BuildTakingKindMerged && kind != genhighbay.BuildTakingKindDropped {
+			kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
 			span.AddEvent("queue_held_by_open_build")
 			return nil, errQueueHeld
 		}
@@ -166,7 +166,7 @@ func (c *ControlPlane) startBuild(
 			return nil, err
 		}
 	}
-	reuseBase := openFound && openProgress.Taking.Kind() != genhighbay.BuildTakingKindMerged && openProgress.Taking.Kind() != genhighbay.BuildTakingKindDropped
+	reuseBase := openFound && openProgress.Taking.Kind() != genhighbay.BuildDispositionKindMerged && openProgress.Taking.Kind() != genhighbay.BuildDispositionKindDropped
 	if reuseBase {
 		base = open.Base
 	}
@@ -267,7 +267,7 @@ func (c *ControlPlane) saveBuildPreparation(
 // confirmedAnswers pairs each question of the confirmed card with the answer
 // the user confirmed for it, in question order. confirm_intent confirmed the
 // card only with one declared option for every question and no other answer.
-func confirmedAnswers(card *genhighbay.ChangeCardResult) []*genhighbay.ConfirmedAnswer {
+func confirmedAnswers(card *genhighbay.ChangeCard) []*genhighbay.ConfirmedAnswer {
 	answers := make([]*genhighbay.ConfirmedAnswer, len(card.Ambiguities))
 	for i, q := range card.Ambiguities {
 		answers[i] = &genhighbay.ConfirmedAnswer{ID: q.ID, Question: q.Question, Answer: card.Answers[q.ID]}
@@ -330,8 +330,8 @@ func buildStartError(ctx context.Context, workspace string, err error) error {
 }
 
 // buildAgainTeamOutcome is the recovery for a saved start interrupted before its team phase.
-func buildAgainTeamOutcome() genhighbay.Team {
-	return genhighbay.NewTeamUnavailable(&genhighbay.BuildTeamUnavailable{Step: "Build this change again on the views page."})
+func buildAgainTeamOutcome() genhighbay.BuildTeamOutcome {
+	return genhighbay.NewBuildTeamOutcomeUnavailable(&genhighbay.BuildTeamUnavailable{Step: "Build this change again on the views page."})
 }
 
 // boundedBuildReason fits a safe owner diagnostic to the declared reason bound.
@@ -377,13 +377,13 @@ func (c *ControlPlane) buildStartDeadline(ctx context.Context) (context.Context,
 // Outside error messages never become user steps: the team returns typed
 // conditions, and this boundary owns the action shown by start_build. A team
 // failure keeps its typed cause, which selects the cause's own step.
-func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.Team {
+func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.BuildTeamOutcome {
 	if err == nil {
-		return genhighbay.NewTeamReady(team)
+		return genhighbay.NewBuildTeamOutcomeReady(team)
 	}
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
-		return genhighbay.NewTeamUnavailable(&genhighbay.BuildTeamUnavailable{
+		return genhighbay.NewBuildTeamOutcomeUnavailable(&genhighbay.BuildTeamUnavailable{
 			Step: genhighbay.BuildStartStep(policy.Step(
 				"then retry starting the agents for this saved build.",
 			)),
@@ -394,7 +394,7 @@ func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.Team {
 	if errors.As(err, &failure) {
 		cause = failure.Cause
 	}
-	return genhighbay.NewTeamUnavailable(&genhighbay.BuildTeamUnavailable{
+	return genhighbay.NewBuildTeamOutcomeUnavailable(&genhighbay.BuildTeamUnavailable{
 		Step: genhighbay.BuildStartStep(buildTeamStep(cause)),
 	})
 }
@@ -444,13 +444,13 @@ func checkBuildReplacement(p *genhighbay.StartBuildPayload, saved buildFile, pro
 	replacesMatches := p.Replaces != nil &&
 		p.Replaces.ChangeID == saved.ChangeID &&
 		p.Replaces.StartedAt == saved.StartedAt.UTC().Format(time.RFC3339Nano)
-	if progress.Taking.Kind() != genhighbay.BuildTakingKindMerged &&
-		progress.Taking.Kind() != genhighbay.BuildTakingKindDropped {
+	if progress.Taking.Kind() != genhighbay.BuildDispositionKindMerged &&
+		progress.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
 		if saved.ChangeID != p.ChangeID {
 			message := fmt.Sprintf("Change %s still has an open build. Merge a passed run or drop that build before building %s.", saved.ChangeID, p.ChangeID)
 			return &genhighbay.OpenBuildRefusal{Name: "previous_change_open", Message: message, ChangeID: saved.ChangeID, Build: progress}
 		}
-		if progress.Taking.Kind() == genhighbay.BuildTakingKindBuilding && !replacesMatches {
+		if progress.Taking.Kind() == genhighbay.BuildDispositionKindBuilding && !replacesMatches {
 			message := fmt.Sprintf("No verification of change %s's open build has passed. Decide whether to build it again, then send replaces naming the build shown.", saved.ChangeID)
 			return &genhighbay.OpenBuildRefusal{Name: "unfinished_build_open", Message: message, ChangeID: saved.ChangeID, Build: progress}
 		}

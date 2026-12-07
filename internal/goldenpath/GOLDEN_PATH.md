@@ -18,6 +18,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 - `Required` accepts `[]`. Add `MinLength(1)` to forbid an empty collection. Use `ArrayOfRequired` to forbid null elements.
 - Never let nil and empty collections mean different operations. Model the operation explicitly.
 - Mark a `OneOf` `Required` when the caller must choose a branch.
+- Name every type for what a value is (a domain noun), and let field and parameter names state its role at one use site. Never name a domain or union type after a calling method, field, preposition, direction, or container (`PlaceOrderFrom`, `ReviewFindingInput`, `OrderItem`, `From`, `Input`, `Context`, `Status`), and give every `OneOf` union an explicit domain `TypeName(...)` so Goa never generates field-named union types. Only top-level RPC request or response envelopes (`<Method>Payload`, `<Method>Result` for single-method envelopes) may carry a method name.
 - Give gRPC fields stable, unique `Field(n, …)` numbers. Never renumber them.
 - Give every list over unbounded data a bounded page: a default size, a maximum size, an opaque cursor, and a typed page result. Prefer cursors to offsets.
 - Share a type with `Meta("struct:pkg:path", "<pkg>")`. Never write a second copy of a generated type.

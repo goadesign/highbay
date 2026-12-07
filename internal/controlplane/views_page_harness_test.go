@@ -503,12 +503,12 @@ func (p *pageTarget) update(change func(*pageTarget)) {
 
 // passedRun returns a completed, passed run of card whose report digest is
 // digest, as a builder's verification would report it.
-func passedRun(card *genhighbay.ChangeCardResult, runID, commit, digest string) *genhighbay.VerificationStatusResult {
-	return &genhighbay.VerificationStatusResult{
+func passedRun(card *genhighbay.ChangeCard, runID, commit, digest string) *genhighbay.VerificationRun {
+	return &genhighbay.VerificationRun{
 		RunID: runID, ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		CandidateCommit: commit, SuiteCommit: strings.Repeat("2", 40), AcceptedAt: "2026-10-31T12:34:56.123Z",
-		TestSource: genhighbay.NewTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
-		State: genhighbay.NewStateCompleted(&genhighbay.VerificationCompleted{
+		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID: "orders_acceptance", Environment: "sim",
 			Report: &genhighbay.BuilderVerificationReport{
 				ReportDigest: digest, Passed: true,

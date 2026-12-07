@@ -163,7 +163,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.True(t, startRes.Build.InForce)
 	assert.False(t, startRes.Build.Builder.Read)
 	assert.False(t, startRes.Build.TestWriter.Read)
-	assert.Equal(t, genhighbay.TestsKindAssigned, startRes.Build.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, startRes.Build.TestWriter.Tests.Kind())
 	startedAt, err := time.Parse(time.RFC3339Nano, startRes.Build.StartedAt)
 	require.NoError(t, err)
 	assert.WithinDuration(t, time.Now(), startedAt, time.Minute)
@@ -1063,7 +1063,7 @@ func newStudioBuildHarness(
 
 // confirmTwoServiceBuild gives a preflight or start test a card with two
 // evaluated service contracts at the workspace's current commit.
-func confirmTwoServiceBuild(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCardResult {
+func confirmTwoServiceBuild(t *testing.T, cp *ControlPlane, repo, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -1080,7 +1080,7 @@ func confirmStudioChange(
 	goMod string,
 	designDeps map[string]string,
 	sysEval *designeval.SystemEvaluation,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	encoded, err := designSourceFromModuleSnapshot(authored)
 	require.NoError(t, err)

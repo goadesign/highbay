@@ -1,4 +1,4 @@
-// This file tests StudioChangeItem computation across all 19 domain kinds and
+// This file tests StudioChange computation across all 19 domain kinds and
 // GetStudioSnapshot baseline selection across repository_head, greenfield Day-1
 // proposals, unrefreshed Day-2 drafts, Day-2 proposals, ReviseChange baseline
 // updates across advancing repository commits, confirmed Day-2 cards, and
@@ -88,29 +88,29 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 
 	before := &designeval.SystemEvaluation{
 		ModelJSON: baseModel,
-		Areas: []*genhighbay.StudioAreaItem{
+		Areas: []*genhighbay.StudioArea{
 			{Key: "ingestion", Title: "Ingestion", OwnedState: []string{"alerts"}},
 		},
-		Flows: []*genhighbay.StudioFlowItem{{
+		Flows: []*genhighbay.StudioFlow{{
 			Key:      "triage",
 			Title:    "Triage",
 			Complete: true,
-			Decisions: []*genhighbay.StudioDecisionItem{
-				{Key: "rollback_gate", FlowKey: "triage", StepKey: &stepS1, Prompt: "Require responder confirmation before rollback?", Options: []*genhighbay.StudioDecisionOptionItem{}},
-				{Key: "dedup_window", FlowKey: "triage", Prompt: "How long should duplicate alerts merge?", Options: []*genhighbay.StudioDecisionOptionItem{}},
+			Decisions: []*genhighbay.StudioDecision{
+				{Key: "rollback_gate", FlowKey: "triage", StepKey: &stepS1, Prompt: "Require responder confirmation before rollback?", Options: []*genhighbay.StudioDecisionOption{}},
+				{Key: "dedup_window", FlowKey: "triage", Prompt: "How long should duplicate alerts merge?", Options: []*genhighbay.StudioDecisionOption{}},
 			},
-			Steps: []*genhighbay.StudioFlowStepItem{
-				{Key: "s1", Kind: "trigger", Summary: "Receive alert", After: []string{}, Calls: []*genhighbay.StudioFlowCallItem{}, Publishes: []*genhighbay.StudioFlowStreamEventItem{}, Dispatches: []*genhighbay.StudioFlowPoolJobItem{}, Processes: []*genhighbay.StudioFlowPoolJobItem{}},
-				{Key: "legacy_step", Kind: "happens", Summary: "Legacy enrichment", After: []string{"s1"}, Calls: []*genhighbay.StudioFlowCallItem{}, Publishes: []*genhighbay.StudioFlowStreamEventItem{}, Dispatches: []*genhighbay.StudioFlowPoolJobItem{}, Processes: []*genhighbay.StudioFlowPoolJobItem{}},
+			Steps: []*genhighbay.StudioFlowStep{
+				{Key: "s1", Kind: "trigger", Summary: "Receive alert", After: []string{}, Calls: []*genhighbay.StudioFlowCall{}, Publishes: []*genhighbay.StudioFlowStreamEvent{}, Dispatches: []*genhighbay.StudioFlowPoolJob{}, Processes: []*genhighbay.StudioFlowPoolJob{}},
+				{Key: "legacy_step", Kind: "happens", Summary: "Legacy enrichment", After: []string{"s1"}, Calls: []*genhighbay.StudioFlowCall{}, Publishes: []*genhighbay.StudioFlowStreamEvent{}, Dispatches: []*genhighbay.StudioFlowPoolJob{}, Processes: []*genhighbay.StudioFlowPoolJob{}},
 			},
-			Branches: []*genhighbay.StudioFlowBranchItem{
+			Branches: []*genhighbay.StudioFlowBranch{
 				{Label: "invalid_payload", StepKeys: []string{"s1"}},
 			},
-			Examples: []*genhighbay.StudioFlowExampleItem{
+			Examples: []*genhighbay.StudioFlowExample{
 				{Key: "ex1", Title: "Baseline alert", Input: "in", StepValues: map[string]string{}, Expect: "ok", VerificationKind: "deterministic"},
 			},
 		}},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{
 				ServiceKey:   "alpha",
 				ContainerKey: &alphaKey,
@@ -118,22 +118,22 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 				Transports:   []string{"http"},
 				AreaKeys:     []string{"ingestion"},
 				OwnedState:   []string{"alerts"},
-				Methods: []*genhighbay.StudioMethodItem{
+				Methods: []*genhighbay.StudioMethod{
 					{Name: "ingest", Kind: "http", ExposureKey: "http/ingest", Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.ingest"},
 				},
-				Agents: []*genhighbay.AgentPolicyItem{
+				Agents: []*genhighbay.AgentPolicy{
 					{AgentID: "alpha.triage_agent", MaxExecutionSeconds: 60},
 				},
-				AgentTools: []*genhighbay.ToolContractItem{
+				AgentTools: []*genhighbay.ToolContract{
 					{ID: "alpha.triage_agent/tools.lookup", Toolset: "tools", Name: "lookup", Description: "Lookup"},
 				},
-				Clients: []*genhighbay.StudioClientPackageItem{
+				Clients: []*genhighbay.StudioClientPackage{
 					{CallerService: "alpha", PackageName: "beta", TargetKey: "beta", Kind: "grpc", Operations: []string{"run"}, DocSymbol: "@client:alpha.beta"},
 				},
-				Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
-				Subscribes: []*genhighbay.StudioFlowStreamEventItem{},
-				Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
-				Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+				Publishes:  []*genhighbay.StudioFlowStreamEvent{},
+				Subscribes: []*genhighbay.StudioFlowStreamEvent{},
+				Dispatches: []*genhighbay.StudioFlowPoolJob{},
+				Processes:  []*genhighbay.StudioFlowPoolJob{},
 			},
 			{
 				ServiceKey:   "beta",
@@ -142,20 +142,20 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 				Transports:   []string{"grpc"},
 				AreaKeys:     []string{},
 				OwnedState:   []string{},
-				Methods:      []*genhighbay.StudioMethodItem{},
-				Agents:       []*genhighbay.AgentPolicyItem{},
-				AgentTools:   []*genhighbay.ToolContractItem{},
-				Clients:      []*genhighbay.StudioClientPackageItem{},
-				Publishes:    []*genhighbay.StudioFlowStreamEventItem{},
-				Subscribes:   []*genhighbay.StudioFlowStreamEventItem{},
-				Dispatches:   []*genhighbay.StudioFlowPoolJobItem{},
-				Processes:    []*genhighbay.StudioFlowPoolJobItem{},
+				Methods:      []*genhighbay.StudioMethod{},
+				Agents:       []*genhighbay.AgentPolicy{},
+				AgentTools:   []*genhighbay.ToolContract{},
+				Clients:      []*genhighbay.StudioClientPackage{},
+				Publishes:    []*genhighbay.StudioFlowStreamEvent{},
+				Subscribes:   []*genhighbay.StudioFlowStreamEvent{},
+				Dispatches:   []*genhighbay.StudioFlowPoolJob{},
+				Processes:    []*genhighbay.StudioFlowPoolJob{},
 			},
 		},
-		PulseStreams: []*genhighbay.StudioPulseStreamItem{
+		PulseStreams: []*genhighbay.StudioPulseStream{
 			{Key: "events", MaxLen: 1000, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 		},
-		PulsePools: []*genhighbay.StudioPulsePoolItem{
+		PulsePools: []*genhighbay.StudioPulsePool{
 			{Key: "workers", MaxQueuedJobs: 64, Jobs: map[string]*genhighbay.StudioPulsePayload{"process": {TypeName: "Job"}}},
 		},
 	}
@@ -167,27 +167,27 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	updatedDesc := "Updated"
 	after := &designeval.SystemEvaluation{
 		ModelJSON: afterModel,
-		Areas: []*genhighbay.StudioAreaItem{
+		Areas: []*genhighbay.StudioArea{
 			{Key: "ingestion", Title: "Ingestion", OwnedState: []string{"alerts", "dedup_keys"}},
 		},
-		Flows: []*genhighbay.StudioFlowItem{{
+		Flows: []*genhighbay.StudioFlow{{
 			Key:      "triage",
 			Title:    "Triage",
 			Complete: true,
-			Decisions: []*genhighbay.StudioDecisionItem{
-				{Key: "dedup_window", FlowKey: "triage", Prompt: "How many minutes should duplicate alerts merge?", Options: []*genhighbay.StudioDecisionOptionItem{}},
-				{Key: "escalation_policy", FlowKey: "triage", Prompt: "When should paging escalate to secondary on-call?", Options: []*genhighbay.StudioDecisionOptionItem{}},
+			Decisions: []*genhighbay.StudioDecision{
+				{Key: "dedup_window", FlowKey: "triage", Prompt: "How many minutes should duplicate alerts merge?", Options: []*genhighbay.StudioDecisionOption{}},
+				{Key: "escalation_policy", FlowKey: "triage", Prompt: "When should paging escalate to secondary on-call?", Options: []*genhighbay.StudioDecisionOption{}},
 			},
-			Steps: []*genhighbay.StudioFlowStepItem{
-				{Key: "s1", Kind: "trigger", Summary: "Receive deduplicated alert", After: []string{}, Calls: []*genhighbay.StudioFlowCallItem{}, Publishes: []*genhighbay.StudioFlowStreamEventItem{}, Dispatches: []*genhighbay.StudioFlowPoolJobItem{}, Processes: []*genhighbay.StudioFlowPoolJobItem{}},
+			Steps: []*genhighbay.StudioFlowStep{
+				{Key: "s1", Kind: "trigger", Summary: "Receive deduplicated alert", After: []string{}, Calls: []*genhighbay.StudioFlowCall{}, Publishes: []*genhighbay.StudioFlowStreamEvent{}, Dispatches: []*genhighbay.StudioFlowPoolJob{}, Processes: []*genhighbay.StudioFlowPoolJob{}},
 			},
-			Branches: []*genhighbay.StudioFlowBranchItem{},
-			Examples: []*genhighbay.StudioFlowExampleItem{
+			Branches: []*genhighbay.StudioFlowBranch{},
+			Examples: []*genhighbay.StudioFlowExample{
 				{Key: "ex1", Title: "Baseline alert", Input: "in", StepValues: map[string]string{}, Expect: "ok", VerificationKind: "deterministic"},
 				{Key: "ex2", Title: "Duplicate spike", Input: "dup", StepValues: map[string]string{}, Expect: "deduped", VerificationKind: "deterministic"},
 			},
 		}},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{
 				ServiceKey:   "alpha",
 				ContainerKey: &alphaKey,
@@ -195,27 +195,27 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 				Transports:   []string{"http"},
 				AreaKeys:     []string{"ingestion"},
 				OwnedState:   []string{"alerts", "dedup_keys"},
-				Methods: []*genhighbay.StudioMethodItem{
+				Methods: []*genhighbay.StudioMethod{
 					{Name: "ingest", Kind: "http", ExposureKey: "http/ingest", Description: &updatedDesc, Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.ingest"},
 					{Name: "ack", Kind: "http", ExposureKey: "http/ack", Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.ack"},
 				},
-				Agents: []*genhighbay.AgentPolicyItem{
+				Agents: []*genhighbay.AgentPolicy{
 					{AgentID: "alpha.triage_agent", MaxExecutionSeconds: 120},
 				},
-				AgentTools: []*genhighbay.ToolContractItem{},
-				Clients: []*genhighbay.StudioClientPackageItem{
+				AgentTools: []*genhighbay.ToolContract{},
+				Clients: []*genhighbay.StudioClientPackage{
 					{CallerService: "alpha", PackageName: "gamma", TargetKey: "gamma", Kind: "grpc", Operations: []string{"put"}, DocSymbol: "@client:alpha.gamma"},
 				},
-				Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
-				Subscribes: []*genhighbay.StudioFlowStreamEventItem{},
-				Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
-				Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+				Publishes:  []*genhighbay.StudioFlowStreamEvent{},
+				Subscribes: []*genhighbay.StudioFlowStreamEvent{},
+				Dispatches: []*genhighbay.StudioFlowPoolJob{},
+				Processes:  []*genhighbay.StudioFlowPoolJob{},
 			},
 		},
-		PulseStreams: []*genhighbay.StudioPulseStreamItem{
+		PulseStreams: []*genhighbay.StudioPulseStream{
 			{Key: "events", MaxLen: 2000, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 		},
-		PulsePools: []*genhighbay.StudioPulsePoolItem{},
+		PulsePools: []*genhighbay.StudioPulsePool{},
 	}
 	afterDocs := studioDesignDocsFromAuthored(map[string]string{
 		"docs/design/index.md": "# System v2\n",
@@ -225,7 +225,7 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	changes := computeStudioChanges(before, after, beforeDocs, afterDocs)
 	got := make(map[string]string, len(changes))
 	titles := make(map[string]string, len(changes))
-	itemsByID := make(map[string]*genhighbay.StudioChangeItem, len(changes))
+	itemsByID := make(map[string]*genhighbay.StudioChange, len(changes))
 	for _, item := range changes {
 		id := item.Kind + ":" + derefStr(item.ParentKey) + "/" + item.Key
 		got[id] = item.Change
@@ -336,16 +336,16 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 		model string,
 		httpDesc string,
 		methodDecl, eventDecl, jobDecl, dbSnapFP string,
-		extraExample *genhighbay.StudioFlowExampleItem,
-		extraDecision *genhighbay.StudioDecisionItem,
+		extraExample *genhighbay.StudioFlowExample,
+		extraDecision *genhighbay.StudioDecision,
 	) *designeval.SystemEvaluation {
-		exs := []*genhighbay.StudioFlowExampleItem{
+		exs := []*genhighbay.StudioFlowExample{
 			{Key: "ex1", Title: "Base", Input: "x", StepValues: map[string]string{}, Expect: "y", VerificationKind: "deterministic"},
 		}
 		if extraExample != nil {
 			exs = append(exs, extraExample)
 		}
-		var decs []*genhighbay.StudioDecisionItem
+		var decs []*genhighbay.StudioDecision
 		if extraDecision != nil {
 			decs = append(decs, extraDecision)
 		}
@@ -362,35 +362,35 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 					"ledger_db": {Fingerprint: dbSnapFP},
 				},
 			},
-			Flows: []*genhighbay.StudioFlowItem{{
+			Flows: []*genhighbay.StudioFlow{{
 				Key:       "triage",
 				Title:     "Triage",
 				Complete:  true,
-				Steps:     []*genhighbay.StudioFlowStepItem{{Key: "s1", Kind: "trigger", Summary: "Start", After: []string{}}},
-				Branches:  []*genhighbay.StudioFlowBranchItem{},
+				Steps:     []*genhighbay.StudioFlowStep{{Key: "s1", Kind: "trigger", Summary: "Start", After: []string{}}},
+				Branches:  []*genhighbay.StudioFlowBranch{},
 				Decisions: decs,
 				Examples:  exs,
 			}},
-			ServiceContracts: []*genhighbay.StudioServiceContractItem{{
+			ServiceContracts: []*genhighbay.StudioServiceContract{{
 				ServiceKey:   "alpha",
 				ContainerKey: &alphaKey,
 				Title:        "Alpha",
 				Transports:   []string{"http", "mcp"},
-				Methods: []*genhighbay.StudioMethodItem{
+				Methods: []*genhighbay.StudioMethod{
 					{Name: "read_spans", Kind: "http", ExposureKey: "http/read_spans", Description: &httpDesc, Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.read_spans"},
 					{Name: "read_spans", Kind: "mcp_tool", ExposureKey: "mcp_tool/read_spans", Description: &mcpDesc, Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.read_spans"},
 				},
-				Publishes: []*genhighbay.StudioFlowStreamEventItem{
+				Publishes: []*genhighbay.StudioFlowStreamEvent{
 					{StreamKey: "events", Topic: "opened"},
 				},
-				Dispatches: []*genhighbay.StudioFlowPoolJobItem{
+				Dispatches: []*genhighbay.StudioFlowPoolJob{
 					{PoolKey: "jobs", JobType: "rollout"},
 				},
 			}},
-			PulseStreams: []*genhighbay.StudioPulseStreamItem{
+			PulseStreams: []*genhighbay.StudioPulseStream{
 				{Key: "events", MaxLen: 100, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 			},
-			PulsePools: []*genhighbay.StudioPulsePoolItem{
+			PulsePools: []*genhighbay.StudioPulsePool{
 				{Key: "jobs", MaxQueuedJobs: 10, Jobs: map[string]*genhighbay.StudioPulsePayload{"rollout": {TypeName: "RolloutJob"}}},
 			},
 		}
@@ -462,8 +462,8 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 			`{"fields":["id"]}`,
 			`{"fields":["id"]}`,
 			"fp-db-1",
-			&genhighbay.StudioFlowExampleItem{Key: "ex2", Title: "Page 2", Input: "in2", StepValues: map[string]string{}, Expect: "ok2", VerificationKind: "deterministic"},
-			&genhighbay.StudioDecisionItem{Key: "gate", FlowKey: "triage", Prompt: "Gate rollback?", Options: []*genhighbay.StudioDecisionOptionItem{}},
+			&genhighbay.StudioFlowExample{Key: "ex2", Title: "Page 2", Input: "in2", StepValues: map[string]string{}, Expect: "ok2", VerificationKind: "deterministic"},
+			&genhighbay.StudioDecision{Key: "gate", FlowKey: "triage", Prompt: "Gate rollback?", Options: []*genhighbay.StudioDecisionOption{}},
 		)
 		got := indexChangesForTest(computeStudioChanges(base, after, nil, nil))
 		assert.Equal(t, "added", got["example:triage/ex2"])
@@ -689,7 +689,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 }
 
 // indexChangesForTest maps "kind:parentKey/key" -> change for concise assertions.
-func indexChangesForTest(changes []*genhighbay.StudioChangeItem) map[string]string {
+func indexChangesForTest(changes []*genhighbay.StudioChange) map[string]string {
 	out := make(map[string]string, len(changes))
 	for _, item := range changes {
 		out[item.Kind+":"+derefStr(item.ParentKey)+"/"+item.Key] = item.Change

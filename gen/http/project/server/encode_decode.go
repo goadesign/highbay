@@ -386,7 +386,7 @@ func EncodeBrowserLinkError(encoder func(context.Context, http.ResponseWriter) g
 // by the project exchange_browser_link endpoint.
 func EncodeExchangeBrowserLinkResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*project.BrowserSessionResult)
+		res, _ := v.(*project.BrowserSession)
 		enc := encoder(ctx, w)
 		body := NewExchangeBrowserLinkResponseBody(res)
 		w.WriteHeader(http.StatusCreated)
@@ -470,7 +470,7 @@ func EncodeExchangeBrowserLinkError(encoder func(context.Context, http.ResponseW
 // the project get_browser_session endpoint.
 func EncodeGetBrowserSessionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*project.BrowserSessionResult)
+		res, _ := v.(*project.BrowserSession)
 		enc := encoder(ctx, w)
 		body := NewGetBrowserSessionResponseBody(res)
 		w.WriteHeader(http.StatusOK)

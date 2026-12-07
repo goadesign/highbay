@@ -132,7 +132,7 @@ func TestSendTeamMessageRefusesAnswersItCannotRecord(t *testing.T) {
 			send: func() error {
 				_, err := cp.SendTeamMessage(agreedUser, &genhighbay.SendTeamMessagePayload{
 					To: "guide", Text: "Update it.",
-					Context: genhighbay.NewContextReviseAnswers(&genhighbay.ReviseAnswersContext{
+					Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
 						ChangeID: "missing", RequestRevision: card.RequestRevision, Answers: map[string]string{payout: "Store credit"},
 					}),
 				})
@@ -199,7 +199,7 @@ func TestAnswersAreRecordedOnlyOnceTheirMessageIsPosted(t *testing.T) {
 	t.Run("nothing is recorded while the message is being posted", func(t *testing.T) {
 		cp, team, card := answerFixture(t)
 		payout := card.Ambiguities[0].ID
-		var during *genhighbay.ChangeCardResult
+		var during *genhighbay.ChangeCard
 		team.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
 			during = readChange(t, cp)
 			return fixtureTeamMessage("posted"), nil
@@ -241,7 +241,7 @@ func TestAnswersAreRecordedOnlyOnceTheirMessageIsPosted(t *testing.T) {
 	t.Run("a revision that lands while the message is being posted", func(t *testing.T) {
 		cp, team, card := answerFixture(t)
 		payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
-		var revised *genhighbay.ChangeCardResult
+		var revised *genhighbay.ChangeCard
 		team.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
 			var err error
 			revised, err = reviseAnswered(cp, card.RequestRevision, answerQuestions("Store credit"))
@@ -551,7 +551,7 @@ func TestQuestionIDs(t *testing.T) {
 // questions, the first with an explanation, on a control plane whose team
 // owner records what it is sent. It returns the control plane, that team
 // owner, and the saved card.
-func answerFixture(t *testing.T) (*ControlPlane, *teamServiceFixture, *genhighbay.ChangeCardResult) {
+func answerFixture(t *testing.T) (*ControlPlane, *teamServiceFixture, *genhighbay.ChangeCard) {
 	t.Helper()
 	team := &teamServiceFixture{}
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: agreedOwner, Service: team}})
@@ -580,7 +580,7 @@ func answerQuestions(payoutDraftOption string, extra ...string) []*genhighbay.CP
 func sendAnswers(cp *ControlPlane, revision string, answers map[string]string) error {
 	_, err := cp.SendTeamMessage(agreedUser, &genhighbay.SendTeamMessagePayload{
 		To: "guide", Text: "Please update the plan for my answers.",
-		Context: genhighbay.NewContextReviseAnswers(&genhighbay.ReviseAnswersContext{
+		Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
 			ChangeID: "chg", RequestRevision: revision, Answers: answers,
 		}),
 	})
@@ -588,7 +588,7 @@ func sendAnswers(cp *ControlPlane, revision string, answers map[string]string) e
 }
 
 // readChange reads "chg" as its owner.
-func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCardResult {
+func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCard {
 	t.Helper()
 	card, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
@@ -599,7 +599,7 @@ func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCardResult {
 // keeping its one example.
 func reviseAnswered(
 	cp *ControlPlane, revision string, questions []*genhighbay.CP1AnalysisAmbiguity,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	kept := "check_01"
 	return cp.ReviseChange(agreedGuide, &genhighbay.ReviseChangePayload{
 		ChangeID: "chg", RequestRevision: revision, Prompt: "Refunds up to $50 are instant.",

@@ -49,7 +49,7 @@ import (
 func (c *ControlPlane) ReviseChange(
 	ctx context.Context,
 	p *genhighbay.ReviseChangePayload,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -139,7 +139,7 @@ func (c *ControlPlane) ReviseChange(
 	// The revision keeps its own copy of the note rather than pointing into
 	// the caller's payload.
 	note := p.RevisionNote
-	revised := &genhighbay.ChangeCardResult{
+	revised := &genhighbay.ChangeCard{
 		ChangeID:           p.ChangeID,
 		Status:             StatusNeedsConfirmation,
 		Prompt:             p.Prompt,
@@ -205,7 +205,7 @@ func (c *ControlPlane) ReviseChange(
 func (c *ControlPlane) DeclineRevision(
 	ctx context.Context,
 	p *genhighbay.DeclineRevisionPayload,
-) (*genhighbay.ChangeCardResult, error) {
+) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -398,7 +398,7 @@ func (c *ControlPlane) saveRevision(
 			setRevisionDecision(&priorRev, answer, check)
 		}
 		updateResult.Result.RequestRevision = rev
-		applying.Item.Status = genhighbay.NewStatusApplied(&updateResult.Result)
+		applying.Item.Status = genhighbay.NewDesignUpdateStateApplied(&updateResult.Result)
 		applying.ResolveAgainst = ""
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
@@ -529,7 +529,7 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 // as currentCard reports it, with the proposed revision beside it when one
 // waits. Callers must not hold c.mu, because currentCard may ask a slow
 // promotion target.
-func (c *ControlPlane) changeResult(ctx context.Context, record storedChangeCard) (*genhighbay.ChangeCardResult, error) {
+func (c *ControlPlane) changeResult(ctx context.Context, record storedChangeCard) (*genhighbay.ChangeCard, error) {
 	card, err := c.currentCard(ctx, record)
 	if err != nil {
 		return nil, err
@@ -544,7 +544,7 @@ func (c *ControlPlane) changeResult(ctx context.Context, record storedChangeCard
 // proposedRevisionItem is record's waiting proposal as a change result
 // reports it, naming the design files it was made from that differ from the
 // agreed revision's, or nil when no proposal waits.
-func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedChangeCard) (*genhighbay.ProposedRevisionItem, error) {
+func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedChangeCard) (*genhighbay.ProposedRevision, error) {
 	if record.proposed == nil {
 		return nil, nil
 	}
@@ -554,7 +554,7 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 	}
 	card := record.proposed.card
 	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
-	out := &genhighbay.ProposedRevisionItem{
+	out := &genhighbay.ProposedRevision{
 		Prompt:             card.Prompt,
 		RevisionNote:       card.RevisionNote,
 		Summary:            card.Summary,
@@ -574,7 +574,7 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 	if len(record.proposed.skepticFindings) > 0 || record.proposed.skepticStatus != "" {
 		out.SkepticFindings = cloneSkepticFindings(record.proposed.skepticFindings)
 		if out.SkepticFindings == nil {
-			out.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+			out.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
 	return out, nil

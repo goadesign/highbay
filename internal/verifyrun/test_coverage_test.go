@@ -20,7 +20,7 @@ import (
 func TestCoverageSnapshotPersistence(t *testing.T) {
 	record := &TestCoverageSnapshot{Report: 2,
 		Answers: []*genhighbay.ConfirmedAnswer{{ID: "tax", Question: "Is tax included?", Answer: "No"}},
-		Examples: []*genhighbay.ExampleItem{{ID: "check_01", Scenario: "Refund at the limit",
+		Examples: []*genhighbay.AcceptanceExample{{ID: "check_01", Scenario: "Refund at the limit",
 			InputSummary: "$50 before tax", ExpectedOutcome: "Refund", VerificationKind: "deterministic"}},
 		CoverageStatements: []*genhighbay.TestCoverageStatement{},
 	}
@@ -74,7 +74,7 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 	studioRecord := &TestCoverageSnapshot{
 		Report:   1,
 		Answers:  []*genhighbay.ConfirmedAnswer{},
-		Examples: []*genhighbay.ExampleItem{},
+		Examples: []*genhighbay.AcceptanceExample{},
 		CoverageStatements: []*genhighbay.TestCoverageStatement{
 			{
 				Scenario:    "flow_a",

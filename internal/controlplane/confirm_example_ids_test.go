@@ -11,7 +11,7 @@ import (
 )
 
 // TestConfirmIntentKeepsCallerExampleIDs verifies the example id contract
-// ExampleItem describes: propose_change assigns ids to the analysis's examples, and
+// AcceptanceExample describes: propose_change assigns ids to the analysis's examples, and
 // confirm_intent keeps an edited example's existing id and an added example's
 // caller-chosen id exactly as sent, in a new revision.
 func TestConfirmIntentKeepsCallerExampleIDs(t *testing.T) {
@@ -34,13 +34,13 @@ func TestConfirmIntentKeepsCallerExampleIDs(t *testing.T) {
 
 	edited := *proposed.Examples[0]
 	edited.ExpectedOutcome = "Instant store credit"
-	added := &genhighbay.ExampleItem{
+	added := &genhighbay.AcceptanceExample{
 		ID: "refund-at-limit", Scenario: "Refund at the limit", InputSummary: "$50 order",
 		ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 	}
 	confirmed, err := cp.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "refunds", RequestRevision: proposed.RequestRevision,
-		Answers: map[string]string{}, Examples: []*genhighbay.ExampleItem{&edited, added},
+		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{&edited, added},
 	})
 	require.NoError(t, err)
 	assert.NotEqual(t, proposed.RequestRevision, confirmed.RequestRevision, "changed examples make a new revision")

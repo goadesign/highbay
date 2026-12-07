@@ -738,7 +738,7 @@ func readDraftForTest(t *testing.T, cp *ControlPlane) (map[string]string, madeFr
 // recovery consumers; it does not claim a workspace proposal was evaluated.
 func saveDraftSourceCardFixture(
 	t *testing.T, cp *ControlPlane, changeID string, design map[string]string,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	saveProposedCardFixture(t, cp, "alice@example.com", changeID, "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(t, cp, changeID)

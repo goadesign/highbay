@@ -50,7 +50,7 @@ var _ = m.Design("Architecture", "Scoped relationships", func() {
 			apiCount := 0
 			componentID := ""
 			for _, node := range result.Containers {
-				require.NoError(t, genhighbayclient.ValidateC4ContainerItemResponseBody(&genhighbayclient.C4ContainerItemResponseBody{
+				require.NoError(t, genhighbayclient.ValidateC4ContainerResponseBody(&genhighbayclient.C4ContainerResponseBody{
 					ID:          &node.ID,
 					Name:        &node.Name,
 					Kind:        &node.Kind,

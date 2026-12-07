@@ -1,4 +1,4 @@
-// This file computes deterministic StudioChangeItem diffs between a Change
+// This file computes deterministic StudioChange diffs between a Change
 // Card's evaluated System Studio snapshot and its comparison baseline (either
 // the starting repository commit's evaluation or the agreed revision in force
 // for a waiting mid-build Proposed Revision) without invoking the Go compiler.
@@ -17,7 +17,7 @@ type (
 	// studioDiffKey uniquely identifies one comparable Studio item by its
 	// domain category, enclosing scope key (when applicable), and item key.
 	studioDiffKey struct {
-		// kind is one of the 19 StudioChangeItem.Kind values.
+		// kind is one of the 19 StudioChange.Kind values.
 		kind string
 		// parentKey is the enclosing scope key when applicable, or empty.
 		parentKey string
@@ -29,7 +29,7 @@ type (
 	// and canonical digest of one Studio element, relationship, flow item,
 	// decision, contract item, or document.
 	studioDiffEntry struct {
-		// kind is one of the 19 StudioChangeItem.Kind values.
+		// kind is one of the 19 StudioChange.Kind values.
 		kind string
 		// key is the item's key within its kind (and optional parentKey).
 		key string
@@ -49,7 +49,7 @@ type (
 )
 
 var (
-	// studioChangeKindRank orders StudioChangeItem entries deterministically by domain layer.
+	// studioChangeKindRank orders StudioChange entries deterministically by domain layer.
 	studioChangeKindRank = map[string]int{
 		"person":          1,
 		"software_system": 2,
@@ -76,7 +76,7 @@ var (
 // populateStudioSnapshotChanges fills ComparedWith, BaseCommit, and Changes on
 // res from the pre-selected baseline evaluation and design source without invoking the compiler.
 func populateStudioSnapshotChanges(
-	res *genhighbay.StudioSnapshotResult,
+	res *genhighbay.StudioSnapshot,
 	targetRev storedRevision,
 	comparedWith, baseCommit string,
 	baseEval *designeval.SystemEvaluation,
@@ -102,29 +102,29 @@ func populateStudioSnapshotChanges(
 // (beforeEval, beforeDocs) and (afterEval, afterDocs) in deterministic order.
 func computeStudioChanges(
 	beforeEval, afterEval *designeval.SystemEvaluation,
-	beforeDocs, afterDocs *genhighbay.StudioDesignDocsItem,
-) []*genhighbay.StudioChangeItem {
+	beforeDocs, afterDocs *genhighbay.StudioDesignDocs,
+) []*genhighbay.StudioChange {
 	before := collectStudioDiffEntries(beforeEval, afterEval, beforeDocs)
 	after := collectStudioDiffEntries(afterEval, beforeEval, afterDocs)
-	changes := []*genhighbay.StudioChangeItem{}
+	changes := []*genhighbay.StudioChange{}
 
 	for id, afterEntry := range after {
 		beforeEntry, existed := before[id]
 		if !existed {
-			changes = append(changes, newStudioChangeItem(nil, &afterEntry, "added"))
+			changes = append(changes, newStudioChange(nil, &afterEntry, "added"))
 			continue
 		}
 		if beforeEntry.fingerprint != afterEntry.fingerprint {
-			changes = append(changes, newStudioChangeItem(&beforeEntry, &afterEntry, "changed"))
+			changes = append(changes, newStudioChange(&beforeEntry, &afterEntry, "changed"))
 		}
 	}
 	for id, beforeEntry := range before {
 		if _, exists := after[id]; !exists {
-			changes = append(changes, newStudioChangeItem(&beforeEntry, nil, "removed"))
+			changes = append(changes, newStudioChange(&beforeEntry, nil, "removed"))
 		}
 	}
 
-	slices.SortFunc(changes, func(a, b *genhighbay.StudioChangeItem) int {
+	slices.SortFunc(changes, func(a, b *genhighbay.StudioChange) int {
 		if c := cmp.Compare(studioChangeKindRank[a.Kind], studioChangeKindRank[b.Kind]); c != 0 {
 			return c
 		}
@@ -139,17 +139,17 @@ func computeStudioChanges(
 	return changes
 }
 
-// newStudioChangeItem constructs one StudioChangeItem with bounded Before/After
+// newStudioChange constructs one StudioChange with bounded Before/After
 // summaries from beforeEntry and afterEntry according to changeKind.
-func newStudioChangeItem(
+func newStudioChange(
 	beforeEntry, afterEntry *studioDiffEntry,
 	changeKind string,
-) *genhighbay.StudioChangeItem {
+) *genhighbay.StudioChange {
 	primary := afterEntry
 	if changeKind == "removed" || primary == nil {
 		primary = beforeEntry
 	}
-	item := &genhighbay.StudioChangeItem{
+	item := &genhighbay.StudioChange{
 		Kind:   primary.kind,
 		Key:    primary.key,
 		Change: changeKind,
@@ -173,7 +173,7 @@ func newStudioChangeItem(
 // Flows, Decisions, ServiceContracts, Pulse topology, and Design Docs.
 func collectStudioDiffEntries(
 	sysEval, peerEval *designeval.SystemEvaluation,
-	docs *genhighbay.StudioDesignDocsItem,
+	docs *genhighbay.StudioDesignDocs,
 ) map[studioDiffKey]studioDiffEntry {
 	out := make(map[studioDiffKey]studioDiffEntry)
 	put := func(entry studioDiffEntry) {
@@ -208,11 +208,11 @@ func collectStudioDiffEntries(
 				title:   flow.Title,
 				summary: summarizeStudioFlow(flow),
 				fingerprint: jsonFingerprint(struct {
-					Title       string                             `json:"title"`
-					Description *string                            `json:"description,omitempty"`
-					Complete    bool                               `json:"complete"`
-					Steps       []*genhighbay.StudioFlowStepItem   `json:"steps"`
-					Branches    []*genhighbay.StudioFlowBranchItem `json:"branches"`
+					Title       string                         `json:"title"`
+					Description *string                        `json:"description,omitempty"`
+					Complete    bool                           `json:"complete"`
+					Steps       []*genhighbay.StudioFlowStep   `json:"steps"`
+					Branches    []*genhighbay.StudioFlowBranch `json:"branches"`
 				}{
 					Title:       flow.Title,
 					Description: flow.Description,
@@ -302,7 +302,7 @@ func collectStudioDiffEntries(
 				summary:     summarizeStudioServiceContract(sc),
 				fingerprint: serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			})
-			methodsByName := make(map[string][]*genhighbay.StudioMethodItem)
+			methodsByName := make(map[string][]*genhighbay.StudioMethod)
 			var methodNames []string
 			for _, m := range sc.Methods {
 				if m == nil || m.Name == "" {
@@ -315,7 +315,7 @@ func collectStudioDiffEntries(
 			}
 			for _, name := range methodNames {
 				exposures := slices.Clone(methodsByName[name])
-				slices.SortFunc(exposures, func(a, b *genhighbay.StudioMethodItem) int {
+				slices.SortFunc(exposures, func(a, b *genhighbay.StudioMethod) int {
 					return cmp.Compare(a.ExposureKey, b.ExposureKey)
 				})
 				goaMethod := cmp.Or(
@@ -332,8 +332,8 @@ func collectStudioDiffEntries(
 					summary:   summarizeStudioMethodExposures(exposures, sc.Types),
 					detail:    summarizeMethodDeclaration(declJSON),
 					fingerprint: jsonFingerprint(struct {
-						Exposures   []*genhighbay.StudioMethodItem `json:"exposures"`
-						Declaration string                         `json:"declaration,omitempty"`
+						Exposures   []*genhighbay.StudioMethod `json:"exposures"`
+						Declaration string                     `json:"declaration,omitempty"`
 					}{
 						Exposures:   exposures,
 						Declaration: declJSON,
@@ -398,8 +398,8 @@ func collectStudioDiffEntries(
 				summary: summarizePulseStream(st),
 				detail:  summarizeTypeDeclarationMap(topicTypes),
 				fingerprint: jsonFingerprint(struct {
-					Stream     *genhighbay.StudioPulseStreamItem `json:"stream"`
-					TopicTypes map[string]string                 `json:"topic_types,omitempty"`
+					Stream     *genhighbay.StudioPulseStream `json:"stream"`
+					TopicTypes map[string]string             `json:"topic_types,omitempty"`
 				}{
 					Stream:     st,
 					TopicTypes: topicTypes,
@@ -423,8 +423,8 @@ func collectStudioDiffEntries(
 				summary: summarizePulsePool(pl),
 				detail:  summarizeTypeDeclarationMap(jobTypes),
 				fingerprint: jsonFingerprint(struct {
-					Pool     *genhighbay.StudioPulsePoolItem `json:"pool"`
-					JobTypes map[string]string               `json:"job_types,omitempty"`
+					Pool     *genhighbay.StudioPulsePool `json:"pool"`
+					JobTypes map[string]string           `json:"job_types,omitempty"`
 				}{
 					Pool:     pl,
 					JobTypes: jobTypes,
@@ -456,7 +456,7 @@ func collectStudioDiffEntries(
 // its C4 container changed.
 func serviceContractDiffFingerprint(
 	sysEval, peerEval *designeval.SystemEvaluation,
-	sc *genhighbay.StudioServiceContractItem,
+	sc *genhighbay.StudioServiceContract,
 ) string {
 	decls := make(map[string]string)
 	if sysEval != nil && len(sysEval.Declarations) > 0 {
@@ -475,13 +475,13 @@ func serviceContractDiffFingerprint(
 				decls[k] = v
 			}
 		}
-		streamsByKey := make(map[string]*genhighbay.StudioPulseStreamItem, len(sysEval.PulseStreams))
+		streamsByKey := make(map[string]*genhighbay.StudioPulseStream, len(sysEval.PulseStreams))
 		for _, st := range sysEval.PulseStreams {
 			if st != nil && st.Key != "" {
 				streamsByKey[st.Key] = st
 			}
 		}
-		for _, list := range [][]*genhighbay.StudioFlowStreamEventItem{sc.Publishes, sc.Subscribes} {
+		for _, list := range [][]*genhighbay.StudioFlowStreamEvent{sc.Publishes, sc.Subscribes} {
 			for _, ev := range list {
 				if ev == nil {
 					continue
@@ -496,13 +496,13 @@ func serviceContractDiffFingerprint(
 				}
 			}
 		}
-		poolsByKey := make(map[string]*genhighbay.StudioPulsePoolItem, len(sysEval.PulsePools))
+		poolsByKey := make(map[string]*genhighbay.StudioPulsePool, len(sysEval.PulsePools))
 		for _, pl := range sysEval.PulsePools {
 			if pl != nil && pl.Key != "" {
 				poolsByKey[pl.Key] = pl
 			}
 		}
-		for _, list := range [][]*genhighbay.StudioFlowPoolJobItem{sc.Dispatches, sc.Processes} {
+		for _, list := range [][]*genhighbay.StudioFlowPoolJob{sc.Dispatches, sc.Processes} {
 			for _, job := range list {
 				if job == nil {
 					continue
@@ -519,8 +519,8 @@ func serviceContractDiffFingerprint(
 		}
 	}
 	return jsonFingerprint(struct {
-		Contract     *genhighbay.StudioServiceContractItem `json:"contract"`
-		Declarations map[string]string                     `json:"declarations,omitempty"`
+		Contract     *genhighbay.StudioServiceContract `json:"contract"`
+		Declarations map[string]string                 `json:"declarations,omitempty"`
 	}{
 		Contract:     sc,
 		Declarations: decls,

@@ -124,7 +124,7 @@ func journeyVerifyArgs(t *testing.T, change, revision, candidateCommit string) [
 // listRuns has client list the verification runs of change.
 func listRuns(
 	t *testing.T, ctx context.Context, client *genmcphighbay.Client, change string,
-) []*genhighbay.VerificationStatusResult {
+) []*genhighbay.VerificationRun {
 	t.Helper()
 	listed, err := genhighbay.DecodeVerificationListResult(
 		trustedSuiteCall(t, ctx, client, "list_verifications", journeyChangeArgs(change)))
@@ -196,9 +196,9 @@ func (j *wholeJourney) approvePayload(t *testing.T) *genhighbay.ApproveMergePayl
 // the project's runs folder until the journey's cleanup drains it.
 func (j *wholeJourney) passRun(
 	t *testing.T, ctx context.Context, commit, testsCommit string,
-) *genhighbay.VerificationStatusResult {
+) *genhighbay.VerificationRun {
 	t.Helper()
-	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(t, ctx, j.builder, "verify_change",
+	run, err := genhighbay.DecodeVerificationRun(trustedSuiteCall(t, ctx, j.builder, "verify_change",
 		journeyVerifyArgs(t, j.changeID, j.confirmed, commit)))
 	require.NoError(t, err)
 	require.NotEmpty(t, run.RunID)
@@ -209,13 +209,13 @@ func (j *wholeJourney) passRun(
 	require.NoError(t, err)
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
-	for run.State.Kind() == genhighbay.StateKindRunning {
+	for run.State.Kind() == genhighbay.VerificationRunStateKindRunning {
 		select {
 		case <-ctx.Done():
 			t.Fatalf("the verification run did not finish: %v", ctx.Err())
 		case <-ticker.C:
 		}
-		run, err = genhighbay.DecodeVerificationStatusResult(
+		run, err = genhighbay.DecodeVerificationRun(
 			trustedSuiteCall(t, ctx, j.builder, "get_verification", args))
 		require.NoError(t, err)
 	}
@@ -246,12 +246,12 @@ func (j *wholeJourney) passRun(
 // before the user merges it: the two commits the user merges, the builder's
 // and the tests at j.testsCommit, each with build 1's branch it was verified
 // on, and the build's base still in the project's branch.
-func (j *wholeJourney) passedTaking() genhighbay.BuildTaking {
-	return genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{
+func (j *wholeJourney) passedTaking() genhighbay.BuildDisposition {
+	return genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{
 		RunID:           j.passed.RunID,
 		CandidateCommit: j.passed.CandidateCommit,
 		CandidateBranch: testwriter.BuilderRole.Branch(1),
-		Tests: genhighbay.NewBuildPassedTestSourceWrittenTests(&genhighbay.BuildPassedTests{
+		Tests: genhighbay.NewMergeableTestSuiteWrittenTests(&genhighbay.BuildPassedTests{
 			Commit: j.testsCommit, Branch: testwriter.TestsRole.Branch(1),
 		}),
 		BaseInBranch: true,
@@ -296,7 +296,7 @@ func (j *wholeJourney) builderWork(t *testing.T, ctx context.Context) []*genhigh
 // otherwise.
 func (j *wholeJourney) testWriterWork(
 	t *testing.T, ctx context.Context,
-) []*genhighbay.TestWriterAssignmentItem {
+) []*genhighbay.TestWriterAssignmentSummary {
 	t.Helper()
 	listed, err := genhighbay.DecodeTestWriterAssignmentList(
 		trustedSuiteCall(t, ctx, j.testWriter, "list_test_writer_assignments", []byte(`{}`)))
@@ -392,16 +392,16 @@ func (j *wholeJourney) reportTests(
 	t *testing.T, ctx context.Context, change, revision string, report int,
 ) *genhighbay.StartedBuild {
 	t.Helper()
-	item, err := genhighbay.DecodeTestWriterAssignmentItem(trustedSuiteCall(t, ctx, j.testWriter,
+	item, err := genhighbay.DecodeTestWriterAssignmentSummary(trustedSuiteCall(t, ctx, j.testWriter,
 		"report_tests_finished", j.journeyReportArgs(t, change, revision)))
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.TestsKindReported, item.Progress.Tests.Kind(), "a report returns at once")
+	require.Equal(t, genhighbay.WrittenTestProgressKindReported, item.Progress.Tests.Kind(), "a report returns at once")
 	require.Equal(t, report, item.Progress.Report)
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		build := readBuild(t, ctx, j.testWriter, change)
-		if build.TestWriter.Tests.Kind() != genhighbay.TestsKindReported {
+		if build.TestWriter.Tests.Kind() != genhighbay.WrittenTestProgressKindReported {
 			require.Equal(t, report, build.TestWriter.Report, "the verdict answers report %d", report)
 			return build
 		}
@@ -419,14 +419,14 @@ func (j *wholeJourney) reportTests(
 // the journey's first change, until the guide proposes the second.
 func (j *wholeJourney) latestVerifications(
 	t *testing.T, ctx context.Context, change string,
-) map[string]*genhighbay.LatestVerificationItem {
+) map[string]*genhighbay.VerificationRunSummary {
 	t.Helper()
 	builder, err := genhighbay.DecodeChangeList(
 		trustedSuiteCall(t, ctx, j.builder, "list_changes", []byte(`{}`)))
 	require.NoError(t, err)
 	page, err := j.user.ListChanges(ctx)
 	require.NoError(t, err)
-	latest := map[string]*genhighbay.LatestVerificationItem{}
+	latest := map[string]*genhighbay.VerificationRunSummary{}
 	for who, list := range map[string]*genhighbay.ChangeList{"builder": builder, "user": page} {
 		require.Len(t, list.Changes, 1)
 		require.Equal(t, change, list.Changes[0].ChangeID)

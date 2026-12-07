@@ -364,7 +364,7 @@ func (c *ControlPlane) readBuildQueueTurn(ctx context.Context) (buildQueueFile, 
 	if err != nil {
 		return buildQueueFile{}, nil, err
 	}
-	if kind := progress.Taking.Kind(); kind == genhighbay.BuildTakingKindMerged || kind == genhighbay.BuildTakingKindDropped {
+	if kind := progress.Taking.Kind(); kind == genhighbay.BuildDispositionKindMerged || kind == genhighbay.BuildDispositionKindDropped {
 		return queue, nil, nil
 	}
 	return queue, &open, nil

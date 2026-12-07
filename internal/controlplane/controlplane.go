@@ -221,7 +221,7 @@ type (
 		// Settings are the held request settings, one per provider.
 		Settings []modelsettings.Settings
 		// Connection is the model choice; the zero value chooses none.
-		Connection genhighbay.Connection
+		Connection genhighbay.ModelEndpoint
 	}
 
 	// storedChangeCard holds a versioned Change Card alongside its authenticated
@@ -229,7 +229,7 @@ type (
 	// adopted domain Stories, and the revision proposed beside it, if any.
 	storedChangeCard struct {
 		// card is the revision in force.
-		card *genhighbay.ChangeCardResult
+		card *genhighbay.ChangeCard
 		// owner is the authenticated Principal.ID that created the card.
 		owner string
 		// designCommit identifies the evaluated files saved for this revision.
@@ -259,12 +259,12 @@ type (
 		// earlyAgreementReview tracks the waived review of this agreement.
 		earlyAgreementReview savedEarlyAgreementReview
 		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
-		skepticFindings []*genhighbay.SkepticFindingItem
+		skepticFindings []*genhighbay.SkepticFinding
 		// deferredSkepticFindings carries late findings on superseded drafts
 		// into the next proposal, when an agreement is already in force.
-		deferredSkepticFindings []*genhighbay.SkepticFindingItem
+		deferredSkepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
-		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		decisionAnswers []*genhighbay.DecisionAnswerState
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
@@ -306,7 +306,7 @@ type (
 	// is computed and checked on its own.
 	storedRevision struct {
 		// card is the proposed revision, always in needs_confirmation status.
-		card *genhighbay.ChangeCardResult
+		card *genhighbay.ChangeCard
 		// designCommit identifies the evaluated files saved for the proposal.
 		designCommit string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
@@ -330,9 +330,9 @@ type (
 		// skepticPass identifies the review started for this proposal.
 		skepticPass savedSkepticPass
 		// skepticFindings holds the server-owned Skeptic findings on this proposed revision.
-		skepticFindings []*genhighbay.SkepticFindingItem
+		skepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
-		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		decisionAnswers []*genhighbay.DecisionAnswerState
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
@@ -398,7 +398,7 @@ type (
 		// Answers is the key-sorted slice of confirmed ambiguity answers.
 		Answers []canonicalAnswerPair `json:"answers"`
 		// Examples is the ordered slice of confirmed example checks.
-		Examples []*genhighbay.ExampleItem `json:"examples"`
+		Examples []*genhighbay.AcceptanceExample `json:"examples"`
 		// PreservedBehaviors is the ordered slice of preserved contract invariants.
 		PreservedBehaviors []string `json:"preserved_behaviors"`
 		// ConfirmedBy is the authenticated principal ID that confirmed the card.
@@ -432,7 +432,7 @@ type (
 		// liveModel is the model choice the next CP3 live target receives:
 		// none until a hand-over brings a provider's default or
 		// configure_model replaces it. get_model_connection reports it.
-		liveModel genhighbay.Connection
+		liveModel genhighbay.ModelEndpoint
 		// heldSettings maps each provider whose request settings the highbay
 		// command handed over to those settings. It lives in memory only,
 		// never shrinks while the server runs, and is never returned.
@@ -771,7 +771,7 @@ func newWithWorkspaceGitTimeout(
 		cards:                    cards,
 		traces:                   traces,
 		traceProvider:            opts.TracerProvider,
-		liveModel:                genhighbay.NewConnectionNone(&genhighbay.ModelNone{}),
+		liveModel:                genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{}),
 		heldSettings:             map[string]modelsettings.Settings{},
 		promotionTarget:          opts.PromotionTarget,
 		resolvePromotionTarget:   opts.ResolvePromotionTarget,
@@ -989,7 +989,7 @@ func (c *ControlPlane) ModelDiagramWriting(_ context.Context) (string, error) {
 // already has a card is a conflict; a payload that breaks a rule, a blank
 // change_id or prompt, an invalid or stale story_refresh_op_id, or an
 // unreadable workspace design is unprocessable, and none saves anything.
-func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeChangePayload) (*genhighbay.ChangeCardResult, error) {
+func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeChangePayload) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -1040,7 +1040,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		}
 	}
 
-	card := &genhighbay.ChangeCardResult{
+	card := &genhighbay.ChangeCard{
 		ChangeID:           p.ChangeID,
 		Status:             status,
 		Prompt:             p.Prompt,
@@ -1053,7 +1053,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if skepticStatus != "" {
 		s := skepticStatus
 		card.SkepticStatus = &s
-		card.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+		card.SkepticFindings = []*genhighbay.SkepticFinding{}
 	}
 	var design preparedDesignCommit
 	if p.StoryRefreshOpID != nil {
@@ -1236,7 +1236,7 @@ func (c *ControlPlane) Close() error {
 // proposed beside a confirmed card is returned in ProposedRevision while it
 // waits. The owning user also receives the Design updates queue, including
 // before the first edit.
-func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePayload) (*genhighbay.ChangeCardResult, error) {
+func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePayload) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -1423,9 +1423,9 @@ func StrictJSONRequestDecoder(r *http.Request) goahttp.Decoder {
 }
 
 // computeCanonicalRevision computes a collision-free SHA-256 hex digest over
-// the canonical JSON encoding of the ChangeCardResult, its owner principal, and
+// the canonical JSON encoding of the ChangeCard, its owner principal, and
 // its inspected design source without transitive DesignDeps.
-func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designCommit string) (string, error) {
+func computeCanonicalRevision(card *genhighbay.ChangeCard, owner, designCommit string) (string, error) {
 	return computeCanonicalRevisionWithDeps(card, owner, designCommit, nil)
 }
 
@@ -1433,7 +1433,7 @@ func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designCo
 // over the canonical JSON encoding of card, owner, designCommit, and (when
 // non-empty) key-sorted transitive DesignDeps.
 func computeCanonicalRevisionWithDeps(
-	card *genhighbay.ChangeCardResult,
+	card *genhighbay.ChangeCard,
 	owner, designCommit string,
 	designDeps map[string]string,
 ) (string, error) {

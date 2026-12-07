@@ -207,14 +207,14 @@ func allActiveSlicesRead(saved buildFile) bool {
 }
 
 // studioSliceProgressItems renders saved.Slices for StartedBuild.Slices.
-func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgressItem {
+func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgress {
 	if !saved.StudioBuild || len(saved.Slices) == 0 {
 		return nil
 	}
-	items := make([]*genhighbay.BuilderSliceProgressItem, len(saved.Slices))
+	items := make([]*genhighbay.BuilderSliceProgress, len(saved.Slices))
 	for i, sl := range saved.Slices {
 		branch := testwriter.SliceBranch(saved.Number, sl.ServiceKey)
-		item := &genhighbay.BuilderSliceProgressItem{
+		item := &genhighbay.BuilderSliceProgress{
 			ServiceKey:      sl.ServiceKey,
 			State:           sl.State,
 			Branch:          &branch,

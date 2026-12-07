@@ -22,7 +22,7 @@ func studioValue(value *string) string {
 // bindStory associates Areas and steps with the evaluated contracts. Each Cue
 // names the affected view keys rather than a generated route or filename.
 func (c *studioCompiler) bindStory() {
-	byContainer := make(map[string]*genhighbay.StudioServiceContractItem)
+	byContainer := make(map[string]*genhighbay.StudioServiceContract)
 	for _, service := range c.out.ServiceContracts {
 		if service.ContainerKey != nil {
 			byContainer[*service.ContainerKey] = service
@@ -62,7 +62,7 @@ func (c *studioCompiler) bindStory() {
 			}
 		}
 	}
-	flowKeys := make(map[string]*genhighbay.StudioFlowItem, len(c.out.Flows))
+	flowKeys := make(map[string]*genhighbay.StudioFlow, len(c.out.Flows))
 	decisionKeys := make(map[string]bool)
 	for _, flow := range c.out.Flows {
 		if _, exists := flowKeys[flow.Key]; exists {
@@ -96,7 +96,7 @@ func (c *studioCompiler) bindStory() {
 // compileFlow validates the step references and passes the causal structure
 // to the same trace compiler used for Option transitions and Studio cues.
 func (c *studioCompiler) compileFlow(
-	flow *genhighbay.StudioFlowItem, byContainer map[string]*genhighbay.StudioServiceContractItem,
+	flow *genhighbay.StudioFlow, byContainer map[string]*genhighbay.StudioServiceContract,
 ) {
 	trace := TraceFlowSpec{Key: flow.Key}
 	byStep := make(map[string]TraceStepSpec, len(flow.Steps))
@@ -125,8 +125,8 @@ func (c *studioCompiler) compileFlow(
 // compileStep resolves a local or remote call, stream publication, and queued
 // job in their own namespaces, with guidance for any missing edge.
 func (c *studioCompiler) compileStep(
-	flow string, step *genhighbay.StudioFlowStepItem,
-	byContainer map[string]*genhighbay.StudioServiceContractItem,
+	flow string, step *genhighbay.StudioFlowStep,
+	byContainer map[string]*genhighbay.StudioServiceContract,
 ) TraceStepSpec {
 	areaKey := studioValue(step.AreaKey)
 	item := TraceStepSpec{
@@ -203,7 +203,7 @@ func (c *studioCompiler) checkStepBinding(flow, step, kind, owner, operation, ed
 // checkStepAgent binds the named agent inside the Area's service. Agent
 // Confirmation in Story is checked against the selected tool declarations.
 func (c *studioCompiler) checkStepAgent(
-	flow string, step *genhighbay.StudioFlowStepItem, service *genhighbay.StudioServiceContractItem,
+	flow string, step *genhighbay.StudioFlowStep, service *genhighbay.StudioServiceContract,
 ) {
 	name := *step.ByAgent
 	if service != nil {
@@ -213,7 +213,7 @@ func (c *studioCompiler) checkStepAgent(
 				continue
 			}
 			catalogID := naming.Identifier(service.ServiceKey, authoredName)
-			if step.RequiresConfirmation && !slices.ContainsFunc(service.AgentTools, func(tool *genhighbay.ToolContractItem) bool {
+			if step.RequiresConfirmation && !slices.ContainsFunc(service.AgentTools, func(tool *genhighbay.ToolContract) bool {
 				return tool.RequiresConfirmation && strings.HasPrefix(tool.ID, catalogID+"/")
 			}) {
 				c.flowDiagnostic("unresolved_key", flow,
@@ -238,12 +238,12 @@ func (c *studioCompiler) addTrace(flow TraceFlowSpec, example *TraceExampleSpec)
 		exampleKey = &example.Key
 	}
 	for _, tick := range ticks {
-		item := &genhighbay.TraceTickItem{
+		item := &genhighbay.TraceTick{
 			FlowKey: flow.Key, BranchLabel: optionalStudioText(tick.BranchID), ExampleKey: exampleKey,
-			TickIndex: tick.TickIndex, Steps: make([]*genhighbay.TraceStepCueItem, 0, len(tick.Steps)),
+			TickIndex: tick.TickIndex, Steps: make([]*genhighbay.TraceStepCue, 0, len(tick.Steps)),
 		}
 		for _, step := range tick.Steps {
-			item.Steps = append(item.Steps, &genhighbay.TraceStepCueItem{
+			item.Steps = append(item.Steps, &genhighbay.TraceStepCue{
 				StepKey: step.StepKey, AreaKey: optionalStudioText(step.AreaKey),
 				ContainerKey: optionalStudioText(step.ContainerKey), C4EdgeKeys: append([]string{}, step.C4EdgeKeys...),
 				ContractRef: optionalStudioText(step.ContractRef), ValueSummary: optionalStudioText(step.ValueSummary),

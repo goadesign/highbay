@@ -35,7 +35,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	userCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
 	sysEval := baseStudioSystemEval()
-	sysEval.Decisions = []*genhighbay.StudioDecisionItem{}
+	sysEval.Decisions = []*genhighbay.StudioDecision{}
 	sysEval.Stories = []designeval.StorySummary{{
 		Name: "Incidents",
 		Flows: []designeval.StoryFlow{
@@ -114,7 +114,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
@@ -266,7 +266,7 @@ func TestStudioRevisionRetiresPriorCardExamples(t *testing.T) {
 	userCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
 	sysEval := baseStudioSystemEval()
-	sysEval.Decisions = []*genhighbay.StudioDecisionItem{}
+	sysEval.Decisions = []*genhighbay.StudioDecision{}
 	opID := seedStudioRefreshOp(t, cp, "alice@example.com", "op-d1b-empty", "empty-examples", sysEval)
 
 	proposed, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
@@ -358,7 +358,7 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 	})
 	require.ErrorContains(t, err, "at least one example is required")
 
@@ -445,7 +445,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	require.Len(t, legacy.Examples, 1)
 
 	sysEval := baseStudioSystemEval()
-	sysEval.Decisions = []*genhighbay.StudioDecisionItem{}
+	sysEval.Decisions = []*genhighbay.StudioDecision{}
 	sysEval.Stories = []designeval.StorySummary{{
 		Name: "Incidents",
 		Flows: []designeval.StoryFlow{{
@@ -495,13 +495,13 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		ChangeID:        toStudio.ChangeID,
 		RequestRevision: toStudio.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
 	sysEval2 := baseStudioSystemEval()
-	sysEval2.Decisions = []*genhighbay.StudioDecisionItem{}
-	sysEval2.Flows[0].Examples = append(sysEval2.Flows[0].Examples, &genhighbay.StudioFlowExampleItem{
+	sysEval2.Decisions = []*genhighbay.StudioDecision{}
+	sysEval2.Flows[0].Examples = append(sysEval2.Flows[0].Examples, &genhighbay.StudioFlowExample{
 		Key:    "escalated_alert",
 		Title:  "Escalated alert",
 		Input:  "severity=critical",
@@ -535,7 +535,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		ChangeID:        confirmed.ChangeID,
 		RequestRevision: proposedBeside.ProposedRevision.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
@@ -548,7 +548,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		ChangeID:        adopted.ChangeID,
 		RequestRevision: adopted.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
@@ -558,7 +558,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		ChangeID:        unchangedConfirm.ChangeID,
 		RequestRevision: unchangedConfirm.RequestRevision,
 		Answers:         map[string]string{},
-		Examples: []*genhighbay.ExampleItem{{
+		Examples: []*genhighbay.AcceptanceExample{{
 			ID:               "extra_check",
 			Scenario:         "Temporary check",
 			InputSummary:     "Input",
@@ -574,7 +574,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		ChangeID:        withAddedExample.ChangeID,
 		RequestRevision: withAddedExample.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
@@ -583,7 +583,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	// 2. Studio card with zero ServiceContracts is blocked at Agreement so
 	// StartBuild never falls through to a non-Studio build with empty examples.
 	zeroSvcEval := baseStudioSystemEval()
-	zeroSvcEval.Decisions = []*genhighbay.StudioDecisionItem{}
+	zeroSvcEval.Decisions = []*genhighbay.StudioDecision{}
 	zeroSvcEval.ServiceContracts = nil
 	zeroSvcOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-zero-svc", "zero-svc", zeroSvcEval)
 	zeroCard, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
@@ -602,7 +602,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		ChangeID:        zeroCard.ChangeID,
 		RequestRevision: zeroCard.RequestRevision,
 		Answers:         map[string]string{},
-		Examples:        []*genhighbay.ExampleItem{},
+		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
 	})
 	require.ErrorContains(t, err, "at least one Goa service contract")
@@ -642,7 +642,7 @@ func TestValidateStudioOpenBuildSliceInvariants(t *testing.T) {
 		b.StudioBuild = true
 		b.AttemptID = "attempt-1"
 		b.Answers = []*genhighbay.ConfirmedAnswer{}
-		b.Examples = []*genhighbay.ExampleItem{}
+		b.Examples = []*genhighbay.AcceptanceExample{}
 		b.PreservedBehaviors = []string{}
 		b.BaseGeneration = 0
 		b.BaseCommits = map[int]string{0: commit}

@@ -87,19 +87,19 @@ func (c *studioCompiler) bindPulseRelation(from studioNode, edge *mdl.Relationsh
 
 // recordPulseAction attaches the typed operation to its Model edge and owner.
 func (c *studioCompiler) recordPulseAction(
-	owner *genhighbay.StudioServiceContractItem, from, edge string, use studioPulseUse, op string,
+	owner *genhighbay.StudioServiceContract, from, edge string, use studioPulseUse, op string,
 ) {
 	switch use.action {
 	case pulsePublishAction:
 		c.addEdge(StreamEdgeLookupKey(from, use.key, op), edge)
-		owner.Publishes = append(owner.Publishes, &genhighbay.StudioFlowStreamEventItem{StreamKey: use.key, Topic: op})
+		owner.Publishes = append(owner.Publishes, &genhighbay.StudioFlowStreamEvent{StreamKey: use.key, Topic: op})
 	case pulseSubscribeAction:
-		owner.Subscribes = append(owner.Subscribes, &genhighbay.StudioFlowStreamEventItem{StreamKey: use.key, Topic: op})
+		owner.Subscribes = append(owner.Subscribes, &genhighbay.StudioFlowStreamEvent{StreamKey: use.key, Topic: op})
 	case pulseDispatchAction:
 		c.addEdge(PoolEdgeLookupKey(use.action, from, use.key, op), edge)
-		owner.Dispatches = append(owner.Dispatches, &genhighbay.StudioFlowPoolJobItem{PoolKey: use.key, JobType: op})
+		owner.Dispatches = append(owner.Dispatches, &genhighbay.StudioFlowPoolJob{PoolKey: use.key, JobType: op})
 	case pulseProcessAction:
 		c.addEdge(PoolEdgeLookupKey(use.action, from, use.key, op), edge)
-		owner.Processes = append(owner.Processes, &genhighbay.StudioFlowPoolJobItem{PoolKey: use.key, JobType: op})
+		owner.Processes = append(owner.Processes, &genhighbay.StudioFlowPoolJob{PoolKey: use.key, JobType: op})
 	}
 }

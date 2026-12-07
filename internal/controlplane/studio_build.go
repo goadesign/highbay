@@ -69,13 +69,13 @@ func studioFlowsOrExamplesChanged(beforeEval *designeval.SystemEvaluation, recor
 	if afterEval == nil {
 		return false
 	}
-	completeBefore := make(map[string]*genhighbay.StudioFlowItem, len(beforeEval.Flows))
+	completeBefore := make(map[string]*genhighbay.StudioFlow, len(beforeEval.Flows))
 	for _, f := range beforeEval.Flows {
 		if f != nil && f.Complete {
 			completeBefore[f.Key] = f
 		}
 	}
-	completeAfter := make(map[string]*genhighbay.StudioFlowItem, len(afterEval.Flows))
+	completeAfter := make(map[string]*genhighbay.StudioFlow, len(afterEval.Flows))
 	for _, f := range afterEval.Flows {
 		if f != nil && f.Complete {
 			completeAfter[f.Key] = f
@@ -564,7 +564,7 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, genhighbay.MakeDraftedBeforeDrop(errors.New("A build was dropped after this revision was drafted. Ask your coding agent to call refresh_story and revise_change, adopt the revision, then build."))
 	}
-	if currentFound && hasProvenance && buildDropped(provenance, current) != (openProgress.Taking.Kind() == genhighbay.BuildTakingKindDropped) {
+	if currentFound && hasProvenance && buildDropped(provenance, current) != (openProgress.Taking.Kind() == genhighbay.BuildDispositionKindDropped) {
 		c.mu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
 	}
@@ -592,7 +592,7 @@ func (c *ControlPlane) startStudioBuild(
 		DesignCommit:       rechecked.designCommit,
 		TestWriter:         testWriterAssignment{State: testsAssigned},
 		Answers:            confirmedAnswers(rechecked.card),
-		Examples:           append([]*genhighbay.ExampleItem{}, rechecked.card.Examples...),
+		Examples:           append([]*genhighbay.AcceptanceExample{}, rechecked.card.Examples...),
 		PreservedBehaviors: append([]string{}, rechecked.card.PreservedBehaviors...),
 		StudioBuild:        true,
 		AttemptID:          attemptID,
@@ -606,7 +606,7 @@ func (c *ControlPlane) startStudioBuild(
 	}
 	progress, err := startedBuild(heldBuild{
 		file: saved, record: rechecked, inForce: true, storedEvaluator: c.storedEvaluator(),
-	}, genhighbay.NewBuildTakingBuilding(&genhighbay.BuildBuilding{}))
+	}, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
 	if err != nil {
 		c.mu.Unlock()
 		return nil, err

@@ -42,12 +42,12 @@ func (c *ControlPlane) TakeDesignUpdate(
 	if update == nil {
 		return &genhighbay.DesignUpdateAssignment{Work: genhighbay.NewDesignUpdateWorkIdle(&genhighbay.DesignUpdateAssignmentIdle{})}, nil
 	}
-	if update.Item.Status.Kind() == genhighbay.StatusKindNeedsAttention {
+	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindNeedsAttention {
 		return waitingDesignUpdate(update.Item.UpdateID), nil
 	}
 	revision := record.latest().card.RequestRevision
 	directory := c.cards.designUpdateInputPath(p.ChangeID, update.Item.UpdateID, revision)
-	if update.Item.Status.Kind() == genhighbay.StatusKindApplying {
+	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 		if update.AppliedFrom != revision {
 			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
 		}
@@ -73,14 +73,14 @@ func (c *ControlPlane) TakeDesignUpdate(
 	}
 	first := current.firstUnfinishedDesignUpdate()
 	if first == nil || first.Item.UpdateID != update.Item.UpdateID ||
-		current.latest().card.RequestRevision != revision || first.Item.Status.Kind() != genhighbay.StatusKindPending ||
+		current.latest().card.RequestRevision != revision || first.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending ||
 		!sameDesignUpdatePreparation(update, first) {
 		return nil, genhighbay.MakeConflict(errors.New("the Design update or current proposal changed while it was being prepared"))
 	}
 	if conflict != nil {
 		first.ResolveAgainst = revision
-		first.Item.Status = genhighbay.NewStatusNeedsAttention(&genhighbay.DesignUpdateAttention{
-			Attention: genhighbay.NewAttentionConflict(conflict),
+		first.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
+			Attention: genhighbay.NewDesignUpdateObstacleConflict(conflict),
 		})
 		if err := c.cards.save(current); err != nil {
 			return nil, err
@@ -96,7 +96,7 @@ func (c *ControlPlane) TakeDesignUpdate(
 		return nil, err
 	}
 	first.AppliedFrom = revision
-	first.Item.Status = genhighbay.NewStatusApplying(&genhighbay.DesignUpdateApplying{})
+	first.Item.Status = genhighbay.NewDesignUpdateStateApplying(&genhighbay.DesignUpdateApplying{})
 	if err := c.cards.save(current); err != nil {
 		return nil, err
 	}
@@ -110,23 +110,23 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	if err := p.Attention.Validate(); err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	var attention genhighbay.Attention
+	var attention genhighbay.DesignUpdateObstacle
 	if question, ok := p.Attention.AsOpenedQuestion(); ok {
-		attention = genhighbay.NewAttentionOpenedQuestion(&genhighbay.AttentionBranchOpenedQuestion{QuestionID: question.QuestionID})
+		attention = genhighbay.NewDesignUpdateObstacleOpenedQuestion(&genhighbay.DesignUpdateObstacleBranchOpenedQuestion{QuestionID: question.QuestionID})
 	} else {
 		refusal, _ := p.Attention.AsCannotApply()
-		attention = genhighbay.NewAttentionCannotApply(&genhighbay.AttentionBranchCannotApply{Reason: refusal.Reason})
+		attention = genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{Reason: refusal.Reason})
 	}
 	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision storedRevision) error {
 		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
-			update.Item.Status.Kind() != genhighbay.StatusKindApplying {
+			update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 			return genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
 		}
 		if question, ok := attention.AsOpenedQuestion(); ok &&
 			(revision.systemEval == nil || findDecision(revision.systemEval.Decisions, question.QuestionID) == nil) {
 			return genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
 		}
-		update.Item.Status = genhighbay.NewStatusNeedsAttention(&genhighbay.DesignUpdateAttention{Attention: attention})
+		update.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{Attention: attention})
 		return nil
 	})
 	if err != nil {
@@ -140,7 +140,7 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 // in the accepted input file and leave the rendered blocks intact.
 func (c *ControlPlane) prepareDesignUpdate(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
-) (map[string]string, *genhighbay.AttentionBranchConflict, error) {
+) (map[string]string, *genhighbay.DesignUpdateObstacleBranchConflict, error) {
 	latest := record.latest()
 	if restore, ok := update.Item.Input.AsRestore(); ok {
 		files, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
@@ -187,8 +187,8 @@ func (c *ControlPlane) prepareDesignUpdate(
 // interpret the accepted input, so it has no prepared wording to compare.
 func (c *ControlPlane) prepareDesignDocument(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
-	edit *genhighbay.InputBranchDocumentEdit, files map[string]string, revision string,
-) (bool, *genhighbay.AttentionBranchConflict, error) {
+	edit *genhighbay.DesignUpdateEditBranchDocumentEdit, files map[string]string, revision string,
+) (bool, *genhighbay.DesignUpdateObstacleBranchConflict, error) {
 	base, err := c.designUpdateMarkdown(ctx, record, update.Item.Base, edit.Path)
 	if err != nil {
 		return false, nil, err
@@ -206,7 +206,7 @@ func (c *ControlPlane) prepareDesignDocument(
 func applyDesignTextChange(
 	ctx context.Context, files map[string]string, path, base, edit string, keepEdit bool,
 	current string, exists, useEdit bool,
-) (*genhighbay.AttentionBranchConflict, error) {
+) (*genhighbay.DesignUpdateObstacleBranchConflict, error) {
 	if current == base || current == edit || useEdit && (!exists || !keepEdit) {
 		if keepEdit {
 			files[path] = edit
@@ -233,7 +233,7 @@ func applyDesignTextChange(
 			return nil, nil
 		}
 	}
-	return &genhighbay.AttentionBranchConflict{Path: path, BaseText: base, UserText: edit, ArchitectText: current}, nil
+	return &genhighbay.DesignUpdateObstacleBranchConflict{Path: path, BaseText: base, UserText: edit, ArchitectText: current}, nil
 }
 
 // designUpdateInputPath identifies one update prepared against one proposal.
@@ -256,10 +256,10 @@ func (s *cardStore) stageDesignUpdateInputs(
 		}
 	}()
 	input, err := json.MarshalIndent(struct {
-		genhighbay.DesignUpdateItem
+		genhighbay.DesignUpdate
 		AnswerToOpenQuestion *savedDesignAnswer `json:"answer_to_open_question,omitempty"`
 	}{
-		DesignUpdateItem:     update.Item,
+		DesignUpdate:         update.Item,
 		AnswerToOpenQuestion: update.QuestionAnswer,
 	}, "", "  ")
 	if err != nil {
@@ -384,7 +384,7 @@ func (s *cardStore) recoverDesignUpdateInputs() (retErr error) {
 	active := make(map[string]bool)
 	for _, record := range records {
 		update := record.firstUnfinishedDesignUpdate()
-		if update != nil && update.Item.Status.Kind() == genhighbay.StatusKindApplying {
+		if update != nil && update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 			path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
 			active[filepath.Base(path)] = true
 		}
@@ -437,7 +437,7 @@ func (c *ControlPlane) deliverDesignUpdates(ctx context.Context) bool {
 	retry := false
 	for _, record := range records {
 		first := record.firstUnfinishedDesignUpdate()
-		if first == nil || first.Notified || first.Item.Status.Kind() != genhighbay.StatusKindPending {
+		if first == nil || first.Notified || first.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
 			continue
 		}
 		if ctx.Err() != nil {
@@ -471,7 +471,7 @@ func (c *ControlPlane) deliverDesignUpdate(ctx context.Context, changeID, update
 		return err
 	}
 	first := record.firstUnfinishedDesignUpdate()
-	if first == nil || first.Item.UpdateID != updateID || first.Item.Status.Kind() != genhighbay.StatusKindPending {
+	if first == nil || first.Item.UpdateID != updateID || first.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
 		return nil
 	}
 	first.Notified = true

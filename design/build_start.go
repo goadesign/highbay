@@ -22,6 +22,7 @@ var StartBuildResult = Type("StartBuildResult", func() {
 	Description("The saved build and this start's team outcome. A team warning never means the build was refused; get_build returns the build without it. A start moves no working copy: each copy joins the build's own branch when its worker first reads the assignment.")
 	Attribute("build", StartedBuild, "The build saved before Highbay made any missing working copy and admitted the team.")
 	OneOf("team", "The team's immediate outcome after the build was saved.", func() {
+		TypeName("BuildTeamOutcome")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("ready", ProjectTeam)
@@ -30,8 +31,8 @@ var StartBuildResult = Type("StartBuildResult", func() {
 	Required("build", "team")
 })
 
-// ReplacedBuild names the open build the user agreed to build again.
-var ReplacedBuild = Type("ReplacedBuild", func() {
+// OpenBuildIdentity names the open build the user agreed to build again.
+var OpenBuildIdentity = Type("OpenBuildIdentity", func() {
 	Description("The open build of this same change that the page showed the user when the user agreed to build the change again. A start whose replaces does not name the current open build exactly was decided on a stale page and is refused before saving.")
 	Attribute("change_id", String, "change_id of the open build the page showed.", func() { MinLength(1) })
 	Attribute("started_at", String, "started_at of the open build the page showed, exactly as get_build reported it.", func() { Format(FormatDateTime) })

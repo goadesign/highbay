@@ -200,7 +200,7 @@ func TestBuilderCopyV1DesignReadFailure(t *testing.T) {
 // replace the newer listed version, even though both texts occur in history.
 func builderDesignBaseFixture(
 	t *testing.T, stored bool,
-) (*ControlPlane, *genhighbay.ChangeCardResult, buildFile, string) {
+) (*ControlPlane, *genhighbay.ChangeCard, buildFile, string) {
 	t.Helper()
 	cfg := verificationConfig(t)
 	cp := newBuildControlPlane(t, verificationSourceOptions(cfg, stored))

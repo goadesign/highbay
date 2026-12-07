@@ -39,8 +39,8 @@ func TestWritePreviewResultKeepsJSONOnStdout(t *testing.T) {
 			res := designeval.Result{
 				SystemName:   tc.systemName,
 				Declarations: map[string]string{},
-				Containers:   []*genhighbay.C4ContainerItem{{ID: "orders"}},
-				Tools:        []*genhighbay.ToolContractItem{{Name: "price"}},
+				Containers:   []*genhighbay.C4Container{{ID: "orders"}},
+				Tools:        []*genhighbay.ToolContract{{Name: "price"}},
 			}
 			var stdout, stderr bytes.Buffer
 			require.NoError(t, writePreviewResult(&stdout, &stderr, res))

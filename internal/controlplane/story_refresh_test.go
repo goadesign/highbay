@@ -182,7 +182,7 @@ func TestSlowStoryRefreshDoesNotBlockGetChangeVerifyChangeOrProposeChange(t *tes
 	// propose_change, get_change, and verify_change do not block on the running evaluation.
 	var (
 		propErr error
-		gotCard *genhighbay.ChangeCardResult
+		gotCard *genhighbay.ChangeCard
 		getErr  error
 		verErr  error
 	)
@@ -399,7 +399,7 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, first.OpID)
 
-		var failed *genhighbay.StoryRefreshResult
+		var failed *genhighbay.StoryRefresh
 		require.Eventually(t, func() bool {
 			cur, getErr := cp.GetStoryRefresh(alice)
 			if getErr != nil {
@@ -461,7 +461,7 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 		require.NotNil(t, expireFirst)
 		expireFirst(context.DeadlineExceeded)
 
-		var expired *genhighbay.StoryRefreshResult
+		var expired *genhighbay.StoryRefresh
 		require.Eventually(t, func() bool {
 			cur, getErr := cp.GetStoryRefresh(alice)
 			if getErr != nil {
@@ -500,7 +500,7 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, started.OpID)
 
-		var expired *genhighbay.StoryRefreshResult
+		var expired *genhighbay.StoryRefresh
 		require.Eventually(t, func() bool {
 			cur, getErr := cp.GetStoryRefresh(alice)
 			if getErr != nil {
@@ -540,7 +540,7 @@ func TestStoryRefreshNamesTheStepThatRequiresTheStoryLanguage(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, started.OpID)
 
-	var failed *genhighbay.StoryRefreshResult
+	var failed *genhighbay.StoryRefresh
 	require.Eventually(t, func() bool {
 		cur, getErr := cp.GetStoryRefresh(alice)
 		if getErr != nil {
@@ -771,7 +771,7 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	assert.Nil(t, adoptedZero.Stories)
 	emptyStories := *adoptedZero
-	emptyStories.Stories = []*genhighbay.StorySummaryItem{}
+	emptyStories.Stories = []*genhighbay.StorySummary{}
 	savedZero := loadMetadataRecord(t, cp, adoptedZero.ChangeID)
 	emptyRevision, err := computeCanonicalRevision(&emptyStories, savedZero.owner, savedZero.designCommit)
 	require.NoError(t, err)

@@ -28,7 +28,7 @@ func agentWorkflowMethods() {
 	Method("merge_change", func() {
 		Description("Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and lets the build queue start the next change. Repeating the exact already-taken approval is safe.")
 		Payload(MergeChangePayload)
-		Result(MergeChangeResult)
+		Result(MergedBranch)
 		Error("not_found", ErrorResult, "The owned Change Card does not exist.")
 		Error("not_approved", ErrorResult, "The current live approval, verification report or open build does not match this request.")
 		Error("branch_changed", ErrorResult, "The project's checked-out branch is no longer target_branch when the merge starts or before one of its Git writes; the message names the branch. Review the change again before merging.")
@@ -51,7 +51,7 @@ func agentWorkflowMethods() {
 	Method("approve_and_merge", func() {
 		Description("The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop and the build queue may start the next change.")
 		Payload(ApproveAndMergePayload)
-		Result(MergeChangeResult)
+		Result(MergedBranch)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.")
 		Error("no_build", ErrorResult, "Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.")
@@ -109,8 +109,8 @@ var ApproveAndMergePayload = Type("ApproveAndMergePayload", func() {
 	Required("change_id", "request_revision", "candidate_commit", "report_digest", "target_branch")
 })
 
-// MergeChangeResult reports where the approved work landed.
-var MergeChangeResult = Type("MergeChangeResult", func() {
+// MergedBranch reports where the approved work landed.
+var MergedBranch = Type("MergedBranch", func() {
 	Description("The local branch that received the approved work and its resulting commit.")
 	Attribute("branch", String, "Checked-out local branch that received the approved work.")
 	Attribute("head_commit", String, "Resulting local branch commit.")

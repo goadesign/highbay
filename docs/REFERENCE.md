@@ -1271,7 +1271,7 @@ it returns the same version. The wait is traced outside the diagnostics history.
 
 #### `get_change`
 
-`GET /changes/{change_id}`. **Output:** `ChangeCardResult`.
+`GET /changes/{change_id}`. **Output:** `ChangeCard`.
 
 Reads one Change Card and changes nothing. The card's fields describe the
 agreed revision, or the only revision while none is confirmed; `answers`
@@ -1333,7 +1333,7 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `prompt`,
-`story_refresh_op_id?`, `analysis`. **Output:** `ChangeCardResult`.
+`story_refresh_op_id?`, `analysis`. **Output:** `ChangeCard`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user. Use a saved brief's `change_id` from [`begin_change`](#begin_change) or
@@ -1384,7 +1384,7 @@ that when confirming.
 `POST /changes/revise`. **Input:** `change_id`, `request_revision`, `prompt`,
 `revision_note`, `story_refresh_op_id?`, `analysis` (as for `propose_change`, with
 `examples[].prior_id` and `removed_example_ids`). **Output:**
-`ChangeCardResult`.
+`ChangeCard`.
 
 `prompt` is the change's complete feature request as it now stands, restated
 in full: every requirement that still applies, with additions, changes and
@@ -1477,7 +1477,7 @@ Decision answers:
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
 `answers`, `examples`, `waive_skeptic?` (default `false`). **Output:**
-`ChangeCardResult`.
+`ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
 revision named by `request_revision`. `answers` maps every open card question's
@@ -1554,7 +1554,7 @@ agreement. The Architect can address late findings in the next proposal.
 
 `POST /changes/decline`. **Input:** `change_id`, `request_revision` (the
 proposed revision's, 64 lowercase hex characters). **Output:**
-`ChangeCardResult`.
+`ChangeCard`.
 
 The user's **Decline it**. The proposed revision is removed; the agreed revision
 stays exactly as saved.
@@ -1576,7 +1576,7 @@ and the Skeptic decide about it. They apply to Change Cards whose saved
 #### `get_studio_snapshot`
 
 `GET /studio/snapshot` or MCP tool `get_studio_snapshot`. **Input:**
-`change_id?`, `request_revision?`. **Output:** `StudioSnapshotResult`.
+`change_id?`, `request_revision?`. **Output:** `StudioSnapshot`.
 
 Reads one subject's evaluated design. The Architect, the Skeptic, and the
 Builders use it to see the same design.
@@ -1755,7 +1755,7 @@ user commits the file.
 #### `refresh_story`
 
 `POST /workspace/story/refresh`. **Input:** none. **Output:**
-`StoryRefreshResult` (`op_id`, `state`, `snapshot_digest`, `draft_folder`,
+`StoryRefresh` (`op_id`, `state`, `snapshot_digest`, `draft_folder`,
 `stories`, `eval_outcome`, `diagnostics`, `diagnostic`, `message`).
 
 Reads the Architect's draft Go module in `.highbay-draft`, computes its
@@ -1792,7 +1792,7 @@ proposes or revises the change; `diagnostics` is empty when there are none.
 
 #### `get_story_refresh`
 
-`GET /workspace/story/refresh`. **Output:** `StoryRefreshResult`.
+`GET /workspace/story/refresh`. **Output:** `StoryRefresh`.
 
 Reads the current evaluation without starting one. `state` is `none` (none
 since the server started; call `refresh_story`), `running`, `succeeded` with
@@ -2294,7 +2294,7 @@ from a commit, so the Builder can try prompt wording with
 #### `start_live_target`
 
 `POST /live-target`. **Input:** `change_id`, `candidate_commit` (a full commit ID).
-**Output:** `LiveTargetResult` (`candidate_commit`, `url`, `message`).
+**Output:** `LiveTargetRecord` (`candidate_commit`, `url`, `message`).
 
 Checks the owner's confirmed change and builds the candidate as verification
 does. Without stored verification settings, the current revision must have a
@@ -2399,7 +2399,7 @@ when several services register the same prompt.
 #### `configure_model`
 
 `POST /cp1/model`. **Input:** `provider` (`anthropic` or `openai`) with
-`model_name`, or `gateway_addr` alone. **Output:** `ModelConfigResult`.
+`model_name`, or `gateway_addr` alone. **Output:** `ModelConfig`.
 
 Chooses the model for live targets started afterwards. Use a direct provider,
 whose request settings the Architect's `highbay stdio` connection or bare `highbay`
@@ -2433,7 +2433,7 @@ choice. It never returns a key or any other setting value.
 
 `POST /cp1/model/settings`, the management credential only, never an MCP
 tool. **Input:** `anthropic`, `openai`, each optional, each a map from
-variable name to value. **Output:** `ModelSettingsResult` (`held`: each
+variable name to value. **Output:** `ModelSettings` (`held`: each
 provider's held variable names, sorted; `connection`: the choice, as
 `get_model_connection` reports it). It never returns a value.
 
@@ -2504,7 +2504,7 @@ module replacements.
 
 `POST /changes/{change_id}/verifications`. **Input:** `change_id`,
 `request_revision`, `candidate_commit`. **Output:**
-`VerificationStatusResult`.
+`VerificationRun`.
 
 The Builder asks the server to verify its commit for the agreed revision. The
 server accepts the run into a run directory and answers at once with
@@ -2559,7 +2559,7 @@ build (`caller is not a registered Builder worker for the open Studio build`).
 
 #### `get_verification`
 
-`GET /verifications/{run_id}`. **Output:** `VerificationStatusResult`.
+`GET /verifications/{run_id}`. **Output:** `VerificationRun`.
 
 Reads one run, whatever happened to the card since. It returns
 `change_id`, `request_revision`, `candidate_commit`, `suite_commit`,
@@ -2585,7 +2585,7 @@ promotion settings. It names the actual folder of binaries built by that
 run, read from its recorded plan, rather than a reconstructed run layout.
 The path is available to the user.
 
-Every `VerificationStatusResult`, including the start and list responses,
+Every `VerificationRun`, including the start and list responses,
 carries required `inputs_current`. It uses the [change list
 comparison](#list_changes) for that individual run: the agreed revision and
 the tests a run of it would use. This observation may change while the saved
@@ -2635,7 +2635,7 @@ no card has this `change_id`.
 #### `approve_merge`
 
 `POST /changes/approve`. **Input:** `change_id`, `request_revision`,
-`candidate_commit`, `report_digest`. **Output:** `ChangeCardResult` with
+`candidate_commit`, `report_digest`. **Output:** `ChangeCard` with
 `approval`.
 
 The user's approval of a passed run. The server takes the
@@ -2915,7 +2915,7 @@ advance that a server stop interrupted is finished when the server starts.
 ### `start_build`
 
 `POST /changes/{change_id}/build`. **Input:** `change_id`, `request_revision`
-(the agreed revision), `replaces?` (`ReplacedBuild`: `change_id`,
+(the agreed revision), `replaces?` (`OpenBuildIdentity`: `change_id`,
 `started_at`), `choices?` (see [worker choices](#start_team_agents)). Only
 `builder` and `test_writer` are valid keys in `choices`. **Output:**
 `StartBuildResult` (`build`, `team`).
@@ -3125,7 +3125,7 @@ returns the same required fact in its `ChangeBuild` result.
 | `builder` | `read` (whether the Builder read its assignment), plus optional `branch` (`highbay/build-<n>`), `head_commit` (in `get_build` while `taking` is `building`: the commit `highbay/build-<n>` points at once it differs from the starting commit, which for a system is the assembled commit; omitted in other states—a passed build records its verified `candidate_commit` in `taking`), `last_check_passed` and `last_check_at` (outcome and completion time of the latest completed `check_project` for this build on the Builder's working folder, committed or not; independent of `head_commit`). |
 | `test_writer` | `read`, `report` (0 until the first report, one more with each) and `tests`. |
 
-Each entry of `slices` (`BuilderSliceProgressItem`) has:
+Each entry of `slices` (`BuilderSliceProgress`) has:
 
 | Field | Meaning |
 | --- | --- |
@@ -3274,7 +3274,7 @@ when the open build was dropped), `copy_off_branch` (`409`),
 
 `POST /assignments/test-writer/{change_id}/finished`. **Input:** `change_id`,
 `request_revision`, `coverage_statements` (required array; `[]` means **Not
-stated**). **Output:** `TestWriterAssignmentItem`.
+stated**). **Output:** `TestWriterAssignmentSummary`.
 
 Each statement has `scenario` (the exact declared test name), `question_ids`
 (from the assignment's `answers[].id`), `example_ids` (from the assignment's

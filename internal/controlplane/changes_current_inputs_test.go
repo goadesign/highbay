@@ -111,7 +111,7 @@ func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
 	listed(true)
 	updated, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{},
-		Examples: append(card.Examples, &genhighbay.ExampleItem{
+		Examples: append(card.Examples, &genhighbay.AcceptanceExample{
 			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
 			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
 		}),
@@ -147,7 +147,7 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 
 	second, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Answers: map[string]string{},
-		Examples: append(first.Examples, &genhighbay.ExampleItem{
+		Examples: append(first.Examples, &genhighbay.AcceptanceExample{
 			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
 			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
 		}),

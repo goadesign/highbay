@@ -18,12 +18,12 @@ import (
 // error, and returns only the same succeeded operation for adoption.
 func mustRefreshStory(
 	t *testing.T, cp *controlplane.ControlPlane, caller context.Context,
-) *genhighbay.StoryRefreshResult {
+) *genhighbay.StoryRefresh {
 	t.Helper()
 	started, err := cp.RefreshStory(caller)
 	require.NoError(t, err)
 	require.NotNil(t, started.OpID)
-	var result *genhighbay.StoryRefreshResult
+	var result *genhighbay.StoryRefresh
 	var readErr error
 	var diagnostic string
 	// The control plane allows five minutes per real evaluation; tests add

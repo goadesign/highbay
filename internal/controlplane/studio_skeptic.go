@@ -23,17 +23,17 @@ import (
 // appendSkepticFindings records new observations without changing existing
 // evidence. Target keys must have been present in the proposal that was read.
 func appendSkepticFindings(
-	findings []*genhighbay.SkepticFindingItem,
+	findings []*genhighbay.SkepticFinding,
 	review *genhighbay.SubmitDesignReviewPayload,
 	reviewedTargets, latestTargets map[string]string,
 	latest bool,
-) ([]*genhighbay.SkepticFindingItem, error) {
+) ([]*genhighbay.SkepticFinding, error) {
 	for _, observation := range review.Findings {
 		reviewedTarget, found := reviewedTargets[observation.TargetKey]
 		if !found {
 			return nil, fmt.Errorf("target %q is absent from reviewed revision %q", observation.TargetKey, review.ReviewedRevision)
 		}
-		findings = append(findings, &genhighbay.SkepticFindingItem{
+		findings = append(findings, &genhighbay.SkepticFinding{
 			ID:               "finding_" + strings.ToLower(rand.Text()),
 			TargetKey:        observation.TargetKey,
 			Kind:             observation.Kind,
@@ -41,7 +41,7 @@ func appendSkepticFindings(
 			SkepticView:      observation.SkepticView,
 			ReviewedRevision: review.ReviewedRevision,
 			StaleTarget:      !latest && reviewedTarget != latestTargets[observation.TargetKey],
-			Rechecks:         []*genhighbay.SkepticRecheckItem{},
+			Rechecks:         []*genhighbay.SkepticRecheck{},
 		})
 	}
 	return findings, nil
@@ -51,10 +51,10 @@ func appendSkepticFindings(
 // rechecks saved for that revision. The Architect's later response to a
 // dissent does not change what the Skeptic submitted.
 func recordedSkepticReview(
-	findings []*genhighbay.SkepticFindingItem, review *genhighbay.SubmitDesignReviewPayload,
+	findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload,
 ) (recorded, matches bool) {
-	var observations []*genhighbay.SkepticFindingItem
-	checks := make(map[string]*genhighbay.SkepticRecheckItem)
+	var observations []*genhighbay.SkepticFinding
+	checks := make(map[string]*genhighbay.SkepticRecheck)
 	for _, finding := range findings {
 		if finding.ReviewedRevision == review.ReviewedRevision {
 			observations = append(observations, finding)
@@ -88,8 +88,8 @@ func recordedSkepticReview(
 
 // applySkepticRechecks records a result for each open defect assigned on the
 // current proposal. It operates on the proposal's private write copy.
-func applySkepticRechecks(findings []*genhighbay.SkepticFindingItem, review *genhighbay.SubmitDesignReviewPayload) error {
-	open := make(map[string]*genhighbay.SkepticFindingItem)
+func applySkepticRechecks(findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload) error {
+	open := make(map[string]*genhighbay.SkepticFinding)
 	for _, finding := range findings {
 		if openDefect(finding) {
 			open[finding.ID] = finding
@@ -104,7 +104,7 @@ func applySkepticRechecks(findings []*genhighbay.SkepticFindingItem, review *gen
 			return fmt.Errorf("defect %q is not awaiting a recheck on this proposal", result.FindingID)
 		}
 		delete(open, result.FindingID)
-		finding.Rechecks = append(finding.Rechecks, &genhighbay.SkepticRecheckItem{
+		finding.Rechecks = append(finding.Rechecks, &genhighbay.SkepticRecheck{
 			ReviewedRevision: review.ReviewedRevision,
 			Outcome:          result.Outcome,
 			Observation:      result.Observation,
@@ -114,8 +114,8 @@ func applySkepticRechecks(findings []*genhighbay.SkepticFindingItem, review *gen
 }
 
 // openDefect reports whether the Skeptic still owes confirmation of a repair.
-func openDefect(finding *genhighbay.SkepticFindingItem) bool {
-	return finding.Kind == "defect" && !slices.ContainsFunc(finding.Rechecks, func(check *genhighbay.SkepticRecheckItem) bool {
+func openDefect(finding *genhighbay.SkepticFinding) bool {
+	return finding.Kind == "defect" && !slices.ContainsFunc(finding.Rechecks, func(check *genhighbay.SkepticRecheck) bool {
 		return check.Outcome == "passed"
 	})
 }
@@ -141,7 +141,7 @@ func recordRevisionOrder(order []string, rev string) []string {
 func appendSkepticFollowupNotices(
 	notices []AssignmentGeneration,
 	changeID string,
-	findings []*genhighbay.SkepticFindingItem,
+	findings []*genhighbay.SkepticFinding,
 ) ([]AssignmentGeneration, error) {
 	for _, finding := range findings {
 		if finding == nil {
@@ -175,10 +175,10 @@ func appendSkepticFollowupNotices(
 }
 
 // linkSkepticFindingsToDecisions sets AddressedByDecisionKey on each finding
-// referenced by a StudioDecisionItem.AddressesFindingID.
+// referenced by a StudioDecision.AddressesFindingID.
 func linkSkepticFindingsToDecisions(
-	findings []*genhighbay.SkepticFindingItem,
-	decisions []*genhighbay.StudioDecisionItem,
+	findings []*genhighbay.SkepticFinding,
+	decisions []*genhighbay.StudioDecision,
 ) {
 	byFindingID := make(map[string]string, len(decisions))
 	for _, dec := range decisions {
@@ -203,7 +203,7 @@ func linkSkepticFindingsToDecisions(
 // validateSkepticFindingLinks stops a reviewed defect or dissent from being
 // turned into a user Decision when the Architect saves a revised proposal.
 func validateSkepticFindingLinks(
-	findings []*genhighbay.SkepticFindingItem, eval *designeval.SystemEvaluation,
+	findings []*genhighbay.SkepticFinding, eval *designeval.SystemEvaluation,
 ) error {
 	if eval == nil || len(findings) == 0 {
 		return nil
@@ -653,12 +653,12 @@ func skepticTriggerChanged(before, after *designeval.SystemEvaluation) bool {
 	return false
 }
 
-// cloneSkepticFindings deep-copies a slice of SkepticFindingItem pointers.
-func cloneSkepticFindings(in []*genhighbay.SkepticFindingItem) []*genhighbay.SkepticFindingItem {
+// cloneSkepticFindings deep-copies a slice of SkepticFinding pointers.
+func cloneSkepticFindings(in []*genhighbay.SkepticFinding) []*genhighbay.SkepticFinding {
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]*genhighbay.SkepticFindingItem, 0, len(in))
+	out := make([]*genhighbay.SkepticFinding, 0, len(in))
 	for _, item := range in {
 		if item != nil {
 			out = append(out, cloneSingleSkepticFinding(item))
@@ -667,10 +667,10 @@ func cloneSkepticFindings(in []*genhighbay.SkepticFindingItem) []*genhighbay.Ske
 	return out
 }
 
-// cloneSingleSkepticFinding deep-copies one SkepticFindingItem.
-func cloneSingleSkepticFinding(in *genhighbay.SkepticFindingItem) *genhighbay.SkepticFindingItem {
+// cloneSingleSkepticFinding deep-copies one SkepticFinding.
+func cloneSingleSkepticFinding(in *genhighbay.SkepticFinding) *genhighbay.SkepticFinding {
 	cp := *in
-	cp.Rechecks = make([]*genhighbay.SkepticRecheckItem, 0, len(in.Rechecks))
+	cp.Rechecks = make([]*genhighbay.SkepticRecheck, 0, len(in.Rechecks))
 	for _, r := range in.Rechecks {
 		check := *r
 		cp.Rechecks = append(cp.Rechecks, &check)
@@ -767,7 +767,7 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 // review, advancing skeptic_status from "pending" to "running" when started and
 // to "did_not_run" when launch is unavailable so Agreement stays unblocked with
 // a truthful warning.
-func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeID string) (*genhighbay.ChangeCardResult, bool) {
+func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeID string) (*genhighbay.ChangeCard, bool) {
 	if c.team.Service == nil || c.team.Owner != owner {
 		return nil, false
 	}

@@ -224,13 +224,13 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (res *ChangeCardResult, err error) {
+func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (res *ChangeCard, err error) {
 	var ires any
 	ires, err = c.ProposeChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCardResult), nil
+	return ires.(*ChangeCard), nil
 }
 
 // ReviseChange calls the "revise_change" endpoint of the "highbay" service.
@@ -241,13 +241,13 @@ func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (re
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res *ChangeCardResult, err error) {
+func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res *ChangeCard, err error) {
 	var ires any
 	ires, err = c.ReviseChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCardResult), nil
+	return ires.(*ChangeCard), nil
 }
 
 // ConfirmIntent calls the "confirm_intent" endpoint of the "highbay" service.
@@ -258,13 +258,13 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 //   - "team_unavailable" (type *goa.ServiceError): The requested worker preferences could not be saved before accepting the agreement.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (res *ChangeCardResult, err error) {
+func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (res *ChangeCard, err error) {
 	var ires any
 	ires, err = c.ConfirmIntentEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCardResult), nil
+	return ires.(*ChangeCard), nil
 }
 
 // GetChange calls the "get_change" endpoint of the "highbay" service.
@@ -272,13 +272,13 @@ func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (re
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeCardResult, err error) {
+func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeCard, err error) {
 	var ires any
 	ires, err = c.GetChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCardResult), nil
+	return ires.(*ChangeCard), nil
 }
 
 // DeclineRevision calls the "decline_revision" endpoint of the "highbay"
@@ -288,13 +288,13 @@ func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *Chang
 //   - "conflict" (type *goa.ServiceError): No proposed revision waits, or request_revision does not name it; read the change with get_change.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) DeclineRevision(ctx context.Context, p *DeclineRevisionPayload) (res *ChangeCardResult, err error) {
+func (c *Client) DeclineRevision(ctx context.Context, p *DeclineRevisionPayload) (res *ChangeCard, err error) {
 	var ires any
 	ires, err = c.DeclineRevisionEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCardResult), nil
+	return ires.(*ChangeCard), nil
 }
 
 // PreviewArchitecture calls the "preview_architecture" endpoint of the
@@ -345,13 +345,13 @@ func (c *Client) DraftOverride(ctx context.Context, p *DraftOverridePayload) (re
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload) (res *LiveTargetResult, err error) {
+func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload) (res *LiveTargetRecord, err error) {
 	var ires any
 	ires, err = c.StartLiveTargetEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*LiveTargetResult), nil
+	return ires.(*LiveTargetRecord), nil
 }
 
 // StopLiveTarget calls the "stop_live_target" endpoint of the "highbay"
@@ -397,13 +397,13 @@ func (c *Client) GetLiveTarget(ctx context.Context) (res *LiveTargetStatus, err 
 //   - "design_changed_outside" (type *goa.ServiceError): A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) VerifyChange(ctx context.Context, p *VerifyChangePayload) (res *VerificationStatusResult, err error) {
+func (c *Client) VerifyChange(ctx context.Context, p *VerifyChangePayload) (res *VerificationRun, err error) {
 	var ires any
 	ires, err = c.VerifyChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*VerificationStatusResult), nil
+	return ires.(*VerificationRun), nil
 }
 
 // GetVerification calls the "get_verification" endpoint of the "highbay"
@@ -413,13 +413,13 @@ func (c *Client) VerifyChange(ctx context.Context, p *VerifyChangePayload) (res 
 //   - "not_implemented" (type *goa.ServiceError): This server has no verification configuration, so it cannot read verification runs.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetVerification(ctx context.Context, p *GetVerificationPayload) (res *VerificationStatusResult, err error) {
+func (c *Client) GetVerification(ctx context.Context, p *GetVerificationPayload) (res *VerificationRun, err error) {
 	var ires any
 	ires, err = c.GetVerificationEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*VerificationStatusResult), nil
+	return ires.(*VerificationRun), nil
 }
 
 // ListVerifications calls the "list_verifications" endpoint of the "highbay"
@@ -449,13 +449,13 @@ func (c *Client) ListVerifications(ctx context.Context, p *ListVerificationsPayl
 //   - "build_branch_mismatch" (type *goa.ServiceError): The run's candidate is no longer on the build's branch, or that branch now holds another build's work: the builder verifies again, then the user approves that run.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ApproveMerge(ctx context.Context, p *ApproveMergePayload) (res *ChangeCardResult, err error) {
+func (c *Client) ApproveMerge(ctx context.Context, p *ApproveMergePayload) (res *ChangeCard, err error) {
 	var ires any
 	ires, err = c.ApproveMergeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCardResult), nil
+	return ires.(*ChangeCard), nil
 }
 
 // Diff calls the "diff" endpoint of the "highbay" service.
@@ -476,13 +476,13 @@ func (c *Client) Diff(ctx context.Context, p *DiffPayload) (res *DiffResult, err
 //   - "unprocessable" (type *goa.ServiceError): The field combination is invalid, or the project server holds no request settings for the chosen provider; the message names the provider's key variable and how to hand it over.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ConfigureModel(ctx context.Context, p *ConfigureModelPayload) (res *ModelConfigResult, err error) {
+func (c *Client) ConfigureModel(ctx context.Context, p *ConfigureModelPayload) (res *ModelConfig, err error) {
 	var ires any
 	ires, err = c.ConfigureModelEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ModelConfigResult), nil
+	return ires.(*ModelConfig), nil
 }
 
 // GetModelConnection calls the "get_model_connection" endpoint of the
@@ -505,13 +505,13 @@ func (c *Client) GetModelConnection(ctx context.Context) (res *ModelConnection, 
 //   - "unprocessable" (type *goa.ServiceError): A provider's settings do not include its key variable, or a value contains a NUL character. The message names the provider and the variable, never a value; nothing held changed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSettingsPayload) (res *ModelSettingsResult, err error) {
+func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSettingsPayload) (res *ModelSettings, err error) {
 	var ires any
 	ires, err = c.HandOverModelSettingsEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ModelSettingsResult), nil
+	return ires.(*ModelSettings), nil
 }
 
 // InitProject calls the "init_project" endpoint of the "highbay" service.
@@ -632,13 +632,13 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RefreshStory(ctx context.Context) (res *StoryRefreshResult, err error) {
+func (c *Client) RefreshStory(ctx context.Context) (res *StoryRefresh, err error) {
 	var ires any
 	ires, err = c.RefreshStoryEndpoint(ctx, nil)
 	if err != nil {
 		return
 	}
-	return ires.(*StoryRefreshResult), nil
+	return ires.(*StoryRefresh), nil
 }
 
 // GetStoryRefresh calls the "get_story_refresh" endpoint of the "highbay"
@@ -646,13 +646,13 @@ func (c *Client) RefreshStory(ctx context.Context) (res *StoryRefreshResult, err
 // GetStoryRefresh may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetStoryRefresh(ctx context.Context) (res *StoryRefreshResult, err error) {
+func (c *Client) GetStoryRefresh(ctx context.Context) (res *StoryRefresh, err error) {
 	var ires any
 	ires, err = c.GetStoryRefreshEndpoint(ctx, nil)
 	if err != nil {
 		return
 	}
-	return ires.(*StoryRefreshResult), nil
+	return ires.(*StoryRefresh), nil
 }
 
 // UpdateDraft calls the "update_draft" endpoint of the "highbay" service.
@@ -861,13 +861,13 @@ func (c *Client) OpenViews(ctx context.Context) (res *OpenViewsResult, err error
 //   - "working_copy_busy" (type *goa.ServiceError): A project operation currently owns a working-copy turn; try again when it finishes.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *MergeChangeResult, err error) {
+func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *MergedBranch, err error) {
 	var ires any
 	ires, err = c.MergeChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*MergeChangeResult), nil
+	return ires.(*MergedBranch), nil
 }
 
 // ApproveAndMerge calls the "approve_and_merge" endpoint of the "highbay"
@@ -888,13 +888,13 @@ func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *M
 //   - "working_copy_busy" (type *goa.ServiceError): The approval was saved, but a project operation owns a working-copy turn; merge again when it finishes.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload) (res *MergeChangeResult, err error) {
+func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload) (res *MergedBranch, err error) {
 	var ires any
 	ires, err = c.ApproveAndMergeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*MergeChangeResult), nil
+	return ires.(*MergedBranch), nil
 }
 
 // GetWorkspace calls the "get_workspace" endpoint of the "highbay" service.
@@ -958,13 +958,13 @@ func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *S
 // RecoverBriefSubmission may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RecoverBriefSubmission(ctx context.Context, p *RecoverBriefSubmissionPayload) (res *BriefSubmissionLookup, err error) {
+func (c *Client) RecoverBriefSubmission(ctx context.Context, p *RecoverBriefSubmissionPayload) (res *BriefSubmissionRecord, err error) {
 	var ires any
 	ires, err = c.RecoverBriefSubmissionEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*BriefSubmissionLookup), nil
+	return ires.(*BriefSubmissionRecord), nil
 }
 
 // ReadSubmittedBrief calls the "read_submitted_brief" endpoint of the
@@ -1219,13 +1219,13 @@ func (c *Client) GetTestWriterAssignment(ctx context.Context, p *GetTestWriterAs
 //   - "invalid_coverage" (type *goa.ServiceError): A supplied coverage statement repeats a scenario or reference, names no requirement, or names a question/example outside the built agreement. Nothing changed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ReportTestsFinished(ctx context.Context, p *ReportTestsFinishedPayload) (res *TestWriterAssignmentItem, err error) {
+func (c *Client) ReportTestsFinished(ctx context.Context, p *ReportTestsFinishedPayload) (res *TestWriterAssignmentSummary, err error) {
 	var ires any
 	ires, err = c.ReportTestsFinishedEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*TestWriterAssignmentItem), nil
+	return ires.(*TestWriterAssignmentSummary), nil
 }
 
 // SetBuildQueue calls the "set_build_queue" endpoint of the "highbay" service.
@@ -1265,7 +1265,7 @@ func (c *Client) SetBuildPaused(ctx context.Context, p *SetBuildPausedPayload) (
 //   - "not_implemented" (type *goa.ServiceError): Verification is not configured.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ReviewVerification(ctx context.Context, p *GetVerificationPayload) (res *VerificationReviewResult, err error) {
+func (c *Client) ReviewVerification(ctx context.Context, p *ReviewVerificationPayload) (res *VerificationReviewResult, err error) {
 	var ires any
 	ires, err = c.ReviewVerificationEndpoint(ctx, p)
 	if err != nil {
@@ -1281,13 +1281,13 @@ func (c *Client) ReviewVerification(ctx context.Context, p *GetVerificationPaylo
 //   - "conflict" (type *goa.ServiceError): request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetStudioSnapshot(ctx context.Context, p *GetStudioSnapshotPayload) (res *StudioSnapshotResult, err error) {
+func (c *Client) GetStudioSnapshot(ctx context.Context, p *GetStudioSnapshotPayload) (res *StudioSnapshot, err error) {
 	var ires any
 	ires, err = c.GetStudioSnapshotEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*StudioSnapshotResult), nil
+	return ires.(*StudioSnapshot), nil
 }
 
 // AnswerDecision calls the "answer_decision" endpoint of the "highbay" service.
@@ -1297,13 +1297,13 @@ func (c *Client) GetStudioSnapshot(ctx context.Context, p *GetStudioSnapshotPayl
 //   - "unprocessable" (type *goa.ServiceError): The selected option is not on the decision or has no commitment to authorize.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (res *StudioSnapshotResult, err error) {
+func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (res *StudioSnapshot, err error) {
 	var ires any
 	ires, err = c.AnswerDecisionEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*StudioSnapshotResult), nil
+	return ires.(*StudioSnapshot), nil
 }
 
 // ExportAgreedDesignView calls the "export_agreed_design_view" endpoint of the
@@ -1349,13 +1349,13 @@ func (c *Client) SubmitDesignReview(ctx context.Context, p *SubmitDesignReviewPa
 //   - "unprocessable" (type *goa.ServiceError): The finding is not a dissent.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RecordDissentResponse(ctx context.Context, p *RecordDissentResponsePayload) (res *SkepticFindingItem, err error) {
+func (c *Client) RecordDissentResponse(ctx context.Context, p *RecordDissentResponsePayload) (res *SkepticFinding, err error) {
 	var ires any
 	ires, err = c.RecordDissentResponseEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*SkepticFindingItem), nil
+	return ires.(*SkepticFinding), nil
 }
 
 // SaveDiagramLayout calls the "save_diagram_layout" endpoint of the "highbay"
@@ -1398,13 +1398,13 @@ func (c *Client) WriteBaselineLayout(ctx context.Context) (res *WriteBaselineLay
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) SubmitDesignUpdate(ctx context.Context, p *SubmitDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+func (c *Client) SubmitDesignUpdate(ctx context.Context, p *SubmitDesignUpdatePayload) (res *DesignUpdate, err error) {
 	var ires any
 	ires, err = c.SubmitDesignUpdateEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*DesignUpdateItem), nil
+	return ires.(*DesignUpdate), nil
 }
 
 // OpenDesignDocument calls the "open_design_document" endpoint of the
@@ -1415,13 +1415,13 @@ func (c *Client) SubmitDesignUpdate(ctx context.Context, p *SubmitDesignUpdatePa
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) OpenDesignDocument(ctx context.Context, p *OpenDesignDocumentPayload) (res *OpenDesignDocumentResult, err error) {
+func (c *Client) OpenDesignDocument(ctx context.Context, p *OpenDesignDocumentPayload) (res *EditableDesignDocument, err error) {
 	var ires any
 	ires, err = c.OpenDesignDocumentEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*OpenDesignDocumentResult), nil
+	return ires.(*EditableDesignDocument), nil
 }
 
 // CancelDesignUpdate calls the "cancel_design_update" endpoint of the
@@ -1432,13 +1432,13 @@ func (c *Client) OpenDesignDocument(ctx context.Context, p *OpenDesignDocumentPa
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) CancelDesignUpdate(ctx context.Context, p *CancelDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+func (c *Client) CancelDesignUpdate(ctx context.Context, p *CancelDesignUpdatePayload) (res *DesignUpdate, err error) {
 	var ires any
 	ires, err = c.CancelDesignUpdateEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*DesignUpdateItem), nil
+	return ires.(*DesignUpdate), nil
 }
 
 // ResolveDesignUpdate calls the "resolve_design_update" endpoint of the
@@ -1449,13 +1449,13 @@ func (c *Client) CancelDesignUpdate(ctx context.Context, p *CancelDesignUpdatePa
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ResolveDesignUpdate(ctx context.Context, p *ResolveDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+func (c *Client) ResolveDesignUpdate(ctx context.Context, p *ResolveDesignUpdatePayload) (res *DesignUpdate, err error) {
 	var ires any
 	ires, err = c.ResolveDesignUpdateEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*DesignUpdateItem), nil
+	return ires.(*DesignUpdate), nil
 }
 
 // UndoDesignUpdate calls the "undo_design_update" endpoint of the "highbay"
@@ -1466,13 +1466,13 @@ func (c *Client) ResolveDesignUpdate(ctx context.Context, p *ResolveDesignUpdate
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) UndoDesignUpdate(ctx context.Context, p *UndoDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+func (c *Client) UndoDesignUpdate(ctx context.Context, p *UndoDesignUpdatePayload) (res *DesignUpdate, err error) {
 	var ires any
 	ires, err = c.UndoDesignUpdateEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*DesignUpdateItem), nil
+	return ires.(*DesignUpdate), nil
 }
 
 // RestoreDesignRevision calls the "restore_design_revision" endpoint of the
@@ -1483,13 +1483,13 @@ func (c *Client) UndoDesignUpdate(ctx context.Context, p *UndoDesignUpdatePayloa
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RestoreDesignRevision(ctx context.Context, p *RestoreDesignRevisionPayload) (res *DesignUpdateItem, err error) {
+func (c *Client) RestoreDesignRevision(ctx context.Context, p *RestoreDesignRevisionPayload) (res *DesignUpdate, err error) {
 	var ires any
 	ires, err = c.RestoreDesignRevisionEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*DesignUpdateItem), nil
+	return ires.(*DesignUpdate), nil
 }
 
 // TakeDesignUpdate calls the "take_design_update" endpoint of the "highbay"

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Button, Icon, Textarea, WorkspaceLink, renderMessageMarkdown } from "../../ui";
-import type { StudioSnapshotResult } from "../../types";
+import type { StudioSnapshot } from "../../types";
 import { DesignParagraph } from "./design-paragraph";
 
 type DocumentPosition = Extract<DesignPosition, { kind: "document" }>;
@@ -31,7 +31,7 @@ interface ActiveParagraph {
 
 // DesignDocument opens a section of the saved Markdown or reads its exact source.
 export function DesignDocument({ snapshot, position, address, onNavigate, editing, onAsk }: {
-  snapshot: StudioSnapshotResult;
+  snapshot: StudioSnapshot;
   position: DocumentPosition;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -252,7 +252,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
 }
 
 /** documentReferences offers links only to files and headings in this evaluated design. */
-function documentReferences(snapshot: StudioSnapshotResult, from: string) {
+function documentReferences(snapshot: StudioSnapshot, from: string) {
   const docs = snapshot.design_docs;
   const references: { title: string; destination: string }[] = [];
   const add = (title: string, file: string, section?: string) => {

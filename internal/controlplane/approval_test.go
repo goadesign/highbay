@@ -149,7 +149,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 
 	// setup materializes the pre-built confirmed card and candidate commit in
 	// fresh temporary directories and binds a passing report for spec.
-	setup := func(t *testing.T) (*ControlPlane, *promotionTargetStub, *genhighbay.ChangeCardResult) {
+	setup := func(t *testing.T) (*ControlPlane, *promotionTargetStub, *genhighbay.ChangeCard) {
 		t.Helper()
 		ws := realTempDir(t)
 		cards := filepath.Join(realTempDir(t), "cards")
@@ -171,19 +171,19 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		cardCopy := *seedCard
 		return cp, target, &cardCopy
 	}
-	approveAt := func(ctx context.Context, cp *ControlPlane, revision, candidate, digest string) (*genhighbay.ChangeCardResult, error) {
+	approveAt := func(ctx context.Context, cp *ControlPlane, revision, candidate, digest string) (*genhighbay.ChangeCard, error) {
 		return cp.ApproveMerge(ctx, &genhighbay.ApproveMergePayload{
 			ChangeID: "chg", RequestRevision: revision, CandidateCommit: candidate, ReportDigest: digest,
 		})
 	}
-	approve := func(ctx context.Context, cp *ControlPlane, card *genhighbay.ChangeCardResult, digest string) (*genhighbay.ChangeCardResult, error) {
+	approve := func(ctx context.Context, cp *ControlPlane, card *genhighbay.ChangeCard, digest string) (*genhighbay.ChangeCard, error) {
 		return approveAt(ctx, cp, card.RequestRevision, commit, digest)
 	}
-	reconfirm := func(cp *ControlPlane, card *genhighbay.ChangeCardResult, outcome string) (*genhighbay.ChangeCardResult, error) {
+	reconfirm := func(cp *ControlPlane, card *genhighbay.ChangeCard, outcome string) (*genhighbay.ChangeCard, error) {
 		ex := *card.Examples[0]
 		ex.ExpectedOutcome = outcome
 		return cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: []*genhighbay.ExampleItem{&ex},
+			ChangeID: "chg", RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{&ex},
 		})
 	}
 
@@ -191,11 +191,11 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		cp, target, card := setup(t)
 		approved, err := approve(aliceCtx, cp, card, target.report.Digest)
 		require.NoError(t, err)
-		assert.Equal(t, &genhighbay.ApprovalItem{
+		assert.Equal(t, &genhighbay.PromotionApproval{
 			ApprovedBy: "alice@example.com", ReportDigest: target.report.Digest, CandidateCommit: commit,
 			SuiteID: "orders_acceptance", SuiteCommit: "suite-1", Environment: "sim",
 			Artifacts: map[string]string{"orders": "d1"}, ScenarioCount: 2,
-			TestSource: genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+			TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		}, approved.Approval)
 		assert.Nil(t, approved.UnverifiedApproval)
 		assert.Equal(t, card.RequestRevision, approved.RequestRevision, "approval is not part of the revision")
@@ -239,11 +239,11 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 
 		approved, err := approve(aliceCtx, cp, &card, baseReport.Digest)
 		require.NoError(t, err)
-		assert.Equal(t, &genhighbay.ApprovalItem{
+		assert.Equal(t, &genhighbay.PromotionApproval{
 			ApprovedBy: "alice@example.com", ReportDigest: baseReport.Digest, CandidateCommit: commit,
 			SuiteID: "orders_acceptance", SuiteCommit: "suite-1", Environment: "sim",
 			Artifacts: map[string]string{}, ScenarioCount: 2,
-			TestSource: genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+			TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		}, approved.Approval)
 		assert.Nil(t, approved.UnverifiedApproval)
 
@@ -360,7 +360,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		require.NoError(t, err)
 		reading, release := make(chan struct{}), make(chan struct{})
 		target.artifactsReading, target.artifactsRelease = reading, release
-		got := make(chan *genhighbay.ChangeCardResult, 1)
+		got := make(chan *genhighbay.ChangeCard, 1)
 		go func() {
 			read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
 			assert.NoError(t, err)
@@ -383,7 +383,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		require.NoError(t, err)
 		reading, release := make(chan struct{}), make(chan struct{})
 		target.artifactsReading, target.artifactsRelease = reading, release
-		got := make(chan *genhighbay.ChangeCardResult, 1)
+		got := make(chan *genhighbay.ChangeCard, 1)
 		go func() {
 			same, err := reconfirm(cp, card, card.Examples[0].ExpectedOutcome)
 			assert.NoError(t, err)
@@ -478,34 +478,34 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		name           string
 		ctx            context.Context
 		token          string
-		change         func(cp *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCardResult) string
+		change         func(cp *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string
 		wantErr        string
 		isStale        bool
 		wantHTTPStatus int
 	}{
-		{"caller does not own the card", bobCtx, "bob-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
+		{"caller does not own the card", bobCtx, "bob-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			return target.report.Digest
 		}, "is not the owner", false, http.StatusForbidden},
-		{"target returns a different report", aliceCtx, "alice-token", func(_ *ControlPlane, _ *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
+		{"target returns a different report", aliceCtx, "alice-token", func(_ *ControlPlane, _ *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			return strings.Repeat("0", 64)
 		}, "returned report", false, http.StatusInternalServerError},
-		{"measured binary differs", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
+		{"measured binary differs", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			target.artifacts = map[string]string{"orders": "rebuilt"}
 			return target.report.Digest
 		}, "find the built binaries in the verification result. Publish them in the release folder named by the promotion settings, in a folder named after the commit, or remove the promotion settings", true, http.StatusUnprocessableEntity},
-		{"report cannot be loaded", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
+		{"report cannot be loaded", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			target.loadErr = errors.New("no report under that digest")
 			return target.report.Digest
 		}, "no report under that digest", false, http.StatusInternalServerError},
-		{"current artifacts cannot be measured", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
+		{"current artifacts cannot be measured", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			target.artifactsErr = errors.New("open release directory for commit " + commit + ": no such file or directory: find the built binaries in the verification result. Publish them in the release folder named by the promotion settings, in a folder named after the commit, or remove the promotion settings")
 			return target.report.Digest
 		}, "find the built binaries in the verification result. Publish them in the release folder named by the promotion settings, in a folder named after the commit, or remove the promotion settings", false, http.StatusUnprocessableEntity},
-		{"chosen suite commit differs from report", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
+		{"chosen suite commit differs from report", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
 			return target.report.Digest
 		}, "the report ran the tests at suite-1; this project's stored verification settings name the suite at suite-2: the builder verifies the candidate again; then approve that run", false, http.StatusUnprocessableEntity},
-		{"report did not pass", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCardResult) string {
+		{"report did not pass", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
 			target.report = failingReport(t, card.RequestRevision, commit, spec)
 			return target.report.Digest
 		}, "did not pass", true, http.StatusUnprocessableEntity},
@@ -606,14 +606,14 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 		wantRefusal    string
 		wantHTTPStatus int
 		wantStep       func(revision string) string
-		wantSource     genhighbay.ApprovalTestSource
+		wantSource     genhighbay.VerificationTestSource
 	}{
 		{
 			name:         "written tests at accepted commit approves",
 			startBuild:   true,
 			tw:           &testWriterAssignment{State: testsAccepted, Read: true, Findings: []string{}, Commit: commitT, CheckedAt: time.Now()},
 			reportCommit: commitT,
-			wantSource:   genhighbay.NewApprovalTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commitT, Notice: writtenTestsNotice}),
+			wantSource:   genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commitT, Notice: writtenTestsNotice}),
 		},
 		{
 			name:           "written tests report at another commit is refused",
@@ -685,7 +685,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			name:         "stored evaluator at configured commit approves",
 			stored:       true,
 			reportCommit: commitT,
-			wantSource:   genhighbay.NewApprovalTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
+			wantSource:   genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		},
 		{
 			name:           "stored evaluator report at another commit is refused",
@@ -774,9 +774,9 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				if transport == "http" {
 					status, raw := httpCall(t, srv.URL, "user", http.MethodPost, "/changes/approve", reqBody)
 					require.Equal(t, http.StatusOK, status, raw)
-					decoded, err := genhighbay.DecodeChangeCardResult([]byte(raw))
+					decoded, err := genhighbay.DecodeChangeCard([]byte(raw))
 					require.NoError(t, err)
-					assert.Equal(t, &genhighbay.ApprovalItem{
+					assert.Equal(t, &genhighbay.PromotionApproval{
 						ApprovedBy: "alice@example.com", ReportDigest: target.report.Digest,
 						CandidateCommit: candidate, SuiteID: "shop_acceptance",
 						SuiteCommit: commitT, Environment: "written-env",
@@ -786,9 +786,9 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				} else {
 					failure, structured := mcpToolCall(t, srv.URL, "user", "approve_merge", reqBody)
 					require.Empty(t, failure)
-					decoded, err := genhighbay.DecodeChangeCardResult(structured)
+					decoded, err := genhighbay.DecodeChangeCard(structured)
 					require.NoError(t, err)
-					assert.Equal(t, &genhighbay.ApprovalItem{
+					assert.Equal(t, &genhighbay.PromotionApproval{
 						ApprovedBy: "alice@example.com", ReportDigest: target.report.Digest,
 						CandidateCommit: candidate, SuiteID: "shop_acceptance",
 						SuiteCommit: commitT, Environment: "written-env",
@@ -837,7 +837,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
-	assert.Equal(t, genhighbay.NewApprovalTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commitT, Notice: writtenTestsNotice}), approved.Approval.TestSource)
+	assert.Equal(t, genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commitT, Notice: writtenTestsNotice}), approved.Approval.TestSource)
 
 	// 1. Report again -> hidden.
 	recorder.reset()
@@ -965,18 +965,18 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	t.Cleanup(srv.Close)
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
 
-	decodeWireCard := func(t *testing.T, raw []byte) *genhighbay.ChangeCardResult {
+	decodeWireCard := func(t *testing.T, raw []byte) *genhighbay.ChangeCard {
 		t.Helper()
-		card, err := genhighbay.DecodeChangeCardResult(raw)
+		card, err := genhighbay.DecodeChangeCard(raw)
 		require.NoError(t, err)
-		return &genhighbay.ChangeCardResult{
+		return &genhighbay.ChangeCard{
 			ChangeID:           card.ChangeID,
 			RequestRevision:    card.RequestRevision,
 			Approval:           card.Approval,
 			UnverifiedApproval: card.UnverifiedApproval,
 		}
 	}
-	wireExamples := func(card *genhighbay.ChangeCardResult) []map[string]any {
+	wireExamples := func(card *genhighbay.ChangeCard) []map[string]any {
 		out := make([]map[string]any, 0, len(card.Examples))
 		for _, ex := range card.Examples {
 			out = append(out, map[string]any{
@@ -989,7 +989,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		}
 		return out
 	}
-	httpGetChange := func(t *testing.T, url string) *genhighbay.ChangeCardResult {
+	httpGetChange := func(t *testing.T, url string) *genhighbay.ChangeCard {
 		t.Helper()
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url+"/changes/chg", nil)
 		require.NoError(t, err)
@@ -1003,7 +1003,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		require.NoError(t, err)
 		return decodeWireCard(t, buf.Bytes())
 	}
-	httpConfirmNoop := func(t *testing.T, url string, card *genhighbay.ChangeCardResult) *genhighbay.ChangeCardResult {
+	httpConfirmNoop := func(t *testing.T, url string, card *genhighbay.ChangeCard) *genhighbay.ChangeCard {
 		t.Helper()
 		body, err := json.Marshal(map[string]any{
 			"change_id":        "chg",
@@ -1025,7 +1025,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		require.NoError(t, err)
 		return decodeWireCard(t, buf.Bytes())
 	}
-	mcpCallCard := func(t *testing.T, a *genmcpadapter.MCPAdapter, name string, args map[string]any) *genhighbay.ChangeCardResult {
+	mcpCallCard := func(t *testing.T, a *genmcpadapter.MCPAdapter, name string, args map[string]any) *genhighbay.ChangeCard {
 		t.Helper()
 		rawArgs, err := json.Marshal(args)
 		require.NoError(t, err)
@@ -1043,7 +1043,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	card = attachBuildSnapshot(t, cp, card.ChangeID)
 	card = mustConfirmNoop(t, cp, aliceCtx, card)
 	saveStoredBuildFixture(t, cp, card)
-	for _, got := range []*genhighbay.ChangeCardResult{
+	for _, got := range []*genhighbay.ChangeCard{
 		mustGetChange(t, cp, aliceCtx, "chg"),
 		mustConfirmNoop(t, cp, aliceCtx, card),
 		httpGetChange(t, srv.URL),
@@ -1063,7 +1063,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
-	for _, got := range []*genhighbay.ChangeCardResult{
+	for _, got := range []*genhighbay.ChangeCard{
 		mustGetChange(t, cp, aliceCtx, "chg"),
 		mustConfirmNoop(t, cp, aliceCtx, card),
 		httpGetChange(t, srv.URL),
@@ -1077,7 +1077,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 
 	// State 3: changed inputs.
 	target.artifacts = map[string]string{"orders": "d2"}
-	for _, got := range []*genhighbay.ChangeCardResult{
+	for _, got := range []*genhighbay.ChangeCard{
 		mustGetChange(t, cp, aliceCtx, "chg"),
 		mustConfirmNoop(t, cp, aliceCtx, card),
 		httpGetChange(t, srv.URL),
@@ -1093,7 +1093,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	recorder.reset()
 	target.artifacts = maps.Clone(spec.Artifacts)
 	target.artifactsErr = errors.New("open " + secretHostPath + ": no such file or directory")
-	for _, got := range []*genhighbay.ChangeCardResult{
+	for _, got := range []*genhighbay.ChangeCard{
 		mustGetChange(t, cp, aliceCtx, "chg"),
 		mustConfirmNoop(t, cp, aliceCtx, card),
 		httpGetChange(t, srv.URL),
@@ -1138,7 +1138,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	srvNoTarget := httptest.NewServer(NewHTTPHandler(cpNoTarget, workflowAuthenticator(map[string]Principal{"alice-token": {ID: "alice@example.com"}})))
 	t.Cleanup(srvNoTarget.Close)
 	adapterNoTarget := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cpNoTarget), nil)
-	for _, got := range []*genhighbay.ChangeCardResult{
+	for _, got := range []*genhighbay.ChangeCard{
 		mustGetChange(t, cpNoTarget, aliceCtx, "chg"),
 		mustConfirmNoop(t, cpNoTarget, aliceCtx, card),
 		httpGetChange(t, srvNoTarget.URL),
@@ -1258,14 +1258,14 @@ func (s *recordedSpan) End(_ ...trace.SpanEndOption) {
 	s.ended = true
 }
 
-func mustGetChange(t *testing.T, cp *ControlPlane, ctx context.Context, changeID string) *genhighbay.ChangeCardResult {
+func mustGetChange(t *testing.T, cp *ControlPlane, ctx context.Context, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	got, err := cp.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: changeID})
 	require.NoError(t, err)
 	return got
 }
 
-func mustConfirmNoop(t *testing.T, cp *ControlPlane, ctx context.Context, card *genhighbay.ChangeCardResult) *genhighbay.ChangeCardResult {
+func mustConfirmNoop(t *testing.T, cp *ControlPlane, ctx context.Context, card *genhighbay.ChangeCard) *genhighbay.ChangeCard {
 	t.Helper()
 	got, err := cp.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        card.ChangeID,

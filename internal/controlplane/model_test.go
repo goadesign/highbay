@@ -211,7 +211,7 @@ func TestConfigureModelValidationTelemetryAndLiveEnv(t *testing.T) {
 		assert.Empty(t, settings, "a gateway gets no provider settings")
 		read, err = cp.GetModelConnection(alice)
 		require.NoError(t, err)
-		assert.Equal(t, genhighbay.NewConnectionGateway(&genhighbay.ModelGateway{GatewayAddr: longGatewayAddr}), read.Connection)
+		assert.Equal(t, genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: longGatewayAddr}), read.Connection)
 
 		cfgSpans = endedSpansByName(sr, "highbay.controlplane.configure_model")
 		require.Len(t, cfgSpans, 1)
@@ -297,11 +297,11 @@ func TestLiveTargetEnvKeepsOnlyTheChoice(t *testing.T) {
 	base := []string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "OPENAI_BASE_URL=u", "ANTHROPIC_ADMIN_KEY=a", "HIGHBAY_LIVE_MODEL_GATEWAY=stale:1", "HIGHBAY_LIVE_MODEL_NAME=stale"}
 	for _, tc := range []struct {
 		name   string
-		choice genhighbay.Connection
+		choice genhighbay.ModelEndpoint
 		want   []string
 	}{
 		{name: "direct", choice: directModel("anthropic", "claude-x"), want: []string{"PATH=/bin", "HIGHBAY_LIVE_MODEL_PROVIDER=anthropic", "HIGHBAY_LIVE_MODEL_NAME=claude-x"}},
-		{name: "gateway", choice: genhighbay.NewConnectionGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9090"}), want: []string{"PATH=/bin", "HIGHBAY_LIVE_MODEL_GATEWAY=127.0.0.1:9090"}},
+		{name: "gateway", choice: genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9090"}), want: []string{"PATH=/bin", "HIGHBAY_LIVE_MODEL_GATEWAY=127.0.0.1:9090"}},
 		{name: "none", choice: noModel(), want: []string{"PATH=/bin"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -429,13 +429,13 @@ func assertSpanNeverContainsValue(t *testing.T, s sdktrace.ReadOnlySpan, forbidd
 }
 
 // noModel returns the declared choice of no model.
-func noModel() genhighbay.Connection {
-	return genhighbay.NewConnectionNone(&genhighbay.ModelNone{})
+func noModel() genhighbay.ModelEndpoint {
+	return genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})
 }
 
 // directModel returns the declared choice of a direct provider and model.
-func directModel(provider, name string) genhighbay.Connection {
-	return genhighbay.NewConnectionDirect(&genhighbay.ModelDirect{Provider: provider, ModelName: name})
+func directModel(provider, name string) genhighbay.ModelEndpoint {
+	return genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{Provider: provider, ModelName: name})
 }
 
 // endedSpans returns the spans named name.

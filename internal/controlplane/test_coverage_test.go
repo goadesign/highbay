@@ -86,7 +86,7 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 		{name: "empty explanation", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].Explanation = "" }, want: "stored coverage statement"},
 		{name: "foreign example", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].ExampleIds[0] = "foreign" }, want: "outside the built agreement"},
 		{name: "invalid answer basis", edit: func(saved *buildFile) { saved.Answers = []*genhighbay.ConfirmedAnswer{nil} }, want: "stored coverage answer"},
-		{name: "invalid example basis", edit: func(saved *buildFile) { saved.Examples = []*genhighbay.ExampleItem{nil} }, want: "stored coverage example"},
+		{name: "invalid example basis", edit: func(saved *buildFile) { saved.Examples = []*genhighbay.AcceptanceExample{nil} }, want: "stored coverage example"},
 		{name: "unreported statements", edit: func(saved *buildFile) { saved.ReportNumber, saved.TestWriter.State = 0, testsAssigned }, want: "unreported or builder-only"},
 		{name: "configured evaluator statements", edit: func(saved *buildFile) { saved.Roles = buildRolesBuilderOnly }, want: "unreported or builder-only"},
 	} {
@@ -127,7 +127,7 @@ func TestReportedCoverageCorrection(t *testing.T) {
 		ChangeID: "chg", RequestRevision: revision, CoverageStatements: rows,
 	})
 	require.NoError(t, err)
-	waitForTests(t, cp, genhighbay.TestsKindNeedsChanges)
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Empty(t, copy.recorded())
 	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
@@ -139,7 +139,7 @@ func TestReportedCoverageCorrection(t *testing.T) {
 	})
 	require.NoError(t, err)
 	rows[0].Explanation = "A caller changed its own input after reporting."
-	build := waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	require.Len(t, build.CoverageStatements, 1)
 	assert.Equal(t, genhighbay.TestCoverageReference("extra_refund"), build.CoverageStatements[0].Scenario)
 	assert.Equal(t, "Checks the agreed refund example.", build.CoverageStatements[0].Explanation)

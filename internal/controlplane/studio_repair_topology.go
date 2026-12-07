@@ -159,7 +159,7 @@ func studioScenarioServices(
 		return nil
 	}
 	eval := record.systemEval
-	flowsByKey := make(map[string]*genhighbay.StudioFlowItem, len(eval.Flows))
+	flowsByKey := make(map[string]*genhighbay.StudioFlow, len(eval.Flows))
 	duplicateFlow := make(map[string]bool)
 	for _, flow := range eval.Flows {
 		if flow == nil || flow.Key == "" {
@@ -205,7 +205,7 @@ func studioScenarioServices(
 // Publish, Dispatch, Process, or non-actor step fails to resolve so the caller
 // falls back to waking all slices.
 func resolveStudioStepSeeds(
-	step *genhighbay.StudioFlowStepItem,
+	step *genhighbay.StudioFlowStep,
 	eval *designeval.SystemEvaluation,
 	topo *studioServiceTopology,
 	sliceServices map[string]bool,

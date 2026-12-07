@@ -15,7 +15,7 @@ import (
 )
 
 // browserSession exchanges a fresh link for a session and returns it.
-func browserSession(t *testing.T, server *Server) *genproject.BrowserSessionResult {
+func browserSession(t *testing.T, server *Server) *genproject.BrowserSession {
 	t.Helper()
 	link, err := server.newBrowserLink()
 	require.NoError(t, err)

@@ -215,7 +215,7 @@ func (c *ControlPlane) readProjectChanges(
 	studioVersions := make([]string, 0, len(records))
 	var held *genhighbay.StartedBuild
 	var openBuild *genhighbay.OpenBuildSummary
-	items := make([]*genhighbay.ChangeListItem, 0, len(records))
+	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
 		build, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
 		if err != nil {
@@ -240,14 +240,14 @@ func (c *ControlPlane) readProjectChanges(
 		studioVersions = append(studioVersions, studioVer)
 		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
 			held = started
-			if kind := started.Taking.Kind(); kind != genhighbay.BuildTakingKindMerged && kind != genhighbay.BuildTakingKindDropped {
+			if kind := started.Taking.Kind(); kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
 				openBuild = &genhighbay.OpenBuildSummary{
 					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
 					StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
 				}
 			}
 		}
-		item := &genhighbay.ChangeListItem{
+		item := &genhighbay.ChangeSummary{
 			ChangeID:        record.card.ChangeID,
 			Summary:         record.card.Summary,
 			Status:          record.card.Status,
@@ -320,9 +320,9 @@ func (c *ControlPlane) readProjectChanges(
 	if owner != c.team.Owner {
 		queue = buildQueueFile{}
 	}
-	buildQueue := make([]*genhighbay.QueuedBuildItem, len(queue.Entries))
+	buildQueue := make([]*genhighbay.QueuedBuild, len(queue.Entries))
 	for i, entry := range queue.Entries {
-		buildQueue[i] = &genhighbay.QueuedBuildItem{ChangeID: entry.ChangeID, RequestRevision: entry.RequestRevision}
+		buildQueue[i] = &genhighbay.QueuedBuild{ChangeID: entry.ChangeID, RequestRevision: entry.RequestRevision}
 		if entry.LastError != "" {
 			buildQueue[i].LastError = &entry.LastError
 		}
@@ -375,7 +375,7 @@ func (c *ControlPlane) readProjectChanges(
 	raw, err := json.Marshal(struct {
 		Designing         []*genhighbay.DesigningChange           `json:"designing"`
 		BriefOutcomes     map[string]int64                        `json:"brief_outcomes,omitempty"`
-		Changes           []*genhighbay.ChangeListItem            `json:"changes"`
+		Changes           []*genhighbay.ChangeSummary             `json:"changes"`
 		Builds            []string                                `json:"builds"`
 		Studio            []string                                `json:"studio,omitempty"`
 		BaselineLayout    string                                  `json:"baseline_layout,omitempty"`
@@ -387,7 +387,7 @@ func (c *ControlPlane) readProjectChanges(
 		Initializing      *string                                 `json:"initializing,omitempty"`
 		DraftState        *string                                 `json:"draft_state,omitempty"`
 		TargetBranch      *string                                 `json:"target_branch,omitempty"`
-		BuildQueue        []*genhighbay.QueuedBuildItem           `json:"build_queue"`
+		BuildQueue        []*genhighbay.QueuedBuild               `json:"build_queue"`
 		BuildPaused       bool                                    `json:"build_paused"`
 		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
 		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
@@ -454,7 +454,7 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 // completed run reports its report's verdict. It relies on verifyrun
 // reporting only the three kinds below: no encoder between here and the
 // caller checks the state against the design's values.
-func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.LatestVerificationItem {
+func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.VerificationRunSummary {
 	var state string
 	switch run.State.Kind {
 	case verifyrun.StateRunning:
@@ -467,7 +467,7 @@ func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.Lates
 	case verifyrun.StateNotCompleted:
 		state = "not_completed"
 	}
-	return &genhighbay.LatestVerificationItem{
+	return &genhighbay.VerificationRunSummary{
 		RunID: run.Request.RunID, State: state, InputsCurrent: inputsCurrent,
 	}
 }

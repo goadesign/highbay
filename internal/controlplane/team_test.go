@@ -306,7 +306,7 @@ func (f *teamServiceFixture) AttachTerminal(
 		f.mu.Lock()
 		f.typed++
 		f.mu.Unlock()
-		output := genhighbay.NewServerFrameOutput(&genhighbay.TerminalOutputFrame{Data: input.Data})
+		output := genhighbay.NewTerminalServerEventOutput(&genhighbay.TerminalOutputFrame{Data: input.Data})
 		if err := stream.Send(&genhighbay.TerminalServerFrame{ServerFrame: output}); err != nil {
 			return err
 		}
@@ -747,10 +747,10 @@ func TestTeamAssignmentGenerationsMatchBuildWork(t *testing.T) {
 			build, ok := read.Build.AsStarted()
 			require.True(t, ok)
 			assert.Equal(t, card.RequestRevision, build.RequestRevision)
-			wantTests := genhighbay.TestsKindAssigned
+			wantTests := genhighbay.WrittenTestProgressKindAssigned
 			wantRoles := []string{"builder", "test_writer"}
 			if stored {
-				wantTests = genhighbay.TestsKindNotUsed
+				wantTests = genhighbay.WrittenTestProgressKindNotUsed
 				wantRoles = []string{"builder"}
 			}
 			assert.Equal(t, wantTests, build.TestWriter.Tests.Kind())
@@ -1316,7 +1316,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	bList, err = configured.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	require.Len(t, bList.Assignments, 1)
-	assert.Equal(t, genhighbay.WrittenTestsKindNotUsed, bList.Assignments[0].WrittenTests.Kind())
+	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, bList.Assignments[0].WrittenTests.Kind())
 	wList, err = configured.ListTestWriterAssignments(writer)
 	require.NoError(t, err)
 	assert.Empty(t, wList.Assignments)

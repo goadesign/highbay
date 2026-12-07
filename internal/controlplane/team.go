@@ -918,7 +918,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		if err != nil {
 			return TeamAssignments{}, err
 		}
-		result.Merged = state.Taking.Kind() == genhighbay.BuildTakingKindMerged
+		result.Merged = state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
 		if result.Merged {
 			result.BuilderHasWork = false
 			result.TestWriterHasWork = false

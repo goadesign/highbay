@@ -48,9 +48,9 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	    "containerViews":[{"key":"services","title":"Services","softwareSystemId":"s","elements":[{"id":"n"},{"id":"u"}]}]
 	  }
 	}`
-	flow := &genhighbay.StudioFlowItem{
+	flow := &genhighbay.StudioFlow{
 		Key: "tracking", Title: "Track an order",
-		Steps: []*genhighbay.StudioFlowStepItem{
+		Steps: []*genhighbay.StudioFlowStep{
 			{Key: "read", Summary: "The operator looks up an order."},
 			{Key: "log", Summary: "The service records the request."},
 			{Key: "retry", Summary: "The operator retries the lookup."},
@@ -59,40 +59,40 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 			{Key: "draft_note", Summary: " \t"},
 			{Key: "incomplete"},
 		},
-		Branches: []*genhighbay.StudioFlowBranchItem{
+		Branches: []*genhighbay.StudioFlowBranch{
 			{Label: "Orders unavailable", StepKeys: []string{"offline"}},
 			{Label: "Order late", StepKeys: []string{"late", "draft_note"}},
 			{Label: "Incomplete", StepKeys: []string{"incomplete"}},
 		},
-		Examples: []*genhighbay.StudioFlowExampleItem{
+		Examples: []*genhighbay.StudioFlowExample{
 			{Key: "tracking_succeeds", StepValues: map[string]string{"log": "Lookup recorded"}},
 			{Key: "tracking_unavailable", StepValues: map[string]string{"offline": "Orders service unavailable"}},
 		},
 	}
-	read := &genhighbay.TraceStepCueItem{StepKey: "read", C4EdgeKeys: []string{"look_up"}}
-	log := &genhighbay.TraceStepCueItem{StepKey: "log", ContainerKey: new("orders")}
-	retry := &genhighbay.TraceStepCueItem{StepKey: "retry", C4EdgeKeys: []string{"look_up"}}
-	offline := &genhighbay.TraceStepCueItem{StepKey: "offline"}
+	read := &genhighbay.TraceStepCue{StepKey: "read", C4EdgeKeys: []string{"look_up"}}
+	log := &genhighbay.TraceStepCue{StepKey: "log", ContainerKey: new("orders")}
+	retry := &genhighbay.TraceStepCue{StepKey: "retry", C4EdgeKeys: []string{"look_up"}}
+	offline := &genhighbay.TraceStepCue{StepKey: "offline"}
 	const layout = `{"services":{"orders":{"x":12,"y":34}}}`
-	snapshot := &genhighbay.StudioSnapshotResult{
+	snapshot := &genhighbay.StudioSnapshot{
 		SubjectKind: "proposal", ComparedWith: "base_commit", ModelJSON: model, LayoutJSON: layout,
-		Flows: []*genhighbay.StudioFlowItem{flow},
-		Changes: []*genhighbay.StudioChangeItem{
+		Flows: []*genhighbay.StudioFlow{flow},
+		Changes: []*genhighbay.StudioChange{
 			{Kind: "step", Key: "log", ParentKey: &flow.Key, Change: "added"},
 			{Kind: "software_system", Key: "system", Change: "modified"},
 			{Kind: "relationship", Key: "audits_system", Change: "modified"},
 		},
-		TraceTicks: []*genhighbay.TraceTickItem{
-			{FlowKey: flow.Key, TickIndex: 0, Steps: []*genhighbay.TraceStepCueItem{read, log}},
-			{FlowKey: flow.Key, TickIndex: 1, Steps: []*genhighbay.TraceStepCueItem{retry}},
-			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[0].Label, Steps: []*genhighbay.TraceStepCueItem{offline}},
-			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[1].Label, Steps: []*genhighbay.TraceStepCueItem{
+		TraceTicks: []*genhighbay.TraceTick{
+			{FlowKey: flow.Key, TickIndex: 0, Steps: []*genhighbay.TraceStepCue{read, log}},
+			{FlowKey: flow.Key, TickIndex: 1, Steps: []*genhighbay.TraceStepCue{retry}},
+			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[0].Label, Steps: []*genhighbay.TraceStepCue{offline}},
+			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[1].Label, Steps: []*genhighbay.TraceStepCue{
 				{StepKey: "late"}, {StepKey: "draft_note", ContainerKey: new("orders")},
 			}},
-			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[2].Label, Steps: []*genhighbay.TraceStepCueItem{
+			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[2].Label, Steps: []*genhighbay.TraceStepCue{
 				{StepKey: "incomplete", ContainerKey: new("orders")},
 			}},
-			{FlowKey: flow.Key, TickIndex: 0, ExampleKey: new("ordered"), Steps: []*genhighbay.TraceStepCueItem{read, log}},
+			{FlowKey: flow.Key, TickIndex: 0, ExampleKey: new("ordered"), Steps: []*genhighbay.TraceStepCue{read, log}},
 		},
 	}
 	require.NoError(t, PopulateStudioDiagramViews(snapshot))

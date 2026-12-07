@@ -60,7 +60,7 @@ var errVerificationUnavailable = errors.New("verification is not configured on t
 // and checks the committed test layout. The run is accepted into its own
 // directory under the runs folder and carried out by processes that outlive
 // this call and this server (see verifyrun).
-func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyChangePayload) (*genhighbay.VerificationStatusResult, error) {
+func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyChangePayload) (*genhighbay.VerificationRun, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -271,7 +271,7 @@ func (c *ControlPlane) confirmedCard(principal Principal, changeID string) (stor
 // the card changes or this server restarts. A completed run returns only the
 // builder view of its report. A test writer reads only the runs of a change it
 // holds an assignment for (testWriterHolds); any other is forbidden.
-func (c *ControlPlane) GetVerification(ctx context.Context, p *genhighbay.GetVerificationPayload) (*genhighbay.VerificationStatusResult, error) {
+func (c *ControlPlane) GetVerification(ctx context.Context, p *genhighbay.GetVerificationPayload) (*genhighbay.VerificationRun, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -424,7 +424,7 @@ func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.List
 			span.SetStatus(codes.Error, "resolve promotion target")
 			return nil, fmt.Errorf("list verifications for %q: promotion settings could not be read", p.ChangeID)
 		}
-		out := make([]*genhighbay.VerificationStatusResult, 0, len(runs))
+		out := make([]*genhighbay.VerificationRun, 0, len(runs))
 		for _, r := range runs {
 			binariesDir, err := verificationBinariesDirectory(r.Request, r.State, showBinaries)
 			if err != nil {
@@ -516,11 +516,11 @@ func (c *ControlPlane) currentVerificationInputs(
 // which verifyrun read strictly: the operator's evaluator, or the tests a
 // separate agent on this machine wrote, at the plan's suite commit, with the
 // fixed notice.
-func runTestSource(plan verify.Plan) genhighbay.TestSource {
+func runTestSource(plan verify.Plan) genhighbay.VerificationTestSource {
 	if plan.Tests == verify.TestsEvaluator {
-		return genhighbay.NewTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
+		return genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{})
 	}
-	return genhighbay.NewTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: plan.SuiteCommit, Notice: writtenTestsNotice})
+	return genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: plan.SuiteCommit, Notice: writtenTestsNotice})
 }
 
 // testWriterHolds reports whether the test writer principal holds an
@@ -548,9 +548,9 @@ func statusResult(
 	state verifyrun.State,
 	inputsCurrent bool,
 	binariesDir *string,
-) *genhighbay.VerificationStatusResult {
+) *genhighbay.VerificationRun {
 	acceptedAt := req.AcceptedAt.UTC().Format(time.RFC3339Nano)
-	res := &genhighbay.VerificationStatusResult{
+	res := &genhighbay.VerificationRun{
 		RunID:                req.RunID,
 		ChangeID:             req.ChangeID,
 		RequestRevision:      req.Plan.RequestRevision,
@@ -563,15 +563,15 @@ func statusResult(
 	}
 	switch state.Kind {
 	case verifyrun.StateRunning:
-		res.State = genhighbay.NewStateRunning(&genhighbay.VerificationRunning{StartedAt: acceptedAt})
+		res.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{StartedAt: acceptedAt})
 	case verifyrun.StateCompleted:
-		res.State = genhighbay.NewStateCompleted(&genhighbay.VerificationCompleted{
+		res.State = genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID:     state.Report.Binding.SuiteID,
 			Environment: state.Report.Binding.Environment,
 			Report:      builderReport(state.Report.ForBuilders()),
 		})
 	case verifyrun.StateNotCompleted:
-		res.State = genhighbay.NewStateNotCompleted(&genhighbay.VerificationNotCompleted{
+		res.State = genhighbay.NewVerificationRunStateNotCompleted(&genhighbay.VerificationNotCompleted{
 			Kind:    string(state.Result.Failure),
 			Stage:   state.Result.Stage,
 			Summary: state.Result.Summary,

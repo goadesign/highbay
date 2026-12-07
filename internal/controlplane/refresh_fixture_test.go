@@ -18,7 +18,7 @@ import (
 func mustProposeFromRefresh(
 	t *testing.T, cp *ControlPlane, caller context.Context,
 	changeID, prompt string, analysis *genhighbay.CP1Analysis,
-) *genhighbay.ChangeCardResult {
+) *genhighbay.ChangeCard {
 	t.Helper()
 	refreshed := mustRefreshStory(t, cp, caller)
 	card, err := proposeWithBriefFixture(t, cp, caller, &genhighbay.ProposeChangePayload{
@@ -32,12 +32,12 @@ func mustProposeFromRefresh(
 // terminal state and retaining its diagnostic when evaluation cannot succeed.
 func mustRefreshStory(
 	t *testing.T, cp *ControlPlane, caller context.Context,
-) *genhighbay.StoryRefreshResult {
+) *genhighbay.StoryRefresh {
 	t.Helper()
 	started, err := cp.RefreshStory(caller)
 	require.NoError(t, err)
 	require.NotNil(t, started.OpID)
-	var result *genhighbay.StoryRefreshResult
+	var result *genhighbay.StoryRefresh
 	var readErr error
 	var diagnostic string
 	// Observe the owner's five-minute evaluation deadline and bounded cleanup.

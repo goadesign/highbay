@@ -40,12 +40,12 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	baseline := baseStudioSystemEval()
 	baseline.Decisions = nil
 	after := baseStudioSystemEval()
-	after.Decisions = []*genhighbay.StudioDecisionItem{
+	after.Decisions = []*genhighbay.StudioDecision{
 		{
 			Key:     "draft_escalation_channel",
 			FlowKey: "escalate",
 			Prompt:  "Which paging channel should secondary escalation use?",
-			Options: []*genhighbay.StudioDecisionOptionItem{{Label: "Voice call", Draft: true}},
+			Options: []*genhighbay.StudioDecisionOption{{Label: "Voice call", Draft: true}},
 		},
 	}
 	escalateKey := "escalate"
@@ -53,11 +53,11 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	// Add a finished intake-only flow AND an unfinished draft flow: editing an
 	// intake-only flow must NOT bypass the Day-2 Example requirement on commander!
 	after.Flows = append(after.Flows,
-		&genhighbay.StudioFlowItem{
+		&genhighbay.StudioFlow{
 			Key:      "intake_health_ping",
 			Title:    "Intake health check flow",
 			Complete: true,
-			Steps: []*genhighbay.StudioFlowStepItem{
+			Steps: []*genhighbay.StudioFlowStep{
 				{
 					Key:       "ping_arrives",
 					Kind:      "trigger",
@@ -67,14 +67,14 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 				},
 			},
 		},
-		&genhighbay.StudioFlowItem{
+		&genhighbay.StudioFlow{
 			Key:      escalateKey,
 			Title:    "Draft secondary escalation",
 			Complete: false,
-			Steps:    []*genhighbay.StudioFlowStepItem{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
+			Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
 		},
 	)
-	after.Diagnostics = []*genhighbay.StudioDesignDiagnosticItem{
+	after.Diagnostics = []*genhighbay.StudioDesignDiagnostic{
 		{
 			Code:      "unresolved_key",
 			FlowKey:   &escalateKey,
@@ -160,7 +160,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		ChangeID:        card.ChangeID,
 		RequestRevision: "0000000000000000000000000000000000000000000000000000000000000000",
 		DecisionKey:     "draft_escalation_channel",
-		Answer:          genhighbay.NewAnswerSelectedOption("Voice call"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Voice call"),
 	})
 	var svcErr *goa.ServiceError
 	require.ErrorAs(t, err, &svcErr)
@@ -173,7 +173,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		ChangeID:        card.ChangeID,
 		RequestRevision: proposedRev,
 		DecisionKey:     "draft_escalation_channel",
-		Answer:          genhighbay.NewAnswerSelectedOption("Voice call"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Voice call"),
 	})
 	require.NoError(t, err)
 	withAnswer, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
@@ -201,7 +201,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	// Adding a Flow Example on finished Flow "auto_triage_and_rollback" (exercising commander) unblocks Agreement!
 	afterWithExample := *after
 	flowCopy := *after.Flows[0]
-	flowCopy.Examples = []*genhighbay.StudioFlowExampleItem{
+	flowCopy.Examples = []*genhighbay.StudioFlowExample{
 		{
 			Key:              "commander_timeout_expiry",
 			Title:            "Expired confirmation window cancels rollback",
@@ -210,7 +210,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 			VerificationKind: "deterministic",
 		},
 	}
-	afterWithExample.Flows = []*genhighbay.StudioFlowItem{&flowCopy, after.Flows[1], after.Flows[2]}
+	afterWithExample.Flows = []*genhighbay.StudioFlow{&flowCopy, after.Flows[1], after.Flows[2]}
 
 	opID2 := "efefefefefefefefefefefefefefefef"
 	exampleProvenance := fixtureStoryProvenance(t, cp)
@@ -247,7 +247,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	assert.Equal(t, "skeptic_running", snapWithExample.Agreement.Blockers[0].Kind)
 
 	// Service/C4 diagnostics whose target_key happens to share an unfinished Flow's name (FlowKey == nil) are NEVER exempt!
-	assert.False(t, isExemptUnfinishedFlowDiagnostic(&genhighbay.StudioDesignDiagnosticItem{
+	assert.False(t, isExemptUnfinishedFlowDiagnostic(&genhighbay.StudioDesignDiagnostic{
 		Code:      "unresolved_key",
 		TargetKey: &escalateKey,
 		Message:   `Model relationship calls escalate.notify, which is not mounted.`,
@@ -328,10 +328,10 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 
 	seedFailedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888889", "design/stories/incidents.go:42: broken draft B")
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardA.ChangeID,
 		ReviewedRevision: cardA.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 
@@ -449,7 +449,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 	return &designeval.SystemEvaluation{
 		Outcome:   designeval.OutcomeSucceeded,
 		ModelJSON: modelJSON,
-		Areas: []*genhighbay.StudioAreaItem{
+		Areas: []*genhighbay.StudioArea{
 			{
 				Key:          areaIngest,
 				Title:        "Alert Ingestion",
@@ -465,13 +465,13 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				OwnedState:   []string{"mitigation_runs"},
 			},
 		},
-		Flows: []*genhighbay.StudioFlowItem{
+		Flows: []*genhighbay.StudioFlow{
 			{
 				Key:         "auto_triage_and_rollback",
 				Title:       "Correlate alert spike and gate rollback",
 				Description: &flowDesc,
 				Complete:    true,
-				Steps: []*genhighbay.StudioFlowStepItem{
+				Steps: []*genhighbay.StudioFlowStep{
 					{
 						Key:         "webhook_arrives",
 						Kind:        "trigger",
@@ -479,10 +479,10 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 						Summary:     "Alert webhook arrives",
 						Assumptions: []string{},
 						After:       []string{},
-						Calls:       []*genhighbay.StudioFlowCallItem{{ServiceKey: "intake", Operation: "ingest_alert"}},
-						Publishes:   []*genhighbay.StudioFlowStreamEventItem{},
-						Dispatches:  []*genhighbay.StudioFlowPoolJobItem{},
-						Processes:   []*genhighbay.StudioFlowPoolJobItem{},
+						Calls:       []*genhighbay.StudioFlowCall{{ServiceKey: "intake", Operation: "ingest_alert"}},
+						Publishes:   []*genhighbay.StudioFlowStreamEvent{},
+						Dispatches:  []*genhighbay.StudioFlowPoolJob{},
+						Processes:   []*genhighbay.StudioFlowPoolJob{},
 					},
 					{
 						Key:         "rollback_executed",
@@ -492,26 +492,26 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 						Assumptions: []string{},
 						IsOutcome:   true,
 						After:       []string{"webhook_arrives"},
-						Calls:       []*genhighbay.StudioFlowCallItem{},
-						Publishes:   []*genhighbay.StudioFlowStreamEventItem{},
-						Dispatches:  []*genhighbay.StudioFlowPoolJobItem{},
-						Processes:   []*genhighbay.StudioFlowPoolJobItem{},
+						Calls:       []*genhighbay.StudioFlowCall{},
+						Publishes:   []*genhighbay.StudioFlowStreamEvent{},
+						Dispatches:  []*genhighbay.StudioFlowPoolJob{},
+						Processes:   []*genhighbay.StudioFlowPoolJob{},
 					},
 				},
-				Branches: []*genhighbay.StudioFlowBranchItem{},
+				Branches: []*genhighbay.StudioFlowBranch{},
 			},
 		},
-		Decisions: []*genhighbay.StudioDecisionItem{
+		Decisions: []*genhighbay.StudioDecision{
 			{
 				Key:     "keep_sse_timeline",
 				FlowKey: "auto_triage_and_rollback",
 				Prompt:  "How should live incident timeline updates reach responders?",
-				Options: []*genhighbay.StudioDecisionOptionItem{
+				Options: []*genhighbay.StudioDecisionOption{
 					{
 						Label:              "Stream timeline over HTTP SSE",
 						Commitment:         new("Send live timeline updates to incident responders."),
 						NoStructuralChange: true,
-						Deltas:             []*genhighbay.StudioProposedDeltaItem{},
+						Deltas:             []*genhighbay.StudioProposedDelta{},
 					},
 				},
 			},
@@ -519,12 +519,12 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				Key:     "rollback_gate",
 				FlowKey: "auto_triage_and_rollback",
 				Prompt:  "Where should confirmed rollback audit records be stored?",
-				Options: []*genhighbay.StudioDecisionOptionItem{
+				Options: []*genhighbay.StudioDecisionOption{
 					{
 						Label:              "Record confirmed rollbacks in audit_sink",
 						Commitment:         new("Keep an audit entry for every confirmed rollback."),
 						NoStructuralChange: false,
-						Deltas: []*genhighbay.StudioProposedDeltaItem{
+						Deltas: []*genhighbay.StudioProposedDelta{
 							{
 								Op:            "adds_container",
 								Target:        "audit_sink",
@@ -542,27 +542,27 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 					{
 						Label:  "Two-person hardware key quorum",
 						Draft:  true,
-						Deltas: []*genhighbay.StudioProposedDeltaItem{},
+						Deltas: []*genhighbay.StudioProposedDelta{},
 					},
 				},
 			},
 		},
-		ServiceContracts: []*genhighbay.StudioServiceContractItem{
+		ServiceContracts: []*genhighbay.StudioServiceContract{
 			{
 				ServiceKey:   "intake",
 				ContainerKey: &intakeKey,
 				AreaKeys:     []string{areaIngest},
 				Transports:   []string{"http", "sse"},
-				Methods:      []*genhighbay.StudioMethodItem{},
-				Agents:       []*genhighbay.AgentPolicyItem{},
+				Methods:      []*genhighbay.StudioMethod{},
+				Agents:       []*genhighbay.AgentPolicy{},
 			},
 			{
 				ServiceKey:   "commander",
 				ContainerKey: &commanderKey,
 				AreaKeys:     []string{areaMitigate},
 				Transports:   []string{"grpc"},
-				Methods:      []*genhighbay.StudioMethodItem{},
-				Agents:       []*genhighbay.AgentPolicyItem{},
+				Methods:      []*genhighbay.StudioMethod{},
+				Agents:       []*genhighbay.AgentPolicy{},
 			},
 		},
 		Structural: designeval.StructuralSnapshot{
@@ -599,7 +599,7 @@ func studioCP1Analysis() *genhighbay.CP1Analysis {
 }
 
 // studioCP1RevisionAnalysis preserves priorExamples in a CP1RevisionAnalysis.
-func studioCP1RevisionAnalysis(priorExamples []*genhighbay.ExampleItem) *genhighbay.CP1RevisionAnalysis {
+func studioCP1RevisionAnalysis(priorExamples []*genhighbay.AcceptanceExample) *genhighbay.CP1RevisionAnalysis {
 	items := make([]*genhighbay.CP1RevisionAnalysisExample, 0, len(priorExamples))
 	for _, ex := range priorExamples {
 		id := ex.ID
@@ -620,8 +620,8 @@ func studioCP1RevisionAnalysis(priorExamples []*genhighbay.ExampleItem) *genhigh
 	}
 }
 
-// findAnswerByKey looks up a DecisionAnswerStateItem by DecisionKey.
-func findAnswerByKey(items []*genhighbay.DecisionAnswerStateItem, key string) *genhighbay.DecisionAnswerStateItem {
+// findAnswerByKey looks up a DecisionAnswerState by DecisionKey.
+func findAnswerByKey(items []*genhighbay.DecisionAnswerState, key string) *genhighbay.DecisionAnswerState {
 	for _, item := range items {
 		if item != nil && item.DecisionKey == key {
 			return item
@@ -639,9 +639,9 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 		skepticStatus: skepticStatusReviewed,
 		systemEval: &designeval.SystemEvaluation{
 			Outcome:          designeval.OutcomeSucceededWithDiagnostics,
-			ServiceContracts: []*genhighbay.StudioServiceContractItem{{ServiceKey: "catalog"}},
-			Flows:            []*genhighbay.StudioFlowItem{{Key: "find_an_edition", Complete: true}},
-			Diagnostics: []*genhighbay.StudioDesignDiagnosticItem{{
+			ServiceContracts: []*genhighbay.StudioServiceContract{{ServiceKey: "catalog"}},
+			Flows:            []*genhighbay.StudioFlow{{Key: "find_an_edition", Complete: true}},
+			Diagnostics: []*genhighbay.StudioDesignDiagnostic{{
 				Code: "incomplete_c4_notation", TargetKey: &key, Message: message,
 			}},
 		},

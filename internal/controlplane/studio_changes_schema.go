@@ -189,7 +189,7 @@ func summarizeMethodDeclaration(declJSON string) string {
 
 // summarizeToolContract formats consumer-bound or provider model inputs,
 // lookup-key inputs, injected fields, and execution flags.
-func summarizeToolContract(tc *genhighbay.ToolContractItem) string {
+func summarizeToolContract(tc *genhighbay.ToolContract) string {
 	var parts []string
 	argsRaw := tc.ArgsSchema
 	injected := tc.InjectedFields
@@ -230,7 +230,7 @@ func summarizeToolContract(tc *genhighbay.ToolContractItem) string {
 
 // summarizeToolContractDetail formats return schema, provider/text-only input
 // variants, toolset route, and description when primary tool inputs match.
-func summarizeToolContractDetail(tc *genhighbay.ToolContractItem) string {
+func summarizeToolContractDetail(tc *genhighbay.ToolContract) string {
 	var parts []string
 	if tc.ReturnSchema != "" {
 		if ret := summarizeJSONSchemaRaw(json.RawMessage(tc.ReturnSchema)); ret != "" && ret != "null" {

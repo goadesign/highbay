@@ -134,10 +134,10 @@ func TestAttachTerminal(t *testing.T) {
 
 		exit := int32(0)
 		stream, viewer := fakes.core.stream, newFakeViewer()
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("ls\r")})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameResize(&genhighbay.TerminalResize{Cols: 132, Rows: 43})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameCredit(&genhighbay.TerminalCreditFrame{Bytes: 5})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte("ls\r")})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventResize(&genhighbay.TerminalResize{Cols: 132, Rows: 43})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventCredit(&genhighbay.TerminalCreditFrame{Bytes: 5})}
 		stream.events <- hc.TerminalResized{Cols: 100, Rows: 30}
 		stream.events <- hc.TerminalOutput{Data: []byte("paint")}
 
@@ -163,9 +163,9 @@ func TestAttachTerminal(t *testing.T) {
 		stream.mu.Unlock()
 		code := 0
 		assert.Equal(t, []*genhighbay.TerminalServerFrame{
-			{ServerFrame: genhighbay.NewServerFrameResize(&genhighbay.TerminalResize{Cols: 100, Rows: 30})},
-			{ServerFrame: genhighbay.NewServerFrameOutput(&genhighbay.TerminalOutputFrame{Data: []byte("paint")})},
-			{ServerFrame: genhighbay.NewServerFrameClosed(&genhighbay.TerminalClosed{Reason: "exited", ExitCode: &code})},
+			{ServerFrame: genhighbay.NewTerminalServerEventResize(&genhighbay.TerminalResize{Cols: 100, Rows: 30})},
+			{ServerFrame: genhighbay.NewTerminalServerEventOutput(&genhighbay.TerminalOutputFrame{Data: []byte("paint")})},
+			{ServerFrame: genhighbay.NewTerminalServerEventClosed(&genhighbay.TerminalClosed{Reason: "exited", ExitCode: &code})},
 		}, viewer.received())
 
 		err = server.AttachTerminal(ctx, &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket.Ticket}, newFakeViewer())
@@ -184,10 +184,10 @@ func TestAttachTerminal(t *testing.T) {
 
 		exit := int32(0)
 		stream, viewer := fakes.core.stream, newFakeViewer()
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("rm -rf /\r")})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameResize(&genhighbay.TerminalResize{Cols: 80, Rows: 20})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameCredit(&genhighbay.TerminalCreditFrame{Bytes: 7})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte("rm -rf /\r")})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventResize(&genhighbay.TerminalResize{Cols: 80, Rows: 20})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventCredit(&genhighbay.TerminalCreditFrame{Bytes: 7})}
 		stream.events <- hc.TerminalResized{Cols: 140, Rows: 45}
 		stream.events <- hc.TerminalOutput{Data: []byte("observe")}
 
@@ -231,10 +231,10 @@ func TestAttachTerminal(t *testing.T) {
 
 		exit := int32(0)
 		stream, viewer := fakes.core.stream, newFakeViewer()
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("whoami\r")})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameResize(&genhighbay.TerminalResize{Cols: 80, Rows: 24})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameCredit(&genhighbay.TerminalCreditFrame{Bytes: 4})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte("whoami\r")})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventResize(&genhighbay.TerminalResize{Cols: 80, Rows: 24})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventFocus(&genhighbay.TerminalFocusFrame{Focused: true})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventCredit(&genhighbay.TerminalCreditFrame{Bytes: 4})}
 		stream.events <- hc.TerminalOutput{Data: []byte("live")}
 
 		done := make(chan error, 1)
@@ -293,7 +293,7 @@ func TestAttachTerminalEnds(t *testing.T) {
 		fakes.core.stream.events <- hc.TerminalClosed{}
 		require.NoError(t, <-done)
 		assert.Equal(t, []*genhighbay.TerminalServerFrame{
-			{ServerFrame: genhighbay.NewServerFrameClosed(&genhighbay.TerminalClosed{Reason: "detached"})},
+			{ServerFrame: genhighbay.NewTerminalServerEventClosed(&genhighbay.TerminalClosed{Reason: "detached"})},
 		}, viewer.received())
 	})
 
@@ -302,7 +302,7 @@ func TestAttachTerminalEnds(t *testing.T) {
 		fakes.core.stream.mu.Lock()
 		fakes.core.stream.writeErr = hc.ErrStreamEnded
 		fakes.core.stream.mu.Unlock()
-		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("x")})}
+		viewer.frames <- &genhighbay.TerminalClientFrame{ClientFrame: genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte("x")})}
 		require.NoError(t, <-done, "the page sees the stream end; the failure is recorded on the span")
 	})
 }
@@ -475,7 +475,7 @@ func TestTerminalOverTheProjectServer(t *testing.T) {
 	stream, err := client.AttachRoleTerminal(t.Context(), &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket.Ticket, Cols: 120, Rows: 40})
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusSwitchingProtocols, dialer.status)
-	input := genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("ls\r")})
+	input := genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte("ls\r")})
 	require.NoError(t, stream.Send(&genhighbay.TerminalClientFrame{ClientFrame: input}))
 	frame, err := stream.Recv()
 	require.NoError(t, err)

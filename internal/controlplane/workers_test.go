@@ -841,10 +841,10 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		for _, tc := range []struct {
 			name     string
 			prepErr  error
-			wantKind genhighbay.TestsKind
+			wantKind genhighbay.WrittenTestProgressKind
 		}{
-			{name: "could_not_run", prepErr: fmt.Errorf("%w: disk full", testwriter.ErrWriteGenerated), wantKind: genhighbay.TestsKindCouldNotRun},
-			{name: "needs_changes", prepErr: &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingBuild, Message: "broken go.mod"}}, wantKind: genhighbay.TestsKindNeedsChanges},
+			{name: "could_not_run", prepErr: fmt.Errorf("%w: disk full", testwriter.ErrWriteGenerated), wantKind: genhighbay.WrittenTestProgressKindCouldNotRun},
+			{name: "needs_changes", prepErr: &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingBuild, Message: "broken go.mod"}}, wantKind: genhighbay.WrittenTestProgressKindNeedsChanges},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				_, project, cp := reviewProject(t, Options{})
@@ -875,7 +875,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 
 // freshBuildableAfterDrop creates a buildable change card whose madeFrom.Start
 // matches the current project provenance after a drop.
-func freshBuildableAfterDrop(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCardResult {
+func freshBuildableAfterDrop(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	card := buildableChange(t, cp, changeID)
 	provenance, found, err := cp.cards.loadMadeFrom()

@@ -222,12 +222,12 @@ func relayTerminalEvents(ctx context.Context, stream TerminalStream, viewer genh
 		if err != nil {
 			return err
 		}
-		var frame genhighbay.ServerFrame
+		var frame genhighbay.TerminalServerEvent
 		switch event := event.(type) {
 		case hc.TerminalOutput:
-			frame = genhighbay.NewServerFrameOutput(&genhighbay.TerminalOutputFrame{Data: event.Data})
+			frame = genhighbay.NewTerminalServerEventOutput(&genhighbay.TerminalOutputFrame{Data: event.Data})
 		case hc.TerminalResized:
-			frame = genhighbay.NewServerFrameResize(&genhighbay.TerminalResize{Cols: int(event.Cols), Rows: int(event.Rows)})
+			frame = genhighbay.NewTerminalServerEventResize(&genhighbay.TerminalResize{Cols: int(event.Cols), Rows: int(event.Rows)})
 		case hc.TerminalClosed:
 			closed := &genhighbay.TerminalClosed{Reason: event.Reason.Reason}
 			if closed.Reason == "" {
@@ -241,7 +241,7 @@ func relayTerminalEvents(ctx context.Context, stream TerminalStream, viewer genh
 				value := int(*signal)
 				closed.Signal = &value
 			}
-			return viewer.SendWithContext(ctx, &genhighbay.TerminalServerFrame{ServerFrame: genhighbay.NewServerFrameClosed(closed)})
+			return viewer.SendWithContext(ctx, &genhighbay.TerminalServerFrame{ServerFrame: genhighbay.NewTerminalServerEventClosed(closed)})
 		}
 		if err := viewer.SendWithContext(ctx, &genhighbay.TerminalServerFrame{ServerFrame: frame}); err != nil {
 			return err

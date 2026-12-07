@@ -146,7 +146,7 @@ func TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused(t *testing.T)
 func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
-	saveStoredCardBuildFixture(t, cp, &genhighbay.ApprovalItem{
+	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
 		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
@@ -186,7 +186,7 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
-	saveStoredCardBuildFixture(t, cp, &genhighbay.ApprovalItem{
+	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
 		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
@@ -232,7 +232,7 @@ func TestRefiningTheAgreedRevisionWhileAProposalWaitsIsRefused(t *testing.T) {
 	refined := *agreed.Examples[0]
 	refined.ExpectedOutcome = "Instant store credit within a minute"
 	_, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: agreed.RequestRevision, Answers: agreed.Answers, Examples: []*genhighbay.ExampleItem{&refined},
+		ChangeID: "chg", RequestRevision: agreed.RequestRevision, Answers: agreed.Answers, Examples: []*genhighbay.AcceptanceExample{&refined},
 	})
 	assertServiceError(t, err, "conflict")
 	assert.ErrorContains(t, err, "Adopt")
@@ -544,14 +544,14 @@ func TestAProposalThatIsNotAwaitingConfirmationIsRefusedOnLoad(t *testing.T) {
 	confirmedBy := agreedOwner
 	cases := []struct {
 		name  string
-		alter func(card *genhighbay.ChangeCardResult)
+		alter func(card *genhighbay.ChangeCard)
 	}{
-		{name: "answered", alter: func(card *genhighbay.ChangeCardResult) {
+		{name: "answered", alter: func(card *genhighbay.ChangeCard) {
 			card.Answers = map[string]string{"chg-ambiguity-01": "with_tax"}
 		}},
-		{name: "confirmed by someone", alter: func(card *genhighbay.ChangeCardResult) { card.ConfirmedBy = &confirmedBy }},
-		{name: "confirmed status alone", alter: func(card *genhighbay.ChangeCardResult) { card.Status = StatusConfirmed }},
-		{name: "confirmed with answers and a confirmation", alter: func(card *genhighbay.ChangeCardResult) {
+		{name: "confirmed by someone", alter: func(card *genhighbay.ChangeCard) { card.ConfirmedBy = &confirmedBy }},
+		{name: "confirmed status alone", alter: func(card *genhighbay.ChangeCard) { card.Status = StatusConfirmed }},
+		{name: "confirmed with answers and a confirmation", alter: func(card *genhighbay.ChangeCard) {
 			card.Status = StatusConfirmed
 			card.Answers = map[string]string{"chg-ambiguity-01": "with_tax"}
 			card.ConfirmedBy = &confirmedBy
@@ -624,7 +624,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	files[story] = strings.Replace(files[story], `Flow("ping_flow"`, `Flow("ping_followup"`, 1)
 	writeWorkspaceFiles(t, filepath.Join(workspace, draftFolderName), files)
 	refresh := mustRefreshStory(t, cp, agreedGuide)
-	propose := func(rev string) *genhighbay.ProposedRevisionItem {
+	propose := func(rev string) *genhighbay.ProposedRevision {
 		t.Helper()
 		payload := revisionPayload("chg", rev, "Add the follow-up ping flow.", agreed.Examples[0].ID)
 		payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
@@ -717,7 +717,7 @@ func TestRevisionDescriptionsSayTheAgreedChangeStaysInForce(t *testing.T) {
 // user, returning the confirmed card.
 // agreeChange confirms a legacy stored-card consumer fixture, without claiming
 // the public proposal producer read or evaluated a workspace.
-func agreeChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCardResult {
+func agreeChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	proposed := saveProposedCardFixture(t, cp, agreedOwner, changeID, "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant.", refundTaxQuestion()))
 	confirmed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
@@ -732,7 +732,7 @@ func agreeChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.Ch
 // proposeRevision revises changeID as the guide, naming rev, with summary and
 // one open question, keeping the first example of the revision rev names; it
 // returns the change.
-func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary string) *genhighbay.ChangeCardResult {
+func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary string) *genhighbay.ChangeCard {
 	t.Helper()
 	change, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: changeID})
 	require.NoError(t, err)
@@ -765,7 +765,7 @@ func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChan
 }
 
 // adoptProposal confirms proposal as the user, answering its one question.
-func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevisionItem) *genhighbay.ChangeCardResult {
+func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevision) *genhighbay.ChangeCard {
 	t.Helper()
 	adopted, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: changeID, RequestRevision: proposal.RequestRevision,
@@ -819,7 +819,7 @@ func loadChange(t *testing.T, cp *ControlPlane, changeID string) storedChangeCar
 }
 
 // flowKeys lists the flow keys of stories in order.
-func flowKeys(stories []*genhighbay.StorySummaryItem) []string {
+func flowKeys(stories []*genhighbay.StorySummary) []string {
 	keys := []string{}
 	for _, story := range stories {
 		for _, flow := range story.Flows {

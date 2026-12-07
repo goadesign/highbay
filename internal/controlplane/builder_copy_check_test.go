@@ -649,7 +649,7 @@ func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
 // its saved open build record, and marks the builder assignment read without
 // invoking StartBuild or Goa generation during setup.
 func builderCheckCopyFixture(t *testing.T, prefix string) (
-	string, *ControlPlane, *genhighbay.ChangeCardResult, *genhighbay.BuilderAssignment,
+	string, *ControlPlane, *genhighbay.ChangeCard, *genhighbay.BuilderAssignment,
 ) {
 	t.Helper()
 	repo, project := productionBuildProject(t, prefix, reviewEval)

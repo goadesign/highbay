@@ -23,7 +23,7 @@ var RecordedTestCoverage = Type("RecordedTestCoverage", func() {
 	Description("The accepted writer report's statements and built answers/examples, copied with the exact tests selection for this run. Later reports and revisions cannot replace this evidence.")
 	Attribute("report", Int, "Accepted test-writer report number.", func() { Minimum(1) })
 	Attribute("answers", ArrayOfRequired(ConfirmedAnswer), "Answers saved for the built agreement, in question order.")
-	Attribute("examples", ArrayOfRequired(ExampleItem), "Examples saved for the built agreement, in confirmation order.")
+	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Examples saved for the built agreement, in confirmation order.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "Writer statements for this report; empty means Not stated.")
 	Required("report", "answers", "examples", "coverage_statements")
 })

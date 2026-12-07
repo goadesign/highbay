@@ -53,7 +53,7 @@ func (c *ControlPlane) beginOperationActivity(
 	return func(result any, accepted bool) {
 		var savedChangeID string
 		if accepted && name == "propose_change" {
-			savedChangeID = result.(*genhighbay.ChangeCardResult).ChangeID
+			savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
 		}
 		finish(accepted, savedChangeID)
 	}

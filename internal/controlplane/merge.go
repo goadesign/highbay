@@ -53,7 +53,7 @@ var (
 // left blocked after saving the approval.
 func (c *ControlPlane) MergeChange(
 	ctx context.Context, p *genhighbay.MergeChangePayload,
-) (*genhighbay.MergeChangeResult, error) {
+) (*genhighbay.MergedBranch, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (c *ControlPlane) MergeChange(
 // blocked and retries with MergeChange.
 func (c *ControlPlane) ApproveAndMerge(
 	ctx context.Context, p *genhighbay.ApproveAndMergePayload,
-) (*genhighbay.MergeChangeResult, error) {
+) (*genhighbay.MergedBranch, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (c *ControlPlane) ApproveAndMerge(
 // reads need.
 func (c *ControlPlane) mergeAndFinish(
 	ctx context.Context, team Team, principal Principal, p *genhighbay.MergeChangePayload,
-) (*genhighbay.MergeChangeResult, error) {
+) (*genhighbay.MergedBranch, error) {
 	result, build, err := c.mergeApproved(ctx, principal, p)
 	if err != nil {
 		return nil, err
@@ -110,7 +110,7 @@ func (c *ControlPlane) mergeAndFinish(
 // so cleanup must run after this returns and releases those locks.
 func (c *ControlPlane) mergeApproved(
 	ctx context.Context, principal Principal, p *genhighbay.MergeChangePayload,
-) (*genhighbay.MergeChangeResult, BuildIdentity, error) {
+) (*genhighbay.MergedBranch, BuildIdentity, error) {
 	busy := genhighbay.MakeWorkingCopyBusy(errors.New("Highbay is using the project or its build working copies. Try merging when that operation finishes."))
 	if !c.workspaceMu.TryRLock() {
 		return nil, BuildIdentity{}, busy
@@ -236,7 +236,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	plan verify.Plan,
 	changeID string,
 	diagramLayouts map[string]json.RawMessage,
-) (*genhighbay.MergeChangeResult, error) {
+) (*genhighbay.MergedBranch, error) {
 	branch, attached, err := checkedOutBranch(ctx, repo)
 	if err != nil {
 		return nil, err
@@ -267,7 +267,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			return nil, matchErr
 		}
 		if layoutMatched {
-			return &genhighbay.MergeChangeResult{Branch: branch, HeadCommit: origHEAD}, nil
+			return &genhighbay.MergedBranch{Branch: branch, HeadCommit: origHEAD}, nil
 		}
 	}
 	var commits []string
@@ -370,7 +370,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			branch, err,
 		))
 	}
-	return &genhighbay.MergeChangeResult{Branch: branch, HeadCommit: landed}, nil
+	return &genhighbay.MergedBranch{Branch: branch, HeadCommit: landed}, nil
 }
 
 // mergedTarget returns branch's tip once it holds every one of commits, and

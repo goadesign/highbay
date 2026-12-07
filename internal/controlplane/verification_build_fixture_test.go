@@ -16,7 +16,7 @@ import (
 // control plane and commits authored work on that build's branch. It neither
 // starts a build nor changes test acceptance or historical report records.
 func commitBuilderCandidateFixture(
-	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult,
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard,
 ) string {
 	t.Helper()
 	assignment, build := readBuilderFixture(t, cp, card)
@@ -31,7 +31,7 @@ func commitBuilderCandidateFixture(
 // its numbered build branch after the real assignment read. Its caller starts
 // the build at the intended project base; no saved build facts are rewritten.
 func readBuilderCandidateFixture(
-	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult, candidate string,
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, candidate string,
 ) string {
 	t.Helper()
 	assignment, _ := readBuilderFixture(t, cp, card)
@@ -51,7 +51,7 @@ func writeBuilderDesignFixture(t *testing.T, cp *ControlPlane, folder, commit st
 // readBuilderFixture opens the build's real builder copy and reads its
 // assignment through the owner, without changing tests or making a candidate.
 func readBuilderFixture(
-	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult,
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard,
 ) (*genhighbay.BuilderAssignment, buildFile) {
 	t.Helper()
 	cp.mu.RLock()

@@ -96,7 +96,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				assert.NotContains(t, failure.Reason, "Code generation failed", "no generator failed")
 				assert.Equal(t, "Build this change again on the views page.", failure.Step)
 			case "reported during generation":
-				assert.Equal(t, genhighbay.TestsKindReported, saved.TestWriter.Tests.Kind())
+				assert.Equal(t, genhighbay.WrittenTestProgressKindReported, saved.TestWriter.Tests.Kind())
 				assert.Equal(t, 1, saved.TestWriter.Report)
 			}
 		})
@@ -296,7 +296,7 @@ func TestStartBuildStoredEvaluatorBypassesWriterPrerequisites(t *testing.T) {
 	<-cp.workingCopyTurn
 	result, err := cp.StartBuild(user, payload)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TestsKindNotUsed, result.Build.TestWriter.Tests.Kind())
+	assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, result.Build.TestWriter.Tests.Kind())
 	folders, ok := team.lastRegisteredFolders().(SliceBuilders)
 	require.True(t, ok)
 	require.Len(t, folders.Builders, 1)
@@ -383,12 +383,12 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 			case got := <-finished:
 				require.NoError(t, got.err)
 				if stopServer {
-					assert.Equal(t, genhighbay.TestsKindCouldNotRun, got.result.Progress.Tests.Kind())
+					assert.Equal(t, genhighbay.WrittenTestProgressKindCouldNotRun, got.result.Progress.Tests.Kind())
 					reopened := newBuildControlPlane(t, Options{CardsDir: cards})
 					persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
 					assert.Equal(t, got.result.Progress, persisted.TestWriter)
 				} else {
-					assert.Equal(t, genhighbay.TestsKindAssigned, got.result.Progress.Tests.Kind())
+					assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, got.result.Progress.Tests.Kind())
 				}
 			case <-time.After(3 * time.Second):
 				t.Fatal("accepted read did not drain")
@@ -426,9 +426,9 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 
 				assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 				require.NoError(t, err)
-				want := genhighbay.TestsKindCouldNotRun
+				want := genhighbay.WrittenTestProgressKindCouldNotRun
 				if elapsed < defaultBuildStartTimeout {
-					want = genhighbay.TestsKindAssigned
+					want = genhighbay.WrittenTestProgressKindAssigned
 				}
 				assert.Equal(t, want, assignment.Progress.Tests.Kind())
 				if failure, ok := assignment.Progress.Tests.AsCouldNotRun(); ok {

@@ -52,8 +52,8 @@ var ProjectStatus = Type("ProjectStatus", func() {
 	Required("project_name", "directory", "team", "stage", "change_id", "change_title", "attention", "roles")
 })
 
-// BrowserSessionResult returns the origin-scoped Bearer session credential, project name, and UI/server build metadata.
-var BrowserSessionResult = Type("BrowserSessionResult", func() {
+// BrowserSession returns the origin-scoped Bearer session credential, project name, and UI/server build metadata.
+var BrowserSession = Type("BrowserSession", func() {
 	Description("Authenticated browser session credential, project folder name, server version, and inline UI script digest for this origin.")
 	Attribute("session", String, "Bearer session credential stored in origin-scoped localStorage and sent in Authorization: Bearer.", func() {
 		MinLength(16)
@@ -179,12 +179,12 @@ var _ = Service("project", func() {
 			Attribute("link", String, "Unexpired single-use link value.", func() { MinLength(1); MaxLength(256) })
 			Required("link")
 		})
-		Result(BrowserSessionResult)
+		Result(BrowserSession)
 		HTTP(func() { POST("/browser-session"); Response(StatusCreated) })
 	})
 	Method("get_browser_session", func() {
 		Description("Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project folder name, server version, and UI bundle digest.")
-		Result(BrowserSessionResult)
+		Result(BrowserSession)
 		Error("unauthorized", ErrorResult, "The browser session credential is missing or no longer valid.")
 		HTTP(func() {
 			GET("/browser-session")

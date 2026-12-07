@@ -875,7 +875,7 @@ func NewSetBuildPausedEndpoint(s Service) goa.Endpoint {
 // method "review_verification" of service "highbay".
 func NewReviewVerificationEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*GetVerificationPayload)
+		p := req.(*ReviewVerificationPayload)
 		return s.ReviewVerification(ctx, p)
 	}
 }

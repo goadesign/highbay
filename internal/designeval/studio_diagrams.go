@@ -32,7 +32,7 @@ type (
 
 // PopulateStudioDiagramViews adds navigable views to the returned snapshot.
 // The saved Model and layout remain authored, and each flow branch has its own path.
-func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error {
+func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	proposalFlows := proposalDiagramFlows(snapshot)
 	snapshot.ProposalFlowKeys = make([]string, 0, len(proposalFlows))
 	for _, flow := range snapshot.Flows {
@@ -40,8 +40,8 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 			snapshot.ProposalFlowKeys = append(snapshot.ProposalFlowKeys, flow.Key)
 		}
 	}
-	snapshot.SystemContextViews = []*genhighbay.StudioModelViewItem{}
-	snapshot.ServicesViews = []*genhighbay.StudioModelViewItem{}
+	snapshot.SystemContextViews = []*genhighbay.StudioModelView{}
+	snapshot.ServicesViews = []*genhighbay.StudioModelView{}
 	if snapshot.ModelJSON == "" {
 		return nil
 	}
@@ -55,12 +55,12 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 	views := design.Views
 	authoredDynamicViews := len(views.DynamicViews)
 	for _, view := range views.ContextViews {
-		snapshot.SystemContextViews = append(snapshot.SystemContextViews, &genhighbay.StudioModelViewItem{
+		snapshot.SystemContextViews = append(snapshot.SystemContextViews, &genhighbay.StudioModelView{
 			ViewKey: view.Key, Title: optionalStudioText(view.Title),
 		})
 	}
 	for _, view := range views.ContainerViews {
-		snapshot.ServicesViews = append(snapshot.ServicesViews, &genhighbay.StudioModelViewItem{
+		snapshot.ServicesViews = append(snapshot.ServicesViews, &genhighbay.StudioModelView{
 			ViewKey: view.Key, Title: optionalStudioText(view.Title),
 		})
 	}
@@ -75,14 +75,14 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 			index.usedKeys[key] = true
 		}
 	}
-	paths := make(map[string]map[string][]*genhighbay.TraceTickItem)
+	paths := make(map[string]map[string][]*genhighbay.TraceTick)
 	for _, tick := range snapshot.TraceTicks {
 		// Examples supply values. Use the trace without an example for path timing.
 		if tick.ExampleKey != nil {
 			continue
 		}
 		if paths[tick.FlowKey] == nil {
-			paths[tick.FlowKey] = map[string][]*genhighbay.TraceTickItem{}
+			paths[tick.FlowKey] = map[string][]*genhighbay.TraceTick{}
 		}
 		label := studioValue(tick.BranchLabel)
 		paths[tick.FlowKey][label] = append(paths[tick.FlowKey][label], tick)
@@ -99,7 +99,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 			continue
 		}
 		flow := *original
-		flow.Branches = make([]*genhighbay.StudioFlowBranchItem, 0, len(original.Branches))
+		flow.Branches = make([]*genhighbay.StudioFlowBranch, 0, len(original.Branches))
 		flow.DiagramViewKey = index.addFlowView(views, &flow, "", paths[flow.Key][""], proposal, proposalFlows[flow.Key])
 		for _, originalBranch := range original.Branches {
 			branch := *originalBranch
@@ -147,8 +147,8 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 
 // exampleDiagramPath selects the trace named by an example's step values.
 // Examples that refer to multiple alternate paths have no single diagram.
-func exampleDiagramPath(flow *genhighbay.StudioFlowItem, values map[string]string) (*string, *string) {
-	var chosen *genhighbay.StudioFlowBranchItem
+func exampleDiagramPath(flow *genhighbay.StudioFlow, values map[string]string) (*string, *string) {
+	var chosen *genhighbay.StudioFlowBranch
 	for _, branch := range flow.Branches {
 		if !slices.ContainsFunc(branch.StepKeys, func(key string) bool {
 			_, present := values[key]
@@ -219,13 +219,13 @@ func (index studioDiagramIndex) newKey(scope, path string) string {
 
 // addFlowView uses the trace's causal order and emits local notes for steps without an edge.
 func (index studioDiagramIndex) addFlowView(
-	views *mdl.Views, flow *genhighbay.StudioFlowItem, branch string,
-	ticks []*genhighbay.TraceTickItem, proposal studioDiagramMembership, include bool,
+	views *mdl.Views, flow *genhighbay.StudioFlow, branch string,
+	ticks []*genhighbay.TraceTick, proposal studioDiagramMembership, include bool,
 ) *string {
 	membership := studioDiagramMembership{nodes: map[string]bool{}}
 	var notes []*mdl.DynamicViewNote
 	var edges []*mdl.RelationshipView
-	steps := make(map[string]*genhighbay.StudioFlowStepItem, len(flow.Steps))
+	steps := make(map[string]*genhighbay.StudioFlowStep, len(flow.Steps))
 	for _, step := range flow.Steps {
 		steps[step.Key] = step
 	}
@@ -272,7 +272,7 @@ func (index studioDiagramIndex) addFlowView(
 }
 
 // proposalDiagramFlows selects affected paths by the revision's existing Studio comparison.
-func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshotResult) map[string]bool {
+func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshot) map[string]bool {
 	result := map[string]bool{}
 	if snapshot.SubjectKind == "repository_head" {
 		return result
@@ -296,7 +296,7 @@ func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshotResult) map[string]
 
 // proposalDiagramMembership adds current C4 elements and edges affected directly by a change.
 func proposalDiagramMembership(
-	snapshot *genhighbay.StudioSnapshotResult, index studioDiagramIndex, systemID string,
+	snapshot *genhighbay.StudioSnapshot, index studioDiagramIndex, systemID string,
 ) studioDiagramMembership {
 	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}, systemID: systemID}
 	areas := make(map[string]string, len(snapshot.Areas))

@@ -109,7 +109,7 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 			TestCoverage: &TestCoverageSnapshot{
 				Report:   1,
 				Answers:  []*genhighbay.ConfirmedAnswer{},
-				Examples: []*genhighbay.ExampleItem{},
+				Examples: []*genhighbay.AcceptanceExample{},
 				CoverageStatements: []*genhighbay.TestCoverageStatement{{
 					Scenario:    "open_incident",
 					QuestionIds: []genhighbay.TestCoverageReference{},

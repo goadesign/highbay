@@ -67,7 +67,7 @@ func TestDropBuildPersistsAndRejectsRepeatedDrop(t *testing.T) {
 	require.NoError(t, err)
 	start, ok = read.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindDropped, start.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindDropped, start.Taking.Kind())
 	_, err = cp.DropBuild(user, payload)
 	assert.Error(t, err)
 	assignments, err := cp.ListBuilderAssignments(user)
@@ -95,7 +95,7 @@ func TestDropRefusesStalePageKeepsTheOpenBuild(t *testing.T) {
 	require.NoError(t, err)
 	start, ok := read.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindBuilding, start.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindBuilding, start.Taking.Kind())
 }
 
 // TestDropDuringStartPreservesBuild proves Drop can interleave with the copy
@@ -120,7 +120,7 @@ func TestDropDuringStartPreservesBuild(t *testing.T) {
 	}
 	result := make(chan error, 1)
 	go func() {
-		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision, Replaces: &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: first.Build.StartedAt}})
+		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision, Replaces: &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: first.Build.StartedAt}})
 		result <- err
 	}()
 	select {
@@ -172,7 +172,7 @@ func TestBuildReadIgnoresExternalDiff(t *testing.T) {
 	require.NoError(t, err)
 	started, ok := read.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindPassed, started.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindPassed, started.Taking.Kind())
 	_, err = os.Stat(marker)
 	assert.ErrorIs(t, err, os.ErrNotExist)
 }
@@ -298,7 +298,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	require.NoError(t, err)
 	started, ok = read.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindMerged, started.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindMerged, started.Taking.Kind())
 	afterMerged, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, beforeMerged.BuildIdentity, afterMerged.BuildIdentity)
@@ -407,7 +407,7 @@ func TestDropSurvivesOwnerRestart(t *testing.T) {
 	require.NoError(t, err)
 	started, ok := read.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindDropped, started.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
 	assignments, err := reopened.ListBuilderAssignments(user)
 	require.NoError(t, err)
 	assert.Empty(t, assignments.Assignments)
@@ -442,12 +442,12 @@ func TestDropAcceptsMergedBuild(t *testing.T) {
 	require.NoError(t, err)
 	started, ok := read.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindMerged, started.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindMerged, started.Taking.Kind())
 	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
 	require.NoError(t, err)
 	started, ok = dropped.Build.AsStarted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildTakingKindDropped, started.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
 }
 
 // TestRewriteRefusalExplainsWhenDropIsSafe checks the user's actual admission

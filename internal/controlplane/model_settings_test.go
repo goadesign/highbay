@@ -118,12 +118,12 @@ func TestHandOverModelSettingsChoosesTheDefaultOnArrival(t *testing.T) {
 	user := asCaller("alice@example.com", CallerUser)
 	anthropic := map[string]string{"ANTHROPIC_API_KEY": sentinelKey}
 	openai := map[string]string{"OPENAI_API_KEY": sentinelOpenAIKey}
-	gateway := genhighbay.NewConnectionGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9090"})
+	gateway := genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9090"})
 	for _, tc := range []struct {
 		name    string
 		prepare func(*testing.T, *ControlPlane)
 		payload *genhighbay.HandOverModelSettingsPayload
-		want    genhighbay.Connection
+		want    genhighbay.ModelEndpoint
 	}{
 		{name: "none + anthropic", payload: &genhighbay.HandOverModelSettingsPayload{Anthropic: anthropic}, want: directModel("anthropic", "claude-sonnet-4-6")},
 		{name: "none + openai", payload: &genhighbay.HandOverModelSettingsPayload{Openai: openai}, want: directModel("openai", "gpt-5.4-mini")},
@@ -466,7 +466,7 @@ func TestHeldSettingsRevealNothingWhenFormatted(t *testing.T) {
 	})
 	cp.modelMu.Lock()
 	state := struct {
-		choice genhighbay.Connection
+		choice genhighbay.ModelEndpoint
 		held   map[string]modelsettings.Settings
 	}{cp.liveModel, cp.heldSettings}
 	cp.modelMu.Unlock()
@@ -795,7 +795,7 @@ func waitForPresence(t *testing.T, prefix, runID string) string {
 
 // handOverSettings hands p over as the management caller and returns the
 // result, or stops the test.
-func handOverSettings(t *testing.T, cp *ControlPlane, p *genhighbay.HandOverModelSettingsPayload) *genhighbay.ModelSettingsResult {
+func handOverSettings(t *testing.T, cp *ControlPlane, p *genhighbay.HandOverModelSettingsPayload) *genhighbay.ModelSettings {
 	t.Helper()
 	res, err := cp.HandOverModelSettings(managementCaller, p)
 	require.NoError(t, err)
@@ -971,14 +971,14 @@ func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
 	})
 
 	t.Run("a gateway choice without settings", func(t *testing.T) {
-		gateway := genhighbay.NewConnectionGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9000"})
+		gateway := genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9000"})
 		next := newControlPlane(t, Options{Model: ModelState{Connection: gateway}})
 		assert.Equal(t, ModelState{Connection: gateway}, next.ModelState())
 	})
 
 	t.Run("nothing", func(t *testing.T) {
 		cp := newControlPlane(t, Options{})
-		assert.Equal(t, ModelState{Connection: genhighbay.NewConnectionNone(&genhighbay.ModelNone{})}, cp.ModelState())
+		assert.Equal(t, ModelState{Connection: genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})}, cp.ModelState())
 		next := newControlPlane(t, Options{Model: cp.ModelState()})
 		assert.Equal(t, cp.ModelState(), next.ModelState())
 	})

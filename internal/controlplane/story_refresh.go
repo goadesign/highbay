@@ -128,7 +128,7 @@ const (
 
 // RefreshStory reads the guide draft and provenance together, then starts
 // or reuses the owner's evaluation without holding the draft lock.
-func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefreshResult, error) {
+func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefresh, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -222,7 +222,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 
 // GetStoryRefresh returns the owner's current in-memory Story refresh
 // operation for the bound workspace, or state "none" when none has run.
-func (c *ControlPlane) GetStoryRefresh(ctx context.Context) (*genhighbay.StoryRefreshResult, error) {
+func (c *ControlPlane) GetStoryRefresh(ctx context.Context) (*genhighbay.StoryRefresh, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -601,27 +601,27 @@ func (c *ControlPlane) storyRefreshDeadline(ctx context.Context) (context.Contex
 }
 
 // storyRefreshResultFromOp projects op (or nil when no refresh has run) into a
-// fresh genhighbay.StoryRefreshResult. ControlPlane.storyRefreshMu must be held.
-func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.StoryRefreshResult {
+// fresh genhighbay.StoryRefresh. ControlPlane.storyRefreshMu must be held.
+func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.StoryRefresh {
 	folder = filepath.Join(folder, draftFolderName)
 	if op == nil {
-		return &genhighbay.StoryRefreshResult{
+		return &genhighbay.StoryRefresh{
 			State:       storyRefreshStateNone,
 			DraftFolder: folder,
-			Stories:     []*genhighbay.StorySummaryItem{},
-			Diagnostics: []*genhighbay.StudioDesignDiagnosticItem{},
+			Stories:     []*genhighbay.StorySummary{},
+			Diagnostics: []*genhighbay.StudioDesignDiagnostic{},
 			Message:     "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
 	id := op.id
 	digest := op.snapshotDigest
-	res := &genhighbay.StoryRefreshResult{
+	res := &genhighbay.StoryRefresh{
 		OpID:           &id,
 		DraftFolder:    folder,
 		State:          op.state,
 		SnapshotDigest: &digest,
-		Stories:        []*genhighbay.StorySummaryItem{},
-		Diagnostics:    []*genhighbay.StudioDesignDiagnosticItem{},
+		Stories:        []*genhighbay.StorySummary{},
+		Diagnostics:    []*genhighbay.StudioDesignDiagnostic{},
 	}
 	if op.evalOutcome != "" {
 		outcome := op.evalOutcome
@@ -752,8 +752,8 @@ func cloneStoryQuestions(questions []designeval.StoryQuestion) []designeval.Stor
 }
 
 // storySummaryItemsOrNil returns storySummaryItems(stories) when stories is
-// non-empty, or nil so ChangeCardResult omits stories when none were adopted.
-func storySummaryItemsOrNil(stories []designeval.StorySummary) []*genhighbay.StorySummaryItem {
+// non-empty, or nil so ChangeCard omits stories when none were adopted.
+func storySummaryItemsOrNil(stories []designeval.StorySummary) []*genhighbay.StorySummary {
 	if len(stories) == 0 {
 		return nil
 	}
@@ -762,7 +762,7 @@ func storySummaryItemsOrNil(stories []designeval.StorySummary) []*genhighbay.Sto
 
 // canonicalStorySummariesFromItems converts generated transport Story items
 // into canonical designeval.StorySummary values, normalizing empty slices to nil.
-func canonicalStorySummariesFromItems(items []*genhighbay.StorySummaryItem) []designeval.StorySummary {
+func canonicalStorySummariesFromItems(items []*genhighbay.StorySummary) []designeval.StorySummary {
 	if len(items) == 0 {
 		return nil
 	}
@@ -843,7 +843,7 @@ func canonicalStorySummariesFromItems(items []*genhighbay.StorySummaryItem) []de
 
 // canonicalStoryQuestionsFromItems converts generated transport Story question
 // items into canonical designeval.StoryQuestion values.
-func canonicalStoryQuestionsFromItems(items []*genhighbay.StoryQuestionItem) []designeval.StoryQuestion {
+func canonicalStoryQuestionsFromItems(items []*genhighbay.StoryQuestion) []designeval.StoryQuestion {
 	if len(items) == 0 {
 		return nil
 	}
@@ -878,22 +878,22 @@ func derefString(s *string) string {
 }
 
 // storySummaryItems converts canonical Story summaries into generated transport items.
-func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySummaryItem {
-	out := make([]*genhighbay.StorySummaryItem, len(stories))
+func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySummary {
+	out := make([]*genhighbay.StorySummary, len(stories))
 	for i, s := range stories {
-		actors := make([]*genhighbay.StoryActorItem, len(s.Actors))
+		actors := make([]*genhighbay.StoryActor, len(s.Actors))
 		for j, a := range s.Actors {
-			actors[j] = &genhighbay.StoryActorItem{
+			actors[j] = &genhighbay.StoryActor{
 				Key:         a.Key,
 				Title:       a.Title,
 				Description: optionalString(a.Description),
 			}
 		}
-		flows := make([]*genhighbay.StoryFlowItem, len(s.Flows))
+		flows := make([]*genhighbay.StoryFlow, len(s.Flows))
 		for j, f := range s.Flows {
-			steps := make([]*genhighbay.StoryStepItem, len(f.Steps))
+			steps := make([]*genhighbay.StoryStep, len(f.Steps))
 			for k, st := range f.Steps {
-				steps[k] = &genhighbay.StoryStepItem{
+				steps[k] = &genhighbay.StoryStep{
 					Key:         st.Key,
 					ActorKey:    st.ActorKey,
 					Summary:     st.Summary,
@@ -902,7 +902,7 @@ func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySum
 					Questions:   storyQuestionItems(st.Questions),
 				}
 			}
-			flows[j] = &genhighbay.StoryFlowItem{
+			flows[j] = &genhighbay.StoryFlow{
 				Key:         f.Key,
 				Title:       f.Title,
 				Description: optionalString(f.Description),
@@ -911,7 +911,7 @@ func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySum
 				Questions:   storyQuestionItems(f.Questions),
 			}
 		}
-		out[i] = &genhighbay.StorySummaryItem{
+		out[i] = &genhighbay.StorySummary{
 			Name:        s.Name,
 			Description: optionalString(s.Description),
 			Actors:      actors,
@@ -922,14 +922,14 @@ func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySum
 }
 
 // storyQuestionItems converts canonical Story questions into generated transport items.
-func storyQuestionItems(questions []designeval.StoryQuestion) []*genhighbay.StoryQuestionItem {
-	out := make([]*genhighbay.StoryQuestionItem, len(questions))
+func storyQuestionItems(questions []designeval.StoryQuestion) []*genhighbay.StoryQuestion {
+	out := make([]*genhighbay.StoryQuestion, len(questions))
 	for i, q := range questions {
 		options := slices.Clone(q.Options)
 		if options == nil {
 			options = []string{}
 		}
-		out[i] = &genhighbay.StoryQuestionItem{
+		out[i] = &genhighbay.StoryQuestion{
 			Key:         q.Key,
 			Prompt:      q.Prompt,
 			Description: optionalString(q.Description),

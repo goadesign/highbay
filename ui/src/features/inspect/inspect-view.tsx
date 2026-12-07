@@ -3,12 +3,12 @@ import React, { useState } from "react";
 import { designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Button, DesignDiagram, Ledger, LedgerRow, WorkspaceLink, type AgreedDiagramExport } from "../../ui";
-import type { StudioChangeItem, StudioFlowItem, StudioSnapshotResult } from "../../types";
+import type { StudioChange, StudioFlow, StudioSnapshot } from "../../types";
 import { ContractsView } from "./contracts-view";
 import { DesignDocument, type DocumentEditing } from "./design-document";
 
 interface InspectViewProps {
-  snapshot: StudioSnapshotResult;
+  snapshot: StudioSnapshot;
   position: DesignPosition;
   subject: { title: string; changeID: string; revision: string } | undefined;
   layout?: LayoutEditor;
@@ -108,8 +108,8 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
 
 // FlowLane puts authored steps, their owning services, and open review items together.
 function FlowLane({ flow, snapshot, subject, address, onNavigate }: {
-  flow: StudioFlowItem;
-  snapshot: StudioSnapshotResult;
+  flow: StudioFlow;
+  snapshot: StudioSnapshot;
   subject: InspectViewProps["subject"];
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -148,7 +148,7 @@ function FlowLane({ flow, snapshot, subject, address, onNavigate }: {
 
 // InspectArchitecture fits an authored view and lets the reader inspect the selected record.
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed }: {
-  snapshot: StudioSnapshotResult;
+  snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "architecture" }>;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -213,7 +213,7 @@ function layoutToDraw(saved: string, viewKey: string, draft: string | null): str
 }
 
 // DesignChanges reads the bounded excerpts and comparison base supplied by Highbay.
-function DesignChanges({ changes, base }: { changes: StudioChangeItem[]; base: string }) {
+function DesignChanges({ changes, base }: { changes: StudioChange[]; base: string }) {
   return <section className="inspect-record">
     <h2>Before &amp; after</h2>
     {base === "" ? null : <p>Compared with {base}</p>}

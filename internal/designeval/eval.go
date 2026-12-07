@@ -65,14 +65,14 @@ type (
 		// and domain, Model, and agent-policy declaration records under scoped names.
 		Declarations map[string]string `json:"declarations"`
 		// Containers lists the C4 containers derived from evaluated Services, Agents, Toolsets, and Model containers.
-		Containers []*genhighbay.C4ContainerItem `json:"containers"`
+		Containers []*genhighbay.C4Container `json:"containers"`
 		// Edges lists the validated directed contract edges between C4 containers.
-		Edges []*genhighbay.C4EdgeItem `json:"edges"`
+		Edges []*genhighbay.C4Edge `json:"edges"`
 		// AgentPolicies lists the evaluated Goa-AI RunPolicy settings per agent.
-		AgentPolicies []*genhighbay.AgentPolicyItem `json:"agent_policies"`
+		AgentPolicies []*genhighbay.AgentPolicy `json:"agent_policies"`
 		// Tools lists the public tools selected by each agent, with compiled input
 		// choices; it does not claim which binding the application installs.
-		Tools []*genhighbay.ToolContractItem `json:"tools"`
+		Tools []*genhighbay.ToolContract `json:"tools"`
 		// Stories lists the domain Stories declared by the design, in declaration order.
 		Stories []StorySummary `json:"stories,omitempty"`
 	}
@@ -110,7 +110,7 @@ type (
 	// evaluatedMethod identifies the Go method behind a possibly renamed MCP
 	// operation so structural changes use the owning method's signature.
 	evaluatedMethod struct {
-		genhighbay.StudioMethodItem
+		genhighbay.StudioMethod
 		// GoaMethod names the declaration behind the displayed operation.
 		GoaMethod string
 		// HTTPClientBlocker explains which mounted contract the C4 wrapper cannot call.
@@ -121,13 +121,13 @@ type (
 	// slices represent a system without declarations for that layer.
 	evaluatedStoryLayer struct {
 		// Areas identifies the Story's business responsibilities in source order.
-		Areas []*genhighbay.StudioAreaItem
+		Areas []*genhighbay.StudioArea
 		// Flows preserves the steps, alternatives, examples, and decisions of each Story.
-		Flows []*genhighbay.StudioFlowItem
+		Flows []*genhighbay.StudioFlow
 		// PulseStreams enumerates the event topics declared in the design.
-		PulseStreams []*genhighbay.StudioPulseStreamItem
+		PulseStreams []*genhighbay.StudioPulseStream
 		// PulsePools enumerates the worker-pool jobs declared in the design.
-		PulsePools []*genhighbay.StudioPulsePoolItem
+		PulsePools []*genhighbay.StudioPulsePool
 	}
 
 	// StorySummary describes one evaluated domain Story in declaration order.

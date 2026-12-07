@@ -48,8 +48,8 @@ func TestMessageText(t *testing.T) {
 		{name: "a worker", payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Why two commits?"}, want: "@builder-1 Why two commits?"},
 		{
 			name: "free-form refinement of an existing Change Card",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Support CSV output too.", Context: genhighbay.NewContextRefineChange(
-				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-3"},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Support CSV output too.", Context: genhighbay.NewTeamMessageSubjectRefineChange(
+				&genhighbay.ChangeRevisionRef{ChangeID: "refunds", RequestRevision: "rev-3"},
 			)},
 			want: "@guide-1 Support CSV output too.\n\n**Revise this Change Card** (change `refunds`, latest request revision `rev-3`): Update the draft for this request and submit a revised Change Card with revise_change.",
 		},
@@ -57,8 +57,8 @@ func TestMessageText(t *testing.T) {
 			// Questions are named by their text, never by ID, and only the
 			// answers the draft lacks carry the revision instruction.
 			name: "answers the draft must implement beside answers it already implements",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Revise the draft.", Context: genhighbay.NewContextReviseAnswers(
-				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q3": "Nobody", "q2": "Manager approves", "q1": "Total charged"}},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Revise the draft.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q3": "Nobody", "q2": "Manager approves", "q1": "Total charged"}},
 			)},
 			answers: []controlplane.RequestedAnswer{
 				{Question: "What does the limit count?", Answer: "Total charged"},
@@ -74,8 +74,8 @@ func TestMessageText(t *testing.T) {
 		},
 		{
 			name: "answers taken back to what the draft implements",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Keep the plan.", Context: genhighbay.NewContextReviseAnswers(
-				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Total charged"}},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Keep the plan.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Total charged"}},
 			)},
 			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Implemented: true}},
 			want: "@guide-1 Keep the plan.\n\n**My answers are now what the draft already implements** (change `refunds`, request revision `rev-2`):" +
@@ -83,43 +83,43 @@ func TestMessageText(t *testing.T) {
 		},
 		{
 			name: "an architecture element of a change",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Why a queue?", Context: genhighbay.NewContextArchitectureElement(
-				&genhighbay.ArchitectureElementContext{ChangeID: &change, ElementID: "refunds.queue", ElementName: "Refund queue"},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Why a queue?", Context: genhighbay.NewTeamMessageSubjectArchitectureElement(
+				&genhighbay.ArchitectureElementRef{ChangeID: &change, ElementID: "refunds.queue", ElementName: "Refund queue"},
 			)},
 			want: "@guide-1 Why a queue?\n\n**About this architecture element:** Refund queue (`refunds.queue`), change `refunds`",
 		},
 		{
 			name: "an architecture element without a change",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Why a queue?", Context: genhighbay.NewContextArchitectureElement(
-				&genhighbay.ArchitectureElementContext{ElementID: "refunds.queue", ElementName: "Refund queue"},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Why a queue?", Context: genhighbay.NewTeamMessageSubjectArchitectureElement(
+				&genhighbay.ArchitectureElementRef{ElementID: "refunds.queue", ElementName: "Refund queue"},
 			)},
 			want: "@guide-1 Why a queue?\n\n**About this architecture element:** Refund queue (`refunds.queue`)",
 		},
 		{
 			name: "a Story flow",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Split this.", Context: genhighbay.NewContextStoryFlow(
-				&genhighbay.StoryFlowContext{ChangeID: &change, Story: "Refunds", FlowKey: &flow},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Split this.", Context: genhighbay.NewTeamMessageSubjectStoryFlow(
+				&genhighbay.StoryFlowRef{ChangeID: &change, Story: "Refunds", FlowKey: &flow},
 			)},
 			want: "@guide-1 Split this.\n\n**About this Story:** Refunds, flow `over-limit`, change `refunds`",
 		},
 		{
 			name: "a whole Story",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Split this.", Context: genhighbay.NewContextStoryFlow(
-				&genhighbay.StoryFlowContext{Story: "Refunds"},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Split this.", Context: genhighbay.NewTeamMessageSubjectStoryFlow(
+				&genhighbay.StoryFlowRef{Story: "Refunds"},
 			)},
 			want: "@guide-1 Split this.\n\n**About this Story:** Refunds",
 		},
 		{
 			name: "an architecture element sent to builder",
-			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Check retry policy here.", Context: genhighbay.NewContextArchitectureElement(
-				&genhighbay.ArchitectureElementContext{ChangeID: &change, ElementID: "refunds.queue", ElementName: "Refund queue"},
+			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Check retry policy here.", Context: genhighbay.NewTeamMessageSubjectArchitectureElement(
+				&genhighbay.ArchitectureElementRef{ChangeID: &change, ElementID: "refunds.queue", ElementName: "Refund queue"},
 			)},
 			want: "@builder-1 Check retry policy here.\n\n**About this architecture element:** Refund queue (`refunds.queue`), change `refunds`",
 		},
 		{
 			name: "a Story flow sent to team",
-			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Edge case note.", Context: genhighbay.NewContextStoryFlow(
-				&genhighbay.StoryFlowContext{ChangeID: &change, Story: "Refunds", FlowKey: &flow},
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Edge case note.", Context: genhighbay.NewTeamMessageSubjectStoryFlow(
+				&genhighbay.StoryFlowRef{ChangeID: &change, Story: "Refunds", FlowKey: &flow},
 			)},
 			want: "Edge case note.\n\n**About this Story:** Refunds, flow `over-limit`, change `refunds`",
 		},
@@ -139,15 +139,15 @@ func TestMessageText(t *testing.T) {
 		{name: "a worker no build has registered", payload: genhighbay.SendTeamMessagePayload{To: "test_writer", Text: "Hello"}, want: "not part of this project's team yet"},
 		{
 			name: "refine_change context sent to builder",
-			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise card", Context: genhighbay.NewContextRefineChange(
-				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-1"},
+			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise card", Context: genhighbay.NewTeamMessageSubjectRefineChange(
+				&genhighbay.ChangeRevisionRef{ChangeID: "refunds", RequestRevision: "rev-1"},
 			)},
 			want: "Send change authoring messages to the Architect.",
 		},
 		{
 			name: "revise_answers context sent to builder",
-			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise answers", Context: genhighbay.NewContextReviseAnswers(
-				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-1", Answers: map[string]string{"q1": "A"}},
+			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise answers", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-1", Answers: map[string]string{"q1": "A"}},
 			)},
 			want: "Send change authoring messages to the Architect.",
 		},
@@ -319,8 +319,8 @@ func TestSendMessageRefusals(t *testing.T) {
 		},
 		{
 			name: "Change Card authoring context sent to team refuses before starting guide",
-			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Revise card", Context: genhighbay.NewContextRefineChange(
-				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-1"},
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Revise card", Context: genhighbay.NewTeamMessageSubjectRefineChange(
+				&genhighbay.ChangeRevisionRef{ChangeID: "refunds", RequestRevision: "rev-1"},
 			)},
 			arrange: func(*testing.T, *Server, *teamFakes) {},
 			want:    "unprocessable",

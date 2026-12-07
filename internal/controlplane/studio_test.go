@@ -58,7 +58,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 	ansSSE := findAnswerByKey(snap1.DecisionAnswers, "keep_sse_timeline")
@@ -71,7 +71,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "rollback_gate",
-		Answer:          genhighbay.NewAnswerSelectedOption("Two-person hardware key quorum"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Two-person hardware key quorum"),
 	})
 	require.NoError(t, err)
 	ansDraft := findAnswerByKey(snapDraft.DecisionAnswers, "rollback_gate")
@@ -97,7 +97,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "rollback_gate",
-		Answer:          genhighbay.NewAnswerSelectedOption("Record confirmed rollbacks in audit_sink"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
 	})
 	require.NoError(t, err)
 	ansPending := findAnswerByKey(snapPending.DecisionAnswers, "rollback_gate")
@@ -118,7 +118,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		Fingerprint: "fp-audit-sink",
 	}
 	evalPartial.Decisions[1].Options[0].NoStructuralChange = true
-	evalPartial.Decisions[1].Options[0].Deltas = []*genhighbay.StudioProposedDeltaItem{}
+	evalPartial.Decisions[1].Options[0].Deltas = []*genhighbay.StudioProposedDelta{}
 	partialSource, _, _, module := studioTwoServiceDesign(t)
 	partialSource["go.mod"], partialSource["go.sum"] = module, studioBuildSeed.goSum
 	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "22222222222222222222222222222222", "design-v2-partial", evalPartial, partialSource)
@@ -175,7 +175,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card3.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
@@ -188,7 +188,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		designeval.CallSnap{GRPC: "fp-record-rollback"}
 	movedOption := evalMoved.Decisions[1].Options[0]
 	movedOption.Label = "Keep a rollback audit entry"
-	movedOption.Deltas = []*genhighbay.StudioProposedDeltaItem{
+	movedOption.Deltas = []*genhighbay.StudioProposedDelta{
 		{Op: "adds_call", Target: "intake", Detail: new("audit_sink"), Operation: new("record_rollback"), Transport: new("grpc")},
 		{Op: "removes_call", Target: "commander", Detail: new("audit_sink"), Operation: new("record_rollback"), Transport: new("grpc")},
 	}
@@ -282,7 +282,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 	reselected := findAnswerByKey(snapReselected.DecisionAnswers, "keep_sse_timeline")
@@ -297,7 +297,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewAnswerCustomAnswer("Stream timeline over HTTP SSE"),
+		Answer:          genhighbay.NewDecisionChoiceCustomAnswer("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 	words := findAnswerByKey(snapWords.DecisionAnswers, "keep_sse_timeline")
@@ -343,7 +343,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		ChangeID:        cardA.ChangeID,
 		RequestRevision: cardA.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 
@@ -372,10 +372,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 
 	revRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardB.ChangeID,
 		ReviewedRevision: cardA.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "alert_ingestion",
 				Kind:        "needs_decision",
@@ -413,10 +413,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.ErrorContains(t, err, revRes.Findings[0].ID)
 
 	findingID := revRes.Findings[0].ID
-	evalB.Decisions = append(evalB.Decisions, &genhighbay.StudioDecisionItem{
+	evalB.Decisions = append(evalB.Decisions, &genhighbay.StudioDecision{
 		Key: "alert_retry_window", FlowKey: "auto_triage_and_rollback",
 		Prompt: "How long should repeated alerts be ignored?", AddressesFindingID: &findingID,
-		Options: []*genhighbay.StudioDecisionOptionItem{{
+		Options: []*genhighbay.StudioDecisionOption{{
 			Label:              "15 minutes",
 			Commitment:         new("Ignore repeated paging alerts for fifteen minutes."),
 			NoStructuralChange: true,
@@ -434,7 +434,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		ChangeID:        cardB.ChangeID,
 		RequestRevision: cardB.RequestRevision,
 		DecisionKey:     "alert_retry_window",
-		Answer:          genhighbay.NewAnswerSelectedOption("15 minutes"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("15 minutes"),
 	})
 	require.NoError(t, err)
 
@@ -454,7 +454,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		ChangeID:        agreed.ChangeID,
 		RequestRevision: agreed.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 	answer := findAnswerByKey(answered.DecisionAnswers, "keep_sse_timeline")
@@ -470,10 +470,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	// proposal without changing the result of an agreement retry.
 	require.NotNil(t, agreed.EarlyAgreementReview)
 	lateRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         agreed.ChangeID,
 		ReviewedRevision: agreed.EarlyAgreementReview.ProposalRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "intake",
 				Kind:        "needs_decision",
@@ -528,10 +528,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	})
 	require.NoError(t, err)
 	sameFamRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardC.ChangeID,
 		ReviewedRevision: cardC.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "same_model_family", sameFamRes.SkepticStatus)
@@ -592,10 +592,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardR2.ChangeID,
 		ReviewedRevision: cardR2.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "autonomous_mitigation",
 				Kind:        "needs_decision",
@@ -623,10 +623,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 
 	replayRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardR3.ChangeID,
 		ReviewedRevision: cardR1.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "autonomous_mitigation",
 				Kind:        "reviewed",
@@ -675,10 +675,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 
 	collRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardColl2.ChangeID,
 		ReviewedRevision: cardColl1.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "intake",
 				Kind:        "needs_decision",
@@ -738,10 +738,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 
 	edgeSnapRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardEdge2.ChangeID,
 		ReviewedRevision: cardEdge1.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "read_intake",
 				Kind:        "needs_decision",
@@ -809,10 +809,10 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	assert.Equal(t, "skeptic", waiting.Unread[0].Role)
 
 	review := &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
-		Findings: []*genhighbay.SkepticFindingInput{
+		Findings: []*genhighbay.ReportedSkepticFinding{
 			{
 				TargetKey:   "webhook_arrives",
 				Kind:        "needs_decision",
@@ -871,12 +871,12 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 
 	linkedDesign := baseStudioSystemEval()
 	linkedID := reviewed.Findings[0].ID
-	linkedDesign.Decisions = append(linkedDesign.Decisions, &genhighbay.StudioDecisionItem{
+	linkedDesign.Decisions = append(linkedDesign.Decisions, &genhighbay.StudioDecision{
 		Key:                "duplicate_alert_window",
 		FlowKey:            "auto_triage_and_rollback",
 		Prompt:             "How long should repeated alerts be ignored?",
 		AddressesFindingID: &linkedID,
-		Options: []*genhighbay.StudioDecisionOptionItem{
+		Options: []*genhighbay.StudioDecisionOption{
 			{Label: "Ignore for five minutes", NoStructuralChange: true},
 		},
 	})
@@ -933,7 +933,7 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 		Analysis:         studioCP1RevisionAnalysis(linked.Examples),
 	})
 	require.NoError(t, err)
-	review.Findings = []*genhighbay.SkepticFindingInput{{
+	review.Findings = []*genhighbay.ReportedSkepticFinding{{
 		TargetKey:   "alert_ingestion",
 		Kind:        "needs_decision",
 		Title:       "Late correction",
@@ -950,10 +950,10 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	assert.Equal(t, "skeptic", awaitingCurrent.Unread[0].Role)
 
 	current, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         next.ChangeID,
 		ReviewedRevision: next.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	assert.True(t, current.Findings[0].StaleTarget)
@@ -998,13 +998,13 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	escalateKey := "escalate"
 	evalDraft := baseStudioSystemEval()
 	evalDraft.Decisions = nil
-	evalDraft.Flows = append(evalDraft.Flows, &genhighbay.StudioFlowItem{
+	evalDraft.Flows = append(evalDraft.Flows, &genhighbay.StudioFlow{
 		Key:      escalateKey,
 		Title:    "Draft secondary escalation",
 		Complete: false,
-		Steps:    []*genhighbay.StudioFlowStepItem{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
+		Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
 	})
-	evalDraft.Diagnostics = []*genhighbay.StudioDesignDiagnosticItem{
+	evalDraft.Diagnostics = []*genhighbay.StudioDesignDiagnostic{
 		{
 			Code:      "unresolved_key",
 			FlowKey:   &escalateKey,
@@ -1053,10 +1053,10 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 
 	skepticCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "skeptic-1", Kind: CallerSkeptic})
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	afterReview, err := cp.assignmentGenerations(t.Context())
@@ -1125,10 +1125,10 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	assert.Contains(t, gotGens, genA)
 
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardB.ChangeID,
 		ReviewedRevision: cardB.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	afterReviewB, err := cp.assignmentGenerations(t.Context())
@@ -1142,7 +1142,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	intakeKey := "intake"
 	evalIncomplete := baseStudioSystemEval()
 	evalIncomplete.Decisions = nil
-	evalIncomplete.Diagnostics = []*genhighbay.StudioDesignDiagnosticItem{
+	evalIncomplete.Diagnostics = []*genhighbay.StudioDesignDiagnostic{
 		{
 			Code:      "missing_service_doc",
 			TargetKey: &intakeKey,
@@ -1169,10 +1169,10 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 
 	var svcErr *goa.ServiceError
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardC.ChangeID,
 		ReviewedRevision: cardC.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
@@ -1197,19 +1197,19 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 
 	// Submitting against C's earlier incomplete revision remains rejected even after C becomes complete.
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardC.ChangeID,
 		ReviewedRevision: cardC.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
 
 	reviewC2, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardC.ChangeID,
 		ReviewedRevision: revisedC.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, reviewC2.SkepticStatus)
@@ -1246,10 +1246,10 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusDidNotRun, snapLegacy.SkepticStatus)
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         legacyCard.ChangeID,
 		ReviewedRevision: legacyCard.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
@@ -1265,10 +1265,10 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	})
 	require.NoError(t, err)
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         propCardA.ChangeID,
 		ReviewedRevision: propCardA.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	confirmedPropA, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
@@ -1316,19 +1316,19 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	assert.Equal(t, skepticStatusRunning, derefStr(withPropC.ProposedRevision.SkepticStatus))
 
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         confirmedPropA.ChangeID,
 		ReviewedRevision: revPropB,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName(), "replaced pre-fix incomplete proposal B must remain unprocessable")
 
 	lateReviewA, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.SkepticRecheckInput{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         confirmedPropA.ChangeID,
 		ReviewedRevision: confirmedPropA.RequestRevision,
-		Findings:         []*genhighbay.SkepticFindingInput{},
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusRunning, lateReviewA.SkepticStatus, "valid late review of confirmed A succeeds without marking C reviewed")

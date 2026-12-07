@@ -60,7 +60,7 @@ var _ = Service("orders", func() {
 // them; no caller bypasses the card's persistence or revision checks.
 func seedArchitectureRefreshForTest(
 	t *testing.T, cp *ControlPlane, caller context.Context, systemName string,
-) *genhighbay.StoryRefreshResult {
+) *genhighbay.StoryRefresh {
 	t.Helper()
 	principal, ok := PrincipalFromContext(caller)
 	require.True(t, ok, "the saved refresh belongs to an authenticated caller")
@@ -85,19 +85,19 @@ func architectureSnapshotForTest(digest, systemName string) *savedArchitecture {
 	agentID := "agent:" + systemName + ".refund_agent"
 	return &savedArchitecture{
 		DesignDigest: digest, SystemName: systemName,
-		Containers: []*genhighbay.C4ContainerItem{
+		Containers: []*genhighbay.C4Container{
 			{ID: serviceID, Name: systemName, Kind: "service", Description: "Public Orders HTTP and MCP service"},
 			{ID: "toolset:refund_tools", Name: "refund_tools", Kind: "toolset", Description: "Order lookup and payment refund tools"},
 			{ID: agentID, Name: "refund_agent", Kind: "agent", Description: "Executes durable order refund workflows"},
 		},
-		Edges: []*genhighbay.C4EdgeItem{
+		Edges: []*genhighbay.C4Edge{
 			{FromID: serviceID, ToID: agentID, Protocol: "Goa-AI Agent Workflow"},
 			{FromID: agentID, ToID: "toolset:refund_tools", Protocol: "Goa-AI Toolset"},
 		},
-		AgentPolicies: []*genhighbay.AgentPolicyItem{{
+		AgentPolicies: []*genhighbay.AgentPolicy{{
 			AgentID: agentID, MaxExecutionSeconds: 120, MaxToolCalls: 6, MaxRecoveryTurns: 2,
 		}},
-		Tools: []*genhighbay.ToolContractItem{{
+		Tools: []*genhighbay.ToolContract{{
 			ID: systemName + ".refund_agent/refund_tools.issue_refund", Toolset: systemName + ".refund_tools",
 			Name: "issue_refund", Description: "Issue a payment refund",
 			ArgsSchema:     "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"order_id\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"order_id\"\n          ],\n          \"type\": \"object\"\n        }",

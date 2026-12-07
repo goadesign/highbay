@@ -56,7 +56,7 @@ func TestDraftedBeforeDropMatchesOnlyAgreedProvenance(t *testing.T) {
 		{name: "no saved provenance", agreed: true, dropped: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			record := storedChangeCard{card: &genhighbay.ChangeCardResult{
+			record := storedChangeCard{card: &genhighbay.ChangeCard{
 				Status: StatusNeedsConfirmation, RequestRevision: "revision",
 			}}
 			if tc.agreed {
@@ -119,7 +119,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		require.True(t, ok)
 		return started
 	}
-	revise := func(op *string) *genhighbay.ChangeCardResult {
+	revise := func(op *string) *genhighbay.ChangeCard {
 		t.Helper()
 		examples := make([]*genhighbay.CP1RevisionAnalysisExample, 0, len(card.Examples))
 		for _, example := range card.Examples {
@@ -142,14 +142,14 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		require.NotNil(t, revised.ProposedRevision)
 		return revised
 	}
-	confirm := func(revised *genhighbay.ChangeCardResult) (*genhighbay.ChangeCardResult, error) {
+	confirm := func(revised *genhighbay.ChangeCard) (*genhighbay.ChangeCard, error) {
 		t.Helper()
 		return cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 			Answers: card.Answers, Examples: revised.ProposedRevision.Examples,
 		})
 	}
-	readSnapshot := func(revised *genhighbay.ChangeCardResult) *genhighbay.StudioSnapshotResult {
+	readSnapshot := func(revised *genhighbay.ChangeCard) *genhighbay.StudioSnapshot {
 		t.Helper()
 		proposal := revised.ProposedRevision.RequestRevision
 		snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -263,7 +263,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	assert.Nil(t, beforeCard.ProposedRevision)
 	before := read(false)
 	assert.True(t, before.InForce)
-	assert.Equal(t, genhighbay.BuildTakingKindDropped, before.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindDropped, before.Taking.Kind())
 	started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID: card.ChangeID, RequestRevision: beforeCard.RequestRevision,
 	})
@@ -276,7 +276,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	assert.Nil(t, afterCard.ProposedRevision)
 	after := read(false)
 	assert.True(t, after.InForce)
-	assert.Equal(t, genhighbay.BuildTakingKindBuilding, after.Taking.Kind())
+	assert.Equal(t, genhighbay.BuildDispositionKindBuilding, after.Taking.Kind())
 	assert.False(t, after.Builder.Read)
 	assert.False(t, after.TestWriter.Read)
 	assert.Zero(t, after.TestWriter.Report)

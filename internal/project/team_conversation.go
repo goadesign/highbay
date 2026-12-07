@@ -269,7 +269,7 @@ func messageText(
 // messageContext says, in Markdown the recipient can act on, what on the page
 // the user's message is about. It is empty when the message carries no
 // context. answers are the recorded answers of a revise_answers context.
-func messageContext(context genhighbay.Context, answers []controlplane.RequestedAnswer) string {
+func messageContext(context genhighbay.TeamMessageSubject, answers []controlplane.RequestedAnswer) string {
 	var text strings.Builder
 	if refine, ok := context.AsRefineChange(); ok {
 		text.WriteString("\n\n**Revise this Change Card** (change `" + refine.ChangeID +
@@ -303,7 +303,7 @@ func messageContext(context genhighbay.Context, answers []controlplane.Requested
 // implements follow, so the guide keeps accepting them, which revise_change
 // also requires; when there are no others, the user has taken back an earlier
 // request and no revision is needed.
-func answersContext(requested *genhighbay.ReviseAnswersContext, answers []controlplane.RequestedAnswer) string {
+func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []controlplane.RequestedAnswer) string {
 	var waiting, kept strings.Builder
 	for _, answer := range answers {
 		line := "\n- " + answer.Question + " → " + answer.Answer

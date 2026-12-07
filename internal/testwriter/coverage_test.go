@@ -24,13 +24,13 @@ func TestCoverageReferences(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		rows     []*genhighbay.TestCoverageStatement
-		examples []*genhighbay.ExampleItem
+		examples []*genhighbay.AcceptanceExample
 		want     string
 	}{
-		{name: "not stated", rows: []*genhighbay.TestCoverageStatement{}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}},
-		{name: "question", rows: []*genhighbay.TestCoverageStatement{row("refund", q, nil)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}},
-		{name: "example", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, e)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}},
-		{name: "many scenarios per requirement", rows: []*genhighbay.TestCoverageStatement{row("refund", q, e), row("tax_boundary", q, nil)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}},
+		{name: "not stated", rows: []*genhighbay.TestCoverageStatement{}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}},
+		{name: "question", rows: []*genhighbay.TestCoverageStatement{row("refund", q, nil)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}},
+		{name: "example", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, e)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}},
+		{name: "many scenarios per requirement", rows: []*genhighbay.TestCoverageStatement{row("refund", q, e), row("tax_boundary", q, nil)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}},
 		{name: "studio flow examples with empty card examples and shared local key", rows: []*genhighbay.TestCoverageStatement{
 			row("flow_a", nil, []genhighbay.TestCoverageReference{"happy_path", "only_a"}),
 			row("flow_b", nil, []genhighbay.TestCoverageReference{"happy_path", "only_b"}),
@@ -41,13 +41,13 @@ func TestCoverageReferences(t *testing.T) {
 		{name: "extra scenario cannot claim flow-scoped example", rows: []*genhighbay.TestCoverageStatement{
 			row("extra_boundary", nil, []genhighbay.TestCoverageReference{"only_a"}),
 		}, want: `example "only_a" outside`},
-		{name: "unknown question", rows: []*genhighbay.TestCoverageStatement{row("refund", []genhighbay.TestCoverageReference{"other"}, nil)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}, want: `question "other" outside`},
-		{name: "unknown example", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, []genhighbay.TestCoverageReference{"other"})}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}, want: `example "other" outside`},
-		{name: "duplicate scenario", rows: []*genhighbay.TestCoverageStatement{row("refund", q, nil), row("refund", nil, e)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}, want: "more than one"},
-		{name: "duplicate question", rows: []*genhighbay.TestCoverageStatement{row("refund", []genhighbay.TestCoverageReference{"tax", "tax"}, nil)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}, want: `repeats question "tax"`},
-		{name: "duplicate example", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, []genhighbay.TestCoverageReference{"check_01", "check_01"})}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}, want: `repeats example "check_01"`},
+		{name: "unknown question", rows: []*genhighbay.TestCoverageStatement{row("refund", []genhighbay.TestCoverageReference{"other"}, nil)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}, want: `question "other" outside`},
+		{name: "unknown example", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, []genhighbay.TestCoverageReference{"other"})}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}, want: `example "other" outside`},
+		{name: "duplicate scenario", rows: []*genhighbay.TestCoverageStatement{row("refund", q, nil), row("refund", nil, e)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}, want: "more than one"},
+		{name: "duplicate question", rows: []*genhighbay.TestCoverageStatement{row("refund", []genhighbay.TestCoverageReference{"tax", "tax"}, nil)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}, want: `repeats question "tax"`},
+		{name: "duplicate example", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, []genhighbay.TestCoverageReference{"check_01", "check_01"})}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}, want: `repeats example "check_01"`},
 		{name: "duplicate flow example", rows: []*genhighbay.TestCoverageStatement{row("flow_a", nil, []genhighbay.TestCoverageReference{"happy_path", "happy_path"})}, want: `repeats example "happy_path"`},
-		{name: "no requirement", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, nil)}, examples: []*genhighbay.ExampleItem{{ID: "check_01"}}, want: "no question or example"},
+		{name: "no requirement", rows: []*genhighbay.TestCoverageStatement{row("refund", nil, nil)}, examples: []*genhighbay.AcceptanceExample{{ID: "check_01"}}, want: "no question or example"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := ValidateCoverageReferences(tc.rows,

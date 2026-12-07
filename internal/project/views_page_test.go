@@ -294,7 +294,7 @@ func TestViewsPageReadsNeedTheSameOriginMark(t *testing.T) {
 	exchange.Header.Set("Origin", vp.state.Origin())
 	exchanged, err := http.DefaultClient.Do(exchange)
 	require.NoError(t, err)
-	var session genproject.BrowserSessionResult
+	var session genproject.BrowserSession
 	require.NoError(t, json.NewDecoder(exchanged.Body).Decode(&session))
 	require.NoError(t, exchanged.Body.Close())
 	require.Equal(t, http.StatusCreated, exchanged.StatusCode)
@@ -563,7 +563,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 		SavedChoices:     map[string]*genhighbay.RoleAgentChoice{},
 		DismissedNotices: []string{},
 	}
-	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 		Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
 			Role: "builder", Handle: "builder-refunds", Kind: "permission", Summary: "Permission requested",
 		}),

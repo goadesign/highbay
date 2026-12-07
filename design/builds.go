@@ -72,6 +72,7 @@ var TestsNotYetAccepted = Type("TestsNotYetAccepted", func() {
 var TestWriterProgress = Type("TestWriterProgress", func() {
 	Description("Where the test writer's assignment for one build stands.")
 	OneOf("tests", "The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it.", func() {
+		TypeName("WrittenTestProgress")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("not_used", TestsNotUsed)
@@ -122,7 +123,7 @@ var BuildPassed = Type("BuildPassed", func() {
 	Attribute("candidate_commit", String, "The builder's commit the run passed.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("candidate_branch", String, "The build's builder branch, highbay/build-<n>, where this commit was verified.")
 	OneOf("tests", "written_tests with the accepted tests' commit to merge after the builder's; evaluator when the project verifies with its stored evaluator, whose tests are not merged.", func() {
-		TypeName("BuildPassedTestSource")
+		TypeName("MergeableTestSuite")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "source")
 		Attribute("evaluator", OperatorEvaluatorTests)
@@ -144,8 +145,8 @@ var BuildDropped = Type("BuildDropped", func() {
 	Required("kept_branches")
 })
 
-// BuilderSliceProgressItem reports one per-service implementation slice in an adaptive multi-service build.
-var BuilderSliceProgressItem = Type("BuilderSliceProgressItem", func() {
+// BuilderSliceProgress reports one per-service implementation slice in an adaptive multi-service build.
+var BuilderSliceProgress = Type("BuilderSliceProgress", func() {
 	Description("Observed assignment, immutable base_generation, check verdict, and branch state of one service slice in a build.")
 	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice.", func() { MinLength(1) })
 	Attribute("state", String, "Slice lifecycle state: queued, active, checked, or needs_changes.", func() {
@@ -172,7 +173,7 @@ var EarlyAgreementReview = Type("EarlyAgreementReview", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Attribute("reported", Boolean, "True after the Skeptic submitted the waived review, including a review with no findings.")
-	Attribute("late_findings", ArrayOf(SkepticFindingItem), "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.")
+	Attribute("late_findings", ArrayOf(SkepticFinding), "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.")
 	Required("proposal_revision", "reported", "late_findings")
 })
 
@@ -185,19 +186,19 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("base_generation", Int, "Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.", func() {
 		Minimum(0)
 	})
-	Attribute("slices", ArrayOf(BuilderSliceProgressItem), "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.")
+	Attribute("slices", ArrayOf(BuilderSliceProgress), "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.")
 	Attribute("builder", BuilderProgress, "The builder's assignment.")
 	Attribute("test_writer", TestWriterProgress, "The test writer's assignment.")
 	Attribute("required_test_count", Int, "Number of finished flows in the agreed Story. Zero means no test of this change's Story was required.", func() { Minimum(0) })
 	Attribute("required_tests", ArrayOf(RequiredTest), "Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.")
 	Attribute("answers", ArrayOfRequired(ConfirmedAnswer), "Confirmed answers saved when this build started; later revisions do not replace them.")
-	Attribute("examples", ArrayOfRequired(ExampleItem), "Examples saved when this build started; later revisions do not replace them.")
+	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Examples saved when this build started; later revisions do not replace them.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.")
 	OneOf("taking", "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
-		TypeName("BuildTaking")
+		TypeName("BuildDisposition")
 		Attribute("building", BuildBuilding)
 		Attribute("passed", BuildPassed)
 		Attribute("merged", BuildMerged)
@@ -217,6 +218,7 @@ var ChangeBuild = Type("ChangeBuild", func() {
 	Attribute("change_id", String, "Change Card identifier.")
 	Attribute("drafted_before_drop", Boolean, "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: start_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. start_build rechecks concurrent changes.")
 	OneOf("build", "not_started when the change has no usable build for the current test source; start a new build on the views page. Otherwise started with the usable build.", func() {
+		TypeName("ChangeBuildState")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("not_started", BuildNotStarted)
@@ -248,6 +250,7 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.")
 	Attribute("read", Boolean, "True once you read this assignment in full with get_builder_assignment.")
 	OneOf("written_tests", "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.", func() {
+		TypeName("AcceptedTestSnapshot")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("not_used", TestsNotUsed)
@@ -289,7 +292,7 @@ var BuilderAssignmentWait = Type("BuilderAssignmentWait", func() {
 // TestWriterAssignmentWait is the test writer's assignment list when a wait ends.
 var TestWriterAssignmentWait = Type("TestWriterAssignmentWait", func() {
 	Description("The test writer's assignment list when wait_for_test_writer_assignment returned, with the version that names it.")
-	Attribute("assignments", ArrayOf(TestWriterAssignmentItem), "The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.")
+	Attribute("assignments", ArrayOf(TestWriterAssignmentSummary), "The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.")
 	Attribute("version", String, "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.")
 	Required("assignments", "version")
 })
@@ -315,8 +318,8 @@ var ConfirmedAnswer = Type("ConfirmedAnswer", func() {
 	Required("id", "question", "answer")
 })
 
-// TestWriterAssignmentItem summarizes one of the test writer's assignments.
-var TestWriterAssignmentItem = Type("TestWriterAssignmentItem", func() {
+// TestWriterAssignmentSummary summarizes one of the test writer's assignments.
+var TestWriterAssignmentSummary = Type("TestWriterAssignmentSummary", func() {
 	Description("One of the test writer's assignments as list_test_writer_assignments reports it.")
 	Attribute("change_id", String, "Change Card the tests are for; get_test_writer_assignment takes it.")
 	Attribute("request_revision", String, "Change Card revision the tests are for.")
@@ -328,7 +331,7 @@ var TestWriterAssignmentItem = Type("TestWriterAssignmentItem", func() {
 // TestWriterAssignmentList lists the test writer's assignments.
 var TestWriterAssignmentList = Type("TestWriterAssignmentList", func() {
 	Description("The test writer's assignment for the project's open build while that build needs the test writer; empty otherwise.")
-	Attribute("assignments", ArrayOf(TestWriterAssignmentItem), "The open build's assignment while it needs this role; empty otherwise.")
+	Attribute("assignments", ArrayOf(TestWriterAssignmentSummary), "The open build's assignment while it needs this role; empty otherwise.")
 	Required("assignments")
 })
 
@@ -342,10 +345,10 @@ var TestWriterAssignment = Type("TestWriterAssignment", func() {
 	Attribute("findings", ArrayOf(String), "Highbay's findings, one problem per item, with no absolute path: as many as progress gives in finding_count when its state is needs_changes, and none in any other state. Fix them in working_folder, then report again.")
 	Attribute("working_folder", String, "Folder to write the tests in: your own working copy of the project, .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit there: Highbay commits what it accepts.")
 	Attribute("design_source", String, "The canonical design source as agreed at request_revision, copied when this build started; later revisions do not change it.")
-	Attribute("stories", ArrayOf(StorySummaryItem), "The Story as agreed at request_revision, in declaration order. It does not change when the change is revised later.")
+	Attribute("stories", ArrayOf(StorySummary), "The Story as agreed at request_revision, in declaration order. It does not change when the change is revised later.")
 	Attribute("required_tests", ArrayOf(RequiredTest), "One test per finished flow of stories, in declaration order; unfinished flows require none.")
 	Attribute("answers", ArrayOf(ConfirmedAnswer), "Each question of the change as agreed at request_revision with the answer the user confirmed, in question order, copied when this build started; empty when the agreed revision asked none. The tests must hold the service to every answer.")
-	Attribute("examples", ArrayOf(ExampleItem), "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.")
+	Attribute("examples", ArrayOf(AcceptanceExample), "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.")
 	Attribute("preserved_behaviors", ArrayOf(String), "The existing behaviors the change as agreed at request_revision keeps, copied when this build started; empty when it names none. The tests must hold the service to each.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "Statements submitted with the latest report, retained for correction after findings or a check that could not run; empty before any report or when none were stated.")
 	Required("change_id", "request_revision", "in_force", "progress", "findings", "working_folder", "design_source", "stories", "required_tests", "answers", "examples", "preserved_behaviors", "coverage_statements")
@@ -371,7 +374,7 @@ func buildMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "Confirmed Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "The Change Card's agreed revision, the one in force (not a waiting proposal's).", func() { MinLength(1) })
-			Attribute("replaces", ReplacedBuild, "The open build of this same change the page showed when the user confirmed building it again. Required while no verification of the open build has passed, and validated against the current open build whenever supplied.")
+			Attribute("replaces", OpenBuildIdentity, "The open build of this same change the page showed when the user confirmed building it again. Required while no verification of the open build has passed, and validated against the current open build whenever supplied.")
 			Attribute("choices", MapOf(String, RoleAgentChoice, func() { Key(func() { Enum("builder", "test_writer") }) }), "Builder and Tester preferences saved before the build is published. Missing workers launch with the current preferences or installed cross-family defaults. This input never changes or starts a design role.")
 			Required("change_id", "request_revision")
 		})
@@ -551,7 +554,7 @@ func buildMethods() {
 			Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning.")
 			Required("change_id", "request_revision", "coverage_statements")
 		})
-		Result(TestWriterAssignmentItem)
+		Result(TestWriterAssignmentSummary)
 		Error("not_found", ErrorResult, "You have no test assignment for this change_id.")
 		Error("conflict", ErrorResult, "request_revision is not the revision of your test assignment (read it again with get_test_writer_assignment), or no test writer is used because the project has stored verification settings. Nothing changed.")
 		Error("no_build", ErrorResult, "The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")

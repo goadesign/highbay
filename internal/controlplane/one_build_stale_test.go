@@ -87,7 +87,7 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 	}
 	oldRead, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildKindNotStarted, oldRead.Build.Kind())
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, oldRead.Build.Kind())
 	assignments, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	require.Len(t, assignments.Assignments, 1)
@@ -104,7 +104,7 @@ func TestOneBuildLeavesLegacyPerChangeFilesUnread(t *testing.T) {
 	require.NoError(t, os.WriteFile(legacy, []byte("{"), 0o600))
 	read, err := cp.GetBuild(asCaller("alice@example.com", CallerUser), &genhighbay.GetBuildPayload{ChangeID: "old"})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildKindNotStarted, read.Build.Kind())
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
 	listed, err := cp.ListChanges(asCaller("alice@example.com", CallerGuide))
 	require.NoError(t, err)
 	require.Len(t, listed.Changes, 1)

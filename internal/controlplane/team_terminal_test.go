@@ -152,7 +152,7 @@ func TestRoleTerminalStream(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusSwitchingProtocols, status)
 		for _, typed := range []string{"go test ./...\r", "\x03"} {
-			input := genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte(typed)})
+			input := genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte(typed)})
 			require.NoError(t, stream.Send(&genhighbay.TerminalClientFrame{ClientFrame: input}))
 			frame, err := stream.Recv()
 			require.NoError(t, err)
@@ -257,7 +257,7 @@ func TestRoleTerminalStreamClosesItsConnection(t *testing.T) {
 			}
 		})
 		// One frame each way proves the stream is up before it is ended.
-		input := genhighbay.NewClientFrameInput(&genhighbay.TerminalInputFrame{Data: []byte("ls")})
+		input := genhighbay.NewTerminalClientEventInput(&genhighbay.TerminalInputFrame{Data: []byte("ls")})
 		require.NoError(t, conn.WriteJSON(genhighbayclient.NewAttachRoleTerminalStreamingBody(&genhighbay.TerminalClientFrame{ClientFrame: input})))
 		_, _, err = conn.ReadMessage()
 		require.NoError(t, err)

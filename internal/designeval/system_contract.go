@@ -57,27 +57,27 @@ type (
 		Structural StructuralSnapshot `json:"structural"`
 
 		// Areas lists declared Story domain Areas in declaration order.
-		Areas []*genhighbay.StudioAreaItem `json:"areas,omitempty"`
+		Areas []*genhighbay.StudioArea `json:"areas,omitempty"`
 
 		// Flows lists declared causal Flows (complete and draft) in declaration order.
-		Flows []*genhighbay.StudioFlowItem `json:"flows,omitempty"`
+		Flows []*genhighbay.StudioFlow `json:"flows,omitempty"`
 
 		// Decisions lists all declared Decision Pins across Flows in declaration order.
-		Decisions []*genhighbay.StudioDecisionItem `json:"decisions,omitempty"`
+		Decisions []*genhighbay.StudioDecision `json:"decisions,omitempty"`
 
 		// TraceTicks lists compiled Step-through TraceTickItems across Flows,
 		// Branches, and Examples.
-		TraceTicks []*genhighbay.TraceTickItem `json:"trace_ticks,omitempty"`
+		TraceTicks []*genhighbay.TraceTick `json:"trace_ticks,omitempty"`
 
 		// ServiceContracts lists per-service Contract Sheet summaries (methods,
 		// agents, tools, streams, pools, and generated isolated client packages).
-		ServiceContracts []*genhighbay.StudioServiceContractItem `json:"service_contracts,omitempty"`
+		ServiceContracts []*genhighbay.StudioServiceContract `json:"service_contracts,omitempty"`
 
 		// PulseStreams lists declared story/pulse Streams and topic payload types.
-		PulseStreams []*genhighbay.StudioPulseStreamItem `json:"pulse_streams,omitempty"`
+		PulseStreams []*genhighbay.StudioPulseStream `json:"pulse_streams,omitempty"`
 
 		// PulsePools lists declared story/pulse Worker Pools and job payload types.
-		PulsePools []*genhighbay.StudioPulsePoolItem `json:"pulse_pools,omitempty"`
+		PulsePools []*genhighbay.StudioPulsePool `json:"pulse_pools,omitempty"`
 
 		// ParsedDocs holds the raw designdoc inventory and @symbol references.
 		ParsedDocs *designdoc.ParsedDocs `json:"parsed_docs,omitempty"`
@@ -85,7 +85,7 @@ type (
 		// Diagnostics lists all structured 4-layer evaluation diagnostics
 		// (compile_error, unresolved_key, missing_c4_edge, option_mismatch,
 		// missing_doc_anchor, missing_service_doc).
-		Diagnostics []*genhighbay.StudioDesignDiagnosticItem `json:"diagnostics,omitempty"`
+		Diagnostics []*genhighbay.StudioDesignDiagnostic `json:"diagnostics,omitempty"`
 	}
 
 	// ContractFilesClosure bundles the immutable contract files ({design/**/*.go,
@@ -255,12 +255,12 @@ func AffectedServices(
 		return nil
 	}
 	declared := make(map[string]bool, len(after.ServiceContracts))
-	afterBySvc := make(map[string]*genhighbay.StudioServiceContractItem, len(after.ServiceContracts))
+	afterBySvc := make(map[string]*genhighbay.StudioServiceContract, len(after.ServiceContracts))
 	for _, sc := range after.ServiceContracts {
 		declared[sc.ServiceKey] = true
 		afterBySvc[sc.ServiceKey] = sc
 	}
-	beforeBySvc := make(map[string]*genhighbay.StudioServiceContractItem)
+	beforeBySvc := make(map[string]*genhighbay.StudioServiceContract)
 	if before != nil {
 		for _, sc := range before.ServiceContracts {
 			beforeBySvc[sc.ServiceKey] = sc
@@ -363,13 +363,13 @@ func hasHiddenSegment(cleanPath string) bool {
 }
 
 // sameServiceSliceInputs reports whether beforeContract and afterContract have
-// identical C4 container fingerprints, evaluated StudioServiceContractItem
+// identical C4 container fingerprints, evaluated StudioServiceContract
 // declarations (transports, methods, agents, tools, streams, pools, isolated
 // clients), structural cross-container calls, and Flow Examples touching this
 // service or its hosted Areas.
 func sameServiceSliceInputs(
-	before *SystemEvaluation, beforeContract *genhighbay.StudioServiceContractItem,
-	after *SystemEvaluation, afterContract *genhighbay.StudioServiceContractItem,
+	before *SystemEvaluation, beforeContract *genhighbay.StudioServiceContract,
+	after *SystemEvaluation, afterContract *genhighbay.StudioServiceContract,
 ) bool {
 	var beforeKey, afterKey string
 	if beforeContract.ContainerKey != nil {
@@ -431,8 +431,8 @@ func sameContainerCalls(beforeCalls, afterCalls map[string]CallSnap, containerKe
 // serviceFlowExamples collects the ordered Flow Examples of every Flow whose
 // steps host an Area in sc.AreaKeys or call sc.ServiceKey.
 func serviceFlowExamples(
-	eval *SystemEvaluation, sc *genhighbay.StudioServiceContractItem,
-) []*genhighbay.StudioFlowExampleItem {
+	eval *SystemEvaluation, sc *genhighbay.StudioServiceContract,
+) []*genhighbay.StudioFlowExample {
 	if eval == nil || sc == nil {
 		return nil
 	}
@@ -440,7 +440,7 @@ func serviceFlowExamples(
 	for _, a := range sc.AreaKeys {
 		areas[a] = true
 	}
-	var out []*genhighbay.StudioFlowExampleItem
+	var out []*genhighbay.StudioFlowExample
 	for _, f := range eval.Flows {
 		touches := false
 		for _, st := range f.Steps {
