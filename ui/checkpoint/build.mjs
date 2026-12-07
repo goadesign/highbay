@@ -1,7 +1,7 @@
 // build.mjs derives ui/checkpoint/src/types.ts from the Goa-generated HTTP
 // contract (gen/http/openapi3.json): the request types, route table and
 // result types and validators for the operations available to the views page.
-// It then compiles the views page (React, shadcn/ui and xterm) into
+// It then compiles the views page (React, Radix and xterm) into
 // internal/controlplane/checkpoint.html, which the Highbay server serves at
 // /views, and writes the SHA-256 digest of the page's one inline script to
 // internal/controlplane/views_page_script_gen.go for the page's security
@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
+import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -726,21 +727,33 @@ export function is${name}(value: unknown): value is ${name} {
 `;
 }
 
+const pageShell = `  <div id="highbay-checkpoint-root" data-session="starting">
+    <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-checkpoint-view">Skip to the current stage</a>
+    <p id="highbay-checkpoint-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
+    <div id="highbay-checkpoint-notices"></div>
+    <div id="highbay-checkpoint-view" data-stage="starting" tabindex="-1"></div>
+  </div>`;
+
 async function buildArtifacts() {
+  checkWorkspaceArchitecture(__dirname, pageShell);
   const generatedTypesTs = generateTypesModule(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
   if (!checkOnly) {
     fs.writeFileSync(typesTsPath, generatedTypesTs, "utf8");
   }
 
-  const xtermCssPath = path.join(__dirname, "node_modules/@xterm/xterm/css/xterm.css");
-  const xtermCss = fs.existsSync(xtermCssPath) ? fs.readFileSync(xtermCssPath, "utf8").trim() + "\n" : "";
-  // The page embeds the workspace and terminal styles.
-  const stylesCss = (
-    xtermCss +
-    fs.readFileSync(path.join(__dirname, "src/styles.css"), "utf8") +
-    "\n" +
-    fs.readFileSync(path.join(__dirname, "src/workspace.css"), "utf8")
-  ).trim();
+  // Bundle the workspace's ordered layers into the single embedded style element.
+  const cssBundle = await esbuild.build({
+    absWorkingDir: __dirname,
+    entryPoints: ["src/styles/index.css"],
+    bundle: true,
+    write: false,
+    minify: true,
+  });
+  const stylesCss = cssBundle.outputFiles[0].text.trim();
+  // Browser chrome takes literal colors, so use the same canvas palette as the page.
+  const canvasPalette = /--bg-canvas:\s*light-dark\(\s*(#[\da-f]{3,8}),\s*(#[\da-f]{3,8})\s*\)/i.exec(stylesCss);
+  if (canvasPalette === null) throw new Error("tokens.css must define both canvas colors");
+  const [, lightCanvas, darkCanvas] = canvasPalette;
 
   const appBundle = await esbuild.build({
     entryPoints: [path.join(__dirname, "src/app.tsx")],
@@ -789,20 +802,15 @@ const viewsPageScriptSource = "'sha256-${scriptDigest}'"
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="${lightCanvas}" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${darkCanvas}" />
   <title>Highbay</title>
   <style>
 ${stylesCss}
   </style>
 </head>
 <body>
-  <div id="highbay-checkpoint-root" data-session="starting">
-    <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-checkpoint-view">Skip to the current stage</a>
-    <p id="highbay-checkpoint-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
-    <div id="highbay-checkpoint-notices"></div>
-    <div id="highbay-checkpoint-view" data-stage="starting" tabindex="-1"></div>
-  </div>
+${pageShell}
   <script>${scriptText}</script>
 </body>
 </html>

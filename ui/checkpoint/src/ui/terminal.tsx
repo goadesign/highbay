@@ -18,8 +18,9 @@ import {
   ROLE_TITLES,
   AgentRole,
   describeRoleChip,
-} from "./role-labels";
-import { Button } from "./shadcn";
+} from "../domain/roles";
+import { Button } from "./primitives";
+import { bytesToBase64 } from "../domain/attachments";
 
 // TerminalTicketOutcome returns a single-use WebSocket ticket or refusal message.
 export type TerminalTicketOutcome =
@@ -42,25 +43,13 @@ function clampRows(rows: number): number {
 }
 
 function currentTerminalTheme() {
+  const style = getComputedStyle(document.documentElement);
   return {
-    background: "#0b1120",
-    foreground: "#f1f5f9",
-    cursor: "#38bdf8",
-    selectionBackground: "rgba(56, 189, 248, 0.28)",
+    background: style.getPropertyValue("--terminal-bg").trim(),
+    foreground: style.getPropertyValue("--terminal-fg").trim(),
+    cursor: style.getPropertyValue("--terminal-cursor").trim(),
+    selectionBackground: style.getPropertyValue("--terminal-selection").trim(),
   };
-}
-
-// bytesToBase64 encodes raw PTY input bytes for TerminalClientFrame JSON transport.
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunk) {
-    const slice = bytes.subarray(offset, offset + chunk);
-    for (let i = 0; i < slice.length; i++) {
-      binary += String.fromCharCode(slice[i]);
-    }
-  }
-  return btoa(binary);
 }
 
 // base64ToBytes decodes base64 PTY output frames from TerminalServerFrame.
@@ -480,7 +469,7 @@ export function TerminalPane({
       >
         {showPaneLabel ? (
           <div className="highbay-terminal-pane-title">
-            <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
+            <span className="highbay-role-dot" data-tone={chip.tone} aria-hidden="true" />
             <strong>{ROLE_TITLES[role]}</strong>
           </div>
         ) : null}
@@ -529,7 +518,7 @@ export function TerminalPane({
       {showPaneLabel ? (
         <div className="highbay-terminal-pane-label">
           <span className="highbay-terminal-pane-title">
-            <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
+            <span className="highbay-role-dot" data-tone={chip.tone} aria-hidden="true" />
             <strong>{ROLE_TITLES[role]}</strong>
             {chip.isActive || chip.needsAttention ? (
               <span className="highbay-terminal-pane-status">{chip.statusLabel}</span>
@@ -544,10 +533,11 @@ export function TerminalPane({
       {needsInput ? (
         <div
           id={"highbay-terminal-needs-input-" + role}
-          className="highbay-terminal-notice highbay-terminal-notice-attention"
+          className="highbay-terminal-notice"
+          data-tone="attention"
           role="status"
         >
-          <span className="highbay-role-dot highbay-role-dot-attention" aria-hidden="true" />
+          <span className="highbay-role-dot" data-tone="attention" aria-hidden="true" />
           <span>
             <strong>Waiting for your input</strong> — click inside the terminal below to respond.
           </span>
@@ -566,12 +556,8 @@ export function TerminalPane({
 
       {disconnectedMessage !== null ? (
         <div
-          className={
-            "highbay-terminal-notice " +
-            (connectError !== null
-              ? "highbay-terminal-notice-error"
-              : "highbay-terminal-notice-warning")
-          }
+          className="highbay-terminal-notice"
+          data-tone={connectError !== null ? "error" : "warning"}
           role={connectError !== null ? "alert" : "status"}
         >
           <span>{disconnectedMessage}</span>
@@ -595,7 +581,7 @@ export function TerminalPane({
         {scrolledUp ? (
           <Button
             variant="secondary"
-            className="highbay-terminal-jump-btn"
+            data-jump-to-live=""
             onClick={() => {
               termRef.current?.scrollToBottom();
               followLiveRef.current = true;

@@ -1,0 +1,221 @@
+// This view presents the project changes, open requests, and workspace reference.
+import React from "react";
+import { Badge, Button, Icon, LinkButton, WorkspaceLink } from "../../ui";
+import { ROLE_TITLES } from "../../domain/roles";
+import type { WorkspaceAddress } from "../../domain/journey";
+import type { TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceWaitingItem } from "../../types";
+
+// WorkspaceReference explains the design stages and when the team needs the user.
+export function WorkspaceReference() {
+  return (
+    <div className="workspace-reference">
+      <section>
+        <h2>Mapping what happens (Event Storming)</h2>
+        <p>You are the domain expert (SME). You set the goals and rules. The agents work through
+          <strong> Outcomes</strong>, <strong>Flows</strong>, <strong>Backward check</strong>,
+          <strong> System boundary</strong>, and <strong>Architecture</strong> before offering a proposal.</p>
+        <dl>
+          <div><dt>Outcome</dt><dd>A goal from your brief. Every complete path through a flow leads to one.</dd></div>
+          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, with named branches when conditions differ.</dd></div>
+          <div><dt>Walk the design</dt><dd>Rehearse each flow and its cases beside the diagram before agreeing.</dd></div>
+          <div><dt>Backward check</dt><dd>Trace each condition an outcome requires to the step that covers it.</dd></div>
+          <div><dt>System boundary</dt><dd>Decide what this project handles and what other systems provide.</dd></div>
+          <div><dt>Example</dt><dd>Concrete inputs and expected results that the Tester can use to check the build.</dd></div>
+        </dl>
+      </section>
+      <section>
+        <h2>Keeping boundaries clean (Domain-Driven Design)</h2>
+        <p>Architecture uses C4 diagrams to show the project as one system and the services within it.</p>
+        <dl>
+          <div><dt>Data ownership</dt><dd>Each service owns its stored data. Other services use its API or event stream.</dd></div>
+          <div><dt>Same words everywhere</dt><dd>Terms from the brief carry through to flows, APIs, code, and tests.</dd></div>
+        </dl>
+      </section>
+      <section>
+        <h2>When Highbay needs you</h2>
+        <dl>
+          <div><dt>Question</dt><dd>A choice about behavior, access, or cost. Agreement waits for your answer.</dd></div>
+          <div><dt>Assumption</dt><dd>A reversible default that lets the design proceed. You can change it before agreeing.</dd></div>
+          <div><dt>Issue</dt><dd>A bug or gap found in review or testing. Agents repair and recheck implementation issues. You decide changes to requirements.</dd></div>
+        </dl>
+      </section>
+      <section>
+        <h2>What each agent does</h2>
+        <p>Open <strong>Agents</strong> to read Project channel, <code>@mention</code> an agent, or select an agent
+          with a managed terminal to open it.</p>
+        <dl>
+          <div><dt>Architect</dt><dd>Drafts flows, architecture, and contracts from your brief.</dd></div>
+          <div><dt>Skeptic</dt><dd>Reviews the proposal independently and reports findings to the Architect.</dd></div>
+          <div><dt>Builders</dt><dd>Each implements one service using the agreed contracts.</dd></div>
+          <div><dt>Tester</dt><dd>Writes tests independently of the Builders. Highbay runs verification.</dd></div>
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+interface ProjectHomeProps {
+  workspace: WorkspaceOverview;
+  composer: React.ReactNode;
+  onNavigate: (address: WorkspaceAddress) => void;
+  onRetry: () => void;
+}
+
+const changeStates: Record<WorkspaceChange["state"], string> = {
+  brief_saved: "Brief saved · Waiting for the Architect",
+  reading: "Being drafted",
+  proposal: "Proposal ready",
+  agreed: "Design agreed",
+  queued: "Queued",
+  building: "Building",
+  verified: "Verification passed",
+  merged: "Merged",
+};
+
+// ProjectHome shows bands only when they contain real work.
+export function ProjectHome({ workspace, composer, onNavigate, onRetry }: ProjectHomeProps) {
+  const bands = [
+    { label: "Designing", rows: workspace.designing },
+    { label: "In the build", rows: workspace.building },
+    { label: "Merged", rows: workspace.merged },
+  ].filter(({ rows }) => rows.length > 0);
+  if (bands.length === 0 && workspace.unreadable.length === 0) {
+    return <main className="workspace-main workspace-first">
+      {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
+      {composer}
+    </main>;
+  }
+  return (
+    <main className="workspace-main workspace-project">
+      <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
+      {bands.map(({ label, rows }) => (
+        <section key={label} aria-label={label}>
+          <h2>{label}</h2>
+          <ul className="workspace-rows">
+            {rows.map((change) => (
+              <ProjectChangeRow key={change.change_id} change={change} state={changeStates[change.state]}
+                onNavigate={onNavigate} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <section>{composer}</section>
+    </main>
+  );
+}
+
+function ProjectChangeRow({ change, state, onNavigate }: {
+  change: Pick<WorkspaceChange, "change_id" | "summary">;
+  state: string;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  return (
+    <li>
+      <WorkspaceLink address={{ kind: "change", id: change.change_id }} onNavigate={onNavigate}>
+        <strong>{change.summary}</strong>
+        <span>{state}</span>
+      </WorkspaceLink>
+    </li>
+  );
+}
+
+// NeedsYou renders the same saved requests the workspace bar counts.
+export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onOpenChannel, onRetry }: {
+  workspace: WorkspaceOverview;
+  disconnected: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
+  onOpenAgent: (role: TeamRoleState) => void;
+  onOpenChannel: () => void;
+  onRetry: () => void;
+}) {
+  const { waiting, unreadable, open_build: openBuild } = workspace;
+  const count = waiting.length;
+  const building = workspace.building.find((change) => change.change_id === openBuild?.change_id && change.state === "building");
+  const reading = workspace.designing.filter((change) => change.state === "reading");
+  const heading = count > 0
+    ? count === 1 ? "One thing needs you." : `${smallCounts[count] ?? count} things need you.`
+    : unreadable.length === 1 ? "One change could not be read."
+      : unreadable.length > 1 ? `${unreadable.length} changes could not be read.`
+        : disconnected ? "Last checked, nothing needed you." : "Nothing needs you.";
+  return (
+    <main className="workspace-main workspace-project">
+      <h1>{heading}</h1>
+      {count > 0 ? (
+        <ul className="workspace-rows workspace-waiting">
+          {waiting.map(({ request }) => request.type === "agent" ? (
+            <li key={request.value.handle}>
+              <LinkButton onClick={() => {
+                const role = workspace.team.roles.find((item) => item.handle === request.value.handle);
+                if (role === undefined) onOpenChannel();
+                else onOpenAgent(role);
+              }}>
+                <Badge variant="warning">{request.value.kind === "auth" ? "Sign-in" :
+                  request.value.kind === "permission" ? "Permission" : "Question"}</Badge>
+                <strong>{ROLE_TITLES[request.value.role]}{request.value.service_key === undefined
+                  ? null : " · " + request.value.service_key}</strong>
+                <span className="workspace-request-detail">{request.value.summary}</span>
+                <Icon name="chevron" />
+              </LinkButton>
+            </li>
+          ) : (
+            <li key={waitingKey(request)}>
+              <WorkspaceLink address={{ kind: "change", id: request.value.change_id }} onNavigate={onNavigate}>
+                <Badge variant={request.type === "question" ? "accent" : "success"}>
+                  {request.type === "question" ? "Question" : request.type === "verdict" ? "Verdict" : "Proposal"}
+                </Badge>
+                <strong>{request.value.summary}</strong>
+                <span className="workspace-request-detail">
+                  {request.type === "question" ? request.value.prompt :
+                    request.type === "verdict" ? "Verification passed" : "Awaiting review"}
+                </span>
+                <Icon name="chevron" />
+              </WorkspaceLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <UnreadableChanges changes={unreadable} onNavigate={onNavigate} onRetry={onRetry} />
+      {count === 0 && (building !== undefined || reading.length > 0) ? (
+        <ul className="workspace-rows" aria-label="Work in progress">
+          {building === undefined ? null : <ProjectChangeRow change={building}
+            state={openBuild?.total_slices === undefined ? "Building" :
+              `${openBuild.checked_slices} of ${openBuild.total_slices} services checked`}
+            onNavigate={onNavigate} />}
+          {reading.map((change) => (
+            <ProjectChangeRow key={change.change_id} change={change} state="The Architect is drafting the proposal."
+              onNavigate={onNavigate} />
+          ))}
+        </ul>
+      ) : null}
+    </main>
+  );
+}
+
+const smallCounts = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+
+// waitingKey distinguishes separate questions and results for the same change.
+function waitingKey(request: Exclude<WorkspaceWaitingItem["request"], { type: "agent" }>) {
+  return request.value.change_id + "/" + request.type +
+    (request.type === "question" ? "/" + request.value.decision_key : "");
+}
+
+// UnreadableChanges keeps the affected changes accessible while the others stay usable.
+function UnreadableChanges({ changes, onNavigate, onRetry }: {
+  changes: WorkspaceOverview["unreadable"];
+  onNavigate: (address: WorkspaceAddress) => void;
+  onRetry: () => void;
+}) {
+  if (changes.length === 0) return null;
+  return (
+    <section aria-label="Unreadable changes">
+      <ul className="workspace-rows">
+        {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
+          ? <li className="workspace-unreadable" key={index}>An unreadable change may have requests for you.</li>
+          : <ProjectChangeRow key={change.change_id}
+              change={{ change_id: change.change_id, summary: change.summary }}
+              state="Could not read this change" onNavigate={onNavigate} />)}
+      </ul>
+      <Button variant="ghost" onClick={onRetry}>Retry now</Button>
+    </section>
+  );
+}

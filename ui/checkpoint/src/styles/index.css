@@ -1,0 +1,6 @@
+@layer reset, tokens, primitives, layouts;
+@import "../../node_modules/@xterm/xterm/css/xterm.css" layer(reset);
+@import "./reset.css" layer(reset);
+@import "./tokens.css" layer(tokens);
+@import "./primitives.css" layer(primitives);
+@import "./layouts.css" layer(layouts);

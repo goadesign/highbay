@@ -202,7 +202,7 @@ func TestViewsPageRecoversTheAcceptedBrief(t *testing.T) {
 const first = await openPage(origin, { link: input.link });
 const field = await until(() => first.$("textarea[name=brief]"), "cold start did not show the brief field");
 expect(first.text("main h1") === "What do you want to build?", "cold start uses the project name");
-expect(first.$(".brief-form button[type=submit]").disabled, "an empty brief can be submitted");
+expect(first.$("[data-brief-form] button[type=submit]").disabled, "an empty brief can be submitted");
 first.type(field, "Track parcels as they move between carriers.");
 const picker = first.$("input[type=file]");
 const file = new first.win.File(["Every parcel has a carrier."], "notes.txt", { type: "text/plain" });
@@ -212,7 +212,7 @@ await until(() => first.text(".brief-files").includes("notes.txt"), "the selecte
 expect(first.beforeUnload(), "the unsent draft can be discarded without a browser warning");
 
 await control(origin, "answer-later", { key: "POST /changes/briefs" });
-first.$(".brief-form button[type=submit]").click();
+first.$("[data-brief-form] button[type=submit]").click();
 await control(origin, "wait-held", { key: "POST /changes/briefs" });
 const writes = first.sent("POST", "/changes/briefs");
 expect(writes.length === 1 && writes[0].body.attachments.length === 1, "the browser did not submit the file with the brief");
@@ -247,8 +247,8 @@ second.$(".workspace-where a").click();
 await until(() => second.text(".workspace-rows").includes("Being drafted"), "the project did not show the same brief as Designing");
 const next = await until(() => second.$("textarea[name=brief]"), "the project did not offer another change");
 second.type(next, "Notify the warehouse when a parcel arrives.");
-await until(() => !second.$(".brief-form button[type=submit]").disabled, "the later brief did not become ready to send");
-second.$(".brief-form button[type=submit]").click();
+await until(() => !second.$("[data-brief-form] button[type=submit]").disabled, "the later brief did not become ready to send");
+second.$("[data-brief-form] button[type=submit]").click();
 await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Brief saved.", "the later request did not open a different brief");
 second.close();
 `)
@@ -269,13 +269,13 @@ await control(origin, "reply", {
   body: { name: "fault", id: "x", message: "The connection failed.", temporary: false, timeout: false, fault: true },
 });
 await until(() => page.text("#highbay-checkpoint-notices").includes("Reconnecting") &&
-  page.$(".brief-form button[type=submit]").disabled, "the outage did not disable sending");
+  page.$("[data-brief-form] button[type=submit]").disabled, "the outage did not disable sending");
 expect(field.value === "Track parcels.", "the draft changed during the outage");
 const reads = page.sent("GET", "/workspace/overview").length;
 await sleep(200);
 expect(page.sent("GET", "/workspace/overview").length === reads, "the workspace retried the overview without waiting");
 await retry();
-await until(() => !page.$(".brief-form button[type=submit]").disabled, "the draft was not enabled after reconnecting");
+await until(() => !page.$("[data-brief-form] button[type=submit]").disabled, "the draft was not enabled after reconnecting");
 expect(page.sent("GET", "/workspace/overview").length > reads, "the draft was enabled before reading fresh project state");
 expect(field.value === "Track parcels.", "the draft changed during recovery");
 expect(page.sent("POST", "/changes/briefs").length === 0, "reconnection submitted the draft");

@@ -1,0 +1,133 @@
+// Reject architecture drift before embedding the browser workspace.
+import fs from "node:fs";
+import path from "node:path";
+import postcss from "postcss";
+import ts from "typescript";
+
+const controls = new Set(["button", "select", "input", "textarea", "dialog", "svg"]);
+const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
+const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
+
+// checkWorkspaceArchitecture checks source imports and styles against the browser guide.
+export function checkWorkspaceArchitecture(directory, shell) {
+  const sourceDirectory = path.join(directory, "src");
+  const errors = [];
+  const classesUsed = new Set();
+  const classesDefined = new Set();
+  const docs = fs.readFileSync(path.join(directory, "AGENTS.md"), "utf8");
+  for (const match of shell.matchAll(/\bclass="([^"]+)"/g)) {
+    addClasses(classesUsed, match[1]);
+  }
+
+  for (const entry of fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const relative = path.relative(sourceDirectory, file).split(path.sep).join("/");
+    if (relative.endsWith(".css")) {
+      checkCSS(relative, fs.readFileSync(file, "utf8"), classesDefined, errors);
+    } else if (/\.tsx?$/.test(relative) && relative !== "types.ts") {
+      checkTypeScript(relative, fs.readFileSync(file, "utf8"), classesUsed, docs, errors);
+    }
+  }
+  for (const name of classesUsed) {
+    if (!classesDefined.has(name)) errors.push(`No stylesheet declares .${name}`);
+  }
+  for (const name of classesDefined) {
+    if (!classesUsed.has(name)) errors.push(`No workspace element uses .${name}`);
+  }
+  if (errors.length > 0) {
+    throw new Error("Browser workspace architecture:\n" + errors.sort().join("\n"));
+  }
+}
+
+// checkCSS uses parsed rules so classes in comments and values never count as selectors.
+function checkCSS(file, source, classes, errors) {
+  if (path.posix.dirname(file) !== "styles") errors.push(`${file}: put all CSS in src/styles`);
+  const stylesheet = postcss.parse(source, { from: file });
+  stylesheet.walkRules((rule) => {
+    for (const match of rule.selector.matchAll(/\.([a-zA-Z_-][\w-]*)/g)) {
+      classes.add(match[1]);
+    }
+  });
+  if (file !== "styles/tokens.css") {
+    stylesheet.walkDecls((declaration) => {
+      if (colorLiteral.test(declaration.value)) {
+        errors.push(`${file}:${declaration.source.start.line}: use a color token from tokens.css`);
+      }
+    });
+  }
+}
+
+// checkTypeScript verifies static class names, allowed control owners, and import direction.
+function checkTypeScript(file, source, classes, docs, errors) {
+  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const feature = file.match(/^features\/([^/]+)\//)?.[1];
+  const report = (node, message) => {
+    const { line } = ast.getLineAndCharacterOfPosition(node.getStart(ast));
+    errors.push(`${file}:${line + 1}: ${message}`);
+  };
+  const importerIsUI = file.startsWith("ui/");
+  const checkImport = (node, specifier) => {
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
+    const otherFeature = target.match(/^features\/([^/]+)/)?.[1];
+    if (otherFeature && ((feature && feature !== otherFeature) ||
+      importerIsUI || file.startsWith("domain/"))) {
+      report(node, "compose features in app.tsx");
+    }
+    if (!importerIsUI && target.startsWith("ui/")) {
+      report(node, "import shared controls through src/ui");
+    }
+    if (!importerIsUI && /^(?:radix-ui(?:\/|$)|@radix-ui\/|@xterm\/|@goadesign\/model(?:[/-]|$))/.test(specifier)) {
+      report(node, "access headless controls, terminals, and diagrams through src/ui");
+    }
+  };
+  const visit = (node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      checkImport(node, node.moduleSpecifier.text);
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const specifier = node.arguments[0];
+      if (specifier && ts.isStringLiteral(specifier)) checkImport(node, specifier.text);
+    }
+    if (ts.isStringLiteral(node) && scriptColor.test(node.text)) {
+      report(node, "use a color token from tokens.css");
+    }
+    if (file === "ui/index.ts" && ts.isExportDeclaration(node)) {
+      if (!node.exportClause || !ts.isNamedExports(node.exportClause)) {
+        report(node, "name each exported control in the shared UI index");
+      } else {
+        for (const member of node.exportClause.elements) {
+          if (!docs.includes("`" + member.name.text + "`")) {
+            report(member, `document ${member.name.text} in ui/checkpoint/AGENTS.md`);
+          }
+        }
+      }
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(ast);
+      if (feature && controls.has(tag)) report(node, `render ${tag} through a shared control`);
+      for (const attribute of node.attributes.properties) {
+        if (!ts.isJsxAttribute(attribute)) continue;
+        const name = attribute.name.getText(ast);
+        if (name === "style" && feature) report(attribute, "use a layout or a typed variant instead of inline styles");
+        if (name !== "className") continue;
+        if (feature && /^[A-Z]/.test(tag)) report(attribute, "choose a typed variant instead of passing classes to a component");
+        if (attribute.initializer && ts.isStringLiteral(attribute.initializer)) {
+          addClasses(classes, attribute.initializer.text);
+        } else {
+          report(attribute, "use a static class with data attributes for its variants");
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+}
+
+// addClasses records the space-separated names in an authored class attribute.
+function addClasses(classes, text) {
+  for (const name of text.trim().split(/\s+/)) {
+    if (name) classes.add(name);
+  }
+}

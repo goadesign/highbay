@@ -15,7 +15,7 @@ const paths = {
 // Icon supplies a shape while the surrounding control supplies its name.
 export function Icon({ name }: { name: keyof typeof paths }) {
   return (
-    <svg className={"icon i-" + name} aria-hidden="true" viewBox="0 0 24 24" fill="none"
+    <svg className="icon" data-icon={name} aria-hidden="true" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round">
       <path d={paths[name]} />
     </svg>

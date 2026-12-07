@@ -3,8 +3,8 @@
 // preserving unsaved Change Card and composer drafts until the user clicks Reload.
 
 import React from "react";
-import type { UpdateStatusResult } from "../types";
-import { Alert, Badge, Button } from "./shadcn";
+import type { UpdateStatusResult } from "../../types";
+import { Alert, Badge, Button } from "../../ui";
 
 // UpdateProgress tracks an explicit user-initiated self-update across install,
 // in-place server restart, readiness, conflict, and recoverable errors.
@@ -114,7 +114,6 @@ export function UpdateBanner({
   return (
     <Alert
       id="highbay-update-banner"
-      className="highbay-update-banner"
       variant={variant}
       role="status"
       aria-live="polite"
@@ -132,7 +131,6 @@ export function UpdateBanner({
               href={releaseHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="highbay-update-link"
             >
               Release notes
             </a>
@@ -169,7 +167,7 @@ export function UpdateBanner({
         </div>
       </div>
       {showReload && hasUnsavedInput ? (
-        <p id="highbay-update-unsaved-hint" className="highbay-muted highbay-update-hint">
+        <p id="highbay-update-unsaved-hint" className="highbay-muted">
           Save or copy your unsaved edits on this page before reloading.
         </p>
       ) : null}

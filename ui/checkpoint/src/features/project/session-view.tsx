@@ -1,7 +1,6 @@
 // The workspace explains how to open a fresh session and keeps unsent inputs accessible.
 import React, { useRef, useState } from "react";
-import { Icon } from "./icon";
-import { Button } from "./shadcn";
+import { Button, Icon } from "../../ui";
 
 // SignedOutReason says why the project could not open a browser session.
 export type SignedOutReason = "no-link" | "link-used" | "link-failed";

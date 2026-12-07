@@ -2,12 +2,14 @@
 // server contract and authored schemas for additional composition cases.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 import { generateTypesModule } from "./build.mjs";
+import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../../gen/http/openapi3.json");
@@ -163,4 +165,43 @@ test("the recovery contract validates the saved brief or unsubmitted branch", ()
   assert.equal(decode({ submission: { type: "unsubmitted", value: brief } }), false);
   const key = "d48872dd-28fa-4ac1-bc20-c66786e16d3d";
   assert.equal(encode({ submission_key: key }).path, "/changes/brief-submissions/" + key);
+});
+
+test("the workspace architecture check rejects broken imports, controls, and styles", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "highbay-workspace-check-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  const write = (name, source) => {
+    const target = path.join(root, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, source, "utf8");
+    return target;
+  };
+  write("AGENTS.md", "Use `Button` for native actions.");
+  write("src/ui/index.ts", 'export { Button } from "./primitives";');
+  write("src/styles/index.css", ".panel {}");
+  write("src/features/brief/view.tsx", 'export const View = () => <section className="panel" />;');
+  const check = () => checkWorkspaceArchitecture(root, "");
+  assert.doesNotThrow(check);
+
+  const feature = "src/features/brief/invalid.tsx";
+  for (const [name, source, error] of [
+    ["src/invalid.css", "", /put all CSS in src\/styles/],
+    ["src/styles/invalid.css", ".panel { color: #fff; }", /use a color token/],
+    [feature, "const view = <button />;", /render button through a shared control/],
+    [feature, 'const view = <Button className="panel" />;', /choose a typed variant/],
+    [feature, 'const view = <div style={{ display: "grid" }} />;', /instead of inline styles/],
+    [feature, 'import { Other } from "../project/view";', /compose features in app/],
+    [feature, 'import { Button } from "../../ui/primitives";', /import shared controls through src\/ui/],
+    [feature, 'import { ModelViewer } from "@goadesign/model-viewer";', /through src\/ui/],
+    [feature, 'const view = <div className="missing" />;', /No stylesheet declares \.missing/],
+    ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
+  ]) {
+    const target = write(name, source);
+    assert.throws(check, error, name + " " + source);
+    fs.unlinkSync(target);
+  }
+  write("src/ui/index.ts", 'export { Unknown } from "./primitives";');
+  assert.throws(check, /document Unknown/);
+  write("src/ui/index.ts", 'export * from "./primitives";');
+  assert.throws(check, /name each exported control/);
 });
