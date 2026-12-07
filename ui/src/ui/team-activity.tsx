@@ -1,9 +1,9 @@
 // Shared team avatars and live channel cards keep agent identity, terminal links,
 // @mention formatting, and working heartbeats consistent across every stage.
 import React from "react";
-import { channelMessageContent, rewriteTeamMentions } from "../domain/conversation";
+import { channelMessageContent, splitProseMentions } from "../domain/conversation";
 import { ROLE_TITLES, SENDER_INITIALS, formatRelativeTime, formatSenderName } from "../domain/roles";
-import type { TeamMessage, TeamRoleState } from "../types";
+import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { LinkButton } from "./primitives";
 
 // RoleAvatar renders the circular colored initial badge for one team role or sender.
@@ -17,12 +17,18 @@ export function RoleAvatar({ role, initial }: {
   );
 }
 
-// renderHighlightedMentions highlights @Role mentions inside plain channel prose.
-export function renderHighlightedMentions(text: string): React.ReactNode {
-  const parts = text.split(/(@(?:Architect|Skeptic|Tester|You|Highbay|Builder(?:\s·\s[A-Z][\w-]*(?:\s[A-Z][\w-]*)?)?))/g);
-  if (parts.length === 1) return text;
-  return parts.map((part, index) =>
-    part.startsWith("@") ? <span key={index} className="mention-tag">{part}</span> : part);
+// renderProseWithMentions highlights server-resolved @Role mentions inside plain channel prose.
+export function renderProseWithMentions(
+  prose: string,
+  mentions: readonly TeamMessageMention[],
+  serviceTitles?: ReadonlyMap<string, string>,
+  singleServiceKey?: string,
+): React.ReactNode {
+  const segments = splitProseMentions(prose, mentions, serviceTitles, singleServiceKey);
+  if (segments.length === 0) return "";
+  if (segments.length === 1 && !segments[0].mention) return segments[0].text;
+  return segments.map((segment, index) =>
+    segment.mention ? <span key={index} className="mention-tag">{segment.text}</span> : segment.text);
 }
 
 interface LiveTeamCardProps {
@@ -54,7 +60,6 @@ export function LiveTeamCard({
             const sender = agents.get(message.sender);
             const name = formatSenderName(message.sender_role, sender?.service_key, serviceTitles, singleServiceKey);
             const content = channelMessageContent(message.text);
-            const prose = rewriteTeamMentions(content.prose, roles, serviceTitles, singleServiceKey);
             const when = formatRelativeTime(message.sent_at_ms);
             const older = visible.length > 2 && index < visible.length - 2;
             return (
@@ -62,11 +67,13 @@ export function LiveTeamCard({
                 <RoleAvatar role={message.sender_role} />
                 <p className="live-team-said">
                   {sender?.has_terminal && onOpenTerminal !== undefined ? (
-                    <LinkButton variant="text" aria-label={`Open ${name} terminal`}
+                    <LinkButton variant="quiet" aria-label={`Open ${name} terminal`}
                       onClick={() => onOpenTerminal(sender)}>{name}</LinkButton>
                   ) : <strong>{name}</strong>}
                   <span aria-hidden="true"> · </span>
-                  <span>{prose !== "" ? renderHighlightedMentions(prose) : "Attachment"}</span>
+                  <span>{content.prose !== ""
+                    ? renderProseWithMentions(content.prose, message.mentions, serviceTitles, singleServiceKey)
+                    : "Attachment"}</span>
                 </p>
                 {when === "" ? null : <span className="live-team-when">{when}</span>}
               </li>

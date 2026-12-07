@@ -14638,6 +14638,27 @@ func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponse
 		ReplyTo:    v.ReplyTo,
 		SentAtMs:   *v.SentAtMs,
 	}
+	res.Mentions = make([]*highbay.TeamMessageMention, len(v.Mentions))
+	for i, val := range v.Mentions {
+		if val == nil {
+			res.Mentions[i] = nil
+			continue
+		}
+		res.Mentions[i] = unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(val)
+	}
+
+	return res
+}
+
+// unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention builds a
+// value of type *highbay.TeamMessageMention from a value of type
+// *TeamMessageMentionResponseBody.
+func unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(v *TeamMessageMentionResponseBody) *highbay.TeamMessageMention {
+	res := &highbay.TeamMessageMention{
+		Handle:     *v.Handle,
+		Role:       *v.Role,
+		ServiceKey: v.ServiceKey,
+	}
 
 	return res
 }

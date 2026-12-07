@@ -220,7 +220,9 @@ func TestSendMessage(t *testing.T) {
 	kind := "human"
 	assert.Equal(t, &genhighbay.TeamMessage{
 		ID: "#" + record.Team + ":1", Target: "#" + record.Team, Seq: 1, Sender: teamName("you", record.ID), SenderRole: "you",
-		Model: &kind, Text: "@" + guide + " Build a refund assistant", ReplyTo: &reply, SentAtMs: message.SentAtMs,
+		Model: &kind, Text: "@" + guide + " Build a refund assistant",
+		Mentions: []*genhighbay.TeamMessageMention{{Handle: guide, Role: "guide"}},
+		ReplyTo:  &reply, SentAtMs: message.SentAtMs,
 	}, message)
 
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Thanks"}, nil)
@@ -421,34 +423,42 @@ func TestReadConversation(t *testing.T) {
 
 	conversation, err := server.ReadConversation(t.Context())
 	require.NoError(t, err)
-	message := func(target string, seq int, sender, role string, kind *string, text string, reply *int, sent int64) *genhighbay.TeamMessage {
+	message := func(
+		target string, seq int, sender, role string, kind *string, text string,
+		mentions []*genhighbay.TeamMessageMention, reply *int, sent int64,
+	) *genhighbay.TeamMessage {
+		if mentions == nil {
+			mentions = []*genhighbay.TeamMessageMention{}
+		}
 		return &genhighbay.TeamMessage{
 			ID: target + ":" + string(rune('0'+seq)), Target: target, Seq: seq, Sender: sender, SenderRole: role,
-			Model: kind, Text: text, ReplyTo: reply, SentAtMs: sent,
+			Model: kind, Text: text, Mentions: mentions, ReplyTo: reply, SentAtMs: sent,
 		}
 	}
+	guideMention := []*genhighbay.TeamMessageMention{{Handle: "guide-1", Role: "guide"}}
+	builderMention := []*genhighbay.TeamMessageMention{{Handle: "builder-1", Role: "builder"}}
 	assert.Equal(t, &genhighbay.TeamConversation{
 		Team: record.Team, Channel: channel, ChorusStatus: "connected",
-		Pin: message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", &replyTo, 20),
+		Pin: message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
 		Messages: []*genhighbay.TeamMessage{
-			message(channel, 1, user, "you", &human, "@guide-1 Build refunds", nil, 10),
-			message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", &replyTo, 20),
-			message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, 30),
-			message(channel, 3, teamName("highbay", record.ID), "service", &service, "@builder-1 you have an unread assignment", nil, 40),
-			message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
-			message(channel, 5, "guide-1", "service", &model, "Registration expired", nil, 60),
-			message(channel, 6, "builder-1", "service", &model, "Left the channel", nil, 70),
-			message(channel, 7, "guide-1", "service", nil, "A service update", nil, 80),
-			message(channel, 8, "builder-1", "service", &service, "Another service update", nil, 90),
+			message(channel, 1, user, "you", &human, "@guide-1 Build refunds", guideMention, nil, 10),
+			message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
+			message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, nil, 30),
+			message(channel, 3, teamName("highbay", record.ID), "service", &service, "@builder-1 you have an unread assignment", builderMention, nil, 40),
+			message(channel, 4, "helper", "peer", &model, "I can review", nil, nil, 50),
+			message(channel, 5, "guide-1", "service", &model, "Registration expired", nil, nil, 60),
+			message(channel, 6, "builder-1", "service", &model, "Left the channel", nil, nil, 70),
+			message(channel, 7, "guide-1", "service", nil, "A service update", nil, nil, 80),
+			message(channel, 8, "builder-1", "service", &service, "Another service update", nil, nil, 90),
 		},
 	}, conversation)
 
 	snapshot, err := server.ReadTeam(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.TeamMessage{
-		message(channel, 1, user, "you", &human, "@guide-1 Build refunds", nil, 10),
-		message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", &replyTo, 20),
-		message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
+		message(channel, 1, user, "you", &human, "@guide-1 Build refunds", guideMention, nil, 10),
+		message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
+		message(channel, 4, "helper", "peer", &model, "I can review", nil, nil, 50),
 	}, snapshot.RecentMessages, "service and membership notices stay out of the bounded channel preview")
 }
 
@@ -551,4 +561,35 @@ func TestSendMessageAttachments(t *testing.T) {
 	entriesAfterFail, err := os.ReadDir(attDir)
 	require.NoError(t, err)
 	assert.Len(t, entriesAfterFail, 4, "failed send deletes uncommitted attachment files")
+}
+
+// TestTeamMessageResolvesMentions verifies that teamMessage resolves active
+// service-scoped Builders (including lowercase and digit service keys),
+// rotated project role handles, and user handles on the server while ignoring
+// email local-parts and unrelated swarm handles.
+func TestTeamMessageResolvesMentions(t *testing.T) {
+	record := Record{ID: "8f3a1c902b4e7711", Team: "orders-8f3a1c902b4e"}
+	guideHandle := teamName("guide", record.ID)
+	rotatedSkeptic := teamName("skeptic", record.ID)
+	rotatedBuilder := builderSlotHandle(2, record.ID)
+	activeBuilder := builderSlotHandle(1, record.ID)
+	user := userHandle(record)
+	roles := []teamRole{
+		{Role: "guide", Handle: guideHandle},
+		{Role: "builder", Handle: activeBuilder, ServiceKey: "billing-v2"},
+	}
+	serviceKey := "billing-v2"
+	msg := teamMessage("#"+record.Team, &genchorus.Message{
+		Seq:      7,
+		Sender:   rotatedBuilder,
+		Text:     "Ping @" + activeBuilder + ", @" + rotatedSkeptic + ", and @" + user + " (not ops@" + guideHandle + " or @external-peer); cc @" + activeBuilder + ".",
+		SentAtMs: 100,
+	}, record, roles)
+
+	assert.Equal(t, "builder", msg.SenderRole, "rotated numbered builder handle still resolves to builder")
+	assert.Equal(t, []*genhighbay.TeamMessageMention{
+		{Handle: activeBuilder, Role: "builder", ServiceKey: &serviceKey},
+		{Handle: rotatedSkeptic, Role: "skeptic"},
+		{Handle: user, Role: "you"},
+	}, msg.Mentions)
 }

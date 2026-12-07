@@ -242,6 +242,30 @@ summary:focus-visible {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.ui-link-button[data-variant="quiet"] {
+  appearance: none;
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg-default);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-link-button[data-variant="quiet"]:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ui-link-button[data-variant="quiet"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .ui-link-button[data-variant="text"] {
   appearance: none;
   display: inline-flex;

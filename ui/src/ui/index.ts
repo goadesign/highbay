@@ -11,6 +11,6 @@ export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export { StageLead, StageRail, WorkspaceStage, type StageLayout } from "./stage";
-export { LiveTeamCard, RoleAvatar, renderHighlightedMentions, summarizeWorkingRoles } from "./team-activity";
+export { LiveTeamCard, RoleAvatar, renderProseWithMentions, summarizeWorkingRoles } from "./team-activity";
 export { TerminalPane } from "./terminal";
 export { WorkspaceBar, WorkspaceLink } from "./workspace-bar";

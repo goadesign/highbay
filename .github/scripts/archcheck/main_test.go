@@ -22,6 +22,13 @@ func TestArchCheckRejectsViolationsAndAcceptsCleanSources(t *testing.T) {
 	t.Run("clean repository passes", func(t *testing.T) {
 		root := t.TempDir()
 		write(t, root, "design/changes.go", `package design
+var _ = Service("highbay", func() {
+	Method("add_to_build", func() {})
+})
+var AddToBuildPayload = Type("AddToBuildPayload", func() {})
+var LineItem = Type("LineItem", func() {})
+var KnowledgeBase = Type("KnowledgeBase", func() {})
+var SecurityContext = Type("SecurityContext", func() {})
 var AgreementPlacement = Type("AgreementPlacement", func() {
 	OneOf("from", "Where the agreement lives.", func() {
 		TypeName("PlacementSource")
@@ -48,6 +55,12 @@ type View = genhighbay.TeamSnapshot
 			rel:  "design/build.go",
 			src:  `package design` + "\n" + `var _ = Type("SetAsideChangeFrom", func() {})` + "\n",
 			want: `Goa type "SetAsideChangeFrom" must be a domain noun`,
+		},
+		{
+			name: "method-named non-envelope Goa type name",
+			rel:  "design/build.go",
+			src:  `package design` + "\n" + `var _ = Service("s", func() { Method("add_to_build", func() {}) })` + "\n" + `var _ = Type("AddToBuildBase", func() {})` + "\n",
+			want: `Goa type "AddToBuildBase" must be a domain noun`,
 		},
 		{
 			name: "container-suffixed Goa type name",

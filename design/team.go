@@ -65,6 +65,17 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 	Required("team", "channel", "roles", "recent_messages", "saved_choices", "max_parallel_builders", "dismissed_notices", "chorus_status")
 })
 
+// TeamMessageMention maps one @handle mention in a TeamMessage to its project role.
+var TeamMessageMention = Type("TeamMessageMention", func() {
+	Description("One @handle token in a TeamMessage resolved by the project server to its team role.")
+	Attribute("handle", String, "Exact Chorus handle mentioned after '@' in text.", func() { MinLength(1) })
+	Attribute("role", String, "Project role of the mentioned handle for UI presentation.", func() {
+		Enum("you", "guide", "skeptic", "builder", "test_writer", "service")
+	})
+	Attribute("service_key", String, "Assigned service key when the mentioned handle is a service-scoped Builder.")
+	Required("handle", "role")
+})
+
 // TeamMessage is one structured message in the project's Chorus conversation.
 var TeamMessage = Type("TeamMessage", func() {
 	Description("One message in the project's Chorus channel or direct-message thread.")
@@ -77,9 +88,10 @@ var TeamMessage = Type("TeamMessage", func() {
 	})
 	Attribute("model", String, "Reported model or participant kind (for example human, service, or model name).")
 	Attribute("text", String, "Markdown message text.")
+	Attribute("mentions", ArrayOf(TeamMessageMention), "Project handles mentioned with '@handle' in text, in order of first appearance.")
 	Attribute("reply_to", Int, "Optional sequence number in target that this message replies to.", func() { Minimum(1) })
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
-	Required("id", "target", "seq", "sender", "sender_role", "text", "sent_at_ms")
+	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "sent_at_ms")
 })
 
 // TeamConversation is the browser workspace's live Chorus conversation snapshot.

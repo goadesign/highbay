@@ -1336,7 +1336,10 @@ export function bootstrapViewsPage() {
     const missingArchitect = launch.roles.includes("guide") &&
       installedClient(launch.agents, launch.choices.guide) === undefined;
     const readyAgreements = workspace.ready_agreements;
-    const current = address.kind === "change" || address.kind === "verdict" ? address.id : null;
+    const singleBuildAgreement = target?.agreements.length === 1 ? target.agreements[0]
+      : target === undefined && openBuild !== undefined ? openBuild : undefined;
+    const current = address.kind === "change" || address.kind === "verdict" ? address.id
+      : address.kind === "build" && singleBuildAgreement !== undefined ? singleBuildAgreement.change_id : null;
     const showBuild = address.kind === "build" || (address.kind === "change" && address.proposal === undefined &&
       target?.agreements.some((item) => item.change_id === current));
     const viewedRevision = address.kind === "change" ? address.proposal?.revision : undefined;
@@ -1344,8 +1347,10 @@ export function bootstrapViewsPage() {
     const refusedStart = openBuild === undefined && address.kind === "change" && address.proposal?.walk === undefined &&
       address.proposal?.design === undefined && address.proposal?.decision === undefined && refusedAgreement !== undefined &&
       refusedAgreement.change_id === current && refusedAgreement.request_revision === viewedRevision ? buildStartFailure : undefined;
-    const subject = (viewedRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
-      item.change_id === current && item.request_revision === viewedRevision)?.summary) ??
+    const subjectRevision = viewedRevision ??
+      (showBuild ? singleBuildAgreement?.request_revision : undefined);
+    const subject = (subjectRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
+      item.change_id === current && item.request_revision === subjectRevision)?.summary) ??
       changes.find((change) => change.change_id === current)?.summary ??
       unreadable.find((change) => change.change_id === current)?.summary;
     const card = selected?.card;

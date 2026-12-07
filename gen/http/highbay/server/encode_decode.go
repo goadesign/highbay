@@ -11143,6 +11143,31 @@ func marshalHighbayTeamMessageToTeamMessageResponseBody(v *highbay.TeamMessage) 
 		ReplyTo:    v.ReplyTo,
 		SentAtMs:   v.SentAtMs,
 	}
+	if v.Mentions != nil {
+		res.Mentions = make([]*TeamMessageMentionResponseBody, len(v.Mentions))
+		for i, val := range v.Mentions {
+			if val == nil {
+				res.Mentions[i] = nil
+				continue
+			}
+			res.Mentions[i] = marshalHighbayTeamMessageMentionToTeamMessageMentionResponseBody(val)
+		}
+	} else {
+		res.Mentions = []*TeamMessageMentionResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayTeamMessageMentionToTeamMessageMentionResponseBody builds a
+// value of type *TeamMessageMentionResponseBody from a value of type
+// *highbay.TeamMessageMention.
+func marshalHighbayTeamMessageMentionToTeamMessageMentionResponseBody(v *highbay.TeamMessageMention) *TeamMessageMentionResponseBody {
+	res := &TeamMessageMentionResponseBody{
+		Handle:     v.Handle,
+		Role:       v.Role,
+		ServiceKey: v.ServiceKey,
+	}
 
 	return res
 }

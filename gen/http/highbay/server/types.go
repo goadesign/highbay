@@ -1553,6 +1553,9 @@ type SendTeamMessageResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Markdown message text.
 	Text string `form:"text" json:"text" xml:"text"`
+	// Project handles mentioned with '@handle' in text, in order of first
+	// appearance.
+	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -10206,10 +10209,24 @@ type TeamMessageResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Markdown message text.
 	Text string `form:"text" json:"text" xml:"text"`
+	// Project handles mentioned with '@handle' in text, in order of first
+	// appearance.
+	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+}
+
+// TeamMessageMentionResponseBody is used to define fields on response body
+// types.
+type TeamMessageMentionResponseBody struct {
+	// Exact Chorus handle mentioned after '@' in text.
+	Handle string `form:"handle" json:"handle" xml:"handle"`
+	// Project role of the mentioned handle for UI presentation.
+	Role string `form:"role" json:"role" xml:"role"`
+	// Assigned service key when the mentioned handle is a service-scoped Builder.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
 // ProjectTeamRoleResponseBody is used to define fields on response body types.
@@ -20165,6 +20182,18 @@ func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageRe
 		Text:       res.Text,
 		ReplyTo:    res.ReplyTo,
 		SentAtMs:   res.SentAtMs,
+	}
+	if res.Mentions != nil {
+		body.Mentions = make([]*TeamMessageMentionResponseBody, len(res.Mentions))
+		for i, val := range res.Mentions {
+			if val == nil {
+				body.Mentions[i] = nil
+				continue
+			}
+			body.Mentions[i] = marshalHighbayTeamMessageMentionToTeamMessageMentionResponseBody(val)
+		}
+	} else {
+		body.Mentions = []*TeamMessageMentionResponseBody{}
 	}
 	return body
 }

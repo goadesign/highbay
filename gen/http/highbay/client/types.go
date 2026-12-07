@@ -1553,6 +1553,9 @@ type SendTeamMessageResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Markdown message text.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Project handles mentioned with '@handle' in text, in order of first
+	// appearance.
+	Mentions []*TeamMessageMentionResponseBody `form:"mentions,omitempty" json:"mentions,omitempty" xml:"mentions,omitempty"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -10206,10 +10209,24 @@ type TeamMessageResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Markdown message text.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Project handles mentioned with '@handle' in text, in order of first
+	// appearance.
+	Mentions []*TeamMessageMentionResponseBody `form:"mentions,omitempty" json:"mentions,omitempty" xml:"mentions,omitempty"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+}
+
+// TeamMessageMentionResponseBody is used to define fields on response body
+// types.
+type TeamMessageMentionResponseBody struct {
+	// Exact Chorus handle mentioned after '@' in text.
+	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
+	// Project role of the mentioned handle for UI presentation.
+	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
+	// Assigned service key when the mentioned handle is a service-scoped Builder.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
 // ProjectTeamRoleResponseBody is used to define fields on response body types.
@@ -22661,6 +22678,14 @@ func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *hi
 		ReplyTo:    body.ReplyTo,
 		SentAtMs:   *body.SentAtMs,
 	}
+	v.Mentions = make([]*highbay.TeamMessageMention, len(body.Mentions))
+	for i, val := range body.Mentions {
+		if val == nil {
+			v.Mentions[i] = nil
+			continue
+		}
+		v.Mentions[i] = unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(val)
+	}
 
 	return v
 }
@@ -29945,6 +29970,9 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
+	if body.Mentions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
@@ -29956,6 +29984,13 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 	if body.SenderRole != nil {
 		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
+		}
+	}
+	for _, e := range body.Mentions {
+		if e != nil {
+			if err2 := validateTeamMessageMentionResponseBody(e, "body.mentions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.ReplyTo != nil {
@@ -45052,6 +45087,9 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
+	if body.Mentions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
@@ -45063,6 +45101,13 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 	if body.SenderRole != nil {
 		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
+		}
+	}
+	for _, e := range body.Mentions {
+		if e != nil {
+			if err2 := validateTeamMessageMentionResponseBody(e, "body.mentions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.ReplyTo != nil {
@@ -45094,6 +45139,9 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
 	}
+	if body.Mentions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", path))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", path))
 	}
@@ -45107,9 +45155,60 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
 		}
 	}
+	for _, e := range body.Mentions {
+		if e != nil {
+			if err2 := validateTeamMessageMentionResponseBody(e, path+".mentions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.ReplyTo != nil {
 		if *body.ReplyTo < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".reply_to", *body.ReplyTo, 1, true))
+		}
+	}
+	return
+}
+
+// ValidateTeamMessageMentionResponseBody runs the validations defined on
+// TeamMessageMention
+func ValidateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if body.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
+	}
+	if body.Handle != nil {
+		if utf8.RuneCountInString(*body.Handle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.handle", *body.Handle, utf8.RuneCountInString(*body.Handle), 1, true))
+		}
+	}
+	if body.Role != nil {
+		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "service"}))
+		}
+	}
+	return
+}
+
+// validateTeamMessageMentionResponseBody checks TeamMessageMention and reports
+// errors using the path supplied by its caller
+func validateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody, path string) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", path))
+	}
+	if body.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", path))
+	}
+	if body.Handle != nil {
+		if utf8.RuneCountInString(*body.Handle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".handle", *body.Handle, utf8.RuneCountInString(*body.Handle), 1, true))
+		}
+	}
+	if body.Role != nil {
+		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "service"}))
 		}
 	}
 	return

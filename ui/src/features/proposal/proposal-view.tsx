@@ -81,9 +81,10 @@ export function ProposalView({
   const answered = questions.filter((item) => item.answer !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
   const questionIndex = unanswered.findIndex((item) => item.key === decisionKey);
+  const totalQuestionIndex = questions.findIndex((item) => item.key === decisionKey);
   const currentAnswer = answered.find((item) => item.key === decisionKey)?.answer;
-  const questionProgress = questionIndex >= 0 && unanswered.length > 1
-    ? { position: questionIndex + 1, count: unanswered.length } : undefined;
+  const questionProgress = totalQuestionIndex >= 0 && questions.length > 1
+    ? { position: totalQuestionIndex + 1, count: questions.length } : undefined;
   const skipQuestion = questionIndex < 0 ? undefined : () => onDecision(unanswered[questionIndex + 1]?.key);
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
     step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),
@@ -218,10 +219,7 @@ export function ProposalView({
     return (
       <WorkspaceStage layout="split" view="proposal" question>
         <StageLead>
-          <div className="proposal-question-head">
-            <LinkButton variant="text" onClick={() => onDecision(undefined)}>Back to proposal</LinkButton>
-            <h1>{revision.summary}</h1>
-          </div>
+          <h1 className="highbay-visually-hidden">{revision.summary}</h1>
           {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
           {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
           {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
@@ -237,13 +235,20 @@ export function ProposalView({
                 label, detail: summary ?? commitment, inDraft: no_structural_change,
               }))}
               progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
-              onAnswer={(answer) => onAnswer(decision.key, answer, true)} onSkip={skipQuestion} />
+              onAnswer={(answer) => onAnswer(decision.key, answer, true)}
+              onSkip={skipQuestion} onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined} />
           ) : ambiguity !== undefined ? (
             <QuestionCard key={ambiguity.id} question={ambiguity.question} explanation={ambiguity.explanation}
               options={ambiguity.options.map((label) => ({ label, inDraft: ambiguity.draft_option === label }))}
               progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
-              onAnswer={(answer) => onAnswer(ambiguity.id, answer, false)} onSkip={skipQuestion} />
-          ) : <p>This question is no longer in the proposal.</p>}
+              onAnswer={(answer) => onAnswer(ambiguity.id, answer, false)}
+              onSkip={skipQuestion} onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined} />
+          ) : (
+            <>
+              <p>This question is no longer in the proposal.</p>
+              <Button variant="secondary" onClick={() => onDecision(undefined)}>Back to proposal</Button>
+            </>
+          )}
         </StageLead>
         <StageRail title={questionFlow !== undefined ? "This is about" : undefined}
           label={questionFlow !== undefined ? "This is about" : "Submitted brief"}>
