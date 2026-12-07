@@ -1537,7 +1537,7 @@ export function bootstrapViewsPage() {
         includes,
         waitingForProposals,
         onNavigate: navigate,
-        holdFirst: targetProgress?.latest_run?.status === "running",
+        holdFirst: targetProgress?.latest_run?.state === "running",
         onAgree: (early) => void agreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
         onHold: target === undefined ? undefined : () => void agreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
       };
@@ -1655,7 +1655,7 @@ export function bootstrapViewsPage() {
           proposal: { revision: selected.design.revision.request_revision, design: { kind: "overview" } } }
           : address.kind === "project-design" || (address.kind === "project" && workspace.merged.length > 0)
             ? { kind: "project-design", design: { kind: "overview" } } : undefined}
-        buildStatus={targetProgress?.latest_run?.status === "running" ? "Verifying" : building && !showBuild ? "Building" : undefined}
+        buildStatus={targetProgress?.latest_run?.state === "running" ? "Verifying" : building && !showBuild ? "Building" : undefined}
         statusUnknown={unreadable.length > 0}
         onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
           buildToPause = {

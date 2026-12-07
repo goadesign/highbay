@@ -214,7 +214,7 @@ var PromotionApproval = Type("PromotionApproval", func() {
 	Attribute("approved_by", String, "User who approved the result.")
 	Attribute("run_id", String, "Exact verification run the owner approved.", func() { MinLength(1) })
 	Attribute("target_id", BuildTargetID, "Target whose verification run the owner approved.")
-	Attribute("agreements", ArrayOf(AgreedChangeSummary), "Agreements included in the approved run, in design order.")
+	Attribute("agreements", ArrayOf(AgreedChangeSummary), "Agreements included in the approved run, in design order.", func() { MinLength(1) })
 	Attribute("report_digest", String, "SHA-256 digest of the approved CP4 verification report.")
 	Attribute("candidate_commit", String, "Candidate commit the report was checked against.")
 	Attribute("suite_id", String, "Suite identifier the tests at suite_commit declared in the report (shown, not compared).")
@@ -964,13 +964,22 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("stop_live_target", func() {
-		Description("Stop this server's live CP3 target, if one runs, and unbind draft_override from it. Stopping when none runs is not an error.")
+		Description("Stop the running candidate named in the request and unbind its prompt drafts. Refuse if the running candidate has changed. If none runs, report that and clear an ended notice for this commit.")
+		Payload(func() {
+			Attribute("candidate_commit", String, "Full candidate commit returned by start_live_target or get_live_target.", func() {
+				Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
+			})
+			Required("candidate_commit")
+		})
 		Result(StopLiveTargetResult)
+		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
 		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped; stop and start Highbay.")
-		Tool("stop_live_target", "Stop this server's live CP3 target, if one runs. This discards every prompt draft applied to it; prompt text survives only when it is committed.")
+		Tool("stop_live_target", "Stop the candidate_commit returned by start_live_target or get_live_target. This discards every prompt draft applied to it. If a different candidate is now running, read get_live_target again.")
 		HTTP(func() {
 			DELETE("/live-target")
+			Param("candidate_commit")
 			Response(StatusOK)
+			Response("conflict", StatusConflict)
 			Response("live_target_stop_failed", StatusInternalServerError)
 		})
 	})

@@ -122,7 +122,8 @@ func ParseEndpoint(
 		highbayStartLiveTargetFlags    = flag.NewFlagSet("start-live-target", flag.ExitOnError)
 		highbayStartLiveTargetBodyFlag = new(cliStringFlag)
 
-		highbayStopLiveTargetFlags = flag.NewFlagSet("stop-live-target", flag.ExitOnError)
+		highbayStopLiveTargetFlags               = flag.NewFlagSet("stop-live-target", flag.ExitOnError)
+		highbayStopLiveTargetCandidateCommitFlag = new(cliStringFlag)
 
 		highbayGetLiveTargetFlags = flag.NewFlagSet("get-live-target", flag.ExitOnError)
 
@@ -397,6 +398,7 @@ func ParseEndpoint(
 	highbayPreviewArchitectureFlags.Var(highbayPreviewArchitectureBodyFlag, "body", "")
 	highbayDraftOverrideFlags.Var(highbayDraftOverrideBodyFlag, "body", "")
 	highbayStartLiveTargetFlags.Var(highbayStartLiveTargetBodyFlag, "body", "")
+	highbayStopLiveTargetFlags.Var(highbayStopLiveTargetCandidateCommitFlag, "candidate-commit", "")
 	highbayVerifyChangeFlags.Var(highbayVerifyChangeBodyFlag, "body", "")
 	highbayVerifyChangeFlags.Var(highbayVerifyChangeChangeIDFlag, "change-id", "Confirmed Change Card identifier.")
 	highbayGetVerificationFlags.Var(highbayGetVerificationRunIDFlag, "run-id", "Verification run identifier returned by verify_change.")
@@ -1027,6 +1029,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildStartLiveTargetPayload(highbayStartLiveTargetBodyFlag.value)
 			case "stop-live-target":
 				endpoint = c.StopLiveTarget()
+				data, err = highbayc.BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommitFlag.value)
 			case "get-live-target":
 				endpoint = c.GetLiveTarget()
 			case "verify-change":
@@ -1464,7 +1467,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    preview-architecture: Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision is the one in force, confirmed or awaiting confirmation, or the one proposed beside a confirmed card, so the user reviews the architecture before confirming: confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card's requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.`)
 	fmt.Fprintln(os.Stderr, `    draft-override: Apply a Fast Draft Mode prompt override on the live target start_live_target runs, or reject a compiled-rule prompt hack. Highbay changes prompts only in a live target it built and started itself, so a prompt_template override with no live target running is refused with no_live_target. A rejected update leaves the target's text unchanged; update_not_confirmed means the target may or may not have applied it.`)
 	fmt.Fprintln(os.Stderr, `    start-live-target: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests: the candidate programs come from candidate_commit and the test program from the accepted tests commit. Written tests require a chosen model; with a direct provider the executor serves an executor-owned loopback model gateway and passes no provider setting to the program. That gateway has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. A target that ends unexpectedly is reported as ended after confirmed cleanup; a server restart leaves none.`)
-	fmt.Fprintln(os.Stderr, `    stop-live-target: Stop this server's live CP3 target, if one runs, and unbind draft_override from it. Stopping when none runs is not an error.`)
+	fmt.Fprintln(os.Stderr, `    stop-live-target: Stop the running candidate named in the request and unbind its prompt drafts. Refuse if the running candidate has changed. If none runs, report that and clear an ended notice for this commit.`)
 	fmt.Fprintln(os.Stderr, `    get-live-target: Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.`)
 	fmt.Fprintln(os.Stderr, `    verify-change: Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.`)
 	fmt.Fprintln(os.Stderr, `    get-verification: Return the current state of a verification run to the owner who started it: running, completed with the builder view of its report, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.`)
@@ -1729,17 +1732,19 @@ func highbayStartLiveTargetUsage() {
 func highbayStopLiveTargetUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay stop-live-target", os.Args[0])
+	fmt.Fprint(os.Stderr, " -candidate-commit STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop this server's live CP3 target, if one runs, and unbind draft_override from it. Stopping when none runs is not an error.`)
+	fmt.Fprintln(os.Stderr, `Stop the running candidate named in the request and unbind its prompt drafts. Refuse if the running candidate has changed. If none runs, report that and clear an ended notice for this commit.`)
 
 	// Flags list
+	fmt.Fprintln(os.Stderr, `    -candidate-commit STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay stop-live-target")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay stop-live-target --candidate-commit \"6b6d54359ab564e9e5c5e7d091ff455bdd75fa57\"")
 }
 
 func highbayGetLiveTargetUsage() {

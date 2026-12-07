@@ -374,12 +374,13 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 // StopLiveTarget calls the "stop_live_target" endpoint of the "highbay"
 // service.
 // StopLiveTarget may return the following errors:
+//   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
 //   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped; stop and start Highbay.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) StopLiveTarget(ctx context.Context) (res *StopLiveTargetResult, err error) {
+func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (res *StopLiveTargetResult, err error) {
 	var ires any
-	ires, err = c.StopLiveTargetEndpoint(ctx, nil)
+	ires, err = c.StopLiveTargetEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
@@ -1381,6 +1382,8 @@ func (c *Client) RebuildFromScratch(ctx context.Context, p *RebuildFromScratchPa
 // VerifyBuildTarget may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The requested target does not exist.
 //   - "conflict" (type *goa.ServiceError): The target is no longer current, or its candidate or tests are not ready.
+//   - "target_changed" (type *BuildTargetChanged): The target was replaced or its build ended before verification was accepted.
+//   - "not_implemented" (type *goa.ServiceError): Verification is not configured on this server.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read or accept verification for this target.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

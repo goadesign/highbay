@@ -1704,6 +1704,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	StopLiveTargetPayloadTransport struct {
+		// Full candidate commit returned by start_live_target or get_live_target.
+		CandidateCommit *string `json:"candidate_commit"`
 	}
 	// StopLiveTargetResultTransport is the internal JSON transport type for StopLiveTargetResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2101,18 +2103,6 @@ type (
 		// again starts from the branch as it is.
 		BaseInBranch *bool `json:"base_in_branch"`
 	}
-	// BuildRunSummaryTransport is the internal JSON transport type for BuildRunSummaryTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	BuildRunSummaryTransport struct {
-		// Verification run identifier; review_verification takes it.
-		RunID *string `json:"run_id"`
-		// Running until the run ends, then its observed verdict or absence of a report.
-		Status *string `json:"status"`
-		// When the server accepted this verification run.
-		AcceptedAt *string `json:"accepted_at"`
-	}
 	// BuildSetupPreparingTransport is the internal JSON transport type for BuildSetupPreparingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2163,7 +2153,7 @@ type (
 		AssembledCommit *string `json:"assembled_commit,omitempty"`
 		// Most recently accepted verification run of this target, including its
 		// observed state.
-		LatestRun *BuildRunSummaryTransport `json:"latest_run,omitempty"`
+		LatestRun *VerificationRunSummaryTransport `json:"latest_run,omitempty"`
 	}
 	// BuildTargetSetupTransport is the internal JSON transport type for BuildTargetSetupTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3038,8 +3028,6 @@ type (
 		CheckedServices []string `json:"checked_services"`
 		// Flow keys added or changed by any agreement included in the run.
 		ChangedFlowKeys []string `json:"changed_flow_keys"`
-		// What the agreements explicitly left out when the run was accepted.
-		ExcludedScope []string `json:"excluded_scope"`
 		// The owner's exact required-test mapping for written tests, or the explicit
 		// absence of such a mapping for an operator evaluator.
 		Mapping *RunStoryTestMapping `json:"mapping"`
@@ -4424,6 +4412,8 @@ type (
 		// suite in the stored verification settings. It does not say whether the
 		// candidate working tree, deployment or approval is current.
 		InputsCurrent *bool `json:"inputs_current"`
+		// When the server accepted the verification run.
+		AcceptedAt *string `json:"accepted_at"`
 	}
 	// VerificationRunTransport is the internal JSON transport type for VerificationRunTransport.
 	// It lives in the toolset-local http package and is used only for JSON

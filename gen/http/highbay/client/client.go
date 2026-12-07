@@ -742,10 +742,15 @@ func (c *Client) StartLiveTarget() goa.Endpoint {
 // service stop_live_target server.
 func (c *Client) StopLiveTarget() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeStopLiveTargetRequest(c.encoder)
 		decodeResponse = DecodeStopLiveTargetResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStopLiveTargetRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}

@@ -125,7 +125,7 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 				return nil, err
 			}
 			for _, run := range runs {
-				if summary := latestBuildRun(saved, run); summary != nil {
+				if summary := c.latestBuildRun(record, saved, run); summary != nil {
 					build.TargetProgress.LatestRun = summary
 					break
 				}
@@ -356,7 +356,7 @@ func requiredStoryTests(stories []designeval.StorySummary) ([]*genhighbay.Requir
 	for i, scenario := range scenarios {
 		item := &genhighbay.RequiredTest{
 			Story: scenario.Story, FlowKey: scenario.Key,
-			Scenario: scenario.Scenario, Hook: scenario.Hook,
+			Scenario: scenario.Scenario, Hook: scenario.Hook, TouchingAgreements: []*genhighbay.BuildAgreement{},
 		}
 		if len(scenario.ExampleIDs) > 0 {
 			item.ExampleIds = slices.Clone(scenario.ExampleIDs)

@@ -8575,7 +8575,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("run_id")},
 		JSONType:    "string",
-		Description: "Verification run identifier; review_verification takes it.",
+		Description: "Verification run identifier; get_verification takes it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -8584,9 +8584,20 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running until the run ends, then its observed verdict or absence of a report.",
+		Description: "running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("inputs_current")},
+		JSONType:    "boolean",
+		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -8597,7 +8608,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("accepted_at")},
 		JSONType:    "string",
-		Description: "When the server accepted this verification run.",
+		Description: "When the server accepted the verification run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18657,6 +18668,11 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "When the server accepted the verification run.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("proposed_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.",
@@ -23268,28 +23284,6 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("excluded_scope")},
-		JSONType:    "array",
-		Description: "What the agreements explicitly left out when the run was accepted.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("excluded_scope"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "What the agreements explicitly left out when the run was accepted.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping")},
 		JSONType:    "object",
 		Description: "The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.",
@@ -27070,6 +27064,11 @@ var stopLiveTargetPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Full candidate commit returned by start_live_target or get_live_target.",
+	},
 }
 var stopLiveTargetResultFields = []tools.FieldMetadata{
 	{
@@ -29445,6 +29444,23 @@ func enrichStartLiveTargetResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(startLiveTargetResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichStopLiveTargetPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(stopLiveTargetPayloadFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -32782,7 +32798,7 @@ func UnmarshalCheckProjectPayload(data []byte) (*CheckProjectPayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.CheckProjectPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidCheckProjectPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -33735,7 +33751,7 @@ func UnmarshalGenerateCodePayload(data []byte) (*GenerateCodePayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.GenerateCodePayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidGenerateCodePayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -34487,7 +34503,7 @@ func UnmarshalGetLiveTargetPayload(data []byte) (*GetLiveTargetPayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.GetLiveTargetPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidGetLiveTargetPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -34651,7 +34667,7 @@ func UnmarshalGetStoryRefreshPayload(data []byte) (*GetStoryRefreshPayload, erro
 		return v, nil
 	}
 	var tv toolhttp.GetStoryRefreshPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidGetStoryRefreshPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -35630,7 +35646,7 @@ func UnmarshalListBuilderAssignmentsPayload(data []byte) (*ListBuilderAssignment
 		return v, nil
 	}
 	var tv toolhttp.ListBuilderAssignmentsPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidListBuilderAssignmentsPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -35714,7 +35730,7 @@ func UnmarshalListChangesPayload(data []byte) (*ListChangesPayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.ListChangesPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidListChangesPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -35832,7 +35848,7 @@ func UnmarshalListTestWriterAssignmentsPayload(data []byte) (*ListTestWriterAssi
 		return v, nil
 	}
 	var tv toolhttp.ListTestWriterAssignmentsPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidListTestWriterAssignmentsPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -36124,7 +36140,7 @@ func UnmarshalOpenViewsPayload(data []byte) (*OpenViewsPayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.OpenViewsPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidOpenViewsPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -36933,7 +36949,7 @@ func UnmarshalRefreshStoryPayload(data []byte) (*RefreshStoryPayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.RefreshStoryPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidRefreshStoryPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -37855,15 +37871,16 @@ func MarshalStopLiveTargetPayload(v *StopLiveTargetPayload) ([]byte, error) {
 	in := v
 	_ = in
 	var out *toolhttp.StopLiveTargetPayloadTransport
-	out = &toolhttp.StopLiveTargetPayloadTransport{}
+	out = &toolhttp.StopLiveTargetPayloadTransport{
+		CandidateCommit: &in.CandidateCommit,
+	}
 	return json.Marshal(out)
 }
 
 // UnmarshalStopLiveTargetPayload deserializes JSON into *StopLiveTargetPayload.
 func UnmarshalStopLiveTargetPayload(data []byte) (*StopLiveTargetPayload, error) {
 	if len(data) == 0 {
-		var v *StopLiveTargetPayload
-		return v, nil
+		return nil, fmt.Errorf("stopLiveTargetPayload JSON is empty")
 	}
 	var tv toolhttp.StopLiveTargetPayloadTransport
 	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
@@ -37872,10 +37889,17 @@ func UnmarshalStopLiveTargetPayload(data []byte) (*StopLiveTargetPayload, error)
 	if err := json.Unmarshal(data, &tv); err != nil {
 		return nil, invalidStopLiveTargetPayloadFieldTypeError(err)
 	}
+	if err := toolhttp.ValidateStopLiveTargetPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichStopLiveTargetPayloadValidationError(err)
+		return nil, err
+	}
 	in := &tv
 	_ = in
 	var out *StopLiveTargetPayload
-	out = &StopLiveTargetPayload{}
+	out = &StopLiveTargetPayload{
+		CandidateCommit: *in.CandidateCommit,
+	}
 	return out, nil
 }
 
@@ -38210,7 +38234,7 @@ func UnmarshalUpdateDependenciesPayload(data []byte) (*UpdateDependenciesPayload
 		return v, nil
 	}
 	var tv toolhttp.UpdateDependenciesPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidUpdateDependenciesPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -38292,7 +38316,7 @@ func UnmarshalUpdateDraftPayload(data []byte) (*UpdateDraftPayload, error) {
 		return v, nil
 	}
 	var tv toolhttp.UpdateDraftPayloadTransport
-	if err := validateStopLiveTargetPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidUpdateDraftPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -38915,7 +38939,7 @@ func validateStopLiveTargetPayloadJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue("", root, "")
+	return validateStopLiveTargetPayloadJSONValue("", root, "")
 }
 
 // validateStopLiveTargetResultJSON parses one JSON document and checks the exact value
@@ -38926,6 +38950,16 @@ func validateStopLiveTargetResultJSON(data []byte) error {
 		return err
 	}
 	return validateStopLiveTargetResultJSONValue("", root, "")
+}
+
+// validateGetLiveTargetPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetLiveTargetPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue("", root, "")
 }
 
 // validateGetLiveTargetResultJSON parses one JSON document and checks the exact value
@@ -43833,6 +43867,42 @@ func validateStartLiveTargetResultJSONValue(path string, value any, description 
 	return nil
 }
 
+// validateStopLiveTargetPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStopLiveTargetPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full candidate commit returned by start_live_target or get_live_target.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+			})
+		}
+	}
+	return nil
+}
+
 // validateStopLiveTargetResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStopLiveTargetResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -46883,6 +46953,13 @@ func validateListChangesResultVerificationRunSummaryTransportJSONValue(path stri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "accepted_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server accepted the verification run.",
+			); err != nil {
+				return err
+			}
 		case "inputs_current":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -46906,6 +46983,7 @@ func validateListChangesResultVerificationRunSummaryTransportJSONValue(path stri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"accepted_at",
 				"inputs_current",
 				"run_id",
 				"state",
@@ -48477,7 +48555,7 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 				return err
 			}
 		case "latest_run":
-			if err := validateGetBuildResultBuildRunSummaryTransportJSONValue(
+			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Most recently accepted verification run of this target, including its observed state.",
 			); err != nil {
@@ -48535,58 +48613,6 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 				"setup",
 				"target",
 				"unavailable_workers",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetBuildResultBuildRunSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuildResultBuildRunSummaryTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "accepted_at":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "When the server accepted this verification run.",
-			); err != nil {
-				return err
-			}
-		case "run_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Verification run identifier; review_verification takes it.",
-			); err != nil {
-				return err
-			}
-		case "status":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Running until the run ends, then its observed verdict or absence of a report.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"accepted_at",
-				"run_id",
-				"status",
 			})
 		}
 	}
@@ -50175,13 +50201,6 @@ func validateReviewVerificationResultRecordedRunStoryTransportJSONValue(path str
 			); err != nil {
 				return err
 			}
-		case "excluded_scope":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "What the agreements explicitly left out when the run was accepted.",
-			); err != nil {
-				return err
-			}
 		case "mapping":
 			if err := validateReviewVerificationResultRecordedRunStoryTransportMappingJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -50209,7 +50228,6 @@ func validateReviewVerificationResultRecordedRunStoryTransportJSONValue(path str
 				"build_started_at",
 				"changed_flow_keys",
 				"checked_services",
-				"excluded_scope",
 				"mapping",
 				"stories",
 				"test_coverage",
@@ -56879,7 +56897,7 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 		res.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
 	}
 	if v.LatestRun != nil {
-		res.LatestRun = decodeBuildRunSummaryTransportToBuildRunSummary(v.LatestRun)
+		res.LatestRun = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestRun)
 	}
 
 	return res
@@ -56970,11 +56988,12 @@ func decodeBuildWorkerTransportToBuildWorker(v *toolhttp.BuildWorkerTransport) *
 
 	return res
 }
-func decodeBuildRunSummaryTransportToBuildRunSummary(v *toolhttp.BuildRunSummaryTransport) *BuildRunSummary {
-	res := &BuildRunSummary{
-		RunID:      *v.RunID,
-		Status:     *v.Status,
-		AcceptedAt: *v.AcceptedAt,
+func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.VerificationRunSummaryTransport) *VerificationRunSummary {
+	res := &VerificationRunSummary{
+		RunID:         *v.RunID,
+		State:         *v.State,
+		InputsCurrent: *v.InputsCurrent,
+		AcceptedAt:    *v.AcceptedAt,
 	}
 
 	return res
@@ -57358,7 +57377,7 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
 	if v.LatestRun != nil {
-		res.LatestRun = encodeBuildRunSummaryToBuildRunSummaryTransport(v.LatestRun)
+		res.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestRun)
 	}
 
 	return res
@@ -57452,11 +57471,12 @@ func encodeBuildWorkerToBuildWorkerTransport(v *BuildWorker) *toolhttp.BuildWork
 
 	return res
 }
-func encodeBuildRunSummaryToBuildRunSummaryTransport(v *BuildRunSummary) *toolhttp.BuildRunSummaryTransport {
-	res := &toolhttp.BuildRunSummaryTransport{
-		RunID:      &v.RunID,
-		Status:     &v.Status,
-		AcceptedAt: &v.AcceptedAt,
+func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *VerificationRunSummary) *toolhttp.VerificationRunSummaryTransport {
+	res := &toolhttp.VerificationRunSummaryTransport{
+		RunID:         &v.RunID,
+		State:         &v.State,
+		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
 	}
 
 	return res
@@ -60055,15 +60075,6 @@ func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransp
 
 	return res
 }
-func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.VerificationRunSummaryTransport) *VerificationRunSummary {
-	res := &VerificationRunSummary{
-		RunID:         *v.RunID,
-		State:         *v.State,
-		InputsCurrent: *v.InputsCurrent,
-	}
-
-	return res
-}
 func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChangeTransport) *DesigningChange {
 	res := &DesigningChange{
 		ChangeID:        *v.ChangeID,
@@ -60094,15 +60105,6 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.Cha
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)
-	}
-
-	return res
-}
-func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *VerificationRunSummary) *toolhttp.VerificationRunSummaryTransport {
-	res := &toolhttp.VerificationRunSummaryTransport{
-		RunID:         &v.RunID,
-		State:         &v.State,
-		InputsCurrent: &v.InputsCurrent,
 	}
 
 	return res
@@ -60599,10 +60601,6 @@ func decodeRecordedRunStoryTransportToRecordedRunStory(v *toolhttp.RecordedRunSt
 	for i, val := range v.ChangedFlowKeys {
 		res.ChangedFlowKeys[i] = val
 	}
-	res.ExcludedScope = make([]string, len(v.ExcludedScope))
-	for i, val := range v.ExcludedScope {
-		res.ExcludedScope[i] = val
-	}
 	switch string(v.Mapping.Kind()) {
 	case "mapped":
 		actual, _ := v.Mapping.AsMapped()
@@ -60810,10 +60808,6 @@ func encodeRecordedRunStoryToRecordedRunStoryTransport(v *RecordedRunStory) *too
 	res.ChangedFlowKeys = make([]string, len(v.ChangedFlowKeys))
 	for i, val := range v.ChangedFlowKeys {
 		res.ChangedFlowKeys[i] = val
-	}
-	res.ExcludedScope = make([]string, len(v.ExcludedScope))
-	for i, val := range v.ExcludedScope {
-		res.ExcludedScope[i] = val
 	}
 	var mappingValue toolhttp.RunStoryTestMapping
 	switch string(v.Mapping.Kind()) {

@@ -2353,6 +2353,17 @@ func ValidateStartLiveTargetResultTransport(body *StartLiveTargetResultTransport
 	return
 }
 
+// ValidateStopLiveTargetPayloadTransport runs the validations defined on StopLiveTargetPayloadTransport.
+func ValidateStopLiveTargetPayloadTransport(body *StopLiveTargetPayloadTransport) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidateStopLiveTargetResultTransport runs the validations defined on StopLiveTargetResultTransport.
 func ValidateStopLiveTargetResultTransport(body *StopLiveTargetResultTransport) (err error) {
 	if body.Stopped == nil {
@@ -2994,33 +3005,6 @@ func ValidateBuildPassedTransport(body *BuildPassedTransport) (err error) {
 	return
 }
 
-// ValidateBuildRunSummaryTransport runs the validations defined on BuildRunSummaryTransport.
-func ValidateBuildRunSummaryTransport(body *BuildRunSummaryTransport) (err error) {
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
-	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
-	}
-	if body.RunID != nil {
-		if utf8.RuneCountInString(*body.RunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
-		}
-	}
-	if body.Status != nil {
-		if !(*body.Status == "running" || *body.Status == "passed" || *body.Status == "failed" || *body.Status == "not_completed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"running", "passed", "failed", "not_completed"}))
-		}
-	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
-	}
-	return
-}
-
 // ValidateBuildSetupStateStoppedTransport runs the validations defined on BuildSetupStateStoppedTransport.
 func ValidateBuildSetupStateStoppedTransport(body *BuildSetupStateStoppedTransport) (err error) {
 	if body.Step == nil {
@@ -3101,7 +3085,7 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.LatestRun != nil {
-		if err2 := ValidateBuildRunSummaryTransport(body.LatestRun); err2 != nil {
+		if err2 := ValidateVerificationRunSummaryTransport(body.LatestRun); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -4356,6 +4340,9 @@ func ValidatePromotionApprovalTransport(body *PromotionApprovalTransport) (err e
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
 	}
+	if len(body.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+	}
 	for _, e := range body.Agreements {
 		if e != nil {
 			if err2 := ValidateAgreedChangeSummaryTransport(e); err2 != nil {
@@ -4465,9 +4452,6 @@ func ValidateRecordedRunStoryTransport(body *RecordedRunStoryTransport) (err err
 	}
 	if body.ChangedFlowKeys == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changed_flow_keys", "body"))
-	}
-	if body.ExcludedScope == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_scope", "body"))
 	}
 	if body.Mapping == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mapping", "body"))
@@ -6979,10 +6963,16 @@ func ValidateVerificationRunSummaryTransport(body *VerificationRunSummaryTranspo
 	if body.InputsCurrent == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
 	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
 		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }

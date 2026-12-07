@@ -295,6 +295,27 @@ func BuildStartLiveTargetPayload(highbayStartLiveTargetBody *string) (*highbay.S
 	return v, nil
 }
 
+// BuildStopLiveTargetPayload builds the payload for the highbay
+// stop_live_target endpoint from CLI flags.
+func BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommit *string) (*highbay.StopLiveTargetPayload, error) {
+	var err error
+	var candidateCommit string
+	{
+		if highbayStopLiveTargetCandidateCommit == nil {
+			return nil, fmt.Errorf("missing required flag --candidate-commit")
+		}
+		candidateCommit = *highbayStopLiveTargetCandidateCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StopLiveTargetPayload{}
+	v.CandidateCommit = candidateCommit
+
+	return v, nil
+}
+
 // BuildVerifyChangePayload builds the payload for the highbay verify_change
 // endpoint from CLI flags.
 func BuildVerifyChangePayload(highbayVerifyChangeBody *string, highbayVerifyChangeChangeID *string) (*highbay.VerifyChangePayload, error) {

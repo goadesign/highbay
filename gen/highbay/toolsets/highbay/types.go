@@ -1485,6 +1485,8 @@ type (
 	}
 	// StopLiveTargetPayload defines the JSON payload for the highbay.stop_live_target tool.
 	StopLiveTargetPayload = struct {
+		// Full candidate commit returned by start_live_target or get_live_target.
+		CandidateCommit string
 	}
 	// StopLiveTargetResult defines the JSON result for the highbay.stop_live_target tool.
 	StopLiveTargetResult = struct {
@@ -1789,15 +1791,6 @@ type (
 		// verified.
 		Branch string
 	}
-	// BuildRunSummary is a nested type used by the generated JSON contract.
-	BuildRunSummary = struct {
-		// Verification run identifier; review_verification takes it.
-		RunID string
-		// Running until the run ends, then its observed verdict or absence of a report.
-		Status string
-		// When the server accepted this verification run.
-		AcceptedAt string
-	}
 	// BuildSetupPreparing is a nested type used by the generated JSON contract.
 	BuildSetupPreparing = struct {
 	}
@@ -1845,7 +1838,7 @@ type (
 		AssembledCommit *string
 		// Most recently accepted verification run of this target, including its
 		// observed state.
-		LatestRun *BuildRunSummary
+		LatestRun *VerificationRunSummary
 	}
 	// BuildTargetSetup is a nested type used by the generated JSON contract.
 	BuildTargetSetup = struct {
@@ -2534,8 +2527,6 @@ type (
 		CheckedServices []string
 		// Flow keys added or changed by any agreement included in the run.
 		ChangedFlowKeys []string
-		// What the agreements explicitly left out when the run was accepted.
-		ExcludedScope []string
 		// The owner's exact required-test mapping for written tests, or the explicit
 		// absence of such a mapping for an operator evaluator.
 		Mapping RunStoryTestMapping
@@ -3701,6 +3692,8 @@ type (
 		// suite in the stored verification settings. It does not say whether the
 		// candidate working tree, deployment or approval is current.
 		InputsCurrent bool
+		// When the server accepted the verification run.
+		AcceptedAt string
 	}
 	// VerificationRunning is a nested type used by the generated JSON contract.
 	VerificationRunning = struct {

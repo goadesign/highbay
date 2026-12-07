@@ -366,8 +366,8 @@ func (fixture *buildOperationsPageFixture) RunChecksAgain(
 	summary := fixture.summaries[0]
 	checking, _ := viewsBuildTargetFixture(summary.ChangeID, summary.RequestRevision, summary.Summary, "main")
 	checking.Target.ID = genhighbay.BuildTargetID(strings.Repeat("c", 32))
-	checking.LatestRun = &genhighbay.BuildRunSummary{
-		RunID: "run-for-earlier-merge", Status: "running", AcceptedAt: "2026-12-01T00:00:00Z",
+	checking.LatestRun = &genhighbay.VerificationRunSummary{
+		RunID: "run-for-earlier-merge", State: "running", AcceptedAt: "2026-12-01T00:00:00Z",
 	}
 	fixture.progress = checking
 	fixture.waiting = false

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http/httptest"
 	"net/url"
@@ -163,7 +164,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	stopCtx, cancelStop := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancelStop()
 	phaseStart = time.Now()
-	stopped, err := genhighbay.DecodeStopLiveTargetResult(trustedSuiteCall(t, stopCtx, client, "stop_live_target", []byte(`{}`)))
+	stopped, err := genhighbay.DecodeStopLiveTargetResult(trustedSuiteCall(t, stopCtx, client, "stop_live_target", []byte(fmt.Sprintf(`{"candidate_commit":%q}`, candidateCommit))))
 	t.Logf("stop live target: %s", time.Since(phaseStart))
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)

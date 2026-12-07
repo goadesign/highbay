@@ -62,14 +62,20 @@ func (c *ControlPlane) ReviewVerification(
 			span.SetStatus(codes.Error, "read verification binaries location")
 		}
 	}
+	digests := map[string]string{}
+	if state.Kind == verifyrun.StateCompleted {
+		for binary, digest := range state.Report.Binding.Artifacts {
+			digests[binary] = digest
+		}
+	}
 	status := statusResult(req, state, inputsCurrent, binaries)
 	return &genhighbay.VerificationReviewResult{
-		RunID: status.RunID, ChangeID: status.ChangeID,
+		RunID: status.RunID, ChangeID: status.ChangeID, TargetID: status.TargetID, Agreements: status.Agreements,
 		RequestRevision: status.RequestRevision, CandidateCommit: status.CandidateCommit,
 		SuiteCommit: status.SuiteCommit, AcceptedAt: status.AcceptedAt,
 		InputsCurrent: status.InputsCurrent, CandidateBinariesDir: status.CandidateBinariesDir,
 		TestSource: status.TestSource, State: status.State,
-		Review: &genhighbay.VerificationReview{StoryContext: story, Approval: approval},
+		Review: &genhighbay.VerificationReview{StoryContext: story, Approval: approval, BinaryDigests: digests},
 	}, nil
 }
 
@@ -80,11 +86,14 @@ func runStoryContext(req verifyrun.Request) (genhighbay.RunStoryEvidence, error)
 	if context.State == verifyrun.StoryNotRecorded {
 		return genhighbay.NewRunStoryEvidenceNotRecorded(&genhighbay.RunStoryNotRecorded{}), nil
 	}
+	changedFlows, flowAgreements := runFlowAgreements(context.Agreements)
 	recorded := &genhighbay.RecordedRunStory{
-		BuildNumber:    context.BuildNumber,
-		BuildStartedAt: context.BuildStartedAt.UTC().Format(time.RFC3339Nano),
-		Stories:        storySummaryItems(context.Stories),
-		TestCoverage:   genhighbay.NewRunTestCoverageEvidenceNotRecorded(&genhighbay.TestCoverageNotRecorded{}),
+		ChangedFlowKeys: changedFlows,
+		CheckedServices: nonNilSlice(context.CheckedServices),
+		BuildNumber:     context.BuildNumber,
+		BuildStartedAt:  context.BuildStartedAt.UTC().Format(time.RFC3339Nano),
+		Stories:         storySummaryItems(context.Stories),
+		TestCoverage:    genhighbay.NewRunTestCoverageEvidenceNotRecorded(&genhighbay.TestCoverageNotRecorded{}),
 	}
 	if context.TestCoverage != nil {
 		recorded.TestCoverage = genhighbay.NewRunTestCoverageEvidenceRecorded((*genhighbay.RecordedTestCoverage)(context.TestCoverage))
@@ -95,6 +104,9 @@ func runStoryContext(req verifyrun.Request) (genhighbay.RunStoryEvidence, error)
 		required, err := requiredStoryTests(context.Stories)
 		if err != nil {
 			return genhighbay.RunStoryEvidence{}, err
+		}
+		for _, flow := range required {
+			flow.TouchingAgreements = nonNilSlice(flowAgreements[flow.FlowKey])
 		}
 		recorded.Mapping = genhighbay.NewRunStoryTestMappingMapped(&genhighbay.RunStoryMapping{RequiredTests: required})
 	}

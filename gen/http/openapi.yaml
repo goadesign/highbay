@@ -1149,7 +1149,10 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The target is no longer current, or its candidate or tests are not ready.'
+                    description: |-
+                        conflict: The target is no longer current, or its candidate or tests are not ready.
+
+                        target_changed: The target was replaced or its build ended before verification was accepted.
                     schema:
                         $ref: '#/definitions/HighbayVerifyBuildTargetConflictResponseBody'
                     examples:
@@ -1158,6 +1161,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+                "501":
+                    description: 'not_implemented: Verification is not configured on this server.'
+                    schema:
+                        $ref: '#/definitions/HighbayVerifyBuildTargetNotImplementedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_implemented
                             temporary: false
                             timeout: false
                 "503":
@@ -1327,11 +1342,11 @@ paths:
                     schema:
                         $ref: '#/definitions/MergedBranch'
                         required:
-                            - branch
-                            - head_commit
                             - target_id
                             - run_id
                             - merged_agreements
+                            - branch
+                            - head_commit
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -2654,11 +2669,11 @@ paths:
                     schema:
                         $ref: '#/definitions/MergedBranch'
                         required:
-                            - branch
-                            - head_commit
                             - target_id
                             - run_id
                             - merged_agreements
+                            - branch
+                            - head_commit
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -4069,8 +4084,15 @@ paths:
             tags:
                 - highbay
             summary: stop_live_target highbay
-            description: Stop this server's live CP3 target, if one runs, and unbind draft_override from it. Stopping when none runs is not an error.
+            description: Stop the running candidate named in the request and unbind its prompt drafts. Refuse if the running candidate has changed. If none runs, report that and clear an ended notice for this commit.
             operationId: highbay#stop_live_target
+            parameters:
+                - name: candidate_commit
+                  in: query
+                  description: Full candidate commit returned by start_live_target or get_live_target.
+                  required: true
+                  type: string
+                  pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             responses:
                 "200":
                     description: OK response.
@@ -4089,6 +4111,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: A different candidate is running. Read the live target before stopping it.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopLiveTargetConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
                             temporary: false
                             timeout: false
                 "500":
@@ -7356,6 +7390,27 @@ definitions:
             change_id: Est ducimus qui ipsum distinctio illo corporis.
         required:
             - change_id
+    BranchCommit:
+        title: BranchCommit
+        type: object
+        properties:
+            branch:
+                type: string
+                description: Local Git branch name.
+                example: 9n
+                minLength: 1
+            head_commit:
+                type: string
+                description: Full commit ID on that branch.
+                example: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: A local project branch and the exact commit Highbay observed on it.
+        example:
+            branch: 9n
+            head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+        required:
+            - branch
+            - head_commit
     BriefAttachmentInfo:
         title: BriefAttachmentInfo
         type: object
@@ -7632,38 +7687,6 @@ definitions:
         required:
             - change_id
             - request_revision
-    BuildRunSummary:
-        title: BuildRunSummary
-        type: object
-        properties:
-            accepted_at:
-                type: string
-                description: When the server accepted this verification run.
-                example: "2000-03-01T16:40:47Z"
-                format: date-time
-            run_id:
-                type: string
-                description: Verification run identifier; review_verification takes it.
-                example: o0k
-                minLength: 1
-            status:
-                type: string
-                description: Running until the run ends, then its observed verdict or absence of a report.
-                example: passed
-                enum:
-                    - running
-                    - passed
-                    - failed
-                    - not_completed
-        description: One saved verification of an accepted build target without its report.
-        example:
-            accepted_at: "2000-03-01T16:40:47Z"
-            run_id: o0k
-            status: passed
-        required:
-            - run_id
-            - status
-            - accepted_at
     BuildTarget:
         title: BuildTarget
         type: object
@@ -7754,7 +7777,7 @@ definitions:
                 example: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             latest_run:
-                $ref: '#/definitions/BuildRunSummary'
+                $ref: '#/definitions/VerificationRunSummary'
             paused:
                 type: boolean
                 description: Whether Highbay has paused build assignment and checks for the target.
@@ -7799,9 +7822,10 @@ definitions:
         example:
             assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
             latest_run:
-                accepted_at: "2000-03-01T16:40:47Z"
-                run_id: o0k
-                status: passed
+                accepted_at: "1988-10-07T19:35:02Z"
+                inputs_current: true
+                run_id: Odit quia.
+                state: failed
             paused: false
             previous_target:
                 agreements:
@@ -8032,13 +8056,10 @@ definitions:
                     project_branch: o
                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
             merged_branch:
-                branch: Qui veniam est.
+                branch: 3ue
                 design_doc_path: "n"
-                head_commit: Iste rerum rem impedit.
+                head_commit: dbd0d855e0e54c4e9b9506d0b4c6508130b7f26a
                 merged_agreements:
-                    - change_id: d
-                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                      summary: sgu
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
@@ -11272,9 +11293,6 @@ definitions:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
-                    - change_id: d
-                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                      summary: sgu
                 approved_by: Impedit illum sed unde vitae dolorem debitis.
                 artifacts:
                     Molestiae corrupti ipsum.: Reiciendis quaerat.
@@ -14496,9 +14514,6 @@ definitions:
                         - change_id: d
                           request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                           summary: sgu
-                        - change_id: d
-                          request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                          summary: sgu
                     approved_by: Impedit illum sed unde vitae dolorem debitis.
                     artifacts:
                         Molestiae corrupti ipsum.: Reiciendis quaerat.
@@ -14542,6 +14557,7 @@ definitions:
                 example:
                     - change_id: Molestiae quam repudiandae error rerum.
                       latest_verification:
+                        accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
                         run_id: Odit quia.
                         state: failed
@@ -14552,6 +14568,7 @@ definitions:
                       summary: Nemo esse exercitationem non.
                     - change_id: Molestiae quam repudiandae error rerum.
                       latest_verification:
+                        accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
                         run_id: Odit quia.
                         state: failed
@@ -14562,6 +14579,7 @@ definitions:
                       summary: Nemo esse exercitationem non.
                     - change_id: Molestiae quam repudiandae error rerum.
                       latest_verification:
+                        accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
                         run_id: Odit quia.
                         state: failed
@@ -14572,6 +14590,7 @@ definitions:
                       summary: Nemo esse exercitationem non.
                     - change_id: Molestiae quam repudiandae error rerum.
                       latest_verification:
+                        accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
                         run_id: Odit quia.
                         state: failed
@@ -14624,6 +14643,7 @@ definitions:
             changes:
                 - change_id: Molestiae quam repudiandae error rerum.
                   latest_verification:
+                    accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
                     run_id: Odit quia.
                     state: failed
@@ -14634,6 +14654,7 @@ definitions:
                   summary: Nemo esse exercitationem non.
                 - change_id: Molestiae quam repudiandae error rerum.
                   latest_verification:
+                    accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
                     run_id: Odit quia.
                     state: failed
@@ -14644,6 +14665,7 @@ definitions:
                   summary: Nemo esse exercitationem non.
                 - change_id: Molestiae quam repudiandae error rerum.
                   latest_verification:
+                    accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
                     run_id: Odit quia.
                     state: failed
@@ -14654,6 +14676,7 @@ definitions:
                   summary: Nemo esse exercitationem non.
                 - change_id: Molestiae quam repudiandae error rerum.
                   latest_verification:
+                    accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
                     run_id: Odit quia.
                     state: failed
@@ -14791,6 +14814,7 @@ definitions:
         example:
             change_id: Molestiae quam repudiandae error rerum.
             latest_verification:
+                accepted_at: "1988-10-07T19:35:02Z"
                 inputs_current: true
                 run_id: Odit quia.
                 state: failed
@@ -28822,6 +28846,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayStopLiveTargetConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayStopLiveTargetForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -30567,6 +30634,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayVerifyBuildTargetNotImplementedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayVerifyBuildTargetUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -32066,17 +32176,19 @@ definitions:
         properties:
             branch:
                 type: string
-                description: Checked-out local branch that received the approved work.
-                example: Aut similique amet velit aspernatur voluptatem.
+                description: Local Git branch name.
+                example: wyq
+                minLength: 1
             design_doc_path:
                 type: string
-                description: Repository-relative path of the system design document updated by the merge.
+                description: Repository-relative path of the system design document updated by the merge. Absent when the merged project has no system design document under docs/design/.
                 example: l
                 minLength: 1
             head_commit:
                 type: string
-                description: Resulting local branch commit.
-                example: Eveniet voluptate totam.
+                description: Full commit ID on that branch.
+                example: d0c4e85ed576c5401f593b850b83a105b6ac6f710edfb2a20706fa28a72810b4
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             merged_agreements:
                 type: array
                 items:
@@ -32092,9 +32204,7 @@ definitions:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
-                    - change_id: d
-                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                      summary: sgu
+                minItems: 1
             run_id:
                 type: string
                 description: Verification run whose approved result landed.
@@ -32105,15 +32215,12 @@ definitions:
                 description: Exact target landed by the merge.
                 example: 592dfbd056af2253afdd30b581624d0a
                 pattern: ^[0-9a-f]{32}$
-        description: The local branch that received the approved work and its resulting commit.
+        description: The exact result landed by an approved build target and the commit that integrated it.
         example:
-            branch: Aut similique amet velit aspernatur voluptatem.
+            branch: wyq
             design_doc_path: l
-            head_commit: Eveniet voluptate totam.
+            head_commit: d0c4e85ed576c5401f593b850b83a105b6ac6f710edfb2a20706fa28a72810b4
             merged_agreements:
-                - change_id: d
-                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                  summary: sgu
                 - change_id: d
                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                   summary: sgu
@@ -32126,33 +32233,25 @@ definitions:
             run_id: o9
             target_id: 592dfbd056af2253afdd30b581624d0a
         required:
-            - branch
-            - head_commit
             - target_id
             - run_id
             - merged_agreements
+            - branch
+            - head_commit
     MergedChange:
         title: MergedChange
         type: object
         properties:
-            branch:
-                type: string
-                description: Local project branch that received the result when observed.
-                example: w
-                minLength: 1
             change_id:
                 type: string
                 description: Change Card identifier.
                 example: "71"
                 minLength: 1
-            head_commit:
-                type: string
-                description: Commit on that branch that integrated the result when observed.
-                example: b0d41126386de438584f893469387dab6217c99f
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            landing:
+                $ref: '#/definitions/BranchCommit'
             run_id:
                 type: string
-                description: Passed run of the landed result when observed.
+                description: Passed verification run of the landed result.
                 example: a
                 minLength: 1
             summary:
@@ -32162,20 +32261,23 @@ definitions:
                 minLength: 1
             target_id:
                 type: string
-                description: Landed target when observed.
+                description: The target that landed.
                 example: 592dfbd056af2253afdd30b581624d0a
                 pattern: ^[0-9a-f]{32}$
-        description: A change whose integration Highbay observed. Its exact target, run, destination branch and commit are included when Highbay can establish them.
+        description: A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.
         example:
-            branch: w
             change_id: "71"
-            head_commit: b0d41126386de438584f893469387dab6217c99f
+            landing:
+                branch: 9n
+                head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
             run_id: a
             summary: z1
             target_id: 592dfbd056af2253afdd30b581624d0a
         required:
             - change_id
             - summary
+            - target_id
+            - run_id
     ModelConfig:
         title: ModelConfig
         type: object
@@ -32615,9 +32717,10 @@ definitions:
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     latest_run:
-                        accepted_at: "2000-03-01T16:40:47Z"
-                        run_id: o0k
-                        status: passed
+                        accepted_at: "1988-10-07T19:35:02Z"
+                        inputs_current: true
+                        run_id: Odit quia.
+                        state: failed
                     paused: false
                     previous_target:
                         agreements:
@@ -34307,9 +34410,7 @@ definitions:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
-                    - change_id: d
-                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                      summary: sgu
+                minItems: 1
             approved_by:
                 type: string
                 description: User who approved the result.
@@ -34396,9 +34497,6 @@ definitions:
         description: 'Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests'' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane''s cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests'' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target''s current binary digests still equal artifacts, or in unverified_approval when the tests'' commit still matches but a configured promotion target cannot verify the candidate''s binaries on that read.'
         example:
             agreements:
-                - change_id: d
-                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                  summary: sgu
                 - change_id: d
                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                   summary: sgu
@@ -38942,9 +39040,10 @@ definitions:
             target_progress:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                 latest_run:
-                    accepted_at: "2000-03-01T16:40:47Z"
-                    run_id: o0k
-                    status: passed
+                    accepted_at: "1988-10-07T19:35:02Z"
+                    inputs_current: true
+                    run_id: Odit quia.
+                    state: failed
                 paused: false
                 previous_target:
                     agreements:
@@ -61296,9 +61395,6 @@ definitions:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
-                    - change_id: d
-                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                      summary: sgu
                 approved_by: Impedit illum sed unde vitae dolorem debitis.
                 artifacts:
                     Molestiae corrupti ipsum.: Reiciendis quaerat.
@@ -61731,9 +61827,6 @@ definitions:
                             - change_id: d
                               request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                               summary: sgu
-                            - change_id: d
-                              request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                              summary: sgu
                         approved_by: Impedit illum sed unde vitae dolorem debitis.
                         artifacts:
                             Molestiae corrupti ipsum.: Reiciendis quaerat.
@@ -61787,9 +61880,7 @@ definitions:
                                 - change_id: d
                                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                   summary: sgu
-                                - change_id: d
-                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                  summary: sgu
+                            minItems: 1
                         approved_by:
                             type: string
                             description: User who approved the result.
@@ -61951,15 +62042,6 @@ definitions:
                                 - Itaque perferendis distinctio deserunt deserunt.
                                 - Sint et.
                                 - Voluptas soluta.
-                        excluded_scope:
-                            type: array
-                            items:
-                                type: string
-                                example: Omnis dolor qui eius eum aut et.
-                            description: What the agreements explicitly left out when the run was accepted.
-                            example:
-                                - Omnis dolor qui eius eum aut et.
-                                - Possimus maxime quas perspiciatis facere provident.
                         mapping:
                             type: object
                             description: The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.
@@ -64324,7 +64406,6 @@ definitions:
                         - stories
                         - checked_services
                         - changed_flow_keys
-                        - excluded_scope
                         - mapping
                         - test_coverage
                         - state
@@ -64341,9 +64422,6 @@ definitions:
             approval:
                 approval:
                     agreements:
-                        - change_id: d
-                          request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                          summary: sgu
                         - change_id: d
                           request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                           summary: sgu
@@ -64530,9 +64608,6 @@ definitions:
                 approval:
                     approval:
                         agreements:
-                            - change_id: d
-                              request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                              summary: sgu
                             - change_id: d
                               request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                               summary: sgu
@@ -64750,6 +64825,11 @@ definitions:
         title: VerificationRunSummary
         type: object
         properties:
+            accepted_at:
+                type: string
+                description: When the server accepted the verification run.
+                example: "1988-10-07T19:35:02Z"
+                format: date-time
             inputs_current:
                 type: boolean
                 description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.'
@@ -64769,6 +64849,7 @@ definitions:
                     - not_completed
         description: A Checkpoint 4 verification run with its observed state, without its report.
         example:
+            accepted_at: "1988-10-07T19:35:02Z"
             inputs_current: true
             run_id: Odit quia.
             state: failed
@@ -64776,6 +64857,7 @@ definitions:
             - run_id
             - state
             - inputs_current
+            - accepted_at
     VerificationRunning:
         title: VerificationRunning
         type: object
@@ -65273,9 +65355,10 @@ definitions:
             target_progress:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                 latest_run:
-                    accepted_at: "2000-03-01T16:40:47Z"
-                    run_id: o0k
-                    status: passed
+                    accepted_at: "1988-10-07T19:35:02Z"
+                    inputs_current: true
+                    run_id: Odit quia.
+                    state: failed
                 paused: false
                 previous_target:
                     agreements:
@@ -65394,21 +65477,24 @@ definitions:
                     $ref: '#/definitions/MergedChange'
                 description: Agreed changes whose passing result is present in the project branch.
                 example:
-                    - branch: w
-                      change_id: "71"
-                      head_commit: b0d41126386de438584f893469387dab6217c99f
+                    - change_id: "71"
+                      landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
-                    - branch: w
-                      change_id: "71"
-                      head_commit: b0d41126386de438584f893469387dab6217c99f
+                    - change_id: "71"
+                      landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
-                    - branch: w
-                      change_id: "71"
-                      head_commit: b0d41126386de438584f893469387dab6217c99f
+                    - change_id: "71"
+                      landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -65776,21 +65862,24 @@ definitions:
                   summary: Nesciunt odit rerum molestias quos temporibus.
             initializing_phase: Suscipit odit dicta repellendus laborum.
             merged:
-                - branch: w
-                  change_id: "71"
-                  head_commit: b0d41126386de438584f893469387dab6217c99f
+                - change_id: "71"
+                  landing:
+                    branch: 9n
+                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
-                - branch: w
-                  change_id: "71"
-                  head_commit: b0d41126386de438584f893469387dab6217c99f
+                - change_id: "71"
+                  landing:
+                    branch: 9n
+                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
-                - branch: w
-                  change_id: "71"
-                  head_commit: b0d41126386de438584f893469387dab6217c99f
+                - change_id: "71"
+                  landing:
+                    branch: 9n
+                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -65802,9 +65891,10 @@ definitions:
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     latest_run:
-                        accepted_at: "2000-03-01T16:40:47Z"
-                        run_id: o0k
-                        status: passed
+                        accepted_at: "1988-10-07T19:35:02Z"
+                        inputs_current: true
+                        run_id: Odit quia.
+                        state: failed
                     paused: false
                     previous_target:
                         agreements:

@@ -581,7 +581,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"preview_architecture", "POST", "/changes/preview", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"draft_override", "POST", "/sandbox/draft", `{"target_kind":"compiled_rule","new_content":"bounded"}`},
 		{"start_live_target", "POST", "/live-target", fmt.Sprintf(`{"change_id":%q,"candidate_commit":%q}`, card.ChangeID, commit)},
-		{"stop_live_target", "DELETE", "/live-target", ""},
+		{"stop_live_target", "DELETE", "/live-target?candidate_commit=" + commit, ""},
 		{"get_live_target", "GET", "/live-target", ""},
 		{"get_model_connection", "GET", "/cp1/model", ""},
 		{"verify_change", "POST", "/changes/change/verifications", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q}`, revision, commit)},

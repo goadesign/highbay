@@ -357,7 +357,7 @@ func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
 	}
 	assert.Equal(t, "Answer in French.", lastText(t, res.URL), "rejected drafts change nothing")
 
-	stopped, err := cp.StopLiveTarget(alice)
+	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: commit})
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)
 	dirs, err := verifyrun.LeftoverLiveDirs(root)
@@ -365,7 +365,7 @@ func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
 	assert.Empty(t, dirs)
 	_, err = draft(alice, cp, fakePromptID, "x")
 	assert.Equal(t, "no_live_target", goaErrorName(err), "after a stop, drafts are refused until a live target starts again")
-	again, err := cp.StopLiveTarget(alice)
+	again, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: commit})
 	require.NoError(t, err)
 	assert.False(t, again.Stopped, "stopping when none runs is not an error")
 }
@@ -411,7 +411,7 @@ func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
 	<-lt.proc.Done()
 	_, err = draft(alice, cp, fakePromptID, "x")
 	assert.Equal(t, "live_target_ended", goaErrorName(err), "later drafts retain the ended target's safe explanation")
-	stopped, err := cp.StopLiveTarget(alice)
+	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	assert.False(t, stopped.Stopped, "nothing runs after the target ended and was cleaned up")
 	assert.Equal(t, "live_target_ended", goaErrorName(liveDraftError(errors.New("connection reset"), lt)),
@@ -607,7 +607,7 @@ func TestAFailedStopKeepsTheOwnerAndStartsNoOtherTarget(t *testing.T) {
 	require.NoError(t, os.WriteFile(pinned, []byte("x"), 0o600))
 	require.NoError(t, exec.Command("chflags", "uchg", pinned).Run())
 
-	_, err = cp.StopLiveTarget(alice)
+	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "live_target_stop_failed", goaErrorName(err))
 	assert.NotContains(t, err.Error(), cardsDir, "the public error names no private directory")
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40)})
@@ -866,7 +866,7 @@ func TestAStartThatFailsBeforeReadyAndCannotBeCleanedUpKeepsItsOwner(t *testing.
 	again, err := verifyrun.LeftoverLiveDirs(LiveRoot(cardsDir))
 	require.NoError(t, err)
 	assert.Equal(t, dirs, again, "no second target was launched")
-	_, err = cp.StopLiveTarget(alice)
+	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "live_target_stop_failed", goaErrorName(err), "the owner is still known")
 	require.Error(t, cp.Close())
 	_, err = New(Options{CardsDir: cardsDir, WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
@@ -1010,7 +1010,10 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	running = readRunning(t, cp)
 	assert.Empty(t, running.Prompts, "drafts end with the target that accepted them")
 	assert.True(t, parseLiveTime(t, running.StartedAt).After(firstStart), "a later target has a later start time")
-	stopped, err := cp.StopLiveTarget(alice)
+	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
+	assert.Equal(t, "conflict", goaErrorName(err), "the stop for the earlier candidate must refuse the replacement")
+	assert.Equal(t, running.CandidateCommit, readRunning(t, cp).CandidateCommit)
+	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("b", 40)})
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)
 	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "a stopped target is shown as none")
@@ -1094,7 +1097,7 @@ func TestGetLiveTargetShowsATargetNotConfirmedStopped(t *testing.T) {
 	})
 
 	for _, attempt := range []string{"the first stop", "a later stop"} {
-		_, err = cp.StopLiveTarget(alice)
+		_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: commit})
 		assert.Equal(t, "live_target_stop_failed", goaErrorName(err), attempt)
 		res, err := cp.GetLiveTarget(alice)
 		require.NoError(t, err)
@@ -1225,12 +1228,12 @@ func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	before := version()
-	_, err = cp.StopLiveTarget(alice)
+	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	assert.NotEqual(t, before, version(), "a new target of the same commit changes the version")
-	_, err = cp.StopLiveTarget(alice)
+	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 }
 
@@ -1249,7 +1252,7 @@ func TestStoredEvaluatorLiveTargetSurvivesDrop(t *testing.T) {
 	payload := &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)}
 	_, err = cp.StartLiveTarget(user, payload)
 	require.NoError(t, err)
-	_, err = cp.StopLiveTarget(user)
+	_, err = cp.StopLiveTarget(user, &genhighbay.StopLiveTargetPayload{CandidateCommit: payload.CandidateCommit})
 	require.NoError(t, err)
 	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: liveTestChangeID})
 	require.NoError(t, err)
@@ -1258,7 +1261,7 @@ func TestStoredEvaluatorLiveTargetSurvivesDrop(t *testing.T) {
 	require.NoError(t, err)
 	_, err = cp.StartLiveTarget(user, payload)
 	require.NoError(t, err)
-	_, err = cp.StopLiveTarget(user)
+	_, err = cp.StopLiveTarget(user, &genhighbay.StopLiveTargetPayload{CandidateCommit: payload.CandidateCommit})
 	require.NoError(t, err)
 }
 
@@ -1278,7 +1281,7 @@ func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		_, stopErr := cp.StopLiveTarget(user)
+		_, stopErr := cp.StopLiveTarget(user, &genhighbay.StopLiveTargetPayload{CandidateCommit: commit})
 		assert.NoError(t, stopErr)
 	})
 	assert.NotEmpty(t, started.URL)

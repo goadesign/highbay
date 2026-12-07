@@ -115,14 +115,21 @@ var ApproveAndMergePayload = Type("ApproveAndMergePayload", func() {
 	Required("change_id", "request_revision", "candidate_commit", "report_digest", "target_id", "run_id", "target_branch", "expected_head_commit")
 })
 
+// BranchCommit names an exact observation of a local branch commit.
+var BranchCommit = Type("BranchCommit", func() {
+	Description("A local project branch and the exact commit Highbay observed on it.")
+	Attribute("branch", String, "Local Git branch name.", func() { MinLength(1) })
+	Attribute("head_commit", String, "Full commit ID on that branch.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
+	Required("branch", "head_commit")
+})
+
 // MergedBranch reports where the approved work landed.
 var MergedBranch = Type("MergedBranch", func() {
-	Description("The local branch that received the approved work and its resulting commit.")
-	Attribute("branch", String, "Checked-out local branch that received the approved work.")
-	Attribute("head_commit", String, "Resulting local branch commit.")
+	Description("The exact result landed by an approved build target and the commit that integrated it.")
+	Extend(BranchCommit)
 	Attribute("target_id", BuildTargetID, "Exact target landed by the merge.")
 	Attribute("run_id", String, "Verification run whose approved result landed.", func() { MinLength(1) })
-	Attribute("merged_agreements", ArrayOf(AgreedChangeSummary), "Agreements landed together, in build order.")
-	Attribute("design_doc_path", String, "Repository-relative path of the system design document updated by the merge.", func() { MinLength(1) })
-	Required("branch", "head_commit", "target_id", "run_id", "merged_agreements")
+	Attribute("merged_agreements", ArrayOf(AgreedChangeSummary), "Agreements landed together, in build order.", func() { MinLength(1) })
+	Attribute("design_doc_path", String, "Repository-relative path of the system design document updated by the merge. Absent when the merged project has no system design document under docs/design/.", func() { MinLength(1) })
+	Required("target_id", "run_id", "merged_agreements")
 })

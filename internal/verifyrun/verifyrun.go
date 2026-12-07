@@ -470,9 +470,26 @@ func List(root, owner, changeID string) ([]Run, error) {
 	if strings.TrimSpace(changeID) == "" {
 		return nil, errors.New("change_id is required")
 	}
-	reqs, err := publishedRequests(root, func(req Request) bool {
+	return matchingRuns(root, func(req Request) bool {
 		return req.Owner == owner && req.ChangeID == changeID
 	})
+}
+
+// ListBuild returns the saved runs for one exact numbered build across all its
+// targets. Only matching requests have their output inspected.
+func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, error) {
+	if owner == "" || number < 1 || startedAt.IsZero() {
+		return nil, errors.New("a build owner, number and start time are required")
+	}
+	return matchingRuns(root, func(req Request) bool {
+		return req.Owner == owner && req.StoryContext.BuildNumber == number &&
+			req.StoryContext.BuildStartedAt.Equal(startedAt)
+	})
+}
+
+// matchingRuns reads state only for the requests admitted by match.
+func matchingRuns(root string, match func(Request) bool) ([]Run, error) {
+	reqs, err := publishedRequests(root, match)
 	if err != nil {
 		return nil, err
 	}

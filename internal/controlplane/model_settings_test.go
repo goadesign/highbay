@@ -698,7 +698,7 @@ func TestSavedFilesHoldNoHandedOverValue(t *testing.T) {
 	assertTreeHoldsNoSentinel(t, cardsDir)
 	assertTreeHoldsNoSentinel(t, runsDir)
 
-	_, err = cp.StopLiveTarget(builder)
+	_, err = cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	dirs, err = verifyrunLeftovers(cardsDir)
 	require.NoError(t, err)

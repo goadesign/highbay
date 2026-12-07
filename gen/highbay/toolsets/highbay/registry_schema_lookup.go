@@ -40,51 +40,51 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "highbay.get_build":
 		return declarations.schema1096(), true
 	case "highbay.get_builder_assignment":
-		return declarations.schema1268(), true
+		return declarations.schema1269(), true
 	case "highbay.get_change":
-		return declarations.schema1296(), true
+		return declarations.schema1297(), true
 	case "highbay.get_live_target":
-		return declarations.schema1609(), true
+		return declarations.schema1610(), true
 	case "highbay.get_story_refresh":
-		return declarations.schema1657(), true
+		return declarations.schema1658(), true
 	case "highbay.get_studio_snapshot":
-		return declarations.schema1715(), true
+		return declarations.schema1716(), true
 	case "highbay.get_test_writer_assignment":
-		return declarations.schema2618(), true
+		return declarations.schema2619(), true
 	case "highbay.get_verification":
-		return declarations.schema2723(), true
+		return declarations.schema2724(), true
 	case "highbay.init_project":
-		return declarations.schema2783(), true
+		return declarations.schema2784(), true
 	case "highbay.list_builder_assignments":
-		return declarations.schema2800(), true
+		return declarations.schema2801(), true
 	case "highbay.list_changes":
-		return declarations.schema2828(), true
+		return declarations.schema2829(), true
 	case "highbay.list_test_writer_assignments":
-		return declarations.schema2862(), true
+		return declarations.schema2864(), true
 	case "highbay.list_traces":
-		return declarations.schema2893(), true
+		return declarations.schema2895(), true
 	case "highbay.list_verifications":
-		return declarations.schema2922(), true
+		return declarations.schema2924(), true
 	case "highbay.open_views":
-		return declarations.schema2985(), true
+		return declarations.schema2987(), true
 	case "highbay.preview_architecture":
-		return declarations.schema2997(), true
+		return declarations.schema2999(), true
 	case "highbay.propose_change":
-		return declarations.schema3055(), true
+		return declarations.schema3057(), true
 	case "highbay.read_check_output":
-		return declarations.schema3406(), true
+		return declarations.schema3408(), true
 	case "highbay.record_brief_outcomes":
-		return declarations.schema3421(), true
+		return declarations.schema3423(), true
 	case "highbay.record_dissent_response":
-		return declarations.schema3463(), true
+		return declarations.schema3465(), true
 	case "highbay.refresh_story":
-		return declarations.schema3494(), true
+		return declarations.schema3496(), true
 	case "highbay.report_design_update_attention":
-		return declarations.schema3552(), true
+		return declarations.schema3554(), true
 	case "highbay.report_tests_finished":
-		return declarations.schema3578(), true
+		return declarations.schema3580(), true
 	case "highbay.review_verification":
-		return declarations.schema3627(), true
+		return declarations.schema3629(), true
 	case "highbay.revise_change":
 		return declarations.schema3832(), true
 	case "highbay.start_live_target":
@@ -92,19 +92,19 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "highbay.stop_live_target":
 		return declarations.schema4209(), true
 	case "highbay.submit_design_review":
-		return declarations.schema4218(), true
+		return declarations.schema4220(), true
 	case "highbay.take_design_update":
-		return declarations.schema4272(), true
+		return declarations.schema4274(), true
 	case "highbay.update_dependencies":
-		return declarations.schema4291(), true
+		return declarations.schema4293(), true
 	case "highbay.update_draft":
-		return declarations.schema4302(), true
+		return declarations.schema4304(), true
 	case "highbay.verify_change":
-		return declarations.schema4319(), true
+		return declarations.schema4321(), true
 	case "highbay.wait_for_builder_assignment":
-		return declarations.schema4383(), true
+		return declarations.schema4385(), true
 	case "highbay.wait_for_test_writer_assignment":
-		return declarations.schema4414(), true
+		return declarations.schema4416(), true
 	default:
 		return nil, false
 	}

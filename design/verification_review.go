@@ -14,7 +14,6 @@ var RecordedRunStory = Type("RecordedRunStory", func() {
 	Attribute("stories", ArrayOf(StorySummary), "Stories as agreed for this run, in declaration order; empty when the agreement declares none.")
 	Attribute("checked_services", ArrayOf(String), "Services whose agreed existing checks the run used, in design order.")
 	Attribute("changed_flow_keys", ArrayOf(String), "Flow keys added or changed by any agreement included in the run.")
-	Attribute("excluded_scope", ArrayOf(String), "What the agreements explicitly left out when the run was accepted.")
 	OneOf("mapping", "The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.", func() {
 		TypeName("RunStoryTestMapping")
 		Meta("oneof:json:flatten")
@@ -29,7 +28,7 @@ var RecordedRunStory = Type("RecordedRunStory", func() {
 		Attribute("recorded", RecordedTestCoverage)
 		Attribute("not_recorded", TestCoverageNotRecorded)
 	})
-	Required("build_number", "build_started_at", "stories", "checked_services", "changed_flow_keys", "excluded_scope", "mapping", "test_coverage")
+	Required("build_number", "build_started_at", "stories", "checked_services", "changed_flow_keys", "mapping", "test_coverage")
 })
 
 // RunStoryMapping names the tests generation requires for the recorded flows.

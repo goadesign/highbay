@@ -367,7 +367,12 @@ func (c *ControlPlane) readProjectChanges(
 			agreements := target.Target.Agreements
 			latestAgreement := agreements[len(agreements)-1]
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
-			target.LatestRun = latestBuildRun(saved, latest[saved.ChangeID])
+			for _, record := range records {
+				if record.card.ChangeID == saved.ChangeID {
+					target.LatestRun = c.latestBuildRun(record, saved, latest[saved.ChangeID])
+					break
+				}
+			}
 		}
 	}
 	var agreements agreementPlacements
@@ -434,18 +439,14 @@ func (c *ControlPlane) readProjectChanges(
 
 // latestBuildRun reports the newest run for this exact accepted target.
 // An earlier run remains readable even after its candidate stops being current.
-func latestBuildRun(saved buildFile, run verifyrun.Run) *genhighbay.BuildRunSummary {
+func (c *ControlPlane) latestBuildRun(record storedChangeCard, saved buildFile, run verifyrun.Run) *genhighbay.VerificationRunSummary {
 	story := run.Request.StoryContext
 	target := saved.newestAcceptedTarget()
 	if target == nil || run.Request.RunID == "" || story.AttemptID != target.ID ||
 		story.BuildNumber != saved.Number || !story.BuildStartedAt.Equal(saved.StartedAt) {
 		return nil
 	}
-	return &genhighbay.BuildRunSummary{
-		RunID:      run.Request.RunID,
-		Status:     verificationRunOutcome(run.State),
-		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
-	}
+	return latestVerification(run, c.verificationInputsCurrent(record, saved, true, run.Request))
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.
@@ -486,6 +487,7 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.VerificationRunSummary {
 	return &genhighbay.VerificationRunSummary{
 		RunID: run.Request.RunID, State: verificationRunOutcome(run.State), InputsCurrent: inputsCurrent,
+		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 

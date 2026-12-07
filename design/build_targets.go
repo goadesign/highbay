@@ -112,17 +112,6 @@ var BuildWaitingAgreement = Type("BuildWaitingAgreement", func() {
 	Description("An agreement the owner sees waiting to enter a build.")
 })
 
-// BuildRunSummary identifies a target's observed verification run and outcome.
-var BuildRunSummary = Type("BuildRunSummary", func() {
-	Description("One saved verification of an accepted build target without its report.")
-	Attribute("run_id", String, "Verification run identifier; review_verification takes it.", func() { MinLength(1) })
-	Attribute("status", String, "Running until the run ends, then its observed verdict or absence of a report.", func() {
-		Enum("running", "passed", "failed", "not_completed")
-	})
-	Attribute("accepted_at", String, "When the server accepted this verification run.", func() { Format(FormatDateTime) })
-	Required("run_id", "status", "accepted_at")
-})
-
 // BuildTargetProgress reports an open build's membership and saved controls.
 var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Description("The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.")
@@ -133,7 +122,7 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
 	Attribute("unavailable_workers", ArrayOf(BuildWorker), "Assigned workers observed unavailable after setup completed.")
 	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
-	Attribute("latest_run", BuildRunSummary, "Most recently accepted verification run of this target, including its observed state.")
+	Attribute("latest_run", VerificationRunSummary, "Most recently accepted verification run of this target, including its observed state.")
 	Required("target", "setup", "paused", "running_attached_workers", "unavailable_workers")
 })
 
@@ -375,12 +364,16 @@ func buildTargetMethods() {
 		Result(VerificationRun)
 		Error("not_found", ErrorResult, "The requested target does not exist.")
 		Error("conflict", ErrorResult, "The target is no longer current, or its candidate or tests are not ready.")
+		Error("target_changed", BuildTargetChanged, "The target was replaced or its build ended before verification was accepted.")
+		Error("not_implemented", ErrorResult, "Verification is not configured on this server.")
 		Error("unavailable", ErrorResult, "Highbay could not read or accept verification for this target.")
 		HTTP(func() {
 			POST("/build/target/{target_id}/verify")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
+			Response("target_changed", StatusConflict)
+			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

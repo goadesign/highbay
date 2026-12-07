@@ -1059,6 +1059,29 @@ func EncodeStopLiveTargetResponse(encoder func(context.Context, http.ResponseWri
 	}
 }
 
+// DecodeStopLiveTargetRequest returns a decoder for requests sent to the
+// highbay stop_live_target endpoint.
+func DecodeStopLiveTargetRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StopLiveTargetPayload, error) {
+	return func(r *http.Request) (*highbay.StopLiveTargetPayload, error) {
+		var payload *highbay.StopLiveTargetPayload
+		var (
+			candidateCommit string
+			err             error
+		)
+		candidateCommit = r.URL.Query().Get("candidate_commit")
+		if candidateCommit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStopLiveTargetPayload(candidateCommit)
+
+		return payload, nil
+	}
+}
+
 // EncodeStopLiveTargetError returns an encoder for errors returned by the
 // stop_live_target highbay endpoint.
 func EncodeStopLiveTargetError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
@@ -1069,6 +1092,19 @@ func EncodeStopLiveTargetError(encoder func(context.Context, http.ResponseWriter
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopLiveTargetConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "live_target_stop_failed":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -7443,6 +7479,32 @@ func EncodeVerifyBuildTargetError(encoder func(context.Context, http.ResponseWri
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "target_changed":
+			var res *highbay.BuildTargetChanged
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewVerifyBuildTargetTargetChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "not_implemented":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewVerifyBuildTargetNotImplementedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotImplemented)
+			return enc.Encode(body)
 		case "unavailable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -11465,15 +11527,24 @@ func marshalHighbayBuildTargetToBuildTargetResponseBody(v *highbay.BuildTarget) 
 // *MergedChangeResponseBody from a value of type *highbay.MergedChange.
 func marshalHighbayMergedChangeToMergedChangeResponseBody(v *highbay.MergedChange) *MergedChangeResponseBody {
 	res := &MergedChangeResponseBody{
-		ChangeID:   v.ChangeID,
-		Summary:    v.Summary,
-		RunID:      v.RunID,
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+		TargetID: string(v.TargetID),
+		RunID:    v.RunID,
+	}
+	if v.Landing != nil {
+		res.Landing = marshalHighbayBranchCommitToBranchCommitResponseBody(v.Landing)
+	}
+
+	return res
+}
+
+// marshalHighbayBranchCommitToBranchCommitResponseBody builds a value of type
+// *BranchCommitResponseBody from a value of type *highbay.BranchCommit.
+func marshalHighbayBranchCommitToBranchCommitResponseBody(v *highbay.BranchCommit) *BranchCommitResponseBody {
+	res := &BranchCommitResponseBody{
 		Branch:     v.Branch,
 		HeadCommit: v.HeadCommit,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -11678,7 +11749,7 @@ func marshalHighbayBuildTargetProgressToBuildTargetProgressResponseBody(v *highb
 		res.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
 	if v.LatestRun != nil {
-		res.LatestRun = marshalHighbayBuildRunSummaryToBuildRunSummaryResponseBody(v.LatestRun)
+		res.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestRun)
 	}
 
 	return res
@@ -11766,14 +11837,15 @@ func marshalHighbayBuildWorkerToBuildWorkerResponseBody(v *highbay.BuildWorker) 
 	return res
 }
 
-// marshalHighbayBuildRunSummaryToBuildRunSummaryResponseBody builds a value of
-// type *BuildRunSummaryResponseBody from a value of type
-// *highbay.BuildRunSummary.
-func marshalHighbayBuildRunSummaryToBuildRunSummaryResponseBody(v *highbay.BuildRunSummary) *BuildRunSummaryResponseBody {
-	res := &BuildRunSummaryResponseBody{
-		RunID:      v.RunID,
-		Status:     v.Status,
-		AcceptedAt: v.AcceptedAt,
+// marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody
+// builds a value of type *VerificationRunSummaryResponseBody from a value of
+// type *highbay.VerificationRunSummary.
+func marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v *highbay.VerificationRunSummary) *VerificationRunSummaryResponseBody {
+	res := &VerificationRunSummaryResponseBody{
+		RunID:         v.RunID,
+		State:         v.State,
+		InputsCurrent: v.InputsCurrent,
+		AcceptedAt:    v.AcceptedAt,
 	}
 
 	return res
@@ -11792,19 +11864,6 @@ func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSum
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestVerification)
-	}
-
-	return res
-}
-
-// marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody
-// builds a value of type *VerificationRunSummaryResponseBody from a value of
-// type *highbay.VerificationRunSummary.
-func marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v *highbay.VerificationRunSummary) *VerificationRunSummaryResponseBody {
-	res := &VerificationRunSummaryResponseBody{
-		RunID:         v.RunID,
-		State:         v.State,
-		InputsCurrent: v.InputsCurrent,
 	}
 
 	return res
@@ -12640,11 +12699,11 @@ func marshalHighbayVerifiedBuildTargetToVerifiedBuildTargetResponseBody(v *highb
 // *MergedBranchResponseBody from a value of type *highbay.MergedBranch.
 func marshalHighbayMergedBranchToMergedBranchResponseBody(v *highbay.MergedBranch) *MergedBranchResponseBody {
 	res := &MergedBranchResponseBody{
-		Branch:        v.Branch,
-		HeadCommit:    v.HeadCommit,
 		TargetID:      string(v.TargetID),
 		RunID:         v.RunID,
 		DesignDocPath: v.DesignDocPath,
+		Branch:        v.Branch,
+		HeadCommit:    v.HeadCommit,
 	}
 	if v.MergedAgreements != nil {
 		res.MergedAgreements = make([]*AgreedChangeSummaryResponseBody, len(v.MergedAgreements))
@@ -12776,14 +12835,6 @@ func marshalHighbayRecordedRunStoryToRecordedRunStoryResponseBody(v *highbay.Rec
 		}
 	} else {
 		res.ChangedFlowKeys = []string{}
-	}
-	if v.ExcludedScope != nil {
-		res.ExcludedScope = make([]string, len(v.ExcludedScope))
-		for i, val := range v.ExcludedScope {
-			res.ExcludedScope[i] = val
-		}
-	} else {
-		res.ExcludedScope = []string{}
 	}
 	if v.Mapping.Kind() != "" {
 		switch string(v.Mapping.Kind()) {

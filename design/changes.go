@@ -15,7 +15,8 @@ var VerificationRunSummary = Type("VerificationRunSummary", func() {
 		Enum("running", "passed", "failed", "not_completed")
 	})
 	Attribute("inputs_current", Boolean, "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.")
-	Required("run_id", "state", "inputs_current")
+	Attribute("accepted_at", String, "When the server accepted the verification run.", func() { Format(FormatDateTime) })
+	Required("run_id", "state", "inputs_current", "accepted_at")
 })
 
 // ChangeSummary summarizes one saved Change Card for finding work.

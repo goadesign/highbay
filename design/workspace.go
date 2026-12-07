@@ -17,14 +17,13 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 
 // MergedChange identifies a change integrated into a project branch.
 var MergedChange = Type("MergedChange", func() {
-	Description("A change whose integration Highbay observed. Its exact target, run, destination branch and commit are included when Highbay can establish them.")
+	Description("A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.")
 	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 	Attribute("summary", String, "Summary of the agreed change that landed.", func() { MinLength(1) })
-	Attribute("target_id", BuildTargetID, "Landed target when observed.")
-	Attribute("run_id", String, "Passed run of the landed result when observed.", func() { MinLength(1) })
-	Attribute("branch", String, "Local project branch that received the result when observed.", func() { MinLength(1) })
-	Attribute("head_commit", String, "Commit on that branch that integrated the result when observed.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
-	Required("change_id", "summary")
+	Attribute("target_id", BuildTargetID, "The target that landed.")
+	Attribute("run_id", String, "Passed verification run of the landed result.", func() { MinLength(1) })
+	Attribute("landing", BranchCommit, "Exact branch and resulting commit when Highbay recorded the integration.")
+	Required("change_id", "summary", "target_id", "run_id")
 })
 
 // UnreadableWorkspaceChange reports a saved change that could not be read.

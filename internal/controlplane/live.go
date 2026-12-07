@@ -428,8 +428,11 @@ func (c *ControlPlane) livePlan(
 	return cfg, gateKey, planErr
 }
 
-// StopLiveTarget stops the running live target, if any.
-func (c *ControlPlane) StopLiveTarget(ctx context.Context) (*genhighbay.StopLiveTargetResult, error) {
+// StopLiveTarget stops the observed candidate. A request for an earlier
+// candidate never stops a replacement that won the live-target lock first.
+func (c *ControlPlane) StopLiveTarget(
+	ctx context.Context, p *genhighbay.StopLiveTargetPayload,
+) (*genhighbay.StopLiveTargetResult, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
@@ -437,22 +440,28 @@ func (c *ControlPlane) StopLiveTarget(ctx context.Context) (*genhighbay.StopLive
 	defer span.End()
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
-	running := c.owned != nil
-	c.bindMu.RLock()
-	hadEnded := c.ended != nil
-	c.bindMu.RUnlock()
+	if c.owned == nil {
+		c.bindMu.Lock()
+		defer c.bindMu.Unlock()
+		if c.ended != nil && c.ended.CandidateCommit == p.CandidateCommit {
+			c.ended = nil
+			return &genhighbay.StopLiveTargetResult{
+				Stopped: false, Message: "No live target was running; the ended notice was cleared.",
+			}, nil
+		}
+		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running."}, nil
+	}
+	if c.owned.commit != p.CandidateCommit {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"Candidate %s is running. Refresh the trial before stopping it.", c.owned.commit,
+		))
+	}
 	if err := c.stopOwnedLocked(); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "stop live target failed")
 		return nil, genhighbay.MakeLiveTargetStopFailed(errors.New(msgStopFailed))
 	}
 	c.show(nil, livePhaseNone)
-	if !running && hadEnded {
-		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running; the ended notice was cleared."}, nil
-	}
-	if !running {
-		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running."}, nil
-	}
 	return &genhighbay.StopLiveTargetResult{Stopped: true, Message: "The live target is stopped; its prompt drafts are discarded and draft_override is no longer bound to it."}, nil
 }
 

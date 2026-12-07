@@ -405,7 +405,8 @@ func NewStartLiveTargetEndpoint(s Service) goa.Endpoint {
 // "stop_live_target" of service "highbay".
 func NewStopLiveTargetEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		return s.StopLiveTarget(ctx)
+		p := req.(*StopLiveTargetPayload)
+		return s.StopLiveTarget(ctx, p)
 	}
 }
 

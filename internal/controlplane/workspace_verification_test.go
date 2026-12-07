@@ -182,7 +182,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			assert.Empty(t, live.Plan.RequestRevision, "live requests do not persist a verification revision")
 			wantLive.WorkDir = filepath.Join(liveDirs[0], "work")
 			assert.Equal(t, wantLive, withoutReport(live.Plan), "the live copy runs accepted tests, not candidate-owned eval code")
-			_, err = cp.StopLiveTarget(builder)
+			_, err = cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: livePayload.CandidateCommit})
 			require.NoError(t, err)
 			run, err := cp.VerifyChange(builder, verifyPayload)
 			require.NoError(t, err)

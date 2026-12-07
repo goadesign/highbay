@@ -77,6 +77,11 @@ export interface ArchitectureElementRef {
 
 export type AttachRoleTerminalStreamingBody = TerminalClientFrame;
 
+export interface BranchCommit {
+  branch: string;
+  head_commit: string;
+}
+
 export interface BriefAttachmentInfo {
   media_type: string;
   name: string;
@@ -117,12 +122,6 @@ export interface BuildAgreement {
   request_revision: string;
 }
 
-export interface BuildRunSummary {
-  accepted_at: string;
-  run_id: string;
-  status: "running" | "passed" | "failed" | "not_completed";
-}
-
 export interface BuildTarget {
   agreements: BuildAgreement[];
   id: string;
@@ -138,7 +137,7 @@ export interface BuildTargetChanged {
 
 export interface BuildTargetProgress {
   assembled_commit?: string;
-  latest_run?: BuildRunSummary;
+  latest_run?: VerificationRunSummary;
   paused: boolean;
   previous_target?: BuildTarget;
   running_attached_workers: BuildWorker[];
@@ -409,12 +408,11 @@ export interface MergedBranch {
 }
 
 export interface MergedChange {
-  branch?: string;
   change_id: string;
-  head_commit?: string;
-  run_id?: string;
+  landing?: BranchCommit;
+  run_id: string;
   summary: string;
-  target_id?: string;
+  target_id: string;
 }
 
 export interface ModelConfig {
@@ -1217,7 +1215,7 @@ export interface VerificationNotCompleted {
 export interface VerificationReview {
   approval: ({ "state": "available" } | { "reason": string; "state": "blocked" } | { "agreements": AgreedChangeSummary[]; "approved_by": string; "artifacts": Record<string, string>; "candidate_commit": string; "environment": string; "report_digest": string; "run_id": string; "scenario_count": number; "state": "recorded"; "suite_commit": string; "suite_id": string; "target_id": string; "test_source": ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" }) } | { "approval": PromotionApproval; "reason": string; "state": "unverified" });
   binary_digests: Record<string, string>;
-  story_context: ({ "build_number": number; "build_started_at": string; "changed_flow_keys": string[]; "checked_services": string[]; "excluded_scope": string[]; "mapping": ({ "required_tests": RequiredTest[]; "state": "mapped" } | { "state": "not_recorded_for_evaluator" }); "state": "recorded"; "stories": StorySummary[]; "test_coverage": ({ "answers": ConfirmedAnswer[]; "coverage_statements": TestCoverageStatement[]; "examples": AcceptanceExample[]; "report": number; "state": "recorded" } | { "state": "not_recorded" }) } | { "state": "not_recorded" });
+  story_context: ({ "build_number": number; "build_started_at": string; "changed_flow_keys": string[]; "checked_services": string[]; "mapping": ({ "required_tests": RequiredTest[]; "state": "mapped" } | { "state": "not_recorded_for_evaluator" }); "state": "recorded"; "stories": StorySummary[]; "test_coverage": ({ "answers": ConfirmedAnswer[]; "coverage_statements": TestCoverageStatement[]; "examples": AcceptanceExample[]; "report": number; "state": "recorded" } | { "state": "not_recorded" }) } | { "state": "not_recorded" });
 }
 
 export interface VerificationReviewResult {
@@ -1249,6 +1247,13 @@ export interface VerificationRun {
   suite_commit: string;
   target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface VerificationRunSummary {
+  accepted_at: string;
+  inputs_current: boolean;
+  run_id: string;
+  state: "running" | "passed" | "failed" | "not_completed";
 }
 
 export interface VerificationRunning {
@@ -1444,7 +1449,9 @@ export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
 
 export type GetLiveTargetRequest = Record<string, never>;
 
-export type StopLiveTargetRequest = Record<string, never>;
+export interface StopLiveTargetRequest {
+  "candidate_commit": string;
+}
 
 export type GetModelConnectionRequest = Record<string, never>;
 
@@ -1542,7 +1549,7 @@ export interface Operations {
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
   rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
-  verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError };
+  verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
   list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
   review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
@@ -1743,8 +1750,11 @@ function encodeGetLiveTarget(_request: GetLiveTargetRequest): EncodedRequest {
   return { path: "/live-target", body: undefined };
 }
 
-function encodeStopLiveTarget(_request: StopLiveTargetRequest): EncodedRequest {
-  return { path: "/live-target", body: undefined };
+function encodeStopLiveTarget(request: StopLiveTargetRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("candidate_commit", String(request.candidate_commit));
+  const search = query.toString();
+  return { path: "/live-target" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeGetModelConnection(_request: GetModelConnectionRequest): EncodedRequest {
@@ -2005,8 +2015,9 @@ function decodeRunChecksAgainFailure(_status: number, value: unknown): value is 
   return isServerError(value);
 }
 
-function decodeVerifyBuildTargetFailure(_status: number, value: unknown): value is Operations["verify_build_target"]["failure"] {
-  return isServerError(value);
+function decodeVerifyBuildTargetFailure(status: number, value: unknown): value is Operations["verify_build_target"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
 }
 
 function decodeListTargetVerificationsFailure(_status: number, value: unknown): value is Operations["list_target_verifications"]["failure"] {
@@ -2543,6 +2554,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "AttachRoleTerminalStreamingBody": {
     "$ref": "#/$defs/TerminalClientFrame"
   },
+  "BranchCommit": {
+    "type": "object",
+    "required": [
+      "branch",
+      "head_commit"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "head_commit": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "BriefAttachmentInfo": {
     "type": "object",
     "required": [
@@ -2721,33 +2748,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "BuildRunSummary": {
-    "type": "object",
-    "required": [
-      "run_id",
-      "status",
-      "accepted_at"
-    ],
-    "properties": {
-      "accepted_at": {
-        "type": "string",
-        "format": "date-time"
-      },
-      "run_id": {
-        "type": "string"
-      },
-      "status": {
-        "type": "string",
-        "enum": [
-          "running",
-          "passed",
-          "failed",
-          "not_completed"
-        ]
-      }
-    },
-    "additionalProperties": false
-  },
   "BuildTarget": {
     "type": "object",
     "required": [
@@ -2807,7 +2807,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "latest_run": {
-        "$ref": "#/$defs/BuildRunSummary"
+        "$ref": "#/$defs/VerificationRunSummary"
       },
       "paused": {
         "type": "boolean"
@@ -4580,11 +4580,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "MergedBranch": {
     "type": "object",
     "required": [
-      "branch",
-      "head_commit",
       "target_id",
       "run_id",
-      "merged_agreements"
+      "merged_agreements",
+      "branch",
+      "head_commit"
     ],
     "properties": {
       "branch": {
@@ -4615,17 +4615,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "change_id",
-      "summary"
+      "summary",
+      "target_id",
+      "run_id"
     ],
     "properties": {
-      "branch": {
-        "type": "string"
-      },
       "change_id": {
         "type": "string"
       },
-      "head_commit": {
-        "type": "string"
+      "landing": {
+        "$ref": "#/$defs/BranchCommit"
       },
       "run_id": {
         "type": "string"
@@ -8606,7 +8605,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "stories",
               "checked_services",
               "changed_flow_keys",
-              "excluded_scope",
               "mapping",
               "test_coverage",
               "state"
@@ -8627,12 +8625,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 }
               },
               "checked_services": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "excluded_scope": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -9091,6 +9083,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             },
             "additionalProperties": false
           }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRunSummary": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "state",
+      "inputs_current",
+      "accepted_at"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "inputs_current": {
+        "type": "boolean"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "not_completed"
         ]
       }
     },
