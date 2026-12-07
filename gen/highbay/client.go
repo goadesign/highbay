@@ -85,6 +85,7 @@ type Client struct {
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
 	AnswerDecisionEndpoint              goa.Endpoint
+	ExportAgreedDesignViewEndpoint      goa.Endpoint
 	SubmitDesignReviewEndpoint          goa.Endpoint
 	RecordDissentResponseEndpoint       goa.Endpoint
 	SaveDiagramLayoutEndpoint           goa.Endpoint
@@ -100,7 +101,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -172,6 +173,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
 		AnswerDecisionEndpoint:              answerDecision,
+		ExportAgreedDesignViewEndpoint:      exportAgreedDesignView,
 		SubmitDesignReviewEndpoint:          submitDesignReview,
 		RecordDissentResponseEndpoint:       recordDissentResponse,
 		SaveDiagramLayoutEndpoint:           saveDiagramLayout,
@@ -1302,6 +1304,24 @@ func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (
 		return
 	}
 	return ires.(*StudioSnapshotResult), nil
+}
+
+// ExportAgreedDesignView calls the "export_agreed_design_view" endpoint of the
+// "highbay" service.
+// ExportAgreedDesignView may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card exists with that ID.
+//   - "conflict" (type *goa.ServiceError): The revision does not identify an agreement the owner can export.
+//   - "unprocessable" (type *goa.ServiceError): The requested view or presentation is not available in that agreed design.
+//   - "unavailable" (type *goa.ServiceError): The server could not complete the diagram render.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ExportAgreedDesignView(ctx context.Context, p *ExportAgreedDesignViewPayload) (res *ExportAgreedDesignViewResult, err error) {
+	var ires any
+	ires, err = c.ExportAgreedDesignViewEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ExportAgreedDesignViewResult), nil
 }
 
 // SubmitDesignReview calls the "submit_design_review" endpoint of the

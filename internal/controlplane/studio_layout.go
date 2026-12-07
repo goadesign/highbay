@@ -126,7 +126,7 @@ func (c *ControlPlane) SaveDiagramLayout(
 	defer span.End()
 	span.SetAttributes(attribute.String("highbay.view_key", viewKey))
 
-	wsDir, _, _ := c.currentWorkspaceTarget()
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	var committedLayout map[string]json.RawMessage
 	if c.initPhase.Load() == nil {
 		repo, prefix, commit, commitErr := currentProjectCommit(ctx, wsDir)
@@ -134,7 +134,7 @@ func (c *ControlPlane) SaveDiagramLayout(
 			return nil, commitErr
 		}
 		var layoutErr error
-		committedLayout, layoutErr = c.readCommittedOrWorkspaceDiagramLayout(ctx, wsDir, repo, prefix, commit)
+		committedLayout, layoutErr = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 		if layoutErr != nil {
 			return nil, layoutErr
 		}
@@ -1043,11 +1043,12 @@ func (c *ControlPlane) clearBaselineLayoutLocked() error {
 	return syncDir(c.cards.dir)
 }
 
-// readCommittedOrWorkspaceDiagramLayout reads diagram/layout.json from the
-// bound workspace os.Root when present (so freshly written baseline layouts are
-// immediately visible before git commit), falling back to commit when absent.
-func (c *ControlPlane) readCommittedOrWorkspaceDiagramLayout(ctx context.Context, wsDir, repo, prefix, commit string) (layout map[string]json.RawMessage, retErr error) {
-	_, wsDev, wsIno := c.currentWorkspaceTarget()
+// readProjectDiagramLayout prefers the layout in the bound workspace so a
+// saved arrangement is visible before commit. It reads the captured Git
+// commit if no layout file is present in the workspace.
+func readProjectDiagramLayout(
+	ctx context.Context, wsDir string, wsDev, wsIno uint64, repo, prefix, commit string,
+) (map[string]json.RawMessage, error) {
 	if wsDir != "" {
 		_, project, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
 		if err != nil {

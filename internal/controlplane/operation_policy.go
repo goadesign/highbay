@@ -99,10 +99,11 @@ var operationRoles = map[string][]CallerKind{
 	"undo_design_update":      {CallerUser},
 	"restore_design_revision": {CallerUser},
 	"take_design_update":      {CallerGuide}, "report_design_update_attention": {CallerGuide},
-	"answer_decision":         {CallerUser},
-	"submit_design_review":    {CallerSkeptic},
-	"record_dissent_response": {CallerGuide},
-	"save_diagram_layout":     {CallerUser}, "write_baseline_layout": {CallerUser},
+	"answer_decision":           {CallerUser},
+	"export_agreed_design_view": {CallerUser},
+	"submit_design_review":      {CallerSkeptic},
+	"record_dissent_response":   {CallerGuide},
+	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -228,6 +229,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.TakeDesignUpdate = wrap("take_design_update", e.TakeDesignUpdate)
 	e.ReportDesignUpdateAttention = wrap("report_design_update_attention", e.ReportDesignUpdateAttention)
 	e.AnswerDecision = wrap("answer_decision", e.AnswerDecision)
+	e.ExportAgreedDesignView = wrap("export_agreed_design_view", e.ExportAgreedDesignView)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
 	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)

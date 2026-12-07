@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -600,6 +601,24 @@ func (c *ControlPlane) confirmLocked(
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev
+	var layoutJSON string
+	if base.systemEval != nil && base.systemEval.ModelJSON != "" {
+		var workspaceLayout map[string]json.RawMessage
+		if c.initPhase.Load() == nil {
+			repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)
+			if err != nil {
+				return storedChangeCard{}, false, err
+			}
+			workspaceLayout, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
+			if err != nil {
+				return storedChangeCard{}, false, err
+			}
+		}
+		layoutJSON, err = marshalMergedLayout(workspaceLayout, record.diagramLayouts)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+	}
 	revTargets := cloneRevisionTargets(record.revisionTargets)
 	if base.systemEval != nil {
 		if isCompleteStudioDraft(base.systemEval) {
@@ -638,6 +657,7 @@ func (c *ControlPlane) confirmLocked(
 		revisionOrder:        revOrder,
 		draftSeq:             base.draftSeq,
 		diagramLayouts:       cloneRawMessageMap(record.diagramLayouts),
+		agreedLayoutJSON:     layoutJSON,
 		designUpdates:        record.designUpdates,
 		designHistory:        record.designHistory,
 		editableDocuments:    record.editableDocuments,

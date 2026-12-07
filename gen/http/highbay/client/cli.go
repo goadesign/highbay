@@ -2014,6 +2014,45 @@ func BuildAnswerDecisionPayload(highbayAnswerDecisionBody *string, highbayAnswer
 	return v, nil
 }
 
+// BuildExportAgreedDesignViewPayload builds the payload for the highbay
+// export_agreed_design_view endpoint from CLI flags.
+func BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBody *string) (*highbay.ExportAgreedDesignViewPayload, error) {
+	var err error
+	var body ExportAgreedDesignViewRequestBody
+	{
+		if highbayExportAgreedDesignViewBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayExportAgreedDesignViewBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"1x8\",\n      \"presentation\": \"spatial\",\n      \"request_revision\": \"zs\",\n      \"view_key\": \"fh\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
+		}
+		if utf8.RuneCountInString(body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", body.ViewKey, utf8.RuneCountInString(body.ViewKey), 1, true))
+		}
+		if !(body.Presentation == "spatial" || body.Presentation == "sequence") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.presentation", body.Presentation, []any{"spatial", "sequence"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ExportAgreedDesignViewPayload{
+		ChangeID:        body.ChangeID,
+		RequestRevision: body.RequestRevision,
+		ViewKey:         body.ViewKey,
+		Presentation:    body.Presentation,
+	}
+
+	return v, nil
+}
+
 // BuildSubmitDesignReviewPayload builds the payload for the highbay
 // submit_design_review endpoint from CLI flags.
 func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highbaySubmitDesignReviewChangeID *string) (*highbay.SubmitDesignReviewPayload, error) {

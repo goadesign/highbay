@@ -359,6 +359,11 @@ func AnswerDecisionHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/decisions/answer", changeID)
 }
 
+// ExportAgreedDesignViewHighbayPath returns the URL path to the highbay service export_agreed_design_view HTTP endpoint.
+func ExportAgreedDesignViewHighbayPath() string {
+	return "/studio/diagram/export"
+}
+
 // SubmitDesignReviewHighbayPath returns the URL path to the highbay service submit_design_review HTTP endpoint.
 func SubmitDesignReviewHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-review", changeID)

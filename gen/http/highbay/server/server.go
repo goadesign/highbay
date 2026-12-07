@@ -89,6 +89,7 @@ type Server struct {
 	ReviewVerification          http.Handler
 	GetStudioSnapshot           http.Handler
 	AnswerDecision              http.Handler
+	ExportAgreedDesignView      http.Handler
 	SubmitDesignReview          http.Handler
 	RecordDissentResponse       http.Handler
 	SaveDiagramLayout           http.Handler
@@ -205,6 +206,7 @@ func New(
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
 			{"AnswerDecision", "POST", "/changes/{change_id}/decisions/answer"},
+			{"ExportAgreedDesignView", "POST", "/studio/diagram/export"},
 			{"SubmitDesignReview", "POST", "/changes/{change_id}/design-review"},
 			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
@@ -288,6 +290,7 @@ func New(
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
 		AnswerDecision:              NewAnswerDecisionHandler(e.AnswerDecision, mux, decoder, encoder, errhandler, formatter),
+		ExportAgreedDesignView:      NewExportAgreedDesignViewHandler(e.ExportAgreedDesignView, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignReview:          NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
 		RecordDissentResponse:       NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:           NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
@@ -378,6 +381,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ReviewVerification = m(s.ReviewVerification)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
 	s.AnswerDecision = m(s.AnswerDecision)
+	s.ExportAgreedDesignView = m(s.ExportAgreedDesignView)
 	s.SubmitDesignReview = m(s.SubmitDesignReview)
 	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
@@ -467,6 +471,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
 	MountAnswerDecisionHandler(mux, h.AnswerDecision)
+	MountExportAgreedDesignViewHandler(mux, h.ExportAgreedDesignView)
 	MountSubmitDesignReviewHandler(mux, h.SubmitDesignReview)
 	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
@@ -4073,6 +4078,59 @@ func NewAnswerDecisionHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "answer_decision")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountExportAgreedDesignViewHandler configures the mux to serve the "highbay"
+// service "export_agreed_design_view" endpoint.
+func MountExportAgreedDesignViewHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/studio/diagram/export", f)
+}
+
+// NewExportAgreedDesignViewHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "export_agreed_design_view" endpoint.
+func NewExportAgreedDesignViewHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeExportAgreedDesignViewRequest(mux, decoder)
+		encodeResponse = EncodeExportAgreedDesignViewResponse(encoder)
+		encodeError    = EncodeExportAgreedDesignViewError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "export_agreed_design_view")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

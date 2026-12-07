@@ -668,6 +668,10 @@ type Service interface {
 	// changes. An exploratory choice or an answer in the person's own words asks
 	// the Architect to prepare a declared option for confirmation.
 	AnswerDecision(context.Context, *AnswerDecisionPayload) (res *StudioSnapshotResult, err error)
+	// Render one diagram from the owner's exact agreed revision, including an
+	// earlier agreement. Spatial views use the saved arrangement and flow views
+	// can render as sequences. Export does not change the design.
+	ExportAgreedDesignView(context.Context, *ExportAgreedDesignViewPayload) (res *ExportAgreedDesignViewResult, err error)
 	// Save the Skeptic's findings and assigned defect rechecks for the revision
 	// inspected. The server issues IDs for new findings and retains the original
 	// observations. Only a passed recheck on the current proposal can close a
@@ -726,7 +730,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [82]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [83]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2087,6 +2091,26 @@ type ExampleItem struct {
 	ExpectedOutcome string
 	// Evaluator check classification (deterministic or model_judged).
 	VerificationKind string
+}
+
+// ExportAgreedDesignViewPayload is the payload type of the highbay service
+// export_agreed_design_view method.
+type ExportAgreedDesignViewPayload struct {
+	// Change Card whose agreed diagram to export.
+	ChangeID string
+	// Exact agreed revision whose diagram to render.
+	RequestRevision string
+	// Exact key of a view returned with this revision.
+	ViewKey string
+	// Spatial diagram or flow sequence.
+	Presentation string
+}
+
+// ExportAgreedDesignViewResult is the result type of the highbay service
+// export_agreed_design_view method.
+type ExportAgreedDesignViewResult struct {
+	// Standalone SVG document for the selected view.
+	Svg string
 }
 
 // The evaluated revision from which the document was opened.

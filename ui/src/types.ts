@@ -184,6 +184,17 @@ export interface ExchangeBrowserLinkRequestBody {
   link: string;
 }
 
+export interface ExportAgreedDesignViewRequestBody {
+  change_id: string;
+  presentation: "spatial" | "sequence";
+  request_revision: string;
+  view_key: string;
+}
+
+export interface ExportAgreedDesignViewResponseBody {
+  svg: string;
+}
+
 export interface InstalledAgentModel {
   default_effort?: string;
   display_name: string;
@@ -1050,6 +1061,8 @@ export interface GetStudioSnapshotRequest {
   "request_revision"?: string;
 }
 
+export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
+
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
 
 export type WriteBaselineLayoutRequest = Record<string, never>;
@@ -1123,6 +1136,7 @@ export interface Operations {
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCardResult; failure: ServerError };
   get_change: { request: GetChangeRequest; result: ChangeCardResult; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshotResult; failure: ServerError };
+  export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
   submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
@@ -1252,6 +1266,10 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeExportAgreedDesignView(request: ExportAgreedDesignViewRequest): EncodedRequest {
+  return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 }
 
 function encodeSaveDiagramLayout(request: SaveDiagramLayoutRequest): EncodedRequest {
@@ -1436,6 +1454,10 @@ function decodeGetStudioSnapshotFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeExportAgreedDesignViewFailure(_status: number, value: unknown): value is Operations["export_agreed_design_view"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeSaveDiagramLayoutFailure(_status: number, value: unknown): value is Operations["save_diagram_layout"]["failure"] {
   return isServerError(value);
 }
@@ -1531,6 +1553,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCardResult, decodeFailure: decodeConfirmIntentFailure },
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCardResult, decodeFailure: decodeGetChangeFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshotResult, decodeFailure: decodeGetStudioSnapshotFailure },
+  export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
   submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeSubmitDesignUpdateFailure },
@@ -2675,6 +2698,46 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "link": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ExportAgreedDesignViewRequestBody": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision",
+      "view_key",
+      "presentation"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "presentation": {
+        "type": "string",
+        "enum": [
+          "spatial",
+          "sequence"
+        ]
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "view_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ExportAgreedDesignViewResponseBody": {
+    "type": "object",
+    "required": [
+      "svg"
+    ],
+    "properties": {
+      "svg": {
         "type": "string"
       }
     },
@@ -6511,6 +6574,11 @@ export function isChangeListVersion(value: unknown): value is ChangeListVersion 
 // isDesignUpdateItem validates a parsed answer against the generated DesignUpdateItem schema.
 export function isDesignUpdateItem(value: unknown): value is DesignUpdateItem {
   return matchesSchema(value, { $ref: "#/$defs/DesignUpdateItem" });
+}
+
+// isExportAgreedDesignViewResponseBody validates a parsed answer against the generated ExportAgreedDesignViewResponseBody schema.
+export function isExportAgreedDesignViewResponseBody(value: unknown): value is ExportAgreedDesignViewResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/ExportAgreedDesignViewResponseBody" });
 }
 
 // isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.

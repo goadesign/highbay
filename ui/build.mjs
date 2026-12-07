@@ -40,6 +40,7 @@ const PAGE_OPERATIONS = [
   "highbay#confirm_intent",
   "highbay#get_change",
   "highbay#get_studio_snapshot",
+  "highbay#export_agreed_design_view",
   "highbay#save_diagram_layout",
   "highbay#write_baseline_layout",
   "highbay#submit_design_update",

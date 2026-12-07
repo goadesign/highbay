@@ -224,12 +224,12 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		), nil
 	}
 
-	wsDir, _, _ := c.currentWorkspaceTarget()
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)
 	if err != nil {
 		return nil, err
 	}
-	committedLayout, err := c.readCommittedOrWorkspaceDiagramLayout(ctx, wsDir, repo, prefix, commit)
+	committedLayout, err := readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 	if err != nil {
 		return nil, err
 	}
@@ -392,6 +392,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 				baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
 				baselineEval: file.BaselineEval, skepticStatus: file.SkepticStatus,
 				skepticFindings: file.SkepticFindings, decisionAnswers: file.DecisionAnswers,
+				agreedLayoutJSON: string(archived.AgreedLayout),
 			}
 			record.diagramLayouts = archived.Layouts
 			historical = true
@@ -445,7 +446,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		prefix          string
 		committedLayout map[string]json.RawMessage
 	)
-	if !historical && c.initPhase.Load() == nil {
+	if targetRev.agreedLayoutJSON == "" && !historical && c.initPhase.Load() == nil {
 		var commit string
 		var commitErr error
 		repo, prefix, commit, commitErr = currentProjectCommit(ctx, wsDir)
@@ -453,14 +454,17 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			return nil, commitErr
 		}
 		var layoutErr error
-		committedLayout, layoutErr = c.readCommittedOrWorkspaceDiagramLayout(ctx, wsDir, repo, prefix, commit)
+		committedLayout, layoutErr = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 		if layoutErr != nil {
 			return nil, layoutErr
 		}
 	}
-	layoutJSON, err := marshalMergedLayout(committedLayout, record.diagramLayouts)
-	if err != nil {
-		return nil, err
+	layoutJSON := targetRev.agreedLayoutJSON
+	if layoutJSON == "" {
+		layoutJSON, err = marshalMergedLayout(committedLayout, record.diagramLayouts)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	var opState, opDiag string

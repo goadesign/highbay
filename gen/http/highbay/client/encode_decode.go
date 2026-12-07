@@ -9658,6 +9658,164 @@ func DecodeAnswerDecisionResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildExportAgreedDesignViewRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "export_agreed_design_view" endpoint
+func (c *Client) BuildExportAgreedDesignViewRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ExportAgreedDesignViewHighbayPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "export_agreed_design_view", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeExportAgreedDesignViewRequest returns an encoder for requests sent to
+// the highbay export_agreed_design_view server.
+func EncodeExportAgreedDesignViewRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ExportAgreedDesignViewPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "export_agreed_design_view", "*highbay.ExportAgreedDesignViewPayload", v)
+		}
+		body := NewExportAgreedDesignViewRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "export_agreed_design_view", err)
+		}
+		return nil
+	}
+}
+
+// DecodeExportAgreedDesignViewResponse returns a decoder for responses
+// returned by the highbay export_agreed_design_view endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeExportAgreedDesignViewResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeExportAgreedDesignViewResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ExportAgreedDesignViewResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			err = ValidateExportAgreedDesignViewResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "export_agreed_design_view", err)
+			}
+			res := NewExportAgreedDesignViewResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ExportAgreedDesignViewNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			err = ValidateExportAgreedDesignViewNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "export_agreed_design_view", err)
+			}
+			return nil, NewExportAgreedDesignViewNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ExportAgreedDesignViewConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			err = ValidateExportAgreedDesignViewConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "export_agreed_design_view", err)
+			}
+			return nil, NewExportAgreedDesignViewConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ExportAgreedDesignViewUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			err = ValidateExportAgreedDesignViewUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "export_agreed_design_view", err)
+			}
+			return nil, NewExportAgreedDesignViewUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ExportAgreedDesignViewUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			err = ValidateExportAgreedDesignViewUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "export_agreed_design_view", err)
+			}
+			return nil, NewExportAgreedDesignViewUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ExportAgreedDesignViewForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			err = ValidateExportAgreedDesignViewForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "export_agreed_design_view", err)
+			}
+			return nil, NewExportAgreedDesignViewForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "export_agreed_design_view", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "export_agreed_design_view", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSubmitDesignReviewRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "submit_design_review"
 // endpoint

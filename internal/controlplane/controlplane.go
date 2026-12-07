@@ -281,6 +281,8 @@ type (
 		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
 		// merged into diagram/layout.json at MergeChange.
 		diagramLayouts map[string]json.RawMessage
+		// agreedLayoutJSON fixes the arrangement from the moment the user agreed.
+		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
 		// designHistory maps prior revision IDs to the evaluation and design they held.
@@ -338,6 +340,8 @@ type (
 		verifiedTransitions []designeval.VerifiedDecisionTransition
 		// draftSeq is the monotonic Architect draft sequence assigned on ReviseChange.
 		draftSeq uint64
+		// agreedLayoutJSON is present for a revision with a saved agreement arrangement.
+		agreedLayoutJSON string
 	}
 
 	// pendingDecisionOptionCheck records the exact OptionExpectation and

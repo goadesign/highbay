@@ -176,6 +176,8 @@ type (
 		DraftSeq uint64 `json:"draft_seq,omitempty"`
 		// DiagramLayouts maps C4 view_key to saved ViewLayout JSON objects.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
+		// AgreedDiagramLayout is the complete arrangement captured with the agreement.
+		AgreedDiagramLayout json.RawMessage `json:"agreed_diagram_layout,omitempty"`
 		// DesignUpdates records accepted edits and their current status.
 		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
 		// DesignHistory pins prior IDs to their evaluated designs.
@@ -407,6 +409,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		revisionOrder:           slices.Clone(f.RevisionOrder),
 		draftSeq:                f.DraftSeq,
 		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
+		agreedLayoutJSON:        string(f.AgreedDiagramLayout),
 		designUpdates:           f.DesignUpdates,
 		designHistory:           f.DesignHistory,
 		editableDocuments:       f.EditableDocuments,
@@ -609,6 +612,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		RevisionOrder:           slices.Clone(record.revisionOrder),
 		DraftSeq:                record.draftSeq,
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
+		AgreedDiagramLayout:     json.RawMessage(record.agreedLayoutJSON),
 		DesignUpdates:           record.designUpdates,
 		DesignHistory:           record.designHistory,
 		EditableDocuments:       record.editableDocuments,

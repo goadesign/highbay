@@ -296,6 +296,10 @@ type Client struct {
 	// answer_decision endpoint.
 	AnswerDecisionDoer goahttp.Doer
 
+	// ExportAgreedDesignView Doer is the HTTP client used to make requests to the
+	// export_agreed_design_view endpoint.
+	ExportAgreedDesignViewDoer goahttp.Doer
+
 	// SubmitDesignReview Doer is the HTTP client used to make requests to the
 	// submit_design_review endpoint.
 	SubmitDesignReviewDoer goahttp.Doer
@@ -441,6 +445,7 @@ func NewClient(
 		ReviewVerificationDoer:          doer,
 		GetStudioSnapshotDoer:           doer,
 		AnswerDecisionDoer:              doer,
+		ExportAgreedDesignViewDoer:      doer,
 		SubmitDesignReviewDoer:          doer,
 		RecordDissentResponseDoer:       doer,
 		SaveDiagramLayoutDoer:           doer,
@@ -1995,6 +2000,30 @@ func (c *Client) AnswerDecision() goa.Endpoint {
 		resp, err := c.AnswerDecisionDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "answer_decision", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ExportAgreedDesignView returns an endpoint that makes HTTP requests to the
+// highbay service export_agreed_design_view server.
+func (c *Client) ExportAgreedDesignView() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeExportAgreedDesignViewRequest(c.encoder)
+		decodeResponse = DecodeExportAgreedDesignViewResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildExportAgreedDesignViewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ExportAgreedDesignViewDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "export_agreed_design_view", err)
 		}
 		return decodeResponse(resp)
 	}

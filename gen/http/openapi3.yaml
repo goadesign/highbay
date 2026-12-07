@@ -28131,6 +28131,99 @@ paths:
                                         name: update_not_confirmed
                                         temporary: false
                                         timeout: false
+    /studio/diagram/export:
+        post:
+            tags:
+                - highbay
+            summary: export_agreed_design_view highbay
+            description: Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.
+            operationId: highbay#export_agreed_design_view
+            requestBody:
+                description: Request body for export_agreed_design_view.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ExportAgreedDesignViewRequestBody'
+                        example:
+                            change_id: 1x8
+                            presentation: spatial
+                            request_revision: zs
+                            view_key: fh
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ExportAgreedDesignViewResponseBody'
+                            example:
+                                svg: xp
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No Change Card exists with that ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The revision does not identify an agreement the owner can export.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The requested view or presentation is not available in that agreed design.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The server could not complete the diagram render.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /studio/layout:
         post:
             tags:
@@ -42872,6 +42965,54 @@ components:
                 link: l7
             required:
                 - link
+        ExportAgreedDesignViewRequestBody:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Change Card whose agreed diagram to export.
+                    example: 1x8
+                    minLength: 1
+                presentation:
+                    type: string
+                    description: Spatial diagram or flow sequence.
+                    example: spatial
+                    enum:
+                        - spatial
+                        - sequence
+                request_revision:
+                    type: string
+                    description: Exact agreed revision whose diagram to render.
+                    example: zs
+                    minLength: 1
+                view_key:
+                    type: string
+                    description: Exact key of a view returned with this revision.
+                    example: fh
+                    minLength: 1
+            description: Request body for export_agreed_design_view.
+            example:
+                change_id: 1x8
+                presentation: spatial
+                request_revision: zs
+                view_key: fh
+            required:
+                - change_id
+                - request_revision
+                - view_key
+                - presentation
+        ExportAgreedDesignViewResponseBody:
+            type: object
+            properties:
+                svg:
+                    type: string
+                    description: Standalone SVG document for the selected view.
+                    example: xp
+                    minLength: 1
+            example:
+                svg: xp
+            required:
+                - svg
         GenerateCodePayload:
             type: object
             description: Refreshes the external-client mocks for the calling builder's assigned service slice.

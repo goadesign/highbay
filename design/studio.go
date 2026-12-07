@@ -714,6 +714,33 @@ func studioMethods() {
 		})
 	})
 
+	Method("export_agreed_design_view", func() {
+		Description("Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card whose agreed diagram to export.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Exact agreed revision whose diagram to render.", func() { MinLength(1) })
+			Attribute("view_key", String, "Exact key of a view returned with this revision.", func() { MinLength(1) })
+			Attribute("presentation", String, "Spatial diagram or flow sequence.", func() { Enum("spatial", "sequence") })
+			Required("change_id", "request_revision", "view_key", "presentation")
+		})
+		Result(func() {
+			Attribute("svg", String, "Standalone SVG document for the selected view.", func() { MinLength(1) })
+			Required("svg")
+		})
+		Error("not_found", ErrorResult, "No Change Card exists with that ID.")
+		Error("conflict", ErrorResult, "The revision does not identify an agreement the owner can export.")
+		Error("unprocessable", ErrorResult, "The requested view or presentation is not available in that agreed design.")
+		Error("unavailable", ErrorResult, "The server could not complete the diagram render.")
+		HTTP(func() {
+			POST("/studio/diagram/export")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
 	Method("submit_design_review", func() {
 		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.")
 		Payload(SubmitDesignReviewPayload)

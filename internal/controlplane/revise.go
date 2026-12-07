@@ -250,6 +250,7 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 		pendingOptionChecks:  maps.Clone(r.pendingOptionChecks),
 		verifiedTransitions:  r.verifiedTransitions,
 		draftSeq:             r.draftSeq,
+		agreedLayoutJSON:     r.agreedLayoutJSON,
 	}
 }
 

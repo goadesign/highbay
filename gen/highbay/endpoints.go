@@ -85,6 +85,7 @@ type Endpoints struct {
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
 	AnswerDecision              goa.Endpoint
+	ExportAgreedDesignView      goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
 	RecordDissentResponse       goa.Endpoint
 	SaveDiagramLayout           goa.Endpoint
@@ -182,6 +183,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		AnswerDecision:              NewAnswerDecisionEndpoint(s),
+		ExportAgreedDesignView:      NewExportAgreedDesignViewEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
 		RecordDissentResponse:       NewRecordDissentResponseEndpoint(s),
 		SaveDiagramLayout:           NewSaveDiagramLayoutEndpoint(s),
@@ -269,6 +271,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.AnswerDecision = m(e.AnswerDecision)
+	e.ExportAgreedDesignView = m(e.ExportAgreedDesignView)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
 	e.RecordDissentResponse = m(e.RecordDissentResponse)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
@@ -892,6 +895,15 @@ func NewAnswerDecisionEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*AnswerDecisionPayload)
 		return s.AnswerDecision(ctx, p)
+	}
+}
+
+// NewExportAgreedDesignViewEndpoint returns an endpoint function that calls
+// the method "export_agreed_design_view" of service "highbay".
+func NewExportAgreedDesignViewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ExportAgreedDesignViewPayload)
+		return s.ExportAgreedDesignView(ctx, p)
 	}
 }
 

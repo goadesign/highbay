@@ -440,6 +440,19 @@ type AnswerDecisionRequestBody struct {
 	Answer AnswerRequestBody `form:"answer" json:"answer" xml:"answer"`
 }
 
+// ExportAgreedDesignViewRequestBody is the type of the "highbay" service
+// "export_agreed_design_view" endpoint HTTP request body.
+type ExportAgreedDesignViewRequestBody struct {
+	// Change Card whose agreed diagram to export.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact agreed revision whose diagram to render.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Exact key of a view returned with this revision.
+	ViewKey string `form:"view_key" json:"view_key" xml:"view_key"`
+	// Spatial diagram or flow sequence.
+	Presentation string `form:"presentation" json:"presentation" xml:"presentation"`
+}
+
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP request body.
 type SubmitDesignReviewRequestBody struct {
@@ -2260,6 +2273,13 @@ type AnswerDecisionResponseBody struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChangeItemResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
+}
+
+// ExportAgreedDesignViewResponseBody is the type of the "highbay" service
+// "export_agreed_design_view" endpoint HTTP response body.
+type ExportAgreedDesignViewResponseBody struct {
+	// Standalone SVG document for the selected view.
+	Svg *string `form:"svg,omitempty" json:"svg,omitempty" xml:"svg,omitempty"`
 }
 
 // SubmitDesignReviewResponseBody is the type of the "highbay" service
@@ -7276,6 +7296,101 @@ type AnswerDecisionUnprocessableResponseBody struct {
 // AnswerDecisionForbiddenResponseBody is the type of the "highbay" service
 // "answer_decision" endpoint HTTP response body for the "forbidden" error.
 type AnswerDecisionForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ExportAgreedDesignViewNotFoundResponseBody is the type of the "highbay"
+// service "export_agreed_design_view" endpoint HTTP response body for the
+// "not_found" error.
+type ExportAgreedDesignViewNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ExportAgreedDesignViewConflictResponseBody is the type of the "highbay"
+// service "export_agreed_design_view" endpoint HTTP response body for the
+// "conflict" error.
+type ExportAgreedDesignViewConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ExportAgreedDesignViewUnprocessableResponseBody is the type of the "highbay"
+// service "export_agreed_design_view" endpoint HTTP response body for the
+// "unprocessable" error.
+type ExportAgreedDesignViewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ExportAgreedDesignViewUnavailableResponseBody is the type of the "highbay"
+// service "export_agreed_design_view" endpoint HTTP response body for the
+// "unavailable" error.
+type ExportAgreedDesignViewUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ExportAgreedDesignViewForbiddenResponseBody is the type of the "highbay"
+// service "export_agreed_design_view" endpoint HTTP response body for the
+// "forbidden" error.
+type ExportAgreedDesignViewForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -17670,6 +17785,18 @@ func NewAnswerDecisionRequestBody(p *highbay.AnswerDecisionPayload) *AnswerDecis
 	return body
 }
 
+// NewExportAgreedDesignViewRequestBody builds the HTTP request body from the
+// payload of the "export_agreed_design_view" endpoint of the "highbay" service.
+func NewExportAgreedDesignViewRequestBody(p *highbay.ExportAgreedDesignViewPayload) *ExportAgreedDesignViewRequestBody {
+	body := &ExportAgreedDesignViewRequestBody{
+		ChangeID:        p.ChangeID,
+		RequestRevision: p.RequestRevision,
+		ViewKey:         p.ViewKey,
+		Presentation:    p.Presentation,
+	}
+	return body
+}
+
 // NewSubmitDesignReviewRequestBody builds the HTTP request body from the
 // payload of the "submit_design_review" endpoint of the "highbay" service.
 func NewSubmitDesignReviewRequestBody(p *highbay.SubmitDesignReviewPayload) *SubmitDesignReviewRequestBody {
@@ -24112,6 +24239,91 @@ func NewAnswerDecisionForbidden(body *AnswerDecisionForbiddenResponseBody) *goa.
 	return v
 }
 
+// NewExportAgreedDesignViewResultOK builds a "highbay" service
+// "export_agreed_design_view" endpoint result from a HTTP "OK" response.
+func NewExportAgreedDesignViewResultOK(body *ExportAgreedDesignViewResponseBody) *highbay.ExportAgreedDesignViewResult {
+	v := &highbay.ExportAgreedDesignViewResult{
+		Svg: *body.Svg,
+	}
+
+	return v
+}
+
+// NewExportAgreedDesignViewNotFound builds a highbay service
+// export_agreed_design_view endpoint not_found error.
+func NewExportAgreedDesignViewNotFound(body *ExportAgreedDesignViewNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewExportAgreedDesignViewConflict builds a highbay service
+// export_agreed_design_view endpoint conflict error.
+func NewExportAgreedDesignViewConflict(body *ExportAgreedDesignViewConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewExportAgreedDesignViewUnprocessable builds a highbay service
+// export_agreed_design_view endpoint unprocessable error.
+func NewExportAgreedDesignViewUnprocessable(body *ExportAgreedDesignViewUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewExportAgreedDesignViewUnavailable builds a highbay service
+// export_agreed_design_view endpoint unavailable error.
+func NewExportAgreedDesignViewUnavailable(body *ExportAgreedDesignViewUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewExportAgreedDesignViewForbidden builds a highbay service
+// export_agreed_design_view endpoint forbidden error.
+func NewExportAgreedDesignViewForbidden(body *ExportAgreedDesignViewForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewSubmitDesignReviewResultOK builds a "highbay" service
 // "submit_design_review" endpoint result from a HTTP "OK" response.
 func NewSubmitDesignReviewResultOK(body *SubmitDesignReviewResponseBody) *highbay.SubmitDesignReviewResult {
@@ -28296,6 +28508,20 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 			if err2 := validateStudioChangeItemResponseBody(e, "body.changes[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateExportAgreedDesignViewResponseBody runs the validations defined on
+// ExportAgreedDesignViewResponseBody
+func ValidateExportAgreedDesignViewResponseBody(body *ExportAgreedDesignViewResponseBody) (err error) {
+	if body.Svg == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("svg", "body"))
+	}
+	if body.Svg != nil {
+		if utf8.RuneCountInString(*body.Svg) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.svg", *body.Svg, utf8.RuneCountInString(*body.Svg), 1, true))
 		}
 	}
 	return
@@ -35319,6 +35545,126 @@ func ValidateAnswerDecisionUnprocessableResponseBody(body *AnswerDecisionUnproce
 // ValidateAnswerDecisionForbiddenResponseBody runs the validations defined on
 // AnswerDecisionForbiddenResponseBody
 func ValidateAnswerDecisionForbiddenResponseBody(body *AnswerDecisionForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateExportAgreedDesignViewNotFoundResponseBody runs the validations
+// defined on ExportAgreedDesignViewNotFoundResponseBody
+func ValidateExportAgreedDesignViewNotFoundResponseBody(body *ExportAgreedDesignViewNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateExportAgreedDesignViewConflictResponseBody runs the validations
+// defined on ExportAgreedDesignViewConflictResponseBody
+func ValidateExportAgreedDesignViewConflictResponseBody(body *ExportAgreedDesignViewConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateExportAgreedDesignViewUnprocessableResponseBody runs the validations
+// defined on ExportAgreedDesignViewUnprocessableResponseBody
+func ValidateExportAgreedDesignViewUnprocessableResponseBody(body *ExportAgreedDesignViewUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateExportAgreedDesignViewUnavailableResponseBody runs the validations
+// defined on ExportAgreedDesignViewUnavailableResponseBody
+func ValidateExportAgreedDesignViewUnavailableResponseBody(body *ExportAgreedDesignViewUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateExportAgreedDesignViewForbiddenResponseBody runs the validations
+// defined on ExportAgreedDesignViewForbiddenResponseBody
+func ValidateExportAgreedDesignViewForbiddenResponseBody(body *ExportAgreedDesignViewForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

@@ -36,8 +36,10 @@ type savedDesignUpdate struct {
 type savedHistoricalDesign struct {
 	// Revision holds the evaluation and the commit it read.
 	Revision *proposedFile `json:"revision"`
-	// Layouts keeps the positions the person saved while this design was active.
+	// Layouts holds the per-view adjustments for an earlier proposal.
 	Layouts map[string]json.RawMessage `json:"layouts,omitempty"`
+	// AgreedLayout is the complete arrangement the user agreed to, when captured.
+	AgreedLayout json.RawMessage `json:"agreed_layout,omitempty"`
 }
 
 // SubmitDesignUpdate accepts the owner's saved Markdown against an exact
@@ -302,10 +304,14 @@ func (record *storedChangeCard) rememberDesign(prior storedRevision) {
 	if record.designHistory == nil {
 		record.designHistory = make(map[string]savedHistoricalDesign)
 	}
-	record.designHistory[prior.card.RequestRevision] = savedHistoricalDesign{
-		Revision: revisionFileOf(prior),
-		Layouts:  cloneRawMessageMap(record.diagramLayouts),
+	saved := savedHistoricalDesign{
+		Revision:     revisionFileOf(prior),
+		AgreedLayout: json.RawMessage(prior.agreedLayoutJSON),
 	}
+	if len(saved.AgreedLayout) == 0 {
+		saved.Layouts = cloneRawMessageMap(record.diagramLayouts)
+	}
+	record.designHistory[prior.card.RequestRevision] = saved
 }
 
 // designUpdate returns the uniquely addressed update in this change's queue.
