@@ -1,0 +1,297 @@
+// Command archcheck enforces Highbay's structural Go and Goa design invariants
+// across handwritten sources: domain-noun Goa type and OneOf union names,
+// gen-prefixed aliases for generated packages, generated clients instead of
+// handwritten HTTP requests in domain packages, and the 1,000-line ceiling on
+// handwritten Go files.
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const maxHandwrittenGoLines = 1000
+
+// legacyLineCeilings caps the 9 pre-existing handwritten files above 1,000 lines
+// so they can only shrink as responsibilities are extracted, never grow.
+var legacyLineCeilings = map[string]int{
+	"cmd/highbay/project_server.go":          1225,
+	"cmd/highbay/setup.go":                   1025,
+	"design/design.go":                       1255,
+	"internal/controlplane/check_project.go": 1100,
+	"internal/controlplane/controlplane.go":  1510,
+	"internal/controlplane/init_project.go":  1200,
+	"internal/controlplane/merge.go":         1080,
+	"internal/controlplane/studio_layout.go": 1090,
+	"internal/testwriter/check.go":           1180,
+}
+
+var (
+	forbiddenExactTypeNames = map[string]bool{
+		"Args": true, "Base": true, "Context": true, "Data": true,
+		"From": true, "Input": true, "Item": true, "Items": true,
+		"Output": true, "Params": true, "To": true,
+	}
+	forbiddenTypeSuffixes = []string{
+		"Args", "Base", "Context", "From", "Input", "Item", "Items", "Params",
+	}
+	forbiddenHTTPFuncs = map[string]bool{
+		"Get": true, "Head": true, "NewRequest": true,
+		"NewRequestWithContext": true, "Post": true, "PostForm": true,
+	}
+)
+
+// main checks the repository rooted at the working directory.
+func main() {
+	if err := checkDir("."); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// checkDir walks handwritten Go files under root and reports architecture violations.
+func checkDir(root string) error {
+	var findings []error
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			switch entry.Name() {
+			case ".git", "node_modules", "testdata", "gen":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if strings.HasPrefix(rel, ".github/scripts/") || strings.HasSuffix(rel, "_gen.go") {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, rel, raw, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		if ast.IsGenerated(file) {
+			return nil
+		}
+		isTest := strings.HasSuffix(rel, "_test.go")
+		checkGeneratedImports(fset, file, &findings)
+		if !isTest {
+			checkLineBudget(rel, raw, &findings)
+			if strings.HasPrefix(rel, "design/") {
+				checkGoaDesign(fset, file, &findings)
+			}
+			if strings.HasPrefix(rel, "internal/") && !strings.HasPrefix(rel, "internal/depinstall/") {
+				checkNoRawHTTPRequests(fset, file, &findings)
+			}
+		}
+		return nil
+	})
+	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkLineBudget enforces the 1,000-line limit on handwritten production Go files.
+func checkLineBudget(rel string, raw []byte, findings *[]error) {
+	lines := bytes.Count(raw, []byte{'\n'})
+	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
+		lines++
+	}
+	limit := maxHandwrittenGoLines
+	if ceiling, ok := legacyLineCeilings[rel]; ok {
+		limit = ceiling
+	}
+	if lines > limit {
+		*findings = append(*findings, fmt.Errorf(
+			"%s: %d lines exceeds %d-line handwritten Go ceiling; extract a cohesive owner file",
+			rel, lines, limit,
+		))
+	}
+}
+
+// checkGeneratedImports requires every generated-package import to carry a gen* alias.
+func checkGeneratedImports(fset *token.FileSet, file *ast.File, findings *[]error) {
+	for _, spec := range file.Imports {
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		if !strings.Contains(importPath, "/gen/") && !strings.HasSuffix(importPath, "/gen") {
+			continue
+		}
+		alias := ""
+		if spec.Name != nil {
+			alias = spec.Name.Name
+		}
+		if !strings.HasPrefix(alias, "gen") {
+			pos := fset.Position(spec.Pos())
+			*findings = append(*findings, fmt.Errorf(
+				"%s:%d: alias generated package %q with a gen* prefix",
+				pos.Filename, pos.Line, importPath,
+			))
+		}
+	}
+}
+
+// checkNoRawHTTPRequests forbids handwritten http.NewRequest/Get/Post calls in domain packages.
+func checkNoRawHTTPRequests(fset *token.FileSet, file *ast.File, findings *[]error) {
+	httpAliases := make(map[string]bool)
+	for _, spec := range file.Imports {
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || importPath != "net/http" {
+			continue
+		}
+		name := "http"
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		if name != "_" && name != "." {
+			httpAliases[name] = true
+		}
+	}
+	if len(httpAliases) == 0 {
+		return
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		pkgIdent, ok := sel.X.(*ast.Ident)
+		if !ok || !httpAliases[pkgIdent.Name] || !forbiddenHTTPFuncs[sel.Sel.Name] {
+			return true
+		}
+		pos := fset.Position(call.Pos())
+		*findings = append(*findings, fmt.Errorf(
+			"%s:%d: call downstream services through generated clients instead of %s.%s",
+			pos.Filename, pos.Line, pkgIdent.Name, sel.Sel.Name,
+		))
+		return true
+	})
+}
+
+// checkGoaDesign enforces domain-noun type names and explicit TypeName on OneOf unions.
+func checkGoaDesign(fset *token.FileSet, file *ast.File, findings *[]error) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		name := dslFuncName(call.Fun)
+		switch name {
+		case "Type", "TypeName":
+			if typeName, ok := stringArg(call, 0); ok {
+				validateDesignTypeName(fset, call.Pos(), typeName, findings)
+			}
+		case "ResultType":
+			if typeName, ok := stringArg(call, 1); ok && !strings.Contains(typeName, "/") {
+				validateDesignTypeName(fset, call.Pos(), typeName, findings)
+			}
+		case "OneOf":
+			if !oneOfDeclaresTypeName(call) {
+				pos := fset.Position(call.Pos())
+				*findings = append(*findings, fmt.Errorf(
+					"%s:%d: OneOf must declare an explicit domain TypeName(...)",
+					pos.Filename, pos.Line,
+				))
+			}
+		}
+		return true
+	})
+}
+
+// validateDesignTypeName rejects type names formed from prepositions, field roles, or containers.
+func validateDesignTypeName(fset *token.FileSet, pos token.Pos, name string, findings *[]error) {
+	bad := forbiddenExactTypeNames[name]
+	if !bad {
+		for _, suffix := range forbiddenTypeSuffixes {
+			if strings.HasSuffix(name, suffix) && len(name) > len(suffix) {
+				bad = true
+				break
+			}
+		}
+	}
+	if bad {
+		loc := fset.Position(pos)
+		*findings = append(*findings, fmt.Errorf(
+			"%s:%d: Goa type %q must be a domain noun, not a method/field/container role",
+			loc.Filename, loc.Line, name,
+		))
+	}
+}
+
+// oneOfDeclaresTypeName checks that a Goa OneOf closure calls TypeName("...").
+func oneOfDeclaresTypeName(call *ast.CallExpr) bool {
+	if len(call.Args) == 0 {
+		return false
+	}
+	fn, ok := call.Args[len(call.Args)-1].(*ast.FuncLit)
+	if !ok || fn.Body == nil {
+		return false
+	}
+	for _, stmt := range fn.Body.List {
+		exprStmt, ok := stmt.(*ast.ExprStmt)
+		if !ok {
+			continue
+		}
+		inner, ok := exprStmt.X.(*ast.CallExpr)
+		if !ok {
+			continue
+		}
+		if dslFuncName(inner.Fun) == "TypeName" {
+			if value, ok := stringArg(inner, 0); ok && strings.TrimSpace(value) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// dslFuncName extracts the unqualified function name from a Goa DSL call.
+func dslFuncName(expr ast.Expr) string {
+	switch fn := expr.(type) {
+	case *ast.Ident:
+		return fn.Name
+	case *ast.SelectorExpr:
+		return fn.Sel.Name
+	default:
+		return ""
+	}
+}
+
+// stringArg returns the string literal at index idx of call.Args when static.
+func stringArg(call *ast.CallExpr, idx int) (string, bool) {
+	if idx >= len(call.Args) {
+		return "", false
+	}
+	lit, ok := call.Args[idx].(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return "", false
+	}
+	value, err := strconv.Unquote(lit.Value)
+	return value, err == nil
+}

@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { AgreedChangeSummary, MergedBranch, VerificationReviewResult, WorkspaceVerdict } from "../../types";
-import { Button, ModalDialog, WorkspaceLink } from "../../ui";
+import { Button, Icon, Ledger, LedgerRow, ModalDialog, StageLead, StageRail, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { VerificationGroups } from "./verification-evidence";
 import { agreementAddress, verificationHeading, verificationTime } from "./verification-model";
 
@@ -57,88 +57,119 @@ export function VerdictView({
   };
   const agreements = merged?.merged_agreements ?? result.agreements;
   const checksSummary = !checksOnly || story.state !== "recorded" ? null : <section className="verification-record">
-    <h2>What ran and passed</h2>
-    <ul>{story.checked_services.map((service) => <li key={service}>{service} checks and tests</li>)}</ul>
+    <h2 className="stage-eyebrow">What ran and passed</h2>
+    <Ledger label="Checked services">
+      {story.checked_services.map((service) => <LedgerRow key={service} icon="check" tone="ok">{service} checks and tests</LedgerRow>)}
+    </Ledger>
     <VerificationGroups result={result} onNavigate={onNavigate} preview />
   </section>;
-  return <main className="workspace-main verification-page" data-view="verdict">
-    <section className="verification-result">
+  return <WorkspaceStage layout="split" view="verdict">
+    <StageLead>
       <h1>{heading}</h1>
       {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
       {merged !== undefined ? <>
-        <p>Project commit <code>{merged.head_commit.slice(0, 8)}</code></p>
-        <p>Your local branch includes this result. Deployment is separate.</p>
-        {checksSummary ?? (result.state.type === "completed" ?
-          <p>{verificationHeading(result)} · {result.state.value.environment}</p> : null)}
+        <div className="surface-card">
+          <p>Project commit <code>{merged.head_commit.slice(0, 8)}</code></p>
+          <p className="overview-status">Your local branch includes this result. Deployment is separate.</p>
+          {checksSummary ?? (result.state.type === "completed" ?
+            <p className="overview-status">{verificationHeading(result)} · {result.state.value.environment}</p> : null)}
+        </div>
         <div className="workspace-actions">
-          {nextProposal !== undefined ? <WorkspaceLink address={nextProposal} onNavigate={onNavigate}>Review the next proposal</WorkspaceLink>
+          {nextProposal !== undefined ? <WorkspaceLink variant="primary" address={nextProposal} onNavigate={onNavigate}>Review the next proposal</WorkspaceLink>
             : startingChange ? null : <Button variant="primary" onClick={() => setStartingChange(true)}>Start another change</Button>}
-          {merged.design_doc_path === undefined ? null : <WorkspaceLink
+          {merged.design_doc_path === undefined ? null : <WorkspaceLink variant="quiet"
             address={{ kind: "project-design", design: { kind: "document", file: merged.design_doc_path, section: "review-and-verification" } }}
-            onNavigate={onNavigate}>Read merged design doc</WorkspaceLink>}
+            onNavigate={onNavigate}>Read merged design doc <Icon name="arrow" /></WorkspaceLink>}
         </div>
         {nextProposal === undefined && startingChange ? composer : null}
       </> : <>
-        <p>Check accepted {verificationTime(result.accepted_at)}</p>
-        {result.state.type === "completed" ? <p>Environment · {result.state.value.environment}</p> : null}
         {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
         {approvalSaved ? <>
-          {approval.state === "unverified" ? <p role="alert">{approval.reason}</p> : onMerge === undefined ? null : <p>Your approval is saved.</p>}
-          <WorkspaceLink address={approvalRecord} onNavigate={onNavigate}>Verification and approval record</WorkspaceLink>
+          {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : onMerge === undefined ? null : <p>Your approval is saved.</p>}
+          <WorkspaceLink variant="quiet" address={approvalRecord} onNavigate={onNavigate}>Verification and approval record</WorkspaceLink>
         </> : <>
           {checksSummary === null ? <VerificationGroups result={result} onNavigate={onNavigate} preview /> : <>
-            <p>Highbay ran the existing checks agreed for this build.</p>
+            <p className="stage-subtitle">Highbay ran the existing checks agreed for this build.</p>
             {checksSummary}
-            <section className="verification-record">
-              <h2>What is still uncertain</h2>
-              <p>The design records no changes to the flows. The passing results cover the cases these tests exercise.</p>
-            </section>
           </>}
-          <WorkspaceLink address={evidence} onNavigate={onNavigate}>See verification evidence</WorkspaceLink>
+          <WorkspaceLink variant="quiet" address={evidence} onNavigate={onNavigate}>See verification evidence</WorkspaceLink>
+          {result.state.type === "completed" || checksOnly ? (
+            <section className="verification-record">
+              <h2 className="stage-eyebrow">What is still uncertain</h2>
+              <Ledger label="What is still uncertain">
+                {result.state.type === "completed" ? (
+                  <LedgerRow icon="info">
+                    <strong>Environment · {result.state.value.environment}</strong>
+                  </LedgerRow>
+                ) : null}
+                {checksOnly ? (
+                  <LedgerRow icon="info">
+                    <p>The design records no changes to the flows. The passing results cover the cases these tests exercise.</p>
+                  </LedgerRow>
+                ) : null}
+              </Ledger>
+            </section>
+          ) : null}
         </>}
         {lateReview === undefined ? null : <section className="verification-record" aria-labelledby="review-after-agreement-title">
-          <h2 id="review-after-agreement-title">Review after agreement</h2>
-          {!lateReview.reported ? <p>The independent review has yet to report on the design you agreed to.</p>
-            : lateFindings.length === 0 ? <p>The independent review finished after you agreed and reported no issues.</p>
-              : <ul aria-label="Issues reported after agreement">
-                {lateFindings.map((finding) => <li key={finding.id}><strong>{finding.title}</strong><p>{finding.skeptic_view}</p></li>)}
-              </ul>}
+          <h2 id="review-after-agreement-title" className="stage-eyebrow">Review after agreement</h2>
+          {!lateReview.reported ? (
+            <Ledger label="Review after agreement"><LedgerRow icon="info"><p>The independent review has yet to report on the design you agreed to.</p></LedgerRow></Ledger>
+          ) : lateFindings.length === 0 ? (
+            <Ledger label="Review after agreement"><LedgerRow icon="check" tone="ok"><p>The independent review finished after you agreed and reported no issues.</p></LedgerRow></Ledger>
+          ) : (
+            <Ledger label="Issues reported after agreement">
+              {lateFindings.map((finding) => (
+                <LedgerRow key={finding.id} icon="warn" tone="warn">
+                  <strong>{finding.title}</strong>
+                  <p>{finding.skeptic_view}</p>
+                </LedgerRow>
+              ))}
+            </Ledger>
+          )}
         </section>}
         {approval.state === "blocked" && passed && blocking === undefined ? <p role="status">{approval.reason}</p> : null}
         {update === undefined ? null : <section className="verification-update">
           <h2>{blocking === undefined ? "An update is waiting" : "A fix needs review"}</h2>
           {blocking !== undefined && approval.state === "blocked" ? <p role="status">{approval.reason}</p> :
             blocking === undefined && onMerge !== undefined ? <p>You can merge this result while the update waits for review.</p> : null}
-          <WorkspaceLink address={update} onNavigate={onNavigate}>Read the update</WorkspaceLink>
+          <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Read the update</WorkspaceLink>
         </section>}
         {onMerge === undefined && onTry === undefined && previous === undefined && buildAddress === undefined ? null :
-          <div className="workspace-actions">
-            {onMerge === undefined ? null : <>
-              <Button variant="primary" disabled={pending} onClick={onMerge}>{approvalSaved ? "Merge" : "Approve and merge"}</Button>
-              {branch === undefined ? null : <span className="verification-destination">
-                Merge into local <code>{branch}</code>{!approvalSaved || branchCommit === undefined ? null : <> at <code>{branchCommit.slice(0, 8)}</code></>}
-                <small>Deployment is separate.</small>
-              </span>}
-            </>}
-            {previous === undefined ? null : <Button variant="secondary" disabled={pending} onClick={() => setConfirmPrevious(previous)}>
-              Merge last verified result
-            </Button>}
-            {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try it first</Button>}
-            {buildAddress === undefined || onMerge !== undefined ? null :
-              <WorkspaceLink address={buildAddress} onNavigate={onNavigate}>Open current build</WorkspaceLink>}
+          <div className="verdict-decide">
+            <div className="workspace-actions">
+              {onMerge === undefined ? null : <>
+                <Button variant="primary" disabled={pending} onClick={onMerge}>{approvalSaved ? "Merge" : "Approve and merge"}</Button>
+                {branch === undefined ? null : <span className="verification-destination">
+                  Merge into local <code>{branch}</code>{!approvalSaved || branchCommit === undefined ? null : <> at <code>{branchCommit.slice(0, 8)}</code></>}
+                  <small>Deployment is separate.</small>
+                </span>}
+              </>}
+              {previous === undefined ? null : <Button variant="secondary" disabled={pending} onClick={() => setConfirmPrevious(previous)}>
+                Merge last verified result
+              </Button>}
+              {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try it first</Button>}
+              {buildAddress === undefined || onMerge !== undefined ? null :
+                <WorkspaceLink variant="quiet" address={buildAddress} onNavigate={onNavigate}>Open current build</WorkspaceLink>}
+            </div>
+            {onMerge !== undefined && !approvalSaved ? (
+              <p className="verdict-reassurance">Not ready to approve? The result stays here. Nothing happens until you do.</p>
+            ) : null}
           </div>}
       </>}
-    </section>
-    <aside className="verification-agreements">
-      <h2>{agreements.length === 1 ? "What you agreed to" : "Included in this result"}</h2>
-      <ul>{agreements.map((agreement) => <li key={JSON.stringify([agreement.change_id, agreement.request_revision])}>
-        <WorkspaceLink address={agreementAddress(agreement)} onNavigate={onNavigate}>{agreement.summary}</WorkspaceLink>
-        {onSetAside === undefined ? null : <Button variant="ghost" disabled={pending}
-          aria-label={`Set aside ${agreement.summary}`} onClick={() => onSetAside(agreement)}>
-          Set aside
-        </Button>}
-      </li>)}</ul>
-    </aside>
+    </StageLead>
+    <StageRail title={agreements.length === 1 ? "What you agreed to" : "Included in this result"}>
+      <div className="verification-agreements">
+        <ul>{agreements.map((agreement) => <li key={JSON.stringify([agreement.change_id, agreement.request_revision])}>
+          <WorkspaceLink address={agreementAddress(agreement)} onNavigate={onNavigate}>{agreement.summary}</WorkspaceLink>
+          {onSetAside === undefined ? null : <Button variant="ghost" disabled={pending}
+            aria-label={`Set aside ${agreement.summary}`} onClick={() => onSetAside(agreement)}>
+            Set aside
+          </Button>}
+        </li>)}</ul>
+        <p className="verdict-stamp">Check accepted {verificationTime(result.accepted_at)}</p>
+      </div>
+    </StageRail>
     <ModalDialog id="verification-merge-earlier" open={confirmPrevious !== undefined} title="Merge the last verified result?"
       onClose={() => setConfirmPrevious(undefined)} footer={<>
         <Button variant="secondary" onClick={() => setConfirmPrevious(undefined)}>Cancel</Button>
@@ -155,5 +186,5 @@ export function VerdictView({
         </li>)}</ul>
       </>}
     </ModalDialog>
-  </main>;
+  </WorkspaceStage>;
 }

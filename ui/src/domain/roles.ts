@@ -1,7 +1,7 @@
-// role-labels.ts maps internal team wire identifiers ("guide", "builder",
-// "test_writer") and saved changes into plain-English workspace labels and
-// short scannable titles without exposing internal handles, channels, or
-// revision digests.
+// roles.ts maps internal team wire identifiers ("guide", "builder",
+// "test_writer") and saved changes into plain-English workspace labels,
+// role avatar badges, and short scannable titles without exposing internal
+// handles, channels, or revision digests.
 
 import type { TeamMessage, TeamRoleState, WorkspaceChange } from "../types";
 
@@ -30,6 +30,24 @@ export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>>
   peer: "Teammate",
 };
 
+// SENDER_INITIALS maps conversation sender roles to one-letter avatar marks.
+export const SENDER_INITIALS: Readonly<Record<TeamMessage["sender_role"], string>> = {
+  you: "Y",
+  guide: "A",
+  skeptic: "S",
+  builder: "B",
+  test_writer: "T",
+  service: "H",
+  peer: "T",
+};
+
+// CrewFace represents an active role badge in the top workspace Agents pill.
+export interface CrewFace {
+  key: string;
+  role: AgentRole;
+  initial: string;
+}
+
 // RoleChipPresentation describes a role's status dot, label, and live activity.
 export interface RoleChipPresentation {
   role: AgentRole;
@@ -40,6 +58,57 @@ export interface RoleChipPresentation {
   isActive: boolean;
   needsAttention: boolean;
   hasTerminal: boolean;
+}
+
+// activeCrewFaces summarizes currently working or attention-needing team roles
+// for the workspace bar's Agents toggle pill (for example A, S, B 2, T).
+export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
+  const active = roles.filter((role) =>
+    role.state === "starting" || role.state === "working" || role.state === "needs_you");
+  const faces: CrewFace[] = [];
+  for (const kind of ["guide", "skeptic", "builder", "test_writer"] as const) {
+    const matching = active.filter((role) => role.role === kind);
+    if (matching.length === 0) continue;
+    const base = SENDER_INITIALS[kind];
+    faces.push({
+      key: kind,
+      role: kind,
+      initial: matching.length > 1 ? `${base} ${matching.length}` : base,
+    });
+  }
+  return faces;
+}
+
+// formatSenderName formats a message sender or role with its human service title
+// when the project has multiple services, omitting raw single-package slugs.
+export function formatSenderName(
+  senderRole: TeamMessage["sender_role"],
+  serviceKey: string | undefined,
+  serviceTitles?: ReadonlyMap<string, string>,
+  singleServiceKey?: string,
+): string {
+  const base = SENDER_TITLES[senderRole];
+  if (serviceKey === undefined || serviceKey === "" || senderRole !== "builder") {
+    return base;
+  }
+  if (singleServiceKey !== undefined && serviceKey === singleServiceKey) {
+    return base;
+  }
+  const title = serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey);
+  return `${base} · ${title}`;
+}
+
+// formatRelativeTime renders compact relative timestamps ("just now", "3 min ago")
+// for live activity cards and channel rows.
+export function formatRelativeTime(sentAtMs: number, nowMs = Date.now()): string {
+  if (!Number.isFinite(sentAtMs) || sentAtMs <= 0) return "";
+  const seconds = Math.max(0, Math.floor((nowMs - sentAtMs) / 1000));
+  if (seconds < 45) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  return new Date(sentAtMs).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
 // humanizeSlug converts a kebab-case or snake_case identifier into sentence case

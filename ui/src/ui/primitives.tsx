@@ -2,7 +2,7 @@
 import React from "react";
 
 interface ButtonProps extends Omit<React.ComponentPropsWithRef<"button">, "className"> {
-  variant?: "default" | "primary" | "secondary" | "ghost";
+  variant?: "default" | "primary" | "secondary" | "ghost" | "step";
 }
 
 // Button renders an action. The primary variant identifies the action that advances the view.

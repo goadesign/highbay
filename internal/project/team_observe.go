@@ -217,12 +217,6 @@ func (o *teamObservation) workerSlices() (map[string]string, bool) {
 	return maps.Clone(o.assignments.WorkerSlices), o.assignmentsKnown
 }
 
-// roleTerminals returns the terminals labeled for role, and whether the
-// terminals are known at all.
-func (o *teamObservation) roleTerminals(role string) ([]hc.Terminal, bool) {
-	return o.workerTerminals(teamRole{Role: role})
-}
-
 // hasUnregisteredManagedWorkers reports whether the latest terminal observation
 // contains any managed builder or test_writer terminal whose chorus.handle is
 // not registered in roles.

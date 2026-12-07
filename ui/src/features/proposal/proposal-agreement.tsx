@@ -20,12 +20,13 @@ export interface ProposalAgreementProps {
   onHold?: () => void;
   walkAction?: React.ReactNode;
   moreActions?: React.ReactNode;
+  reassurance?: string;
 }
 
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement({
   state, prominent, disabled, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
-  holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions,
+  holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
 }: ProposalAgreementProps) {
   const [earlyAgreement, setEarlyAgreement] = useState(false);
   const earlier = <>
@@ -33,7 +34,7 @@ export function ProposalAgreement({
       <span>Includes</span>
       {includes.map(({ id, title, address }) => <WorkspaceLink key={id} address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>)}
     </div>}
-    {waitingForProposals ? <p>Agreement opens when the earlier changes are ready.</p> : null}
+    {waitingForProposals ? <p className="proposal-agreement-note">Agreement opens when the earlier changes are ready.</p> : null}
   </>;
   const ready = state === "ready";
   const reviewing = state === "skeptic_running";
@@ -57,12 +58,15 @@ export function ProposalAgreement({
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
     </div>}
+    {reassurance === undefined || (!ready && !reviewing) ? null : (
+      <p className="proposal-agreement-note">{reassurance}</p>
+    )}
+    {ready ? launchChoices : null}
+    {ready || reviewing ? earlier : null}
     {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">
       {alternateAgreement}
       {moreActions}
     </div>}
-    {ready ? launchChoices : null}
-    {ready || reviewing ? earlier : null}
     {reviewing ? <ModalDialog id="workspace-agree-early" open={earlyAgreement} title="Agree before the review finishes?"
       onClose={() => setEarlyAgreement(false)} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable}

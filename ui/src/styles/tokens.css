@@ -1,31 +1,37 @@
-/* One palette keeps the workspace controls readable in both theme settings. */
+/* Highbay workspace color, spacing, elevation, and typography tokens (light and dark). */
 :root {
   color-scheme: light dark;
   --bg-canvas: light-dark(#f8fafc, #090d16);
   --bg-surface: light-dark(#ffffff, #111827);
   --bg-subtle: light-dark(#f1f5f9, #162032);
   --bg-muted: light-dark(#e2e8f0, #1e293b);
-  --bg-hover: var(--bg-muted);
+  --bg-hover: light-dark(rgba(15, 23, 42, 0.04), rgba(248, 250, 252, 0.05));
   --fg-default: light-dark(#0f172a, #f8fafc);
   --fg-muted: light-dark(#475569, #94a3b8);
-  --fg-faint: var(--fg-muted);
+  --fg-faint: light-dark(#64748b, #64748b);
   --fg-on-accent: light-dark(#ffffff, #090d16);
   --border-subtle: light-dark(#e2e8f0, #232f43);
-  --border-control: #64748b;
+  --border-control: light-dark(#cbd5e1, #334155);
+  --border-input: light-dark(#94a3b8, #475569);
   --accent: light-dark(#1d4ed8, #60a5fa);
   --accent-soft: light-dark(#e9effd, #15243f);
+  --accent-border: light-dark(rgba(29, 78, 216, 0.42), rgba(96, 165, 250, 0.45));
   --success: light-dark(#166534, #4ade80);
   --success-soft: light-dark(#e4f2e9, #11291d);
   --danger: light-dark(#991b1b, #fca5a5);
   --danger-soft: light-dark(#f8e6e6, #331a1c);
   --warning: light-dark(#92400e, #fbbf24);
   --warning-soft: light-dark(#f8eedf, #2e2410);
-  --role-architect: var(--accent);
-  --role-skeptic: var(--warning);
-  --role-builder: var(--success);
-  --role-tester: var(--fg-muted);
-  --terminal-bg: #0b1120;
-  --terminal-fg: #f1f5f9;
+  --role-architect: light-dark(#1d4ed8, #60a5fa);
+  --role-architect-soft: light-dark(#e9effd, #15243f);
+  --role-builder: light-dark(#92400e, #fbbf24);
+  --role-builder-soft: light-dark(#f8eedf, #2e2410);
+  --role-skeptic: light-dark(#6d28d9, #c4b5fd);
+  --role-skeptic-soft: light-dark(#efe8fc, #231d3d);
+  --role-tester: light-dark(#166534, #4ade80);
+  --role-tester-soft: light-dark(#e4f2e9, #11291d);
+  --terminal-bg: #0b1220;
+  --terminal-fg: #dbe4f0;
   --terminal-cursor: #38bdf8;
   --terminal-selection: rgba(56, 189, 248, 0.28);
   --terminal-heading-fg: #f8fafc;
@@ -41,11 +47,15 @@
   --terminal-warning-bg: rgba(146, 64, 14, 0.24);
   --terminal-error: #fecaca;
   --terminal-error-bg: rgba(153, 27, 27, 0.28);
-  --dialog-backdrop: rgba(9, 13, 22, 0.55);
-  --menu-shadow: 0 8px 24px #0002;
-  --radius: 0.6rem;
+  --dialog-backdrop: light-dark(rgba(15, 23, 42, 0.38), rgba(0, 0, 0, 0.6));
+  --shadow-card: 0 1px 2px light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.4));
+  --shadow-elevated: 0 10px 28px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.45));
+  --shadow-dock: 0 -10px 30px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.45));
+  --menu-shadow: 0 18px 54px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.6));
+  --radius: 0.625rem;
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -56,6 +66,7 @@
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
+  --r-pill: 9999px;
   --topbar-h: 56px;
 
   font: 400 15px/1.55 var(--font);
@@ -64,9 +75,8 @@
   color: var(--fg-default);
   accent-color: var(--accent);
   scrollbar-width: thin;
-  scrollbar-color: var(--fg-muted) transparent;
+  scrollbar-color: var(--border-control) transparent;
 }
-
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

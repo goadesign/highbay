@@ -1,0 +1,94 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestArchCheckRejectsViolationsAndAcceptsCleanSources(t *testing.T) {
+	write := func(t *testing.T, root, rel, content string) {
+		t.Helper()
+		target := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", rel, err)
+		}
+		if err := os.WriteFile(target, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", rel, err)
+		}
+	}
+
+	t.Run("clean repository passes", func(t *testing.T) {
+		root := t.TempDir()
+		write(t, root, "design/changes.go", `package design
+var AgreementPlacement = Type("AgreementPlacement", func() {
+	OneOf("from", "Where the agreement lives.", func() {
+		TypeName("PlacementSource")
+	})
+})
+`)
+		write(t, root, "internal/project/team.go", `package project
+import genhighbay "github.com/goadesign/highbay/gen/highbay"
+type View = genhighbay.TeamSnapshot
+`)
+		if err := checkDir(root); err != nil {
+			t.Fatalf("expected clean tree to pass, got %v", err)
+		}
+	})
+
+	cases := []struct {
+		name string
+		rel  string
+		src  string
+		want string
+	}{
+		{
+			name: "preposition-suffixed Goa type name",
+			rel:  "design/build.go",
+			src:  `package design` + "\n" + `var _ = Type("SetAsideChangeFrom", func() {})` + "\n",
+			want: `Goa type "SetAsideChangeFrom" must be a domain noun`,
+		},
+		{
+			name: "container-suffixed Goa type name",
+			rel:  "design/updates.go",
+			src:  `package design` + "\n" + `var _ = Type("DesignUpdateItem", func() {})` + "\n",
+			want: `Goa type "DesignUpdateItem" must be a domain noun`,
+		},
+		{
+			name: "OneOf missing explicit TypeName",
+			rel:  "design/union.go",
+			src:  `package design` + "\n" + `var _ = Type("BuildRequest", func() { OneOf("base", "desc", func() {}) })` + "\n",
+			want: `OneOf must declare an explicit domain TypeName(...)`,
+		},
+		{
+			name: "unaliased generated package import",
+			rel:  "internal/project/bad.go",
+			src:  `package project` + "\n" + `import "github.com/goadesign/highbay/gen/highbay"` + "\n" + `var _ = highbay.TeamSnapshot{}` + "\n",
+			want: `alias generated package "github.com/goadesign/highbay/gen/highbay" with a gen* prefix`,
+		},
+		{
+			name: "handwritten http.NewRequest in internal domain package",
+			rel:  "internal/project/http.go",
+			src:  `package project` + "\n" + `import "net/http"` + "\n" + `func call() { _, _ = http.NewRequest("GET", "http://localhost", nil) }` + "\n",
+			want: `call downstream services through generated clients instead of http.NewRequest`,
+		},
+		{
+			name: "handwritten file over 1000 lines",
+			rel:  "internal/project/bloated.go",
+			src:  "package project\n" + strings.Repeat("// line\n", 1005),
+			want: `exceeds 1000-line handwritten Go ceiling`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, root, tc.rel, tc.src)
+			err := checkDir(root)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
