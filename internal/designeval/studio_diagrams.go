@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"goa.design/model/mdl"
@@ -23,8 +24,9 @@ type (
 
 	// studioDiagramMembership is the exact set of nodes and edges in a scope.
 	studioDiagramMembership struct {
-		nodes map[string]bool
-		edges map[string]bool
+		nodes    map[string]bool
+		edges    map[string]bool
+		systemID string
 	}
 )
 
@@ -86,7 +88,11 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 		paths[tick.FlowKey][label] = append(paths[tick.FlowKey][label], tick)
 	}
 
-	proposal := proposalDiagramMembership(snapshot, index)
+	var systemID string
+	if len(views.ContainerViews) > 0 {
+		systemID = views.ContainerViews[0].SoftwareSystemID
+	}
+	proposal := proposalDiagramMembership(snapshot, index, systemID)
 	renderedFlows := slices.Clone(snapshot.Flows)
 	for i, original := range snapshot.Flows {
 		if len(paths[original.Key]) == 0 {
@@ -112,11 +118,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 	}
 	snapshot.Flows = renderedFlows
 
-	var systemID string
-	if len(views.ContainerViews) > 0 {
-		systemID = views.ContainerViews[0].SoftwareSystemID
-	}
-	proposal.expand(index.edges, systemID)
+	proposal.expand(index.edges)
 	if len(proposal.nodes) > 0 {
 		key := index.newKey("proposal", "")
 		scope := &mdl.ViewProps{Title: "Proposal scope", Key: key, ElementViews: proposal.elements()}
@@ -220,7 +222,7 @@ func (index studioDiagramIndex) addFlowView(
 	views *mdl.Views, flow *genhighbay.StudioFlowItem, branch string,
 	ticks []*genhighbay.TraceTickItem, proposal studioDiagramMembership, include bool,
 ) *string {
-	membership := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
+	membership := studioDiagramMembership{nodes: map[string]bool{}}
 	var notes []*mdl.DynamicViewNote
 	var edges []*mdl.RelationshipView
 	steps := make(map[string]*genhighbay.StudioFlowStepItem, len(flow.Steps))
@@ -235,22 +237,26 @@ func (index studioDiagramIndex) addFlowView(
 			if node.id == "" && step != nil {
 				node = index.nodes[studioValue(step.ActorKey)]
 			}
-			if node.id != "" {
-				membership.nodes[node.id] = true
+			membership.addNode(node.id)
+			if include {
+				proposal.addNode(node.id)
 			}
 			before := len(edges)
 			for _, key := range cue.C4EdgeKeys {
 				if edge := index.edges[key]; edge != nil {
 					membership.addEdge(edge)
+					if include {
+						proposal.addEdge(edge)
+					}
 					edges = append(edges, &mdl.RelationshipView{ID: edge.ID, Order: order})
 				}
 			}
-			if len(edges) == before && node.id != "" && step != nil && step.Summary != "" {
+			if len(edges) == before && node.id != "" && step != nil && strings.TrimSpace(step.Summary) != "" {
 				notes = append(notes, &mdl.DynamicViewNote{ElementID: node.id, Order: order, Text: step.Summary})
 			}
 		}
 	}
-	if len(membership.nodes) == 0 {
+	if len(edges) == 0 && len(notes) == 0 {
 		return nil
 	}
 	key := index.newKey("flow", flow.Key+"\x00"+branch)
@@ -262,10 +268,6 @@ func (index studioDiagramIndex) addFlowView(
 		ViewProps: &mdl.ViewProps{Key: key, Title: title, ElementViews: membership.elements(), RelationshipViews: edges},
 		Notes:     notes,
 	})
-	if include {
-		maps.Copy(proposal.nodes, membership.nodes)
-		maps.Copy(proposal.edges, membership.edges)
-	}
 	return &key
 }
 
@@ -294,9 +296,9 @@ func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshotResult) map[string]
 
 // proposalDiagramMembership adds current C4 elements and edges affected directly by a change.
 func proposalDiagramMembership(
-	snapshot *genhighbay.StudioSnapshotResult, index studioDiagramIndex,
+	snapshot *genhighbay.StudioSnapshotResult, index studioDiagramIndex, systemID string,
 ) studioDiagramMembership {
-	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
+	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}, systemID: systemID}
 	areas := make(map[string]string, len(snapshot.Areas))
 	for _, area := range snapshot.Areas {
 		areas[area.Key] = studioValue(area.ContainerKey)
@@ -323,38 +325,44 @@ func proposalDiagramMembership(
 		case "component":
 			key = studioValue(item.ParentKey)
 		}
-		if node := index.nodes[key]; node.id != "" {
-			scope.nodes[node.id] = true
-		}
+		scope.addNode(index.nodes[key].id)
 	}
 	return scope
 }
 
-// addEdge keeps both endpoints present when the scope draws a relationship.
+// addNode records resolved elements that this scope can draw as participants.
+func (scope studioDiagramMembership) addNode(id string) {
+	if id != "" && id != scope.systemID {
+		scope.nodes[id] = true
+	}
+}
+
+// addEdge includes the endpoints of a relationship visible in this scope.
 func (scope studioDiagramMembership) addEdge(edge *mdl.Relationship) {
-	scope.edges[edge.ID] = true
-	scope.nodes[edge.SourceID] = true
-	scope.nodes[edge.DestinationID] = true
+	if edge.SourceID != scope.systemID && edge.DestinationID != scope.systemID {
+		scope.addNode(edge.SourceID)
+		scope.addNode(edge.DestinationID)
+	}
 }
 
 // expand adds the direct neighbors of the changed elements and the edges
 // between included elements. A container view draws its system as a boundary.
-func (scope studioDiagramMembership) expand(edges map[string]*mdl.Relationship, systemID string) {
+func (scope studioDiagramMembership) expand(edges map[string]*mdl.Relationship) {
 	var neighbors []string
 	for _, edge := range edges {
+		if edge.SourceID == scope.systemID || edge.DestinationID == scope.systemID {
+			continue
+		}
 		if scope.nodes[edge.SourceID] || scope.nodes[edge.DestinationID] {
 			neighbors = append(neighbors, edge.SourceID, edge.DestinationID)
 		}
 	}
 	for _, id := range neighbors {
-		scope.nodes[id] = true
+		scope.addNode(id)
 	}
-	delete(scope.nodes, systemID)
 	for _, edge := range edges {
 		if scope.nodes[edge.SourceID] && scope.nodes[edge.DestinationID] {
 			scope.edges[edge.ID] = true
-		} else {
-			delete(scope.edges, edge.ID)
 		}
 	}
 }

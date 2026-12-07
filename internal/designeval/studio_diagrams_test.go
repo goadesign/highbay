@@ -20,11 +20,19 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	const model = `{
 	  "name":"Order tracking",
 	  "model":{
-	    "people":[{"id":"p","key":"operator","name":"Operator","relationships":[
-	      {"id":"r","key":"look_up","sourceId":"p","destinationId":"n","description":"Looks up an order","interactionStyle":"Synchronous"},
-	      {"id":"rs","key":"uses_orders","sourceId":"p","destinationId":"s","description":"Uses Orders"},
-	      {"id":"rb","key":"audits","sourceId":"p","destinationId":"db","description":"Audits order history"}
-	    ]}],
+	    "people":[
+	      {"id":"p","key":"operator","name":"Operator","relationships":[
+	        {"id":"r","key":"look_up","sourceId":"p","destinationId":"n","description":"Looks up an order","interactionStyle":"Synchronous"},
+	        {"id":"rs","key":"uses_orders","sourceId":"p","destinationId":"s","description":"Uses Orders"},
+	        {"id":"rb","key":"audits","sourceId":"p","destinationId":"db","description":"Audits order history"}
+	      ]},
+	      {"id":"a","key":"auditor","name":"Auditor","relationships":[
+	        {"id":"ra","key":"audits_system","sourceId":"a","destinationId":"s","description":"Audits Orders"}
+	      ]},
+	      {"id":"v","key":"visitor","name":"Visitor","relationships":[
+	        {"id":"rv","key":"visits_system","sourceId":"v","destinationId":"s","description":"Visits Orders"}
+	      ]}
+	    ],
 	    "softwareSystems":[{"id":"s","key":"system","name":"Orders","containers":[
 	      {"id":"n","key":"orders","name":"Order service","relationships":[
 	        {"id":"rd","key":"stores","sourceId":"n","destinationId":"db","description":"Stores orders"}
@@ -48,10 +56,13 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 			{Key: "retry", Summary: "The operator retries the lookup."},
 			{Key: "offline", Summary: "The operator sees that orders are unavailable.", ActorKey: new("operator")},
 			{Key: "late", Summary: "The operator sees that the order is late.", ActorKey: new("operator")},
+			{Key: "draft_note", Summary: " \t"},
+			{Key: "incomplete"},
 		},
 		Branches: []*genhighbay.StudioFlowBranchItem{
 			{Label: "Orders unavailable", StepKeys: []string{"offline"}},
-			{Label: "Order late", StepKeys: []string{"late"}},
+			{Label: "Order late", StepKeys: []string{"late", "draft_note"}},
+			{Label: "Incomplete", StepKeys: []string{"incomplete"}},
 		},
 		Examples: []*genhighbay.StudioFlowExampleItem{
 			{Key: "tracking_succeeds", StepValues: map[string]string{"log": "Lookup recorded"}},
@@ -69,12 +80,18 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 		Changes: []*genhighbay.StudioChangeItem{
 			{Kind: "step", Key: "log", ParentKey: &flow.Key, Change: "added"},
 			{Kind: "software_system", Key: "system", Change: "modified"},
+			{Kind: "relationship", Key: "audits_system", Change: "modified"},
 		},
 		TraceTicks: []*genhighbay.TraceTickItem{
 			{FlowKey: flow.Key, TickIndex: 0, Steps: []*genhighbay.TraceStepCueItem{read, log}},
 			{FlowKey: flow.Key, TickIndex: 1, Steps: []*genhighbay.TraceStepCueItem{retry}},
 			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[0].Label, Steps: []*genhighbay.TraceStepCueItem{offline}},
-			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[1].Label, Steps: []*genhighbay.TraceStepCueItem{{StepKey: "late"}}},
+			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[1].Label, Steps: []*genhighbay.TraceStepCueItem{
+				{StepKey: "late"}, {StepKey: "draft_note", ContainerKey: new("orders")},
+			}},
+			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[2].Label, Steps: []*genhighbay.TraceStepCueItem{
+				{StepKey: "incomplete", ContainerKey: new("orders")},
+			}},
 			{FlowKey: flow.Key, TickIndex: 0, ExampleKey: new("ordered"), Steps: []*genhighbay.TraceStepCueItem{read, log}},
 		},
 	}
@@ -90,7 +107,7 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 
 	var rendered mdl.Design
 	require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
-	require.Len(t, rendered.Views.DynamicViews, 3)
+	assert.Len(t, rendered.Views.DynamicViews, 3)
 	trunkIndex := slices.IndexFunc(rendered.Views.DynamicViews, func(view *mdl.DynamicView) bool {
 		return studioValue(snapshot.Flows[0].DiagramViewKey) == view.Key
 	})
@@ -109,6 +126,14 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	assert.Empty(t, branch.RelationshipViews)
 	assert.Equal(t, []*mdl.DynamicViewNote{{ElementID: "p", Order: "1", Text: flow.Steps[3].Summary}}, branch.Notes)
 	require.NotNil(t, snapshot.Flows[0].Branches[1].DiagramViewKey, "a path is available without an authored example")
+	lateIndex := slices.IndexFunc(rendered.Views.DynamicViews, func(view *mdl.DynamicView) bool {
+		return *snapshot.Flows[0].Branches[1].DiagramViewKey == view.Key
+	})
+	require.NotEqual(t, -1, lateIndex)
+	assert.Equal(t, []*mdl.DynamicViewNote{
+		{ElementID: "p", Order: "1", Text: flow.Steps[4].Summary},
+	}, rendered.Views.DynamicViews[lateIndex].Notes)
+	assert.Nil(t, snapshot.Flows[0].Branches[2].DiagramViewKey, "an unfinished path has no sequence")
 
 	require.Len(t, rendered.Views.ContainerViews, 2)
 	proposalIndex := slices.IndexFunc(rendered.Views.ContainerViews, func(view *mdl.ContainerView) bool {
