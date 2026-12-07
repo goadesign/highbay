@@ -188,6 +188,18 @@ Use Models to save a choice for the next start or restart an eligible managed
 agent. To limit parallel work on a new build, set **Max parallel Builders**
 in Models.
 
+## Workspace help
+
+Open **Help** to see what the design terms mean. When you are reading a
+saved design, Help includes examples from that revision. Open **Support
+info** to see the project state, agent roles, and recent operations. Use
+**Refresh operations** to check for changes and **Copy support info** to
+copy the visible details.
+
+When the workspace offers **Reload**, your draft text returns after the
+page opens. If you selected files, choose **Keep editing** to keep them
+attached, or reload and attach the listed files again.
+
 ## Going back
 
 Reopen a saved change from Designing or its address in the browser. You can

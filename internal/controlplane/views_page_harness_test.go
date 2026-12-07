@@ -35,8 +35,10 @@ type (
 		t *testing.T
 		// server listens on loopback; its URL is the page's origin.
 		server *httptest.Server
-		// mu guards usedLinks, gates, replies and actions.
+		// mu guards usedLinks, gates, replies, actions and browserBuild.
 		mu sync.Mutex
+		// browserBuild is the page bundle digest observed by an existing session.
+		browserBuild string
 		// usedLinks records the links already exchanged; pageLink and
 		// pageLink-<n> each exchange once, so a test can open several pages.
 		usedLinks map[string]bool
@@ -290,7 +292,7 @@ func (ps *pageServer) exchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(pageSessionResult()); err != nil {
+	if err := json.NewEncoder(w).Encode(ps.currentPageSession()); err != nil {
 		ps.t.Logf("write exchange answer: %v", err)
 	}
 }
@@ -309,9 +311,20 @@ func (ps *pageServer) session(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if err := json.NewEncoder(w).Encode(pageSessionResult()); err != nil {
+	if err := json.NewEncoder(w).Encode(ps.currentPageSession()); err != nil {
 		ps.t.Logf("write session answer: %v", err)
 	}
+}
+
+// currentPageSession reports a changed build consistently once the server exposes it.
+func (ps *pageServer) currentPageSession() map[string]string {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	result := pageSessionResult()
+	if ps.browserBuild != "" {
+		result["ui_build"] = ps.browserBuild
+	}
+	return result
 }
 
 // pageSessionResult is the session the test project server reports, with the

@@ -66,8 +66,8 @@ export function WorkspaceBar({
           current={address.kind === "project-design" || (address.kind === "change" && address.proposal?.design !== undefined)}>
           {inspectAddress.kind === "project-design" ? "Design" : "Inspect"}
         </WorkspaceLink>}
-        <button className="workspace-link workspace-help" type="button" aria-label="Reference"
-          title="Reference" onClick={onReference}>?</button>
+        <button className="workspace-link workspace-help" type="button" aria-label="Help"
+          title="Help" onClick={onReference}>?</button>
         <DropdownMenu label="Project options" trigger={<Icon name="more" />}>
           <DropdownItem onSelect={onNewChange}>New change</DropdownItem>
           <DropdownItem onSelect={onSupport}>Support info</DropdownItem>
