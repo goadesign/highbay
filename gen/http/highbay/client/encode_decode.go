@@ -9047,6 +9047,7 @@ func EncodeSubmitDesignReviewRequest(encoder func(*http.Request) goahttp.Encoder
 // response body should be restored after having been read.
 // DecodeSubmitDesignReviewResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -9100,6 +9101,20 @@ func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
 			}
 			return nil, NewSubmitDesignReviewNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body SubmitDesignReviewConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_review", err)
+			}
+			err = ValidateSubmitDesignReviewConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
+			}
+			return nil, NewSubmitDesignReviewConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body SubmitDesignReviewUnprocessableResponseBody
@@ -9134,6 +9149,163 @@ func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrDecodingError("highbay", "submit_design_review", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "submit_design_review", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildRecordDissentResponseRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "record_dissent_response"
+// endpoint
+func (c *Client) BuildRecordDissentResponseRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID  string
+		findingID string
+	)
+	{
+		p, ok := v.(*highbay.RecordDissentResponsePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "record_dissent_response", "*highbay.RecordDissentResponsePayload", v)
+		}
+		changeID = p.ChangeID
+		findingID = p.FindingID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/design-review/%v/response", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(findingID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RecordDissentResponseHighbayPath(changeID, findingID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "record_dissent_response", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRecordDissentResponseRequest returns an encoder for requests sent to
+// the highbay record_dissent_response server.
+func EncodeRecordDissentResponseRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RecordDissentResponsePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "record_dissent_response", "*highbay.RecordDissentResponsePayload", v)
+		}
+		body := NewRecordDissentResponseRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "record_dissent_response", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRecordDissentResponseResponse returns a decoder for responses returned
+// by the highbay record_dissent_response endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeRecordDissentResponseResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRecordDissentResponseResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "record_dissent_response", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RecordDissentResponseResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			err = ValidateRecordDissentResponseResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_dissent_response", err)
+			}
+			res := NewRecordDissentResponseSkepticFindingItemOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body RecordDissentResponseNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			err = ValidateRecordDissentResponseNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_dissent_response", err)
+			}
+			return nil, NewRecordDissentResponseNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body RecordDissentResponseConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			err = ValidateRecordDissentResponseConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_dissent_response", err)
+			}
+			return nil, NewRecordDissentResponseConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RecordDissentResponseUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			err = ValidateRecordDissentResponseUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_dissent_response", err)
+			}
+			return nil, NewRecordDissentResponseUnprocessable(&body)
+		case http.StatusForbidden:
+			var (
+				body RecordDissentResponseForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			err = ValidateRecordDissentResponseForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_dissent_response", err)
+			}
+			return nil, NewRecordDissentResponseForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_dissent_response", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "record_dissent_response", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -9679,12 +9851,48 @@ func unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(v *Skept
 	res := &highbay.SkepticFindingItem{
 		ID:                     *v.ID,
 		TargetKey:              *v.TargetKey,
-		Status:                 *v.Status,
+		Kind:                   highbay.SkepticFindingKind(*v.Kind),
 		Title:                  *v.Title,
 		SkepticView:            *v.SkepticView,
 		ReviewedRevision:       *v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            *v.StaleTarget,
+	}
+	res.Rechecks = make([]*highbay.SkepticRecheckItem, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = unmarshalSkepticRecheckItemResponseBodyToHighbaySkepticRecheckItem(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = unmarshalSkepticDissentResponseResponseBodyToHighbaySkepticDissentResponse(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+// unmarshalSkepticRecheckItemResponseBodyToHighbaySkepticRecheckItem builds a
+// value of type *highbay.SkepticRecheckItem from a value of type
+// *SkepticRecheckItemResponseBody.
+func unmarshalSkepticRecheckItemResponseBodyToHighbaySkepticRecheckItem(v *SkepticRecheckItemResponseBody) *highbay.SkepticRecheckItem {
+	res := &highbay.SkepticRecheckItem{
+		ReviewedRevision: *v.ReviewedRevision,
+		Outcome:          highbay.SkepticRecheckOutcome(*v.Outcome),
+		Observation:      *v.Observation,
+	}
+
+	return res
+}
+
+// unmarshalSkepticDissentResponseResponseBodyToHighbaySkepticDissentResponse
+// builds a value of type *highbay.SkepticDissentResponse from a value of type
+// *SkepticDissentResponseResponseBody.
+func unmarshalSkepticDissentResponseResponseBodyToHighbaySkepticDissentResponse(v *SkepticDissentResponseResponseBody) *highbay.SkepticDissentResponse {
+	res := &highbay.SkepticDissentResponse{
+		RequestRevision: *v.RequestRevision,
+		Reason:          *v.Reason,
 	}
 
 	return res
@@ -12581,9 +12789,22 @@ func unmarshalStudioChangeItemResponseBodyToHighbayStudioChangeItem(v *StudioCha
 func marshalHighbaySkepticFindingInputToSkepticFindingInputRequestBody(v *highbay.SkepticFindingInput) *SkepticFindingInputRequestBody {
 	res := &SkepticFindingInputRequestBody{
 		TargetKey:   v.TargetKey,
-		Status:      v.Status,
+		Kind:        string(v.Kind),
 		Title:       v.Title,
 		SkepticView: v.SkepticView,
+	}
+
+	return res
+}
+
+// marshalHighbaySkepticRecheckInputToSkepticRecheckInputRequestBody builds a
+// value of type *SkepticRecheckInputRequestBody from a value of type
+// *highbay.SkepticRecheckInput.
+func marshalHighbaySkepticRecheckInputToSkepticRecheckInputRequestBody(v *highbay.SkepticRecheckInput) *SkepticRecheckInputRequestBody {
+	res := &SkepticRecheckInputRequestBody{
+		FindingID:   v.FindingID,
+		Outcome:     string(v.Outcome),
+		Observation: v.Observation,
 	}
 
 	return res
@@ -12595,9 +12816,22 @@ func marshalHighbaySkepticFindingInputToSkepticFindingInputRequestBody(v *highba
 func marshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput(v *SkepticFindingInputRequestBody) *highbay.SkepticFindingInput {
 	res := &highbay.SkepticFindingInput{
 		TargetKey:   v.TargetKey,
-		Status:      v.Status,
+		Kind:        highbay.SkepticFindingKind(v.Kind),
 		Title:       v.Title,
 		SkepticView: v.SkepticView,
+	}
+
+	return res
+}
+
+// marshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput builds a
+// value of type *highbay.SkepticRecheckInput from a value of type
+// *SkepticRecheckInputRequestBody.
+func marshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput(v *SkepticRecheckInputRequestBody) *highbay.SkepticRecheckInput {
+	res := &highbay.SkepticRecheckInput{
+		FindingID:   v.FindingID,
+		Outcome:     highbay.SkepticRecheckOutcome(v.Outcome),
+		Observation: v.Observation,
 	}
 
 	return res

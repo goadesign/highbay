@@ -175,6 +175,9 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   and submit `revise_change`. Highbay also runs an independent
   read-only `skeptic` review on complete Studio drafts (`list_changes`,
   `get_change`, `get_studio_snapshot`, `submit_design_review`).
+- Repair a Skeptic defect and save the revised proposal for a recheck. Link a
+  user Decision only when the finding is `needs_decision`. If you keep an
+  acceptable design after a `dissent`, use `record_dissent_response` to save why.
 - If the builder reports that a hook reformatted a design file, run the same
   formatter in the draft, refresh and revise.
 
@@ -186,21 +189,17 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
    `running` and its evaluated system design with `list_changes`, `get_change`,
    and `get_studio_snapshot` (never modify files in the workspace or
    `.highbay-draft`).
-2. Examine domain failure modes, partial-outage behavior, idempotency, state
-   ownership, and external/agent trust boundaries across all four layers.
-3. Submit structured findings for each `pending` or `running` revision via
-   `submit_design_review` (naming its exact `reviewed_revision`) and wait on
-   `chorus watch` once none remain:
-   - Every `target_key` must name an existing `Flow`, `Step` (or `<flow>.<step>`),
-     `Area`, `Container`, `Service`, `Stream`, `Pool`, or C4 `Uses` relationship key.
-   - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff
-     requires a human product or boundary choice before
-     Agreement, and `status: "model_reviewed"` for examined areas that hold up.
-   - Give each note a short title that names the consequence.
-     In `skeptic_view`, say when the problem can happen and what it means for
-     the user. For a check that passed, say what you verified.
-   - Never claim compiler verification—Highbay's design evaluator owns
-     structural and schema verification.
+2. When `defects_to_recheck` lists finding IDs, inspect those repairs and
+   report one `passed` or `failed` result with an observation for each ID.
+   Otherwise examine the proposal for failure modes, partial outages, repeated
+   requests, state ownership, and trust boundaries.
+3. Use `submit_design_review` with the exact `reviewed_revision`.
+   - Refer to a `target_key` from that proposal for a newly observed finding.
+   - Use `reviewed` for a passed check, `defect` for a required repair,
+     `dissent` for a design you would change that meets the requirements,
+     and `needs_decision` for a choice only the person can make.
+   - Say what you checked, what could fail, and its consequence for the person.
+   - Wait on `chorus watch` when no reviews remain.
 
 ## Follow the build
 

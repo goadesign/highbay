@@ -325,6 +325,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 
 	seedFailedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888889", "design/stories/incidents.go:42: broken draft B")
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+		Rechecks:         []*genhighbay.SkepticRecheckInput{},
 		ChangeID:         cardA.ChangeID,
 		ReviewedRevision: cardA.RequestRevision,
 		Findings:         []*genhighbay.SkepticFindingInput{},
@@ -358,9 +359,19 @@ func seedStudioRefreshOp(
 	sysEval *designeval.SystemEvaluation,
 ) string {
 	t.Helper()
-	encoded, err := designSourceFromModuleSnapshot(map[string]string{
+	return seedStudioAuthoredRefreshOp(t, cp, owner, opID, tag, sysEval, map[string]string{
 		"design/stories/incidents.go": fmt.Sprintf("package stories // %s\n", tag),
 	})
+}
+
+// seedStudioAuthoredRefreshOp lets tests vary the actual authored files
+// independently of the evaluated service contracts and flows.
+func seedStudioAuthoredRefreshOp(
+	t *testing.T, cp *ControlPlane, owner, opID, tag string,
+	sysEval *designeval.SystemEvaluation, files map[string]string,
+) string {
+	t.Helper()
+	encoded, err := designSourceFromModuleSnapshot(files)
 	require.NoError(t, err)
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	key := storyRefreshKey{

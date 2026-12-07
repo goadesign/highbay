@@ -73,17 +73,16 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 			// Quoting the ID keeps it readable as data. Escape @ so a
 			// change ID cannot mention another Chorus participant.
 			changeID := strings.ReplaceAll(strconv.Quote(owed.ChangeID), "@", "\\u0040")
-			return "Highbay: Skeptic review notes need a decision and have no linked Decision yet. " +
+			return "Highbay: The Skeptic's review needs your attention. " +
 				"Call get_change with change_id " + changeID + ". " +
 				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. " +
 				"Use the snapshot when skeptic_status is reviewed or same_model_family. " +
-				"Act on needs_decision notes where stale_target is false and the note has no addressed_by_decision_key. " +
-				"Add and link a Decision to an existing step when you can keep the reviewed design intact. " +
-				"Otherwise ask the user before changing the reviewed design. " +
-				"Tell the user which choices need their input. Only the user answers Decisions."
+				"Repair open defects, then save a revised proposal for the Skeptic to recheck. " +
+				"For a needs_decision finding with no addressed_by_decision_key, link a Decision and ask the person to answer it. " +
+				"Use record_dissent_response to explain why you kept the design after a dissent."
 		}
 	case "skeptic":
-		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to find every Change Card revision whose skeptic_status is pending or running, call submit_design_review for each at its exact reviewed_revision, and wait on `chorus watch` once none remain. Highbay reads no replies."
+		return "Highbay: a proposal is ready for independent review. Use list_changes, get_change, and get_studio_snapshot to find every pending or running review. When defects_to_recheck names issues, check those repairs. Otherwise review the proposal. Call submit_design_review on the exact reviewed_revision and give one result per assigned recheck. Then wait on `chorus watch` once none remain. Highbay reads no replies."
 	case "builder":
 		switch owed.NoticeKind {
 		case controlplane.NoticeVerificationRepair:

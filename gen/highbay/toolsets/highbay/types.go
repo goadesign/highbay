@@ -670,6 +670,9 @@ type (
 		SkepticStatus string
 		// Server-owned Skeptic findings.
 		SkepticFindings []*SkepticFindingItem
+		// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
+		// is owed.
+		DefectsToRecheck []string
 		// Server-evaluated Agreement gate readiness, present if and only if
 		// subject_kind is proposal.
 		Agreement *StudioAgreementReadiness
@@ -1087,6 +1090,45 @@ type (
 		// nonzero means the output has a stated gap.
 		DroppedBytes int64
 	}
+	// RecordDissentResponsePayload defines the JSON payload for the highbay.record_dissent_response tool.
+	RecordDissentResponsePayload = struct {
+		// Change Card whose proposal was reviewed.
+		ChangeID string
+		// Exact current proposal revision the Architect is keeping.
+		RequestRevision string
+		// ID of the review finding classified as dissent.
+		FindingID string
+		// Give the reason in terms the person who requested the change can understand.
+		Reason string
+	}
+	// RecordDissentResponseResult defines the JSON result for the highbay.record_dissent_response tool.
+	RecordDissentResponseResult = struct {
+		// Server-assigned identifier that follows the finding across proposal
+		// revisions.
+		ID string
+		// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+		// Relationship, Stream, or Pool.
+		TargetKey string
+		// What the Skeptic first observed and who acts on it.
+		Kind SkepticFindingKind
+		// A short title that names the consequence in everyday product language.
+		Title string
+		// Plain-English failure scenario or review note.
+		SkepticView string
+		// request_revision the Skeptic originally inspected.
+		ReviewedRevision string
+		// Decision key whose AddressesFinding(id) links to this finding, when present.
+		AddressedByDecisionKey *string
+		// Results checked against the original defect, in the order the server saved
+		// them.
+		Rechecks []*SkepticRecheckItem
+		// The Architect's recorded reason for keeping the design in response to this
+		// dissent.
+		KeptAsDesigned *SkepticDissentResponse
+		// True when carry-forward detected that target_key was modified or removed
+		// after reviewed_revision.
+		StaleTarget bool
+	}
 	// RefreshStoryPayload defines the JSON payload for the highbay.refresh_story tool.
 	RefreshStoryPayload = struct {
 	}
@@ -1337,8 +1379,11 @@ type (
 		ChangeID string
 		// Exact request_revision inspected by the Skeptic.
 		ReviewedRevision string
-		// Structured needs_decision and model_reviewed findings.
+		// New findings from this review. Empty if the review found nothing to record.
 		Findings []*SkepticFindingInput
+		// Results for the defects assigned on this proposal. Empty when no defects
+		// were assigned.
+		Rechecks []*SkepticRecheckInput
 	}
 	// SubmitDesignReviewResult defines the JSON result for the highbay.submit_design_review tool.
 	SubmitDesignReviewResult = struct {
@@ -2136,15 +2181,20 @@ type (
 		// multi-service live targets.
 		Services []*LiveServiceTarget
 	}
+	// SkepticDissentResponse is a nested type used by the generated JSON contract.
+	SkepticDissentResponse = struct {
+		// Proposal revision the Architect decided to keep.
+		RequestRevision string
+		// Why the Architect kept the proposal.
+		Reason string
+	}
 	// SkepticFindingInput is a nested type used by the generated JSON contract.
 	SkepticFindingInput = struct {
 		// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
 		// Stream, or Pool examined.
 		TargetKey string
-		// Finding classification: needs_decision requires a Decision resolution or
-		// explicit user dismissal before Agreement; model_reviewed records an examined
-		// area that passed review (never compiler_verified).
-		Status string
+		// What the review found and who acts on it.
+		Kind SkepticFindingKind
 		// A short title that names the consequence in everyday product language.
 		Title string
 		// Explain when the problem can happen and what it means for the user in one or
@@ -2154,13 +2204,14 @@ type (
 	}
 	// SkepticFindingItem is a nested type used by the generated JSON contract.
 	SkepticFindingItem = struct {
-		// Server-assigned stable finding identifier (for example finding_01).
+		// Server-assigned identifier that follows the finding across proposal
+		// revisions.
 		ID string
 		// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 		// Relationship, Stream, or Pool.
 		TargetKey string
-		// needs_decision or model_reviewed.
-		Status string
+		// What the Skeptic first observed and who acts on it.
+		Kind SkepticFindingKind
 		// A short title that names the consequence in everyday product language.
 		Title string
 		// Plain-English failure scenario or review note.
@@ -2169,10 +2220,38 @@ type (
 		ReviewedRevision string
 		// Decision key whose AddressesFinding(id) links to this finding, when present.
 		AddressedByDecisionKey *string
+		// Results checked against the original defect, in the order the server saved
+		// them.
+		Rechecks []*SkepticRecheckItem
+		// The Architect's recorded reason for keeping the design in response to this
+		// dissent.
+		KeptAsDesigned *SkepticDissentResponse
 		// True when carry-forward detected that target_key was modified or removed
 		// after reviewed_revision.
 		StaleTarget bool
 	}
+	// SkepticFindingKind is a nested type used by the generated JSON contract.
+	SkepticFindingKind = string
+	// SkepticRecheckInput is a nested type used by the generated JSON contract.
+	SkepticRecheckInput = struct {
+		// Server-assigned ID of the open defect check.
+		FindingID string
+		// Whether the repair addresses the defect.
+		Outcome SkepticRecheckOutcome
+		// What the Skeptic checked and what still fails, if anything.
+		Observation string
+	}
+	// SkepticRecheckItem is a nested type used by the generated JSON contract.
+	SkepticRecheckItem = struct {
+		// Proposal revision inspected by the Skeptic.
+		ReviewedRevision string
+		// Whether the repair addressed the defect.
+		Outcome SkepticRecheckOutcome
+		// What the Skeptic verified or what still failed.
+		Observation string
+	}
+	// SkepticRecheckOutcome is a nested type used by the generated JSON contract.
+	SkepticRecheckOutcome = string
 	// StartedBuild is a nested type used by the generated JSON contract.
 	StartedBuild = struct {
 		// Change Card revision the user built.
@@ -2298,8 +2377,9 @@ type (
 		State string
 		// Conditions ordered by priority: user choices first (decision, review_note),
 		// then evaluation state (evaluation_failed, evaluation_not_run), then team
-		// obligations (diagnostic, missing_specification, missing_flow_or_example),
-		// and skeptic_running last (only when no other blocker exists).
+		// obligations (defect, diagnostic, missing_specification,
+		// missing_flow_or_example), and skeptic_running last (only when no other
+		// blocker exists).
 		Blockers []*StudioAgreementBlockerItem
 	}
 	// StudioAreaItem is a nested type used by the generated JSON contract.

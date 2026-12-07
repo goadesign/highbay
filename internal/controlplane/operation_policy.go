@@ -84,12 +84,13 @@ var operationRoles = map[string][]CallerKind{
 	"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
 	"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},
 	"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
-	"report_tests_finished": {CallerTestWriter},
-	"decline_revision":      {CallerUser},
-	"get_studio_snapshot":   {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"answer_decision":       {CallerUser},
-	"submit_design_review":  {CallerSkeptic},
-	"save_diagram_layout":   {CallerUser}, "write_baseline_layout": {CallerUser},
+	"report_tests_finished":   {CallerTestWriter},
+	"decline_revision":        {CallerUser},
+	"get_studio_snapshot":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"answer_decision":         {CallerUser},
+	"submit_design_review":    {CallerSkeptic},
+	"record_dissent_response": {CallerGuide},
+	"save_diagram_layout":     {CallerUser}, "write_baseline_layout": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -203,6 +204,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
 	e.AnswerDecision = wrap("answer_decision", e.AnswerDecision)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
+	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)
 	e.WriteBaselineLayout = wrap("write_baseline_layout", e.WriteBaselineLayout)
 }

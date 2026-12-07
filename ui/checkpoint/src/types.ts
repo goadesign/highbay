@@ -156,15 +156,28 @@ export interface ServerError {
   timeout: boolean;
 }
 
+export interface SkepticDissentResponse {
+  reason: string;
+  request_revision: string;
+}
+
 export interface SkepticFindingItem {
   addressed_by_decision_key?: string;
   id: string;
+  kept_as_designed?: SkepticDissentResponse;
+  kind: "reviewed" | "defect" | "dissent" | "needs_decision";
+  rechecks: SkepticRecheckItem[];
   reviewed_revision: string;
   skeptic_view: string;
   stale_target: boolean;
-  status: "needs_decision" | "model_reviewed";
   target_key: string;
   title: string;
+}
+
+export interface SkepticRecheckItem {
+  observation: string;
+  outcome: "passed" | "failed";
+  reviewed_revision: string;
 }
 
 export interface StoryActorItem {
@@ -1480,15 +1493,32 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SkepticDissentResponse": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "SkepticFindingItem": {
     "type": "object",
     "required": [
       "id",
       "target_key",
-      "status",
+      "kind",
       "title",
       "skeptic_view",
       "reviewed_revision",
+      "rechecks",
       "stale_target"
     ],
     "properties": {
@@ -1497,6 +1527,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "id": {
         "type": "string"
+      },
+      "kept_as_designed": {
+        "$ref": "#/$defs/SkepticDissentResponse"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "reviewed",
+          "defect",
+          "dissent",
+          "needs_decision"
+        ]
+      },
+      "rechecks": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SkepticRecheckItem"
+        }
       },
       "reviewed_revision": {
         "type": "string"
@@ -1507,17 +1555,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "stale_target": {
         "type": "boolean"
       },
-      "status": {
-        "type": "string",
-        "enum": [
-          "needs_decision",
-          "model_reviewed"
-        ]
-      },
       "target_key": {
         "type": "string"
       },
       "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SkepticRecheckItem": {
+    "type": "object",
+    "required": [
+      "reviewed_revision",
+      "outcome",
+      "observation"
+    ],
+    "properties": {
+      "observation": {
+        "type": "string"
+      },
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed"
+        ]
+      },
+      "reviewed_revision": {
         "type": "string"
       }
     },

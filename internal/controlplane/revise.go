@@ -240,6 +240,7 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 		baselineDesignSource: r.baselineDesignSource,
 		baselineEval:         r.baselineEval,
 		skepticStatus:        r.skepticStatus,
+		skepticPass:          r.skepticPass,
 		skepticFindings:      r.skepticFindings,
 		decisionAnswers:      r.decisionAnswers,
 		pendingOptionChecks:  maps.Clone(r.pendingOptionChecks),
@@ -352,7 +353,9 @@ func (c *ControlPlane) saveRevision(
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
 		return storedChangeCard{}, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
-	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
+	if err := validateSkepticFindingLinks(priorRev.skepticFindings, next.systemEval); err != nil {
+		return storedChangeCard{}, genhighbay.MakeUnprocessable(err)
+	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
 	var revOrder []string
 	if next.systemEval != nil {
@@ -367,6 +370,7 @@ func (c *ControlPlane) saveRevision(
 	} else if len(current.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	}
+	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
 		card:                 next.card,
@@ -382,6 +386,7 @@ func (c *ControlPlane) saveRevision(
 		baselineDesignSource: next.baselineDesignSource,
 		baselineEval:         next.baselineEval,
 		skepticStatus:        next.skepticStatus,
+		skepticPass:          next.skepticPass,
 		skepticFindings:      next.skepticFindings,
 		decisionAnswers:      next.decisionAnswers,
 		pendingOptionChecks:  maps.Clone(next.pendingOptionChecks),

@@ -370,15 +370,48 @@ func ValidateApproveMergeResultProposedRevisionItemTransport(value *ApproveMerge
 	return err
 }
 
+// ApproveMergeResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type ApproveMergeResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateApproveMergeResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultSkepticDissentResponseTransport(value *ApproveMergeResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type ApproveMergeResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *ApproveMergeResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -387,6 +420,12 @@ type ApproveMergeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*ApproveMergeResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *ApproveMergeResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -403,8 +442,8 @@ func ValidateApproveMergeResultSkepticFindingItemTransport(value *ApproveMergeRe
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -414,6 +453,9 @@ func ValidateApproveMergeResultSkepticFindingItemTransport(value *ApproveMergeRe
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -428,9 +470,9 @@ func ValidateApproveMergeResultSkepticFindingItemTransport(value *ApproveMergeRe
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -447,6 +489,85 @@ func ValidateApproveMergeResultSkepticFindingItemTransport(value *ApproveMergeRe
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateApproveMergeResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateApproveMergeResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type ApproveMergeResultSkepticFindingKindTransport string
+
+// ValidateApproveMergeResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultSkepticFindingKindTransport(value ApproveMergeResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// ApproveMergeResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type ApproveMergeResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *ApproveMergeResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateApproveMergeResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultSkepticRecheckItemTransport(value *ApproveMergeResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type ApproveMergeResultSkepticRecheckOutcomeTransport string
+
+// ValidateApproveMergeResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultSkepticRecheckOutcomeTransport(value ApproveMergeResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -1386,15 +1507,48 @@ func ValidateConfirmIntentResultProposedRevisionItemTransport(value *ConfirmInte
 	return err
 }
 
+// ConfirmIntentResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateConfirmIntentResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultSkepticDissentResponseTransport(value *ConfirmIntentResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *ConfirmIntentResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -1403,6 +1557,12 @@ type ConfirmIntentResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*ConfirmIntentResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *ConfirmIntentResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -1419,8 +1579,8 @@ func ValidateConfirmIntentResultSkepticFindingItemTransport(value *ConfirmIntent
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -1430,6 +1590,9 @@ func ValidateConfirmIntentResultSkepticFindingItemTransport(value *ConfirmIntent
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -1444,9 +1607,9 @@ func ValidateConfirmIntentResultSkepticFindingItemTransport(value *ConfirmIntent
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -1463,6 +1626,85 @@ func ValidateConfirmIntentResultSkepticFindingItemTransport(value *ConfirmIntent
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateConfirmIntentResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultSkepticFindingKindTransport string
+
+// ValidateConfirmIntentResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultSkepticFindingKindTransport(value ConfirmIntentResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// ConfirmIntentResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *ConfirmIntentResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateConfirmIntentResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultSkepticRecheckItemTransport(value *ConfirmIntentResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultSkepticRecheckOutcomeTransport string
+
+// ValidateConfirmIntentResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultSkepticRecheckOutcomeTransport(value ConfirmIntentResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -2203,15 +2445,48 @@ func ValidateDeclineRevisionResultProposedRevisionItemTransport(value *DeclineRe
 	return err
 }
 
+// DeclineRevisionResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateDeclineRevisionResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultSkepticDissentResponseTransport(value *DeclineRevisionResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // DeclineRevisionResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *DeclineRevisionResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -2220,6 +2495,12 @@ type DeclineRevisionResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*DeclineRevisionResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *DeclineRevisionResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -2236,8 +2517,8 @@ func ValidateDeclineRevisionResultSkepticFindingItemTransport(value *DeclineRevi
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -2247,6 +2528,9 @@ func ValidateDeclineRevisionResultSkepticFindingItemTransport(value *DeclineRevi
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -2261,9 +2545,9 @@ func ValidateDeclineRevisionResultSkepticFindingItemTransport(value *DeclineRevi
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -2280,6 +2564,85 @@ func ValidateDeclineRevisionResultSkepticFindingItemTransport(value *DeclineRevi
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateDeclineRevisionResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultSkepticFindingKindTransport string
+
+// ValidateDeclineRevisionResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultSkepticFindingKindTransport(value DeclineRevisionResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// DeclineRevisionResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *DeclineRevisionResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateDeclineRevisionResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultSkepticRecheckItemTransport(value *DeclineRevisionResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultSkepticRecheckOutcomeTransport string
+
+// ValidateDeclineRevisionResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultSkepticRecheckOutcomeTransport(value DeclineRevisionResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -4408,15 +4771,48 @@ func ValidateGetChangeResultProposedRevisionItemTransport(value *GetChangeResult
 	return err
 }
 
+// GetChangeResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type GetChangeResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetChangeResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultSkepticDissentResponseTransport(value *GetChangeResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // GetChangeResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type GetChangeResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *GetChangeResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -4425,6 +4821,12 @@ type GetChangeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*GetChangeResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *GetChangeResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -4441,8 +4843,8 @@ func ValidateGetChangeResultSkepticFindingItemTransport(value *GetChangeResultSk
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -4452,6 +4854,9 @@ func ValidateGetChangeResultSkepticFindingItemTransport(value *GetChangeResultSk
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -4466,9 +4871,9 @@ func ValidateGetChangeResultSkepticFindingItemTransport(value *GetChangeResultSk
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -4485,6 +4890,85 @@ func ValidateGetChangeResultSkepticFindingItemTransport(value *GetChangeResultSk
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetChangeResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateGetChangeResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetChangeResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type GetChangeResultSkepticFindingKindTransport string
+
+// ValidateGetChangeResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultSkepticFindingKindTransport(value GetChangeResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// GetChangeResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type GetChangeResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *GetChangeResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateGetChangeResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultSkepticRecheckItemTransport(value *GetChangeResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// GetChangeResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type GetChangeResultSkepticRecheckOutcomeTransport string
+
+// ValidateGetChangeResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultSkepticRecheckOutcomeTransport(value GetChangeResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -5631,15 +6115,48 @@ func ValidateGetStudioSnapshotResultDecisionAnswerStateItemTransport(value *GetS
 	return err
 }
 
+// GetStudioSnapshotResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetStudioSnapshotResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultSkepticDissentResponseTransport(value *GetStudioSnapshotResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *GetStudioSnapshotResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -5648,6 +6165,12 @@ type GetStudioSnapshotResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*GetStudioSnapshotResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *GetStudioSnapshotResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -5664,8 +6187,8 @@ func ValidateGetStudioSnapshotResultSkepticFindingItemTransport(value *GetStudio
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -5675,6 +6198,9 @@ func ValidateGetStudioSnapshotResultSkepticFindingItemTransport(value *GetStudio
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -5689,9 +6215,9 @@ func ValidateGetStudioSnapshotResultSkepticFindingItemTransport(value *GetStudio
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -5708,6 +6234,85 @@ func ValidateGetStudioSnapshotResultSkepticFindingItemTransport(value *GetStudio
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateGetStudioSnapshotResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultSkepticFindingKindTransport string
+
+// ValidateGetStudioSnapshotResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultSkepticFindingKindTransport(value GetStudioSnapshotResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *GetStudioSnapshotResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateGetStudioSnapshotResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultSkepticRecheckItemTransport(value *GetStudioSnapshotResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultSkepticRecheckOutcomeTransport string
+
+// ValidateGetStudioSnapshotResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultSkepticRecheckOutcomeTransport(value GetStudioSnapshotResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -5735,8 +6340,8 @@ func ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport(value *G
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -5755,8 +6360,9 @@ type GetStudioSnapshotResultStudioAgreementReadinessTransport struct {
 	State *string `json:"state"`
 	// Conditions ordered by priority: user choices first (decision, review_note),
 	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (diagnostic, missing_specification, missing_flow_or_example),
-	// and skeptic_running last (only when no other blocker exists).
+	// obligations (defect, diagnostic, missing_specification,
+	// missing_flow_or_example), and skeptic_running last (only when no other
+	// blocker exists).
 	Blockers []*GetStudioSnapshotResultStudioAgreementBlockerItemTransport `json:"blockers"`
 }
 
@@ -7203,6 +7809,9 @@ type GetStudioSnapshotResultTransport struct {
 	SkepticStatus *string `json:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*GetStudioSnapshotResultSkepticFindingItemTransport `json:"skeptic_findings"`
+	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
+	// is owed.
+	DefectsToRecheck []string `json:"defects_to_recheck"`
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *GetStudioSnapshotResultStudioAgreementReadinessTransport `json:"agreement,omitempty"`
@@ -7275,6 +7884,9 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	}
 	if value.SkepticFindings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_findings", "body"))
+	}
+	if value.DefectsToRecheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defects_to_recheck", "body"))
 	}
 	if value.TraceTicks == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("trace_ticks", "body"))
@@ -10986,15 +11598,48 @@ func ValidateProposeChangeResultProposedRevisionItemTransport(value *ProposeChan
 	return err
 }
 
+// ProposeChangeResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type ProposeChangeResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateProposeChangeResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultSkepticDissentResponseTransport(value *ProposeChangeResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type ProposeChangeResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *ProposeChangeResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -11003,6 +11648,12 @@ type ProposeChangeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*ProposeChangeResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *ProposeChangeResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -11019,8 +11670,8 @@ func ValidateProposeChangeResultSkepticFindingItemTransport(value *ProposeChange
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -11030,6 +11681,9 @@ func ValidateProposeChangeResultSkepticFindingItemTransport(value *ProposeChange
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -11044,9 +11698,9 @@ func ValidateProposeChangeResultSkepticFindingItemTransport(value *ProposeChange
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -11063,6 +11717,85 @@ func ValidateProposeChangeResultSkepticFindingItemTransport(value *ProposeChange
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeChangeResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateProposeChangeResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type ProposeChangeResultSkepticFindingKindTransport string
+
+// ValidateProposeChangeResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultSkepticFindingKindTransport(value ProposeChangeResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// ProposeChangeResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type ProposeChangeResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *ProposeChangeResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateProposeChangeResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultSkepticRecheckItemTransport(value *ProposeChangeResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type ProposeChangeResultSkepticRecheckOutcomeTransport string
+
+// ValidateProposeChangeResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultSkepticRecheckOutcomeTransport(value ProposeChangeResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -11506,6 +12239,256 @@ func ValidateReadCheckOutputResultTransport(value *ReadCheckOutputResultTranspor
 	}
 	if value.DroppedBytes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("dropped_bytes", "body"))
+	}
+	return err
+}
+
+// RecordDissentResponsePayloadTransport stores JSON fields until they have been validated.
+type RecordDissentResponsePayloadTransport struct {
+	// Change Card whose proposal was reviewed.
+	ChangeID *string `json:"change_id"`
+	// Exact current proposal revision the Architect is keeping.
+	RequestRevision *string `json:"request_revision"`
+	// ID of the review finding classified as dissent.
+	FindingID *string `json:"finding_id"`
+	// Give the reason in terms the person who requested the change can understand.
+	Reason *string `json:"reason"`
+}
+
+// ValidateRecordDissentResponsePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordDissentResponsePayloadTransport(value *RecordDissentResponsePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.FindingID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.FindingID != nil {
+		if utf8.RuneCountInString(*value.FindingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", *value.FindingID, utf8.RuneCountInString(*value.FindingID), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
+// RecordDissentResponseResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type RecordDissentResponseResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateRecordDissentResponseResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordDissentResponseResultSkepticDissentResponseTransport(value *RecordDissentResponseResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// RecordDissentResponseResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type RecordDissentResponseResultSkepticFindingKindTransport string
+
+// ValidateRecordDissentResponseResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordDissentResponseResultSkepticFindingKindTransport(value RecordDissentResponseResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// RecordDissentResponseResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type RecordDissentResponseResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *RecordDissentResponseResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateRecordDissentResponseResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordDissentResponseResultSkepticRecheckItemTransport(value *RecordDissentResponseResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// RecordDissentResponseResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type RecordDissentResponseResultSkepticRecheckOutcomeTransport string
+
+// ValidateRecordDissentResponseResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordDissentResponseResultSkepticRecheckOutcomeTransport(value RecordDissentResponseResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
+	}
+	return err
+}
+
+// RecordDissentResponseResultTransport stores JSON fields until they have been validated.
+type RecordDissentResponseResultTransport struct {
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
+	ID *string `json:"id"`
+	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+	// Relationship, Stream, or Pool.
+	TargetKey *string `json:"target_key"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *RecordDissentResponseResultSkepticFindingKindTransport `json:"kind"`
+	// A short title that names the consequence in everyday product language.
+	Title *string `json:"title"`
+	// Plain-English failure scenario or review note.
+	SkepticView *string `json:"skeptic_view"`
+	// request_revision the Skeptic originally inspected.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Decision key whose AddressesFinding(id) links to this finding, when present.
+	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*RecordDissentResponseResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *RecordDissentResponseResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
+	// True when carry-forward detected that target_key was modified or removed
+	// after reviewed_revision.
+	StaleTarget *bool `json:"stale_target"`
+}
+
+// ValidateRecordDissentResponseResultTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordDissentResponseResultTransport(value *RecordDissentResponseResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.TargetKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.SkepticView == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_view", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
+	if value.StaleTarget == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
+	}
+	if value.ID != nil {
+		if utf8.RuneCountInString(*value.ID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *value.ID, utf8.RuneCountInString(*value.ID), 1, true))
+		}
+	}
+	if value.TargetKey != nil {
+		if utf8.RuneCountInString(*value.TargetKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
+		}
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.SkepticView != nil {
+		if utf8.RuneCountInString(*value.SkepticView) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.skeptic_view", *value.SkepticView, utf8.RuneCountInString(*value.SkepticView), 1, true))
+		}
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateRecordDissentResponseResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateRecordDissentResponseResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -14080,15 +15063,48 @@ func ValidateReviseChangeResultProposedRevisionItemTransport(value *ReviseChange
 	return err
 }
 
+// ReviseChangeResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type ReviseChangeResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateReviseChangeResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultSkepticDissentResponseTransport(value *ReviseChangeResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type ReviseChangeResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *ReviseChangeResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -14097,6 +15113,12 @@ type ReviseChangeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*ReviseChangeResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *ReviseChangeResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -14113,8 +15135,8 @@ func ValidateReviseChangeResultSkepticFindingItemTransport(value *ReviseChangeRe
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -14124,6 +15146,9 @@ func ValidateReviseChangeResultSkepticFindingItemTransport(value *ReviseChangeRe
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -14138,9 +15163,9 @@ func ValidateReviseChangeResultSkepticFindingItemTransport(value *ReviseChangeRe
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -14157,6 +15182,85 @@ func ValidateReviseChangeResultSkepticFindingItemTransport(value *ReviseChangeRe
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateReviseChangeResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateReviseChangeResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type ReviseChangeResultSkepticFindingKindTransport string
+
+// ValidateReviseChangeResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultSkepticFindingKindTransport(value ReviseChangeResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// ReviseChangeResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type ReviseChangeResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *ReviseChangeResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateReviseChangeResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultSkepticRecheckItemTransport(value *ReviseChangeResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type ReviseChangeResultSkepticRecheckOutcomeTransport string
+
+// ValidateReviseChangeResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultSkepticRecheckOutcomeTransport(value ReviseChangeResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -14641,10 +15745,8 @@ type SubmitDesignReviewPayloadSkepticFindingInputTransport struct {
 	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
 	// Stream, or Pool examined.
 	TargetKey *string `json:"target_key"`
-	// Finding classification: needs_decision requires a Decision resolution or
-	// explicit user dismissal before Agreement; model_reviewed records an examined
-	// area that passed review (never compiler_verified).
-	Status *string `json:"status"`
+	// What the review found and who acts on it.
+	Kind *SubmitDesignReviewPayloadSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Explain when the problem can happen and what it means for the user in one or
@@ -14661,8 +15763,8 @@ func ValidateSubmitDesignReviewPayloadSkepticFindingInputTransport(value *Submit
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -14673,9 +15775,9 @@ func ValidateSubmitDesignReviewPayloadSkepticFindingInputTransport(value *Submit
 	if value.TargetKey != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_key", *value.TargetKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -14693,14 +15795,79 @@ func ValidateSubmitDesignReviewPayloadSkepticFindingInputTransport(value *Submit
 	return err
 }
 
+// SubmitDesignReviewPayloadSkepticFindingKindTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewPayloadSkepticFindingKindTransport string
+
+// ValidateSubmitDesignReviewPayloadSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewPayloadSkepticFindingKindTransport(value SubmitDesignReviewPayloadSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// SubmitDesignReviewPayloadSkepticRecheckInputTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewPayloadSkepticRecheckInputTransport struct {
+	// Server-assigned ID of the open defect check.
+	FindingID *string `json:"finding_id"`
+	// Whether the repair addresses the defect.
+	Outcome *SubmitDesignReviewPayloadSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic checked and what still fails, if anything.
+	Observation *string `json:"observation"`
+}
+
+// ValidateSubmitDesignReviewPayloadSkepticRecheckInputTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewPayloadSkepticRecheckInputTransport(value *SubmitDesignReviewPayloadSkepticRecheckInputTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FindingID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.FindingID != nil {
+		if utf8.RuneCountInString(*value.FindingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", *value.FindingID, utf8.RuneCountInString(*value.FindingID), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observation", *value.Observation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
+// SubmitDesignReviewPayloadSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewPayloadSkepticRecheckOutcomeTransport string
+
+// ValidateSubmitDesignReviewPayloadSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewPayloadSkepticRecheckOutcomeTransport(value SubmitDesignReviewPayloadSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
+	}
+	return err
+}
+
 // SubmitDesignReviewPayloadTransport stores JSON fields until they have been validated.
 type SubmitDesignReviewPayloadTransport struct {
 	// Reviewed Change Card identifier.
 	ChangeID *string `json:"change_id"`
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision *string `json:"reviewed_revision"`
-	// Structured needs_decision and model_reviewed findings.
+	// New findings from this review. Empty if the review found nothing to record.
 	Findings []*SubmitDesignReviewPayloadSkepticFindingInputTransport `json:"findings"`
+	// Results for the defects assigned on this proposal. Empty when no defects
+	// were assigned.
+	Rechecks []*SubmitDesignReviewPayloadSkepticRecheckInputTransport `json:"rechecks"`
 }
 
 // ValidateSubmitDesignReviewPayloadTransport checks decoded JSON before it becomes a service value.
@@ -14716,6 +15883,9 @@ func ValidateSubmitDesignReviewPayloadTransport(value *SubmitDesignReviewPayload
 	}
 	if value.Findings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.ChangeID != nil {
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
@@ -14735,18 +15905,61 @@ func ValidateSubmitDesignReviewPayloadTransport(value *SubmitDesignReviewPayload
 			}
 		}
 	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateSubmitDesignReviewPayloadSkepticRecheckInputTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateSubmitDesignReviewResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticDissentResponseTransport(value *SubmitDesignReviewResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
 	return err
 }
 
 // SubmitDesignReviewResultSkepticFindingItemTransport stores JSON fields until they have been validated.
 type SubmitDesignReviewResultSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *SubmitDesignReviewResultSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -14755,6 +15968,12 @@ type SubmitDesignReviewResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*SubmitDesignReviewResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *SubmitDesignReviewResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -14771,8 +15990,8 @@ func ValidateSubmitDesignReviewResultSkepticFindingItemTransport(value *SubmitDe
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -14782,6 +16001,9 @@ func ValidateSubmitDesignReviewResultSkepticFindingItemTransport(value *SubmitDe
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -14796,9 +16018,9 @@ func ValidateSubmitDesignReviewResultSkepticFindingItemTransport(value *SubmitDe
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -14815,6 +16037,85 @@ func ValidateSubmitDesignReviewResultSkepticFindingItemTransport(value *SubmitDe
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateSubmitDesignReviewResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateSubmitDesignReviewResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticFindingKindTransport string
+
+// ValidateSubmitDesignReviewResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticFindingKindTransport(value SubmitDesignReviewResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *SubmitDesignReviewResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateSubmitDesignReviewResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticRecheckItemTransport(value *SubmitDesignReviewResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticRecheckOutcomeTransport string
+
+// ValidateSubmitDesignReviewResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticRecheckOutcomeTransport(value SubmitDesignReviewResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -21560,6 +22861,10 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 			}
 			body.SkepticFindings[i] = encodeSkepticFindingItemToGetStudioSnapshotResultSkepticFindingItemTransport(val)
 		}
+		body.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
+		for i, val := range in.DefectsToRecheck {
+			body.DefectsToRecheck[i] = val
+		}
 		if in.Agreement != nil {
 			body.Agreement = encodeStudioAgreementReadinessToGetStudioSnapshotResultStudioAgreementReadinessTransport(in.Agreement)
 		}
@@ -22357,6 +23662,71 @@ func EncodeReadCheckOutputResult(in *highbay.CheckOutputPage) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeRecordDissentResponsePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeRecordDissentResponsePayload(data []byte) (out *highbay.RecordDissentResponsePayload, err error) {
+	var body *RecordDissentResponsePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RecordDissentResponsePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RecordDissentResponsePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RecordDissentResponsePayload JSON after first value: %w", err)
+	}
+	if err := ValidateRecordDissentResponsePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate RecordDissentResponsePayload JSON: %w", err)
+	}
+	{
+		out = &highbay.RecordDissentResponsePayload{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+			FindingID:       *body.FindingID,
+			Reason:          *body.Reason,
+		}
+	}
+	return out, nil
+}
+
+// EncodeRecordDissentResponseResult turns a service value into JSON using the field names in the Goa design.
+func EncodeRecordDissentResponseResult(in *highbay.SkepticFindingItem) ([]byte, error) {
+	var body *RecordDissentResponseResultTransport
+	{
+		body = &RecordDissentResponseResultTransport{
+			ID:                     &in.ID,
+			TargetKey:              &in.TargetKey,
+			Title:                  &in.Title,
+			SkepticView:            &in.SkepticView,
+			ReviewedRevision:       &in.ReviewedRevision,
+			AddressedByDecisionKey: in.AddressedByDecisionKey,
+			StaleTarget:            &in.StaleTarget,
+		}
+		kind := RecordDissentResponseResultSkepticFindingKindTransport(in.Kind)
+		body.Kind = &kind
+		body.Rechecks = make([]*RecordDissentResponseResultSkepticRecheckItemTransport, len(in.Rechecks))
+		for i, val := range in.Rechecks {
+			if val == nil {
+				body.Rechecks[i] = nil
+				continue
+			}
+			body.Rechecks[i] = encodeSkepticRecheckItemToRecordDissentResponseResultSkepticRecheckItemTransport(val)
+		}
+		if in.KeptAsDesigned != nil {
+			body.KeptAsDesigned = encodeSkepticDissentResponseToRecordDissentResponseResultSkepticDissentResponseTransport(in.KeptAsDesigned)
+		}
+	}
+	if err := ValidateRecordDissentResponseResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RecordDissentResponseResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RecordDissentResponseResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // EncodeRefreshStoryResult turns a service value into JSON using the field names in the Goa design.
 func EncodeRefreshStoryResult(in *highbay.StoryRefreshResult) ([]byte, error) {
 	var body *RefreshStoryResultTransport
@@ -22780,6 +24150,14 @@ func DecodeSubmitDesignReviewPayload(data []byte) (out *highbay.SubmitDesignRevi
 				continue
 			}
 			out.Findings[i] = decodeSubmitDesignReviewPayloadSkepticFindingInputTransportToSkepticFindingInput(val)
+		}
+		out.Rechecks = make([]*highbay.SkepticRecheckInput, len(body.Rechecks))
+		for i, val := range body.Rechecks {
+			if val == nil {
+				out.Rechecks[i] = nil
+				continue
+			}
+			out.Rechecks[i] = decodeSubmitDesignReviewPayloadSkepticRecheckInputTransportToSkepticRecheckInput(val)
 		}
 	}
 	return out, nil
@@ -23244,9 +24622,19 @@ func decodeReviseChangePayloadCP1RevisionAnalysisTransportToCP1RevisionAnalysis(
 func decodeSubmitDesignReviewPayloadSkepticFindingInputTransportToSkepticFindingInput(v *SubmitDesignReviewPayloadSkepticFindingInputTransport) *highbay.SkepticFindingInput {
 	res := &highbay.SkepticFindingInput{
 		TargetKey:   *v.TargetKey,
-		Status:      *v.Status,
+		Kind:        highbay.SkepticFindingKind(*v.Kind),
 		Title:       *v.Title,
 		SkepticView: *v.SkepticView,
+	}
+
+	return res
+}
+
+func decodeSubmitDesignReviewPayloadSkepticRecheckInputTransportToSkepticRecheckInput(v *SubmitDesignReviewPayloadSkepticRecheckInputTransport) *highbay.SkepticRecheckInput {
+	res := &highbay.SkepticRecheckInput{
+		FindingID:   *v.FindingID,
+		Outcome:     highbay.SkepticRecheckOutcome(*v.Outcome),
+		Observation: *v.Observation,
 	}
 
 	return res
@@ -25648,16 +27036,163 @@ func encodeRunningLiveTargetToGetLiveTargetResultRunningLiveTargetTransport(v *h
 	return res
 }
 
+func encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *ApproveMergeResultSkepticDissentResponseTransport {
+	res := &ApproveMergeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *ApproveMergeResultSkepticDissentResponseTransport {
+	res := &ApproveMergeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *ConfirmIntentResultSkepticDissentResponseTransport {
+	res := &ConfirmIntentResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *ConfirmIntentResultSkepticDissentResponseTransport {
+	res := &ConfirmIntentResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *DeclineRevisionResultSkepticDissentResponseTransport {
+	res := &DeclineRevisionResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *DeclineRevisionResultSkepticDissentResponseTransport {
+	res := &DeclineRevisionResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *GetChangeResultSkepticDissentResponseTransport {
+	res := &GetChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *GetChangeResultSkepticDissentResponseTransport {
+	res := &GetChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToGetStudioSnapshotResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *GetStudioSnapshotResultSkepticDissentResponseTransport {
+	res := &GetStudioSnapshotResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *ProposeChangeResultSkepticDissentResponseTransport {
+	res := &ProposeChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *ProposeChangeResultSkepticDissentResponseTransport {
+	res := &ProposeChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToRecordDissentResponseResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *RecordDissentResponseResultSkepticDissentResponseTransport {
+	res := &RecordDissentResponseResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
+	res := &ReviseChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
+	res := &ReviseChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToSubmitDesignReviewResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *SubmitDesignReviewResultSkepticDissentResponseTransport {
+	res := &SubmitDesignReviewResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport(v *highbay.SkepticFindingItem) *ApproveMergeResultSkepticFindingItemTransport {
 	res := &ApproveMergeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ApproveMergeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ApproveMergeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25667,12 +27202,24 @@ func encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport2(v 
 	res := &ApproveMergeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ApproveMergeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ApproveMergeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport2(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25682,12 +27229,24 @@ func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport(v 
 	res := &ConfirmIntentResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ConfirmIntentResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ConfirmIntentResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25697,12 +27256,24 @@ func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport2(v
 	res := &ConfirmIntentResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ConfirmIntentResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ConfirmIntentResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport2(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25712,12 +27283,24 @@ func encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport(
 	res := &DeclineRevisionResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := DeclineRevisionResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*DeclineRevisionResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25727,12 +27310,24 @@ func encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport2
 	res := &DeclineRevisionResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := DeclineRevisionResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*DeclineRevisionResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport2(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25742,12 +27337,24 @@ func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport(v *hig
 	res := &GetChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := GetChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*GetChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25757,12 +27364,24 @@ func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport2(v *hi
 	res := &GetChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := GetChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*GetChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport2(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25772,12 +27391,24 @@ func encodeSkepticFindingItemToGetStudioSnapshotResultSkepticFindingItemTranspor
 	res := &GetStudioSnapshotResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := GetStudioSnapshotResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*GetStudioSnapshotResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToGetStudioSnapshotResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToGetStudioSnapshotResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25787,12 +27418,24 @@ func encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport(v 
 	res := &ProposeChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ProposeChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ProposeChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25802,12 +27445,24 @@ func encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport2(v
 	res := &ProposeChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ProposeChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ProposeChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport2(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25817,12 +27472,24 @@ func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport(v *
 	res := &ReviseChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ReviseChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ReviseChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25832,12 +27499,24 @@ func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport2(v 
 	res := &ReviseChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ReviseChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ReviseChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport2(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
 	}
 
 	return res
@@ -25847,13 +27526,190 @@ func encodeSkepticFindingItemToSubmitDesignReviewResultSkepticFindingItemTranspo
 	res := &SubmitDesignReviewResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
 	}
+	kind := SubmitDesignReviewResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*SubmitDesignReviewResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToSubmitDesignReviewResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToSubmitDesignReviewResultSkepticDissentResponseTransport(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *ApproveMergeResultSkepticRecheckItemTransport {
+	res := &ApproveMergeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ApproveMergeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *ApproveMergeResultSkepticRecheckItemTransport {
+	res := &ApproveMergeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ApproveMergeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *ConfirmIntentResultSkepticRecheckItemTransport {
+	res := &ConfirmIntentResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ConfirmIntentResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *ConfirmIntentResultSkepticRecheckItemTransport {
+	res := &ConfirmIntentResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ConfirmIntentResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *DeclineRevisionResultSkepticRecheckItemTransport {
+	res := &DeclineRevisionResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := DeclineRevisionResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *DeclineRevisionResultSkepticRecheckItemTransport {
+	res := &DeclineRevisionResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := DeclineRevisionResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *GetChangeResultSkepticRecheckItemTransport {
+	res := &GetChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := GetChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *GetChangeResultSkepticRecheckItemTransport {
+	res := &GetChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := GetChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToGetStudioSnapshotResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *GetStudioSnapshotResultSkepticRecheckItemTransport {
+	res := &GetStudioSnapshotResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := GetStudioSnapshotResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *ProposeChangeResultSkepticRecheckItemTransport {
+	res := &ProposeChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ProposeChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *ProposeChangeResultSkepticRecheckItemTransport {
+	res := &ProposeChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ProposeChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToRecordDissentResponseResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *RecordDissentResponseResultSkepticRecheckItemTransport {
+	res := &RecordDissentResponseResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := RecordDissentResponseResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *ReviseChangeResultSkepticRecheckItemTransport {
+	res := &ReviseChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ReviseChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *ReviseChangeResultSkepticRecheckItemTransport {
+	res := &ReviseChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ReviseChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToSubmitDesignReviewResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *SubmitDesignReviewResultSkepticRecheckItemTransport {
+	res := &SubmitDesignReviewResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := SubmitDesignReviewResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
 
 	return res
 }

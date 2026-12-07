@@ -64,7 +64,7 @@ interface ProjectHomeProps {
 const changeStates: Record<WorkspaceChange["state"], string> = {
   brief_saved: "Brief saved · Waiting for the Architect",
   reading: "Being drafted",
-  proposal: "Proposal ready",
+  proposal: "Proposal",
   agreed: "Design agreed",
   queued: "Queued",
   building: "Building",

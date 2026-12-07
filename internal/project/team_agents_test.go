@@ -590,8 +590,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		posts := fakes.chorus.posted()
 		require.Len(t, posts, 1)
-		assert.Contains(t, posts[0].Text, "@"+skepticHandle+" Highbay: a Studio design revision is ready for independent Skeptic review.")
-		assert.Contains(t, posts[0].Text, "find every Change Card revision whose skeptic_status is pending or running")
+		assert.Contains(t, posts[0].Text, "@"+skepticHandle+" Highbay: a proposal is ready for independent review.")
+		assert.Contains(t, posts[0].Text, "When defects_to_recheck names issues, check those repairs.")
 		assert.Contains(t, posts[0].Text, "submit_design_review")
 		assert.Contains(t, posts[0].Text, "wait on `chorus watch` once none remain")
 	})

@@ -81,6 +81,7 @@ type Endpoints struct {
 	GetStudioSnapshot           goa.Endpoint
 	AnswerDecision              goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
+	RecordDissentResponse       goa.Endpoint
 	SaveDiagramLayout           goa.Endpoint
 	WriteBaselineLayout         goa.Endpoint
 }
@@ -164,6 +165,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		AnswerDecision:              NewAnswerDecisionEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
+		RecordDissentResponse:       NewRecordDissentResponseEndpoint(s),
 		SaveDiagramLayout:           NewSaveDiagramLayoutEndpoint(s),
 		WriteBaselineLayout:         NewWriteBaselineLayoutEndpoint(s),
 	}
@@ -237,6 +239,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.AnswerDecision = m(e.AnswerDecision)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
+	e.RecordDissentResponse = m(e.RecordDissentResponse)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
 	e.WriteBaselineLayout = m(e.WriteBaselineLayout)
 }
@@ -815,6 +818,15 @@ func NewSubmitDesignReviewEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*SubmitDesignReviewPayload)
 		return s.SubmitDesignReview(ctx, p)
+	}
+}
+
+// NewRecordDissentResponseEndpoint returns an endpoint function that calls the
+// method "record_dissent_response" of service "highbay".
+func NewRecordDissentResponseEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RecordDissentResponsePayload)
+		return s.RecordDissentResponse(ctx, p)
 	}
 }
 

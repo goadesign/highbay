@@ -138,6 +138,8 @@ type (
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
+		// SkepticPass keeps the review identity and the receipt for its accepted report.
+		SkepticPass savedSkepticPass `json:"skeptic_pass,omitzero"`
 		// SkepticFindings holds the server-owned Skeptic findings on the revision in force.
 		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
 		// DeferredSkepticFindings holds late Skeptic findings arriving post-Agreement
@@ -210,6 +212,8 @@ type (
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of this proposed revision.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
+		// SkepticPass is the independent review of this proposal.
+		SkepticPass savedSkepticPass `json:"skeptic_pass,omitzero"`
 		// SkepticFindings holds the server-owned Skeptic findings on this proposed revision.
 		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
 		// DecisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
@@ -372,6 +376,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		baselineDesignSource:    f.BaselineDesignSource,
 		baselineEval:            f.BaselineEval,
 		skepticStatus:           f.SkepticStatus,
+		skepticPass:             f.SkepticPass,
 		skepticFindings:         cloneSkepticFindings(f.SkepticFindings),
 		deferredSkepticFindings: cloneSkepticFindings(f.DeferredSkepticFindings),
 		decisionAnswers:         cloneDecisionAnswers(f.DecisionAnswers),
@@ -440,6 +445,7 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		baselineDesignSource: baselineSource,
 		baselineEval:         baselineEval,
 		skepticStatus:        f.Proposed.SkepticStatus,
+		skepticPass:          f.Proposed.SkepticPass,
 		skepticFindings:      cloneSkepticFindings(f.Proposed.SkepticFindings),
 		decisionAnswers:      cloneDecisionAnswers(f.Proposed.DecisionAnswers),
 		pendingOptionChecks:  maps.Clone(f.Proposed.PendingOptionChecks),
@@ -570,6 +576,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		BaselineDesignSource:    record.baselineDesignSource,
 		BaselineEval:            record.baselineEval,
 		SkepticStatus:           record.skepticStatus,
+		SkepticPass:             record.skepticPass,
 		SkepticFindings:         cloneSkepticFindings(record.skepticFindings),
 		DeferredSkepticFindings: cloneSkepticFindings(record.deferredSkepticFindings),
 		DecisionAnswers:         cloneDecisionAnswers(record.decisionAnswers),
@@ -592,6 +599,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 			GoMod:               p.goMod,
 			MadeFrom:            p.madeFrom,
 			SkepticStatus:       p.skepticStatus,
+			SkepticPass:         p.skepticPass,
 			SkepticFindings:     cloneSkepticFindings(p.skepticFindings),
 			DecisionAnswers:     cloneDecisionAnswers(p.decisionAnswers),
 			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),

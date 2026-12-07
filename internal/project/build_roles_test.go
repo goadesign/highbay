@@ -246,7 +246,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision") {
 				continue
 			}
-			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "model_reviewed") {
+			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "reviewed") {
 				continue
 			}
 			if role == "builder" && (operation == "working_folder" || operation == "since_version" ||

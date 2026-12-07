@@ -543,7 +543,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
 		{"answer_decision", "POST", "/changes/change/decisions/answer", fmt.Sprintf(`{"request_revision":%q,"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}`, revision)},
-		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[]}`, revision)},
+		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[],"rechecks":[]}`, revision)},
+		{"record_dissent_response", "POST", "/changes/change/design-review/finding_1/response", fmt.Sprintf(`{"request_revision":%q,"reason":"The design meets the brief."}`, revision)},
 		{"save_diagram_layout", "POST", "/studio/layout", `{"view_key":"containers","view_layout_json":"{}"}`},
 		{"write_baseline_layout", "POST", "/studio/layout/write", ""},
 	}

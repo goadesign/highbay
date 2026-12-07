@@ -79,6 +79,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "propose_change", genhighbay.SpecProposeChange())
 		case genhighbay.ReadCheckOutput:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "read_check_output", genhighbay.SpecReadCheckOutput())
+		case genhighbay.RecordDissentResponse:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "record_dissent_response", genhighbay.SpecRecordDissentResponse())
 		case genhighbay.RefreshStory:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "refresh_story", genhighbay.SpecRefreshStory())
 		case genhighbay.ReportTestsFinished:

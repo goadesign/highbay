@@ -766,6 +766,9 @@ type (
 		SkepticStatus *string `json:"skeptic_status"`
 		// Server-owned Skeptic findings.
 		SkepticFindings []*SkepticFindingItemTransport `json:"skeptic_findings"`
+		// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
+		// is owed.
+		DefectsToRecheck []string `json:"defects_to_recheck"`
 		// Server-evaluated Agreement gate readiness, present if and only if
 		// subject_kind is proposal.
 		Agreement *StudioAgreementReadinessTransport `json:"agreement,omitempty"`
@@ -1255,6 +1258,51 @@ type (
 		// nonzero means the output has a stated gap.
 		DroppedBytes *int64 `json:"dropped_bytes"`
 	}
+	// RecordDissentResponsePayloadTransport is the internal JSON transport type for RecordDissentResponsePayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordDissentResponsePayloadTransport struct {
+		// Change Card whose proposal was reviewed.
+		ChangeID *string `json:"change_id"`
+		// Exact current proposal revision the Architect is keeping.
+		RequestRevision *string `json:"request_revision"`
+		// ID of the review finding classified as dissent.
+		FindingID *string `json:"finding_id"`
+		// Give the reason in terms the person who requested the change can understand.
+		Reason *string `json:"reason"`
+	}
+	// RecordDissentResponseResultTransport is the internal JSON transport type for RecordDissentResponseResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordDissentResponseResultTransport struct {
+		// Server-assigned identifier that follows the finding across proposal
+		// revisions.
+		ID *string `json:"id"`
+		// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+		// Relationship, Stream, or Pool.
+		TargetKey *string `json:"target_key"`
+		// What the Skeptic first observed and who acts on it.
+		Kind *SkepticFindingKindTransport `json:"kind"`
+		// A short title that names the consequence in everyday product language.
+		Title *string `json:"title"`
+		// Plain-English failure scenario or review note.
+		SkepticView *string `json:"skeptic_view"`
+		// request_revision the Skeptic originally inspected.
+		ReviewedRevision *string `json:"reviewed_revision"`
+		// Decision key whose AddressesFinding(id) links to this finding, when present.
+		AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+		// Results checked against the original defect, in the order the server saved
+		// them.
+		Rechecks []*SkepticRecheckItemTransport `json:"rechecks"`
+		// The Architect's recorded reason for keeping the design in response to this
+		// dissent.
+		KeptAsDesigned *SkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
+		// True when carry-forward detected that target_key was modified or removed
+		// after reviewed_revision.
+		StaleTarget *bool `json:"stale_target"`
+	}
 	// RefreshStoryPayloadTransport is the internal JSON transport type for RefreshStoryPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1544,8 +1592,11 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Exact request_revision inspected by the Skeptic.
 		ReviewedRevision *string `json:"reviewed_revision"`
-		// Structured needs_decision and model_reviewed findings.
+		// New findings from this review. Empty if the review found nothing to record.
 		Findings []*SkepticFindingInputTransport `json:"findings"`
+		// Results for the defects assigned on this proposal. Empty when no defects
+		// were assigned.
+		Rechecks []*SkepticRecheckInputTransport `json:"rechecks"`
 	}
 	// SubmitDesignReviewResultTransport is the internal JSON transport type for SubmitDesignReviewResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2523,6 +2574,16 @@ type (
 		// multi-service live targets.
 		Services []*LiveServiceTargetTransport `json:"services,omitempty"`
 	}
+	// SkepticDissentResponseTransport is the internal JSON transport type for SkepticDissentResponseTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticDissentResponseTransport struct {
+		// Proposal revision the Architect decided to keep.
+		RequestRevision *string `json:"request_revision"`
+		// Why the Architect kept the proposal.
+		Reason *string `json:"reason"`
+	}
 	// SkepticFindingInputTransport is the internal JSON transport type for SkepticFindingInputTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2531,10 +2592,8 @@ type (
 		// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
 		// Stream, or Pool examined.
 		TargetKey *string `json:"target_key"`
-		// Finding classification: needs_decision requires a Decision resolution or
-		// explicit user dismissal before Agreement; model_reviewed records an examined
-		// area that passed review (never compiler_verified).
-		Status *string `json:"status"`
+		// What the review found and who acts on it.
+		Kind *SkepticFindingKindTransport `json:"kind"`
 		// A short title that names the consequence in everyday product language.
 		Title *string `json:"title"`
 		// Explain when the problem can happen and what it means for the user in one or
@@ -2547,13 +2606,14 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	SkepticFindingItemTransport struct {
-		// Server-assigned stable finding identifier (for example finding_01).
+		// Server-assigned identifier that follows the finding across proposal
+		// revisions.
 		ID *string `json:"id"`
 		// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 		// Relationship, Stream, or Pool.
 		TargetKey *string `json:"target_key"`
-		// needs_decision or model_reviewed.
-		Status *string `json:"status"`
+		// What the Skeptic first observed and who acts on it.
+		Kind *SkepticFindingKindTransport `json:"kind"`
 		// A short title that names the consequence in everyday product language.
 		Title *string `json:"title"`
 		// Plain-English failure scenario or review note.
@@ -2562,10 +2622,50 @@ type (
 		ReviewedRevision *string `json:"reviewed_revision"`
 		// Decision key whose AddressesFinding(id) links to this finding, when present.
 		AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+		// Results checked against the original defect, in the order the server saved
+		// them.
+		Rechecks []*SkepticRecheckItemTransport `json:"rechecks"`
+		// The Architect's recorded reason for keeping the design in response to this
+		// dissent.
+		KeptAsDesigned *SkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 		// True when carry-forward detected that target_key was modified or removed
 		// after reviewed_revision.
 		StaleTarget *bool `json:"stale_target"`
 	}
+	// SkepticFindingKindTransport is the internal JSON transport type for SkepticFindingKindTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticFindingKindTransport string
+	// SkepticRecheckInputTransport is the internal JSON transport type for SkepticRecheckInputTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticRecheckInputTransport struct {
+		// Server-assigned ID of the open defect check.
+		FindingID *string `json:"finding_id"`
+		// Whether the repair addresses the defect.
+		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
+		// What the Skeptic checked and what still fails, if anything.
+		Observation *string `json:"observation"`
+	}
+	// SkepticRecheckItemTransport is the internal JSON transport type for SkepticRecheckItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticRecheckItemTransport struct {
+		// Proposal revision inspected by the Skeptic.
+		ReviewedRevision *string `json:"reviewed_revision"`
+		// Whether the repair addressed the defect.
+		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
+		// What the Skeptic verified or what still failed.
+		Observation *string `json:"observation"`
+	}
+	// SkepticRecheckOutcomeTransport is the internal JSON transport type for SkepticRecheckOutcomeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticRecheckOutcomeTransport string
 	// StartedBuildTransport is the internal JSON transport type for StartedBuildTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2715,8 +2815,9 @@ type (
 		State *string `json:"state"`
 		// Conditions ordered by priority: user choices first (decision, review_note),
 		// then evaluation state (evaluation_failed, evaluation_not_run), then team
-		// obligations (diagnostic, missing_specification, missing_flow_or_example),
-		// and skeptic_running last (only when no other blocker exists).
+		// obligations (defect, diagnostic, missing_specification,
+		// missing_flow_or_example), and skeptic_running last (only when no other
+		// blocker exists).
 		Blockers []*StudioAgreementBlockerItemTransport `json:"blockers"`
 	}
 	// StudioAreaItemTransport is the internal JSON transport type for StudioAreaItemTransport.

@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|save-diagram-layout|write-baseline-layout)",
+		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout)",
 	}
 }
 
@@ -294,6 +294,11 @@ func ParseEndpoint(
 		highbaySubmitDesignReviewBodyFlag     = new(cliStringFlag)
 		highbaySubmitDesignReviewChangeIDFlag = new(cliStringFlag)
 
+		highbayRecordDissentResponseFlags         = flag.NewFlagSet("record-dissent-response", flag.ExitOnError)
+		highbayRecordDissentResponseBodyFlag      = new(cliStringFlag)
+		highbayRecordDissentResponseChangeIDFlag  = new(cliStringFlag)
+		highbayRecordDissentResponseFindingIDFlag = new(cliStringFlag)
+
 		highbaySaveDiagramLayoutFlags    = flag.NewFlagSet("save-diagram-layout", flag.ExitOnError)
 		highbaySaveDiagramLayoutBodyFlag = new(cliStringFlag)
 
@@ -365,6 +370,9 @@ func ParseEndpoint(
 	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionChangeIDFlag, "change-id", "Change Card identifier.")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
+	highbayRecordDissentResponseFlags.Var(highbayRecordDissentResponseBodyFlag, "body", "")
+	highbayRecordDissentResponseFlags.Var(highbayRecordDissentResponseChangeIDFlag, "change-id", "Change Card whose proposal was reviewed.")
+	highbayRecordDissentResponseFlags.Var(highbayRecordDissentResponseFindingIDFlag, "finding-id", "ID of the review finding classified as dissent.")
 	highbaySaveDiagramLayoutFlags.Var(highbaySaveDiagramLayoutBodyFlag, "body", "")
 
 	projectFlags.Usage = projectUsage
@@ -446,6 +454,7 @@ func ParseEndpoint(
 	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
 	highbayAnswerDecisionFlags.Usage = highbayAnswerDecisionUsage
 	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
+	highbayRecordDissentResponseFlags.Usage = highbayRecordDissentResponseUsage
 	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
 	highbayWriteBaselineLayoutFlags.Usage = highbayWriteBaselineLayoutUsage
 
@@ -717,6 +726,9 @@ func ParseEndpoint(
 			case "submit-design-review":
 				epf = highbaySubmitDesignReviewFlags
 
+			case "record-dissent-response":
+				epf = highbayRecordDissentResponseFlags
+
 			case "save-diagram-layout":
 				epf = highbaySaveDiagramLayoutFlags
 
@@ -956,6 +968,9 @@ func ParseEndpoint(
 			case "submit-design-review":
 				endpoint = c.SubmitDesignReview()
 				data, err = highbayc.BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBodyFlag.value, highbaySubmitDesignReviewChangeIDFlag.value)
+			case "record-dissent-response":
+				endpoint = c.RecordDissentResponse()
+				data, err = highbayc.BuildRecordDissentResponsePayload(highbayRecordDissentResponseBodyFlag.value, highbayRecordDissentResponseChangeIDFlag.value, highbayRecordDissentResponseFindingIDFlag.value)
 			case "save-diagram-layout":
 				endpoint = c.SaveDiagramLayout()
 				data, err = highbayc.BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBodyFlag.value)
@@ -1226,7 +1241,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
 	fmt.Fprintln(os.Stderr, `    answer-decision: Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.`)
-	fmt.Fprintln(os.Stderr, `    submit-design-review: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
+	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.`)
+	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
 	fmt.Fprintln(os.Stderr)
@@ -2414,7 +2430,7 @@ func highbaySubmitDesignReviewUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
+	fmt.Fprintln(os.Stderr, `Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2422,7 +2438,29 @@ func highbaySubmitDesignReviewUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-design-review --body '{\n      \"findings\": [\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }' --change-id \"mp\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-design-review --body '{\n      \"findings\": [\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"f2f\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"f2f\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"f2f\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         }\n      ],\n      \"rechecks\": [\n         {\n            \"finding_id\": \"k1\",\n            \"observation\": \"\U000f70d0\",\n            \"outcome\": \"passed\"\n         },\n         {\n            \"finding_id\": \"k1\",\n            \"observation\": \"\U000f70d0\",\n            \"outcome\": \"passed\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }' --change-id \"mp\"")
+}
+
+func highbayRecordDissentResponseUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay record-dissent-response", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -finding-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card whose proposal was reviewed.`)
+	fmt.Fprintln(os.Stderr, `    -finding-id STRING: ID of the review finding classified as dissent.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-dissent-response --body '{\n      \"reason\": \"\U00060e35\",\n      \"request_revision\": \"a15689b2e426e69039efe6a6c728a81c8952123cea316e4d97f9c7ad9b73f3a6\"\n   }' --change-id \"n2s\" --finding-id \"6n2\"")
 }
 
 func highbaySaveDiagramLayoutUsage() {

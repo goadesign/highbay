@@ -5,13 +5,59 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
+
+// TestViewsPageKeepsProposalOpenDuringRepair checks the browser removes the
+// review request as a defect arrives and keeps the same proposal reachable.
+func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	skeptic := asCaller(pageOwner, CallerSkeptic)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "approval", design)
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-approval", Prompt: "Require an unexpired approval before rollback.",
+		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	ps.act("file-defect", func() {
+		_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision,
+			Findings: []*genhighbay.SkepticFindingInput{{
+				TargetKey: "commander", Kind: "defect", Title: "Expired approval can trigger rollback",
+				SkepticView: "The receiver accepts approval after it expires.",
+			}},
+			Rechecks: []*genhighbay.SkepticRecheckInput{},
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID}, `
+const page = await openPage(origin, { link: input.link });
+const proposal = () => page.$('main a[href="/views?change=' + input.change + '"]');
+const count = () => page.$(".workspace-count");
+await until(() => count()?.textContent === "1" && proposal(), "the proposal was not listed for review");
+proposal().click();
+await until(() => page.text("main h1") === "Proposal ready.", "the proposal did not open for review");
+await control(origin, "act", { key: "file-defect" });
+await until(() => !count() && page.text("main h1") === "Proposal", "the open proposal still invited review");
+page.$('a[href="/views?view=needs-you"]').click();
+await until(() => page.text("main h1") === "Nothing needs you.", "the defect still counted as a request");
+expect(!proposal(), "the proposal still appeared in Needs you");
+page.close();
+`)
+}
 
 // TestViewsPageRefreshesTheSelectedProposalBeforeSending keeps the channel
 // draft while a selected change receives a newer proposal during an outage.

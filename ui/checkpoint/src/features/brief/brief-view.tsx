@@ -9,6 +9,7 @@ const designStages = ["Outcomes", "Flows", "Backward check", "System boundary", 
 interface BriefViewProps {
   brief: SubmittedBrief;
   proposal?: ChangeCardResult;
+  proposalReady: boolean;
   team: TeamSnapshot | null;
   disabled: boolean;
   sending: boolean;
@@ -20,7 +21,7 @@ interface BriefViewProps {
 
 // BriefView distinguishes durable acceptance from the Architect's first read.
 export function BriefView({
-  brief, proposal, team, disabled, sending, message, onSend, onOpenTerminal, onOpenChannel,
+  brief, proposal, proposalReady, team, disabled, sending, message, onSend, onOpenTerminal, onOpenChannel,
 }: BriefViewProps) {
   const read = brief.architect_read_at !== undefined;
   const architect = team?.roles.find((role) => role.role === "guide");
@@ -34,7 +35,7 @@ export function BriefView({
       <div>
         <h1>{proposal !== undefined
           ? proposal.status === "confirmed" && proposal.proposed_revision === undefined
-            ? "Design agreed." : "Proposal ready."
+            ? "Design agreed." : proposalReady ? "Proposal ready." : "Proposal"
           : read ? "Reading your brief." : "Brief saved."}</h1>
         {proposal === undefined && read ? (
           <ol className="brief-stages" aria-label="Design stages">

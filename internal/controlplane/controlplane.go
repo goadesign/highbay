@@ -255,6 +255,8 @@ type (
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of the revision in force.
 		skepticStatus string
+		// skepticPass identifies the review started for this design.
+		skepticPass savedSkepticPass
 		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
 		skepticFindings []*genhighbay.SkepticFindingItem
 		// deferredSkepticFindings holds late Skeptic findings that arrived after
@@ -318,6 +320,8 @@ type (
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of this proposed revision.
 		skepticStatus string
+		// skepticPass identifies the review started for this proposal.
+		skepticPass savedSkepticPass
 		// skepticFindings holds the server-owned Skeptic findings on this proposed revision.
 		skepticFindings []*genhighbay.SkepticFindingItem
 		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
@@ -1079,8 +1083,12 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	var revTargets map[string]map[string]string
 	var revOrder []string
 	var draftSeq uint64
+	var skepticPass savedSkepticPass
 	if snapshot.systemEval != nil {
 		draftSeq = c.nextDraftSeqLocked()
+		if skepticStatus == skepticStatusPending {
+			skepticPass.DraftSeq = draftSeq
+		}
 		if isCompleteStudioDraft(snapshot.systemEval) {
 			revTargets = map[string]map[string]string{
 				rev: allTargetFingerprints(snapshot.systemEval),
@@ -1102,6 +1110,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		baselineDesignSource: baselineDesignSource,
 		baselineEval:         baselineEval,
 		skepticStatus:        skepticStatus,
+		skepticPass:          skepticPass,
 		revisionTargets:      revTargets,
 		revisionOrder:        revOrder,
 		draftSeq:             draftSeq,

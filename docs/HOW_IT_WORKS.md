@@ -79,10 +79,12 @@ still reach them? The Architect ties the Decision to the flow or step it
 affects and records the alternatives the design can represent.
 
 The Skeptic independently checks the evaluated design for missed outcomes,
-failure modes, trust boundaries, and choices that need an answer. A finding
-that needs an answer stays open until the Architect links a Decision and
-you settle it. A finding about a part of the design that changed takes a
-fresh review. See [the agreement gate](REFERENCE.md#agreement-gate).
+failure modes, trust boundaries, and choices that need an answer. If the
+Skeptic finds a defect, the Architect repairs it and the Skeptic checks
+the repair on the current proposal. You can agree early while the review
+runs if all other checks pass. A filed defect still blocks Agreement.
+When the Skeptic identifies a choice only you can make, the Architect
+links a Decision for you to answer. See [the agreement gate](REFERENCE.md#agreement-gate).
 
 ### Agreeing
 

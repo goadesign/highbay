@@ -81,12 +81,13 @@ type Client struct {
 	GetStudioSnapshotEndpoint           goa.Endpoint
 	AnswerDecisionEndpoint              goa.Endpoint
 	SubmitDesignReviewEndpoint          goa.Endpoint
+	RecordDissentResponseEndpoint       goa.Endpoint
 	SaveDiagramLayoutEndpoint           goa.Endpoint
 	WriteBaselineLayoutEndpoint         goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
+func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ProposeChangeEndpoint:               proposeChange,
@@ -154,6 +155,7 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
 		AnswerDecisionEndpoint:              answerDecision,
 		SubmitDesignReviewEndpoint:          submitDesignReview,
+		RecordDissentResponseEndpoint:       recordDissentResponse,
 		SaveDiagramLayoutEndpoint:           saveDiagramLayout,
 		WriteBaselineLayoutEndpoint:         writeBaselineLayout,
 	}
@@ -1211,7 +1213,8 @@ func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (
 // "highbay" service.
 // SubmitDesignReview may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "unprocessable" (type *goa.ServiceError): A finding status, target_key, title, or skeptic_view is invalid.
+//   - "conflict" (type *goa.ServiceError): The recheck names an earlier proposal or no review is outstanding for this submission.
+//   - "unprocessable" (type *goa.ServiceError): A finding target or recheck does not match the reviewed proposal or assignment.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SubmitDesignReview(ctx context.Context, p *SubmitDesignReviewPayload) (res *SubmitDesignReviewResult, err error) {
@@ -1221,6 +1224,23 @@ func (c *Client) SubmitDesignReview(ctx context.Context, p *SubmitDesignReviewPa
 		return
 	}
 	return ires.(*SubmitDesignReviewResult), nil
+}
+
+// RecordDissentResponse calls the "record_dissent_response" endpoint of the
+// "highbay" service.
+// RecordDissentResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No such change or finding exists on this proposal.
+//   - "conflict" (type *goa.ServiceError): This is no longer the current proposal.
+//   - "unprocessable" (type *goa.ServiceError): The finding is not a dissent.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RecordDissentResponse(ctx context.Context, p *RecordDissentResponsePayload) (res *SkepticFindingItem, err error) {
+	var ires any
+	ires, err = c.RecordDissentResponseEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SkepticFindingItem), nil
 }
 
 // SaveDiagramLayout calls the "save_diagram_layout" endpoint of the "highbay"
