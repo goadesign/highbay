@@ -20,6 +20,7 @@ import (
 type Server struct {
 	Mounts                      []*MountPoint
 	GoldenPath                  http.Handler
+	ModelDiagramWriting         http.Handler
 	ProposeChange               http.Handler
 	ReviseChange                http.Handler
 	ConfirmIntent               http.Handler
@@ -127,6 +128,7 @@ func New(
 	return &Server{
 		Mounts: []*MountPoint{
 			{"GoldenPath", "GET", "/golden-path"},
+			{"ModelDiagramWriting", "GET", "/model-diagram-writing"},
 			{"ProposeChange", "POST", "/changes/propose"},
 			{"ReviseChange", "POST", "/changes/revise"},
 			{"ConfirmIntent", "POST", "/changes/confirm"},
@@ -201,6 +203,7 @@ func New(
 			{"WriteBaselineLayout", "POST", "/studio/layout/write"},
 		},
 		GoldenPath:                  NewGoldenPathHandler(e.GoldenPath, mux, decoder, encoder, errhandler, formatter),
+		ModelDiagramWriting:         NewModelDiagramWritingHandler(e.ModelDiagramWriting, mux, decoder, encoder, errhandler, formatter),
 		ProposeChange:               NewProposeChangeHandler(e.ProposeChange, mux, decoder, encoder, errhandler, formatter),
 		ReviseChange:                NewReviseChangeHandler(e.ReviseChange, mux, decoder, encoder, errhandler, formatter),
 		ConfirmIntent:               NewConfirmIntentHandler(e.ConfirmIntent, mux, decoder, encoder, errhandler, formatter),
@@ -282,6 +285,7 @@ func (s *Server) Service() string { return "highbay" }
 // Use wraps the server handlers with the given middleware.
 func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GoldenPath = m(s.GoldenPath)
+	s.ModelDiagramWriting = m(s.ModelDiagramWriting)
 	s.ProposeChange = m(s.ProposeChange)
 	s.ReviseChange = m(s.ReviseChange)
 	s.ConfirmIntent = m(s.ConfirmIntent)
@@ -362,6 +366,7 @@ func (s *Server) MethodNames() []string { return highbay.MethodNames[:] }
 // Mount configures the mux to serve the highbay endpoints.
 func Mount(mux goahttp.Muxer, h *Server) {
 	MountGoldenPathHandler(mux, h.GoldenPath)
+	MountModelDiagramWritingHandler(mux, h.ModelDiagramWriting)
 	MountProposeChangeHandler(mux, h.ProposeChange)
 	MountReviseChangeHandler(mux, h.ReviseChange)
 	MountConfirmIntentHandler(mux, h.ConfirmIntent)
@@ -470,6 +475,52 @@ func NewGoldenPathHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "golden_path")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountModelDiagramWritingHandler configures the mux to serve the "highbay"
+// service "model_diagram_writing" endpoint.
+func MountModelDiagramWritingHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/model-diagram-writing", f)
+}
+
+// NewModelDiagramWritingHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "model_diagram_writing" endpoint.
+func NewModelDiagramWritingHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeModelDiagramWritingResponse(encoder)
+		encodeError    = EncodeModelDiagramWritingError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "model_diagram_writing")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)

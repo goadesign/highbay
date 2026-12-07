@@ -16,6 +16,7 @@ import (
 // Endpoints wraps the "highbay" service endpoints.
 type Endpoints struct {
 	GoldenPath                  goa.Endpoint
+	ModelDiagramWriting         goa.Endpoint
 	ProposeChange               goa.Endpoint
 	ReviseChange                goa.Endpoint
 	ConfirmIntent               goa.Endpoint
@@ -104,6 +105,7 @@ type AttachRoleTerminalEndpointInput struct {
 func NewEndpoints(s Service) *Endpoints {
 	return &Endpoints{
 		GoldenPath:                  NewGoldenPathEndpoint(s),
+		ModelDiagramWriting:         NewModelDiagramWritingEndpoint(s),
 		ProposeChange:               NewProposeChangeEndpoint(s),
 		ReviseChange:                NewReviseChangeEndpoint(s),
 		ConfirmIntent:               NewConfirmIntentEndpoint(s),
@@ -182,6 +184,7 @@ func NewEndpoints(s Service) *Endpoints {
 // Use applies the given middleware to all the "highbay" service endpoints.
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GoldenPath = m(e.GoldenPath)
+	e.ModelDiagramWriting = m(e.ModelDiagramWriting)
 	e.ProposeChange = m(e.ProposeChange)
 	e.ReviseChange = m(e.ReviseChange)
 	e.ConfirmIntent = m(e.ConfirmIntent)
@@ -261,6 +264,14 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 func NewGoldenPathEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.GoldenPath(ctx)
+	}
+}
+
+// NewModelDiagramWritingEndpoint returns an endpoint function that calls the
+// method "model_diagram_writing" of service "highbay".
+func NewModelDiagramWritingEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.ModelDiagramWriting(ctx)
 	}
 }
 

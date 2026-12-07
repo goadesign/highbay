@@ -87,6 +87,7 @@ var StudioFlowBranchItem = Type("StudioFlowBranchItem", func() {
 	Description("Named alternate or failure branch inside a Studio Flow, addressed by its authored label.")
 	Attribute("label", String, "Authored branch condition label.", func() { MinLength(1) })
 	Attribute("step_keys", ArrayOf(String), "Ordered step keys declared inside this branch.")
+	Attribute("diagram_view_key", String, "Exact Model dynamic view for this alternate path when at least one step is bound to the model.", func() { MinLength(1) })
 	Required("label", "step_keys")
 })
 
@@ -97,6 +98,8 @@ var StudioFlowExampleItem = Type("StudioFlowExampleItem", func() {
 	Attribute("title", String, "Short domain scenario title.")
 	Attribute("input", String, "Concrete starting request and state.")
 	Attribute("step_values", MapOf(String, String), "Concrete intermediate payloads or observations keyed by step_key.")
+	Attribute("branch_label", String, "Exact alternate path when the example names steps in a single branch.", func() { MinLength(1) })
+	Attribute("diagram_view_key", String, "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.", func() { MinLength(1) })
 	Attribute("expect", String, "Expected observable outcome or refusal.")
 	Attribute("verification_kind", String, "deterministic or model_judged check classification.", func() {
 		Enum("deterministic", "model_judged")
@@ -166,6 +169,7 @@ var StudioFlowItem = Type("StudioFlowItem", func() {
 	Attribute("key", String, "Stable Flow key.", func() { MinLength(1) })
 	Attribute("title", String, "Human-facing Flow title.")
 	Attribute("description", String, "Optional summary of the Flow.")
+	Attribute("diagram_view_key", String, "Exact Model dynamic view for the trunk path when at least one step is bound to the model.", func() { MinLength(1) })
 	Attribute("complete", Boolean, "True when every trunk and branch path has a reachable outcome from the trunk Trigger.")
 	Attribute("steps", ArrayOf(StudioFlowStepItem), "All trunk and branch steps in declaration order.")
 	Attribute("branches", ArrayOf(StudioFlowBranchItem), "Declared alternate/failure branches.")
@@ -245,19 +249,25 @@ var StudioDesignDocsItem = Type("StudioDesignDocsItem", func() {
 	Required("files", "has_modular_index", "service_docs", "decision_docs", "refs", "markdown_files", "source_files")
 })
 
-// StudioMethodSummaryItem summarizes one Goa HTTP/gRPC method or MCP tool for the Contract Sheet.
-var StudioMethodSummaryItem = Type("StudioMethodSummaryItem", func() {
-	Description("Evaluated Goa HTTP/gRPC method or MCP tool summary shown in a container's Contract Sheet.")
+// StudioMethodItem describes one Goa method's transport exposure for the Contract Sheet.
+var StudioMethodItem = Type("StudioMethodItem", func() {
+	Description("A Goa method as exposed over one transport, with the evaluated declaration and wire mappings.")
 	Attribute("name", String, "Method or tool name.", func() { MinLength(1) })
+	Attribute("exposure_key", String, "Stable transport kind and operation name within this service.", func() { MinLength(1) })
 	Attribute("kind", String, "Transport/exposure kind.", func() {
-		Enum("http", "grpc", "http_sse", "grpc_stream", "mcp_tool", "mcp_resource")
+		Enum("http", "http_sse", "http_websocket", "grpc", "grpc_stream", "mcp_tool", "mcp_resource")
 	})
 	Attribute("description", String, "Concise domain description.")
-	Attribute("payload_summary", String, "Compact payload type/field summary.")
-	Attribute("result_summary", String, "Compact result type/field summary.")
-	Attribute("errors", ArrayOf(String), "Declared domain error names.")
+	Attribute("payload", StudioContractValue, "Initial Goa method input.")
+	Attribute("result", StudioContractValue, "Goa method result outside the stream, when declared.")
+	Attribute("streaming_payload", StudioContractValue, "Value received in each client stream item.")
+	Attribute("streaming_result", StudioContractValue, "Value sent in each server stream item.")
+	Attribute("errors", ArrayOf(StudioContractError), "Declared errors for this exposure.")
+	Attribute("access", ArrayOf(StudioContractAccess), "Alternative security requirements declared for this exposure.")
+	Attribute("wire", StudioMethodWire, "Names and shapes that this transport exchanges.")
+	Attribute("callers", ArrayOf(StudioMethodCaller), "Model relationships that call this operation on this transport.")
 	Attribute("doc_symbol", String, "@method:<svc>.<op> symbol anchor.", func() { MinLength(1) })
-	Required("name", "kind", "errors", "doc_symbol")
+	Required("name", "exposure_key", "kind", "errors", "access", "wire", "callers", "doc_symbol")
 })
 
 // StudioClientPackageItem summarizes one generated isolated client wrapper under services/<caller>/clients/<pkg>/.
@@ -284,7 +294,8 @@ var StudioServiceContractItem = Type("StudioServiceContractItem", func() {
 	Attribute("transports", ArrayOf(String), "Exposed transports (for example http, sse, mcp, grpc, pulse).")
 	Attribute("area_keys", ArrayOf(String), "Nested domain Area keys hosted in this service.")
 	Attribute("owned_state", ArrayOf(String), "Union of durable state owned by this service's Areas.")
-	Attribute("methods", ArrayOf(StudioMethodSummaryItem), "Declared HTTP/gRPC methods and MCP tools.")
+	Attribute("methods", ArrayOf(StudioMethodItem), "Declared HTTP/gRPC methods and MCP tools and resources.")
+	Attribute("types", ArrayOf(StudioContractType), "Named types used by this service's method exposures.")
 	Attribute("agents", ArrayOf(AgentPolicyItem), "Goa-AI durable Agents hosted in this service.")
 	Attribute("agent_tools", ArrayOf(ToolContractItem), "Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).")
 	Attribute("publishes", ArrayOf(StudioFlowStreamEventItem), "Pulse stream topics published by this service.")
@@ -300,6 +311,7 @@ var StudioServiceContractItem = Type("StudioServiceContractItem", func() {
 		"area_keys",
 		"owned_state",
 		"methods",
+		"types",
 		"agents",
 		"agent_tools",
 		"publishes",
@@ -317,8 +329,9 @@ var StudioPulseStreamItem = Type("StudioPulseStreamItem", func() {
 	Attribute("description", String, "Stream responsibility.")
 	Attribute("max_len", Int, "Bounded retention length when capped; 0 when unbounded.", func() { Minimum(0) })
 	Attribute("unbounded", Boolean, "True when the stream explicitly retains events without a MaxLen trim.")
-	Attribute("topics", MapOf(String, String), "Map of topic name to Goa payload type name.")
-	Required("key", "max_len", "unbounded", "topics")
+	Attribute("topics", MapOf(String, StudioPulsePayload), "Evaluated payload contract for each topic name.")
+	Attribute("types", ArrayOf(StudioContractType), "Named values in the stream's topic payloads.")
+	Required("key", "max_len", "unbounded", "topics", "types")
 })
 
 // StudioPulsePoolItem summarizes a declared story/pulse Worker Pool.
@@ -328,8 +341,9 @@ var StudioPulsePoolItem = Type("StudioPulsePoolItem", func() {
 	Attribute("description", String, "Pool responsibility.")
 	Attribute("max_queued_jobs", Int, "Maximum queued jobs per pool.", func() { Minimum(0) })
 	Attribute("recovery_grace", String, "Sink idle recovery and orphan convergence duration (WithRecoveryGrace).")
-	Attribute("jobs", MapOf(String, String), "Map of job type to Goa payload type name.")
-	Required("key", "max_queued_jobs", "jobs")
+	Attribute("jobs", MapOf(String, StudioPulsePayload), "Evaluated payload contract for each job type.")
+	Attribute("types", ArrayOf(StudioContractType), "Named values in the pool's job payloads.")
+	Required("key", "max_queued_jobs", "jobs", "types")
 })
 
 // SkepticFindingKind determines who acts on an independent review finding.
@@ -499,6 +513,14 @@ var StudioChangeItem = Type("StudioChangeItem", func() {
 	Required("kind", "key", "change", "title")
 })
 
+// StudioModelViewItem identifies an authored view in the returned Model JSON.
+var StudioModelViewItem = Type("StudioModelViewItem", func() {
+	Description("An authored Model view available at the selected evaluated revision.")
+	Attribute("view_key", String, "Exact key to pass to the Model viewer.", func() { MinLength(1) })
+	Attribute("title", String, "Authored title that describes the view's scope.")
+	Required("view_key")
+})
+
 // StudioSnapshotResult is the complete live twin payload rendered by the System Studio.
 var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
@@ -514,11 +536,15 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	})
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics.")
-	Attribute("model_json", String, "Generated goa.design/model JSON string consumed directly by ModelViewer.")
+	Attribute("model_json", String, "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.")
+	Attribute("system_context_views", ArrayOf(StudioModelViewItem), "Authored System context views in model order. Empty when there is no System context view.")
+	Attribute("services_views", ArrayOf(StudioModelViewItem), "Authored Services views in model order. Empty when there is no Services view.")
+	Attribute("proposal_view_key", String, "Exact Model view for elements and connections reached by this proposal, when any are known.", func() { MinLength(1) })
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
 	Attribute("baseline_layout_dirty", Boolean, "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.")
 	Attribute("areas", ArrayOf(StudioAreaItem), "Declared domain Areas.")
 	Attribute("flows", ArrayOf(StudioFlowItem), "Declared causal Flows.")
+	Attribute("proposal_flow_keys", ArrayOf(String), "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.")
 	Attribute("decisions", ArrayOf(StudioDecisionItem), "All declared Decisions across Flows.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerStateItem), "Revision-bound Decision answer records.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
@@ -546,10 +572,13 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		"stale",
 		"diagnostics",
 		"model_json",
+		"system_context_views",
+		"services_views",
 		"layout_json",
 		"baseline_layout_dirty",
 		"areas",
 		"flows",
+		"proposal_flow_keys",
 		"decisions",
 		"decision_answers",
 		"skeptic_status",

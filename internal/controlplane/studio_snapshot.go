@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -34,12 +35,24 @@ func (c *ControlPlane) GetStudioSnapshot(
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_studio_snapshot")
 	defer span.End()
 
+	var result *genhighbay.StudioSnapshotResult
+	var err error
 	if p == nil || p.ChangeID == nil {
 		span.SetAttributes(attribute.String("highbay.studio.subject_kind", "repository_head"))
-		return c.studioRepositoryHeadSnapshot(ctx, principal)
+		result, err = c.studioRepositoryHeadSnapshot(ctx, principal)
+	} else {
+		span.SetAttributes(attribute.String("highbay.change_id", *p.ChangeID))
+		result, err = c.studioChangeCardSnapshot(ctx, principal, p)
 	}
-	span.SetAttributes(attribute.String("highbay.change_id", *p.ChangeID))
-	return c.studioChangeCardSnapshot(ctx, principal, p)
+	if err != nil {
+		return nil, err
+	}
+	if err := designeval.PopulateStudioDiagramViews(result); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "prepare Model views")
+		return nil, err
+	}
+	return result, nil
 }
 
 // buildStudioSnapshotFromEval constructs a complete StudioSnapshotResult with

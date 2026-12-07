@@ -122,8 +122,9 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 	designReads := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}
 	runReads := []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}
 	expected := map[string][]CallerKind{
-		"golden_path":    {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
-		"confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser}, "hand_over_model_settings": {CallerManagement},
+		"golden_path":           {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
+		"model_diagram_writing": {CallerUser, CallerGuide, CallerSkeptic},
+		"confirm_intent":        {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser}, "hand_over_model_settings": {CallerManagement},
 		"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 		"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
 		"set_build_queue": {CallerUser}, "set_build_paused": {CallerUser},

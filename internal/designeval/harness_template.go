@@ -30,14 +30,24 @@ const (
 	harnessStoryLayerField = "\n\t\tStoryLayer studioStoryLayer `json:\"story_layer\"`"
 
 	// harnessStoryLayerCall reads the Story and Pulse roots after the DSL runs.
-	harnessStoryLayerCall = "\n\tout.StoryLayer = snapshotStoryLayer()"
+	harnessStoryLayerCall = `
+	out.StoryLayer, err = snapshotStoryLayer()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}`
 
 	// harnessServiceField installs the service contract output for Studio.
 	harnessServiceField = "\n\t\tServices []studioService `json:\"services\"`"
 
 	// harnessServicePreGen reads the authored services before the MCP generator
 	// appends its synthetic protocol service to Goa's root.
-	harnessServicePreGen = "\n\tstudioServices := snapshotStudioServices(goaexpr.Root.API)"
+	harnessServicePreGen = `
+	studioServices, err := snapshotStudioServices(goaexpr.Root.API)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}`
 
 	// harnessServiceCall publishes the authored service contracts and per-service generated digests.
 	harnessServiceCall = "\n\tout.Services = studioServices\n\trecordStudioServiceGenerated(&out)"
@@ -669,6 +679,7 @@ func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 	files := map[string]string{"main.go": mainSrc}
 	if studio {
 		files["studio_goa.go"] = studioGoaSource
+		files["studio_contract.go"] = strings.Replace(studioContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 		files["c4_http_contract.go"] = strings.Replace(c4HTTPContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 	}
 	if loaded[harnessModelModule] {

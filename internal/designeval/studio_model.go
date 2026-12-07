@@ -132,6 +132,13 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 				fmt.Sprintf("HTTP client relationship %q calls %s.%s, which %s.", edgeKey, target.service, operation, method.HTTPClientBlocker))
 			return false
 		}
+		if from.kind != "" && !slices.ContainsFunc(method.Callers, func(caller *genhighbay.StudioMethodCaller) bool {
+			return caller.RelationshipKey == edgeKey && caller.CallerKey == from.key
+		}) {
+			method.Callers = append(method.Callers, &genhighbay.StudioMethodCaller{
+				CallerKey: from.key, ServiceKey: optionalStudioText(from.service), RelationshipKey: edgeKey,
+			})
+		}
 		sig = fingerprint(c.out.Declarations["Service:"+target.service+"/Method:"+method.GoaMethod])
 		c.out.Bindings.Operations[contractOperationKey("call", target.key, operation)] = true
 	default:

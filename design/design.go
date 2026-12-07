@@ -789,6 +789,16 @@ var _ = Service("highbay", func() {
 		})
 	})
 
+	Method("model_diagram_writing", func() {
+		Description("Serve the writing guide from Highbay's pinned Model version. The Architect uses it to write C4 designs and the Skeptic uses it to review the evaluated diagrams.")
+		Result(String)
+		Resource("model_diagram_writing", "highbay://model-diagram-writing", "text/markdown")
+		HTTP(func() {
+			GET("/model-diagram-writing")
+			Response(StatusOK)
+		})
+	})
+
 	Method("propose_change", func() {
 		Description("Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.")
 		Payload(ProposeChangePayload)

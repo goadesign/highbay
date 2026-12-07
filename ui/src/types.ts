@@ -372,6 +372,79 @@ export interface StudioClientPackageItem {
   target_key: string;
 }
 
+export interface StudioContractAccess {
+  schemes: StudioContractScheme[];
+  scopes: string[];
+}
+
+export interface StudioContractError {
+  description?: string;
+  name: string;
+  value: StudioContractValue;
+}
+
+export interface StudioContractExample {
+  description?: string;
+  summary?: string;
+  value_json: string;
+}
+
+export interface StudioContractField {
+  name: string;
+  number?: number;
+  required: boolean;
+  value: StudioContractValue;
+}
+
+export interface StudioContractScheme {
+  kind: string;
+  location?: string;
+  name?: string;
+  wire_name?: string;
+}
+
+export interface StudioContractType {
+  media_type?: string;
+  name: string;
+  type_key: string;
+  value: StudioContractValue;
+}
+
+export interface StudioContractUnion {
+  flatten: boolean;
+  type_field?: string;
+  untagged: boolean;
+  value_field?: string;
+}
+
+export interface StudioContractValidation {
+  enum_json?: string[];
+  exclusive_maximum?: number;
+  exclusive_minimum?: number;
+  format?: string;
+  max_length?: number;
+  maximum?: number;
+  min_length?: number;
+  minimum?: number;
+  pattern?: string;
+  required_fields?: string[];
+}
+
+export interface StudioContractValue {
+  default_json?: string;
+  description?: string;
+  examples?: StudioContractExample[];
+  fields?: StudioContractField[];
+  item?: StudioContractValue;
+  key?: StudioContractValue;
+  non_nullable_items?: boolean;
+  type: string;
+  type_key?: string;
+  union?: StudioContractUnion;
+  validation?: StudioContractValidation;
+  value?: StudioContractValue;
+}
+
 export interface StudioDecisionItem {
   addresses_finding_id?: string;
   architect_view?: string;
@@ -418,6 +491,7 @@ export interface StudioDesignDocsItem {
 }
 
 export interface StudioFlowBranchItem {
+  diagram_view_key?: string;
   label: string;
   step_keys: string[];
 }
@@ -428,6 +502,8 @@ export interface StudioFlowCallItem {
 }
 
 export interface StudioFlowExampleItem {
+  branch_label?: string;
+  diagram_view_key?: string;
   expect: string;
   input: string;
   key: string;
@@ -441,6 +517,7 @@ export interface StudioFlowItem {
   complete: boolean;
   decisions: StudioDecisionItem[];
   description?: string;
+  diagram_view_key?: string;
   examples: StudioFlowExampleItem[];
   key: string;
   steps: StudioFlowStepItem[];
@@ -479,14 +556,50 @@ export interface StudioFlowStreamEventItem {
   topic: string;
 }
 
-export interface StudioMethodSummaryItem {
+export interface StudioMethodCaller {
+  caller_key: string;
+  relationship_key: string;
+  service_key?: string;
+}
+
+export interface StudioMethodItem {
+  access: StudioContractAccess[];
+  callers: StudioMethodCaller[];
   description?: string;
   doc_symbol: string;
-  errors: string[];
-  kind: "http" | "grpc" | "http_sse" | "grpc_stream" | "mcp_tool" | "mcp_resource";
+  errors: StudioContractError[];
+  exposure_key: string;
+  kind: "http" | "http_sse" | "http_websocket" | "grpc" | "grpc_stream" | "mcp_tool" | "mcp_resource";
   name: string;
-  payload_summary?: string;
-  result_summary?: string;
+  payload?: StudioContractValue;
+  result?: StudioContractValue;
+  streaming_payload?: StudioContractValue;
+  streaming_result?: StudioContractValue;
+  wire: StudioMethodWire;
+}
+
+export interface StudioMethodRoute {
+  path: string;
+  verb: string;
+}
+
+export interface StudioMethodWire {
+  body_attribute?: string;
+  protocol_method?: string;
+  query_map_attribute?: string;
+  request?: StudioContractValue;
+  request_encoding?: string;
+  request_fields: StudioWireField[];
+  resource_mime_type?: string;
+  resource_uri?: string;
+  responses: StudioWireResponse[];
+  routes?: StudioMethodRoute[];
+  stream_request?: StudioContractValue;
+}
+
+export interface StudioModelViewItem {
+  title?: string;
+  view_key: string;
 }
 
 export interface StudioProposedDeltaItem {
@@ -499,19 +612,27 @@ export interface StudioProposedDeltaItem {
   transport?: "grpc" | "http" | "mcp";
 }
 
+export interface StudioPulsePayload {
+  description?: string;
+  type_key?: string;
+  type_name: string;
+}
+
 export interface StudioPulsePoolItem {
   description?: string;
-  jobs: Record<string, string>;
+  jobs: Record<string, StudioPulsePayload>;
   key: string;
   max_queued_jobs: number;
   recovery_grace?: string;
+  types: StudioContractType[];
 }
 
 export interface StudioPulseStreamItem {
   description?: string;
   key: string;
   max_len: number;
-  topics: Record<string, string>;
+  topics: Record<string, StudioPulsePayload>;
+  types: StudioContractType[];
   unbounded: boolean;
 }
 
@@ -524,7 +645,7 @@ export interface StudioServiceContractItem {
   description?: string;
   dispatches: StudioFlowPoolJobItem[];
   doc_file?: string;
-  methods: StudioMethodSummaryItem[];
+  methods: StudioMethodItem[];
   owned_state: string[];
   processes: StudioFlowPoolJobItem[];
   publishes: StudioFlowStreamEventItem[];
@@ -532,6 +653,7 @@ export interface StudioServiceContractItem {
   subscribes: StudioFlowStreamEventItem[];
   title: string;
   transports: string[];
+  types: StudioContractType[];
 }
 
 export interface StudioSnapshotResult {
@@ -552,16 +674,40 @@ export interface StudioSnapshotResult {
   head_verified: boolean;
   layout_json: string;
   model_json: string;
+  proposal_flow_keys: string[];
+  proposal_view_key?: string;
   pulse_pools: StudioPulsePoolItem[];
   pulse_streams: StudioPulseStreamItem[];
   refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
   request_revision?: string;
   service_contracts: StudioServiceContractItem[];
+  services_views: StudioModelViewItem[];
   skeptic_findings: SkepticFindingItem[];
   skeptic_status: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
   stale: boolean;
   subject_kind: "repository_head" | "proposal" | "confirmed";
+  system_context_views: StudioModelViewItem[];
   trace_ticks: TraceTickItem[];
+}
+
+export interface StudioWireField {
+  attribute: string;
+  location: "path" | "query" | "header" | "cookie" | "metadata" | "trailer";
+  required: boolean;
+  value: StudioContractValue;
+  wire_name: string;
+}
+
+export interface StudioWireResponse {
+  attribute?: string;
+  body?: StudioContractValue;
+  code?: number;
+  content_type?: string;
+  description?: string;
+  error_name?: string;
+  fields: StudioWireField[];
+  when_attribute?: string;
+  when_value?: string;
 }
 
 export interface SubmitBriefRequestBody {
@@ -2925,6 +3071,247 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StudioContractAccess": {
+    "type": "object",
+    "required": [
+      "schemes",
+      "scopes"
+    ],
+    "properties": {
+      "schemes": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractScheme"
+        }
+      },
+      "scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractError": {
+    "type": "object",
+    "required": [
+      "name",
+      "value"
+    ],
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "value": {
+        "$ref": "#/$defs/StudioContractValue"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractExample": {
+    "type": "object",
+    "required": [
+      "value_json"
+    ],
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "value_json": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractField": {
+    "type": "object",
+    "required": [
+      "name",
+      "required",
+      "value"
+    ],
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "number": {
+        "type": "integer"
+      },
+      "required": {
+        "type": "boolean"
+      },
+      "value": {
+        "$ref": "#/$defs/StudioContractValue"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractScheme": {
+    "type": "object",
+    "required": [
+      "kind"
+    ],
+    "properties": {
+      "kind": {
+        "type": "string"
+      },
+      "location": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "wire_name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractType": {
+    "type": "object",
+    "required": [
+      "type_key",
+      "name",
+      "value"
+    ],
+    "properties": {
+      "media_type": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "type_key": {
+        "type": "string"
+      },
+      "value": {
+        "$ref": "#/$defs/StudioContractValue"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractUnion": {
+    "type": "object",
+    "required": [
+      "flatten",
+      "untagged"
+    ],
+    "properties": {
+      "flatten": {
+        "type": "boolean"
+      },
+      "type_field": {
+        "type": "string"
+      },
+      "untagged": {
+        "type": "boolean"
+      },
+      "value_field": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractValidation": {
+    "type": "object",
+    "properties": {
+      "enum_json": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "exclusive_maximum": {
+        "type": "number"
+      },
+      "exclusive_minimum": {
+        "type": "number"
+      },
+      "format": {
+        "type": "string"
+      },
+      "max_length": {
+        "type": "integer"
+      },
+      "maximum": {
+        "type": "number"
+      },
+      "min_length": {
+        "type": "integer"
+      },
+      "minimum": {
+        "type": "number"
+      },
+      "pattern": {
+        "type": "string"
+      },
+      "required_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioContractValue": {
+    "type": "object",
+    "required": [
+      "type"
+    ],
+    "properties": {
+      "default_json": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractExample"
+        }
+      },
+      "fields": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractField"
+        }
+      },
+      "item": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "key": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "non_nullable_items": {
+        "type": "boolean"
+      },
+      "type": {
+        "type": "string"
+      },
+      "type_key": {
+        "type": "string"
+      },
+      "union": {
+        "$ref": "#/$defs/StudioContractUnion"
+      },
+      "validation": {
+        "$ref": "#/$defs/StudioContractValidation"
+      },
+      "value": {
+        "$ref": "#/$defs/StudioContractValue"
+      }
+    },
+    "additionalProperties": false
+  },
   "StudioDecisionItem": {
     "type": "object",
     "required": [
@@ -3125,6 +3512,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "step_keys"
     ],
     "properties": {
+      "diagram_view_key": {
+        "type": "string"
+      },
       "label": {
         "type": "string"
       },
@@ -3164,6 +3554,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "verification_kind"
     ],
     "properties": {
+      "branch_label": {
+        "type": "string"
+      },
+      "diagram_view_key": {
+        "type": "string"
+      },
       "expect": {
         "type": "string"
       },
@@ -3220,6 +3616,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "description": {
+        "type": "string"
+      },
+      "diagram_view_key": {
         "type": "string"
       },
       "examples": {
@@ -3374,15 +3773,50 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StudioMethodSummaryItem": {
+  "StudioMethodCaller": {
+    "type": "object",
+    "required": [
+      "caller_key",
+      "relationship_key"
+    ],
+    "properties": {
+      "caller_key": {
+        "type": "string"
+      },
+      "relationship_key": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioMethodItem": {
     "type": "object",
     "required": [
       "name",
+      "exposure_key",
       "kind",
       "errors",
+      "access",
+      "wire",
+      "callers",
       "doc_symbol"
     ],
     "properties": {
+      "access": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractAccess"
+        }
+      },
+      "callers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioMethodCaller"
+        }
+      },
       "description": {
         "type": "string"
       },
@@ -3392,15 +3826,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "errors": {
         "type": "array",
         "items": {
-          "type": "string"
+          "$ref": "#/$defs/StudioContractError"
         }
+      },
+      "exposure_key": {
+        "type": "string"
       },
       "kind": {
         "type": "string",
         "enum": [
           "http",
-          "grpc",
           "http_sse",
+          "http_websocket",
+          "grpc",
           "grpc_stream",
           "mcp_tool",
           "mcp_resource"
@@ -3409,10 +3847,102 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "name": {
         "type": "string"
       },
-      "payload_summary": {
+      "payload": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "result": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "streaming_payload": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "streaming_result": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "wire": {
+        "$ref": "#/$defs/StudioMethodWire"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioMethodRoute": {
+    "type": "object",
+    "required": [
+      "verb",
+      "path"
+    ],
+    "properties": {
+      "path": {
         "type": "string"
       },
-      "result_summary": {
+      "verb": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioMethodWire": {
+    "type": "object",
+    "required": [
+      "request_fields",
+      "responses"
+    ],
+    "properties": {
+      "body_attribute": {
+        "type": "string"
+      },
+      "protocol_method": {
+        "type": "string"
+      },
+      "query_map_attribute": {
+        "type": "string"
+      },
+      "request": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "request_encoding": {
+        "type": "string"
+      },
+      "request_fields": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioWireField"
+        }
+      },
+      "resource_mime_type": {
+        "type": "string"
+      },
+      "resource_uri": {
+        "type": "string"
+      },
+      "responses": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioWireResponse"
+        }
+      },
+      "routes": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioMethodRoute"
+        }
+      },
+      "stream_request": {
+        "$ref": "#/$defs/StudioContractValue"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioModelViewItem": {
+    "type": "object",
+    "required": [
+      "view_key"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "view_key": {
         "type": "string"
       }
     },
@@ -3472,12 +4002,31 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StudioPulsePayload": {
+    "type": "object",
+    "required": [
+      "type_name"
+    ],
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "type_key": {
+        "type": "string"
+      },
+      "type_name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "StudioPulsePoolItem": {
     "type": "object",
     "required": [
       "key",
       "max_queued_jobs",
-      "jobs"
+      "jobs",
+      "types"
     ],
     "properties": {
       "description": {
@@ -3486,7 +4035,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "jobs": {
         "type": "object",
         "additionalProperties": {
-          "type": "string"
+          "$ref": "#/$defs/StudioPulsePayload"
         }
       },
       "key": {
@@ -3498,6 +4047,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "recovery_grace": {
         "type": "string"
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractType"
+        }
       }
     },
     "additionalProperties": false
@@ -3508,7 +4063,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "key",
       "max_len",
       "unbounded",
-      "topics"
+      "topics",
+      "types"
     ],
     "properties": {
       "description": {
@@ -3524,7 +4080,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "topics": {
         "type": "object",
         "additionalProperties": {
-          "type": "string"
+          "$ref": "#/$defs/StudioPulsePayload"
+        }
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractType"
         }
       },
       "unbounded": {
@@ -3542,6 +4104,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "area_keys",
       "owned_state",
       "methods",
+      "types",
       "agents",
       "agent_tools",
       "publishes",
@@ -3593,7 +4156,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "methods": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioMethodSummaryItem"
+          "$ref": "#/$defs/StudioMethodItem"
         }
       },
       "owned_state": {
@@ -3631,6 +4194,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioContractType"
+        }
       }
     },
     "additionalProperties": false
@@ -3644,10 +4213,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "stale",
       "diagnostics",
       "model_json",
+      "system_context_views",
+      "services_views",
       "layout_json",
       "baseline_layout_dirty",
       "areas",
       "flows",
+      "proposal_flow_keys",
       "decisions",
       "decision_answers",
       "skeptic_status",
@@ -3739,6 +4311,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "model_json": {
         "type": "string"
       },
+      "proposal_flow_keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "proposal_view_key": {
+        "type": "string"
+      },
       "pulse_pools": {
         "type": "array",
         "items": {
@@ -3770,6 +4351,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioServiceContractItem"
         }
       },
+      "services_views": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioModelViewItem"
+        }
+      },
       "skeptic_findings": {
         "type": "array",
         "items": {
@@ -3798,11 +4385,92 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "confirmed"
         ]
       },
+      "system_context_views": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioModelViewItem"
+        }
+      },
       "trace_ticks": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/TraceTickItem"
         }
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioWireField": {
+    "type": "object",
+    "required": [
+      "location",
+      "attribute",
+      "wire_name",
+      "required",
+      "value"
+    ],
+    "properties": {
+      "attribute": {
+        "type": "string"
+      },
+      "location": {
+        "type": "string",
+        "enum": [
+          "path",
+          "query",
+          "header",
+          "cookie",
+          "metadata",
+          "trailer"
+        ]
+      },
+      "required": {
+        "type": "boolean"
+      },
+      "value": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "wire_name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioWireResponse": {
+    "type": "object",
+    "required": [
+      "fields"
+    ],
+    "properties": {
+      "attribute": {
+        "type": "string"
+      },
+      "body": {
+        "$ref": "#/$defs/StudioContractValue"
+      },
+      "code": {
+        "type": "integer"
+      },
+      "content_type": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "error_name": {
+        "type": "string"
+      },
+      "fields": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioWireField"
+        }
+      },
+      "when_attribute": {
+        "type": "string"
+      },
+      "when_value": {
+        "type": "string"
       }
     },
     "additionalProperties": false

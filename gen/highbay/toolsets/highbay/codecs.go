@@ -9263,7 +9263,52 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("model_json")},
 		JSONType:    "string",
-		Description: "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+		Description: "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views")},
+		JSONType:    "array",
+		Description: "Authored System context views in model order. Empty when there is no System context view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authored System context views in model order. Empty when there is no System context view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views"), tools.DynamicField{}, tools.FixedField("view_key")},
+		JSONType:    "string",
+		Description: "Exact key to pass to the Model viewer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Authored title that describes the view's scope.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views")},
+		JSONType:    "array",
+		Description: "Authored Services views in model order. Empty when there is no Services view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authored Services views in model order. Empty when there is no Services view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views"), tools.DynamicField{}, tools.FixedField("view_key")},
+		JSONType:    "string",
+		Description: "Exact key to pass to the Model viewer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Authored title that describes the view's scope.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposal_view_key")},
+		JSONType:    "string",
+		Description: "Exact Model view for elements and connections reached by this proposal, when any are known.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("layout_json")},
@@ -9339,6 +9384,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("description")},
 		JSONType:    "string",
 		Description: "Optional summary of the Flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("diagram_view_key")},
+		JSONType:    "string",
+		Description: "Exact Model dynamic view for the trunk path when at least one step is bound to the model.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
@@ -9546,6 +9596,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Ordered step keys declared inside this branch.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches"), tools.DynamicField{}, tools.FixedField("diagram_view_key")},
+		JSONType:    "string",
+		Description: "Exact Model dynamic view for this alternate path when at least one step is bound to the model.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete per-flow Examples.",
@@ -9579,6 +9634,16 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("step_values"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Concrete intermediate payloads or observations keyed by step_key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("branch_label")},
+		JSONType:    "string",
+		Description: "Exact alternate path when the example names steps in a single branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("diagram_view_key")},
+		JSONType:    "string",
+		Description: "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expect")},
@@ -9709,6 +9774,16 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("no_structural_change")},
 		JSONType:    "boolean",
 		Description: "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposal_flow_keys")},
+		JSONType:    "array",
+		Description: "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposal_flow_keys"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
@@ -10158,17 +10233,22 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods")},
 		JSONType:    "array",
-		Description: "Declared HTTP/gRPC methods and MCP tools.",
+		Description: "Declared HTTP/gRPC methods and MCP tools and resources.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Declared HTTP/gRPC methods and MCP tools.",
+		Description: "Declared HTTP/gRPC methods and MCP tools and resources.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("name")},
 		JSONType:    "string",
 		Description: "Method or tool name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("exposure_key")},
+		JSONType:    "string",
+		Description: "Stable transport kind and operation name within this service.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("kind")},
@@ -10181,29 +10261,2379 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Concise domain description.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload_summary")},
-		JSONType:    "string",
-		Description: "Compact payload type/field summary.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload")},
+		JSONType:    "object",
+		Description: "Initial Goa method input.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result_summary")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("type")},
 		JSONType:    "string",
-		Description: "Compact result type/field summary.",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("payload"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result")},
+		JSONType:    "object",
+		Description: "Goa method result outside the stream, when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("result"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload")},
+		JSONType:    "object",
+		Description: "Value received in each client stream item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_payload"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result")},
+		JSONType:    "object",
+		Description: "Value sent in each server stream item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("streaming_result"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors")},
 		JSONType:    "array",
-		Description: "Declared domain error names.",
+		Description: "Declared errors for this exposure.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Declared errors for this exposure.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("name")},
 		JSONType:    "string",
-		Description: "Declared domain error names.",
+		Description: "Declared error name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Condition that causes the service to return the error.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape of the error payload.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("errors"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access")},
+		JSONType:    "array",
+		Description: "Alternative security requirements declared for this exposure.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Alternative security requirements declared for this exposure.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("schemes")},
+		JSONType:    "array",
+		Description: "Authentication schemes required together.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("schemes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authentication schemes required together.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("schemes"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Declared scheme name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("schemes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Goa scheme kind.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("schemes"), tools.DynamicField{}, tools.FixedField("location")},
+		JSONType:    "string",
+		Description: "Location of the credential on the wire.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("schemes"), tools.DynamicField{}, tools.FixedField("wire_name")},
+		JSONType:    "string",
+		Description: "Credential field name at that location.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("scopes")},
+		JSONType:    "array",
+		Description: "Scopes required by the design for this alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("access"), tools.DynamicField{}, tools.FixedField("scopes"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Scopes required by the design for this alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire")},
+		JSONType:    "object",
+		Description: "Names and shapes that this transport exchanges.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("routes")},
+		JSONType:    "array",
+		Description: "HTTP routes, including inherited path prefixes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("routes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "HTTP routes, including inherited path prefixes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("routes"), tools.DynamicField{}, tools.FixedField("verb")},
+		JSONType:    "string",
+		Description: "HTTP verb.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("routes"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Full route with its declared parameter names.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields")},
+		JSONType:    "array",
+		Description: "Path, query, cookie, header, or metadata mappings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Path, query, cookie, header, or metadata mappings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("location")},
+		JSONType:    "string",
+		Description: "Part of the message carrying the field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("attribute")},
+		JSONType:    "string",
+		Description: "Name in the Goa payload, result or error.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("wire_name")},
+		JSONType:    "string",
+		Description: "Name transmitted by the client or server.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether this transport field must be present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field type and constraints.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request")},
+		JSONType:    "object",
+		Description: "Body, params, or initial request message.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request")},
+		JSONType:    "object",
+		Description: "Request item as encoded on the stream.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("stream_request"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("body_attribute")},
+		JSONType:    "string",
+		Description: "Payload field used as the whole request body.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("query_map_attribute")},
+		JSONType:    "string",
+		Description: "Payload field receiving the query map, or the empty string for the entire payload.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("request_encoding")},
+		JSONType:    "string",
+		Description: "Declared multipart, URL-encoded or raw request body.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses")},
+		JSONType:    "array",
+		Description: "Success and declared error responses for this exposure.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Success and declared error responses for this exposure.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "integer",
+		Description: "HTTP status, gRPC status, or JSON-RPC error code when assigned.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("error_name")},
+		JSONType:    "string",
+		Description: "Declared Goa error returned by this response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Condition or purpose of the response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("content_type")},
+		JSONType:    "string",
+		Description: "Declared response media type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("attribute")},
+		JSONType:    "string",
+		Description: "Result or error field used as the entire body.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("when_attribute")},
+		JSONType:    "string",
+		Description: "Result field that selects this response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("when_value")},
+		JSONType:    "string",
+		Description: "Value of that field for which the response is selected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Mapped response headers, cookies, or trailers.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Mapped response headers, cookies, or trailers.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("location")},
+		JSONType:    "string",
+		Description: "Part of the message carrying the field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("attribute")},
+		JSONType:    "string",
+		Description: "Name in the Goa payload, result or error.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("wire_name")},
+		JSONType:    "string",
+		Description: "Name transmitted by the client or server.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether this transport field must be present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field type and constraints.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body")},
+		JSONType:    "object",
+		Description: "Response body or message shape.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("responses"), tools.DynamicField{}, tools.FixedField("body"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("protocol_method")},
+		JSONType:    "string",
+		Description: "MCP request method that selects the tool or resource.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("resource_uri")},
+		JSONType:    "string",
+		Description: "Address of a declared MCP resource.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("wire"), tools.FixedField("resource_mime_type")},
+		JSONType:    "string",
+		Description: "Media type of a declared MCP resource.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("callers")},
+		JSONType:    "array",
+		Description: "Model relationships that call this operation on this transport.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("callers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Model relationships that call this operation on this transport.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("callers"), tools.DynamicField{}, tools.FixedField("caller_key")},
+		JSONType:    "string",
+		Description: "Model key of the caller.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("callers"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Goa service key when the caller is bound to a service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("callers"), tools.DynamicField{}, tools.FixedField("relationship_key")},
+		JSONType:    "string",
+		Description: "Model relationship key for the declared call.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("methods"), tools.DynamicField{}, tools.FixedField("doc_symbol")},
 		JSONType:    "string",
 		Description: "@method:<svc>.<op> symbol anchor.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types")},
+		JSONType:    "array",
+		Description: "Named types used by this service's method exposures.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Named types used by this service's method exposures.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key used by named values in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Declared Goa type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("media_type")},
+		JSONType:    "string",
+		Description: "Media type identifier of a Goa result type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape, validations, and examples of the type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("agents")},
@@ -10523,12 +12953,242 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics")},
 		JSONType:    "object",
-		Description: "Map of topic name to Goa payload type name.",
+		Description: "Evaluated payload contract for each topic name.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Evaluated payload contract for each topic name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics"), tools.DynamicField{}, tools.FixedField("type_name")},
 		JSONType:    "string",
-		Description: "Map of topic name to Goa payload type name.",
+		Description: "Goa type name given by the Pulse declaration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics"), tools.DynamicField{}, tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Named type definition in the stream or worker pool's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("topics"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "When the event is published or what the worker does.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types")},
+		JSONType:    "array",
+		Description: "Named values in the stream's topic payloads.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Named values in the stream's topic payloads.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key used by named values in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Declared Goa type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("media_type")},
+		JSONType:    "string",
+		Description: "Media type identifier of a Goa result type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape, validations, and examples of the type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools")},
@@ -10563,12 +13223,242 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs")},
 		JSONType:    "object",
-		Description: "Map of job type to Goa payload type name.",
+		Description: "Evaluated payload contract for each job type.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Evaluated payload contract for each job type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs"), tools.DynamicField{}, tools.FixedField("type_name")},
 		JSONType:    "string",
-		Description: "Map of job type to Goa payload type name.",
+		Description: "Goa type name given by the Pulse declaration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs"), tools.DynamicField{}, tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Named type definition in the stream or worker pool's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("jobs"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "When the event is published or what the worker does.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types")},
+		JSONType:    "array",
+		Description: "Named values in the pool's job payloads.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Named values in the pool's job payloads.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key used by named values in this service.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Declared Goa type name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("media_type")},
+		JSONType:    "string",
+		Description: "Media type identifier of a Goa result type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape, validations, and examples of the type.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type")},
+		JSONType:    "string",
+		Description: "Goa type name, or named for a type reference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("type_key")},
+		JSONType:    "string",
+		Description: "Key of the named definition in the service's types.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Description of this use of the value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields")},
+		JSONType:    "array",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Object fields or union alternatives in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Evaluated field or alternative name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("required")},
+		JSONType:    "boolean",
+		Description: "Whether the enclosing object requires this field.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "Protobuf field number when the declaration assigns one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("fields"), tools.DynamicField{}, tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Evaluated field or alternative value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("item")},
+		JSONType:    "object",
+		Description: "Shape and validation of each array item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("key")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Shape and validation of each map value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("non_nullable_items")},
+		JSONType:    "boolean",
+		Description: "Whether the declaration rules out null array items.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union")},
+		JSONType:    "object",
+		Description: "How the declaration identifies a union alternative.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("type_field")},
+		JSONType:    "string",
+		Description: "Name of the discriminator field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("value_field")},
+		JSONType:    "string",
+		Description: "Name of the value field when used.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("flatten")},
+		JSONType:    "boolean",
+		Description: "Whether the discriminator is written beside the selected value's fields.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("union"), tools.FixedField("untagged")},
+		JSONType:    "boolean",
+		Description: "Whether the selected value is written without a discriminator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation")},
+		JSONType:    "object",
+		Description: "Validation declared on this value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json")},
+		JSONType:    "array",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("enum_json"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Allowed values encoded as JSON.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Goa format name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("pattern")},
+		JSONType:    "string",
+		Description: "Required regular expression.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("minimum")},
+		JSONType:    "number",
+		Description: "Inclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("maximum")},
+		JSONType:    "number",
+		Description: "Inclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_minimum")},
+		JSONType:    "number",
+		Description: "Exclusive lower bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("exclusive_maximum")},
+		JSONType:    "number",
+		Description: "Exclusive upper bound.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("min_length")},
+		JSONType:    "integer",
+		Description: "Minimum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("max_length")},
+		JSONType:    "integer",
+		Description: "Maximum length.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields")},
+		JSONType:    "array",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("validation"), tools.FixedField("required_fields"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Required fields on this use of a named object.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("default_json")},
+		JSONType:    "string",
+		Description: "The declared default encoded as JSON, including zero or false when declared.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Examples attached to this value by the design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Example caption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "What the example demonstrates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_pools"), tools.DynamicField{}, tools.FixedField("types"), tools.DynamicField{}, tools.FixedField("value"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("value_json")},
+		JSONType:    "string",
+		Description: "Example value encoded as JSON.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_docs")},
@@ -25860,6 +28750,7 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		RefreshState:        &in.RefreshState,
 		Stale:               &in.Stale,
 		ModelJSON:           &in.ModelJSON,
+		ProposalViewKey:     in.ProposalViewKey,
 		LayoutJSON:          &in.LayoutJSON,
 		BaselineLayoutDirty: &in.BaselineLayoutDirty,
 		SkepticStatus:       &in.SkepticStatus,
@@ -25873,6 +28764,22 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 			continue
 		}
 		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+	}
+	out.SystemContextViews = make([]*toolhttp.StudioModelViewItemTransport, len(in.SystemContextViews))
+	for i, val := range in.SystemContextViews {
+		if val == nil {
+			out.SystemContextViews[i] = nil
+			continue
+		}
+		out.SystemContextViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
+	}
+	out.ServicesViews = make([]*toolhttp.StudioModelViewItemTransport, len(in.ServicesViews))
+	for i, val := range in.ServicesViews {
+		if val == nil {
+			out.ServicesViews[i] = nil
+			continue
+		}
+		out.ServicesViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
 	}
 	out.Areas = make([]*toolhttp.StudioAreaItemTransport, len(in.Areas))
 	for i, val := range in.Areas {
@@ -25889,6 +28796,10 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 			continue
 		}
 		out.Flows[i] = encodeStudioFlowItemToStudioFlowItemTransport(val)
+	}
+	out.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
+	for i, val := range in.ProposalFlowKeys {
+		out.ProposalFlowKeys[i] = val
 	}
 	out.Decisions = make([]*toolhttp.StudioDecisionItemTransport, len(in.Decisions))
 	for i, val := range in.Decisions {
@@ -25994,6 +28905,7 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		RefreshState:        *in.RefreshState,
 		Stale:               *in.Stale,
 		ModelJSON:           *in.ModelJSON,
+		ProposalViewKey:     in.ProposalViewKey,
 		LayoutJSON:          *in.LayoutJSON,
 		BaselineLayoutDirty: *in.BaselineLayoutDirty,
 		SkepticStatus:       *in.SkepticStatus,
@@ -26007,6 +28919,22 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+	}
+	out.SystemContextViews = make([]*StudioModelViewItem, len(in.SystemContextViews))
+	for i, val := range in.SystemContextViews {
+		if val == nil {
+			out.SystemContextViews[i] = nil
+			continue
+		}
+		out.SystemContextViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
+	}
+	out.ServicesViews = make([]*StudioModelViewItem, len(in.ServicesViews))
+	for i, val := range in.ServicesViews {
+		if val == nil {
+			out.ServicesViews[i] = nil
+			continue
+		}
+		out.ServicesViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
 	}
 	out.Areas = make([]*StudioAreaItem, len(in.Areas))
 	for i, val := range in.Areas {
@@ -26023,6 +28951,10 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.Flows[i] = decodeStudioFlowItemTransportToStudioFlowItem(val)
+	}
+	out.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
+	for i, val := range in.ProposalFlowKeys {
+		out.ProposalFlowKeys[i] = val
 	}
 	out.Decisions = make([]*StudioDecisionItem, len(in.Decisions))
 	for i, val := range in.Decisions {
@@ -39550,7 +42482,21 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "model_json":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+				typed[key], "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.",
+			); err != nil {
+				return err
+			}
+		case "proposal_flow_keys":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
+			); err != nil {
+				return err
+			}
+		case "proposal_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model view for elements and connections reached by this proposal, when any are known.",
 			); err != nil {
 				return err
 			}
@@ -39589,6 +42535,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "services_views":
+			if err := validateGetStudioSnapshotResultRootServicesViewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
+			); err != nil {
+				return err
+			}
 		case "skeptic_findings":
 			if err := validateProposeChangeResultEarlyAgreementReviewTransportLateFindingsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39614,6 +42567,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Which subject this snapshot describes.",
+			); err != nil {
+				return err
+			}
+		case "system_context_views":
+			if err := validateGetStudioSnapshotResultRootServicesViewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
 			); err != nil {
 				return err
 			}
@@ -39643,15 +42603,19 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"head_verified",
 				"layout_json",
 				"model_json",
+				"proposal_flow_keys",
+				"proposal_view_key",
 				"pulse_pools",
 				"pulse_streams",
 				"refresh_state",
 				"request_revision",
 				"service_contracts",
+				"services_views",
 				"skeptic_findings",
 				"skeptic_status",
 				"stale",
 				"subject_kind",
+				"system_context_views",
 				"trace_ticks",
 			})
 		}
@@ -40643,6 +43607,13 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "diagram_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model dynamic view for the trunk path when at least one step is bound to the model.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -40677,6 +43648,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 				"complete",
 				"decisions",
 				"description",
+				"diagram_view_key",
 				"examples",
 				"key",
 				"steps",
@@ -40731,6 +43703,13 @@ func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "diagram_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model dynamic view for this alternate path when at least one step is bound to the model.",
+			); err != nil {
+				return err
+			}
 		case "label":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -40747,6 +43726,7 @@ func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"diagram_view_key",
 				"label",
 				"step_keys",
 			})
@@ -40799,6 +43779,20 @@ func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "branch_label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact alternate path when the example names steps in a single branch.",
+			); err != nil {
+				return err
+			}
+		case "diagram_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.",
+			); err != nil {
+				return err
+			}
 		case "expect":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -40843,6 +43837,8 @@ func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"branch_label",
+				"diagram_view_key",
 				"expect",
 				"input",
 				"key",
@@ -41315,9 +44311,9 @@ func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path s
 				return err
 			}
 		case "jobs":
-			if err := validateProposeChangeResultRootAnswersJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Map of job type to Goa payload type name.",
+				typed[key], "Evaluated payload contract for each job type.",
 			); err != nil {
 				return err
 			}
@@ -41342,6 +44338,13 @@ func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path s
 			); err != nil {
 				return err
 			}
+		case "types":
+			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named values in the pool's job payloads.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"description",
@@ -41349,8 +44352,642 @@ func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJSONValue(path s
 				"key",
 				"max_queued_jobs",
 				"recovery_grace",
+				"types",
 			})
 		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateGetStudioSnapshotResultStudioPulsePayloadTransportJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioPulsePayloadTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePayloadTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the event is published or what the worker does.",
+			); err != nil {
+				return err
+			}
+		case "type_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named type definition in the stream or worker pool's types.",
+			); err != nil {
+				return err
+			}
+		case "type_name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa type name given by the Pulse declaration.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"type_key",
+				"type_name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioContractTypeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractTypeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractTypeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "media_type":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Media type identifier of a Goa result type.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared Goa type name.",
+			); err != nil {
+				return err
+			}
+		case "type_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key used by named values in this service.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape, validations, and examples of the type.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"media_type",
+				"name",
+				"type_key",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractValueTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "default_json":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The declared default encoded as JSON, including zero or false when declared.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Description of this use of the value.",
+			); err != nil {
+				return err
+			}
+		case "examples":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportExamplesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Examples attached to this value by the design.",
+			); err != nil {
+				return err
+			}
+		case "fields":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportFieldsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Object fields or union alternatives in declaration order.",
+			); err != nil {
+				return err
+			}
+		case "item":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape and validation of each array item.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape and validation of each map key.",
+			); err != nil {
+				return err
+			}
+		case "non_nullable_items":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the declaration rules out null array items.",
+			); err != nil {
+				return err
+			}
+		case "type":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa type name, or named for a type reference.",
+			); err != nil {
+				return err
+			}
+		case "type_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the named definition in the service's types.",
+			); err != nil {
+				return err
+			}
+		case "union":
+			if err := validateGetStudioSnapshotResultStudioContractUnionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the declaration identifies a union alternative.",
+			); err != nil {
+				return err
+			}
+		case "validation":
+			if err := validateGetStudioSnapshotResultStudioContractValidationTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Validation declared on this value.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape and validation of each map value.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"default_json",
+				"description",
+				"examples",
+				"fields",
+				"item",
+				"key",
+				"non_nullable_items",
+				"type",
+				"type_key",
+				"union",
+				"validation",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractValueTransportExamplesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractValueTransportExamplesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioContractExampleTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractExampleTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractExampleTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the example demonstrates.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Example caption.",
+			); err != nil {
+				return err
+			}
+		case "value_json":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Example value encoded as JSON.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"summary",
+				"value_json",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractValueTransportFieldsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractValueTransportFieldsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioContractFieldTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractFieldTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractFieldTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated field or alternative name.",
+			); err != nil {
+				return err
+			}
+		case "number":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Protobuf field number when the declaration assigns one.",
+			); err != nil {
+				return err
+			}
+		case "required":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the enclosing object requires this field.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated field or alternative value.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"name",
+				"number",
+				"required",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractUnionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractUnionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flatten":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the discriminator is written beside the selected value's fields.",
+			); err != nil {
+				return err
+			}
+		case "type_field":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the discriminator field when used.",
+			); err != nil {
+				return err
+			}
+		case "untagged":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the selected value is written without a discriminator.",
+			); err != nil {
+				return err
+			}
+		case "value_field":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the value field when used.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flatten",
+				"type_field",
+				"untagged",
+				"value_field",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractValidationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractValidationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "enum_json":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Allowed values encoded as JSON.",
+			); err != nil {
+				return err
+			}
+		case "exclusive_maximum":
+			if err := validateNumberJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exclusive upper bound.",
+			); err != nil {
+				return err
+			}
+		case "exclusive_minimum":
+			if err := validateNumberJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exclusive lower bound.",
+			); err != nil {
+				return err
+			}
+		case "format":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa format name.",
+			); err != nil {
+				return err
+			}
+		case "max_length":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Maximum length.",
+			); err != nil {
+				return err
+			}
+		case "maximum":
+			if err := validateNumberJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Inclusive upper bound.",
+			); err != nil {
+				return err
+			}
+		case "min_length":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Minimum length.",
+			); err != nil {
+				return err
+			}
+		case "minimum":
+			if err := validateNumberJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Inclusive lower bound.",
+			); err != nil {
+				return err
+			}
+		case "pattern":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Required regular expression.",
+			); err != nil {
+				return err
+			}
+		case "required_fields":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Required fields on this use of a named object.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"enum_json",
+				"exclusive_maximum",
+				"exclusive_minimum",
+				"format",
+				"max_length",
+				"maximum",
+				"min_length",
+				"minimum",
+				"pattern",
+				"required_fields",
+			})
+		}
+	}
+	return nil
+}
+
+// validateNumberJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateNumberJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "number", "null", description)
+	}
+	_, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "number", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -41421,9 +45058,16 @@ func validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(path
 				return err
 			}
 		case "topics":
-			if err := validateProposeChangeResultRootAnswersJSONValue(
+			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportJobsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Map of topic name to Goa payload type name.",
+				typed[key], "Evaluated payload contract for each topic name.",
+			); err != nil {
+				return err
+			}
+		case "types":
+			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named values in the stream's topic payloads.",
 			); err != nil {
 				return err
 			}
@@ -41440,6 +45084,7 @@ func validateGetStudioSnapshotResultStudioPulseStreamItemTransportJSONValue(path
 				"key",
 				"max_len",
 				"topics",
+				"types",
 				"unbounded",
 			})
 		}
@@ -41550,7 +45195,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 		case "methods":
 			if err := validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Declared HTTP/gRPC methods and MCP tools.",
+				typed[key], "Declared HTTP/gRPC methods and MCP tools and resources.",
 			); err != nil {
 				return err
 			}
@@ -41603,6 +45248,13 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 			); err != nil {
 				return err
 			}
+		case "types":
+			if err := validateGetStudioSnapshotResultStudioPulsePoolItemTransportTypesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named types used by this service's method exposures.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"agent_tools",
@@ -41621,6 +45273,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportJSONValue(
 				"subscribes",
 				"title",
 				"transports",
+				"types",
 			})
 		}
 	}
@@ -41741,7 +45394,7 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSO
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -41751,8 +45404,392 @@ func validateGetStudioSnapshotResultStudioServiceContractItemTransportMethodsJSO
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "access":
+			if err := validateGetStudioSnapshotResultStudioMethodItemTransportAccessJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Alternative security requirements declared for this exposure.",
+			); err != nil {
+				return err
+			}
+		case "callers":
+			if err := validateGetStudioSnapshotResultStudioMethodItemTransportCallersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model relationships that call this operation on this transport.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise domain description.",
+			); err != nil {
+				return err
+			}
+		case "doc_symbol":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "@method:<svc>.<op> symbol anchor.",
+			); err != nil {
+				return err
+			}
+		case "errors":
+			if err := validateGetStudioSnapshotResultStudioMethodItemTransportErrorsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared errors for this exposure.",
+			); err != nil {
+				return err
+			}
+		case "exposure_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable transport kind and operation name within this service.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Transport/exposure kind.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method or tool name.",
+			); err != nil {
+				return err
+			}
+		case "payload":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Initial Goa method input.",
+			); err != nil {
+				return err
+			}
+		case "result":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa method result outside the stream, when declared.",
+			); err != nil {
+				return err
+			}
+		case "streaming_payload":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Value received in each client stream item.",
+			); err != nil {
+				return err
+			}
+		case "streaming_result":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Value sent in each server stream item.",
+			); err != nil {
+				return err
+			}
+		case "wire":
+			if err := validateGetStudioSnapshotResultStudioMethodWireTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Names and shapes that this transport exchanges.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"access",
+				"callers",
+				"description",
+				"doc_symbol",
+				"errors",
+				"exposure_key",
+				"kind",
+				"name",
+				"payload",
+				"result",
+				"streaming_payload",
+				"streaming_result",
+				"wire",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodItemTransportAccessJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodItemTransportAccessJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioContractAccessTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractAccessTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractAccessTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "schemes":
+			if err := validateGetStudioSnapshotResultStudioContractAccessTransportSchemesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authentication schemes required together.",
+			); err != nil {
+				return err
+			}
+		case "scopes":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Scopes required by the design for this alternative.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"schemes",
+				"scopes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractAccessTransportSchemesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractAccessTransportSchemesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioContractSchemeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractSchemeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractSchemeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa scheme kind.",
+			); err != nil {
+				return err
+			}
+		case "location":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Location of the credential on the wire.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared scheme name.",
+			); err != nil {
+				return err
+			}
+		case "wire_name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Credential field name at that location.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"kind",
+				"location",
+				"name",
+				"wire_name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodItemTransportCallersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodItemTransportCallersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioMethodCallerTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodCallerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodCallerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "caller_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model key of the caller.",
+			); err != nil {
+				return err
+			}
+		case "relationship_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model relationship key for the declared call.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa service key when the caller is bound to a service.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"caller_key",
+				"relationship_key",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodItemTransportErrorsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodItemTransportErrorsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioContractErrorTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioContractErrorTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioContractErrorTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -41774,61 +45811,497 @@ func validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue(pa
 		case "description":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise domain description.",
-			); err != nil {
-				return err
-			}
-		case "doc_symbol":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "@method:<svc>.<op> symbol anchor.",
-			); err != nil {
-				return err
-			}
-		case "errors":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Declared domain error names.",
-			); err != nil {
-				return err
-			}
-		case "kind":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Transport/exposure kind.",
+				typed[key], "Condition that causes the service to return the error.",
 			); err != nil {
 				return err
 			}
 		case "name":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Method or tool name.",
+				typed[key], "Declared error name.",
 			); err != nil {
 				return err
 			}
-		case "payload_summary":
-			if err := validateStringJSONValue(
+		case "value":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Compact payload type/field summary.",
-			); err != nil {
-				return err
-			}
-		case "result_summary":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Compact result type/field summary.",
+				typed[key], "Shape of the error payload.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"description",
-				"doc_symbol",
-				"errors",
-				"kind",
 				"name",
-				"payload_summary",
-				"result_summary",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodWireTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodWireTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "body_attribute":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Payload field used as the whole request body.",
+			); err != nil {
+				return err
+			}
+		case "protocol_method":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "MCP request method that selects the tool or resource.",
+			); err != nil {
+				return err
+			}
+		case "query_map_attribute":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Payload field receiving the query map, or the empty string for the entire payload.",
+			); err != nil {
+				return err
+			}
+		case "request":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Body, params, or initial request message.",
+			); err != nil {
+				return err
+			}
+		case "request_encoding":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared multipart, URL-encoded or raw request body.",
+			); err != nil {
+				return err
+			}
+		case "request_fields":
+			if err := validateGetStudioSnapshotResultStudioMethodWireTransportRequestFieldsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path, query, cookie, header, or metadata mappings.",
+			); err != nil {
+				return err
+			}
+		case "resource_mime_type":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Media type of a declared MCP resource.",
+			); err != nil {
+				return err
+			}
+		case "resource_uri":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Address of a declared MCP resource.",
+			); err != nil {
+				return err
+			}
+		case "responses":
+			if err := validateGetStudioSnapshotResultStudioMethodWireTransportResponsesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Success and declared error responses for this exposure.",
+			); err != nil {
+				return err
+			}
+		case "routes":
+			if err := validateGetStudioSnapshotResultStudioMethodWireTransportRoutesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "HTTP routes, including inherited path prefixes.",
+			); err != nil {
+				return err
+			}
+		case "stream_request":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Request item as encoded on the stream.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"body_attribute",
+				"protocol_method",
+				"query_map_attribute",
+				"request",
+				"request_encoding",
+				"request_fields",
+				"resource_mime_type",
+				"resource_uri",
+				"responses",
+				"routes",
+				"stream_request",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodWireTransportRequestFieldsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodWireTransportRequestFieldsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioWireFieldTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioWireFieldTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioWireFieldTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attribute":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name in the Goa payload, result or error.",
+			); err != nil {
+				return err
+			}
+		case "location":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Part of the message carrying the field.",
+			); err != nil {
+				return err
+			}
+		case "required":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether this transport field must be present.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated field type and constraints.",
+			); err != nil {
+				return err
+			}
+		case "wire_name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name transmitted by the client or server.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attribute",
+				"location",
+				"required",
+				"value",
+				"wire_name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodWireTransportResponsesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodWireTransportResponsesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioWireResponseTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioWireResponseTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioWireResponseTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attribute":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Result or error field used as the entire body.",
+			); err != nil {
+				return err
+			}
+		case "body":
+			if err := validateGetStudioSnapshotResultStudioContractValueTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Response body or message shape.",
+			); err != nil {
+				return err
+			}
+		case "code":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "HTTP status, gRPC status, or JSON-RPC error code when assigned.",
+			); err != nil {
+				return err
+			}
+		case "content_type":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared response media type.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Condition or purpose of the response.",
+			); err != nil {
+				return err
+			}
+		case "error_name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared Goa error returned by this response.",
+			); err != nil {
+				return err
+			}
+		case "fields":
+			if err := validateGetStudioSnapshotResultStudioMethodWireTransportRequestFieldsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Mapped response headers, cookies, or trailers.",
+			); err != nil {
+				return err
+			}
+		case "when_attribute":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Result field that selects this response.",
+			); err != nil {
+				return err
+			}
+		case "when_value":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Value of that field for which the response is selected.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attribute",
+				"body",
+				"code",
+				"content_type",
+				"description",
+				"error_name",
+				"fields",
+				"when_attribute",
+				"when_value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodWireTransportRoutesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodWireTransportRoutesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioMethodRouteTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioMethodRouteTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioMethodRouteTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full route with its declared parameter names.",
+			); err != nil {
+				return err
+			}
+		case "verb":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "HTTP verb.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"path",
+				"verb",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootServicesViewsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootServicesViewsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored title that describes the view's scope.",
+			); err != nil {
+				return err
+			}
+		case "view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact key to pass to the Model viewer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"title",
+				"view_key",
 			})
 		}
 	}
@@ -44131,6 +48604,14 @@ func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *St
 
 	return res
 }
+func decodeStudioModelViewItemTransportToStudioModelViewItem(v *toolhttp.StudioModelViewItemTransport) *StudioModelViewItem {
+	res := &StudioModelViewItem{
+		ViewKey: *v.ViewKey,
+		Title:   v.Title,
+	}
+
+	return res
+}
 func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTransport) *StudioAreaItem {
 	res := &StudioAreaItem{
 		Key:          *v.Key,
@@ -44147,10 +48628,11 @@ func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTra
 }
 func decodeStudioFlowItemTransportToStudioFlowItem(v *toolhttp.StudioFlowItemTransport) *StudioFlowItem {
 	res := &StudioFlowItem{
-		Key:         *v.Key,
-		Title:       *v.Title,
-		Description: v.Description,
-		Complete:    *v.Complete,
+		Key:            *v.Key,
+		Title:          *v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       *v.Complete,
 	}
 	res.Steps = make([]*StudioFlowStepItem, len(v.Steps))
 	for i, val := range v.Steps {
@@ -44272,7 +48754,8 @@ func decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(v *toolhttp.Stu
 }
 func decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(v *toolhttp.StudioFlowBranchItemTransport) *StudioFlowBranchItem {
 	res := &StudioFlowBranchItem{
-		Label: *v.Label,
+		Label:          *v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -44286,6 +48769,8 @@ func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *toolhttp.Stu
 		Key:              *v.Key,
 		Title:            *v.Title,
 		Input:            *v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           *v.Expect,
 		VerificationKind: *v.VerificationKind,
 	}
@@ -44441,13 +48926,21 @@ func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *tool
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*StudioMethodSummaryItem, len(v.Methods))
+	res.Methods = make([]*StudioMethodItem, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(val)
+		res.Methods[i] = decodeStudioMethodItemTransportToStudioMethodItem(val)
+	}
+	res.Types = make([]*StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 	}
 	res.Agents = make([]*AgentPolicyItem, len(v.Agents))
 	for i, val := range v.Agents {
@@ -44508,19 +49001,294 @@ func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *tool
 
 	return res
 }
-func decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(v *toolhttp.StudioMethodSummaryItemTransport) *StudioMethodSummaryItem {
-	res := &StudioMethodSummaryItem{
-		Name:           *v.Name,
-		Kind:           *v.Kind,
-		Description:    v.Description,
-		PayloadSummary: v.PayloadSummary,
-		ResultSummary:  v.ResultSummary,
-		DocSymbol:      *v.DocSymbol,
+func decodeStudioMethodItemTransportToStudioMethodItem(v *toolhttp.StudioMethodItemTransport) *StudioMethodItem {
+	res := &StudioMethodItem{
+		Name:        *v.Name,
+		ExposureKey: *v.ExposureKey,
+		Kind:        *v.Kind,
+		Description: v.Description,
+		DocSymbol:   *v.DocSymbol,
 	}
-	res.Errors = make([]string, len(v.Errors))
+	if v.Payload != nil {
+		res.Payload = decodeStudioContractValueTransportToStudioContractValue(v.Payload)
+	}
+	if v.Result != nil {
+		res.Result = decodeStudioContractValueTransportToStudioContractValue(v.Result)
+	}
+	if v.StreamingPayload != nil {
+		res.StreamingPayload = decodeStudioContractValueTransportToStudioContractValue(v.StreamingPayload)
+	}
+	if v.StreamingResult != nil {
+		res.StreamingResult = decodeStudioContractValueTransportToStudioContractValue(v.StreamingResult)
+	}
+	res.Errors = make([]*StudioContractError, len(v.Errors))
 	for i, val := range v.Errors {
-		res.Errors[i] = val
+		if val == nil {
+			res.Errors[i] = nil
+			continue
+		}
+		res.Errors[i] = decodeStudioContractErrorTransportToStudioContractError(val)
 	}
+	res.Access = make([]*StudioContractAccess, len(v.Access))
+	for i, val := range v.Access {
+		if val == nil {
+			res.Access[i] = nil
+			continue
+		}
+		res.Access[i] = decodeStudioContractAccessTransportToStudioContractAccess(val)
+	}
+	res.Wire = decodeStudioMethodWireTransportToStudioMethodWire(v.Wire)
+	res.Callers = make([]*StudioMethodCaller, len(v.Callers))
+	for i, val := range v.Callers {
+		if val == nil {
+			res.Callers[i] = nil
+			continue
+		}
+		res.Callers[i] = decodeStudioMethodCallerTransportToStudioMethodCaller(val)
+	}
+
+	return res
+}
+func decodeStudioContractValueTransportToStudioContractValue(v *toolhttp.StudioContractValueTransport) *StudioContractValue {
+	res := &StudioContractValue{
+		Type:             *v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*StudioContractField, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = decodeStudioContractFieldTransportToStudioContractField(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = decodeStudioContractValueTransportToStudioContractValue(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = decodeStudioContractValueTransportToStudioContractValue(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = decodeStudioContractUnionTransportToStudioContractUnion(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = decodeStudioContractValidationTransportToStudioContractValidation(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*StudioContractExample, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = decodeStudioContractExampleTransportToStudioContractExample(val)
+		}
+	}
+
+	return res
+}
+func decodeStudioContractFieldTransportToStudioContractField(v *toolhttp.StudioContractFieldTransport) *StudioContractField {
+	res := &StudioContractField{
+		Name:     *v.Name,
+		Required: *v.Required,
+		Number:   v.Number,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+func decodeStudioContractUnionTransportToStudioContractUnion(v *toolhttp.StudioContractUnionTransport) *StudioContractUnion {
+	res := &StudioContractUnion{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    *v.Flatten,
+		Untagged:   *v.Untagged,
+	}
+
+	return res
+}
+func decodeStudioContractValidationTransportToStudioContractValidation(v *toolhttp.StudioContractValidationTransport) *StudioContractValidation {
+	res := &StudioContractValidation{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+func decodeStudioContractExampleTransportToStudioContractExample(v *toolhttp.StudioContractExampleTransport) *StudioContractExample {
+	res := &StudioContractExample{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   *v.ValueJSON,
+	}
+
+	return res
+}
+func decodeStudioContractErrorTransportToStudioContractError(v *toolhttp.StudioContractErrorTransport) *StudioContractError {
+	res := &StudioContractError{
+		Name:        *v.Name,
+		Description: v.Description,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+func decodeStudioContractAccessTransportToStudioContractAccess(v *toolhttp.StudioContractAccessTransport) *StudioContractAccess {
+	res := &StudioContractAccess{}
+	res.Schemes = make([]*StudioContractScheme, len(v.Schemes))
+	for i, val := range v.Schemes {
+		if val == nil {
+			res.Schemes[i] = nil
+			continue
+		}
+		res.Schemes[i] = decodeStudioContractSchemeTransportToStudioContractScheme(val)
+	}
+	res.Scopes = make([]string, len(v.Scopes))
+	for i, val := range v.Scopes {
+		res.Scopes[i] = val
+	}
+
+	return res
+}
+func decodeStudioContractSchemeTransportToStudioContractScheme(v *toolhttp.StudioContractSchemeTransport) *StudioContractScheme {
+	res := &StudioContractScheme{
+		Name:     v.Name,
+		Kind:     *v.Kind,
+		Location: v.Location,
+		WireName: v.WireName,
+	}
+
+	return res
+}
+func decodeStudioMethodWireTransportToStudioMethodWire(v *toolhttp.StudioMethodWireTransport) *StudioMethodWire {
+	res := &StudioMethodWire{
+		BodyAttribute:     v.BodyAttribute,
+		QueryMapAttribute: v.QueryMapAttribute,
+		RequestEncoding:   v.RequestEncoding,
+		ProtocolMethod:    v.ProtocolMethod,
+		ResourceURI:       v.ResourceURI,
+		ResourceMimeType:  v.ResourceMimeType,
+	}
+	if v.Routes != nil {
+		res.Routes = make([]*StudioMethodRoute, len(v.Routes))
+		for i, val := range v.Routes {
+			if val == nil {
+				res.Routes[i] = nil
+				continue
+			}
+			res.Routes[i] = decodeStudioMethodRouteTransportToStudioMethodRoute(val)
+		}
+	}
+	res.RequestFields = make([]*StudioWireField, len(v.RequestFields))
+	for i, val := range v.RequestFields {
+		if val == nil {
+			res.RequestFields[i] = nil
+			continue
+		}
+		res.RequestFields[i] = decodeStudioWireFieldTransportToStudioWireField(val)
+	}
+	if v.Request != nil {
+		res.Request = decodeStudioContractValueTransportToStudioContractValue(v.Request)
+	}
+	if v.StreamRequest != nil {
+		res.StreamRequest = decodeStudioContractValueTransportToStudioContractValue(v.StreamRequest)
+	}
+	res.Responses = make([]*StudioWireResponse, len(v.Responses))
+	for i, val := range v.Responses {
+		if val == nil {
+			res.Responses[i] = nil
+			continue
+		}
+		res.Responses[i] = decodeStudioWireResponseTransportToStudioWireResponse(val)
+	}
+
+	return res
+}
+func decodeStudioMethodRouteTransportToStudioMethodRoute(v *toolhttp.StudioMethodRouteTransport) *StudioMethodRoute {
+	res := &StudioMethodRoute{
+		Verb: *v.Verb,
+		Path: *v.Path,
+	}
+
+	return res
+}
+func decodeStudioWireFieldTransportToStudioWireField(v *toolhttp.StudioWireFieldTransport) *StudioWireField {
+	res := &StudioWireField{
+		Location:  *v.Location,
+		Attribute: *v.Attribute,
+		WireName:  *v.WireName,
+		Required:  *v.Required,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+func decodeStudioWireResponseTransportToStudioWireResponse(v *toolhttp.StudioWireResponseTransport) *StudioWireResponse {
+	res := &StudioWireResponse{
+		Code:          v.Code,
+		ErrorName:     v.ErrorName,
+		Description:   v.Description,
+		ContentType:   v.ContentType,
+		Attribute:     v.Attribute,
+		WhenAttribute: v.WhenAttribute,
+		WhenValue:     v.WhenValue,
+	}
+	res.Fields = make([]*StudioWireField, len(v.Fields))
+	for i, val := range v.Fields {
+		if val == nil {
+			res.Fields[i] = nil
+			continue
+		}
+		res.Fields[i] = decodeStudioWireFieldTransportToStudioWireField(val)
+	}
+	if v.Body != nil {
+		res.Body = decodeStudioContractValueTransportToStudioContractValue(v.Body)
+	}
+
+	return res
+}
+func decodeStudioMethodCallerTransportToStudioMethodCaller(v *toolhttp.StudioMethodCallerTransport) *StudioMethodCaller {
+	res := &StudioMethodCaller{
+		CallerKey:       *v.CallerKey,
+		ServiceKey:      v.ServiceKey,
+		RelationshipKey: *v.RelationshipKey,
+	}
+
+	return res
+}
+func decodeStudioContractTypeTransportToStudioContractType(v *toolhttp.StudioContractTypeTransport) *StudioContractType {
+	res := &StudioContractType{
+		TypeKey:   *v.TypeKey,
+		Name:      *v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
 
 	return res
 }
@@ -44597,11 +49365,31 @@ func decodeStudioPulseStreamItemTransportToStudioPulseStreamItem(v *toolhttp.Stu
 		MaxLen:      *v.MaxLen,
 		Unbounded:   *v.Unbounded,
 	}
-	res.Topics = make(map[string]string, len(v.Topics))
+	res.Topics = make(map[string]*StudioPulsePayload, len(v.Topics))
 	for key, val := range v.Topics {
 		tk := key
-		tv := val
-		res.Topics[tk] = tv
+		if val == nil {
+			res.Topics[tk] = nil
+			continue
+		}
+		res.Topics[tk] = decodeStudioPulsePayloadTransportToStudioPulsePayload(val)
+	}
+	res.Types = make([]*StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
+	}
+
+	return res
+}
+func decodeStudioPulsePayloadTransportToStudioPulsePayload(v *toolhttp.StudioPulsePayloadTransport) *StudioPulsePayload {
+	res := &StudioPulsePayload{
+		TypeName:    *v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
 	}
 
 	return res
@@ -44613,11 +49401,22 @@ func decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(v *toolhttp.StudioP
 		MaxQueuedJobs: *v.MaxQueuedJobs,
 		RecoveryGrace: v.RecoveryGrace,
 	}
-	res.Jobs = make(map[string]string, len(v.Jobs))
+	res.Jobs = make(map[string]*StudioPulsePayload, len(v.Jobs))
 	for key, val := range v.Jobs {
 		tk := key
-		tv := val
-		res.Jobs[tk] = tv
+		if val == nil {
+			res.Jobs[tk] = nil
+			continue
+		}
+		res.Jobs[tk] = decodeStudioPulsePayloadTransportToStudioPulsePayload(val)
+	}
+	res.Types = make([]*StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 	}
 
 	return res
@@ -44688,6 +49487,14 @@ func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeI
 
 	return res
 }
+func encodeStudioModelViewItemToStudioModelViewItemTransport(v *StudioModelViewItem) *toolhttp.StudioModelViewItemTransport {
+	res := &toolhttp.StudioModelViewItemTransport{
+		ViewKey: &v.ViewKey,
+		Title:   v.Title,
+	}
+
+	return res
+}
 func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.StudioAreaItemTransport {
 	res := &toolhttp.StudioAreaItemTransport{
 		Key:          &v.Key,
@@ -44704,10 +49511,11 @@ func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.
 }
 func encodeStudioFlowItemToStudioFlowItemTransport(v *StudioFlowItem) *toolhttp.StudioFlowItemTransport {
 	res := &toolhttp.StudioFlowItemTransport{
-		Key:         &v.Key,
-		Title:       &v.Title,
-		Description: v.Description,
-		Complete:    &v.Complete,
+		Key:            &v.Key,
+		Title:          &v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       &v.Complete,
 	}
 	res.Steps = make([]*toolhttp.StudioFlowStepItemTransport, len(v.Steps))
 	for i, val := range v.Steps {
@@ -44829,7 +49637,8 @@ func encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(v *StudioFlowPo
 }
 func encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(v *StudioFlowBranchItem) *toolhttp.StudioFlowBranchItemTransport {
 	res := &toolhttp.StudioFlowBranchItemTransport{
-		Label: &v.Label,
+		Label:          &v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -44843,6 +49652,8 @@ func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowEx
 		Key:              &v.Key,
 		Title:            &v.Title,
 		Input:            &v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           &v.Expect,
 		VerificationKind: &v.VerificationKind,
 	}
@@ -44998,13 +49809,21 @@ func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *Stud
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*toolhttp.StudioMethodSummaryItemTransport, len(v.Methods))
+	res.Methods = make([]*toolhttp.StudioMethodItemTransport, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(val)
+		res.Methods[i] = encodeStudioMethodItemToStudioMethodItemTransport(val)
+	}
+	res.Types = make([]*toolhttp.StudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 	}
 	res.Agents = make([]*toolhttp.AgentPolicyItemTransport, len(v.Agents))
 	for i, val := range v.Agents {
@@ -45065,19 +49884,294 @@ func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *Stud
 
 	return res
 }
-func encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(v *StudioMethodSummaryItem) *toolhttp.StudioMethodSummaryItemTransport {
-	res := &toolhttp.StudioMethodSummaryItemTransport{
-		Name:           &v.Name,
-		Kind:           &v.Kind,
-		Description:    v.Description,
-		PayloadSummary: v.PayloadSummary,
-		ResultSummary:  v.ResultSummary,
-		DocSymbol:      &v.DocSymbol,
+func encodeStudioMethodItemToStudioMethodItemTransport(v *StudioMethodItem) *toolhttp.StudioMethodItemTransport {
+	res := &toolhttp.StudioMethodItemTransport{
+		Name:        &v.Name,
+		ExposureKey: &v.ExposureKey,
+		Kind:        &v.Kind,
+		Description: v.Description,
+		DocSymbol:   &v.DocSymbol,
 	}
-	res.Errors = make([]string, len(v.Errors))
+	if v.Payload != nil {
+		res.Payload = encodeStudioContractValueToStudioContractValueTransport(v.Payload)
+	}
+	if v.Result != nil {
+		res.Result = encodeStudioContractValueToStudioContractValueTransport(v.Result)
+	}
+	if v.StreamingPayload != nil {
+		res.StreamingPayload = encodeStudioContractValueToStudioContractValueTransport(v.StreamingPayload)
+	}
+	if v.StreamingResult != nil {
+		res.StreamingResult = encodeStudioContractValueToStudioContractValueTransport(v.StreamingResult)
+	}
+	res.Errors = make([]*toolhttp.StudioContractErrorTransport, len(v.Errors))
 	for i, val := range v.Errors {
-		res.Errors[i] = val
+		if val == nil {
+			res.Errors[i] = nil
+			continue
+		}
+		res.Errors[i] = encodeStudioContractErrorToStudioContractErrorTransport(val)
 	}
+	res.Access = make([]*toolhttp.StudioContractAccessTransport, len(v.Access))
+	for i, val := range v.Access {
+		if val == nil {
+			res.Access[i] = nil
+			continue
+		}
+		res.Access[i] = encodeStudioContractAccessToStudioContractAccessTransport(val)
+	}
+	res.Wire = encodeStudioMethodWireToStudioMethodWireTransport(v.Wire)
+	res.Callers = make([]*toolhttp.StudioMethodCallerTransport, len(v.Callers))
+	for i, val := range v.Callers {
+		if val == nil {
+			res.Callers[i] = nil
+			continue
+		}
+		res.Callers[i] = encodeStudioMethodCallerToStudioMethodCallerTransport(val)
+	}
+
+	return res
+}
+func encodeStudioContractValueToStudioContractValueTransport(v *StudioContractValue) *toolhttp.StudioContractValueTransport {
+	res := &toolhttp.StudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*toolhttp.StudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*toolhttp.StudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+func encodeStudioContractFieldToStudioContractFieldTransport(v *StudioContractField) *toolhttp.StudioContractFieldTransport {
+	res := &toolhttp.StudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+
+	return res
+}
+func encodeStudioContractUnionToStudioContractUnionTransport(v *StudioContractUnion) *toolhttp.StudioContractUnionTransport {
+	res := &toolhttp.StudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+func encodeStudioContractValidationToStudioContractValidationTransport(v *StudioContractValidation) *toolhttp.StudioContractValidationTransport {
+	res := &toolhttp.StudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+func encodeStudioContractExampleToStudioContractExampleTransport(v *StudioContractExample) *toolhttp.StudioContractExampleTransport {
+	res := &toolhttp.StudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+func encodeStudioContractErrorToStudioContractErrorTransport(v *StudioContractError) *toolhttp.StudioContractErrorTransport {
+	res := &toolhttp.StudioContractErrorTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+
+	return res
+}
+func encodeStudioContractAccessToStudioContractAccessTransport(v *StudioContractAccess) *toolhttp.StudioContractAccessTransport {
+	res := &toolhttp.StudioContractAccessTransport{}
+	res.Schemes = make([]*toolhttp.StudioContractSchemeTransport, len(v.Schemes))
+	for i, val := range v.Schemes {
+		if val == nil {
+			res.Schemes[i] = nil
+			continue
+		}
+		res.Schemes[i] = encodeStudioContractSchemeToStudioContractSchemeTransport(val)
+	}
+	res.Scopes = make([]string, len(v.Scopes))
+	for i, val := range v.Scopes {
+		res.Scopes[i] = val
+	}
+
+	return res
+}
+func encodeStudioContractSchemeToStudioContractSchemeTransport(v *StudioContractScheme) *toolhttp.StudioContractSchemeTransport {
+	res := &toolhttp.StudioContractSchemeTransport{
+		Name:     v.Name,
+		Kind:     &v.Kind,
+		Location: v.Location,
+		WireName: v.WireName,
+	}
+
+	return res
+}
+func encodeStudioMethodWireToStudioMethodWireTransport(v *StudioMethodWire) *toolhttp.StudioMethodWireTransport {
+	res := &toolhttp.StudioMethodWireTransport{
+		BodyAttribute:     v.BodyAttribute,
+		QueryMapAttribute: v.QueryMapAttribute,
+		RequestEncoding:   v.RequestEncoding,
+		ProtocolMethod:    v.ProtocolMethod,
+		ResourceURI:       v.ResourceURI,
+		ResourceMimeType:  v.ResourceMimeType,
+	}
+	if v.Routes != nil {
+		res.Routes = make([]*toolhttp.StudioMethodRouteTransport, len(v.Routes))
+		for i, val := range v.Routes {
+			if val == nil {
+				res.Routes[i] = nil
+				continue
+			}
+			res.Routes[i] = encodeStudioMethodRouteToStudioMethodRouteTransport(val)
+		}
+	}
+	res.RequestFields = make([]*toolhttp.StudioWireFieldTransport, len(v.RequestFields))
+	for i, val := range v.RequestFields {
+		if val == nil {
+			res.RequestFields[i] = nil
+			continue
+		}
+		res.RequestFields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+	}
+	if v.Request != nil {
+		res.Request = encodeStudioContractValueToStudioContractValueTransport(v.Request)
+	}
+	if v.StreamRequest != nil {
+		res.StreamRequest = encodeStudioContractValueToStudioContractValueTransport(v.StreamRequest)
+	}
+	res.Responses = make([]*toolhttp.StudioWireResponseTransport, len(v.Responses))
+	for i, val := range v.Responses {
+		if val == nil {
+			res.Responses[i] = nil
+			continue
+		}
+		res.Responses[i] = encodeStudioWireResponseToStudioWireResponseTransport(val)
+	}
+
+	return res
+}
+func encodeStudioMethodRouteToStudioMethodRouteTransport(v *StudioMethodRoute) *toolhttp.StudioMethodRouteTransport {
+	res := &toolhttp.StudioMethodRouteTransport{
+		Verb: &v.Verb,
+		Path: &v.Path,
+	}
+
+	return res
+}
+func encodeStudioWireFieldToStudioWireFieldTransport(v *StudioWireField) *toolhttp.StudioWireFieldTransport {
+	res := &toolhttp.StudioWireFieldTransport{
+		Location:  &v.Location,
+		Attribute: &v.Attribute,
+		WireName:  &v.WireName,
+		Required:  &v.Required,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+
+	return res
+}
+func encodeStudioWireResponseToStudioWireResponseTransport(v *StudioWireResponse) *toolhttp.StudioWireResponseTransport {
+	res := &toolhttp.StudioWireResponseTransport{
+		Code:          v.Code,
+		ErrorName:     v.ErrorName,
+		Description:   v.Description,
+		ContentType:   v.ContentType,
+		Attribute:     v.Attribute,
+		WhenAttribute: v.WhenAttribute,
+		WhenValue:     v.WhenValue,
+	}
+	res.Fields = make([]*toolhttp.StudioWireFieldTransport, len(v.Fields))
+	for i, val := range v.Fields {
+		if val == nil {
+			res.Fields[i] = nil
+			continue
+		}
+		res.Fields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+	}
+	if v.Body != nil {
+		res.Body = encodeStudioContractValueToStudioContractValueTransport(v.Body)
+	}
+
+	return res
+}
+func encodeStudioMethodCallerToStudioMethodCallerTransport(v *StudioMethodCaller) *toolhttp.StudioMethodCallerTransport {
+	res := &toolhttp.StudioMethodCallerTransport{
+		CallerKey:       &v.CallerKey,
+		ServiceKey:      v.ServiceKey,
+		RelationshipKey: &v.RelationshipKey,
+	}
+
+	return res
+}
+func encodeStudioContractTypeToStudioContractTypeTransport(v *StudioContractType) *toolhttp.StudioContractTypeTransport {
+	res := &toolhttp.StudioContractTypeTransport{
+		TypeKey:   &v.TypeKey,
+		Name:      &v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
 
 	return res
 }
@@ -45154,11 +50248,31 @@ func encodeStudioPulseStreamItemToStudioPulseStreamItemTransport(v *StudioPulseS
 		MaxLen:      &v.MaxLen,
 		Unbounded:   &v.Unbounded,
 	}
-	res.Topics = make(map[string]string, len(v.Topics))
+	res.Topics = make(map[string]*toolhttp.StudioPulsePayloadTransport, len(v.Topics))
 	for key, val := range v.Topics {
 		tk := key
-		tv := val
-		res.Topics[tk] = tv
+		if val == nil {
+			res.Topics[tk] = nil
+			continue
+		}
+		res.Topics[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+	}
+	res.Types = make([]*toolhttp.StudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
+	}
+
+	return res
+}
+func encodeStudioPulsePayloadToStudioPulsePayloadTransport(v *StudioPulsePayload) *toolhttp.StudioPulsePayloadTransport {
+	res := &toolhttp.StudioPulsePayloadTransport{
+		TypeName:    &v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
 	}
 
 	return res
@@ -45170,11 +50284,22 @@ func encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(v *StudioPulsePoolI
 		MaxQueuedJobs: &v.MaxQueuedJobs,
 		RecoveryGrace: v.RecoveryGrace,
 	}
-	res.Jobs = make(map[string]string, len(v.Jobs))
+	res.Jobs = make(map[string]*toolhttp.StudioPulsePayloadTransport, len(v.Jobs))
 	for key, val := range v.Jobs {
 		tk := key
-		tv := val
-		res.Jobs[tk] = tv
+		if val == nil {
+			res.Jobs[tk] = nil
+			continue
+		}
+		res.Jobs[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+	}
+	res.Types = make([]*toolhttp.StudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 	}
 
 	return res

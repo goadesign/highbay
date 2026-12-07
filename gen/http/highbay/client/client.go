@@ -21,6 +21,10 @@ type Client struct {
 	// endpoint.
 	GoldenPathDoer goahttp.Doer
 
+	// ModelDiagramWriting Doer is the HTTP client used to make requests to the
+	// model_diagram_writing endpoint.
+	ModelDiagramWritingDoer goahttp.Doer
+
 	// ProposeChange Doer is the HTTP client used to make requests to the
 	// propose_change endpoint.
 	ProposeChangeDoer goahttp.Doer
@@ -336,6 +340,7 @@ func NewClient(
 	}
 	return &Client{
 		GoldenPathDoer:                  doer,
+		ModelDiagramWritingDoer:         doer,
 		ProposeChangeDoer:               doer,
 		ReviseChangeDoer:                doer,
 		ConfirmIntentDoer:               doer,
@@ -432,6 +437,25 @@ func (c *Client) GoldenPath() goa.Endpoint {
 		resp, err := c.GoldenPathDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "golden_path", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ModelDiagramWriting returns an endpoint that makes HTTP requests to the
+// highbay service model_diagram_writing server.
+func (c *Client) ModelDiagramWriting() goa.Endpoint {
+	var (
+		decodeResponse = DecodeModelDiagramWritingResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildModelDiagramWritingRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ModelDiagramWritingDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "model_diagram_writing", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -767,8 +767,17 @@ type (
 		Stale *bool `json:"stale"`
 		// Structured system design evaluation diagnostics.
 		Diagnostics []*StudioDesignDiagnosticItemTransport `json:"diagnostics"`
-		// Generated goa.design/model JSON string consumed directly by ModelViewer.
+		// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+		// and sequence views returned on this snapshot.
 		ModelJSON *string `json:"model_json"`
+		// Authored System context views in model order. Empty when there is no System
+		// context view.
+		SystemContextViews []*StudioModelViewItemTransport `json:"system_context_views"`
+		// Authored Services views in model order. Empty when there is no Services view.
+		ServicesViews []*StudioModelViewItemTransport `json:"services_views"`
+		// Exact Model view for elements and connections reached by this proposal, when
+		// any are known.
+		ProposalViewKey *string `json:"proposal_view_key,omitempty"`
 		// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 		LayoutJSON *string `json:"layout_json"`
 		// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -778,6 +787,9 @@ type (
 		Areas []*StudioAreaItemTransport `json:"areas"`
 		// Declared causal Flows.
 		Flows []*StudioFlowItemTransport `json:"flows"`
+		// Flows still present in the proposal that changed relative to its base, in
+		// Flow order. All Flows on an initial proposal and empty for repository_head.
+		ProposalFlowKeys []string `json:"proposal_flow_keys"`
 		// All declared Decisions across Flows.
 		Decisions []*StudioDecisionItemTransport `json:"decisions"`
 		// Revision-bound Decision answer records.
@@ -2999,6 +3011,152 @@ type (
 		// @client:<caller>.<pkg> symbol anchor.
 		DocSymbol *string `json:"doc_symbol"`
 	}
+	// StudioContractAccessTransport is the internal JSON transport type for StudioContractAccessTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractAccessTransport struct {
+		// Authentication schemes required together.
+		Schemes []*StudioContractSchemeTransport `json:"schemes"`
+		// Scopes required by the design for this alternative.
+		Scopes []string `json:"scopes"`
+	}
+	// StudioContractErrorTransport is the internal JSON transport type for StudioContractErrorTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractErrorTransport struct {
+		// Declared error name.
+		Name *string `json:"name"`
+		// Condition that causes the service to return the error.
+		Description *string `json:"description,omitempty"`
+		// Shape of the error payload.
+		Value *StudioContractValueTransport `json:"value"`
+	}
+	// StudioContractExampleTransport is the internal JSON transport type for StudioContractExampleTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractExampleTransport struct {
+		// Example caption.
+		Summary *string `json:"summary,omitempty"`
+		// What the example demonstrates.
+		Description *string `json:"description,omitempty"`
+		// Example value encoded as JSON.
+		ValueJSON *string `json:"value_json"`
+	}
+	// StudioContractFieldTransport is the internal JSON transport type for StudioContractFieldTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractFieldTransport struct {
+		// Evaluated field or alternative name.
+		Name *string `json:"name"`
+		// Whether the enclosing object requires this field.
+		Required *bool `json:"required"`
+		// Protobuf field number when the declaration assigns one.
+		Number *int `json:"number,omitempty"`
+		// Evaluated field or alternative value.
+		Value *StudioContractValueTransport `json:"value"`
+	}
+	// StudioContractSchemeTransport is the internal JSON transport type for StudioContractSchemeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractSchemeTransport struct {
+		// Declared scheme name.
+		Name *string `json:"name,omitempty"`
+		// Goa scheme kind.
+		Kind *string `json:"kind"`
+		// Location of the credential on the wire.
+		Location *string `json:"location,omitempty"`
+		// Credential field name at that location.
+		WireName *string `json:"wire_name,omitempty"`
+	}
+	// StudioContractTypeTransport is the internal JSON transport type for StudioContractTypeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractTypeTransport struct {
+		// Key used by named values in this service.
+		TypeKey *string `json:"type_key"`
+		// Declared Goa type name.
+		Name *string `json:"name"`
+		// Media type identifier of a Goa result type.
+		MediaType *string `json:"media_type,omitempty"`
+		// Shape, validations, and examples of the type.
+		Value *StudioContractValueTransport `json:"value"`
+	}
+	// StudioContractUnionTransport is the internal JSON transport type for StudioContractUnionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractUnionTransport struct {
+		// Name of the discriminator field when used.
+		TypeField *string `json:"type_field,omitempty"`
+		// Name of the value field when used.
+		ValueField *string `json:"value_field,omitempty"`
+		// Whether the discriminator is written beside the selected value's fields.
+		Flatten *bool `json:"flatten"`
+		// Whether the selected value is written without a discriminator.
+		Untagged *bool `json:"untagged"`
+	}
+	// StudioContractValidationTransport is the internal JSON transport type for StudioContractValidationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractValidationTransport struct {
+		// Allowed values encoded as JSON.
+		EnumJSON []string `json:"enum_json,omitempty"`
+		// Goa format name.
+		Format *string `json:"format,omitempty"`
+		// Required regular expression.
+		Pattern *string `json:"pattern,omitempty"`
+		// Inclusive lower bound.
+		Minimum *float64 `json:"minimum,omitempty"`
+		// Inclusive upper bound.
+		Maximum *float64 `json:"maximum,omitempty"`
+		// Exclusive lower bound.
+		ExclusiveMinimum *float64 `json:"exclusive_minimum,omitempty"`
+		// Exclusive upper bound.
+		ExclusiveMaximum *float64 `json:"exclusive_maximum,omitempty"`
+		// Minimum length.
+		MinLength *int `json:"min_length,omitempty"`
+		// Maximum length.
+		MaxLength *int `json:"max_length,omitempty"`
+		// Required fields on this use of a named object.
+		RequiredFields []string `json:"required_fields,omitempty"`
+	}
+	// StudioContractValueTransport is the internal JSON transport type for StudioContractValueTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioContractValueTransport struct {
+		// Goa type name, or named for a type reference.
+		Type *string `json:"type"`
+		// Key of the named definition in the service's types.
+		TypeKey *string `json:"type_key,omitempty"`
+		// Description of this use of the value.
+		Description *string `json:"description,omitempty"`
+		// Object fields or union alternatives in declaration order.
+		Fields []*StudioContractFieldTransport `json:"fields,omitempty"`
+		// Shape and validation of each array item.
+		Item *StudioContractValueTransport `json:"item,omitempty"`
+		// Shape and validation of each map key.
+		Key *StudioContractValueTransport `json:"key,omitempty"`
+		// Shape and validation of each map value.
+		Value *StudioContractValueTransport `json:"value,omitempty"`
+		// Whether the declaration rules out null array items.
+		NonNullableItems *bool `json:"non_nullable_items,omitempty"`
+		// How the declaration identifies a union alternative.
+		Union *StudioContractUnionTransport `json:"union,omitempty"`
+		// Validation declared on this value.
+		Validation *StudioContractValidationTransport `json:"validation,omitempty"`
+		// The declared default encoded as JSON, including zero or false when declared.
+		DefaultJSON *string `json:"default_json,omitempty"`
+		// Examples attached to this value by the design.
+		Examples []*StudioContractExampleTransport `json:"examples,omitempty"`
+	}
 	// StudioDecisionItemTransport is the internal JSON transport type for StudioDecisionItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3101,6 +3259,9 @@ type (
 		Label *string `json:"label"`
 		// Ordered step keys declared inside this branch.
 		StepKeys []string `json:"step_keys"`
+		// Exact Model dynamic view for this alternate path when at least one step is
+		// bound to the model.
+		DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	}
 	// StudioFlowCallItemTransport is the internal JSON transport type for StudioFlowCallItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3125,6 +3286,11 @@ type (
 		Input *string `json:"input"`
 		// Concrete intermediate payloads or observations keyed by step_key.
 		StepValues map[string]string `json:"step_values"`
+		// Exact alternate path when the example names steps in a single branch.
+		BranchLabel *string `json:"branch_label,omitempty"`
+		// Model view for the example's path. Omitted when the example spans several
+		// branches or its path has no Model view.
+		DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 		// Expected observable outcome or refusal.
 		Expect *string `json:"expect"`
 		// deterministic or model_judged check classification.
@@ -3141,6 +3307,9 @@ type (
 		Title *string `json:"title"`
 		// Optional summary of the Flow.
 		Description *string `json:"description,omitempty"`
+		// Exact Model dynamic view for the trunk path when at least one step is bound
+		// to the model.
+		DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 		// True when every trunk and branch path has a reachable outcome from the trunk
 		// Trigger.
 		Complete *bool `json:"complete"`
@@ -3218,25 +3387,98 @@ type (
 		// Published event topic.
 		Topic *string `json:"topic"`
 	}
-	// StudioMethodSummaryItemTransport is the internal JSON transport type for StudioMethodSummaryItemTransport.
+	// StudioMethodCallerTransport is the internal JSON transport type for StudioMethodCallerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
-	StudioMethodSummaryItemTransport struct {
+	StudioMethodCallerTransport struct {
+		// Model key of the caller.
+		CallerKey *string `json:"caller_key"`
+		// Goa service key when the caller is bound to a service.
+		ServiceKey *string `json:"service_key,omitempty"`
+		// Model relationship key for the declared call.
+		RelationshipKey *string `json:"relationship_key"`
+	}
+	// StudioMethodItemTransport is the internal JSON transport type for StudioMethodItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioMethodItemTransport struct {
 		// Method or tool name.
 		Name *string `json:"name"`
+		// Stable transport kind and operation name within this service.
+		ExposureKey *string `json:"exposure_key"`
 		// Transport/exposure kind.
 		Kind *string `json:"kind"`
 		// Concise domain description.
 		Description *string `json:"description,omitempty"`
-		// Compact payload type/field summary.
-		PayloadSummary *string `json:"payload_summary,omitempty"`
-		// Compact result type/field summary.
-		ResultSummary *string `json:"result_summary,omitempty"`
-		// Declared domain error names.
-		Errors []string `json:"errors"`
+		// Initial Goa method input.
+		Payload *StudioContractValueTransport `json:"payload,omitempty"`
+		// Goa method result outside the stream, when declared.
+		Result *StudioContractValueTransport `json:"result,omitempty"`
+		// Value received in each client stream item.
+		StreamingPayload *StudioContractValueTransport `json:"streaming_payload,omitempty"`
+		// Value sent in each server stream item.
+		StreamingResult *StudioContractValueTransport `json:"streaming_result,omitempty"`
+		// Declared errors for this exposure.
+		Errors []*StudioContractErrorTransport `json:"errors"`
+		// Alternative security requirements declared for this exposure.
+		Access []*StudioContractAccessTransport `json:"access"`
+		// Names and shapes that this transport exchanges.
+		Wire *StudioMethodWireTransport `json:"wire"`
+		// Model relationships that call this operation on this transport.
+		Callers []*StudioMethodCallerTransport `json:"callers"`
 		// @method:<svc>.<op> symbol anchor.
 		DocSymbol *string `json:"doc_symbol"`
+	}
+	// StudioMethodRouteTransport is the internal JSON transport type for StudioMethodRouteTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioMethodRouteTransport struct {
+		// HTTP verb.
+		Verb *string `json:"verb"`
+		// Full route with its declared parameter names.
+		Path *string `json:"path"`
+	}
+	// StudioMethodWireTransport is the internal JSON transport type for StudioMethodWireTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioMethodWireTransport struct {
+		// HTTP routes, including inherited path prefixes.
+		Routes []*StudioMethodRouteTransport `json:"routes,omitempty"`
+		// Path, query, cookie, header, or metadata mappings.
+		RequestFields []*StudioWireFieldTransport `json:"request_fields"`
+		// Body, params, or initial request message.
+		Request *StudioContractValueTransport `json:"request,omitempty"`
+		// Request item as encoded on the stream.
+		StreamRequest *StudioContractValueTransport `json:"stream_request,omitempty"`
+		// Payload field used as the whole request body.
+		BodyAttribute *string `json:"body_attribute,omitempty"`
+		// Payload field receiving the query map, or the empty string for the entire
+		// payload.
+		QueryMapAttribute *string `json:"query_map_attribute,omitempty"`
+		// Declared multipart, URL-encoded or raw request body.
+		RequestEncoding *string `json:"request_encoding,omitempty"`
+		// Success and declared error responses for this exposure.
+		Responses []*StudioWireResponseTransport `json:"responses"`
+		// MCP request method that selects the tool or resource.
+		ProtocolMethod *string `json:"protocol_method,omitempty"`
+		// Address of a declared MCP resource.
+		ResourceURI *string `json:"resource_uri,omitempty"`
+		// Media type of a declared MCP resource.
+		ResourceMimeType *string `json:"resource_mime_type,omitempty"`
+	}
+	// StudioModelViewItemTransport is the internal JSON transport type for StudioModelViewItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioModelViewItemTransport struct {
+		// Exact key to pass to the Model viewer.
+		ViewKey *string `json:"view_key"`
+		// Authored title that describes the view's scope.
+		Title *string `json:"title,omitempty"`
 	}
 	// StudioProposedDeltaItemTransport is the internal JSON transport type for StudioProposedDeltaItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3260,6 +3502,18 @@ type (
 		// Optional human-facing label shown in the delta preview.
 		Summary *string `json:"summary,omitempty"`
 	}
+	// StudioPulsePayloadTransport is the internal JSON transport type for StudioPulsePayloadTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioPulsePayloadTransport struct {
+		// Goa type name given by the Pulse declaration.
+		TypeName *string `json:"type_name"`
+		// Named type definition in the stream or worker pool's types.
+		TypeKey *string `json:"type_key,omitempty"`
+		// When the event is published or what the worker does.
+		Description *string `json:"description,omitempty"`
+	}
 	// StudioPulsePoolItemTransport is the internal JSON transport type for StudioPulsePoolItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3273,8 +3527,10 @@ type (
 		MaxQueuedJobs *int `json:"max_queued_jobs"`
 		// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 		RecoveryGrace *string `json:"recovery_grace,omitempty"`
-		// Map of job type to Goa payload type name.
-		Jobs map[string]string `json:"jobs"`
+		// Evaluated payload contract for each job type.
+		Jobs map[string]*StudioPulsePayloadTransport `json:"jobs"`
+		// Named values in the pool's job payloads.
+		Types []*StudioContractTypeTransport `json:"types"`
 	}
 	// StudioPulseStreamItemTransport is the internal JSON transport type for StudioPulseStreamItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3289,8 +3545,10 @@ type (
 		MaxLen *int `json:"max_len"`
 		// True when the stream explicitly retains events without a MaxLen trim.
 		Unbounded *bool `json:"unbounded"`
-		// Map of topic name to Goa payload type name.
-		Topics map[string]string `json:"topics"`
+		// Evaluated payload contract for each topic name.
+		Topics map[string]*StudioPulsePayloadTransport `json:"topics"`
+		// Named values in the stream's topic payloads.
+		Types []*StudioContractTypeTransport `json:"types"`
 	}
 	// StudioServiceContractItemTransport is the internal JSON transport type for StudioServiceContractItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3311,8 +3569,10 @@ type (
 		AreaKeys []string `json:"area_keys"`
 		// Union of durable state owned by this service's Areas.
 		OwnedState []string `json:"owned_state"`
-		// Declared HTTP/gRPC methods and MCP tools.
-		Methods []*StudioMethodSummaryItemTransport `json:"methods"`
+		// Declared HTTP/gRPC methods and MCP tools and resources.
+		Methods []*StudioMethodItemTransport `json:"methods"`
+		// Named types used by this service's method exposures.
+		Types []*StudioContractTypeTransport `json:"types"`
 		// Goa-AI durable Agents hosted in this service.
 		Agents []*AgentPolicyItemTransport `json:"agents"`
 		// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -3329,6 +3589,46 @@ type (
 		Clients []*StudioClientPackageItemTransport `json:"clients"`
 		// Path to docs/design/<service_key>.md when present.
 		DocFile *string `json:"doc_file,omitempty"`
+	}
+	// StudioWireFieldTransport is the internal JSON transport type for StudioWireFieldTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioWireFieldTransport struct {
+		// Part of the message carrying the field.
+		Location *string `json:"location"`
+		// Name in the Goa payload, result or error.
+		Attribute *string `json:"attribute"`
+		// Name transmitted by the client or server.
+		WireName *string `json:"wire_name"`
+		// Whether this transport field must be present.
+		Required *bool `json:"required"`
+		// Evaluated field type and constraints.
+		Value *StudioContractValueTransport `json:"value"`
+	}
+	// StudioWireResponseTransport is the internal JSON transport type for StudioWireResponseTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioWireResponseTransport struct {
+		// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+		Code *int `json:"code,omitempty"`
+		// Declared Goa error returned by this response.
+		ErrorName *string `json:"error_name,omitempty"`
+		// Condition or purpose of the response.
+		Description *string `json:"description,omitempty"`
+		// Declared response media type.
+		ContentType *string `json:"content_type,omitempty"`
+		// Result or error field used as the entire body.
+		Attribute *string `json:"attribute,omitempty"`
+		// Result field that selects this response.
+		WhenAttribute *string `json:"when_attribute,omitempty"`
+		// Value of that field for which the response is selected.
+		WhenValue *string `json:"when_value,omitempty"`
+		// Mapped response headers, cookies, or trailers.
+		Fields []*StudioWireFieldTransport `json:"fields"`
+		// Response body or message shape.
+		Body *StudioContractValueTransport `json:"body,omitempty"`
 	}
 	// TestCoverageNotRecordedTransport is the internal JSON transport type for TestCoverageNotRecordedTransport.
 	// It lives in the toolset-local http package and is used only for JSON

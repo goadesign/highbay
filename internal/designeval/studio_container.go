@@ -87,7 +87,7 @@ func (c *studioCompiler) addContainerPulseFacts(
 			}
 			stream := c.streams[event.StreamKey]
 			entry.Streams[event.StreamKey] = stream
-			decl := "Type:" + stream.Topics[event.Topic]
+			decl := "Type:" + stream.Topics[event.Topic].TypeName
 			entry.Declarations[decl] = c.out.Declarations[decl]
 		}
 	}
@@ -98,7 +98,7 @@ func (c *studioCompiler) addContainerPulseFacts(
 			}
 			pool := c.pools[job.PoolKey]
 			entry.Pools[job.PoolKey] = pool
-			decl := "Type:" + pool.Jobs[job.JobType]
+			decl := "Type:" + pool.Jobs[job.JobType].TypeName
 			entry.Declarations[decl] = c.out.Declarations[decl]
 		}
 	}

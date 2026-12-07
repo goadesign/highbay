@@ -14,6 +14,11 @@ func GoldenPathHighbayPath() string {
 	return "/golden-path"
 }
 
+// ModelDiagramWritingHighbayPath returns the URL path to the highbay service model_diagram_writing HTTP endpoint.
+func ModelDiagramWritingHighbayPath() string {
+	return "/model-diagram-writing"
+}
+
 // ProposeChangeHighbayPath returns the URL path to the highbay service propose_change HTTP endpoint.
 func ProposeChangeHighbayPath() string {
 	return "/changes/propose"

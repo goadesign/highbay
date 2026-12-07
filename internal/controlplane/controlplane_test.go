@@ -687,7 +687,7 @@ var _ = Service("orders", func() {
 	for _, resource := range resources.Resources {
 		resourceURIs = append(resourceURIs, resource.URI)
 	}
-	assert.Equal(t, []string{goldenpath.ResourceURI}, resourceURIs, "the Golden Path is the only MCP resource")
+	assert.ElementsMatch(t, []string{goldenpath.ResourceURI, "highbay://model-diagram-writing"}, resourceURIs)
 
 	goldenRes, err := adapter.ResourcesRead(ctx, &genmcpadapter.ResourcesReadPayload{URI: goldenpath.ResourceURI})
 	if err != nil {

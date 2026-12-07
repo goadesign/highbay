@@ -2043,8 +2043,17 @@ type GetStudioSnapshotResponseBody struct {
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2054,6 +2063,9 @@ type GetStudioSnapshotResponseBody struct {
 	Areas []*StudioAreaItemResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
 	Flows []*StudioFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
 	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
@@ -2112,8 +2124,17 @@ type AnswerDecisionResponseBody struct {
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2123,6 +2144,9 @@ type AnswerDecisionResponseBody struct {
 	Areas []*StudioAreaItemResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
 	Flows []*StudioFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
 	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
@@ -2225,6 +2249,25 @@ type WriteBaselineLayoutResponseBody struct {
 // GoldenPathForbiddenResponseBody is the type of the "highbay" service
 // "golden_path" endpoint HTTP response body for the "forbidden" error.
 type GoldenPathForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ModelDiagramWritingForbiddenResponseBody is the type of the "highbay"
+// service "model_diagram_writing" endpoint HTTP response body for the
+// "forbidden" error.
+type ModelDiagramWritingForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -8818,6 +8861,15 @@ type RunApprovalBlockedResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
+// StudioModelViewItemResponseBody is used to define fields on response body
+// types.
+type StudioModelViewItemResponseBody struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey string `form:"view_key" json:"view_key" xml:"view_key"`
+	// Authored title that describes the view's scope.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+}
+
 // StudioAreaItemResponseBody is used to define fields on response body types.
 type StudioAreaItemResponseBody struct {
 	// Stable Area identifier.
@@ -8841,6 +8893,9 @@ type StudioFlowItemResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Optional summary of the Flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete bool `form:"complete" json:"complete" xml:"complete"`
@@ -8932,6 +8987,9 @@ type StudioFlowBranchItemResponseBody struct {
 	Label string `form:"label" json:"label" xml:"label"`
 	// Ordered step keys declared inside this branch.
 	StepKeys []string `form:"step_keys" json:"step_keys" xml:"step_keys"`
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 }
 
 // StudioFlowExampleItemResponseBody is used to define fields on response body
@@ -8945,6 +9003,11 @@ type StudioFlowExampleItemResponseBody struct {
 	Input string `form:"input" json:"input" xml:"input"`
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string `form:"step_values" json:"step_values" xml:"step_values"`
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string `form:"branch_label,omitempty" json:"branch_label,omitempty" xml:"branch_label,omitempty"`
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// Expected observable outcome or refusal.
 	Expect string `form:"expect" json:"expect" xml:"expect"`
 	// deterministic or model_judged check classification.
@@ -9110,8 +9173,10 @@ type StudioServiceContractItemResponseBody struct {
 	AreaKeys []string `form:"area_keys" json:"area_keys" xml:"area_keys"`
 	// Union of durable state owned by this service's Areas.
 	OwnedState []string `form:"owned_state" json:"owned_state" xml:"owned_state"`
-	// Declared HTTP/gRPC methods and MCP tools.
-	Methods []*StudioMethodSummaryItemResponseBody `form:"methods" json:"methods" xml:"methods"`
+	// Declared HTTP/gRPC methods and MCP tools and resources.
+	Methods []*StudioMethodItemResponseBody `form:"methods" json:"methods" xml:"methods"`
+	// Named types used by this service's method exposures.
+	Types []*StudioContractTypeResponseBody `form:"types" json:"types" xml:"types"`
 	// Goa-AI durable Agents hosted in this service.
 	Agents []*AgentPolicyItemResponseBody `form:"agents" json:"agents" xml:"agents"`
 	// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -9130,23 +9195,255 @@ type StudioServiceContractItemResponseBody struct {
 	DocFile *string `form:"doc_file,omitempty" json:"doc_file,omitempty" xml:"doc_file,omitempty"`
 }
 
-// StudioMethodSummaryItemResponseBody is used to define fields on response
-// body types.
-type StudioMethodSummaryItemResponseBody struct {
+// StudioMethodItemResponseBody is used to define fields on response body types.
+type StudioMethodItemResponseBody struct {
 	// Method or tool name.
 	Name string `form:"name" json:"name" xml:"name"`
+	// Stable transport kind and operation name within this service.
+	ExposureKey string `form:"exposure_key" json:"exposure_key" xml:"exposure_key"`
 	// Transport/exposure kind.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Concise domain description.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// Compact payload type/field summary.
-	PayloadSummary *string `form:"payload_summary,omitempty" json:"payload_summary,omitempty" xml:"payload_summary,omitempty"`
-	// Compact result type/field summary.
-	ResultSummary *string `form:"result_summary,omitempty" json:"result_summary,omitempty" xml:"result_summary,omitempty"`
-	// Declared domain error names.
-	Errors []string `form:"errors" json:"errors" xml:"errors"`
+	// Initial Goa method input.
+	Payload *StudioContractValueResponseBody `form:"payload,omitempty" json:"payload,omitempty" xml:"payload,omitempty"`
+	// Goa method result outside the stream, when declared.
+	Result *StudioContractValueResponseBody `form:"result,omitempty" json:"result,omitempty" xml:"result,omitempty"`
+	// Value received in each client stream item.
+	StreamingPayload *StudioContractValueResponseBody `form:"streaming_payload,omitempty" json:"streaming_payload,omitempty" xml:"streaming_payload,omitempty"`
+	// Value sent in each server stream item.
+	StreamingResult *StudioContractValueResponseBody `form:"streaming_result,omitempty" json:"streaming_result,omitempty" xml:"streaming_result,omitempty"`
+	// Declared errors for this exposure.
+	Errors []*StudioContractErrorResponseBody `form:"errors" json:"errors" xml:"errors"`
+	// Alternative security requirements declared for this exposure.
+	Access []*StudioContractAccessResponseBody `form:"access" json:"access" xml:"access"`
+	// Names and shapes that this transport exchanges.
+	Wire *StudioMethodWireResponseBody `form:"wire" json:"wire" xml:"wire"`
+	// Model relationships that call this operation on this transport.
+	Callers []*StudioMethodCallerResponseBody `form:"callers" json:"callers" xml:"callers"`
 	// @method:<svc>.<op> symbol anchor.
 	DocSymbol string `form:"doc_symbol" json:"doc_symbol" xml:"doc_symbol"`
+}
+
+// StudioContractValueResponseBody is used to define fields on response body
+// types.
+type StudioContractValueResponseBody struct {
+	// Goa type name, or named for a type reference.
+	Type string `form:"type" json:"type" xml:"type"`
+	// Key of the named definition in the service's types.
+	TypeKey *string `form:"type_key,omitempty" json:"type_key,omitempty" xml:"type_key,omitempty"`
+	// Description of this use of the value.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Object fields or union alternatives in declaration order.
+	Fields []*StudioContractFieldResponseBody `form:"fields,omitempty" json:"fields,omitempty" xml:"fields,omitempty"`
+	// Shape and validation of each array item.
+	Item *StudioContractValueResponseBody `form:"item,omitempty" json:"item,omitempty" xml:"item,omitempty"`
+	// Shape and validation of each map key.
+	Key *StudioContractValueResponseBody `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Shape and validation of each map value.
+	Value *StudioContractValueResponseBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// Whether the declaration rules out null array items.
+	NonNullableItems *bool `form:"non_nullable_items,omitempty" json:"non_nullable_items,omitempty" xml:"non_nullable_items,omitempty"`
+	// How the declaration identifies a union alternative.
+	Union *StudioContractUnionResponseBody `form:"union,omitempty" json:"union,omitempty" xml:"union,omitempty"`
+	// Validation declared on this value.
+	Validation *StudioContractValidationResponseBody `form:"validation,omitempty" json:"validation,omitempty" xml:"validation,omitempty"`
+	// The declared default encoded as JSON, including zero or false when declared.
+	DefaultJSON *string `form:"default_json,omitempty" json:"default_json,omitempty" xml:"default_json,omitempty"`
+	// Examples attached to this value by the design.
+	Examples []*StudioContractExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
+}
+
+// StudioContractFieldResponseBody is used to define fields on response body
+// types.
+type StudioContractFieldResponseBody struct {
+	// Evaluated field or alternative name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Whether the enclosing object requires this field.
+	Required bool `form:"required" json:"required" xml:"required"`
+	// Protobuf field number when the declaration assigns one.
+	Number *int `form:"number,omitempty" json:"number,omitempty" xml:"number,omitempty"`
+	// Evaluated field or alternative value.
+	Value *StudioContractValueResponseBody `form:"value" json:"value" xml:"value"`
+}
+
+// StudioContractUnionResponseBody is used to define fields on response body
+// types.
+type StudioContractUnionResponseBody struct {
+	// Name of the discriminator field when used.
+	TypeField *string `form:"type_field,omitempty" json:"type_field,omitempty" xml:"type_field,omitempty"`
+	// Name of the value field when used.
+	ValueField *string `form:"value_field,omitempty" json:"value_field,omitempty" xml:"value_field,omitempty"`
+	// Whether the discriminator is written beside the selected value's fields.
+	Flatten bool `form:"flatten" json:"flatten" xml:"flatten"`
+	// Whether the selected value is written without a discriminator.
+	Untagged bool `form:"untagged" json:"untagged" xml:"untagged"`
+}
+
+// StudioContractValidationResponseBody is used to define fields on response
+// body types.
+type StudioContractValidationResponseBody struct {
+	// Allowed values encoded as JSON.
+	EnumJSON []string `form:"enum_json,omitempty" json:"enum_json,omitempty" xml:"enum_json,omitempty"`
+	// Goa format name.
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+	// Required regular expression.
+	Pattern *string `form:"pattern,omitempty" json:"pattern,omitempty" xml:"pattern,omitempty"`
+	// Inclusive lower bound.
+	Minimum *float64 `form:"minimum,omitempty" json:"minimum,omitempty" xml:"minimum,omitempty"`
+	// Inclusive upper bound.
+	Maximum *float64 `form:"maximum,omitempty" json:"maximum,omitempty" xml:"maximum,omitempty"`
+	// Exclusive lower bound.
+	ExclusiveMinimum *float64 `form:"exclusive_minimum,omitempty" json:"exclusive_minimum,omitempty" xml:"exclusive_minimum,omitempty"`
+	// Exclusive upper bound.
+	ExclusiveMaximum *float64 `form:"exclusive_maximum,omitempty" json:"exclusive_maximum,omitempty" xml:"exclusive_maximum,omitempty"`
+	// Minimum length.
+	MinLength *int `form:"min_length,omitempty" json:"min_length,omitempty" xml:"min_length,omitempty"`
+	// Maximum length.
+	MaxLength *int `form:"max_length,omitempty" json:"max_length,omitempty" xml:"max_length,omitempty"`
+	// Required fields on this use of a named object.
+	RequiredFields []string `form:"required_fields,omitempty" json:"required_fields,omitempty" xml:"required_fields,omitempty"`
+}
+
+// StudioContractExampleResponseBody is used to define fields on response body
+// types.
+type StudioContractExampleResponseBody struct {
+	// Example caption.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// What the example demonstrates.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Example value encoded as JSON.
+	ValueJSON string `form:"value_json" json:"value_json" xml:"value_json"`
+}
+
+// StudioContractErrorResponseBody is used to define fields on response body
+// types.
+type StudioContractErrorResponseBody struct {
+	// Declared error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Condition that causes the service to return the error.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Shape of the error payload.
+	Value *StudioContractValueResponseBody `form:"value" json:"value" xml:"value"`
+}
+
+// StudioContractAccessResponseBody is used to define fields on response body
+// types.
+type StudioContractAccessResponseBody struct {
+	// Authentication schemes required together.
+	Schemes []*StudioContractSchemeResponseBody `form:"schemes" json:"schemes" xml:"schemes"`
+	// Scopes required by the design for this alternative.
+	Scopes []string `form:"scopes" json:"scopes" xml:"scopes"`
+}
+
+// StudioContractSchemeResponseBody is used to define fields on response body
+// types.
+type StudioContractSchemeResponseBody struct {
+	// Declared scheme name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Goa scheme kind.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Location of the credential on the wire.
+	Location *string `form:"location,omitempty" json:"location,omitempty" xml:"location,omitempty"`
+	// Credential field name at that location.
+	WireName *string `form:"wire_name,omitempty" json:"wire_name,omitempty" xml:"wire_name,omitempty"`
+}
+
+// StudioMethodWireResponseBody is used to define fields on response body types.
+type StudioMethodWireResponseBody struct {
+	// HTTP routes, including inherited path prefixes.
+	Routes []*StudioMethodRouteResponseBody `form:"routes,omitempty" json:"routes,omitempty" xml:"routes,omitempty"`
+	// Path, query, cookie, header, or metadata mappings.
+	RequestFields []*StudioWireFieldResponseBody `form:"request_fields" json:"request_fields" xml:"request_fields"`
+	// Body, params, or initial request message.
+	Request *StudioContractValueResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
+	// Request item as encoded on the stream.
+	StreamRequest *StudioContractValueResponseBody `form:"stream_request,omitempty" json:"stream_request,omitempty" xml:"stream_request,omitempty"`
+	// Payload field used as the whole request body.
+	BodyAttribute *string `form:"body_attribute,omitempty" json:"body_attribute,omitempty" xml:"body_attribute,omitempty"`
+	// Payload field receiving the query map, or the empty string for the entire
+	// payload.
+	QueryMapAttribute *string `form:"query_map_attribute,omitempty" json:"query_map_attribute,omitempty" xml:"query_map_attribute,omitempty"`
+	// Declared multipart, URL-encoded or raw request body.
+	RequestEncoding *string `form:"request_encoding,omitempty" json:"request_encoding,omitempty" xml:"request_encoding,omitempty"`
+	// Success and declared error responses for this exposure.
+	Responses []*StudioWireResponseResponseBody `form:"responses" json:"responses" xml:"responses"`
+	// MCP request method that selects the tool or resource.
+	ProtocolMethod *string `form:"protocol_method,omitempty" json:"protocol_method,omitempty" xml:"protocol_method,omitempty"`
+	// Address of a declared MCP resource.
+	ResourceURI *string `form:"resource_uri,omitempty" json:"resource_uri,omitempty" xml:"resource_uri,omitempty"`
+	// Media type of a declared MCP resource.
+	ResourceMimeType *string `form:"resource_mime_type,omitempty" json:"resource_mime_type,omitempty" xml:"resource_mime_type,omitempty"`
+}
+
+// StudioMethodRouteResponseBody is used to define fields on response body
+// types.
+type StudioMethodRouteResponseBody struct {
+	// HTTP verb.
+	Verb string `form:"verb" json:"verb" xml:"verb"`
+	// Full route with its declared parameter names.
+	Path string `form:"path" json:"path" xml:"path"`
+}
+
+// StudioWireFieldResponseBody is used to define fields on response body types.
+type StudioWireFieldResponseBody struct {
+	// Part of the message carrying the field.
+	Location string `form:"location" json:"location" xml:"location"`
+	// Name in the Goa payload, result or error.
+	Attribute string `form:"attribute" json:"attribute" xml:"attribute"`
+	// Name transmitted by the client or server.
+	WireName string `form:"wire_name" json:"wire_name" xml:"wire_name"`
+	// Whether this transport field must be present.
+	Required bool `form:"required" json:"required" xml:"required"`
+	// Evaluated field type and constraints.
+	Value *StudioContractValueResponseBody `form:"value" json:"value" xml:"value"`
+}
+
+// StudioWireResponseResponseBody is used to define fields on response body
+// types.
+type StudioWireResponseResponseBody struct {
+	// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+	Code *int `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Declared Goa error returned by this response.
+	ErrorName *string `form:"error_name,omitempty" json:"error_name,omitempty" xml:"error_name,omitempty"`
+	// Condition or purpose of the response.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Declared response media type.
+	ContentType *string `form:"content_type,omitempty" json:"content_type,omitempty" xml:"content_type,omitempty"`
+	// Result or error field used as the entire body.
+	Attribute *string `form:"attribute,omitempty" json:"attribute,omitempty" xml:"attribute,omitempty"`
+	// Result field that selects this response.
+	WhenAttribute *string `form:"when_attribute,omitempty" json:"when_attribute,omitempty" xml:"when_attribute,omitempty"`
+	// Value of that field for which the response is selected.
+	WhenValue *string `form:"when_value,omitempty" json:"when_value,omitempty" xml:"when_value,omitempty"`
+	// Mapped response headers, cookies, or trailers.
+	Fields []*StudioWireFieldResponseBody `form:"fields" json:"fields" xml:"fields"`
+	// Response body or message shape.
+	Body *StudioContractValueResponseBody `form:"body,omitempty" json:"body,omitempty" xml:"body,omitempty"`
+}
+
+// StudioMethodCallerResponseBody is used to define fields on response body
+// types.
+type StudioMethodCallerResponseBody struct {
+	// Model key of the caller.
+	CallerKey string `form:"caller_key" json:"caller_key" xml:"caller_key"`
+	// Goa service key when the caller is bound to a service.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Model relationship key for the declared call.
+	RelationshipKey string `form:"relationship_key" json:"relationship_key" xml:"relationship_key"`
+}
+
+// StudioContractTypeResponseBody is used to define fields on response body
+// types.
+type StudioContractTypeResponseBody struct {
+	// Key used by named values in this service.
+	TypeKey string `form:"type_key" json:"type_key" xml:"type_key"`
+	// Declared Goa type name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Media type identifier of a Goa result type.
+	MediaType *string `form:"media_type,omitempty" json:"media_type,omitempty" xml:"media_type,omitempty"`
+	// Shape, validations, and examples of the type.
+	Value *StudioContractValueResponseBody `form:"value" json:"value" xml:"value"`
 }
 
 // StudioClientPackageItemResponseBody is used to define fields on response
@@ -9177,8 +9474,21 @@ type StudioPulseStreamItemResponseBody struct {
 	MaxLen int `form:"max_len" json:"max_len" xml:"max_len"`
 	// True when the stream explicitly retains events without a MaxLen trim.
 	Unbounded bool `form:"unbounded" json:"unbounded" xml:"unbounded"`
-	// Map of topic name to Goa payload type name.
-	Topics map[string]string `form:"topics" json:"topics" xml:"topics"`
+	// Evaluated payload contract for each topic name.
+	Topics map[string]*StudioPulsePayloadResponseBody `form:"topics" json:"topics" xml:"topics"`
+	// Named values in the stream's topic payloads.
+	Types []*StudioContractTypeResponseBody `form:"types" json:"types" xml:"types"`
+}
+
+// StudioPulsePayloadResponseBody is used to define fields on response body
+// types.
+type StudioPulsePayloadResponseBody struct {
+	// Goa type name given by the Pulse declaration.
+	TypeName string `form:"type_name" json:"type_name" xml:"type_name"`
+	// Named type definition in the stream or worker pool's types.
+	TypeKey *string `form:"type_key,omitempty" json:"type_key,omitempty" xml:"type_key,omitempty"`
+	// When the event is published or what the worker does.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
 // StudioPulsePoolItemResponseBody is used to define fields on response body
@@ -9192,8 +9502,10 @@ type StudioPulsePoolItemResponseBody struct {
 	MaxQueuedJobs int `form:"max_queued_jobs" json:"max_queued_jobs" xml:"max_queued_jobs"`
 	// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 	RecoveryGrace *string `form:"recovery_grace,omitempty" json:"recovery_grace,omitempty" xml:"recovery_grace,omitempty"`
-	// Map of job type to Goa payload type name.
-	Jobs map[string]string `form:"jobs" json:"jobs" xml:"jobs"`
+	// Evaluated payload contract for each job type.
+	Jobs map[string]*StudioPulsePayloadResponseBody `form:"jobs" json:"jobs" xml:"jobs"`
+	// Named values in the pool's job payloads.
+	Types []*StudioContractTypeResponseBody `form:"types" json:"types" xml:"types"`
 }
 
 // StudioDesignDocsItemResponseBody is used to define fields on response body
@@ -16466,6 +16778,7 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		RefreshState:        res.RefreshState,
 		Stale:               res.Stale,
 		ModelJSON:           res.ModelJSON,
+		ProposalViewKey:     res.ProposalViewKey,
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
 		SkepticStatus:       res.SkepticStatus,
@@ -16483,6 +16796,30 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		}
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+	}
+	if res.SystemContextViews != nil {
+		body.SystemContextViews = make([]*StudioModelViewItemResponseBody, len(res.SystemContextViews))
+		for i, val := range res.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.SystemContextViews = []*StudioModelViewItemResponseBody{}
+	}
+	if res.ServicesViews != nil {
+		body.ServicesViews = make([]*StudioModelViewItemResponseBody, len(res.ServicesViews))
+		for i, val := range res.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.ServicesViews = []*StudioModelViewItemResponseBody{}
 	}
 	if res.Areas != nil {
 		body.Areas = make([]*StudioAreaItemResponseBody, len(res.Areas))
@@ -16507,6 +16844,14 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		}
 	} else {
 		body.Flows = []*StudioFlowItemResponseBody{}
+	}
+	if res.ProposalFlowKeys != nil {
+		body.ProposalFlowKeys = make([]string, len(res.ProposalFlowKeys))
+		for i, val := range res.ProposalFlowKeys {
+			body.ProposalFlowKeys[i] = val
+		}
+	} else {
+		body.ProposalFlowKeys = []string{}
 	}
 	if res.Decisions != nil {
 		body.Decisions = make([]*StudioDecisionItemResponseBody, len(res.Decisions))
@@ -16633,6 +16978,7 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		RefreshState:        res.RefreshState,
 		Stale:               res.Stale,
 		ModelJSON:           res.ModelJSON,
+		ProposalViewKey:     res.ProposalViewKey,
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
 		SkepticStatus:       res.SkepticStatus,
@@ -16650,6 +16996,30 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		}
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+	}
+	if res.SystemContextViews != nil {
+		body.SystemContextViews = make([]*StudioModelViewItemResponseBody, len(res.SystemContextViews))
+		for i, val := range res.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.SystemContextViews = []*StudioModelViewItemResponseBody{}
+	}
+	if res.ServicesViews != nil {
+		body.ServicesViews = make([]*StudioModelViewItemResponseBody, len(res.ServicesViews))
+		for i, val := range res.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.ServicesViews = []*StudioModelViewItemResponseBody{}
 	}
 	if res.Areas != nil {
 		body.Areas = make([]*StudioAreaItemResponseBody, len(res.Areas))
@@ -16674,6 +17044,14 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		}
 	} else {
 		body.Flows = []*StudioFlowItemResponseBody{}
+	}
+	if res.ProposalFlowKeys != nil {
+		body.ProposalFlowKeys = make([]string, len(res.ProposalFlowKeys))
+		for i, val := range res.ProposalFlowKeys {
+			body.ProposalFlowKeys[i] = val
+		}
+	} else {
+		body.ProposalFlowKeys = []string{}
 	}
 	if res.Decisions != nil {
 		body.Decisions = make([]*StudioDecisionItemResponseBody, len(res.Decisions))
@@ -16866,6 +17244,21 @@ func NewWriteBaselineLayoutResponseBody(res *highbay.WriteBaselineLayoutResult) 
 // result of the "golden_path" endpoint of the "highbay" service.
 func NewGoldenPathForbiddenResponseBody(res *goa.ServiceError) *GoldenPathForbiddenResponseBody {
 	body := &GoldenPathForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewModelDiagramWritingForbiddenResponseBody builds the HTTP response body
+// from the result of the "model_diagram_writing" endpoint of the "highbay"
+// service.
+func NewModelDiagramWritingForbiddenResponseBody(res *goa.ServiceError) *ModelDiagramWritingForbiddenResponseBody {
+	body := &ModelDiagramWritingForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

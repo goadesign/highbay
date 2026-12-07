@@ -2043,8 +2043,17 @@ type GetStudioSnapshotResponseBody struct {
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views,omitempty" json:"system_context_views,omitempty" xml:"system_context_views,omitempty"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views,omitempty" json:"services_views,omitempty" xml:"services_views,omitempty"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `form:"layout_json,omitempty" json:"layout_json,omitempty" xml:"layout_json,omitempty"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2054,6 +2063,9 @@ type GetStudioSnapshotResponseBody struct {
 	Areas []*StudioAreaItemResponseBody `form:"areas,omitempty" json:"areas,omitempty" xml:"areas,omitempty"`
 	// Declared causal Flows.
 	Flows []*StudioFlowItemResponseBody `form:"flows,omitempty" json:"flows,omitempty" xml:"flows,omitempty"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `form:"proposal_flow_keys,omitempty" json:"proposal_flow_keys,omitempty" xml:"proposal_flow_keys,omitempty"`
 	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
 	// Revision-bound Decision answer records.
@@ -2112,8 +2124,17 @@ type AnswerDecisionResponseBody struct {
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views,omitempty" json:"system_context_views,omitempty" xml:"system_context_views,omitempty"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views,omitempty" json:"services_views,omitempty" xml:"services_views,omitempty"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `form:"layout_json,omitempty" json:"layout_json,omitempty" xml:"layout_json,omitempty"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2123,6 +2144,9 @@ type AnswerDecisionResponseBody struct {
 	Areas []*StudioAreaItemResponseBody `form:"areas,omitempty" json:"areas,omitempty" xml:"areas,omitempty"`
 	// Declared causal Flows.
 	Flows []*StudioFlowItemResponseBody `form:"flows,omitempty" json:"flows,omitempty" xml:"flows,omitempty"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `form:"proposal_flow_keys,omitempty" json:"proposal_flow_keys,omitempty" xml:"proposal_flow_keys,omitempty"`
 	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
 	// Revision-bound Decision answer records.
@@ -2225,6 +2249,25 @@ type WriteBaselineLayoutResponseBody struct {
 // GoldenPathForbiddenResponseBody is the type of the "highbay" service
 // "golden_path" endpoint HTTP response body for the "forbidden" error.
 type GoldenPathForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ModelDiagramWritingForbiddenResponseBody is the type of the "highbay"
+// service "model_diagram_writing" endpoint HTTP response body for the
+// "forbidden" error.
+type ModelDiagramWritingForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -8818,6 +8861,15 @@ type RunApprovalBlockedResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// StudioModelViewItemResponseBody is used to define fields on response body
+// types.
+type StudioModelViewItemResponseBody struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey *string `form:"view_key,omitempty" json:"view_key,omitempty" xml:"view_key,omitempty"`
+	// Authored title that describes the view's scope.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+}
+
 // StudioAreaItemResponseBody is used to define fields on response body types.
 type StudioAreaItemResponseBody struct {
 	// Stable Area identifier.
@@ -8841,6 +8893,9 @@ type StudioFlowItemResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Optional summary of the Flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete *bool `form:"complete,omitempty" json:"complete,omitempty" xml:"complete,omitempty"`
@@ -8932,6 +8987,9 @@ type StudioFlowBranchItemResponseBody struct {
 	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
 	// Ordered step keys declared inside this branch.
 	StepKeys []string `form:"step_keys,omitempty" json:"step_keys,omitempty" xml:"step_keys,omitempty"`
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 }
 
 // StudioFlowExampleItemResponseBody is used to define fields on response body
@@ -8945,6 +9003,11 @@ type StudioFlowExampleItemResponseBody struct {
 	Input *string `form:"input,omitempty" json:"input,omitempty" xml:"input,omitempty"`
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string `form:"step_values,omitempty" json:"step_values,omitempty" xml:"step_values,omitempty"`
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string `form:"branch_label,omitempty" json:"branch_label,omitempty" xml:"branch_label,omitempty"`
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// Expected observable outcome or refusal.
 	Expect *string `form:"expect,omitempty" json:"expect,omitempty" xml:"expect,omitempty"`
 	// deterministic or model_judged check classification.
@@ -9110,8 +9173,10 @@ type StudioServiceContractItemResponseBody struct {
 	AreaKeys []string `form:"area_keys,omitempty" json:"area_keys,omitempty" xml:"area_keys,omitempty"`
 	// Union of durable state owned by this service's Areas.
 	OwnedState []string `form:"owned_state,omitempty" json:"owned_state,omitempty" xml:"owned_state,omitempty"`
-	// Declared HTTP/gRPC methods and MCP tools.
-	Methods []*StudioMethodSummaryItemResponseBody `form:"methods,omitempty" json:"methods,omitempty" xml:"methods,omitempty"`
+	// Declared HTTP/gRPC methods and MCP tools and resources.
+	Methods []*StudioMethodItemResponseBody `form:"methods,omitempty" json:"methods,omitempty" xml:"methods,omitempty"`
+	// Named types used by this service's method exposures.
+	Types []*StudioContractTypeResponseBody `form:"types,omitempty" json:"types,omitempty" xml:"types,omitempty"`
 	// Goa-AI durable Agents hosted in this service.
 	Agents []*AgentPolicyItemResponseBody `form:"agents,omitempty" json:"agents,omitempty" xml:"agents,omitempty"`
 	// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -9130,23 +9195,255 @@ type StudioServiceContractItemResponseBody struct {
 	DocFile *string `form:"doc_file,omitempty" json:"doc_file,omitempty" xml:"doc_file,omitempty"`
 }
 
-// StudioMethodSummaryItemResponseBody is used to define fields on response
-// body types.
-type StudioMethodSummaryItemResponseBody struct {
+// StudioMethodItemResponseBody is used to define fields on response body types.
+type StudioMethodItemResponseBody struct {
 	// Method or tool name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Stable transport kind and operation name within this service.
+	ExposureKey *string `form:"exposure_key,omitempty" json:"exposure_key,omitempty" xml:"exposure_key,omitempty"`
 	// Transport/exposure kind.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 	// Concise domain description.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// Compact payload type/field summary.
-	PayloadSummary *string `form:"payload_summary,omitempty" json:"payload_summary,omitempty" xml:"payload_summary,omitempty"`
-	// Compact result type/field summary.
-	ResultSummary *string `form:"result_summary,omitempty" json:"result_summary,omitempty" xml:"result_summary,omitempty"`
-	// Declared domain error names.
-	Errors []string `form:"errors,omitempty" json:"errors,omitempty" xml:"errors,omitempty"`
+	// Initial Goa method input.
+	Payload *StudioContractValueResponseBody `form:"payload,omitempty" json:"payload,omitempty" xml:"payload,omitempty"`
+	// Goa method result outside the stream, when declared.
+	Result *StudioContractValueResponseBody `form:"result,omitempty" json:"result,omitempty" xml:"result,omitempty"`
+	// Value received in each client stream item.
+	StreamingPayload *StudioContractValueResponseBody `form:"streaming_payload,omitempty" json:"streaming_payload,omitempty" xml:"streaming_payload,omitempty"`
+	// Value sent in each server stream item.
+	StreamingResult *StudioContractValueResponseBody `form:"streaming_result,omitempty" json:"streaming_result,omitempty" xml:"streaming_result,omitempty"`
+	// Declared errors for this exposure.
+	Errors []*StudioContractErrorResponseBody `form:"errors,omitempty" json:"errors,omitempty" xml:"errors,omitempty"`
+	// Alternative security requirements declared for this exposure.
+	Access []*StudioContractAccessResponseBody `form:"access,omitempty" json:"access,omitempty" xml:"access,omitempty"`
+	// Names and shapes that this transport exchanges.
+	Wire *StudioMethodWireResponseBody `form:"wire,omitempty" json:"wire,omitempty" xml:"wire,omitempty"`
+	// Model relationships that call this operation on this transport.
+	Callers []*StudioMethodCallerResponseBody `form:"callers,omitempty" json:"callers,omitempty" xml:"callers,omitempty"`
 	// @method:<svc>.<op> symbol anchor.
 	DocSymbol *string `form:"doc_symbol,omitempty" json:"doc_symbol,omitempty" xml:"doc_symbol,omitempty"`
+}
+
+// StudioContractValueResponseBody is used to define fields on response body
+// types.
+type StudioContractValueResponseBody struct {
+	// Goa type name, or named for a type reference.
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// Key of the named definition in the service's types.
+	TypeKey *string `form:"type_key,omitempty" json:"type_key,omitempty" xml:"type_key,omitempty"`
+	// Description of this use of the value.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Object fields or union alternatives in declaration order.
+	Fields []*StudioContractFieldResponseBody `form:"fields,omitempty" json:"fields,omitempty" xml:"fields,omitempty"`
+	// Shape and validation of each array item.
+	Item *StudioContractValueResponseBody `form:"item,omitempty" json:"item,omitempty" xml:"item,omitempty"`
+	// Shape and validation of each map key.
+	Key *StudioContractValueResponseBody `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Shape and validation of each map value.
+	Value *StudioContractValueResponseBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// Whether the declaration rules out null array items.
+	NonNullableItems *bool `form:"non_nullable_items,omitempty" json:"non_nullable_items,omitempty" xml:"non_nullable_items,omitempty"`
+	// How the declaration identifies a union alternative.
+	Union *StudioContractUnionResponseBody `form:"union,omitempty" json:"union,omitempty" xml:"union,omitempty"`
+	// Validation declared on this value.
+	Validation *StudioContractValidationResponseBody `form:"validation,omitempty" json:"validation,omitempty" xml:"validation,omitempty"`
+	// The declared default encoded as JSON, including zero or false when declared.
+	DefaultJSON *string `form:"default_json,omitempty" json:"default_json,omitempty" xml:"default_json,omitempty"`
+	// Examples attached to this value by the design.
+	Examples []*StudioContractExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
+}
+
+// StudioContractFieldResponseBody is used to define fields on response body
+// types.
+type StudioContractFieldResponseBody struct {
+	// Evaluated field or alternative name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Whether the enclosing object requires this field.
+	Required *bool `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+	// Protobuf field number when the declaration assigns one.
+	Number *int `form:"number,omitempty" json:"number,omitempty" xml:"number,omitempty"`
+	// Evaluated field or alternative value.
+	Value *StudioContractValueResponseBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+}
+
+// StudioContractUnionResponseBody is used to define fields on response body
+// types.
+type StudioContractUnionResponseBody struct {
+	// Name of the discriminator field when used.
+	TypeField *string `form:"type_field,omitempty" json:"type_field,omitempty" xml:"type_field,omitempty"`
+	// Name of the value field when used.
+	ValueField *string `form:"value_field,omitempty" json:"value_field,omitempty" xml:"value_field,omitempty"`
+	// Whether the discriminator is written beside the selected value's fields.
+	Flatten *bool `form:"flatten,omitempty" json:"flatten,omitempty" xml:"flatten,omitempty"`
+	// Whether the selected value is written without a discriminator.
+	Untagged *bool `form:"untagged,omitempty" json:"untagged,omitempty" xml:"untagged,omitempty"`
+}
+
+// StudioContractValidationResponseBody is used to define fields on response
+// body types.
+type StudioContractValidationResponseBody struct {
+	// Allowed values encoded as JSON.
+	EnumJSON []string `form:"enum_json,omitempty" json:"enum_json,omitempty" xml:"enum_json,omitempty"`
+	// Goa format name.
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+	// Required regular expression.
+	Pattern *string `form:"pattern,omitempty" json:"pattern,omitempty" xml:"pattern,omitempty"`
+	// Inclusive lower bound.
+	Minimum *float64 `form:"minimum,omitempty" json:"minimum,omitempty" xml:"minimum,omitempty"`
+	// Inclusive upper bound.
+	Maximum *float64 `form:"maximum,omitempty" json:"maximum,omitempty" xml:"maximum,omitempty"`
+	// Exclusive lower bound.
+	ExclusiveMinimum *float64 `form:"exclusive_minimum,omitempty" json:"exclusive_minimum,omitempty" xml:"exclusive_minimum,omitempty"`
+	// Exclusive upper bound.
+	ExclusiveMaximum *float64 `form:"exclusive_maximum,omitempty" json:"exclusive_maximum,omitempty" xml:"exclusive_maximum,omitempty"`
+	// Minimum length.
+	MinLength *int `form:"min_length,omitempty" json:"min_length,omitempty" xml:"min_length,omitempty"`
+	// Maximum length.
+	MaxLength *int `form:"max_length,omitempty" json:"max_length,omitempty" xml:"max_length,omitempty"`
+	// Required fields on this use of a named object.
+	RequiredFields []string `form:"required_fields,omitempty" json:"required_fields,omitempty" xml:"required_fields,omitempty"`
+}
+
+// StudioContractExampleResponseBody is used to define fields on response body
+// types.
+type StudioContractExampleResponseBody struct {
+	// Example caption.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// What the example demonstrates.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Example value encoded as JSON.
+	ValueJSON *string `form:"value_json,omitempty" json:"value_json,omitempty" xml:"value_json,omitempty"`
+}
+
+// StudioContractErrorResponseBody is used to define fields on response body
+// types.
+type StudioContractErrorResponseBody struct {
+	// Declared error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Condition that causes the service to return the error.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Shape of the error payload.
+	Value *StudioContractValueResponseBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+}
+
+// StudioContractAccessResponseBody is used to define fields on response body
+// types.
+type StudioContractAccessResponseBody struct {
+	// Authentication schemes required together.
+	Schemes []*StudioContractSchemeResponseBody `form:"schemes,omitempty" json:"schemes,omitempty" xml:"schemes,omitempty"`
+	// Scopes required by the design for this alternative.
+	Scopes []string `form:"scopes,omitempty" json:"scopes,omitempty" xml:"scopes,omitempty"`
+}
+
+// StudioContractSchemeResponseBody is used to define fields on response body
+// types.
+type StudioContractSchemeResponseBody struct {
+	// Declared scheme name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Goa scheme kind.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Location of the credential on the wire.
+	Location *string `form:"location,omitempty" json:"location,omitempty" xml:"location,omitempty"`
+	// Credential field name at that location.
+	WireName *string `form:"wire_name,omitempty" json:"wire_name,omitempty" xml:"wire_name,omitempty"`
+}
+
+// StudioMethodWireResponseBody is used to define fields on response body types.
+type StudioMethodWireResponseBody struct {
+	// HTTP routes, including inherited path prefixes.
+	Routes []*StudioMethodRouteResponseBody `form:"routes,omitempty" json:"routes,omitempty" xml:"routes,omitempty"`
+	// Path, query, cookie, header, or metadata mappings.
+	RequestFields []*StudioWireFieldResponseBody `form:"request_fields,omitempty" json:"request_fields,omitempty" xml:"request_fields,omitempty"`
+	// Body, params, or initial request message.
+	Request *StudioContractValueResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
+	// Request item as encoded on the stream.
+	StreamRequest *StudioContractValueResponseBody `form:"stream_request,omitempty" json:"stream_request,omitempty" xml:"stream_request,omitempty"`
+	// Payload field used as the whole request body.
+	BodyAttribute *string `form:"body_attribute,omitempty" json:"body_attribute,omitempty" xml:"body_attribute,omitempty"`
+	// Payload field receiving the query map, or the empty string for the entire
+	// payload.
+	QueryMapAttribute *string `form:"query_map_attribute,omitempty" json:"query_map_attribute,omitempty" xml:"query_map_attribute,omitempty"`
+	// Declared multipart, URL-encoded or raw request body.
+	RequestEncoding *string `form:"request_encoding,omitempty" json:"request_encoding,omitempty" xml:"request_encoding,omitempty"`
+	// Success and declared error responses for this exposure.
+	Responses []*StudioWireResponseResponseBody `form:"responses,omitempty" json:"responses,omitempty" xml:"responses,omitempty"`
+	// MCP request method that selects the tool or resource.
+	ProtocolMethod *string `form:"protocol_method,omitempty" json:"protocol_method,omitempty" xml:"protocol_method,omitempty"`
+	// Address of a declared MCP resource.
+	ResourceURI *string `form:"resource_uri,omitempty" json:"resource_uri,omitempty" xml:"resource_uri,omitempty"`
+	// Media type of a declared MCP resource.
+	ResourceMimeType *string `form:"resource_mime_type,omitempty" json:"resource_mime_type,omitempty" xml:"resource_mime_type,omitempty"`
+}
+
+// StudioMethodRouteResponseBody is used to define fields on response body
+// types.
+type StudioMethodRouteResponseBody struct {
+	// HTTP verb.
+	Verb *string `form:"verb,omitempty" json:"verb,omitempty" xml:"verb,omitempty"`
+	// Full route with its declared parameter names.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+}
+
+// StudioWireFieldResponseBody is used to define fields on response body types.
+type StudioWireFieldResponseBody struct {
+	// Part of the message carrying the field.
+	Location *string `form:"location,omitempty" json:"location,omitempty" xml:"location,omitempty"`
+	// Name in the Goa payload, result or error.
+	Attribute *string `form:"attribute,omitempty" json:"attribute,omitempty" xml:"attribute,omitempty"`
+	// Name transmitted by the client or server.
+	WireName *string `form:"wire_name,omitempty" json:"wire_name,omitempty" xml:"wire_name,omitempty"`
+	// Whether this transport field must be present.
+	Required *bool `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+	// Evaluated field type and constraints.
+	Value *StudioContractValueResponseBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+}
+
+// StudioWireResponseResponseBody is used to define fields on response body
+// types.
+type StudioWireResponseResponseBody struct {
+	// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+	Code *int `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Declared Goa error returned by this response.
+	ErrorName *string `form:"error_name,omitempty" json:"error_name,omitempty" xml:"error_name,omitempty"`
+	// Condition or purpose of the response.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Declared response media type.
+	ContentType *string `form:"content_type,omitempty" json:"content_type,omitempty" xml:"content_type,omitempty"`
+	// Result or error field used as the entire body.
+	Attribute *string `form:"attribute,omitempty" json:"attribute,omitempty" xml:"attribute,omitempty"`
+	// Result field that selects this response.
+	WhenAttribute *string `form:"when_attribute,omitempty" json:"when_attribute,omitempty" xml:"when_attribute,omitempty"`
+	// Value of that field for which the response is selected.
+	WhenValue *string `form:"when_value,omitempty" json:"when_value,omitempty" xml:"when_value,omitempty"`
+	// Mapped response headers, cookies, or trailers.
+	Fields []*StudioWireFieldResponseBody `form:"fields,omitempty" json:"fields,omitempty" xml:"fields,omitempty"`
+	// Response body or message shape.
+	Body *StudioContractValueResponseBody `form:"body,omitempty" json:"body,omitempty" xml:"body,omitempty"`
+}
+
+// StudioMethodCallerResponseBody is used to define fields on response body
+// types.
+type StudioMethodCallerResponseBody struct {
+	// Model key of the caller.
+	CallerKey *string `form:"caller_key,omitempty" json:"caller_key,omitempty" xml:"caller_key,omitempty"`
+	// Goa service key when the caller is bound to a service.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Model relationship key for the declared call.
+	RelationshipKey *string `form:"relationship_key,omitempty" json:"relationship_key,omitempty" xml:"relationship_key,omitempty"`
+}
+
+// StudioContractTypeResponseBody is used to define fields on response body
+// types.
+type StudioContractTypeResponseBody struct {
+	// Key used by named values in this service.
+	TypeKey *string `form:"type_key,omitempty" json:"type_key,omitempty" xml:"type_key,omitempty"`
+	// Declared Goa type name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Media type identifier of a Goa result type.
+	MediaType *string `form:"media_type,omitempty" json:"media_type,omitempty" xml:"media_type,omitempty"`
+	// Shape, validations, and examples of the type.
+	Value *StudioContractValueResponseBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 }
 
 // StudioClientPackageItemResponseBody is used to define fields on response
@@ -9177,8 +9474,21 @@ type StudioPulseStreamItemResponseBody struct {
 	MaxLen *int `form:"max_len,omitempty" json:"max_len,omitempty" xml:"max_len,omitempty"`
 	// True when the stream explicitly retains events without a MaxLen trim.
 	Unbounded *bool `form:"unbounded,omitempty" json:"unbounded,omitempty" xml:"unbounded,omitempty"`
-	// Map of topic name to Goa payload type name.
-	Topics map[string]string `form:"topics,omitempty" json:"topics,omitempty" xml:"topics,omitempty"`
+	// Evaluated payload contract for each topic name.
+	Topics map[string]*StudioPulsePayloadResponseBody `form:"topics,omitempty" json:"topics,omitempty" xml:"topics,omitempty"`
+	// Named values in the stream's topic payloads.
+	Types []*StudioContractTypeResponseBody `form:"types,omitempty" json:"types,omitempty" xml:"types,omitempty"`
+}
+
+// StudioPulsePayloadResponseBody is used to define fields on response body
+// types.
+type StudioPulsePayloadResponseBody struct {
+	// Goa type name given by the Pulse declaration.
+	TypeName *string `form:"type_name,omitempty" json:"type_name,omitempty" xml:"type_name,omitempty"`
+	// Named type definition in the stream or worker pool's types.
+	TypeKey *string `form:"type_key,omitempty" json:"type_key,omitempty" xml:"type_key,omitempty"`
+	// When the event is published or what the worker does.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
 // StudioPulsePoolItemResponseBody is used to define fields on response body
@@ -9192,8 +9502,10 @@ type StudioPulsePoolItemResponseBody struct {
 	MaxQueuedJobs *int `form:"max_queued_jobs,omitempty" json:"max_queued_jobs,omitempty" xml:"max_queued_jobs,omitempty"`
 	// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 	RecoveryGrace *string `form:"recovery_grace,omitempty" json:"recovery_grace,omitempty" xml:"recovery_grace,omitempty"`
-	// Map of job type to Goa payload type name.
-	Jobs map[string]string `form:"jobs,omitempty" json:"jobs,omitempty" xml:"jobs,omitempty"`
+	// Evaluated payload contract for each job type.
+	Jobs map[string]*StudioPulsePayloadResponseBody `form:"jobs,omitempty" json:"jobs,omitempty" xml:"jobs,omitempty"`
+	// Named values in the pool's job payloads.
+	Types []*StudioContractTypeResponseBody `form:"types,omitempty" json:"types,omitempty" xml:"types,omitempty"`
 }
 
 // StudioDesignDocsItemResponseBody is used to define fields on response body
@@ -14780,6 +15092,21 @@ func NewSaveDiagramLayoutRequestBody(p *highbay.SaveDiagramLayoutPayload) *SaveD
 // NewGoldenPathForbidden builds a highbay service golden_path endpoint
 // forbidden error.
 func NewGoldenPathForbidden(body *GoldenPathForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewModelDiagramWritingForbidden builds a highbay service
+// model_diagram_writing endpoint forbidden error.
+func NewModelDiagramWritingForbidden(body *ModelDiagramWritingForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -20676,6 +21003,7 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 		RefreshState:        *body.RefreshState,
 		Stale:               *body.Stale,
 		ModelJSON:           *body.ModelJSON,
+		ProposalViewKey:     body.ProposalViewKey,
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		SkepticStatus:       *body.SkepticStatus,
@@ -20689,6 +21017,22 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 			continue
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+	}
+	v.SystemContextViews = make([]*highbay.StudioModelViewItem, len(body.SystemContextViews))
+	for i, val := range body.SystemContextViews {
+		if val == nil {
+			v.SystemContextViews[i] = nil
+			continue
+		}
+		v.SystemContextViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
+	}
+	v.ServicesViews = make([]*highbay.StudioModelViewItem, len(body.ServicesViews))
+	for i, val := range body.ServicesViews {
+		if val == nil {
+			v.ServicesViews[i] = nil
+			continue
+		}
+		v.ServicesViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
 	}
 	v.Areas = make([]*highbay.StudioAreaItem, len(body.Areas))
 	for i, val := range body.Areas {
@@ -20705,6 +21049,10 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 			continue
 		}
 		v.Flows[i] = unmarshalStudioFlowItemResponseBodyToHighbayStudioFlowItem(val)
+	}
+	v.ProposalFlowKeys = make([]string, len(body.ProposalFlowKeys))
+	for i, val := range body.ProposalFlowKeys {
+		v.ProposalFlowKeys[i] = val
 	}
 	v.Decisions = make([]*highbay.StudioDecisionItem, len(body.Decisions))
 	for i, val := range body.Decisions {
@@ -20839,6 +21187,7 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 		RefreshState:        *body.RefreshState,
 		Stale:               *body.Stale,
 		ModelJSON:           *body.ModelJSON,
+		ProposalViewKey:     body.ProposalViewKey,
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		SkepticStatus:       *body.SkepticStatus,
@@ -20852,6 +21201,22 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 			continue
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+	}
+	v.SystemContextViews = make([]*highbay.StudioModelViewItem, len(body.SystemContextViews))
+	for i, val := range body.SystemContextViews {
+		if val == nil {
+			v.SystemContextViews[i] = nil
+			continue
+		}
+		v.SystemContextViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
+	}
+	v.ServicesViews = make([]*highbay.StudioModelViewItem, len(body.ServicesViews))
+	for i, val := range body.ServicesViews {
+		if val == nil {
+			v.ServicesViews[i] = nil
+			continue
+		}
+		v.ServicesViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
 	}
 	v.Areas = make([]*highbay.StudioAreaItem, len(body.Areas))
 	for i, val := range body.Areas {
@@ -20868,6 +21233,10 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 			continue
 		}
 		v.Flows[i] = unmarshalStudioFlowItemResponseBodyToHighbayStudioFlowItem(val)
+	}
+	v.ProposalFlowKeys = make([]string, len(body.ProposalFlowKeys))
+	for i, val := range body.ProposalFlowKeys {
+		v.ProposalFlowKeys[i] = val
 	}
 	v.Decisions = make([]*highbay.StudioDecisionItem, len(body.Decisions))
 	for i, val := range body.Decisions {
@@ -23691,6 +24060,12 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if body.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if body.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if body.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -23702,6 +24077,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	if body.Flows == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	if body.ProposalFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_flow_keys", "body"))
 	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
@@ -23754,6 +24132,25 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 			if err2 := validateStudioDesignDiagnosticItemResponseBody(e, "body.diagnostics[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range body.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.system_context_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicesViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.services_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*body.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *body.ProposalViewKey, utf8.RuneCountInString(*body.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Areas {
@@ -23873,6 +24270,12 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 	if body.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if body.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if body.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if body.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -23884,6 +24287,9 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 	}
 	if body.Flows == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	if body.ProposalFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_flow_keys", "body"))
 	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
@@ -23936,6 +24342,25 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 			if err2 := validateStudioDesignDiagnosticItemResponseBody(e, "body.diagnostics[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range body.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.system_context_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicesViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.services_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*body.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *body.ProposalViewKey, utf8.RuneCountInString(*body.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Areas {
@@ -24166,6 +24591,30 @@ func ValidateWriteBaselineLayoutResponseBody(body *WriteBaselineLayoutResponseBo
 // ValidateGoldenPathForbiddenResponseBody runs the validations defined on
 // GoldenPathForbiddenResponseBody
 func ValidateGoldenPathForbiddenResponseBody(body *GoldenPathForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateModelDiagramWritingForbiddenResponseBody runs the validations
+// defined on ModelDiagramWritingForbiddenResponseBody
+func ValidateModelDiagramWritingForbiddenResponseBody(body *ModelDiagramWritingForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -36335,6 +36784,34 @@ func validateRunApprovalBlockedResponseBody(body *RunApprovalBlockedResponseBody
 	return
 }
 
+// ValidateStudioModelViewItemResponseBody runs the validations defined on
+// StudioModelViewItem
+func ValidateStudioModelViewItemResponseBody(body *StudioModelViewItemResponseBody) (err error) {
+	if body.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if body.ViewKey != nil {
+		if utf8.RuneCountInString(*body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *body.ViewKey, utf8.RuneCountInString(*body.ViewKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioModelViewItemResponseBody checks StudioModelViewItem and
+// reports errors using the path supplied by its caller
+func validateStudioModelViewItemResponseBody(body *StudioModelViewItemResponseBody, path string) (err error) {
+	if body.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", path))
+	}
+	if body.ViewKey != nil {
+		if utf8.RuneCountInString(*body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".view_key", *body.ViewKey, utf8.RuneCountInString(*body.ViewKey), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateStudioAreaItemResponseBody runs the validations defined on
 // StudioAreaItem
 func ValidateStudioAreaItemResponseBody(body *StudioAreaItemResponseBody) (err error) {
@@ -36414,6 +36891,11 @@ func ValidateStudioFlowItemResponseBody(body *StudioFlowItemResponseBody) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
 		}
 	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	for _, e := range body.Steps {
 		if e != nil {
 			if err2 := validateStudioFlowStepItemResponseBody(e, "body.steps[*]"); err2 != nil {
@@ -36472,6 +36954,11 @@ func validateStudioFlowItemResponseBody(body *StudioFlowItemResponseBody, path s
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Steps {
@@ -36806,6 +37293,11 @@ func ValidateStudioFlowBranchItemResponseBody(body *StudioFlowBranchItemResponse
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
 		}
 	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	return
 }
 
@@ -36821,6 +37313,11 @@ func validateStudioFlowBranchItemResponseBody(body *StudioFlowBranchItemResponse
 	if body.Label != nil {
 		if utf8.RuneCountInString(*body.Label) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	return
@@ -36850,6 +37347,16 @@ func ValidateStudioFlowExampleItemResponseBody(body *StudioFlowExampleItemRespon
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.BranchLabel != nil {
+		if utf8.RuneCountInString(*body.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch_label", *body.BranchLabel, utf8.RuneCountInString(*body.BranchLabel), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	if body.VerificationKind != nil {
@@ -36884,6 +37391,16 @@ func validateStudioFlowExampleItemResponseBody(body *StudioFlowExampleItemRespon
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.BranchLabel != nil {
+		if utf8.RuneCountInString(*body.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch_label", *body.BranchLabel, utf8.RuneCountInString(*body.BranchLabel), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	if body.VerificationKind != nil {
@@ -37388,6 +37905,9 @@ func ValidateStudioServiceContractItemResponseBody(body *StudioServiceContractIt
 	if body.Methods == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("methods", "body"))
 	}
+	if body.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if body.Agents == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agents", "body"))
 	}
@@ -37426,7 +37946,14 @@ func ValidateStudioServiceContractItemResponseBody(body *StudioServiceContractIt
 	}
 	for _, e := range body.Methods {
 		if e != nil {
-			if err2 := validateStudioMethodSummaryItemResponseBody(e, "body.methods[*]"); err2 != nil {
+			if err2 := validateStudioMethodItemResponseBody(e, "body.methods[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeResponseBody(e, "body.types[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37505,6 +38032,9 @@ func validateStudioServiceContractItemResponseBody(body *StudioServiceContractIt
 	if body.Methods == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("methods", path))
 	}
+	if body.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", path))
+	}
 	if body.Agents == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agents", path))
 	}
@@ -37543,7 +38073,14 @@ func validateStudioServiceContractItemResponseBody(body *StudioServiceContractIt
 	}
 	for _, e := range body.Methods {
 		if e != nil {
-			if err2 := validateStudioMethodSummaryItemResponseBody(e, path+".methods[*]"); err2 != nil {
+			if err2 := validateStudioMethodItemResponseBody(e, path+".methods[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeResponseBody(e, path+".types[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37600,17 +38137,29 @@ func validateStudioServiceContractItemResponseBody(body *StudioServiceContractIt
 	return
 }
 
-// ValidateStudioMethodSummaryItemResponseBody runs the validations defined on
-// StudioMethodSummaryItem
-func ValidateStudioMethodSummaryItemResponseBody(body *StudioMethodSummaryItemResponseBody) (err error) {
+// ValidateStudioMethodItemResponseBody runs the validations defined on
+// StudioMethodItem
+func ValidateStudioMethodItemResponseBody(body *StudioMethodItemResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ExposureKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("exposure_key", "body"))
 	}
 	if body.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if body.Errors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("errors", "body"))
+	}
+	if body.Access == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("access", "body"))
+	}
+	if body.Wire == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire", "body"))
+	}
+	if body.Callers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callers", "body"))
 	}
 	if body.DocSymbol == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("doc_symbol", "body"))
@@ -37620,9 +38169,60 @@ func ValidateStudioMethodSummaryItemResponseBody(body *StudioMethodSummaryItemRe
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
 		}
 	}
+	if body.ExposureKey != nil {
+		if utf8.RuneCountInString(*body.ExposureKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.exposure_key", *body.ExposureKey, utf8.RuneCountInString(*body.ExposureKey), 1, true))
+		}
+	}
 	if body.Kind != nil {
-		if !(*body.Kind == "http" || *body.Kind == "grpc" || *body.Kind == "http_sse" || *body.Kind == "grpc_stream" || *body.Kind == "mcp_tool" || *body.Kind == "mcp_resource") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"http", "grpc", "http_sse", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		if !(*body.Kind == "http" || *body.Kind == "http_sse" || *body.Kind == "http_websocket" || *body.Kind == "grpc" || *body.Kind == "grpc_stream" || *body.Kind == "mcp_tool" || *body.Kind == "mcp_resource") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"http", "http_sse", "http_websocket", "grpc", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		}
+	}
+	if body.Payload != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Payload, "body.payload"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Result != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Result, "body.result"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StreamingPayload != nil {
+		if err2 := validateStudioContractValueResponseBody(body.StreamingPayload, "body.streaming_payload"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StreamingResult != nil {
+		if err2 := validateStudioContractValueResponseBody(body.StreamingResult, "body.streaming_result"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Errors {
+		if e != nil {
+			if err2 := validateStudioContractErrorResponseBody(e, "body.errors[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Access {
+		if e != nil {
+			if err2 := validateStudioContractAccessResponseBody(e, "body.access[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Wire != nil {
+		if err2 := validateStudioMethodWireResponseBody(body.Wire, "body.wire"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Callers {
+		if e != nil {
+			if err2 := validateStudioMethodCallerResponseBody(e, "body.callers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.DocSymbol != nil {
@@ -37633,17 +38233,29 @@ func ValidateStudioMethodSummaryItemResponseBody(body *StudioMethodSummaryItemRe
 	return
 }
 
-// validateStudioMethodSummaryItemResponseBody checks StudioMethodSummaryItem
-// and reports errors using the path supplied by its caller
-func validateStudioMethodSummaryItemResponseBody(body *StudioMethodSummaryItemResponseBody, path string) (err error) {
+// validateStudioMethodItemResponseBody checks StudioMethodItem and reports
+// errors using the path supplied by its caller
+func validateStudioMethodItemResponseBody(body *StudioMethodItemResponseBody, path string) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.ExposureKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("exposure_key", path))
 	}
 	if body.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
 	}
 	if body.Errors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("errors", path))
+	}
+	if body.Access == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("access", path))
+	}
+	if body.Wire == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire", path))
+	}
+	if body.Callers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callers", path))
 	}
 	if body.DocSymbol == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("doc_symbol", path))
@@ -37653,14 +38265,721 @@ func validateStudioMethodSummaryItemResponseBody(body *StudioMethodSummaryItemRe
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
 		}
 	}
+	if body.ExposureKey != nil {
+		if utf8.RuneCountInString(*body.ExposureKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".exposure_key", *body.ExposureKey, utf8.RuneCountInString(*body.ExposureKey), 1, true))
+		}
+	}
 	if body.Kind != nil {
-		if !(*body.Kind == "http" || *body.Kind == "grpc" || *body.Kind == "http_sse" || *body.Kind == "grpc_stream" || *body.Kind == "mcp_tool" || *body.Kind == "mcp_resource") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"http", "grpc", "http_sse", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		if !(*body.Kind == "http" || *body.Kind == "http_sse" || *body.Kind == "http_websocket" || *body.Kind == "grpc" || *body.Kind == "grpc_stream" || *body.Kind == "mcp_tool" || *body.Kind == "mcp_resource") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"http", "http_sse", "http_websocket", "grpc", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		}
+	}
+	if body.Payload != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Payload, path+".payload"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Result != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Result, path+".result"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StreamingPayload != nil {
+		if err2 := validateStudioContractValueResponseBody(body.StreamingPayload, path+".streaming_payload"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StreamingResult != nil {
+		if err2 := validateStudioContractValueResponseBody(body.StreamingResult, path+".streaming_result"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Errors {
+		if e != nil {
+			if err2 := validateStudioContractErrorResponseBody(e, path+".errors[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Access {
+		if e != nil {
+			if err2 := validateStudioContractAccessResponseBody(e, path+".access[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Wire != nil {
+		if err2 := validateStudioMethodWireResponseBody(body.Wire, path+".wire"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Callers {
+		if e != nil {
+			if err2 := validateStudioMethodCallerResponseBody(e, path+".callers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.DocSymbol != nil {
 		if utf8.RuneCountInString(*body.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".doc_symbol", *body.DocSymbol, utf8.RuneCountInString(*body.DocSymbol), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioContractValueResponseBody runs the validations defined on
+// StudioContractValue
+func ValidateStudioContractValueResponseBody(body *StudioContractValueResponseBody) (err error) {
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if body.Type != nil {
+		if utf8.RuneCountInString(*body.Type) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type", *body.Type, utf8.RuneCountInString(*body.Type), 1, true))
+		}
+	}
+	for _, e := range body.Fields {
+		if e != nil {
+			if err2 := validateStudioContractFieldResponseBody(e, "body.fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Item != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Item, "body.item"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Key != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Key, "body.key"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, "body.value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Union != nil {
+		if err2 := validateStudioContractUnionResponseBody(body.Union, "body.union"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Examples {
+		if e != nil {
+			if err2 := validateStudioContractExampleResponseBody(e, "body.examples[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateStudioContractValueResponseBody checks StudioContractValue and
+// reports errors using the path supplied by its caller
+func validateStudioContractValueResponseBody(body *StudioContractValueResponseBody, path string) (err error) {
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", path))
+	}
+	if body.Type != nil {
+		if utf8.RuneCountInString(*body.Type) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".type", *body.Type, utf8.RuneCountInString(*body.Type), 1, true))
+		}
+	}
+	for _, e := range body.Fields {
+		if e != nil {
+			if err2 := validateStudioContractFieldResponseBody(e, path+".fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Item != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Item, path+".item"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Key != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Key, path+".key"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, path+".value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Union != nil {
+		if err2 := validateStudioContractUnionResponseBody(body.Union, path+".union"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Examples {
+		if e != nil {
+			if err2 := validateStudioContractExampleResponseBody(e, path+".examples[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioContractFieldResponseBody runs the validations defined on
+// StudioContractField
+func ValidateStudioContractFieldResponseBody(body *StudioContractFieldResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, "body.value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateStudioContractFieldResponseBody checks StudioContractField and
+// reports errors using the path supplied by its caller
+func validateStudioContractFieldResponseBody(body *StudioContractFieldResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, path+".value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateStudioContractUnionResponseBody runs the validations defined on
+// StudioContractUnion
+func ValidateStudioContractUnionResponseBody(body *StudioContractUnionResponseBody) (err error) {
+	if body.Flatten == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flatten", "body"))
+	}
+	if body.Untagged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("untagged", "body"))
+	}
+	return
+}
+
+// validateStudioContractUnionResponseBody checks StudioContractUnion and
+// reports errors using the path supplied by its caller
+func validateStudioContractUnionResponseBody(body *StudioContractUnionResponseBody, path string) (err error) {
+	if body.Flatten == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flatten", path))
+	}
+	if body.Untagged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("untagged", path))
+	}
+	return
+}
+
+// ValidateStudioContractExampleResponseBody runs the validations defined on
+// StudioContractExample
+func ValidateStudioContractExampleResponseBody(body *StudioContractExampleResponseBody) (err error) {
+	if body.ValueJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value_json", "body"))
+	}
+	return
+}
+
+// validateStudioContractExampleResponseBody checks StudioContractExample and
+// reports errors using the path supplied by its caller
+func validateStudioContractExampleResponseBody(body *StudioContractExampleResponseBody, path string) (err error) {
+	if body.ValueJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value_json", path))
+	}
+	return
+}
+
+// ValidateStudioContractErrorResponseBody runs the validations defined on
+// StudioContractError
+func ValidateStudioContractErrorResponseBody(body *StudioContractErrorResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, "body.value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateStudioContractErrorResponseBody checks StudioContractError and
+// reports errors using the path supplied by its caller
+func validateStudioContractErrorResponseBody(body *StudioContractErrorResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, path+".value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateStudioContractAccessResponseBody runs the validations defined on
+// StudioContractAccess
+func ValidateStudioContractAccessResponseBody(body *StudioContractAccessResponseBody) (err error) {
+	if body.Schemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schemes", "body"))
+	}
+	if body.Scopes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scopes", "body"))
+	}
+	for _, e := range body.Schemes {
+		if e != nil {
+			if err2 := validateStudioContractSchemeResponseBody(e, "body.schemes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateStudioContractAccessResponseBody checks StudioContractAccess and
+// reports errors using the path supplied by its caller
+func validateStudioContractAccessResponseBody(body *StudioContractAccessResponseBody, path string) (err error) {
+	if body.Schemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schemes", path))
+	}
+	if body.Scopes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scopes", path))
+	}
+	for _, e := range body.Schemes {
+		if e != nil {
+			if err2 := validateStudioContractSchemeResponseBody(e, path+".schemes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioContractSchemeResponseBody runs the validations defined on
+// StudioContractScheme
+func ValidateStudioContractSchemeResponseBody(body *StudioContractSchemeResponseBody) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Kind != nil {
+		if utf8.RuneCountInString(*body.Kind) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.kind", *body.Kind, utf8.RuneCountInString(*body.Kind), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioContractSchemeResponseBody checks StudioContractScheme and
+// reports errors using the path supplied by its caller
+func validateStudioContractSchemeResponseBody(body *StudioContractSchemeResponseBody, path string) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Kind != nil {
+		if utf8.RuneCountInString(*body.Kind) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".kind", *body.Kind, utf8.RuneCountInString(*body.Kind), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioMethodWireResponseBody runs the validations defined on
+// StudioMethodWire
+func ValidateStudioMethodWireResponseBody(body *StudioMethodWireResponseBody) (err error) {
+	if body.RequestFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_fields", "body"))
+	}
+	if body.Responses == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responses", "body"))
+	}
+	for _, e := range body.Routes {
+		if e != nil {
+			if err2 := validateStudioMethodRouteResponseBody(e, "body.routes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.RequestFields {
+		if e != nil {
+			if err2 := validateStudioWireFieldResponseBody(e, "body.request_fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Request != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Request, "body.request"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StreamRequest != nil {
+		if err2 := validateStudioContractValueResponseBody(body.StreamRequest, "body.stream_request"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Responses {
+		if e != nil {
+			if err2 := validateStudioWireResponseResponseBody(e, "body.responses[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateStudioMethodWireResponseBody checks StudioMethodWire and reports
+// errors using the path supplied by its caller
+func validateStudioMethodWireResponseBody(body *StudioMethodWireResponseBody, path string) (err error) {
+	if body.RequestFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_fields", path))
+	}
+	if body.Responses == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responses", path))
+	}
+	for _, e := range body.Routes {
+		if e != nil {
+			if err2 := validateStudioMethodRouteResponseBody(e, path+".routes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.RequestFields {
+		if e != nil {
+			if err2 := validateStudioWireFieldResponseBody(e, path+".request_fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Request != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Request, path+".request"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StreamRequest != nil {
+		if err2 := validateStudioContractValueResponseBody(body.StreamRequest, path+".stream_request"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Responses {
+		if e != nil {
+			if err2 := validateStudioWireResponseResponseBody(e, path+".responses[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioMethodRouteResponseBody runs the validations defined on
+// StudioMethodRoute
+func ValidateStudioMethodRouteResponseBody(body *StudioMethodRouteResponseBody) (err error) {
+	if body.Verb == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verb", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Verb != nil {
+		if utf8.RuneCountInString(*body.Verb) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verb", *body.Verb, utf8.RuneCountInString(*body.Verb), 1, true))
+		}
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioMethodRouteResponseBody checks StudioMethodRoute and reports
+// errors using the path supplied by its caller
+func validateStudioMethodRouteResponseBody(body *StudioMethodRouteResponseBody, path string) (err error) {
+	if body.Verb == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verb", path))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Verb != nil {
+		if utf8.RuneCountInString(*body.Verb) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".verb", *body.Verb, utf8.RuneCountInString(*body.Verb), 1, true))
+		}
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioWireFieldResponseBody runs the validations defined on
+// StudioWireField
+func ValidateStudioWireFieldResponseBody(body *StudioWireFieldResponseBody) (err error) {
+	if body.Location == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("location", "body"))
+	}
+	if body.Attribute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attribute", "body"))
+	}
+	if body.WireName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire_name", "body"))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if body.Location != nil {
+		if !(*body.Location == "path" || *body.Location == "query" || *body.Location == "header" || *body.Location == "cookie" || *body.Location == "metadata" || *body.Location == "trailer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location", *body.Location, []any{"path", "query", "header", "cookie", "metadata", "trailer"}))
+		}
+	}
+	if body.Attribute != nil {
+		if utf8.RuneCountInString(*body.Attribute) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.attribute", *body.Attribute, utf8.RuneCountInString(*body.Attribute), 1, true))
+		}
+	}
+	if body.WireName != nil {
+		if utf8.RuneCountInString(*body.WireName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.wire_name", *body.WireName, utf8.RuneCountInString(*body.WireName), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, "body.value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateStudioWireFieldResponseBody checks StudioWireField and reports
+// errors using the path supplied by its caller
+func validateStudioWireFieldResponseBody(body *StudioWireFieldResponseBody, path string) (err error) {
+	if body.Location == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("location", path))
+	}
+	if body.Attribute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attribute", path))
+	}
+	if body.WireName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire_name", path))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	if body.Location != nil {
+		if !(*body.Location == "path" || *body.Location == "query" || *body.Location == "header" || *body.Location == "cookie" || *body.Location == "metadata" || *body.Location == "trailer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".location", *body.Location, []any{"path", "query", "header", "cookie", "metadata", "trailer"}))
+		}
+	}
+	if body.Attribute != nil {
+		if utf8.RuneCountInString(*body.Attribute) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".attribute", *body.Attribute, utf8.RuneCountInString(*body.Attribute), 1, true))
+		}
+	}
+	if body.WireName != nil {
+		if utf8.RuneCountInString(*body.WireName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".wire_name", *body.WireName, utf8.RuneCountInString(*body.WireName), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, path+".value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateStudioWireResponseResponseBody runs the validations defined on
+// StudioWireResponse
+func ValidateStudioWireResponseResponseBody(body *StudioWireResponseResponseBody) (err error) {
+	if body.Fields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fields", "body"))
+	}
+	for _, e := range body.Fields {
+		if e != nil {
+			if err2 := validateStudioWireFieldResponseBody(e, "body.fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Body != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Body, "body.body"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateStudioWireResponseResponseBody checks StudioWireResponse and reports
+// errors using the path supplied by its caller
+func validateStudioWireResponseResponseBody(body *StudioWireResponseResponseBody, path string) (err error) {
+	if body.Fields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fields", path))
+	}
+	for _, e := range body.Fields {
+		if e != nil {
+			if err2 := validateStudioWireFieldResponseBody(e, path+".fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Body != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Body, path+".body"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateStudioMethodCallerResponseBody runs the validations defined on
+// StudioMethodCaller
+func ValidateStudioMethodCallerResponseBody(body *StudioMethodCallerResponseBody) (err error) {
+	if body.CallerKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("caller_key", "body"))
+	}
+	if body.RelationshipKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("relationship_key", "body"))
+	}
+	if body.CallerKey != nil {
+		if utf8.RuneCountInString(*body.CallerKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.caller_key", *body.CallerKey, utf8.RuneCountInString(*body.CallerKey), 1, true))
+		}
+	}
+	if body.RelationshipKey != nil {
+		if utf8.RuneCountInString(*body.RelationshipKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.relationship_key", *body.RelationshipKey, utf8.RuneCountInString(*body.RelationshipKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioMethodCallerResponseBody checks StudioMethodCaller and reports
+// errors using the path supplied by its caller
+func validateStudioMethodCallerResponseBody(body *StudioMethodCallerResponseBody, path string) (err error) {
+	if body.CallerKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("caller_key", path))
+	}
+	if body.RelationshipKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("relationship_key", path))
+	}
+	if body.CallerKey != nil {
+		if utf8.RuneCountInString(*body.CallerKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".caller_key", *body.CallerKey, utf8.RuneCountInString(*body.CallerKey), 1, true))
+		}
+	}
+	if body.RelationshipKey != nil {
+		if utf8.RuneCountInString(*body.RelationshipKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".relationship_key", *body.RelationshipKey, utf8.RuneCountInString(*body.RelationshipKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioContractTypeResponseBody runs the validations defined on
+// StudioContractType
+func ValidateStudioContractTypeResponseBody(body *StudioContractTypeResponseBody) (err error) {
+	if body.TypeKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_key", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if body.TypeKey != nil {
+		if utf8.RuneCountInString(*body.TypeKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type_key", *body.TypeKey, utf8.RuneCountInString(*body.TypeKey), 1, true))
+		}
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, "body.value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateStudioContractTypeResponseBody checks StudioContractType and reports
+// errors using the path supplied by its caller
+func validateStudioContractTypeResponseBody(body *StudioContractTypeResponseBody, path string) (err error) {
+	if body.TypeKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_key", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	if body.TypeKey != nil {
+		if utf8.RuneCountInString(*body.TypeKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".type_key", *body.TypeKey, utf8.RuneCountInString(*body.TypeKey), 1, true))
+		}
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateStudioContractValueResponseBody(body.Value, path+".value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -37779,6 +39098,9 @@ func ValidateStudioPulseStreamItemResponseBody(body *StudioPulseStreamItemRespon
 	if body.Topics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("topics", "body"))
 	}
+	if body.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
@@ -37787,6 +39109,20 @@ func ValidateStudioPulseStreamItemResponseBody(body *StudioPulseStreamItemRespon
 	if body.MaxLen != nil {
 		if *body.MaxLen < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_len", *body.MaxLen, 0, true))
+		}
+	}
+	for _, v := range body.Topics {
+		if v != nil {
+			if err2 := validateStudioPulsePayloadResponseBody(v, "body.topics[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeResponseBody(e, "body.types[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -37807,6 +39143,9 @@ func validateStudioPulseStreamItemResponseBody(body *StudioPulseStreamItemRespon
 	if body.Topics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("topics", path))
 	}
+	if body.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", path))
+	}
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
@@ -37815,6 +39154,48 @@ func validateStudioPulseStreamItemResponseBody(body *StudioPulseStreamItemRespon
 	if body.MaxLen != nil {
 		if *body.MaxLen < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".max_len", *body.MaxLen, 0, true))
+		}
+	}
+	for _, v := range body.Topics {
+		if v != nil {
+			if err2 := validateStudioPulsePayloadResponseBody(v, path+".topics[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeResponseBody(e, path+".types[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioPulsePayloadResponseBody runs the validations defined on
+// StudioPulsePayload
+func ValidateStudioPulsePayloadResponseBody(body *StudioPulsePayloadResponseBody) (err error) {
+	if body.TypeName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_name", "body"))
+	}
+	if body.TypeName != nil {
+		if utf8.RuneCountInString(*body.TypeName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type_name", *body.TypeName, utf8.RuneCountInString(*body.TypeName), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioPulsePayloadResponseBody checks StudioPulsePayload and reports
+// errors using the path supplied by its caller
+func validateStudioPulsePayloadResponseBody(body *StudioPulsePayloadResponseBody, path string) (err error) {
+	if body.TypeName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_name", path))
+	}
+	if body.TypeName != nil {
+		if utf8.RuneCountInString(*body.TypeName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".type_name", *body.TypeName, utf8.RuneCountInString(*body.TypeName), 1, true))
 		}
 	}
 	return
@@ -37832,6 +39213,9 @@ func ValidateStudioPulsePoolItemResponseBody(body *StudioPulsePoolItemResponseBo
 	if body.Jobs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("jobs", "body"))
 	}
+	if body.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
@@ -37840,6 +39224,20 @@ func ValidateStudioPulsePoolItemResponseBody(body *StudioPulsePoolItemResponseBo
 	if body.MaxQueuedJobs != nil {
 		if *body.MaxQueuedJobs < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_queued_jobs", *body.MaxQueuedJobs, 0, true))
+		}
+	}
+	for _, v := range body.Jobs {
+		if v != nil {
+			if err2 := validateStudioPulsePayloadResponseBody(v, "body.jobs[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeResponseBody(e, "body.types[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -37857,6 +39255,9 @@ func validateStudioPulsePoolItemResponseBody(body *StudioPulsePoolItemResponseBo
 	if body.Jobs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("jobs", path))
 	}
+	if body.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", path))
+	}
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
@@ -37865,6 +39266,20 @@ func validateStudioPulsePoolItemResponseBody(body *StudioPulsePoolItemResponseBo
 	if body.MaxQueuedJobs != nil {
 		if *body.MaxQueuedJobs < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".max_queued_jobs", *body.MaxQueuedJobs, 0, true))
+		}
+	}
+	for _, v := range body.Jobs {
+		if v != nil {
+			if err2 := validateStudioPulsePayloadResponseBody(v, path+".jobs[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeResponseBody(e, path+".types[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return

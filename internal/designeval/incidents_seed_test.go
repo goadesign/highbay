@@ -93,6 +93,41 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"http", "sse", "mcp", "pulse"}, contracts["intake"].Transports)
 	assert.Contains(t, contracts["correlator"].Transports, "grpc")
+	require.Len(t, contracts["correlator"].Methods, 1)
+	correlation := contracts["correlator"].Methods[0]
+	assert.Equal(t, "grpc/get_correlation", correlation.ExposureKey)
+	require.Len(t, correlation.Payload.Fields, 1)
+	field := correlation.Payload.Fields[0]
+	assert.Equal(t, "incident_id", field.Name)
+	assert.True(t, field.Required)
+	assert.Equal(t, new(1), field.Number)
+	assert.Equal(t, new(1), field.Value.Validation.MinLength)
+	require.Len(t, correlation.Callers, 1)
+	assert.Equal(t, "read_correlation", correlation.Callers[0].RelationshipKey)
+	assert.Equal(t, new("commander"), correlation.Callers[0].ServiceKey)
+	assert.True(t, slices.ContainsFunc(correlation.Wire.Responses, func(response *genhighbay.StudioWireResponse) bool {
+		return response.Code != nil && *response.Code == 5 && studioValue(response.ErrorName) == "not_found"
+	}))
+	timeline := slices.IndexFunc(contracts["intake"].Methods, func(method *genhighbay.StudioMethodItem) bool {
+		return method.ExposureKey == "http_sse/stream_timeline"
+	})
+	require.NotEqual(t, -1, timeline)
+	stream := contracts["intake"].Methods[timeline]
+	assert.Equal(t, []*genhighbay.StudioMethodRoute{{Verb: "GET", Path: "/incidents/{incident_id}/events"}}, stream.Wire.Routes)
+	require.Len(t, stream.Wire.RequestFields, 1)
+	assert.Equal(t, "path", stream.Wire.RequestFields[0].Location)
+	assert.Equal(t, "incident_id", stream.Wire.RequestFields[0].WireName)
+	assert.NotNil(t, stream.StreamingResult.TypeKey)
+	spans := slices.IndexFunc(contracts["intake"].Methods, func(method *genhighbay.StudioMethodItem) bool {
+		return method.ExposureKey == "mcp_tool/read_error_spans"
+	})
+	require.NotEqual(t, -1, spans)
+	tool := contracts["intake"].Methods[spans]
+	assert.Equal(t, new("tools/call"), tool.Wire.ProtocolMethod)
+	assert.Equal(t, []*genhighbay.StudioMethodRoute{{Verb: "POST", Path: "/mcp"}}, tool.Wire.Routes)
+	assert.NotNil(t, tool.Wire.Request)
+	require.Len(t, tool.Wire.Responses, 1)
+	assert.NotNil(t, tool.Wire.Responses[0].Body)
 	assert.Len(t, contracts["correlator"].Dispatches, 2)
 	assert.Len(t, contracts["correlator"].Processes, 2)
 	assert.Len(t, contracts["correlator"].Subscribes, 1)
@@ -136,9 +171,19 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.True(t, sysEval.Decisions[0].Options[1].Draft)
 	assert.Nil(t, sysEval.Decisions[0].Options[1].Commitment)
 	require.Len(t, sysEval.PulseStreams, 1)
-	assert.NotEmpty(t, sysEval.PulseStreams[0].Topics["mitigation.completed"])
+	topic := sysEval.PulseStreams[0].Topics["mitigation.completed"]
+	require.NotNil(t, topic)
+	assert.Equal(t, "MitigationCompletedEvent", topic.TypeName)
+	assert.True(t, slices.ContainsFunc(sysEval.PulseStreams[0].Types, func(typ *genhighbay.StudioContractType) bool {
+		return topic.TypeKey != nil && typ.TypeKey == *topic.TypeKey && len(typ.Value.Fields) == 3
+	}))
 	require.Len(t, sysEval.PulsePools, 1)
-	assert.NotEmpty(t, sysEval.PulsePools[0].Jobs["scan_trace_anomalies"])
+	job := sysEval.PulsePools[0].Jobs["scan_trace_anomalies"]
+	require.NotNil(t, job)
+	assert.Equal(t, "DiagnosticJobPayload", job.TypeName)
+	assert.True(t, slices.ContainsFunc(sysEval.PulsePools[0].Types, func(typ *genhighbay.StudioContractType) bool {
+		return job.TypeKey != nil && typ.TypeKey == *job.TypeKey && len(typ.Value.Fields) == 3
+	}))
 	var opens, parallel, inspect, rejection bool
 	for _, tick := range sysEval.TraceTicks {
 		if studioValue(tick.ExampleKey) != "sev1_checkout_canary" {

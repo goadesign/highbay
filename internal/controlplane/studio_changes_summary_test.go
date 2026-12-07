@@ -101,12 +101,11 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 				ContainerKey: &alphaKey,
 				Title:        "Alpha",
 				Transports:   []string{"http"},
-				Methods: []*genhighbay.StudioMethodSummaryItem{{
-					Name:           "query",
-					Kind:           "http",
-					PayloadSummary: &payloadSummary,
-					Errors:         []string{},
-					DocSymbol:      "@method:alpha.query",
+				Methods: []*genhighbay.StudioMethodItem{{
+					Name:        "query",
+					Kind:        "http",
+					ExposureKey: "http/query", Payload: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{{Name: payloadSummary, Value: &genhighbay.StudioContractValue{Type: "string"}}}}, Errors: []*genhighbay.StudioContractError{},
+					DocSymbol: "@method:alpha.query",
 				}},
 				AgentTools: []*genhighbay.ToolContractItem{{
 					ID:          "alpha.agent/tools.spans",
@@ -125,7 +124,7 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 			PulseStreams: []*genhighbay.StudioPulseStreamItem{{
 				Key:    "alerts",
 				MaxLen: 500,
-				Topics: map[string]string{"opened": "AlertEvent"},
+				Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "AlertEvent"}},
 			}},
 			StudioDocs: &genhighbay.StudioDesignDocsItem{MarkdownFiles: docs},
 		}
@@ -270,12 +269,11 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 			ContainerKey: &alphaKey,
 			Title:        "Alpha",
 			Transports:   []string{"mcp", "pulse"},
-			Methods: []*genhighbay.StudioMethodSummaryItem{{
-				Name:           "search_logs",
-				Kind:           "mcp_tool",
-				PayloadSummary: &payloadSummary,
-				Errors:         []string{},
-				DocSymbol:      "@method:alpha.search_logs",
+			Methods: []*genhighbay.StudioMethodItem{{
+				Name:        "search_logs",
+				Kind:        "mcp_tool",
+				ExposureKey: "mcp_tool/search_logs", Payload: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{{Name: payloadSummary, Value: &genhighbay.StudioContractValue{Type: "string"}}}}, Errors: []*genhighbay.StudioContractError{},
+				DocSymbol: "@method:alpha.search_logs",
 			}},
 			AgentTools: []*genhighbay.ToolContractItem{{
 				ID:          "alpha.agent/tools.lookup_incident",
@@ -346,12 +344,11 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 			ContainerKey: &alphaKey,
 			Title:        "Alpha",
 			Transports:   []string{"mcp", "pulse"},
-			Methods: []*genhighbay.StudioMethodSummaryItem{{
-				Name:           "search_logs",
-				Kind:           "mcp_tool",
-				PayloadSummary: &payloadSummary,
-				Errors:         []string{},
-				DocSymbol:      "@method:alpha.search_logs",
+			Methods: []*genhighbay.StudioMethodItem{{
+				Name:        "search_logs",
+				Kind:        "mcp_tool",
+				ExposureKey: "mcp_tool/search_logs", Payload: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{{Name: payloadSummary, Value: &genhighbay.StudioContractValue{Type: "string"}}}}, Errors: []*genhighbay.StudioContractError{},
+				DocSymbol: "@method:alpha.search_logs",
 			}},
 			AgentTools: []*genhighbay.ToolContractItem{{
 				ID:          "alpha.agent/tools.lookup_incident",

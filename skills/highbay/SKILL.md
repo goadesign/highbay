@@ -65,6 +65,7 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
    project downloads Go modules and can take a few minutes the first time.
 4. Read the `highbay://golden-path` resource, plus `get_change` for any existing
    Change Card, to see where the project stands.
+   Read `highbay://model-diagram-writing` before authoring a C4 design.
 
 ## Work on a change with the user
 
@@ -184,6 +185,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 ## Skeptic role
 
 When Highbay launches or attaches your session in the read-only `skeptic` role:
+
+Read `highbay://model-diagram-writing` before reviewing a C4 design.
 
 1. Inspect every Change Card revision whose `skeptic_status` is `pending` or
    `running` and its evaluated system design with `list_changes`, `get_change`,

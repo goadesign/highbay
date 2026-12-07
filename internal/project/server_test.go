@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -19,11 +20,13 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genprojectclient "github.com/goadesign/highbay/gen/http/project/client"
+	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
+	modelskills "goa.design/model/skills"
 )
 
 type headerDoer struct {
@@ -81,7 +84,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, state.AgentFile("guide"), guide.CredentialFile)
 	actorTokens := map[controlplane.CallerKind]string{controlplane.CallerGuide: string(guideRaw)}
-	for _, role := range []string{"builder", "test_writer"} {
+	for _, role := range []string{"skeptic", "builder", "test_writer"} {
 		actor, err := registerTestAgent(server, role, role, state.Record.Directory)
 		require.NoError(t, err)
 		raw, err := os.ReadFile(actor.CredentialFile)
@@ -197,7 +200,14 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	for _, tc := range []struct {
 		role  controlplane.CallerKind
 		token string
-	}{{controlplane.CallerGuide, string(guideRaw)}, {controlplane.CallerBuilder, actorTokens[controlplane.CallerBuilder]}, {controlplane.CallerTestWriter, actorTokens[controlplane.CallerTestWriter]}, {controlplane.CallerUser, session.Session}, {controlplane.CallerManagement, management}} {
+	}{
+		{controlplane.CallerGuide, string(guideRaw)},
+		{controlplane.CallerSkeptic, actorTokens[controlplane.CallerSkeptic]},
+		{controlplane.CallerBuilder, actorTokens[controlplane.CallerBuilder]},
+		{controlplane.CallerTestWriter, actorTokens[controlplane.CallerTestWriter]},
+		{controlplane.CallerUser, session.Session},
+		{controlplane.CallerManagement, management},
+	} {
 		t.Run(string(tc.role), func(t *testing.T) {
 			if tc.role == controlplane.CallerUser {
 				// The MCP endpoint serves agents, not pages: it refuses a
@@ -229,7 +239,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				}
 				// The views page's HTTP-only operations are not listed as tools.
 				httpOrResourceOnly := map[string]bool{
-					"golden_path": true, "get_workspace": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
+					"golden_path": true, "model_diagram_writing": true, "get_workspace": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
 					"get_team": true, "start_team_agents": true, "hand_over_model_settings": true,
 					"get_team_conversation": true, "send_team_message": true, "restart_team_role": true,
 					"start_team_role": true, "set_team_agent_choice": true, "set_parallel_builder_limit": true,
@@ -262,12 +272,31 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 					names = append(names, resource.Name)
 				}
 				expected := []string{}
-				for _, name := range []string{"golden_path"} {
+				for _, name := range []string{"golden_path", "model_diagram_writing"} {
 					if controlplane.OperationAllowed(tc.role, name) {
 						expected = append(expected, name)
 					}
 				}
 				assert.ElementsMatch(t, expected, names)
+
+				// The writing guide comes from the same Model revision that evaluates designs.
+				modelGuide := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp",
+					`{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"highbay://model-diagram-writing"}}`, tc.token, false)
+				var reply struct {
+					Error  json.RawMessage                     `json:"error"`
+					Result *genmcp.ResourcesReadCompleteResult `json:"result"`
+				}
+				require.NoError(t, json.NewDecoder(modelGuide.Body).Decode(&reply))
+				require.NoError(t, modelGuide.Body.Close())
+				if controlplane.OperationAllowed(tc.role, "model_diagram_writing") {
+					require.Nil(t, reply.Error)
+					require.NotNil(t, reply.Result)
+					require.Len(t, reply.Result.Contents, 1)
+					assert.Equal(t, new(modelskills.WritingModelDiagrams()), reply.Result.Contents[0].Text)
+				} else {
+					assert.Contains(t, string(reply.Error), "may not call model_diagram_writing")
+					assert.Nil(t, reply.Result)
+				}
 			}
 			if tc.role != controlplane.CallerManagement {
 				for _, managementCall := range []struct{ method, path, body string }{
@@ -282,7 +311,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 					assert.Equal(t, http.StatusForbidden, denied.StatusCode, managementCall.path)
 					require.NoError(t, denied.Body.Close())
 				}
-				assert.Len(t, state.Record.Agents, 3, "management refusals preserve roster")
+				assert.Len(t, state.Record.Agents, 4, "management refusals preserve roster")
 			}
 			requests := policyHTTPRequests(card, string(raw), string(confirmRaw))
 			covered := make([]string, len(requests))
@@ -479,12 +508,13 @@ func testRequest(t *testing.T, client *http.Client, method, target, body, token 
 			Method string `json:"method"`
 			Params struct {
 				Name string `json:"name"`
+				URI  string `json:"uri"`
 			} `json:"params"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(body), &call))
 		r.Header.Set("Mcp-Method", call.Method)
-		if call.Params.Name != "" {
-			r.Header.Set("Mcp-Name", call.Params.Name)
+		if name := cmp.Or(call.Params.Name, call.Params.URI); name != "" {
+			r.Header.Set("Mcp-Name", name)
 		}
 	}
 	response, err := (headerDoer{client: client, token: token, browser: browser}).Do(r)
@@ -521,6 +551,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"set_build_queue", http.MethodPut, "/builds/queue", `{"change_ids":[]}`},
 		{"set_build_paused", http.MethodPut, "/builds/paused", `{"paused":true}`},
 		{"golden_path", "GET", "/golden-path", ""},
+		{"model_diagram_writing", "GET", "/model-diagram-writing", ""},
 		{"propose_change", "POST", "/changes/propose", propose},
 		{"submit_brief", http.MethodPost, "/changes/briefs", `{"submission_key":"056b336d-1e0f-41ad-bb39-093d3cbe960d","brief":"Keep refunds bounded","attachments":[]}`},
 		{"recover_brief_submission", http.MethodGet, "/changes/brief-submissions/056b336d-1e0f-41ad-bb39-093d3cbe960d", ""},

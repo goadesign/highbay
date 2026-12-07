@@ -985,6 +985,7 @@ all act for that owner.
 | [`get_story_refresh`](#get_story_refresh) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`update_draft`](#update_draft) | | ✓ | | | | | MCP tool and HTTP |
 | [`highbay://golden-path`](#mcp-resources) (`golden_path`) | ✓ | ✓ | ✓ | ✓ | ✓ | | MCP resource and HTTP |
+| [`highbay://model-diagram-writing`](#mcp-resources) (`model_diagram_writing`) | ✓ | ✓ | ✓ | | | | MCP resource and HTTP |
 | [`open_views`](#open_views) | ✓ | ✓ | | | | | MCP tool and HTTP |
 | [`init_project`](#init_project) | | ✓ | | | | | MCP tool and HTTP |
 | [`generate_code`](#generate_code) | | | | ✓ | | | MCP tool and HTTP |
@@ -1598,7 +1599,9 @@ Builders use it to see the same design.
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
-| `model_json`, `layout_json`, `baseline_layout_dirty` | The generated C4 model, its layout (the repository's `diagram/layout.json` with saved layouts merged in), and whether the repository's design has saved layout changes not yet written (see [`save_diagram_layout`](#save_diagram_layout); always `false` for a Change Card). |
+| `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with the views this snapshot can open, the authored views' saved layout (the repository's `diagram/layout.json` with saved layouts merged in), and whether the repository HEAD snapshot has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
+| `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
+| `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
 
 | Refusal | When |
@@ -1872,6 +1875,15 @@ when a build starts or advances its base commit, and when
 A Change Card keeps the evaluation of the draft it was made from. The
 [Story language reference](../story/README.md) defines the Story and Pulse
 functions.
+
+Each Studio method exposure has its own key, so a caller can open the HTTP,
+gRPC, or MCP contract for a method with the same name on several transports.
+The snapshot includes declared inputs, results, stream items, errors, security
+requirements, wire mappings, and callers linked through Model relationships.
+Named types retain their own fields, validation, defaults, and authored
+examples. Pulse topics and worker jobs link to their evaluated payload types.
+For a proposal, the same snapshot identifies its affected flows and returns
+Model view keys for the proposal scope and available flow paths.
 
 | Path | What it holds | Who writes it |
 | --- | --- | --- |
@@ -3587,6 +3599,11 @@ Changing this contract breaks every target that implements it.
   a JSON string from `GET /golden-path`). The
   [Golden Path playbook](../internal/goldenpath/GOLDEN_PATH.md) for Goa and
   Goa-AI platforms.
+- **`highbay://model-diagram-writing`** (`text/markdown` through MCP
+  `resources/read`, a JSON string from `GET /model-diagram-writing`).
+  The project owner, Architect, and Skeptic read the C4 writing guide bundled
+  with the Model version that evaluates their project. The Golden Path defines
+  Highbay's required views and design checks.
 
 ---
 

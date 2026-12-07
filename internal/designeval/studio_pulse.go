@@ -3,6 +3,7 @@ package designeval
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -14,20 +15,26 @@ import (
 func (c *studioCompiler) readPulse(layer evaluatedStoryLayer) {
 	for _, stream := range layer.PulseStreams {
 		c.streams[stream.Key] = stream
-		for topic := range stream.Topics {
+		for _, topic := range slices.Sorted(maps.Keys(stream.Topics)) {
 			c.out.Bindings.Operations[contractOperationKey("event", stream.Key, topic)] = true
 			c.out.Structural.Streams[StreamSnapKey(stream.Key, topic)] = true
+			c.checkPulsePayload(stream.Key+"."+topic, stream.Topics[topic])
 		}
 	}
 	for _, pool := range layer.PulsePools {
 		c.pools[pool.Key] = pool
-		for job := range pool.Jobs {
+		for _, job := range slices.Sorted(maps.Keys(pool.Jobs)) {
 			c.out.Bindings.Operations[contractOperationKey("job", pool.Key, job)] = true
+			c.checkPulsePayload(pool.Key+"."+job, pool.Jobs[job])
 		}
 	}
-	for _, payload := range layer.UnresolvedPayloads {
-		c.diagnostic("unresolved_key", payload.Key,
-			fmt.Sprintf("Pulse contract %q refers to Goa type %q, which has not been declared.", payload.Key, payload.Type))
+}
+
+// checkPulsePayload reports a declared type that the evaluated draft cannot resolve yet.
+func (c *studioCompiler) checkPulsePayload(key string, payload *genhighbay.StudioPulsePayload) {
+	if payload.TypeKey == nil {
+		c.diagnostic("unresolved_key", key,
+			fmt.Sprintf("Pulse contract %q refers to Goa type %q, which has not been declared.", key, payload.TypeName))
 	}
 }
 
@@ -41,7 +48,7 @@ func (c *studioCompiler) bindPulseRelation(from studioNode, edge *mdl.Relationsh
 	uses := pulseUses(edge)
 	override := edge.Properties["clientPackage"]
 	for _, use := range uses {
-		var declared map[string]string
+		var declared map[string]*genhighbay.StudioPulsePayload
 		var resource string
 		if use.kind == "pulse_stream" {
 			resource = "Pulse stream"
