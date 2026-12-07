@@ -288,7 +288,7 @@ func TestVerifyChangeReadsCurrentInputsBeforeAcceptance(t *testing.T) {
 			if damaged == "linked build" {
 				require.NoError(t, os.Remove(buildPath))
 				require.NoError(t, os.Symlink(filepath.Join(t.TempDir(), "build"), buildPath))
-				wantRaw = "read open build:"
+				wantRaw = "read project builds:"
 			} else {
 				require.NoError(t, os.WriteFile(buildPath, []byte("{"), 0o600))
 			}

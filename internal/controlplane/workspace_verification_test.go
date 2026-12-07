@@ -1244,7 +1244,7 @@ func builtWithoutTestWriter(t *testing.T, opts Options) (*ControlPlane, *genhigh
 	first := newBuildControlPlane(t, stored)
 	card := saveBuildStoryCard(t, first, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
 	saveAssignedBuildFixture(t, first, card)
-	assert.Equal(t, `"`+buildRolesBuilderOnly+`"`, jsonAt(t, readBuildFile(t, first, "chg"), "roles"), "a stored evaluator's build has no test writer")
+	assert.Equal(t, `"`+buildRolesBuilderOnly+`"`, jsonAt(t, readBuildFile(t, first, "chg"), "current", "roles"), "a stored evaluator's build has no test writer")
 	require.NoError(t, first.Close())
 	return newControlPlane(t, opts), card
 }

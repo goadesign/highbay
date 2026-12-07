@@ -452,7 +452,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 	})
 	require.NoError(t, err)
 	baseline := readBuildFile(t, producer, "chg")
-	savedBuild, err := decodeOpenBuild(baseline)
+	savedBuild, err := decodeOpenBuild(currentBuildJSON(t, baseline))
 	require.NoError(t, err, "the unmodified owner-produced baseline must be valid")
 	design := readDesignFixture(t, producer, savedBuild.DesignCommit)
 	cardJSON, err := os.ReadFile(producer.cards.path(card.ChangeID))
@@ -557,10 +557,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 			cp := newControlPlane(t, Options{WorkspaceDir: workspace})
 			cp.buildCopyFactory = producer.buildCopyFactory
 			require.NoError(t, os.WriteFile(cp.cards.path(card.ChangeID), cardJSON, 0o600))
-			var file map[string]any
-			require.NoError(t, json.Unmarshal(baseline, &file))
-			raw, err := json.Marshal(tc.edit(file))
-			require.NoError(t, err)
+			raw := editCurrentBuildJSON(t, baseline, tc.edit)
 			require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), append(raw, tc.trailer...), 0o600))
 
 			read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
@@ -815,14 +812,11 @@ func assertRefused(t *testing.T, err error, name string) {
 // Another change's one open record is preserved by a refused start.
 func assertNoBuildSaved(t *testing.T, cp *ControlPlane, changeID string) {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(cp.cards.dir, openBuildRecordFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return
+	saved, found, err := cp.cards.loadOpenBuild()
+	require.NoError(t, err)
+	if found {
+		assert.NotEqual(t, changeID, saved.ChangeID, "no build of %q is saved", changeID)
 	}
-	require.NoError(t, err)
-	saved, err := decodeOpenBuild(raw)
-	require.NoError(t, err)
-	assert.NotEqual(t, changeID, saved.ChangeID, "no build of %q is saved", changeID)
 }
 
 // readBuildFile returns the project-wide record while exercising changeID.

@@ -169,7 +169,7 @@ func TestVerdictTimesAreSavedAndReturnedInUTC(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "2026-11-13T09:30:00Z", accepted.CheckedAt, "returned in UTC")
 	var file map[string]any
-	require.NoError(t, json.Unmarshal(readBuildFile(t, cp, "chg"), &file))
+	require.NoError(t, json.Unmarshal(currentBuildJSON(t, readBuildFile(t, cp, "chg")), &file))
 	assert.Equal(t, "2026-11-13T09:30:00Z", file["test_writer"].(map[string]any)["checked_at"], "saved in UTC by the read that recorded the read")
 }
 
@@ -249,7 +249,7 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 			assert.Equal(t, 2, reported.Progress.Report, "the report after the verdict's is counted")
 			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
 			var file map[string]any
-			require.NoError(t, json.Unmarshal(readBuildFile(t, cp, "chg"), &file))
+			require.NoError(t, json.Unmarshal(currentBuildJSON(t, readBuildFile(t, cp, "chg")), &file))
 			saved := file["test_writer"].(map[string]any)
 			for _, gone := range []string{"checked_at", "reason", "step"} {
 				assert.NotContains(t, saved, gone)
@@ -276,13 +276,37 @@ func roleServer(t *testing.T, cp *ControlPlane) *httptest.Server {
 // editBuildFile rewrites changeID's saved build through edit.
 func editBuildFile(t *testing.T, cp *ControlPlane, changeID string, edit func(map[string]any) map[string]any) {
 	t.Helper()
-	var file map[string]any
-	require.NoError(t, json.Unmarshal(readBuildFile(t, cp, changeID), &file))
-	raw, err := json.Marshal(edit(file))
-	require.NoError(t, err)
+	raw := editCurrentBuildJSON(t, readBuildFile(t, cp, changeID), edit)
 	staging := filepath.Join(cp.cards.dir, "edit-open-build-staging.json")
 	require.NoError(t, os.WriteFile(staging, raw, 0o600))
 	require.NoError(t, os.Rename(staging, filepath.Join(cp.cards.dir, openBuildRecordFile)))
+}
+
+// currentBuildJSON extracts the current build from the project record without
+// normalizing malformed fields that a storage test intends to exercise.
+func currentBuildJSON(t *testing.T, raw []byte) json.RawMessage {
+	t.Helper()
+	var record map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &record))
+	require.Contains(t, record, "current")
+	return record["current"]
+}
+
+// editCurrentBuildJSON changes current without touching the other saved builds
+// or agreement placement.
+func editCurrentBuildJSON(t *testing.T, raw []byte, edit func(map[string]any) map[string]any) []byte {
+	t.Helper()
+	var record map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &record))
+	require.Contains(t, record, "current")
+	var current map[string]any
+	require.NoError(t, json.Unmarshal(record["current"], &current))
+	currentJSON, err := json.Marshal(edit(current))
+	require.NoError(t, err)
+	record["current"] = currentJSON
+	updated, err := json.Marshal(record)
+	require.NoError(t, err)
+	return updated
 }
 
 // jsonAt returns the JSON value at keys in raw; a key that is a number
