@@ -212,16 +212,14 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 					SuiteID: "shop", SuiteCommit: suite, Environment: "test", Artifacts: target.artifacts,
 				})
 				cp.promotionTarget = target
+				payload := approveTargetFixture(t, cp, target.report)
 				if scenario == "no build" {
 					require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, openBuildRecordFile)))
 					target.loading = nil
 				}
 				finished := make(chan error, 1)
 				go func() {
-					_, err := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), &genhighbay.ApproveMergePayload{
-						ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-						CandidateCommit: candidate, ReportDigest: target.report.Digest,
-					})
+					_, err := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), payload)
 					finished <- err
 				}()
 				if scenario != "no build" {
@@ -258,7 +256,7 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 					} else {
 						assert.Error(t, err)
 						if scenario == "dropped build" {
-							assertRefusalSays(t, err, "no_build", "stop work on it; make no more edits or commits for it")
+							assertRefusalSays(t, err, "conflict", "This run's build no longer accepts approval.")
 						}
 						if scenario == "reset branch" || scenario == "deleted branch" {
 							assert.ErrorContains(t, err, "Ask the builder")

@@ -25,6 +25,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/verify"
 )
 
 type (
@@ -107,6 +108,13 @@ type (
 	savedApproval struct {
 		// ApprovedBy is the user who approved the result.
 		ApprovedBy string
+		// TargetID and RunID identify the accepted target and its selected passed run.
+		TargetID genhighbay.BuildTargetID
+		RunID    string
+		// Agreements names exactly what the owner approved together.
+		Agreements []*genhighbay.AgreedChangeSummary
+		// TestSource records what ran so saved approval can be read without its report.
+		TestSource verify.TestsSource
 		// ReportDigest is the SHA-256 digest of the approved verification report.
 		ReportDigest string
 		// CandidateCommit is the candidate commit the report was checked against.
@@ -730,6 +738,10 @@ func approvalItemOf(saved *savedApproval) *genhighbay.PromotionApproval {
 	}
 	return &genhighbay.PromotionApproval{
 		ApprovedBy:      saved.ApprovedBy,
+		TargetID:        saved.TargetID,
+		RunID:           saved.RunID,
+		Agreements:      saved.Agreements,
+		TestSource:      approvalTestSource(saved.TestSource, saved.SuiteCommit),
 		ReportDigest:    saved.ReportDigest,
 		CandidateCommit: saved.CandidateCommit,
 		SuiteID:         saved.SuiteID,
@@ -746,8 +758,16 @@ func savedApprovalOf(item *genhighbay.PromotionApproval) *savedApproval {
 	if item == nil {
 		return nil
 	}
+	source := verify.TestsEvaluator
+	if _, written := item.TestSource.AsWrittenTests(); written {
+		source = verify.TestsWritten
+	}
 	return &savedApproval{
+		TestSource:      source,
 		ApprovedBy:      item.ApprovedBy,
+		TargetID:        item.TargetID,
+		RunID:           item.RunID,
+		Agreements:      item.Agreements,
 		ReportDigest:    item.ReportDigest,
 		CandidateCommit: item.CandidateCommit,
 		SuiteID:         item.SuiteID,

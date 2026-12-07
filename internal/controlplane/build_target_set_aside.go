@@ -94,7 +94,7 @@ func (c *ControlPlane) setAsideAgreement(
 		keep := target.Agreements[:slices.Index(target.Agreements, agreement)]
 		if len(keep) == 0 {
 			ended = &BuildIdentity{ChangeID: state.Current.ChangeID, StartedAt: state.Current.StartedAt}
-			state.finishCurrentBuild(false)
+			state.finishCurrentBuild(nil)
 		} else {
 			last, err := c.agreementRevision(keep[len(keep)-1])
 			if err != nil {

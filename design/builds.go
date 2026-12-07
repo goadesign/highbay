@@ -135,6 +135,9 @@ var BuildPassed = Type("BuildPassed", func() {
 
 // BuildMerged says the user took the open build.
 var BuildMerged = Type("BuildMerged", func() {
+	Attribute("target_id", BuildTargetID, "Exact accepted target whose candidate and tests reached the project branch.")
+	Attribute("run_id", String, "Passed verification run matching the integrated result.", func() { MinLength(1) })
+	Required("target_id", "run_id")
 	Description("The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; Adding new agreements still checks the current project and design.")
 })
 

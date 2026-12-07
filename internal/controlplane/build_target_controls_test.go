@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -112,6 +114,48 @@ func TestRebuildFromScratch(t *testing.T) {
 	assert.FileExists(t, filepath.Join(repo, "operator.txt"))
 }
 
+// TestVerifyBuildTargetRecordsCurrentInputs verifies that the owner's check
+// binds a fresh run to the saved candidate and that an obsolete target cannot
+// start another check.
+func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	build := mustOpenBuildFile(t, f.cp)
+	target := build.newestAcceptedTarget()
+	build.AssembledCommit = f.req.Plan.CandidateCommit
+	now := time.Now().UTC()
+	build.Slices = []sliceAssignment{{
+		ServiceKey: "orders", State: "checked", LastCheckAt: &now,
+		BaseGeneration: build.BaseGeneration, SliceCommit: build.AssembledCommit,
+	}}
+	saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &build})
+	user := asCaller("alice@example.com", CallerUser)
+	request := &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
+
+	run, err := f.cp.VerifyBuildTarget(user, request)
+	require.NoError(t, err)
+	assert.NotEqual(t, f.req.RunID, run.RunID)
+	assert.Equal(t, request.TargetID, run.TargetID)
+	assert.Equal(t, f.req.Plan.CandidateCommit, run.CandidateCommit)
+	assert.Equal(t, f.req.Plan.SuiteCommit, run.SuiteCommit)
+	require.NoError(t, verifyrun.Wait(f.cfg.RunsDir, run.RunID))
+	saved, _, err := verifyrun.Read(f.cfg.RunsDir, run.RunID)
+	require.NoError(t, err)
+	assert.Equal(t, f.req.StoryContext.Agreements, saved.StoryContext.Agreements)
+	assert.Equal(t, []string{"orders"}, saved.StoryContext.CheckedServices)
+
+	stale := *request
+	stale.TargetID = genhighbay.BuildTargetID(strings.Repeat("f", 32))
+	_, err = f.cp.VerifyBuildTarget(user, &stale)
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	assert.Equal(t, request.TargetID, changed.Target.ID)
+	history, err := f.cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{TargetID: request.TargetID})
+	require.NoError(t, err)
+	require.Len(t, history.Runs, 2)
+	assert.Equal(t, run.RunID, history.Runs[0].RunID)
+}
+
 // TestRunChecksAgain recognizes exact prior merges and keeps the original
 // merge when the current checkout starts a new checks-only build.
 func TestRunChecksAgain(t *testing.T) {
@@ -123,9 +167,9 @@ func TestRunChecksAgain(t *testing.T) {
 	checks := numberedTargetFixture(t, cp, checksCard, 1)
 	services := numberedTargetFixture(t, cp, serviceCard, 2)
 	prior := projectBuilds{Finished: []finishedBuild{
-		{Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, Merged: true, ChecksOnly: true,
+		{Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, Merge: &buildMerge{TargetID: checks.Targets[0].ID, RunID: "passed-checks"}, ChecksOnly: true,
 			Targets: []buildTarget{*checks.newestAcceptedTarget()}},
-		{Number: 2, ChangeID: services.ChangeID, StartedAt: services.StartedAt, Merged: true,
+		{Number: 2, ChangeID: services.ChangeID, StartedAt: services.StartedAt, Merge: &buildMerge{TargetID: services.Targets[0].ID, RunID: "passed-services"},
 			Targets: []buildTarget{*services.newestAcceptedTarget()}},
 	}}
 	saveProjectTargetFixture(t, cp, prior)
@@ -152,7 +196,7 @@ func TestRunChecksAgain(t *testing.T) {
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Setup.Progress.Kind())
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Contains(t, view.Merged, &genhighbay.WorkspaceChange{ChangeID: checksCard.ChangeID, Summary: checksCard.Summary, State: "merged"})
+	assert.Contains(t, view.Merged, &genhighbay.MergedChange{ChangeID: checksCard.ChangeID, Summary: checksCard.Summary, TargetID: genhighbay.BuildTargetID(checks.Targets[0].ID), RunID: "passed-checks"})
 	current := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 3, current.Number)
 	assert.True(t, current.TestWriterOnly)

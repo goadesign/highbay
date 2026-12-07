@@ -16042,7 +16042,10 @@ func unmarshalBuildPassedTestsResponseBodyToHighbayBuildPassedTests(v *BuildPass
 // unmarshalBuildMergedResponseBodyToHighbayBuildMerged builds a value of type
 // *highbay.BuildMerged from a value of type *BuildMergedResponseBody.
 func unmarshalBuildMergedResponseBodyToHighbayBuildMerged(v *BuildMergedResponseBody) *highbay.BuildMerged {
-	res := &highbay.BuildMerged{}
+	res := &highbay.BuildMerged{
+		TargetID: highbay.BuildTargetID(*v.TargetID),
+		RunID:    *v.RunID,
+	}
 
 	return res
 }

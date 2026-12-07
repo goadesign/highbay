@@ -152,10 +152,18 @@ func fixtureOpenBuild(
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	require.NotNil(t, record.madeFrom)
 	workspace, _, _ := cp.currentWorkspaceTarget()
+	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	targetID, err := newStudioAttemptID()
+	require.NoError(t, err)
 	return buildFile{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, StartedAt: time.Now().UTC(),
-		Number: 1, Base: productionBuildGit(t, workspace, "rev-parse", "HEAD"),
-		MadeFrom: *record.madeFrom, Roles: roles,
+		Number: 1, Base: base, AttemptID: targetID,
+		Targets: []publishedBuildTarget{{buildTarget: buildTarget{
+			ID: targetID, ProjectCommit: base, DesignCommit: record.designCommit, Cause: buildTargetAgreement,
+			Agreements: []buildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		}, BaseCommit: base}},
+		TargetSetup: buildTargetSetup{State: "ready"},
+		MadeFrom:    *record.madeFrom, Roles: roles,
 		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit,
 		Answers: confirmedAnswers(card), Examples: card.Examples, PreservedBehaviors: card.PreservedBehaviors,
 		TestWriter: testWriterAssignment{State: testsAssigned},
@@ -201,7 +209,6 @@ func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighb
 		if found {
 			saved.Number = previous.Number + 1
 		}
-		saved.AttemptID = fmt.Sprintf("fixture-attempt-%d", saved.Number)
 		err = cp.cards.saveOpenBuild(saved)
 	}
 	cp.mu.Unlock()

@@ -12495,7 +12495,10 @@ func marshalHighbayBuildPassedTestsToBuildPassedTestsResponseBody(v *highbay.Bui
 // marshalHighbayBuildMergedToBuildMergedResponseBody builds a value of type
 // *BuildMergedResponseBody from a value of type *highbay.BuildMerged.
 func marshalHighbayBuildMergedToBuildMergedResponseBody(v *highbay.BuildMerged) *BuildMergedResponseBody {
-	res := &BuildMergedResponseBody{}
+	res := &BuildMergedResponseBody{
+		TargetID: string(v.TargetID),
+		RunID:    v.RunID,
+	}
 
 	return res
 }

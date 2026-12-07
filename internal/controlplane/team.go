@@ -740,7 +740,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		} else if count := len(state.Finished); count > 0 {
 			finished := state.Finished[count-1]
 			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
-			result.Merged, result.Dropped = finished.Merged, !finished.Merged
+			result.Merged, result.Dropped = finished.Merge != nil, finished.Merge == nil
 		}
 	}
 	if loadErr == nil && found {

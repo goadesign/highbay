@@ -6078,6 +6078,10 @@ func ValidateGetBuildResultBuildDroppedTransport(value *GetBuildResultBuildDropp
 
 // GetBuildResultBuildMergedTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildMergedTransport struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run matching the integrated result.
+	RunID *string `json:"run_id"`
 }
 
 // ValidateGetBuildResultBuildMergedTransport checks decoded JSON before it becomes a service value.
@@ -6085,7 +6089,20 @@ func ValidateGetBuildResultBuildMergedTransport(value *GetBuildResultBuildMerged
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
 	return err
 }
 
@@ -7116,6 +7133,13 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 				actual, _ := value.Taking.AsPassed()
 				if actual != nil {
 					if err2 := ValidateGetBuildResultBuildPassedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := value.Taking.AsMerged()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultBuildMergedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -38049,7 +38073,11 @@ func encodeBuildDroppedToGetBuildResultBuildDroppedTransport(v *highbay.BuildDro
 }
 
 func encodeBuildMergedToGetBuildResultBuildMergedTransport(v *highbay.BuildMerged) *GetBuildResultBuildMergedTransport {
-	res := &GetBuildResultBuildMergedTransport{}
+	res := &GetBuildResultBuildMergedTransport{
+		RunID: &v.RunID,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }

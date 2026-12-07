@@ -10930,6 +10930,10 @@ type BuildPassedTestsResponseBody struct {
 
 // BuildMergedResponseBody is used to define fields on response body types.
 type BuildMergedResponseBody struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Passed verification run matching the integrated result.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 }
 
 // BuildDroppedResponseBody is used to define fields on response body types.
@@ -47265,6 +47269,13 @@ func ValidateStartedBuildResponseBody(body *StartedBuildResponseBody) (err error
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "merged":
+				actual, _ := body.Taking.AsMerged()
+				if actual != nil {
+					if err2 := validateBuildMergedResponseBody(actual, "body.taking.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "dropped":
 				actual, _ := body.Taking.AsDropped()
 				if actual != nil {
@@ -47402,6 +47413,13 @@ func validateStartedBuildResponseBody(body *StartedBuildResponseBody, path strin
 				actual, _ := body.Taking.AsPassed()
 				if actual != nil {
 					if err2 := validateBuildPassedResponseBody(actual, path+".taking.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := body.Taking.AsMerged()
+				if actual != nil {
+					if err2 := validateBuildMergedResponseBody(actual, path+".taking.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -48129,6 +48147,45 @@ func validateBuildPassedTestsResponseBody(body *BuildPassedTestsResponseBody, pa
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateBuildMergedResponseBody runs the validations defined on BuildMerged
+func ValidateBuildMergedResponseBody(body *BuildMergedResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	return
+}
+
+// validateBuildMergedResponseBody checks BuildMerged and reports errors using
+// the path supplied by its caller
+func validateBuildMergedResponseBody(body *BuildMergedResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
 	}
 	return
 }

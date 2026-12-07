@@ -34,8 +34,17 @@ type (
 		ChangeID   string        `json:"change_id"`
 		StartedAt  time.Time     `json:"started_at"`
 		Targets    []buildTarget `json:"targets"`
-		Merged     bool          `json:"merged"`
+		Merge      *buildMerge   `json:"merge,omitempty"`
 		ChecksOnly bool          `json:"checks_only"`
+	}
+
+	// buildMerge identifies the exact passed result that reached Git. A merge
+	// Highbay performed also records the branch and commit where it landed.
+	buildMerge struct {
+		TargetID      string                   `json:"target_id"`
+		RunID         string                   `json:"run_id"`
+		Landing       *genhighbay.BranchCommit `json:"landing,omitempty"`
+		DesignDocPath string                   `json:"design_doc_path,omitempty"`
 	}
 
 	// buildFile is the project's numbered build, including a snapshot of
@@ -415,6 +424,12 @@ func validateProjectBuilds(state projectBuilds) error {
 		if build.Number <= last || build.ChangeID == "" || build.StartedAt.IsZero() || len(build.Targets) == 0 {
 			return errors.New("the project has an invalid finished build")
 		}
+		if build.Merge != nil {
+			if build.Merge.RunID == "" || build.mergedTarget() == nil ||
+				(build.Merge.Landing != nil && (build.Merge.Landing.Branch == "" || !commitIDPattern.MatchString(build.Merge.Landing.HeadCommit))) {
+				return errors.New("the finished build has an invalid merged result")
+			}
+		}
 		last = build.Number
 		for _, target := range build.Targets {
 			if err := validateBuildTargetInputs(target, ids); err != nil {
@@ -439,12 +454,12 @@ func validateProjectBuilds(state projectBuilds) error {
 
 // finishCurrentBuild records the current build's targets before it is closed.
 // The previous writable assignments are no longer used.
-func (state *projectBuilds) finishCurrentBuild(merged bool) {
+func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 	current := state.Current
 	if len(current.Targets) > 0 {
 		build := finishedBuild{
 			Number: current.Number, ChangeID: current.ChangeID, StartedAt: current.StartedAt,
-			Merged: merged, ChecksOnly: current.TestWriterOnly,
+			Merge: merge, ChecksOnly: current.TestWriterOnly,
 		}
 		for _, target := range current.Targets {
 			build.Targets = append(build.Targets, target.buildTarget)
@@ -458,6 +473,30 @@ func (state *projectBuilds) finishCurrentBuild(merged bool) {
 		state.Finished = append(state.Finished, build)
 	}
 	state.Current = nil
+}
+
+// mergedTarget selects the target identified by the saved merge, which may
+// precede targets accepted for the same numbered build.
+func (build finishedBuild) mergedTarget() *buildTarget {
+	if build.Merge == nil {
+		return nil
+	}
+	for _, target := range build.Targets {
+		if target.ID == build.Merge.TargetID {
+			return &target
+		}
+	}
+	return nil
+}
+
+// observedBuildMerge carries the exact run proven by an external Git merge.
+// Only a merge Highbay writes records its exact branch and commit.
+func observedBuildMerge(taking genhighbay.BuildDisposition) *buildMerge {
+	merged, ok := taking.AsMerged()
+	if !ok {
+		return nil
+	}
+	return &buildMerge{TargetID: string(merged.TargetID), RunID: merged.RunID}
 }
 
 // saveProjectBuilds atomically saves target acceptance and agreement

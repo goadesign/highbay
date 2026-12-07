@@ -702,14 +702,24 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		}
 		project = strings.TrimSpace(string(projectBytes))
 	}
-	merged, err := buildRunsTaken(work, repo, project, runs)
+	merged, err := buildRunTaken(work, repo, project, runs)
 	if err != nil {
 		return nil, err
 	}
-	if merged {
-		return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}))
+	if merged != nil {
+		return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{
+			TargetID: genhighbay.BuildTargetID(merged.Request.StoryContext.AttemptID), RunID: merged.Request.RunID,
+		}))
 	}
-	run := runs[0]
+	newest := held.file.newestAcceptedTarget()
+	runIndex := slices.IndexFunc(runs, func(run verifyrun.Run) bool {
+		return run.Request.StoryContext.AttemptID == newest.ID &&
+			run.Request.Plan.CandidateCommit == held.file.AssembledCommit
+	})
+	if runIndex < 0 {
+		return startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
+	}
+	run := runs[runIndex]
 	candidateBranch := testwriter.BuilderRole.Branch(held.file.Number)
 	tests := genhighbay.NewMergeableTestSuiteEvaluator(&genhighbay.OperatorEvaluatorTests{})
 	if run.Request.Plan.Tests == verify.TestsWritten {

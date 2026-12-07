@@ -259,11 +259,10 @@ func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
 	commit := commitBuilderCandidateFixture(t, cp, card)
 	target.report = passingReport(t, card.RequestRevision, commit, spec)
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	payload := approveTargetFixture(t, cp, target.report)
 	approved := make(chan error, 1)
 	go func() {
-		_, err := cp.ApproveMerge(alice, &genhighbay.ApproveMergePayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: commit, ReportDigest: target.report.Digest,
-		})
+		_, err := cp.ApproveMerge(alice, payload)
 		approved <- err
 	}()
 	<-target.loading

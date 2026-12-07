@@ -2951,6 +2951,25 @@ func ValidateBuildDroppedTransport(body *BuildDroppedTransport) (err error) {
 	return
 }
 
+// ValidateBuildMergedTransport runs the validations defined on BuildMergedTransport.
+func ValidateBuildMergedTransport(body *BuildMergedTransport) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateBuildPassedTestsTransport runs the validations defined on BuildPassedTestsTransport.
 func ValidateBuildPassedTestsTransport(body *BuildPassedTestsTransport) (err error) {
 	if body.Commit == nil {
@@ -5025,6 +5044,13 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 				actual, _ := body.Taking.AsPassed()
 				if actual != nil {
 					if err2 := ValidateBuildPassedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := body.Taking.AsMerged()
+				if actual != nil {
+					if err2 := ValidateBuildMergedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}

@@ -13,6 +13,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
@@ -402,19 +403,17 @@ func addMergeFixtureAttributes(t *testing.T, f *mergeFixture, suite bool, attrib
 	productionBuildGit(t, f.repo, "commit", "-m", "Add fixture attributes")
 	commit := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
 	productionBuildGit(t, f.repo, "switch", f.branch)
-	record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
 	if suite {
 		f.build.TestWriter.Commit = commit
-		record.card.Approval.SuiteCommit = commit
+		f.suite = commit
 		f.cp.mu.Lock()
 		err := f.cp.cards.saveOpenBuild(f.build)
 		f.cp.mu.Unlock()
 		require.NoError(t, err)
 	} else {
 		f.payload.CandidateCommit = commit
-		record.card.Approval.CandidateCommit = commit
 	}
-	saveMetadataRecord(t, f.cp, record)
+	f.saveApprovedRun(t)
 }
 
 func TestDropBuildStopsWorkersOnlyAfterSave(t *testing.T) {
@@ -563,12 +562,6 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 			cached.suite = seedOpts.Verification.Plan.SuiteCommit
 		}
 		productionBuildGit(t, ws, "switch", cached.branch)
-		record := loadMetadataRecord(t, seedCP, card.ChangeID)
-		record.card.Approval = &genhighbay.PromotionApproval{
-			ApprovedBy: seedOpts.Team.Owner, CandidateCommit: cached.payload.CandidateCommit, ReportDigest: cached.payload.ReportDigest,
-			SuiteCommit: cached.suite, SuiteID: "fixture", Environment: "sim", ScenarioCount: 1, Artifacts: map[string]string{},
-		}
-		saveMetadataRecord(t, seedCP, record)
 		seedCP.mu.Lock()
 		saveErr := seedCP.cards.saveOpenBuild(seedBuild)
 		seedCP.mu.Unlock()
@@ -607,7 +600,8 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 	var reportDir string
 	if source == "written" {
 		opts.RunsDir = t.TempDir()
-		opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute}
+		reportDir = t.TempDir()
+		opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute}
 	} else {
 		cfg := verificationConfig(t)
 		cfg.Plan.SuiteCommit = cached.suite
@@ -620,7 +614,7 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 	cp.mu.Unlock()
 	require.NoError(t, loadErr)
 	require.True(t, hasBuild)
-	return &mergeFixture{
+	fixture := &mergeFixture{
 		cp:        cp,
 		team:      team,
 		ctx:       asCaller("alice@example.com", CallerUser),
@@ -631,6 +625,25 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 		suite:     cached.suite,
 		reportDir: reportDir,
 	}
+	fixture.payload.ExpectedHeadCommit = productionBuildGit(t, fixture.repo, "rev-parse", "HEAD")
+	fixture.saveApprovedRun(t)
+	return fixture
+}
+
+// saveApprovedRun records the passing result of the fixture after its inputs change.
+func (f *mergeFixture) saveApprovedRun(t *testing.T) {
+	t.Helper()
+	report := f.writeReport(t, passingReport)
+	record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
+	stored, _, err := verifyrun.Read(f.cp.runsDir, f.payload.RunID)
+	require.NoError(t, err)
+	record.card.Approval = &genhighbay.PromotionApproval{
+		ApprovedBy: f.cp.team.Owner, CandidateCommit: f.payload.CandidateCommit, ReportDigest: report.Digest,
+		TargetID: f.payload.TargetID, RunID: f.payload.RunID, Agreements: runAgreementSummaries(stored.StoryContext.Agreements),
+		SuiteCommit: f.suite, SuiteID: report.Binding.SuiteID, Environment: report.Binding.Environment,
+		ScenarioCount: report.Counts.Required, Artifacts: map[string]string{}, TestSource: approvalTestSource(stored.Plan.Tests, f.suite),
+	}
+	saveMetadataRecord(t, f.cp, record)
 }
 
 // write creates a plain fixture file under its temporary project.

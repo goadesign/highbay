@@ -43,8 +43,8 @@ func (c *ControlPlane) draftRevisionOrder(ctx context.Context, owner string, pro
 	included := make(map[string]struct{}, len(records))
 	finished := make(map[changeRevision]struct{})
 	for _, build := range state.Finished {
-		if build.Merged {
-			for _, agreement := range build.Targets[len(build.Targets)-1].Agreements {
+		if target := build.mergedTarget(); target != nil {
+			for _, agreement := range target.Agreements {
 				finished[changeRevision(agreement)] = struct{}{}
 			}
 		}

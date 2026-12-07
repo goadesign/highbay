@@ -545,8 +545,10 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	_, verifyErr := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
 		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
 	})
+	target := mustOpenBuildFile(t, cp).newestAcceptedTarget()
 	_, approveErr := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), &genhighbay.ApproveMergePayload{
 		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate, ReportDigest: strings.Repeat("a", 64),
+		TargetID: genhighbay.BuildTargetID(target.ID), RunID: verifyrun.NewRunID(),
 	})
 	for _, tc := range []struct {
 		reader string

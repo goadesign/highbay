@@ -114,10 +114,9 @@ func checkableMerges(state projectBuilds, taking *genhighbay.StartedBuild) []*ge
 		return targets
 	}
 	for _, build := range state.Finished {
-		if build.Merged && build.ChecksOnly {
-			target := build.Targets[len(build.Targets)-1]
+		if target := build.mergedTarget(); target != nil && build.ChecksOnly {
 			if target.Cause != buildTargetCheckAgain {
-				targets = append(targets, buildTargetResult(&target))
+				targets = append(targets, buildTargetResult(target))
 			}
 		}
 	}
@@ -172,7 +171,7 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		StudioBuild: true, AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(taking.Taking.Kind() == genhighbay.BuildDispositionKindMerged)
+		state.finishCurrentBuild(observedBuildMerge(taking.Taking))
 	}
 	state.Current = &saved
 	return saved, c.cards.saveProjectBuilds(state)

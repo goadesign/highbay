@@ -105,7 +105,7 @@ func (c *ControlPlane) saveFreshBuild(
 	if err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
-	state.finishCurrentBuild(false)
+	state.finishCurrentBuild(nil)
 	saved := current
 	target.ID, target.Cause = id, buildTargetRebuild
 	saved.Targets = []publishedBuildTarget{target}

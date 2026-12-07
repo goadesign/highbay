@@ -185,28 +185,40 @@ after setup, **Start the agents** starts the missing workers for that target.
 
 ## Trying prompt wording on a live target
 
-For builds that run Goa-AI agents, a live target lets you try a draft prompt
-against the candidate system before verification. The Builder copies a
-selected prompt into the running candidate. Verification builds from the
-selected commit, so a prompt change must be committed to appear in its
-result. See [live target operations](REFERENCE.md#live-target-prompt-contract).
+Open **Try it first** on a verdict to see whether that candidate is running.
+The panel shows its services, environment, prompts, and the model chosen when
+it started. If a different candidate is running, ask a Builder to start or
+try the one you selected. Choose a service to send the request to its Builder.
+Changes to the app's model settings apply on its next start.
+
+The Builder can try a prompt draft in the running candidate. Commit the prompt
+change and check again to include it in the verified result.
+[Live target operations](REFERENCE.md#live-target-prompt-contract).
 
 ## Verifying the candidate
 
-Highbay builds and starts the candidate at an exact commit and runs the
-accepted scenarios against it. The result records the candidate, test
-inputs, and what passed or failed. A verification run can finish after you
-close the browser. Its result applies to the inputs that actually ran.
+Highbay builds the candidate for the selected build target and runs its
+accepted tests. Open **Verification evidence** to see the checked agreements,
+the candidate and tests, and the scenarios that passed or failed. When the
+run recorded a mapping to the design, the evidence names the flows and the
+changes that touched them. Holdout results appear without scenario names.
 
-If a scenario fails, its evidence goes back to the affected service slices.
-The Builder fixes the candidate and checks it again. A passing check on a
-different commit or test suite cannot approve the new candidate.
+If a scenario fails, the Builder uses the evidence to fix the affected
+service. **Check again** starts another run for the current candidate.
+Open an earlier run to compare its evidence. A run can finish after you close
+the browser or add another agreement. It still belongs to the target it checked.
 
 ## Approving and merging
 
-You approve the verified result you want to merge. Highbay checks that the
-approval applies to the same revisions, candidate, and evidence at merge
-time. Merging updates the project branch. The operator owns deployment.
+**Approve and merge** records approval of the passed run shown on the verdict,
+then integrates its agreements into the project branch. A waiting enhancement
+can follow this result. If a confirmed defect has a waiting fix, resolve or
+explicitly set aside the fix before approving.
+
+If the destination branch moves, Highbay keeps the approval. Review the new
+branch tip before retrying **Merge**. After the merge, open the **Design doc**
+to see the recorded candidate, tests, and independent review. Deploying the
+result is a separate operator action.
 
 ## When an agent needs you
 

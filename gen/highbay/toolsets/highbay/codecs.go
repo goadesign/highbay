@@ -9999,6 +9999,36 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact accepted target whose candidate and tests reached the project branch.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run matching the integrated result.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
 		JSONType:    "object",
 		Description: "The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and add_to_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.",
@@ -48337,7 +48367,7 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	case "passed":
 		return validateGetBuildResultBuildPassedTransportJSONValue(path, branch, "")
 	case "merged":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+		return validateGetBuildResultBuildMergedTransportJSONValue(path, branch, "")
 	case "dropped":
 		return validateGetBuildResultBuildDroppedTransportJSONValue(path, branch, "")
 	default:
@@ -48485,6 +48515,50 @@ func validateGetBuildResultBuildPassedTestsTransportJSONValue(path string, value
 			return unknownJSONFieldError(path, key, []string{
 				"branch",
 				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildMergedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildMergedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Passed verification run matching the integrated result.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact accepted target whose candidate and tests reached the project branch.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"run_id",
+				"target_id",
 			})
 		}
 	}
@@ -57231,7 +57305,10 @@ func decodeBuildPassedTestsTransportToBuildPassedTests(v *toolhttp.BuildPassedTe
 	return res
 }
 func decodeBuildMergedTransportToBuildMerged(v *toolhttp.BuildMergedTransport) *BuildMerged {
-	res := &BuildMerged{}
+	res := &BuildMerged{
+		TargetID: BuildTargetID(*v.TargetID),
+		RunID:    *v.RunID,
+	}
 
 	return res
 }
@@ -57725,7 +57802,11 @@ func encodeBuildPassedTestsToBuildPassedTestsTransport(v *BuildPassedTests) *too
 	return res
 }
 func encodeBuildMergedToBuildMergedTransport(v *BuildMerged) *toolhttp.BuildMergedTransport {
-	res := &toolhttp.BuildMergedTransport{}
+	res := &toolhttp.BuildMergedTransport{
+		RunID: &v.RunID,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }

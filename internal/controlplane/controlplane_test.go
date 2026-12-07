@@ -1057,7 +1057,7 @@ func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
 	candidate := commitBuilderCandidateFixture(t, cp, confirmed)
 	first := WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "session-one", Kind: CallerUser})
 	target.report = passingReport(t, confirmed.RequestRevision, candidate, spec)
-	approved, err := cp.ApproveMerge(first, &genhighbay.ApproveMergePayload{ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision, CandidateCommit: candidate, ReportDigest: target.report.Digest})
+	approved, err := cp.ApproveMerge(first, approveTargetFixture(t, cp, target.report))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
 	payload.RequestRevision = approved.RequestRevision

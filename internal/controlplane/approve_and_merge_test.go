@@ -63,6 +63,186 @@ func TestApproveAndMerge(t *testing.T) {
 		assert.Equal(t, f.branch, retried.Branch)
 		assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
 	})
+	t.Run("an identical report cannot approve the earlier run", func(t *testing.T) {
+		f := newUnapprovedMergeFixture(t)
+		report := f.writeReport(t, passingReport)
+		earlier := f.payload
+		newer := writeTargetVerificationFixture(t, f.cp, f.build, report)
+		refused, err := f.cp.ApproveMerge(f.ctx, approvalFromMerge(&earlier))
+		requireMergeRefusal(t, err, "conflict", "A newer verification was accepted")
+		assert.Nil(t, refused)
+		assert.Empty(t, f.savedApprovalDigest(t))
+
+		earlier.RunID = newer.RunID
+		card, err := f.cp.ApproveMerge(f.ctx, approvalFromMerge(&earlier))
+		require.NoError(t, err)
+		require.NotNil(t, card.Approval)
+		assert.Equal(t, newer.RunID, card.Approval.RunID)
+	})
+
+	t.Run("a later target does not inherit an earlier target's passed run", func(t *testing.T) {
+		f := newUnapprovedMergeFixture(t)
+		f.writeReport(t, passingReport)
+		earlier := f.payload
+
+		next := f.build.Targets[0]
+		id, err := newStudioAttemptID()
+		require.NoError(t, err)
+		next.ID, next.Cause = id, buildTargetDependencies
+		f.build.Targets = append(f.build.Targets, next)
+		f.build.AttemptID = id
+		f.cp.mu.Lock()
+		err = f.cp.cards.saveOpenBuild(f.build)
+		f.cp.mu.Unlock()
+		require.NoError(t, err)
+		f.writeReport(t, failingReport)
+
+		wrong := earlier
+		wrong.TargetID = f.payload.TargetID
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&wrong))
+		requireMergeRefusal(t, err, "unprocessable", "The run does not match the selected target")
+		history, err := f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+			TargetID: f.payload.TargetID,
+		})
+		require.NoError(t, err)
+		require.Len(t, history.Runs, 3)
+		require.NotNil(t, history.MergeablePreviousTarget)
+		assert.Equal(t, earlier.RunID, history.MergeablePreviousTarget.RunID)
+		assert.Equal(t, earlier.TargetID, history.MergeablePreviousTarget.Target.ID)
+
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&earlier))
+		require.NoError(t, err)
+		result, err := f.cp.MergeChange(f.ctx, &earlier)
+		require.NoError(t, err)
+		assert.Equal(t, earlier.TargetID, result.TargetID)
+		assert.Equal(t, earlier.RunID, result.RunID)
+	})
+
+	t.Run("a late pass from an ineligible target is evidence only", func(t *testing.T) {
+		f := newUnapprovedMergeFixture(t)
+		first := orderedAgreementFixture(t, f.cp, "refund-basics")
+		last := f.build.Targets[0].Agreements[0]
+		f.build.Targets[0].Agreements = []buildAgreement{first, last}
+		saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &f.build})
+		f.writeReport(t, passingReport)
+		late := f.payload
+		runDir := filepath.Join(f.cp.runsDir, late.RunID)
+		resultFile := filepath.Join(runDir, "result.json")
+		completesLater := filepath.Join(runDir, "late-result.json")
+		require.NoError(t, os.Rename(resultFile, completesLater))
+
+		replacement, err := newStudioAttemptID()
+		require.NoError(t, err)
+		firstRevision := loadMetadataRecord(t, f.cp, first.ChangeID)
+		f.build.PendingTargets = []buildTargetTransition{{
+			PredecessorID: string(late.TargetID),
+			buildTarget: buildTarget{
+				ID: replacement, Cause: buildTargetSetAside, Agreements: []buildAgreement{first},
+				ProjectCommit: f.build.Base, DesignCommit: firstRevision.designCommit, ProjectBranch: f.branch,
+			},
+		}}
+		f.build.TargetSetup = buildTargetSetup{State: "preparing"}
+		saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &f.build, SetAside: []buildAgreement{last}})
+		require.NoError(t, os.Rename(completesLater, resultFile))
+
+		read, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: late.RunID})
+		require.NoError(t, err)
+		assert.Equal(t, late.TargetID, read.TargetID)
+		require.Len(t, read.Agreements, 2)
+		blocked, ok := read.Review.Approval.AsBlocked()
+		require.True(t, ok)
+		assert.Contains(t, blocked.Reason, "agreements were replaced or set aside")
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&late))
+		requireMergeRefusal(t, err, "conflict", "agreements were replaced or set aside")
+		assert.Empty(t, f.savedApprovalDigest(t))
+	})
+
+	t.Run("deferring a fix keeps the verified target blocked", func(t *testing.T) {
+		f := newUnapprovedMergeFixture(t)
+		f.writeReport(t, passingReport)
+		record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
+		draft := record.latest()
+		card := *draft.card
+		card.Status = StatusNeedsConfirmation
+		card.Summary = "Fix the refund confirmation"
+		card.ConfirmedBy = nil
+		card.Approval = nil
+		revision, err := computeCanonicalRevision(&card, record.owner, draft.designCommit)
+		require.NoError(t, err)
+		card.RequestRevision, draft.card = revision, &card
+		record.proposed = &draft
+		record.skepticFindings = []*genhighbay.SkepticFinding{{
+			ID: "refund-confirmation", TargetKey: "refund", Kind: "defect", Title: "Refund confirmation can be lost",
+			SkepticView:      "The owner cannot see an accepted refund after reconnecting.",
+			ReviewedRevision: f.payload.RequestRevision, Rechecks: []*genhighbay.SkepticRecheck{},
+		}}
+		saveMetadataRecord(t, f.cp, record)
+
+		_, err = f.cp.DeferProposal(f.ctx, &genhighbay.ChangeRevision{
+			ChangeID: f.payload.ChangeID, RequestRevision: revision,
+		})
+		require.NoError(t, err)
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		requireMergeRefusal(t, err, "conflict", "waiting fix for a confirmed defect")
+		assert.Empty(t, f.savedApprovalDigest(t))
+
+		_, err = f.cp.DeclineRevision(f.ctx, &genhighbay.DeclineRevisionPayload{
+			ChangeID: f.payload.ChangeID, RequestRevision: revision,
+		})
+		require.NoError(t, err)
+		approved, err := f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		require.NoError(t, err)
+		require.NotNil(t, approved.Approval)
+		assert.Equal(t, f.payload.RunID, approved.Approval.RunID)
+	})
+
+	t.Run("approval survives a moved tip and the exact landing reopens", func(t *testing.T) {
+		f := newUnapprovedMergeFixture(t)
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "docs", "design"), 0o755))
+		f.write(t, "docs/design/index.md", "# Design\n\nThis paragraph was authored in the project.\n")
+		productionBuildGit(t, f.repo, "add", "docs/design/index.md")
+		productionBuildGit(t, f.repo, "commit", "-m", "Record project design")
+		f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+		report := f.writeReport(t, passingReport)
+
+		f.write(t, "maintainer.txt", "An independent edit.\n")
+		productionBuildGit(t, f.repo, "add", "maintainer.txt")
+		productionBuildGit(t, f.repo, "commit", "-m", "Keep the maintainer edit")
+		moved := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+		result, err := f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(report.Digest))
+		requireMergeRefusal(t, err, "branch_changed", moved)
+		assert.Nil(t, result)
+		assert.Equal(t, report.Digest, f.savedApprovalDigest(t))
+		assert.Equal(t, moved, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+		assert.NoFileExists(t, filepath.Join(f.repo, "candidate.txt"))
+
+		f.payload.ExpectedHeadCommit = moved
+		result, err = f.cp.MergeChange(f.ctx, &f.payload)
+		require.NoError(t, err)
+		assert.Equal(t, f.payload.RunID, result.RunID)
+		assert.Equal(t, f.payload.TargetID, result.TargetID)
+		require.NotNil(t, result.DesignDocPath)
+		assert.Equal(t, "docs/design/index.md", *result.DesignDocPath)
+		doc := productionBuildGit(t, f.repo, "show", result.HeadCommit+":docs/design/index.md")
+		assert.Contains(t, doc, "This paragraph was authored in the project.")
+		assert.Contains(t, doc, "## Review and verification")
+		assert.Contains(t, doc, f.payload.CandidateCommit[:7])
+		assert.Contains(t, doc, moved[:7])
+		assert.FileExists(t, filepath.Join(f.repo, "candidate.txt"))
+		assert.FileExists(t, filepath.Join(f.repo, "maintainer.txt"))
+
+		reopened, err := f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+			TargetID: f.payload.TargetID,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, result, reopened.MergedBranch)
+		project, err := f.cp.GetWorkspace(f.ctx)
+		require.NoError(t, err)
+		require.Len(t, project.Merged, 1)
+		assert.Equal(t, f.payload.RunID, project.Merged[0].RunID)
+		require.NotNil(t, project.Merged[0].Landing)
+		assert.Equal(t, result.HeadCommit, project.Merged[0].Landing.HeadCommit)
+	})
 }
 
 // TestChangeListNamesTheMergeTarget checks that the list shows the branch an
@@ -111,7 +291,10 @@ func (f *mergeFixture) writeReport(
 		SuiteID: "orders_acceptance", SuiteCommit: f.suite, Environment: "sim", Artifacts: map[string]string{"orders": "d1"},
 	})
 	require.NoError(t, os.MkdirAll(f.reportDir, 0o700))
-	writeReportFile(t, f.reportDir, report)
+	run := writeTargetVerificationFixture(t, f.cp, f.build, report)
+	f.payload.TargetID = genhighbay.BuildTargetID(run.StoryContext.AttemptID)
+	f.payload.RunID = run.RunID
+	f.payload.ReportDigest = report.Digest
 	return report
 }
 
@@ -121,6 +304,7 @@ func (f *mergeFixture) approveAndMerge(digest string) *genhighbay.ApproveAndMerg
 	return &genhighbay.ApproveAndMergePayload{
 		ChangeID: f.payload.ChangeID, RequestRevision: f.payload.RequestRevision,
 		CandidateCommit: f.payload.CandidateCommit, ReportDigest: digest, TargetBranch: f.branch,
+		TargetID: f.payload.TargetID, RunID: f.payload.RunID, ExpectedHeadCommit: f.payload.ExpectedHeadCommit,
 	}
 }
 

@@ -40,8 +40,8 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
 		Designing:      []*genhighbay.WorkspaceChange{},
 		ReadyProposals: []*genhighbay.WorkspaceProposal{},
-		Merged:         []*genhighbay.MergedChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
-		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase,
+		Merged:         nonNilSlice(state.mergedChanges), Waiting: []*genhighbay.WorkspaceAttention{},
+		TargetBranch: list.TargetBranch, TargetBranchCommit: state.targetBranchCommit, InitializingPhase: list.InitializingPhase,
 		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
 		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
 		CheckableMerges:    nonNilSlice(state.checkableMerges),
@@ -55,10 +55,6 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		overview.Designing = append(overview.Designing, row)
 	}
 
-	merged := make(map[string]buildAgreement)
-	for _, agreement := range state.mergedAgreements {
-		merged[agreement.ChangeID] = agreement
-	}
 	for _, record := range state.records {
 		card := record.card
 		latest := record.latest().card
@@ -76,24 +72,9 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		if latest.Status == StatusNeedsConfirmation {
 			appendProposalRequests(overview, record)
 		}
-		mergedRow := false
-		if agreement, found := merged[card.ChangeID]; found {
-			if summary, found := record.agreementSummary(agreement.RequestRevision); found {
-				overview.Merged = append(overview.Merged, &genhighbay.MergedChange{
-					ChangeID: card.ChangeID, Summary: summary,
-				})
-				mergedRow = true
-			}
-		}
-		if !mergedRow && state.held != nil && state.held.Taking.Kind() == genhighbay.BuildDispositionKindMerged &&
-			state.heldID == card.ChangeID {
-			overview.Merged = append(overview.Merged, &genhighbay.MergedChange{
-				ChangeID: card.ChangeID, Summary: card.Summary,
-			})
-		}
 		if list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID {
 			summary, _ := record.agreementSummary(list.OpenBuild.RequestRevision)
-			addWorkspaceBuild(overview, summary, list.OpenBuild, state.held, state.target)
+			addWorkspaceBuild(overview, summary, list.OpenBuild, state)
 		} else if latest.Status == StatusNeedsConfirmation {
 			overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
 				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
@@ -121,11 +102,56 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 	return overview
 }
 
-// addWorkspaceBuild reports a verdict only for the open build's own agreed revision.
+// projectMergedChanges projects exact landed agreements in change-list order.
+func projectMergedChanges(
+	records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild,
+) []*genhighbay.MergedChange {
+	type integrated struct {
+		revision string
+		merge    *buildMerge
+	}
+	merged := make(map[string]integrated)
+	for _, build := range state.Finished {
+		if target := build.mergedTarget(); target != nil {
+			for _, agreement := range target.Agreements {
+				merged[agreement.ChangeID] = integrated{agreement.RequestRevision, build.Merge}
+			}
+		}
+	}
+	if held != nil && state.Current != nil {
+		if observed := observedBuildMerge(held.Taking); observed != nil {
+			for _, target := range state.Current.Targets {
+				if target.ID != observed.TargetID {
+					continue
+				}
+				for _, agreement := range target.Agreements {
+					merged[agreement.ChangeID] = integrated{agreement.RequestRevision, observed}
+				}
+				break
+			}
+		}
+	}
+	result := make([]*genhighbay.MergedChange, 0, len(merged))
+	for _, record := range records {
+		if landing, ok := merged[record.card.ChangeID]; ok {
+			if title, agreed := record.agreementSummary(landing.revision); agreed {
+				result = append(result, &genhighbay.MergedChange{
+					ChangeID: record.card.ChangeID, Summary: title,
+					TargetID: genhighbay.BuildTargetID(landing.merge.TargetID),
+					RunID:    landing.merge.RunID, Landing: landing.merge.Landing,
+				})
+			}
+		}
+	}
+	return result
+}
+
+// addWorkspaceBuild puts the open build and its current passing result on the workspace.
 func addWorkspaceBuild(
 	overview *genhighbay.WorkspaceOverview, summary string,
-	open *genhighbay.OpenBuildSummary, held *genhighbay.StartedBuild, target *genhighbay.BuildTargetProgress,
+	open *genhighbay.OpenBuildSummary, state *projectChanges,
 ) {
+	held, target := state.held, state.target
 	build := &genhighbay.WorkspaceOpenBuild{
 		ChangeID: open.ChangeID, RequestRevision: open.RequestRevision, StartedAt: open.StartedAt,
 		TargetProgress: target,
@@ -149,6 +175,7 @@ func addWorkspaceBuild(
 				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,
 				StartedAt: open.StartedAt, RunID: passed.RunID, TargetID: target.Target.ID,
 				EarlyAgreementReview: held.EarlyAgreementReview,
+				WaitingEnhancement:   state.waitingEnhancement, BlockingDefectProposal: state.blockingDefect,
 			}),
 		})
 	}

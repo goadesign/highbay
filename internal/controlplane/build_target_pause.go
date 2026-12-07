@@ -98,11 +98,11 @@ func (c *ControlPlane) openTargetInProject(ctx context.Context, workspace string
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "read the project checkout"))
 	}
-	merged, err := buildRunsTaken(work, repo, strings.TrimSpace(string(head)), runs)
+	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), runs)
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "check merged verification runs"))
 	}
-	if merged {
+	if merged != nil {
 		return nil, nil
 	}
 	return target, nil

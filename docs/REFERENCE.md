@@ -1015,6 +1015,8 @@ all act for that owner.
 | [`get_model_connection`](#get_model_connection) | ✓ | | | | | | HTTP |
 | [`hand_over_model_settings`](#hand_over_model_settings) | | | | | | ✓ | HTTP |
 | [`verify_change`](#verify_change) | | | | ✓ | | | MCP tool and HTTP |
+| [`verify_build_target`](#verify_build_target) | ✓ | | | | | | HTTP |
+| [`list_target_verifications`](#list_target_verifications) | ✓ | | | | | | HTTP |
 | [`get_verification`](#get_verification) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
 | [`review_verification`](#review_verification) | ✓ | | | | | | MCP tool and HTTP |
 | [`list_verifications`](#list_verifications) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
@@ -2336,15 +2338,16 @@ building continues if the caller disconnects.
 
 #### `stop_live_target`
 
-`DELETE /live-target`. **Output:** `StopLiveTargetResult` (`stopped`,
-`message`).
+`DELETE /live-target?candidate_commit={candidate_commit}` returns
+`StopLiveTargetResult` with `stopped` and `message`.
 
-Stops the live target and discards its drafts; `stopped` is `false` when none
-ran. If an ended observation remains, it clears that notice and says no
-process was running. A process stop is attempted once.
+Pass the candidate commit from the live status. The server compares it with
+the running candidate before stopping its processes and discarding its drafts.
+When no candidate runs, `stopped` is `false`. A matching ended notice is cleared.
 
 | Refusal | When |
 | --- | --- |
+| `conflict` (`409`) | A different candidate is running. Read the live status before stopping it. |
 | `live_target_stop_failed` (`500`) | Its processes or folder could not be confirmed stopped; stop and start Highbay. A later stop reports the same. |
 
 #### `get_live_target`
@@ -2353,7 +2356,9 @@ process was running. A process stop is attempted once.
 
 `live_target.state` is `none`; `starting` (`candidate_commit`, `since`),
 which cannot be stopped until the start finishes; `running`
-(`candidate_commit`, `url`, `started_at`, `prompts`: each accepted
+(`candidate_commit`, `target_id` when the launch belongs to a build,
+`environment` when reported, `active_model` selected when launching,
+`url`, `started_at`, and `prompts` with each accepted
 draft's `service_key?`, `prompt_id`, `version` and `accepted_at`, never its
 text, and, for a multi-service target, `services`: each service's
 `service_key`, loopback `url` and `available_prompts`);
@@ -2626,72 +2631,71 @@ The Tester may list only the runs of a change it has an assignment for;
 any other change is refused as `forbidden` (`403`). `not_found` (`404`) means
 no card has this `change_id`.
 
+#### `verify_build_target`
+
+`POST /build/target/{target_id}/verify` starts another run for the exact
+current target. Only the project owner can call it. Highbay supplies the
+assembled candidate and the accepted test input and returns a
+`VerificationRun`. The run continues when the browser disconnects.
+
+A changed target returns `target_changed` with the accepted target the owner
+can review. A target whose candidate or tests are still being prepared
+returns `conflict`. If verification is unconfigured, Highbay returns
+`not_implemented`. A saved-input or start failure returns `unavailable`.
+
+#### `list_target_verifications`
+
+`GET /build/target/{target_id}/verifications` returns the saved runs of the
+numbered build that accepted the target, newest first. It includes runs from
+earlier targets in that build. An open build can offer an eligible earlier
+result to merge explicitly. A finished target can report the branch commit
+where its exact approved run landed.
+
 #### `approve_merge`
 
-`POST /changes/approve`. **Input:** `change_id`, `request_revision`,
-`candidate_commit`, `report_digest`. **Output:** `ChangeCard` with
-`approval`.
+`POST /changes/approve` takes `target_id`, `run_id`, `change_id`,
+`request_revision`, `candidate_commit`, and `report_digest`. It returns
+the change with the approval of that exact passed run and its agreements.
 
-The user's approval of a passed run. The server takes the
-tests commit from the plan for that revision: the commit Highbay accepted for
-the build, or the `suite_commit` of the stored verification settings. It
-loads the full report from the project's report store, derives it again from
-its evidence, and checks that it passed and ran those tests against
-`candidate_commit` for `request_revision`. When promotion settings are
-stored, it also measures the release binaries in
-`<release_dir>/<candidate_commit>/`; without them, the approval records no
-release binaries. Then it saves the approval, after checking that the
-revision and its accepted tests did not change meanwhile. The approval names
-two commits: `candidate_commit`, the Builder's commit on `highbay/build-<n>`
-(for a system, the assembled commit, which every slice must still match),
-and `suite_commit`, the tests commit on `highbay/tests-<n>` (or the stored
-evaluator's commit), with `test_source`. Approval records permission to
-merge. [`approve_and_merge`](#approve_and_merge) records the approval and
-then merges. [`merge_change`](#merge_change) merges an existing approval.
+The control plane loads the report, checks it against its evidence, and
+checks the accepted target, candidate, and tests again before saving.
+With promotion settings, it also measures the staged release binaries
+against the run's recorded digests. Without those settings the approval's
+release artifact list is empty. The verification review can still show
+the binaries used by the run.
 
-| Refusal | When and the step |
-| --- | --- |
-| `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | The card is not confirmed, `request_revision` is stale, or the accepted tests changed while approving (approve again). |
-| `no_build` (`409`) | The change has no open, undropped build of the agreed revision, or a builder-only build lost stored verification settings; the user builds again. |
-| `build_branch_mismatch` (`409`) | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the build's starting commit, is that commit itself, or holds commits from another build's branch. |
-| `tests_not_accepted` (`409`) | Highbay has not accepted the build's tests. The message, which the user reads, names their state and who acts next, naming the Builder rather than instructing it, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict`. |
-| `unprocessable` (`422`) | For a system, `candidate_commit` is not the build's current assembled commit (`… is superseded or not assembled for Studio build base generation g<k>: verify the current assembled candidate, then approve that run`). The report did not pass, does not follow from its own evidence, was made for another candidate commit or another revision than the ones named, or ran tests at another commit than the tests chosen for the revision. For other tests the message names both commits and ends with the step `the builder verifies the candidate again; then approve that run`. |
-| `unprocessable` (`422`) | Promotion settings are stored and a release binary is missing, unreadable, or differs from the run's. Find the binaries in the verification result and publish them to `<release_dir>/<candidate_commit>/`. To remove the settings, run `highbay promotion remove`, then `highbay stop` and `highbay`. |
-| `not_implemented` (`501`) | The server runs no verification. A server started by `highbay` always does. |
+A run for another target, candidate, or suite cannot approve the selected
+result. When an earlier target's agreed prefix can still land, the user
+explicitly approves its own target and run. A waiting fix for a confirmed
+defect in the result holds approval. Approval by itself saves no Git or
+deployment changes.
 
 #### `merge_change`
 
-`POST /changes/{change_id}/merge`. Only the user's browser session may call it,
-to retry a merge that [`approve_and_merge`](#approve_and_merge) left blocked
-after saving the approval. Send `request_revision`, `candidate_commit` and
-`report_digest` from the current approval for that change, and
-`target_branch`, the branch [`list_changes`](#list_changes) showed. The server
-checks that the live approval, verification report, selected tests and open
-build still match. It merges the candidate and, for written tests, the
-accepted tests commit into the local branch checked out in the project, which
-must still be `target_branch`. The server checks the branch and its tip again
-immediately before each Git write. Git has no merge that names its target
-branch, so a checkout that runs at the same moment as a write is outside this
-check. An evaluator from stored verification
-settings stays in its own repository. The success reply names the target
-branch's own tip, read after the last write, and only once that tip holds
-every approved commit; otherwise the merge is reported as unconfirmed with
-`merge_conflict` and nothing is undone.
+`POST /changes/{change_id}/merge` retries an approved result. Send its
+`target_id`, `run_id`, `request_revision`, `candidate_commit`, and
+`report_digest`. Send the `target_branch` and `expected_head_commit` you
+read together in the workspace. Only the project owner can merge.
 
-The local branch must have clean tracked files. Untracked and ignored files
-may remain, and a file that would be overwritten blocks the merge. If any
-step fails after Git starts changing the branch, the server attempts to
-restore the original branch tip, index and tracked files and reports any
-rollback failure. A successful response gives `branch` and `head_commit`.
-Retrying the exact current approval after its work has already landed
-returns the branch and its current tip without merging again. When the
-change's card holds C4 layouts, the merge then commits
-`diagram/layout.json` with those layouts merged in, view by view (`Save C4
-diagram layout for <change_id>`, by Highbay), unless the file already holds
-them. Highbay stops
-only the workers for that build. The team supervisor also stops them after
-it observes a manual merge or a drop.
+Highbay rechecks the passed run, the saved approval, and the exact target.
+If the branch name or tip changed, it refuses the merge and keeps the
+approval. The user reads the branch again before retrying. Highbay checks
+the branch before each write. A different Git process can still act at the
+same moment as a write.
+
+The merge integrates the candidate and accepted written tests into the
+local branch. It also writes the saved diagram layout and the **Review
+and verification** section when the repository has a system design document.
+The record names the candidate and tests that actually ran. A stored
+evaluator remains in its own repository. The result identifies the landed
+branch commit, the target and run, the merged agreements, and the design
+document when available. Reopening the same result returns its recorded
+landing.
+
+Tracked files must be clean. Untracked and ignored files may remain. A file
+that would be overwritten blocks the merge. If a write fails, Highbay
+attempts to restore the original tracked state while it can still establish
+that it owns the merge. A successful merge stops the workers of that build.
 
 Server Merge refuses Git attribute files in the project, approved input trees,
 or local, global or system attribute locations. It also refuses a configured
@@ -2707,28 +2711,20 @@ unchanged; Highbay does not silently discard the configured behavior.
 | --- | --- |
 | `not_found` (`404`) | Find the owned change before merging. |
 | `not_approved` (`409`) | Review and approve the current result for the open build. |
-| `branch_changed` (`409`) | The project is no longer on `target_branch` when the merge starts or before one of its writes; the message names the branch. Review the change again; the page then shows the branch now checked out. |
+| `branch_changed` (`409`) | The checked-out branch or its tip differs from what the user saw. Review the current branch and commit before merging. |
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
-| `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. This includes a branch tip that moved while Highbay prepared the merge. |
+| `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
 | `merge_conflict` (`409`) | Read the Git and restoration outcomes. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
 
 #### `approve_and_merge`
 
-`POST /changes/{change_id}/approve-and-merge`. Only the user's browser session
-may call it. It is the page's one final action on a passed result of the open
-build. Send `request_revision`, `candidate_commit` and `report_digest` of the
-passed run, and `target_branch` from [`list_changes`](#list_changes). The
-server records the approval exactly as [`approve_merge`](#approve_merge) does,
-then merges exactly as [`merge_change`](#merge_change) does and returns its
-`branch` and `head_commit`.
-
-An approval refusal returns `approve_merge`'s refusal and saves nothing. Once
-the approval is saved, the merge runs to completion on the server even if the
-browser disconnects. When the merge is refused, the approval stays saved and
-the merge's refusal is returned; the page shows the result as approved with
-the merge blocked, and retries with `merge_change` after the user resolves
-the reason. Refusals are the union of both operations' tables above.
+`POST /changes/{change_id}/approve-and-merge` accepts the same target, run,
+candidate, and destination branch inputs as [merge_change](#merge_change).
+Highbay records the approval and then merges the approved result. An
+approval refusal leaves the approval unchanged. Once saved, the merge
+continues if the browser disconnects. If Git or a moved branch blocks it,
+the approval remains recorded and the owner can retry with `merge_change`.
 
 ### Diagnostics
 

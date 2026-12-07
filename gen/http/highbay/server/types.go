@@ -10930,6 +10930,10 @@ type BuildPassedTestsResponseBody struct {
 
 // BuildMergedResponseBody is used to define fields on response body types.
 type BuildMergedResponseBody struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Passed verification run matching the integrated result.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 }
 
 // BuildDroppedResponseBody is used to define fields on response body types.

@@ -134,7 +134,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"begin_change": {CallerGuide}, "get_brief": {CallerGuide},
 		"record_brief_outcomes": {CallerGuide},
 		"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
-		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder},
+		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
 		"stop_live_target": {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "read_check_output": common, "get_story_refresh": designReads,
 		"list_changes": designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},

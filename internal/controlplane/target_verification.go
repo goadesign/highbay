@@ -85,12 +85,43 @@ func (c *ControlPlane) ListTargetVerifications(
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	for _, run := range runs {
-		inputsCurrent, err := c.currentVerificationInputs(principal, run.Request.ChangeID, run.Request)
+	var currentRecord storedChangeCard
+	if current != nil {
+		currentRecord, err = c.ownedCard(principal, current.ChangeID)
 		if err != nil {
 			return nil, targetVerificationRefusal(span, err)
 		}
+	}
+	for _, run := range runs {
+		inputsCurrent := current != nil && run.Request.ChangeID == current.ChangeID &&
+			c.verificationInputsCurrent(currentRecord, *current, true, run.Request)
 		list.Runs = append(list.Runs, statusResult(run.Request, run.State, inputsCurrent, nil))
+		if current != nil && list.MergeablePreviousTarget == nil &&
+			run.Request.StoryContext.AttemptID != string(*list.CurrentTargetID) &&
+			run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
+			target, err := c.approvalTarget(principal.ID, builds, run)
+			if err == nil {
+				list.MergeablePreviousTarget = &genhighbay.VerifiedBuildTarget{
+					Target: buildTargetResult(&target.buildTarget), RunID: run.Request.RunID,
+					CandidateCommit: run.Request.Plan.CandidateCommit, ReportDigest: run.State.Report.Digest,
+				}
+			} else if !expectedRequestRefusal(err) {
+				return nil, targetVerificationRefusal(span, err)
+			}
+		}
+	}
+	for _, build := range builds.Finished {
+		if build.Number != buildNumber || build.Merge == nil ||
+			build.Merge.TargetID != string(p.TargetID) || build.Merge.Landing == nil {
+			continue
+		}
+		for _, run := range runs {
+			if run.Request.RunID == build.Merge.RunID {
+				list.MergedBranch = mergedBranchResult(*build.Merge, run)
+				return list, nil
+			}
+		}
+		return nil, targetVerificationRefusal(span, errors.New("the run recorded by the merged build is missing"))
 	}
 	return list, nil
 }

@@ -107,10 +107,10 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 			RequestRevision: agreed.RequestRevision,
 			Taking:          genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}),
 		},
-		heldID:           agreed.ChangeID,
-		mergedAgreements: []buildAgreement{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}},
+		heldID:        agreed.ChangeID,
+		mergedChanges: []*genhighbay.MergedChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, TargetID: "merged-target", RunID: "passed-run"}},
 	})
-	assert.Equal(t, []*genhighbay.WorkspaceChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, State: "merged"}}, result.Merged)
+	assert.Equal(t, []*genhighbay.MergedChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, TargetID: "merged-target", RunID: "passed-run"}}, result.Merged)
 	assert.Equal(t, []*genhighbay.WorkspaceChange{{ChangeID: proposal.ChangeID, Summary: proposal.Summary, State: "proposal"}}, result.Designing)
 }
 
@@ -171,7 +171,9 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 		Taking:  genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passed-run"}),
 		Slices:  []*genhighbay.BuilderSliceProgress{{State: "checked"}, {State: "active"}},
 	}
-	addWorkspaceBuild(overview, row.Summary, open, held, nil)
+	target, _ := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, row.Summary, "main")
+	state := &projectChanges{held: held, target: target}
+	addWorkspaceBuild(overview, row.Summary, open, state)
 	require.Len(t, overview.Waiting, 1)
 	verdict, ok := overview.Waiting[0].Request.AsVerdict()
 	require.True(t, ok)
@@ -186,6 +188,6 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 
 	held.InForce = false
 	overview.Waiting = nil
-	addWorkspaceBuild(overview, row.Summary, open, held, nil)
+	addWorkspaceBuild(overview, row.Summary, open, state)
 	assert.Empty(t, overview.Waiting)
 }

@@ -483,7 +483,7 @@ func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, erro
 	}
 	return matchingRuns(root, func(req Request) bool {
 		return req.Owner == owner && req.StoryContext.BuildNumber == number &&
-			req.StoryContext.BuildStartedAt.Equal(startedAt)
+			req.StoryContext.BuildStartedAt.Equal(startedAt) && !req.AcceptedAt.Before(startedAt)
 	})
 }
 
@@ -503,6 +503,18 @@ func matchingRuns(root string, match func(Request) bool) ([]Run, error) {
 		runs = append(runs, Run{Request: req, State: state})
 	}
 	return runs, nil
+}
+
+// LatestTargetRequest returns the newest accepted request for the owner's
+// exact target without opening any report or worker result.
+func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
+	requests, err := publishedRequests(root, func(req Request) bool {
+		return req.Owner == owner && req.StoryContext.AttemptID == targetID
+	})
+	if err != nil || len(requests) == 0 {
+		return Request{}, false, err
+	}
+	return slices.MinFunc(requests, newestFirst), true, nil
 }
 
 // LatestByChange returns, keyed by change ID, the newest saved run of each of

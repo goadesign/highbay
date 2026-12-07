@@ -2063,6 +2063,10 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BuildMergedTransport struct {
+		// Exact accepted target whose candidate and tests reached the project branch.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Passed verification run matching the integrated result.
+		RunID *string `json:"run_id"`
 	}
 	// BuildNotStartedTransport is the internal JSON transport type for BuildNotStartedTransport.
 	// It lives in the toolset-local http package and is used only for JSON

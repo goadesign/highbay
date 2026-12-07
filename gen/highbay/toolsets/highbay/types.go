@@ -1760,6 +1760,10 @@ type (
 	}
 	// BuildMerged is a nested type used by the generated JSON contract.
 	BuildMerged = struct {
+		// Exact accepted target whose candidate and tests reached the project branch.
+		TargetID BuildTargetID
+		// Passed verification run matching the integrated result.
+		RunID string
 	}
 	// BuildNotStarted is a nested type used by the generated JSON contract.
 	BuildNotStarted = struct {

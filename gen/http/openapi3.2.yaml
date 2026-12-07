@@ -48541,12 +48541,23 @@ components:
                                         - state
                                     - type: object
                                       properties:
+                                        run_id:
+                                            type: string
+                                            description: Passed verification run matching the integrated result.
+                                            example: 4j
+                                            minLength: 1
                                         state:
                                             type: string
                                             enum:
                                                 - merged
-                                      example: {}
+                                        target_id:
+                                            $ref: '#/components/schemas/BuildTargetID'
+                                      example:
+                                        run_id: 4j
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
                                       required:
+                                        - target_id
+                                        - run_id
                                         - state
                                     - type: object
                                       properties:
@@ -62406,12 +62417,23 @@ components:
                             - state
                         - type: object
                           properties:
+                            run_id:
+                                type: string
+                                description: Passed verification run matching the integrated result.
+                                example: p
+                                minLength: 1
                             state:
                                 type: string
                                 enum:
                                     - merged
-                          example: {}
+                            target_id:
+                                $ref: '#/components/schemas/BuildTargetID'
+                          example:
+                            run_id: p
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                           required:
+                            - target_id
+                            - run_id
                             - state
                         - type: object
                           properties:

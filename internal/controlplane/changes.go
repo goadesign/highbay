@@ -25,18 +25,21 @@ import (
 
 // projectChanges holds the card, build, and team facts used by both project reads.
 type projectChanges struct {
-	list             *genhighbay.ChangeList
-	records          []storedChangeCard
-	held             *genhighbay.StartedBuild
-	heldID           string
-	target           *genhighbay.BuildTargetProgress
-	agreements       agreementPlacements
-	checkableMerges  []*genhighbay.BuildTarget
-	mergedAgreements []buildAgreement
-	team             *genhighbay.TeamSnapshot
-	unreadableCards  []unreadableChangeFile
-	unreadableBriefs []unreadableChangeFile
-	unknown          []*genhighbay.UnreadableWorkspaceChange
+	list               *genhighbay.ChangeList
+	records            []storedChangeCard
+	held               *genhighbay.StartedBuild
+	heldID             string
+	target             *genhighbay.BuildTargetProgress
+	agreements         agreementPlacements
+	checkableMerges    []*genhighbay.BuildTarget
+	mergedChanges      []*genhighbay.MergedChange
+	targetBranchCommit *string
+	waitingEnhancement *genhighbay.WorkspaceProposal
+	blockingDefect     *genhighbay.WorkspaceProposal
+	team               *genhighbay.TeamSnapshot
+	unreadableCards    []unreadableChangeFile
+	unreadableBriefs   []unreadableChangeFile
+	unknown            []*genhighbay.UnreadableWorkspaceChange
 }
 
 const (
@@ -307,7 +310,7 @@ func (c *ControlPlane) readProjectChanges(
 	// repository exists. A failed read keeps the list working without a merge
 	// target, as merge_change reads the branch again before any write; span
 	// records the cause.
-	var targetBranch *string
+	var targetBranch, targetBranchCommit *string
 	if initializing == nil && openBuild != nil {
 		c.workspaceMu.RLock()
 		workspace := c.activeWorkspaceDir
@@ -318,7 +321,14 @@ func (c *ControlPlane) readProjectChanges(
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read checked-out branch")
 		case attached:
-			targetBranch = &branch
+			tip, err := runGitRead(ctx, workspace, "rev-parse", "--verify", "refs/heads/"+branch)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read branch tip for approval")
+			} else {
+				targetBranch = &branch
+				targetBranchCommit = new(strings.TrimSpace(string(tip)))
+			}
 		}
 	}
 	// The team's bounded snapshot includes the observed Chorus version. A
@@ -377,41 +387,47 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var agreements agreementPlacements
 	var checkable []*genhighbay.BuildTarget
-	var merged []buildAgreement
+	var merged []*genhighbay.MergedChange
+	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
 	if c.team.Owner == owner {
 		agreements, err = projectAgreements(records, projectBuild, held, provenance)
 		if err != nil {
 			return nil, err
 		}
 		checkable = checkableMerges(projectBuild, held)
-		for _, build := range projectBuild.Finished {
-			if build.Merged {
-				merged = append(merged, build.Targets[len(build.Targets)-1].Agreements...)
+		merged = projectMergedChanges(records, projectBuild, held)
+		if target != nil && projectBuild.Current != nil {
+			c.mu.RLock()
+			waitingEnhancement, blockingDefect, err = c.targetWaitingProposals(projectBuild, *projectBuild.Current.newestAcceptedTarget())
+			c.mu.RUnlock()
+			if err != nil {
+				return nil, err
 			}
 		}
 	}
 	raw, err := json.Marshal(struct {
-		Designing         []*genhighbay.DesigningChange           `json:"designing"`
-		BriefOutcomes     map[string]int64                        `json:"brief_outcomes,omitempty"`
-		Changes           []*genhighbay.ChangeSummary             `json:"changes"`
-		Builds            []string                                `json:"builds"`
-		Studio            []string                                `json:"studio,omitempty"`
-		BaselineLayout    string                                  `json:"baseline_layout,omitempty"`
-		ApprovalAvailable bool                                    `json:"approval_available"`
-		Team              *genhighbay.TeamSnapshot                `json:"team"`
-		StoryEvaluation   storyEvaluationVersion                  `json:"story_evaluation"`
-		LiveTarget        liveTargetVersion                       `json:"live_target"`
-		Initializing      *string                                 `json:"initializing,omitempty"`
-		DraftState        *string                                 `json:"draft_state,omitempty"`
-		TargetBranch      *string                                 `json:"target_branch,omitempty"`
-		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
-		BuildTarget       *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
-		Agreements        agreementPlacements                     `json:"agreements"`
-		CheckableMerges   []*genhighbay.BuildTarget               `json:"checkable_merges"`
-		MergedAgreements  []buildAgreement                        `json:"merged_agreements"`
-		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
-		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+		Designing          []*genhighbay.DesigningChange           `json:"designing"`
+		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
+		Changes            []*genhighbay.ChangeSummary             `json:"changes"`
+		Builds             []string                                `json:"builds"`
+		Studio             []string                                `json:"studio,omitempty"`
+		BaselineLayout     string                                  `json:"baseline_layout,omitempty"`
+		ApprovalAvailable  bool                                    `json:"approval_available"`
+		Team               *genhighbay.TeamSnapshot                `json:"team"`
+		StoryEvaluation    storyEvaluationVersion                  `json:"story_evaluation"`
+		LiveTarget         liveTargetVersion                       `json:"live_target"`
+		Initializing       *string                                 `json:"initializing,omitempty"`
+		DraftState         *string                                 `json:"draft_state,omitempty"`
+		TargetBranch       *string                                 `json:"target_branch,omitempty"`
+		TargetBranchCommit *string                                 `json:"target_branch_commit,omitempty"`
+		OpenBuild          *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
+		BuildTarget        *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		Agreements         agreementPlacements                     `json:"agreements"`
+		CheckableMerges    []*genhighbay.BuildTarget               `json:"checkable_merges"`
+		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
+		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
+		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
+	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
@@ -432,7 +448,8 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	return &projectChanges{
 		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
-		checkableMerges: checkable, mergedAgreements: merged,
+		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
+		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
 		team: team, unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }
@@ -548,8 +565,15 @@ func (c *ControlPlane) verificationInputsCurrent(
 	if agreed := record.agreedRevision(); agreed == "" || plan.RequestRevision != agreed {
 		return false
 	}
-	if studioProvenanceRequired(record, build, &req) {
-		if !found || build.ChangeID != record.card.ChangeID || !build.StudioBuild || !c.usableBuild(build) || !buildInForce(build, record) {
+	if req.StoryContext.AttemptID != "" {
+		target := build.newestAcceptedTarget()
+		if !found || target == nil || target.ID != req.StoryContext.AttemptID ||
+			build.Number != req.StoryContext.BuildNumber || !build.StartedAt.Equal(req.StoryContext.BuildStartedAt) {
+			return false
+		}
+	}
+	if build.StudioBuild && studioProvenanceRequired(record, build, &req) {
+		if !found || build.ChangeID != record.card.ChangeID || !c.usableBuild(build) || !buildInForce(build, record) {
 			return false
 		}
 		if build.AssembledCommit == "" || plan.CandidateCommit != build.AssembledCommit {

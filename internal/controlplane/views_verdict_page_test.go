@@ -41,7 +41,7 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhig
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}
 	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
-	addWorkspaceBuild(overview, record.card.Summary, open, view, target)
+	addWorkspaceBuild(overview, record.card.Summary, open, &projectChanges{held: view, target: target})
 	overview.AgreementSummaries = summaries
 	return overview, nil
 }

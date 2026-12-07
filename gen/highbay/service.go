@@ -1122,6 +1122,10 @@ type BuildDropped struct {
 // commit has it. This build no longer blocks starting another build; Adding
 // new agreements still checks the current project and design.
 type BuildMerged struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID BuildTargetID
+	// Passed verification run matching the integrated result.
+	RunID string
 }
 
 // This change has no usable build: the project's open build is another
@@ -6830,6 +6834,10 @@ func validatejsonBuildDroppedTransport(value *jsonBuildDroppedTransport) (err er
 
 // jsonBuildMergedTransport stores JSON fields until they have been validated.
 type jsonBuildMergedTransport struct {
+	// Exact accepted target whose candidate and tests reached the project branch.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run matching the integrated result.
+	RunID *string `json:"run_id"`
 }
 
 // validatejsonBuildMergedTransport checks decoded JSON before it becomes a service value.
@@ -6837,7 +6845,20 @@ func validatejsonBuildMergedTransport(value *jsonBuildMergedTransport) (err erro
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
 	return err
 }
 
@@ -12788,6 +12809,13 @@ func validatejsonStartedBuildTransport(value *jsonStartedBuildTransport) (err er
 				actual, _ := value.Taking.AsPassed()
 				if actual != nil {
 					if err2 := validatejsonBuildPassedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := value.Taking.AsMerged()
+				if actual != nil {
+					if err2 := validatejsonBuildMergedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -19298,6 +19326,15 @@ func validateBuildDroppedOriginal(value *BuildDropped) (err error) {
 	return err
 }
 
+// validateBuildMergedOriginal checks the original typed value before JSON conversion.
+func validateBuildMergedOriginal(value *BuildMerged) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
+	if utf8.RuneCountInString(value.RunID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.run_id", value.RunID, utf8.RuneCountInString(value.RunID), 1, true))
+	}
+	return err
+}
+
 // validateBuildPassedOriginal checks the original typed value before JSON conversion.
 func validateBuildPassedOriginal(value *BuildPassed) (err error) {
 	if value.Tests.Kind() == "" {
@@ -20078,6 +20115,13 @@ func validateStartedBuildOriginal(value *StartedBuild) (err error) {
 			actual, _ := value.Taking.AsPassed()
 			if actual != nil {
 				if err2 := validateBuildPassedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "merged":
+			actual, _ := value.Taking.AsMerged()
+			if actual != nil {
+				if err2 := validateBuildMergedOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -31309,9 +31353,16 @@ func EncodeBuildMerged(in *BuildMerged) ([]byte, error) {
 	if err := checkBuildMergedValue(in); err != nil {
 		return nil, fmt.Errorf("encode BuildMerged JSON: %w", err)
 	}
+	if err := validateBuildMergedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BuildMerged value: %w", err)
+	}
 	var body *jsonBuildMergedTransport
 	{
-		body = &jsonBuildMergedTransport{}
+		body = &jsonBuildMergedTransport{
+			RunID: &in.RunID,
+		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
 	}
 	if err := validatejsonBuildMergedTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BuildMerged JSON: %w", err)
@@ -31330,6 +31381,9 @@ func ValidateBuildMergedValue(in *BuildMerged) error {
 	if err := checkBuildMergedValue(in); err != nil {
 		return fmt.Errorf("validate BuildMerged value: %w", err)
 	}
+	if err := validateBuildMergedOriginal(in); err != nil {
+		return fmt.Errorf("validate BuildMerged value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "BuildMerged")
@@ -31337,7 +31391,11 @@ func ValidateBuildMergedValue(in *BuildMerged) error {
 
 	var body *jsonBuildMergedTransport
 	{
-		body = &jsonBuildMergedTransport{}
+		body = &jsonBuildMergedTransport{
+			RunID: &in.RunID,
+		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
 	}
 	if err := validatejsonBuildMergedTransport(body); err != nil {
 		return fmt.Errorf("validate BuildMerged value: %w", err)
@@ -31370,7 +31428,10 @@ func DecodeBuildMerged(data []byte) (out *BuildMerged, err error) {
 		return out, fmt.Errorf("validate BuildMerged JSON: %w", err)
 	}
 	{
-		out = &BuildMerged{}
+		out = &BuildMerged{
+			TargetID: BuildTargetID(*body.TargetID),
+			RunID:    *body.RunID,
+		}
 	}
 	return out, nil
 }
@@ -60280,7 +60341,10 @@ func decodeBuildDroppedTransportToBuildDropped(v *jsonBuildDroppedTransport) *Bu
 }
 
 func decodeBuildMergedTransportToBuildMerged(v *jsonBuildMergedTransport) *BuildMerged {
-	res := &BuildMerged{}
+	res := &BuildMerged{
+		TargetID: BuildTargetID(*v.TargetID),
+		RunID:    *v.RunID,
+	}
 
 	return res
 }
@@ -63825,7 +63889,11 @@ func encodeBuildDroppedToBuildDroppedTransport(v *BuildDropped) *jsonBuildDroppe
 }
 
 func encodeBuildMergedToBuildMergedTransport(v *BuildMerged) *jsonBuildMergedTransport {
-	res := &jsonBuildMergedTransport{}
+	res := &jsonBuildMergedTransport{
+		RunID: &v.RunID,
+	}
+	targetID := jsonBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }
@@ -70724,8 +70792,25 @@ func validateBuildMergedJSONValue(path string, value any, description string) er
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "run_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Passed verification run matching the integrated result.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact accepted target whose candidate and tests reached the project branch.",
+			); err != nil {
+				return err
+			}
 		default:
-			return unknownJSONFieldError(path, key, []string{})
+			return unknownJSONFieldError(path, key, []string{
+				"run_id",
+				"target_id",
+			})
 		}
 	}
 	return nil
@@ -93127,6 +93212,12 @@ func checkBuildMergedBuildMergedValue(in *BuildMerged, field string, active map[
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if err := checkApproveAndMergePayloadBuildTargetIDValue(in.TargetID, generatedJSONChildPath(field, "target_id", false), active); err != nil {
+			return err
+		}
+		if !utf8.ValidString(string(in.RunID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "run_id", false))
+		}
 	}
 	return nil
 }

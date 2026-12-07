@@ -8,11 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -25,10 +27,11 @@ type (
 	approvalInputs struct {
 		// target is the optional configured promotion owner.
 		target PromotionTarget
-		// record is the owned Change Card read before external checks.
-		record storedChangeCard
-		// build is the exact open build checked before external reads.
-		build heldBuild
+		// build and base pin the target's candidate preflight.
+		build buildFile
+		base  string
+		// run is the exact completed verification the owner selected.
+		run verifyrun.Run
 		// testsCommit and source are the selected tests, not caller choices.
 		testsCommit string
 		source      verify.TestsSource
@@ -40,8 +43,6 @@ type (
 		artifacts map[string]string
 		// candidateErr is deferred until the current build is rechecked.
 		candidateErr error
-		// studioRun holds the verified current Studio run request for recheck under c.mu.
-		studioRun *verifyrun.Request
 	}
 
 	// studioRunReadError wraps an internal runsDir read error during Studio
@@ -52,26 +53,9 @@ type (
 	}
 )
 
-// ApproveMerge records Checkpoint 5 approval of the caller's confirmed Change
-// Card revision. Both test sources require the current owned open build. It
-// chooses the tests' commit for the revision through
-// testsChoice (returning no_build or tests_not_accepted when written tests are
-// not ready), loads the verification report by digest (from the bound
-// PromotionTarget when promotion settings are configured, or from the
-// verifier's report store otherwise), requires the report to have run that
-// tests' commit and verify.Approve to accept the report for the candidate
-// commit, revision, tests' commit and (when a PromotionTarget is bound) the
-// current binary digests in <release_dir>/<commit>/, and records the report's
-// own SuiteID and Environment without comparing them against separate settings.
-// When no PromotionTarget is bound, no release folder or staged binaries are
-// required and Artifacts is recorded as empty.
-// The approval is saved on a copy of the card only if the card still has the
-// same request_revision and open build and testsChoice still returns the same tests' commit
-// after those calls, so a confirm_intent or a new test acceptance meanwhile is
-// never approved with the old report; a revise_change only proposes a revision
-// and leaves the card's revision as it was. It returns the approved card with
-// its derived TestSource and any proposal waiting beside it; nothing is merged
-// or deployed.
+// ApproveMerge checks the exact passed run selected by the owner and saves
+// its approval. It rechecks the target and selected inputs after reading
+// the report and staged binaries. It never merges or deploys the result.
 func (c *ControlPlane) ApproveMerge(
 	ctx context.Context,
 	p *genhighbay.ApproveMergePayload,
@@ -92,7 +76,7 @@ func (c *ControlPlane) ApproveMerge(
 	if err != nil {
 		return nil, err
 	}
-	checked, err := c.checkApprovalReport(ctx, principal, p, inputs, report, nil)
+	checked, err := c.checkApprovalReport(ctx, p, inputs, report)
 	if err != nil {
 		var runErr *studioRunReadError
 		if errors.As(err, &runErr) {
@@ -118,6 +102,9 @@ func (c *ControlPlane) ApproveMerge(
 	approved := *record.card
 	approved.Approval = &genhighbay.PromotionApproval{
 		ApprovedBy:      principal.ID,
+		TargetID:        p.TargetID,
+		RunID:           p.RunID,
+		Agreements:      runAgreementSummaries(inputs.run.Request.StoryContext.Agreements),
 		ReportDigest:    report.Digest,
 		CandidateCommit: p.CandidateCommit,
 		SuiteID:         report.Binding.SuiteID,
@@ -138,23 +125,14 @@ func (c *ControlPlane) ApproveMerge(
 	return &result, nil
 }
 
-// Error returns the wrapped internal read error message for diagnostics/spans.
+// Error returns a path-free failure for callers; the cause belongs on spans.
 func (e *studioRunReadError) Error() string {
-	return e.err.Error()
+	return "saved verification runs could not be read"
 }
 
 // Unwrap exposes the underlying runsDir read error for errors.Is/As.
 func (e *studioRunReadError) Unwrap() error {
 	return e.err
-}
-
-// studioRunBindingRefusal formats the actionable unprocessable refusal when a
-// verification report lacks a current Studio build/attempt/generation binding.
-func studioRunBindingRefusal(build buildFile, reportDigest string) error {
-	return genhighbay.MakeUnprocessable(fmt.Errorf(
-		"verification report %s is not bound to Studio build %d (attempt %s, base generation g%d) and the current tests: verify the current assembled candidate, then approve that run",
-		reportDigest, build.Number, build.AttemptID, build.BaseGeneration,
-	))
 }
 
 // approvalTestSource builds a PromotionApproval's TestSource union from the
@@ -166,78 +144,118 @@ func approvalTestSource(source verify.TestsSource, commit string) genhighbay.Ver
 	return genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: commit, Notice: writtenTestsNotice})
 }
 
-// readApprovalInputs checks ownership and the agreed build/test selection once.
+// readApprovalInputs identifies the exact saved run before any promotion
+// checks. The application's report digest cannot choose a different run.
 func (c *ControlPlane) readApprovalInputs(
 	ctx context.Context, principal Principal, p *genhighbay.ApproveMergePayload,
+) (approvalInputs, error) {
+	if c.runsDir == "" {
+		return approvalInputs{}, genhighbay.MakeNotImplemented(errVerificationUnavailable)
+	}
+	c.mu.RLock()
+	err := c.approvalEntry(principal, p)
+	c.mu.RUnlock()
+	if err != nil {
+		return approvalInputs{}, err
+	}
+	req, observed, err := verifyrun.Read(c.runsDir, p.RunID)
+	if req.Owner != "" && req.Owner != principal.ID {
+		return approvalInputs{}, genhighbay.MakeForbidden(errors.New("This verification run belongs to another owner."))
+	}
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return approvalInputs{}, genhighbay.MakeUnprocessable(errors.New("The selected verification run does not exist."))
+		}
+		return approvalInputs{}, &studioRunReadError{err: err}
+	}
+	return c.approvalInputsForRun(ctx, principal, p, verifyrun.Run{Request: req, State: observed})
+}
+
+// approvalEntry reports the owner's change and build prerequisites before
+// looking up a verification run. The caller holds the card lock.
+func (c *ControlPlane) approvalEntry(principal Principal, p *genhighbay.ApproveMergePayload) error {
+	record, err := c.ownedCard(principal, p.ChangeID)
+	if err != nil {
+		return err
+	}
+	if record.card.Status != StatusConfirmed {
+		return genhighbay.MakeConflict(fmt.Errorf("change_id %q must be confirmed before approval (status %q)", p.ChangeID, record.card.Status))
+	}
+	if record.agreedRevision() != p.RequestRevision {
+		return genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q",
+			p.ChangeID, p.RequestRevision, record.agreedRevision()))
+	}
+	build, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		return err
+	}
+	if !found {
+		_, err := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
+		return err
+	}
+	if _, written := c.verifier.(writtenTestVerification); written && build.newestAcceptedTarget() != nil &&
+		build.newestAcceptedTarget().ID == string(p.TargetID) && build.TestWriter.State != testsAccepted {
+		return refuseApprovalTestsNotAccepted(build.TestWriter)
+	}
+	return nil
+}
+
+// approvalInputsForRun reads the owner settings and binds a completed run to
+// the exact eligible target. Review already owns a read of the requested run.
+func (c *ControlPlane) approvalInputsForRun(
+	ctx context.Context, principal Principal, p *genhighbay.ApproveMergePayload, run verifyrun.Run,
 ) (approvalInputs, error) {
 	target, err := c.resolvePromotion(ctx)
 	if err != nil {
 		return approvalInputs{}, err
 	}
-
 	c.mu.RLock()
-	record, exists, err := c.cards.load(p.ChangeID)
-	var (
-		testsCommit string
-		source      verify.TestsSource
-		choiceErr   error
-		build       heldBuild
-	)
-	if err == nil && exists && record.owner == principal.ID &&
-		record.card.Status == StatusConfirmed && record.card.RequestRevision == p.RequestRevision {
-		build, choiceErr = c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
-		if choiceErr == nil {
-			var selection testSelection
-			selection, choiceErr = c.testsChoice(principal, p.ChangeID, p.RequestRevision)
-			testsCommit, source = selection.commit, selection.source
-		}
-	}
-	c.mu.RUnlock()
+	defer c.mu.RUnlock()
+	_, build, pinned, err := c.approvalBuild(principal, p, run)
 	if err != nil {
 		return approvalInputs{}, err
 	}
-	if !exists {
-		return approvalInputs{}, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
-	}
-	if record.owner != principal.ID {
-		return approvalInputs{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
-	}
-	if record.card.Status != StatusConfirmed {
-		return approvalInputs{}, genhighbay.MakeConflict(fmt.Errorf(
-			"change_id %q must be confirmed before approval (status %q)",
-			p.ChangeID,
-			record.card.Status,
-		))
-	}
-	if record.card.RequestRevision != p.RequestRevision {
-		return approvalInputs{}, genhighbay.MakeConflict(fmt.Errorf(
-			"request_revision mismatch for %q: got %q, want %q",
-			p.ChangeID,
-			p.RequestRevision,
-			record.card.RequestRevision,
-		))
-	}
-	var notAccepted testsNotAccepted
-	if errors.As(choiceErr, &notAccepted) {
-		// approve_merge's caller is the user, so the refusal names the builder
-		// and never instructs an agent.
-		return approvalInputs{}, refuseApprovalTestsNotAccepted(notAccepted.saved)
-	}
-	if choiceErr != nil {
-		return approvalInputs{}, choiceErr
-	}
-	if build.file.StudioBuild {
-		if (!build.file.TestWriterOnly && !allSlicesCheckedAt(build.file)) ||
-			build.file.AssembledCommit == "" ||
-			p.CandidateCommit != build.file.AssembledCommit {
-			return approvalInputs{}, genhighbay.MakeUnprocessable(fmt.Errorf(
-				"candidate_commit %s is superseded or not assembled for Studio build base generation g%d: verify the current assembled candidate, then approve that run",
-				p.CandidateCommit, build.file.BaseGeneration,
-			))
-		}
-	}
+	return approvalInputs{
+		target: target, build: build, base: pinned.BaseCommit, run: run,
+		testsCommit: run.Request.Plan.SuiteCommit, source: run.Request.Plan.Tests,
+	}, nil
+}
 
-	return approvalInputs{target: target, record: record, build: build, testsCommit: testsCommit, source: source}, nil
+// approvalBuild enforces the run identity, target membership, and current
+// agreement under the caller's card lock.
+func (c *ControlPlane) approvalBuild(
+	principal Principal, p *genhighbay.ApproveMergePayload, run verifyrun.Run,
+) (storedChangeCard, buildFile, publishedBuildTarget, error) {
+	record, err := c.ownedCard(principal, p.ChangeID)
+	if err != nil {
+		return storedChangeCard{}, buildFile{}, publishedBuildTarget{}, err
+	}
+	if record.agreedRevision() != p.RequestRevision {
+		return storedChangeCard{}, buildFile{}, publishedBuildTarget{}, genhighbay.MakeConflict(fmt.Errorf(
+			"request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.agreedRevision(),
+		))
+	}
+	req := run.Request
+	if req.Plan.CandidateCommit != p.CandidateCommit {
+		return storedChangeCard{}, buildFile{}, publishedBuildTarget{}, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"%w: the selected run checked candidate commit %s", verify.ErrStaleReport, req.Plan.CandidateCommit,
+		))
+	}
+	if req.Owner != principal.ID || req.RunID != p.RunID || req.ChangeID != p.ChangeID ||
+		req.StoryContext.AttemptID != string(p.TargetID) ||
+		req.Plan.RequestRevision != p.RequestRevision ||
+		run.State.Kind != verifyrun.StateCompleted || run.State.Report.Digest != p.ReportDigest {
+		return storedChangeCard{}, buildFile{}, publishedBuildTarget{}, genhighbay.MakeUnprocessable(errors.New("The run does not match the selected target, revision, candidate and report."))
+	}
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return storedChangeCard{}, buildFile{}, publishedBuildTarget{}, err
+	}
+	pinned, err := c.approvalTarget(principal.ID, state, run)
+	if err != nil {
+		return storedChangeCard{}, buildFile{}, publishedBuildTarget{}, err
+	}
+	return record, *state.Current, pinned, nil
 }
 
 // loadApprovalReport reads through the promotion owner's current report store.
@@ -264,17 +282,13 @@ func (c *ControlPlane) loadApprovalReport(
 }
 
 // checkApprovalReport is the shared promotion and candidate preflight used by
-// review_verification and approve_merge before their locked rechecks. When
-// build is a Studio build, it also binds the report digest to a current passed
-// Studio verification run (using reviewedRun directly for review_verification,
-// or locating the matching current run in runsDir for approve_merge).
+// review_verification and approve_merge before their locked rechecks. The
+// selected run and its target are already bound when this preflight starts.
 func (c *ControlPlane) checkApprovalReport(
 	ctx context.Context,
-	principal Principal,
 	p *genhighbay.ApproveMergePayload,
 	inputs approvalInputs,
 	report verify.Report,
-	reviewedRun *verifyrun.Request,
 ) (approvalChecks, error) {
 	target, build, testsCommit, source := inputs.target, inputs.build, inputs.testsCommit, inputs.source
 
@@ -330,215 +344,110 @@ func (c *ControlPlane) checkApprovalReport(
 	}
 	// A passed report names an immutable candidate, which must still belong
 	// to this open build after all unlocked report and artifact reads.
-	check, err := c.checkCandidateBuildCommit(ctx, c.currentWorkspaceDir(), build.file, report.Binding.CandidateCommit)
+	workspace := c.currentWorkspaceDir()
+	if newest := build.newestAcceptedTarget(); newest.ID != string(p.TargetID) {
+		repo, _, err := resolveStarterRepo(ctx, workspace)
+		if err != nil {
+			return approvalChecks{}, err
+		}
+		inHistory, err := buildCommitInHistory(ctx, repo, inputs.base, p.CandidateCommit)
+		if err != nil || !inHistory {
+			return approvalChecks{}, genhighbay.MakeBuildBranchMismatch(errors.New("The earlier target's approved candidate is no longer available from its saved base. Verify the current build."))
+		}
+		return approvalChecks{artifacts: recordedArtifacts}, nil
+	}
+	check, err := c.checkCandidateBuildCommit(ctx, workspace, build, report.Binding.CandidateCommit)
 	if err != nil {
 		return approvalChecks{}, err
 	}
-	candidateErr := approvalBuildRefusal(report.Binding.CandidateCommit, build.file.Base,
-		testwriter.BuilderRole.Branch(build.file.Number), check)
-	studioRun, err := c.checkStudioApprovalRun(principal, p, inputs, reviewedRun)
-	if err != nil {
-		return approvalChecks{}, err
-	}
-
-	return approvalChecks{artifacts: recordedArtifacts, candidateErr: candidateErr, studioRun: studioRun}, nil
+	candidateErr := approvalBuildRefusal(report.Binding.CandidateCommit, build.Base,
+		testwriter.BuilderRole.Branch(build.Number), check)
+	return approvalChecks{artifacts: recordedArtifacts, candidateErr: candidateErr}, nil
 }
 
-// checkStudioApprovalRun verifies that a Studio build's approval offer or
-// mutation is backed by a passed verification run bound to the open build's
-// number, start time, attempt ID, base generation, candidate commit, and tests.
-// Non-Studio builds return (nil, nil) and retain their existing promotion flow.
-func (c *ControlPlane) checkStudioApprovalRun(
-	principal Principal,
-	p *genhighbay.ApproveMergePayload,
-	inputs approvalInputs,
-	reviewedRun *verifyrun.Request,
-) (*verifyrun.Request, error) {
-	if !inputs.build.file.StudioBuild {
-		return nil, nil
-	}
-	if reviewedRun != nil {
-		c.mu.RLock()
-		current := reviewedRun.Owner == principal.ID &&
-			reviewedRun.ChangeID == p.ChangeID &&
-			reviewedRun.Plan.RequestRevision == p.RequestRevision &&
-			reviewedRun.Plan.CandidateCommit == p.CandidateCommit &&
-			reviewedRun.Plan.SuiteCommit == inputs.testsCommit &&
-			reviewedRun.Plan.Tests == inputs.source &&
-			c.verificationInputsCurrent(inputs.record, inputs.build.file, true, *reviewedRun)
-		c.mu.RUnlock()
-		if !current {
-			return nil, studioRunBindingRefusal(inputs.build.file, p.ReportDigest)
-		}
-		copied := *reviewedRun
-		return &copied, nil
-	}
-	matched, err := c.findCurrentStudioRunForDigest(
-		principal.ID, inputs.record, inputs.build.file, p.CandidateCommit, p.ReportDigest,
-	)
-	if err != nil {
-		return nil, &studioRunReadError{err: err}
-	}
-	if matched == nil {
-		return nil, studioRunBindingRefusal(inputs.build.file, p.ReportDigest)
-	}
-	return matched, nil
-}
-
-// findCurrentStudioRunForDigest locates a completed passing verification run
-// under runsDir whose report digest matches reportDigest and whose immutable
-// Studio build binding (build number, start time, attempt ID, base generation,
-// candidate commit, and selected tests) is current for build.
-func (c *ControlPlane) findCurrentStudioRunForDigest(
-	owner string,
-	record storedChangeCard,
-	build buildFile,
-	candidateCommit, reportDigest string,
-) (*verifyrun.Request, error) {
-	if c.runsDir == "" {
-		return nil, nil
-	}
-	runs, err := verifyrun.List(c.runsDir, owner, record.card.ChangeID)
-	if err != nil {
-		return nil, err
-	}
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	for _, run := range runs {
-		if run.State.Kind != verifyrun.StateCompleted ||
-			!run.State.Report.Passed ||
-			run.State.Report.Digest != reportDigest ||
-			run.Request.Plan.CandidateCommit != candidateCommit {
-			continue
-		}
-		if c.verificationInputsCurrent(record, build, true, run.Request) {
-			copied := run.Request
-			return &copied, nil
-		}
-	}
-	return nil, nil
-}
-
-// recheckApproval rejects changes during external reads. The caller holds c.mu;
-// approval writes keep that lock until persistence, while reviews only observe.
+// recheckApproval binds the same immutable run after promotion reads. The
+// caller keeps c.mu locked through saving an approval.
 func (c *ControlPlane) recheckApproval(
 	principal Principal, p *genhighbay.ApproveMergePayload, inputs approvalInputs, checked approvalChecks,
 ) (storedChangeCard, verify.TestsSource, error) {
-	build, testsCommit, candidateErr := inputs.build, inputs.testsCommit, checked.candidateErr
-
-	record, exists, err := c.cards.load(p.ChangeID)
+	record, build, target, err := c.approvalBuild(principal, p, inputs.run)
 	if err != nil {
-		return storedChangeCard{}, "", err
-	}
-	if !exists {
-		return storedChangeCard{}, "", genhighbay.MakeNotFound(fmt.Errorf("change card %q is no longer saved", p.ChangeID))
-	}
-	if record.card.Status != StatusConfirmed {
-		return storedChangeCard{}, "", genhighbay.MakeConflict(fmt.Errorf(
-			"change_id %q must be confirmed before approval (status %q)",
-			p.ChangeID,
-			record.card.Status,
-		))
-	}
-	if record.card.RequestRevision != p.RequestRevision {
-		return storedChangeCard{}, "", genhighbay.MakeConflict(fmt.Errorf(
-			"request_revision mismatch for %q: got %q, want %q",
-			p.ChangeID,
-			p.RequestRevision,
-			record.card.RequestRevision,
-		))
-	}
-	nowBuild, err := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
-	if err != nil {
-		return storedChangeCard{}, "", err
-	}
-	if nowBuild.file.Number != build.file.Number ||
-		!nowBuild.file.StartedAt.Equal(build.file.StartedAt) ||
-		(build.file.StudioBuild && (nowBuild.file.AttemptID != build.file.AttemptID ||
-			nowBuild.file.BaseGeneration != build.file.BaseGeneration ||
-			nowBuild.file.AssembledCommit != p.CandidateCommit ||
-			(!nowBuild.file.TestWriterOnly && !allSlicesCheckedAt(nowBuild.file)))) {
-		return storedChangeCard{}, "", genhighbay.MakeConflict(errors.New("the open build changed while approving: verify the current build, then approve its run"))
-	}
-	// A drop can change the recorded branch tips while Git reads them. Its
-	// current stop instruction wins over a semantic refusal of the old build.
-	if candidateErr != nil {
-		return storedChangeCard{}, "", candidateErr
-	}
-	selection, err := c.testsChoice(principal, p.ChangeID, p.RequestRevision)
-	if err != nil || selection.commit != testsCommit {
-		return storedChangeCard{}, "", genhighbay.MakeConflict(errors.New("the accepted tests changed while approving: approve again"))
-	}
-	if nowBuild.file.StudioBuild {
-		if checked.studioRun == nil ||
-			checked.studioRun.Plan.CandidateCommit != p.CandidateCommit ||
-			checked.studioRun.Plan.SuiteCommit != selection.commit ||
-			checked.studioRun.Plan.Tests != selection.source ||
-			!c.verificationInputsCurrent(record, nowBuild.file, true, *checked.studioRun) {
-			return storedChangeCard{}, "", genhighbay.MakeConflict(errors.New(
-				"the Studio build or verification binding changed while approving: verify the current assembled candidate, then approve its run",
-			))
+		var refusal goa.GoaErrorNamer
+		if errors.As(err, &refusal) && (refusal.GoaErrorName() == "unprocessable" || refusal.GoaErrorName() == "tests_not_accepted") {
+			return storedChangeCard{}, "", genhighbay.MakeConflict(errors.New("the accepted tests changed while approving: approve again"))
 		}
+		return storedChangeCard{}, "", err
 	}
-	return record, selection.source, nil
+	if build.Number != inputs.build.Number || target.BaseCommit != inputs.base {
+		return storedChangeCard{}, "", genhighbay.MakeConflict(errors.New("The approved inputs changed. Review the run again."))
+	}
+	if checked.candidateErr != nil {
+		return storedChangeCard{}, "", checked.candidateErr
+	}
+	return record, inputs.source, nil
 }
 
-// currentCard returns record.card as get_change, an unchanged confirm_intent,
-// revise_change and decline_revision report it:
-//  1. When card has no saved approval, card is returned as-is (`Approval == nil`,
-//     `UnverifiedApproval == nil`) without calling testsChoice or PromotionTarget.
-//  2. When card has a saved approval and testsChoice refuses or returns a
-//     tests' commit other than the approval's SuiteCommit, an event carrying
-//     the change ID and the approval's SuiteCommit is recorded on the
-//     `controlplane.check_approval` span and a shallow copy is returned with
-//     `Approval == nil` and `UnverifiedApproval == nil` (the saved approval on
-//     disk is untouched and is returned again if testsChoice returns its
-//     SuiteCommit again).
-//  3. When testsChoice returns the approval's SuiteCommit and no
-//     PromotionTarget is bound, a shallow copy is returned with `Approval` set
-//     (including its derived `TestSource`) and `UnverifiedApproval == nil`.
-//  4. When testsChoice returns the approval's SuiteCommit and the bound
-//     PromotionTarget reports current binary digests matching the approval's
-//     Artifacts, a shallow copy is returned with `Approval` set (including its
-//     derived `TestSource`) and `UnverifiedApproval == nil`.
-//  5. When testsChoice returns the approval's SuiteCommit and PromotionTarget
-//     reports current binary digests that differ, a shallow copy is returned
-//     with `Approval == nil` and `UnverifiedApproval == nil`.
-//  6. When testsChoice returns the approval's SuiteCommit and resolving the
-//     PromotionTarget or calling PromotionTarget.CurrentArtifacts returns an
-//     error, the raw error is recorded on the `controlplane.check_approval`
-//     OpenTelemetry span and a shallow copy is returned with `Approval == nil`
-//     and `UnverifiedApproval` carrying the recorded approval (with derived
-//     `TestSource`) and a path-free recovery reason naming the views page's
-//     controls.
-//
-// Callers must not hold c.mu because PromotionTarget.CurrentArtifacts may be slow.
+// currentCard returns the saved card with its promotion approval observation.
+// Only the saved run and staged binary check can establish a live approval.
 func (c *ControlPlane) currentCard(
 	ctx context.Context,
 	record storedChangeCard,
 ) (*genhighbay.ChangeCard, error) {
-	return c.currentCardWithPromotion(ctx, record, c.resolvePromotion)
+	if approval := record.card.Approval; approval != nil {
+		owner := Principal{ID: record.owner, CallerID: record.owner, Kind: CallerUser}
+		c.mu.RLock()
+		selected, err := c.testsChoice(owner, record.card.ChangeID, record.card.RequestRevision)
+		c.mu.RUnlock()
+		if err != nil || selected.commit != approval.SuiteCommit {
+			_, span := c.tracer("github.com/goadesign/highbay/internal/controlplane").Start(ctx, "controlplane.check_approval")
+			span.AddEvent("approval.hidden_tests_changed", trace.WithAttributes(
+				attribute.String("highbay.change_id", record.card.ChangeID), attribute.String("highbay.suite_commit", approval.SuiteCommit),
+			))
+			span.End()
+			card := *record.card
+			card.Approval = nil
+			return &card, nil
+		}
+	}
+	card, run, err := c.observeSavedApproval(ctx, record, c.resolvePromotion)
+	if err != nil || run.RunID == "" {
+		return card, err
+	}
+	c.mu.RLock()
+	build, found, err := c.cards.loadOpenBuild()
+	if err == nil && (build.StudioBuild || isStudioBuildCard(record)) {
+		active, activeErr := c.activeBuildFound(build, found)
+		err = activeErr
+		if err == nil && !c.verificationInputsCurrent(record, build, active, run) {
+			stale := *record.card
+			stale.Approval = nil
+			card = &stale
+		}
+	}
+	c.mu.RUnlock()
+	return card, err
 }
 
-// currentCardAt checks the same live approval using the workspace its caller
+// currentCardAt checks the same saved approval using the workspace its caller
 // already holds. It does not reacquire workspaceMu while a writer may wait.
 func (c *ControlPlane) currentCardAt(
 	ctx context.Context, record storedChangeCard, workspace string,
 ) (*genhighbay.ChangeCard, error) {
-	return c.currentCardWithPromotion(ctx, record, func(ctx context.Context) (PromotionTarget, error) {
+	card, _, err := c.observeSavedApproval(ctx, record, func(ctx context.Context) (PromotionTarget, error) {
 		return c.resolvePromotionAt(ctx, workspace)
 	})
+	return card, err
 }
 
-// currentCardWithPromotion evaluates the approval with the caller's workspace
-// lifetime. Promotion I/O runs without holding c.mu.
-func (c *ControlPlane) currentCardWithPromotion(
+// observeSavedApproval returns the original run if it still proves the saved
+// approval. The caller decides whether the current build still uses those inputs.
+func (c *ControlPlane) observeSavedApproval(
 	ctx context.Context, record storedChangeCard, resolve func(context.Context) (PromotionTarget, error),
-) (*genhighbay.ChangeCard, error) {
+) (*genhighbay.ChangeCard, verifyrun.Request, error) {
 	card := record.card
 	saved := card.Approval
 	if saved == nil {
-		return card, nil
+		return card, verifyrun.Request{}, nil
 	}
 	ctx, span := c.tracer("github.com/goadesign/highbay/internal/controlplane").Start(
 		ctx,
@@ -550,68 +459,28 @@ func (c *ControlPlane) currentCardWithPromotion(
 	)
 	defer span.End()
 
-	owner := Principal{ID: record.owner, CallerID: record.owner, Kind: CallerUser}
-	c.mu.RLock()
-	selection, choiceErr := c.testsChoice(owner, card.ChangeID, card.RequestRevision)
-	testsCommit, source := selection.commit, selection.source
-	openBuild, openFound, openErr := c.cards.loadOpenBuild()
-	var activeFound bool
-	if openErr == nil {
-		activeFound, openErr = c.activeBuildFound(openBuild, openFound)
+	req, state, err := verifyrun.Read(c.runsDir, saved.RunID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read the saved approval's run")
+		reason := "The run saved with this approval could not be read. Verify the current candidate before approving again."
+		return unverifiedSavedApproval(card, reason), verifyrun.Request{}, nil
 	}
-	usableStudio := openErr == nil && activeFound && openBuild.ChangeID == card.ChangeID &&
-		openBuild.StudioBuild && c.usableBuild(openBuild)
-	studioRequired := openErr == nil && studioProvenanceRequired(record, openBuild, nil)
-	c.mu.RUnlock()
-	if openErr != nil {
-		span.RecordError(openErr)
-		span.SetStatus(codes.Error, "read build state for approval check")
-		return nil, errors.New("saved approval could not be verified because build state could not be read")
-	}
-	if choiceErr != nil || testsCommit != saved.SuiteCommit {
-		span.AddEvent(
-			"approval.hidden_tests_changed",
-			trace.WithAttributes(
-				attribute.String("highbay.change_id", card.ChangeID),
-				attribute.String("highbay.suite_commit", saved.SuiteCommit),
-			),
-		)
-		stale := *card
-		stale.Approval = nil
-		stale.UnverifiedApproval = nil
-		return &stale, nil
-	}
-	if studioRequired {
-		staleStudio := !usableStudio ||
-			openBuild.AssembledCommit == "" ||
-			saved.CandidateCommit != openBuild.AssembledCommit ||
-			(!openBuild.TestWriterOnly && !allSlicesCheckedAt(openBuild))
-		if !staleStudio {
-			matchedRun, runErr := c.findCurrentStudioRunForDigest(
-				record.owner, record, openBuild, saved.CandidateCommit, saved.ReportDigest,
-			)
-			if runErr != nil {
-				span.RecordError(runErr)
-				span.SetStatus(codes.Error, "read Studio verification runs for approval check")
-				return nil, errors.New("saved approval could not be verified because verification runs could not be read")
-			}
-			staleStudio = matchedRun == nil
-		}
-		if staleStudio {
-			stale := *card
-			stale.Approval = nil
-			stale.UnverifiedApproval = nil
-			return &stale, nil
-		}
+	if req.Owner != record.owner || req.ChangeID != card.ChangeID || req.RunID != saved.RunID ||
+		req.StoryContext.AttemptID != string(saved.TargetID) ||
+		req.Plan.RequestRevision != card.RequestRevision ||
+		req.Plan.CandidateCommit != saved.CandidateCommit || req.Plan.SuiteCommit != saved.SuiteCommit ||
+		state.Kind != verifyrun.StateCompleted || !state.Report.Passed || state.Report.Digest != saved.ReportDigest {
+		reason := "The saved run no longer proves the inputs named by this approval. Review the target and verify again."
+		return unverifiedSavedApproval(card, reason), verifyrun.Request{}, nil
 	}
 	a := *saved
-	a.TestSource = approvalTestSource(source, saved.SuiteCommit)
-
+	a.TestSource = approvalTestSource(req.Plan.Tests, saved.SuiteCommit)
 	target, err := resolve(ctx)
 	if err == nil && target == nil {
 		withSource := *card
 		withSource.Approval = &a
-		return &withSource, nil
+		return &withSource, req, nil
 	}
 	var artifacts map[string]string
 	if err == nil {
@@ -620,26 +489,31 @@ func (c *ControlPlane) currentCardWithPromotion(
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		unverified := *card
-		unverified.Approval = nil
-		unverified.UnverifiedApproval = &genhighbay.UnverifiedApproval{
-			Approval: &a,
-			Reason: fmt.Sprintf(
-				"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and read the approval again. You can also remove the promotion settings with highbay promotion remove and restart Highbay, or approve a newly verified run.",
-				a.CandidateCommit,
-			),
-		}
-		return &unverified, nil
+		withSource := *card
+		withSource.Approval = &a
+		reason := fmt.Sprintf(
+			"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and read the approval again. Open Verification evidence to find that run, or choose Check again in Verification evidence to build it again.",
+			a.CandidateCommit,
+		)
+		return unverifiedSavedApproval(&withSource, reason), req, nil
 	}
 	if maps.Equal(artifacts, a.Artifacts) {
 		withSource := *card
 		withSource.Approval = &a
-		return &withSource, nil
+		return &withSource, req, nil
 	}
 	stale := *card
 	stale.Approval = nil
-	stale.UnverifiedApproval = nil
-	return &stale, nil
+	return &stale, req, nil
+}
+
+// unverifiedSavedApproval keeps the original approval on record without
+// presenting it as currently valid for a merge.
+func unverifiedSavedApproval(card *genhighbay.ChangeCard, reason string) *genhighbay.ChangeCard {
+	result := *card
+	result.Approval = nil
+	result.UnverifiedApproval = &genhighbay.UnverifiedApproval{Approval: card.Approval, Reason: reason}
+	return &result
 }
 
 // resolvePromotion resolves a PromotionTarget dynamically from the currently

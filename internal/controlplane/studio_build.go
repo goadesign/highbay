@@ -536,7 +536,7 @@ func (c *ControlPlane) startStudioBuild(
 		}
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(openProgress.Taking.Kind() == genhighbay.BuildDispositionKindMerged)
+		state.finishCurrentBuild(observedBuildMerge(openProgress.Taking))
 	}
 	state.Current = &saved
 	err = c.cards.saveProjectBuilds(state)
