@@ -156,11 +156,18 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	}, `
 const base = "?change=" + input.change + "&revision=";
 const page = await openPage(origin, { link: input.link });
-const build = await until(() => page.$('section[aria-label="In the build"] a'), "the project did not link to the active build");
-expect(build.search === base + input.agreed, "the active build opened the later proposal");
+const build = await until(() => page.$$('section[aria-label="In the build"] a').find((link) => link.textContent.trim() === "Open build"),
+  "the project did not link to the active build");
+expect(build.search === "?change=" + input.change, "the single-agreement build lost its short address");
 build.click();
-await until(() => page.text("main").includes("Open current proposal"), "the agreed design did not link to the waiting proposal");
-page.$$("main button").find((entry) => entry.textContent === "Open current proposal").click();
+const included = await until(() => page.$('.build-membership a'), "the build did not link to its saved agreement");
+const agreement = new page.win.URLSearchParams(included.search);
+expect(agreement.get("change") === input.change && agreement.get("revision") === input.agreed,
+  "the build rail linked to a different agreement");
+const review = await until(() => page.$$("main a").find((link) => link.textContent.trim() === "Read the update"),
+  "the build did not link to the waiting proposal");
+expect(review.search === base + input.newer, "the build linked to a different proposal");
+review.click();
 await until(() => page.text("main").includes("Read agreed design"), "the waiting proposal did not link back to its agreement");
 const agreedContracts = await openPage(origin, { search: base + input.agreed + "&view=contracts&service=intake", storage: page.win.localStorage });
 await until(() => agreedContracts.$('main[data-section="contracts"]') || agreedContracts.$('main [role="alert"]'), "the page did not resolve the agreement");

@@ -9,7 +9,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import {
-  WorkspaceChange,
   TeamRoleState,
   TerminalClientFrame,
   WEBSOCKET_ROUTES,
@@ -17,6 +16,7 @@ import {
 import {
   ROLE_TITLES,
   AgentRole,
+  type ChangeTitle,
   describeRoleChip,
 } from "../domain/roles";
 import { Button } from "./primitives";
@@ -86,7 +86,7 @@ function describeClosedReason(reason: string): string {
 interface TerminalPaneProps {
   role: AgentRole;
   roleState: TeamRoleState | undefined;
-  changes: readonly WorkspaceChange[];
+  changes: readonly ChangeTitle[];
   autoFocus: boolean;
   restartSeq: number;
   disabled: boolean;

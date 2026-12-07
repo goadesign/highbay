@@ -104,7 +104,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			})
 			runPageScript(t, ps, map[string]any{
 				"change": agreed.ChangeID, "want": check.want, "nextRevision": nextRevision, "agreedRevision": agreed.RequestRevision,
-				"agreedSummary": agreed.Summary,
+				"agreedSummary": agreed.Summary, "nextReady": check.name == "dissent",
 			}, `
 const page = await openPage(origin, { link: input.link });
 const review = () => page.$('section[aria-labelledby="review-after-agreement-title"]');
@@ -144,8 +144,15 @@ await until(() => page.text("main h1") === "This result is no longer awaiting re
 expect(review() === null, "the old verdict showed evidence from the other run");
 page.win.history.pushState(null, "", "/views?change=" + input.change);
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
-await until(() => page.text("main h1") === (input.nextRevision ? "Explain where the rollback approval is checked." : "Verification passed."),
-  "the bare change address did not open the latest proposal or its only verdict");
+await until(() => page.$('main[data-view="build"]') && page.text("main h1") === "Verification passed",
+  "the short address did not open the single-agreement build");
+const result = page.$('main a[href="' + address + '"]');
+expect(result?.textContent.trim() === "Review result", "the build lost the exact passing verdict");
+if (input.nextRevision) {
+  const update = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.nextRevision + '"]');
+  expect(input.nextReady ? update?.textContent.trim() === "Read the update" : update === null,
+    "the build did not match the waiting proposal's readiness");
+}
 page.close();
 `)
 		})

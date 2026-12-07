@@ -14,6 +14,11 @@ export interface AcceptanceExample {
   verification_kind: "deterministic" | "model_judged";
 }
 
+export interface AddToBuildRequestBody {
+  agreements: BuildAgreement[];
+  base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
+}
+
 export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
@@ -23,6 +28,12 @@ export interface AgentPolicy {
   max_execution_seconds: number;
   max_recovery_turns: number;
   max_tool_calls: number;
+}
+
+export interface AgreedChangeSummary {
+  change_id: string;
+  request_revision: string;
+  summary: string;
 }
 
 export interface AmbiguityQuestion {
@@ -91,10 +102,78 @@ export interface BrowserSession {
   version: string;
 }
 
+export interface BuildAgreement {
+  change_id: string;
+  request_revision: string;
+}
+
+export interface BuildTarget {
+  agreements: BuildAgreement[];
+  id: string;
+  project_branch?: string;
+  project_commit: string;
+}
+
+export interface BuildTargetChanged {
+  message: string;
+  name: string;
+  target?: BuildTarget;
+}
+
+export interface BuildTargetProgress {
+  paused: boolean;
+  previous_target?: BuildTarget;
+  running_attached_workers: BuildWorker[];
+  setup: BuildTargetSetup;
+  target: BuildTarget;
+  unavailable_workers: BuildWorker[];
+  verifying_run_id?: string;
+}
+
+export interface BuildTargetSetup {
+  progress: ({ "state": "preparing" } | { "state": "ready" } | { "reason": string; "state": "stopped"; "step": "prepare_base" | "carry_work" | "prepare_workers" });
+}
+
+export interface BuildWorker {
+  handle: string;
+  role: "builder" | "test_writer";
+  service_key?: string;
+}
+
+export interface BuilderProgress {
+  branch?: string;
+  head_commit?: string;
+  last_check_at?: string;
+  last_check_passed?: boolean;
+  read: boolean;
+}
+
+export interface BuilderSliceProgress {
+  adopted_target_id?: string;
+  base_generation: number;
+  branch?: string;
+  conflict_paths: string[];
+  finding_count: number;
+  last_check_at?: string;
+  last_check_passed?: boolean;
+  service_key: string;
+  slice_commit?: string;
+  state: "queued" | "active" | "checked" | "needs_changes";
+  update_state?: "rechecking" | "updating" | "waiting" | "notified";
+  worker_handle?: string;
+}
+
+export interface ChangeBuild {
+  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "state": "merged" } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress });
+  change_id: string;
+  drafted_before_drop: boolean;
+}
+
 export interface ChangeCard {
   ambiguities?: AmbiguityQuestion[];
   answers?: Record<string, string>;
   approval?: PromotionApproval;
+  based_on: ChangeRevision[];
   change_id: string;
   confirmed_by?: string;
   design_updates?: DesignUpdates;
@@ -119,6 +198,15 @@ export interface ChangeListVersion {
   version: string;
 }
 
+export interface ChangeRevision {
+  change_id: string;
+  request_revision: string;
+}
+
+export interface ChangeRevision2 {
+  request_revision: string;
+}
+
 export interface ChangeRevisionRef {
   change_id: string;
   request_revision: string;
@@ -126,11 +214,16 @@ export interface ChangeRevisionRef {
 
 export interface ConfirmIntentPayload {
   answers: Record<string, string>;
-  build_choices?: Record<string, RoleAgentChoice>;
   change_id: string;
   examples: AcceptanceExample[];
   request_revision: string;
   waive_skeptic?: boolean;
+}
+
+export interface ConfirmedAnswer {
+  answer: string;
+  id: string;
+  question: string;
 }
 
 export interface DecisionAnswerState {
@@ -254,6 +347,7 @@ export interface PromotionApproval {
 
 export interface ProposedRevision {
   ambiguities?: AmbiguityQuestion[];
+  based_on: ChangeRevision[];
   changed_design_files: string[];
   draft_answers?: Record<string, string>;
   examples: AcceptanceExample[];
@@ -266,6 +360,14 @@ export interface ProposedRevision {
   skeptic_status?: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
   stories?: StorySummary[];
   summary: string;
+}
+
+export interface RequiredTest {
+  example_ids?: string[];
+  flow_key: string;
+  hook: string;
+  scenario: string;
+  story: string;
 }
 
 export interface ResolveDesignUpdateRequestBody {
@@ -314,6 +416,11 @@ export interface ServerError {
   name: string;
   temporary: boolean;
   timeout: boolean;
+}
+
+export interface SetAsideChangeRequestBody {
+  agreement: BuildAgreement;
+  from: ({ "kind": "waiting" } | { "kind": "current_target"; "target_id": string });
 }
 
 export interface SetParallelBuilderLimitRequestBody {
@@ -719,9 +826,11 @@ export interface StudioServiceContract {
 }
 
 export interface StudioSnapshot {
+  agreed_predecessors: BuildAgreement[];
   agreement?: StudioAgreementReadiness;
   areas: StudioArea[];
   base_commit?: string;
+  based_on: ChangeRevision[];
   baseline_layout_dirty: boolean;
   change_id?: string;
   changes: StudioChange[];
@@ -841,8 +950,10 @@ export interface TeamRoleState {
 export interface TeamSnapshot {
   channel: string;
   chorus_status: "connected" | "unavailable";
+  conversation_version?: string;
   dismissed_notices: "single_agent_family"[];
   max_parallel_builders: number;
+  recent_messages: TeamMessage[];
   roles: TeamRoleState[];
   saved_choices: Record<string, RoleAgentChoice>;
   team: string;
@@ -859,6 +970,28 @@ export interface TerminalServerFrame {
 export interface TerminalTicketResult {
   expires_at: string;
   ticket: string;
+}
+
+export interface TestCoverageStatement {
+  example_ids: string[];
+  explanation: string;
+  question_ids: string[];
+  scenario: string;
+}
+
+export interface TestFindings {
+  change_id: string;
+  checked_at: string;
+  findings: string[];
+  report: number;
+  request_revision: string;
+  started_at: string;
+}
+
+export interface TestWriterProgress {
+  read: boolean;
+  report: number;
+  tests: ({ "state": "not_used" } | { "state": "assigned" } | { "state": "reported" } | { "checked_at": string; "finding_count": number; "state": "needs_changes" } | { "checked_at": string; "commit": string; "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."; "state": "accepted" } | { "checked_at": string; "reason": string; "state": "could_not_run"; "step": string });
 }
 
 export interface ToolContract {
@@ -961,7 +1094,7 @@ export interface WorkspaceAttention {
 
 export interface WorkspaceChange {
   change_id: string;
-  state: "brief_saved" | "reading" | "proposal" | "agreed" | "queued" | "building" | "verified" | "merged";
+  state: "brief_saved" | "reading" | "proposal" | "merged";
   summary: string;
 }
 
@@ -977,21 +1110,27 @@ export interface WorkspaceOpenBuild {
   checked_slices?: number;
   request_revision: string;
   started_at: string;
+  target_progress?: BuildTargetProgress;
   total_slices?: number;
 }
 
 export interface WorkspaceOverview {
-  build_paused: boolean;
-  building: WorkspaceChange[];
+  agreement_summaries: AgreedChangeSummary[];
+  checkable_merges: BuildTarget[];
   designing: WorkspaceChange[];
   initializing_phase?: string;
   merged: WorkspaceChange[];
   open_build?: WorkspaceOpenBuild;
+  preparing_agreements: BuildAgreement[];
+  ready_agreements: BuildAgreement[];
+  ready_proposals: WorkspaceProposal[];
+  set_aside_agreements: BuildAgreement[];
   target_branch?: string;
   team: TeamSnapshot;
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
+  waiting_agreements: BuildAgreement[];
 }
 
 export interface WorkspaceProposal {
@@ -1056,6 +1195,44 @@ export interface GetChangeRequest {
   "change_id": string;
 }
 
+export interface GetBuildRequest {
+  "change_id": string;
+}
+
+export interface GetTestFindingsRequest {
+  "change_id": string;
+}
+
+export type AddToBuildRequest = AddToBuildRequestBody;
+
+export interface PauseBuildRequest {
+  "target_id": string;
+}
+
+export interface ResumeBuildRequest {
+  "target_id": string;
+}
+
+export interface FinishBuildSetupRequest {
+  "target_id": string;
+}
+
+export interface StartBuildWorkersRequest {
+  "target_id": string;
+}
+
+export type SetAsideChangeRequest = SetAsideChangeRequestBody;
+
+export type RestoreSetAsideChangeRequest = BuildAgreement;
+
+export interface RebuildFromScratchRequest {
+  "target_id": string;
+}
+
+export interface RunChecksAgainRequest {
+  "target_id": string;
+}
+
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
@@ -1085,6 +1262,8 @@ export type RestoreDesignRevisionRequest = RestoreDesignRevisionRequestBody & { 
 export type AnswerDecisionRequest = AnswerDecisionPayload & { "change_id": string };
 
 export type DeclineRevisionRequest = DeclineRevisionPayload;
+
+export type DeferProposalRequest = ChangeRevision2 & { "change_id": string };
 
 export type GetTeamConversationRequest = Record<string, never>;
 
@@ -1135,6 +1314,17 @@ export interface Operations {
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCard; failure: ServerError };
   get_change: { request: GetChangeRequest; result: ChangeCard; failure: ServerError };
+  get_build: { request: GetBuildRequest; result: ChangeBuild; failure: ServerError };
+  get_test_findings: { request: GetTestFindingsRequest; result: TestFindings; failure: ServerError };
+  add_to_build: { request: AddToBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  pause_build: { request: PauseBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  resume_build: { request: ResumeBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  finish_build_setup: { request: FinishBuildSetupRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  start_build_workers: { request: StartBuildWorkersRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  set_aside_change: { request: SetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError | BuildTargetChanged };
+  restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
+  rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
@@ -1147,6 +1337,7 @@ export interface Operations {
   restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
   answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshot; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
+  defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
@@ -1256,6 +1447,50 @@ function encodeGetChange(request: GetChangeRequest): EncodedRequest {
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)), body: undefined };
 }
 
+function encodeGetBuild(request: GetBuildRequest): EncodedRequest {
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/build", body: undefined };
+}
+
+function encodeGetTestFindings(request: GetTestFindingsRequest): EncodedRequest {
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/build/findings", body: undefined };
+}
+
+function encodeAddToBuild(request: AddToBuildRequest): EncodedRequest {
+  return { path: "/build/target", body: JSON.stringify(request) };
+}
+
+function encodePauseBuild(request: PauseBuildRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/pause", body: undefined };
+}
+
+function encodeResumeBuild(request: ResumeBuildRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/resume", body: undefined };
+}
+
+function encodeFinishBuildSetup(request: FinishBuildSetupRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/finish-setup", body: undefined };
+}
+
+function encodeStartBuildWorkers(request: StartBuildWorkersRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/start-workers", body: undefined };
+}
+
+function encodeSetAsideChange(request: SetAsideChangeRequest): EncodedRequest {
+  return { path: "/build/set-aside", body: JSON.stringify(request) };
+}
+
+function encodeRestoreSetAsideChange(request: RestoreSetAsideChangeRequest): EncodedRequest {
+  return { path: "/build/set-aside/restore", body: JSON.stringify(request) };
+}
+
+function encodeRebuildFromScratch(request: RebuildFromScratchRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/rebuild", body: undefined };
+}
+
+function encodeRunChecksAgain(request: RunChecksAgainRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/check-again", body: undefined };
+}
+
 function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequest {
   const query = new URLSearchParams();
   if (request.change_id !== undefined) {
@@ -1316,6 +1551,11 @@ function encodeAnswerDecision(request: AnswerDecisionRequest): EncodedRequest {
 
 function encodeDeclineRevision(request: DeclineRevisionRequest): EncodedRequest {
   return { path: "/changes/decline", body: JSON.stringify(request) };
+}
+
+function encodeDeferProposal(request: DeferProposalRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/defer", body: JSON.stringify(payload) };
 }
 
 function encodeGetTeamConversation(_request: GetTeamConversationRequest): EncodedRequest {
@@ -1450,6 +1690,57 @@ function decodeGetChangeFailure(_status: number, value: unknown): value is Opera
   return isServerError(value);
 }
 
+function decodeGetBuildFailure(_status: number, value: unknown): value is Operations["get_build"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetTestFindingsFailure(_status: number, value: unknown): value is Operations["get_test_findings"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeAddToBuildFailure(status: number, value: unknown): value is Operations["add_to_build"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodePauseBuildFailure(status: number, value: unknown): value is Operations["pause_build"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeResumeBuildFailure(status: number, value: unknown): value is Operations["resume_build"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeFinishBuildSetupFailure(status: number, value: unknown): value is Operations["finish_build_setup"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeStartBuildWorkersFailure(status: number, value: unknown): value is Operations["start_build_workers"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeSetAsideChangeFailure(status: number, value: unknown): value is Operations["set_aside_change"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeRestoreSetAsideChangeFailure(_status: number, value: unknown): value is Operations["restore_set_aside_change"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeRebuildFromScratchFailure(status: number, value: unknown): value is Operations["rebuild_from_scratch"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeRunChecksAgainFailure(_status: number, value: unknown): value is Operations["run_checks_again"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetStudioSnapshotFailure(_status: number, value: unknown): value is Operations["get_studio_snapshot"]["failure"] {
   return isServerError(value);
 }
@@ -1495,6 +1786,10 @@ function decodeAnswerDecisionFailure(_status: number, value: unknown): value is 
 }
 
 function decodeDeclineRevisionFailure(_status: number, value: unknown): value is Operations["decline_revision"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeDeferProposalFailure(_status: number, value: unknown): value is Operations["defer_proposal"]["failure"] {
   return isServerError(value);
 }
 
@@ -1552,6 +1847,17 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCard, decodeFailure: decodeConfirmIntentFailure },
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCard, decodeFailure: decodeGetChangeFailure },
+  get_build: { method: "GET", success: 200, encode: encodeGetBuild, decode: isChangeBuild, decodeFailure: decodeGetBuildFailure },
+  get_test_findings: { method: "GET", success: 200, encode: encodeGetTestFindings, decode: isTestFindings, decodeFailure: decodeGetTestFindingsFailure },
+  add_to_build: { method: "POST", success: 200, encode: encodeAddToBuild, decode: isBuildTargetProgress, decodeFailure: decodeAddToBuildFailure },
+  pause_build: { method: "POST", success: 200, encode: encodePauseBuild, decode: isBuildTargetProgress, decodeFailure: decodePauseBuildFailure },
+  resume_build: { method: "POST", success: 200, encode: encodeResumeBuild, decode: isBuildTargetProgress, decodeFailure: decodeResumeBuildFailure },
+  finish_build_setup: { method: "POST", success: 200, encode: encodeFinishBuildSetup, decode: isBuildTargetProgress, decodeFailure: decodeFinishBuildSetupFailure },
+  start_build_workers: { method: "POST", success: 200, encode: encodeStartBuildWorkers, decode: isBuildTargetProgress, decodeFailure: decodeStartBuildWorkersFailure },
+  set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
+  restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
+  rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
+  run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
@@ -1564,6 +1870,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdate, decodeFailure: decodeRestoreDesignRevisionFailure },
   answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCard, decodeFailure: decodeDeclineRevisionFailure },
+  defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
@@ -1627,6 +1934,67 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AddToBuildRequestBody": {
+    "type": "object",
+    "required": [
+      "agreements",
+      "base"
+    ],
+    "properties": {
+      "agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "base": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "choices": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/RoleAgentChoice"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "no_open_build"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "target_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "current_target"
+                ]
+              },
+              "target_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "AgentPolicy": {
     "type": "object",
     "required": [
@@ -1663,6 +2031,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "max_tool_calls": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgreedChangeSummary": {
+    "type": "object",
+    "required": [
+      "summary",
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -1972,6 +2360,549 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "BuildAgreement": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildTarget": {
+    "type": "object",
+    "required": [
+      "id",
+      "agreements",
+      "project_commit"
+    ],
+    "properties": {
+      "agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "id": {
+        "type": "string"
+      },
+      "project_branch": {
+        "type": "string"
+      },
+      "project_commit": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildTargetChanged": {
+    "type": "object",
+    "required": [
+      "name",
+      "message"
+    ],
+    "properties": {
+      "message": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "target": {
+        "$ref": "#/$defs/BuildTarget"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildTargetProgress": {
+    "type": "object",
+    "required": [
+      "target",
+      "setup",
+      "paused",
+      "running_attached_workers",
+      "unavailable_workers"
+    ],
+    "properties": {
+      "paused": {
+        "type": "boolean"
+      },
+      "previous_target": {
+        "$ref": "#/$defs/BuildTarget"
+      },
+      "running_attached_workers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildWorker"
+        }
+      },
+      "setup": {
+        "$ref": "#/$defs/BuildTargetSetup"
+      },
+      "target": {
+        "$ref": "#/$defs/BuildTarget"
+      },
+      "unavailable_workers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildWorker"
+        }
+      },
+      "verifying_run_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildTargetSetup": {
+    "type": "object",
+    "required": [
+      "progress"
+    ],
+    "properties": {
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "step",
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "stopped"
+                ]
+              },
+              "step": {
+                "type": "string",
+                "enum": [
+                  "prepare_base",
+                  "carry_work",
+                  "prepare_workers"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildWorker": {
+    "type": "object",
+    "required": [
+      "role",
+      "handle"
+    ],
+    "properties": {
+      "handle": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "builder",
+          "test_writer"
+        ]
+      },
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuilderProgress": {
+    "type": "object",
+    "required": [
+      "read"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "head_commit": {
+        "type": "string"
+      },
+      "last_check_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "last_check_passed": {
+        "type": "boolean"
+      },
+      "read": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuilderSliceProgress": {
+    "type": "object",
+    "required": [
+      "service_key",
+      "state",
+      "base_generation",
+      "finding_count",
+      "conflict_paths"
+    ],
+    "properties": {
+      "adopted_target_id": {
+        "type": "string"
+      },
+      "base_generation": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "branch": {
+        "type": "string"
+      },
+      "conflict_paths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "finding_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "last_check_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "last_check_passed": {
+        "type": "boolean"
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "slice_commit": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "active",
+          "checked",
+          "needs_changes"
+        ]
+      },
+      "update_state": {
+        "type": "string",
+        "enum": [
+          "rechecking",
+          "updating",
+          "waiting",
+          "notified"
+        ]
+      },
+      "worker_handle": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ChangeBuild": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "drafted_before_drop",
+      "build"
+    ],
+    "properties": {
+      "build": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_started"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "request_revision",
+              "started_at",
+              "in_force",
+              "builder",
+              "test_writer",
+              "required_test_count",
+              "required_tests",
+              "answers",
+              "examples",
+              "coverage_statements",
+              "taking",
+              "state"
+            ],
+            "properties": {
+              "answers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ConfirmedAnswer"
+                }
+              },
+              "base_generation": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "builder": {
+                "$ref": "#/$defs/BuilderProgress"
+              },
+              "coverage_statements": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/TestCoverageStatement"
+                }
+              },
+              "early_agreement_review": {
+                "$ref": "#/$defs/EarlyAgreementReview"
+              },
+              "examples": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/AcceptanceExample"
+                }
+              },
+              "in_force": {
+                "type": "boolean"
+              },
+              "request_revision": {
+                "type": "string"
+              },
+              "required_test_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "required_tests": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/RequiredTest"
+                }
+              },
+              "slices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/BuilderSliceProgress"
+                }
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "started"
+                ]
+              },
+              "taking": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "state"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "building"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "run_id",
+                      "candidate_commit",
+                      "candidate_branch",
+                      "tests",
+                      "base_in_branch",
+                      "state"
+                    ],
+                    "properties": {
+                      "base_in_branch": {
+                        "type": "boolean"
+                      },
+                      "candidate_branch": {
+                        "type": "string"
+                      },
+                      "candidate_commit": {
+                        "type": "string"
+                      },
+                      "run_id": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "passed"
+                        ]
+                      },
+                      "tests": {
+                        "type": "object",
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "source"
+                            ],
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "evaluator"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "commit",
+                              "branch",
+                              "source"
+                            ],
+                            "properties": {
+                              "branch": {
+                                "type": "string"
+                              },
+                              "commit": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "written_tests"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "state"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "merged"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kept_branches",
+                      "state"
+                    ],
+                    "properties": {
+                      "kept_branches": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "dropped"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "target_progress": {
+                "$ref": "#/$defs/BuildTargetProgress"
+              },
+              "test_writer": {
+                "$ref": "#/$defs/TestWriterProgress"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "drafted_before_drop": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
   "ChangeCard": {
     "type": "object",
     "required": [
@@ -1981,6 +2912,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "summary",
       "examples",
       "preserved_behaviors",
+      "based_on",
       "request_revision"
     ],
     "properties": {
@@ -1998,6 +2930,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "approval": {
         "$ref": "#/$defs/PromotionApproval"
+      },
+      "based_on": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
       },
       "change_id": {
         "type": "string"
@@ -2098,6 +3036,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ChangeRevision": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ChangeRevision2": {
+    "type": "object",
+    "required": [
+      "request_revision"
+    ],
+    "properties": {
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ChangeRevisionRef": {
     "type": "object",
     "required": [
@@ -2129,12 +3095,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
-      "build_choices": {
-        "type": "object",
-        "additionalProperties": {
-          "$ref": "#/$defs/RoleAgentChoice"
-        }
-      },
       "change_id": {
         "type": "string"
       },
@@ -2149,6 +3109,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "waive_skeptic": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ConfirmedAnswer": {
+    "type": "object",
+    "required": [
+      "id",
+      "question",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -2997,6 +3977,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "summary",
       "examples",
       "preserved_behaviors",
+      "based_on",
       "request_revision",
       "changed_design_files"
     ],
@@ -3005,6 +3986,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/AmbiguityQuestion"
+        }
+      },
+      "based_on": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
         }
       },
       "changed_design_files": {
@@ -3070,6 +4057,36 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RequiredTest": {
+    "type": "object",
+    "required": [
+      "story",
+      "flow_key",
+      "scenario",
+      "hook"
+    ],
+    "properties": {
+      "example_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "flow_key": {
+        "type": "string"
+      },
+      "hook": {
+        "type": "string"
+      },
+      "scenario": {
+        "type": "string"
+      },
+      "story": {
         "type": "string"
       }
     },
@@ -3327,6 +4344,58 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "timeout": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SetAsideChangeRequestBody": {
+    "type": "object",
+    "required": [
+      "agreement",
+      "from"
+    ],
+    "properties": {
+      "agreement": {
+        "$ref": "#/$defs/BuildAgreement"
+      },
+      "from": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "target_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "current_target"
+                ]
+              },
+              "target_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -4952,6 +6021,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "subject_kind",
+      "based_on",
+      "agreed_predecessors",
       "head_verified",
       "refresh_state",
       "stale",
@@ -4978,6 +6049,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "changes"
     ],
     "properties": {
+      "agreed_predecessors": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
       "agreement": {
         "$ref": "#/$defs/StudioAgreementReadiness"
       },
@@ -4989,6 +6066,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "base_commit": {
         "type": "string"
+      },
+      "based_on": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
       },
       "baseline_layout_dirty": {
         "type": "boolean"
@@ -5512,6 +6595,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "team",
       "channel",
       "roles",
+      "recent_messages",
       "saved_choices",
       "max_parallel_builders",
       "dismissed_notices",
@@ -5528,6 +6612,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "unavailable"
         ]
       },
+      "conversation_version": {
+        "type": "string"
+      },
       "dismissed_notices": {
         "type": "array",
         "items": {
@@ -5541,6 +6628,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "integer",
         "minimum": 1,
         "maximum": 4
+      },
+      "recent_messages": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TeamMessage"
+        }
       },
       "roles": {
         "type": "array",
@@ -5762,6 +6855,226 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "ticket": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "TestCoverageStatement": {
+    "type": "object",
+    "required": [
+      "scenario",
+      "question_ids",
+      "example_ids",
+      "explanation"
+    ],
+    "properties": {
+      "example_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "question_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "scenario": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "TestFindings": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision",
+      "started_at",
+      "report",
+      "checked_at",
+      "findings"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "checked_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "report": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "started_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": false
+  },
+  "TestWriterProgress": {
+    "type": "object",
+    "required": [
+      "tests",
+      "read",
+      "report"
+    ],
+    "properties": {
+      "read": {
+        "type": "boolean"
+      },
+      "report": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "tests": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_used"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "assigned"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "reported"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "finding_count",
+              "checked_at",
+              "state"
+            ],
+            "properties": {
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "finding_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "needs_changes"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "commit",
+              "checked_at",
+              "not_judged",
+              "state"
+            ],
+            "properties": {
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "not_judged": {
+                "type": "string",
+                "enum": [
+                  "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "accepted"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "step",
+              "checked_at",
+              "state"
+            ],
+            "properties": {
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "could_not_run"
+                ]
+              },
+              "step": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -6239,10 +7552,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "brief_saved",
           "reading",
           "proposal",
-          "agreed",
-          "queued",
-          "building",
-          "verified",
           "merged"
         ]
       },
@@ -6298,6 +7607,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "format": "date-time"
       },
+      "target_progress": {
+        "$ref": "#/$defs/BuildTargetProgress"
+      },
       "total_slices": {
         "type": "integer",
         "minimum": 1
@@ -6311,20 +7623,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "version",
       "team",
       "designing",
-      "building",
+      "ready_proposals",
+      "ready_agreements",
+      "waiting_agreements",
+      "preparing_agreements",
+      "set_aside_agreements",
+      "checkable_merges",
+      "agreement_summaries",
       "merged",
       "waiting",
-      "unreadable",
-      "build_paused"
+      "unreadable"
     ],
     "properties": {
-      "build_paused": {
-        "type": "boolean"
-      },
-      "building": {
+      "agreement_summaries": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/WorkspaceChange"
+          "$ref": "#/$defs/AgreedChangeSummary"
+        }
+      },
+      "checkable_merges": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildTarget"
         }
       },
       "designing": {
@@ -6345,6 +7665,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "open_build": {
         "$ref": "#/$defs/WorkspaceOpenBuild"
       },
+      "preparing_agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "ready_agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "ready_proposals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkspaceProposal"
+        }
+      },
+      "set_aside_agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
       "target_branch": {
         "type": "string"
       },
@@ -6364,6 +7708,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/WorkspaceAttention"
+        }
+      },
+      "waiting_agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
         }
       }
     },
@@ -6569,6 +7919,21 @@ export function isBrowserSession(value: unknown): value is BrowserSession {
   return matchesSchema(value, { $ref: "#/$defs/BrowserSession" });
 }
 
+// isBuildTargetChanged validates a parsed answer against the generated BuildTargetChanged schema.
+export function isBuildTargetChanged(value: unknown): value is BuildTargetChanged {
+  return matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
+}
+
+// isBuildTargetProgress validates a parsed answer against the generated BuildTargetProgress schema.
+export function isBuildTargetProgress(value: unknown): value is BuildTargetProgress {
+  return matchesSchema(value, { $ref: "#/$defs/BuildTargetProgress" });
+}
+
+// isChangeBuild validates a parsed answer against the generated ChangeBuild schema.
+export function isChangeBuild(value: unknown): value is ChangeBuild {
+  return matchesSchema(value, { $ref: "#/$defs/ChangeBuild" });
+}
+
 // isChangeCard validates a parsed answer against the generated ChangeCard schema.
 export function isChangeCard(value: unknown): value is ChangeCard {
   return matchesSchema(value, { $ref: "#/$defs/ChangeCard" });
@@ -6647,6 +8012,11 @@ export function isTerminalServerFrame(value: unknown): value is TerminalServerFr
 // isTerminalTicketResult validates a parsed answer against the generated TerminalTicketResult schema.
 export function isTerminalTicketResult(value: unknown): value is TerminalTicketResult {
   return matchesSchema(value, { $ref: "#/$defs/TerminalTicketResult" });
+}
+
+// isTestFindings validates a parsed answer against the generated TestFindings schema.
+export function isTestFindings(value: unknown): value is TestFindings {
+  return matchesSchema(value, { $ref: "#/$defs/TestFindings" });
 }
 
 // isTraceList validates a parsed answer against the generated TraceList schema.

@@ -12,7 +12,10 @@ export interface WorkspaceBarProps {
   disconnected: boolean;
   address: WorkspaceAddress;
   stage?: "Brief" | "Proposal" | "Build" | "Verdict";
-  building: boolean;
+  buildStatus?: "Building" | "Verifying";
+  onPauseBuild?: () => void;
+  pauseBuildDisabled?: boolean;
+  pausedBuild?: WorkspaceAddress;
   showAgents: boolean;
   inspectAddress?: WorkspaceAddress;
   agentsOpen: boolean;
@@ -24,7 +27,7 @@ export interface WorkspaceBarProps {
 }
 
 export function WorkspaceBar({
-  project, subject, reviewCount, statusUnknown, disconnected, address, stage, building,
+  project, subject, reviewCount, statusUnknown, disconnected, address, stage, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
   showAgents, inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   return (
@@ -44,7 +47,10 @@ export function WorkspaceBar({
         </ol>
       ) : null}
       <nav className="workspace-nav" aria-label="Workspace">
-        {building ? <span className="workspace-run"><span />Building</span> : null}
+        {buildStatus === undefined ? null : <span className="workspace-run"><span />{buildStatus}</span>}
+        {onPauseBuild === undefined ? null : <button className="workspace-link" type="button" aria-label="Pause build"
+          disabled={pauseBuildDisabled} onClick={onPauseBuild}>Pause</button>}
+        {pausedBuild === undefined ? null : <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>}
         <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
           current={address.kind === "needs-you"}
           label={disconnected && reviewCount > 0 ? `Needs you, last known count ${reviewCount}`

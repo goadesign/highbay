@@ -188,8 +188,8 @@ reopened.close();
 `)
 }
 
-// TestViewsPageAgreesEarlyWithBuildChoices checks that agreement sends the
-// selected proposal, Builder and Tester preferences, and the permission choice.
+// TestViewsPageAgreesEarlyWithBuildChoices checks that early agreement saves the
+// proposal and the following build request carries the selected worker preferences.
 func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -247,20 +247,39 @@ expect(skip.checked, "the permission option did not default on");
 skip.click();
 const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
 await until(() => !agree().disabled, "the browser could not agree on the installed options");
+await control(origin, "reply", {
+  key: "POST /build/target", status: 409,
+  body: { name: "conflict", id: "build-refused", message: "Commit the project work before starting the build.",
+    temporary: false, timeout: false, fault: false },
+});
 agree().click();
 const write = await until(() => page.sent("POST", "/changes/confirm")[0], "agreement did not send");
 expect(write.body.request_revision === input.revision && write.body.waive_skeptic, "agreement did not name the displayed proposal and waiver");
-expect(Object.keys(write.body.build_choices).sort().join(",") === "builder,test_writer", "agreement did not use the exact build roles");
-expect(Object.values(write.body.build_choices).every((choice) => !choice.yolo), "agreement lost the permission choice");
-await until(() => page.text("main").includes("The carrier reports arrivals.") &&
-  !page.$$("main button").some((button) => button.textContent === "Agree before review finishes"),
-  "the agreed design still offered early agreement");
+expect(write.body.build_choices === undefined, "agreement sent worker settings before starting a build");
+await until(() => write.status === 200, "the server did not save the early agreement");
+const confirmed = JSON.parse(write.answer);
+const build = await until(() => page.sent("POST", "/build/target")[0], "the browser did not try to start the build");
+expect(build.body.agreements.length === 1 && build.body.agreements[0].change_id === input.change &&
+  build.body.agreements[0].request_revision === confirmed.request_revision, "the build did not name the returned agreement");
+expect(build.body.base.kind === "no_open_build", "the build request did not name the workspace state the user saw");
+const choices = build.body.base.choices;
+expect(Object.keys(choices).sort().join(",") === "builder,test_writer", "the build did not use the exact roles");
+expect(Object.values(choices).every((choice) => !choice.yolo), "the build lost the permission choice");
+await until(() => build.status === 409, "the fixture did not refuse the build");
+try {
+  await until(() => page.text("main h1") === "The build could not start" && page.text("main").includes("Your agreement is saved."),
+    "a build refusal did not leave the saved early agreement available");
+} catch (error) {
+  throw new Error(error.message + ". The page shows: " + page.text("main") + " Response: " + build.answer);
+}
 page.close();
 `)
+	saved, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: change.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, saved.Status)
 	team.mu.Lock()
 	defer team.mu.Unlock()
-	assert.Contains(t, team.choices, "builder")
-	assert.Contains(t, team.choices, "test_writer")
+	assert.Empty(t, team.choices)
 }
 
 // TestViewsPageDeclinesOnlyTheWaitingProposal follows the browser back to
@@ -281,7 +300,9 @@ func TestViewsPageDeclinesOnlyTheWaitingProposal(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
 	ps := startPageServer(t, cp)
-	runPageScript(t, ps, map[string]any{"change": first.ChangeID, "revision": newer.ProposedRevision.RequestRevision}, `
+	runPageScript(t, ps, map[string]any{
+		"change": first.ChangeID, "revision": newer.ProposedRevision.RequestRevision, "agreed": agreed.RequestRevision,
+	}, `
 const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the change was not listed");
 row.click();
@@ -296,6 +317,8 @@ confirmation.click();
 const write = await until(() => page.sent("POST", "/changes/decline")[0], "declining did not send");
 expect(write.body.request_revision === input.revision, "declining did not name the proposal just shown");
 await until(() => page.text("main h1") === "Cap refunds", "the agreement in force did not reopen");
+expect(new page.win.URLSearchParams(page.win.location.search).get("revision") === input.agreed,
+  "declining did not reopen the exact saved agreement");
 page.close();
 `)
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: first.ChangeID})
@@ -304,8 +327,8 @@ page.close();
 	assert.Equal(t, agreed.RequestRevision, current.RequestRevision)
 }
 
-// TestViewsPageKeepsPlaceInProjectChannel opens a long channel, reads older
-// messages during a new reply, and sends a file without composing a message.
+// TestViewsPageKeepsPlaceInProjectChannel keeps the transcript at the reader's
+// position and requests a new transcript when the conversation changes.
 func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -318,6 +341,14 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	saveBriefFixture(t, cp, pageOwner, "refunds", "Cap refunds")
 	ps := startPageServer(t, cp)
+	ps.act("role-started", func() {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
+			Handle: "skeptic", Role: "skeptic", HasTerminal: true,
+			State: "working", Attention: "none", Assignment: "nothing_owed",
+		}}
+	})
 	ps.act("new-message", func() {
 		team.mu.Lock()
 		defer team.mu.Unlock()
@@ -345,9 +376,15 @@ page.$(".workspace-transcript button").click();
 await until(() => messages().length === 40, "the earlier messages did not open");
 transcript.scrollTop = 160;
 transcript.dispatchEvent(new page.win.Event("scroll"));
+const conversationReads = () => page.sent("GET", "/team/conversation").length;
+const originalReadCount = conversationReads();
+await control(origin, "act", { key: "role-started" });
+await until(() => page.$('.workspace-channel-agents button[title="Open Skeptic terminal"]'), "the updated agent did not appear");
+expect(conversationReads() === originalReadCount, "the unrelated workspace change reread the conversation");
 await control(origin, "act", { key: "new-message" });
 await until(() => page.$$(".workspace-channel button").some((button) => button.textContent === "1 new message"),
   "the channel did not show a new-message control while reading earlier messages");
+expect(conversationReads() === originalReadCount + 1, "the new conversation version did not fetch the transcript once");
 expect(transcript.scrollTop === 160 && messages()[0].textContent.includes("201"), "the new reply displaced the reader");
 page.$$(".workspace-channel button").find((button) => button.textContent === "1 new message").click();
 await until(() => messages().length === 20 && messages().at(-1).textContent.includes("ready for review"),

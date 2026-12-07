@@ -2,17 +2,21 @@
 import React from "react";
 import { DropdownMenu as Menu } from "radix-ui";
 
-// DropdownMenu displays the supplied actions under a single named trigger.
-export function DropdownMenu({ label, trigger, children }: {
+// DropdownMenu displays actions and can open a follow-up after focus returns to its trigger.
+export function DropdownMenu({ label, trigger, children, onClosed }: {
   label: string;
   trigger: React.ReactNode;
   children: React.ReactNode;
+  onClosed?: () => void;
 }) {
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger className="workspace-link" aria-label={label}>{trigger}</Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content className="workspace-options-panel" sideOffset={5} align="end">{children}</Menu.Content>
+        <Menu.Content className="workspace-options-panel" sideOffset={5} align="end"
+          onCloseAutoFocus={onClosed === undefined ? undefined : () => queueMicrotask(onClosed)}>
+          {children}
+        </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
   );

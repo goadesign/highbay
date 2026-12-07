@@ -68,6 +68,8 @@ export function ModalDialog({
       return;
     }
     const handleClose = () => {
+      // A close event may arrive after the same dialog has been opened again.
+      if (dialog.open) return;
       dialog.returnValue = "";
       onCloseRef.current();
     };

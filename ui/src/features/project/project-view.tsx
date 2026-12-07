@@ -69,6 +69,9 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
 interface ProjectHomeProps {
   workspace: WorkspaceOverview;
   composer: React.ReactNode;
+  build: React.ReactNode;
+  setAside: React.ReactNode;
+  mergeChecks: readonly { id: string; title: string; run: () => void; disabled: boolean }[];
   onNavigate: (address: WorkspaceAddress) => void;
   onRetry: () => void;
 }
@@ -77,10 +80,6 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
   brief_saved: "Brief saved · Waiting for the Architect",
   reading: "Being drafted",
   proposal: "Proposal",
-  agreed: "Design agreed",
-  queued: "Queued",
-  building: "Building",
-  verified: "Verification passed",
   merged: "Merged",
 };
 
@@ -92,14 +91,10 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
 ];
 
 // ProjectHome shows bands only when they contain real work.
-export function ProjectHome({ workspace, composer, onNavigate, onRetry }: ProjectHomeProps) {
+export function ProjectHome({ workspace, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
   const verdict = workspace.waiting.find(({ request }) => request.type === "verdict")?.request;
-  const bands = [
-    { label: "Designing", rows: workspace.designing },
-    { label: "In the build", rows: workspace.building },
-    { label: "Merged", rows: workspace.merged },
-  ].filter(({ rows }) => rows.length > 0);
-  if (bands.length === 0 && workspace.unreadable.length === 0) {
+  if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
+    workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
     return <main className="workspace-main workspace-first">
       {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
       {composer}
@@ -112,57 +107,59 @@ export function ProjectHome({ workspace, composer, onNavigate, onRetry }: Projec
           onNavigate={onNavigate}>{label}</WorkspaceLink>)}
       </nav>}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
-      {bands.map(({ label, rows }) => (
-        <section key={label} aria-label={label}>
-          <h2>{label}</h2>
-          <ul className="workspace-rows">
-            {rows.map((change) => (
-              <ProjectChangeRow key={change.change_id} change={change} state={changeStates[change.state]}
-                agreedRevision={label === "In the build" && workspace.open_build?.change_id === change.change_id
-                  ? workspace.open_build.request_revision : undefined}
-                verdictRunID={verdict?.type === "verdict" && verdict.value.change_id === change.change_id
-                  ? verdict.value.run_id : undefined}
-                onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {workspace.designing.length === 0 ? null : <section aria-label="Designing">
+        <h2>Designing</h2>
+        <ul className="workspace-rows">{workspace.designing.map((change) => <ProjectChangeRow key={change.change_id}
+          change={change} state={changeStates[change.state]} onNavigate={onNavigate} />)}</ul>
+      </section>}
+      {build}
       <section>{composer}</section>
+      {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section aria-label="Merged">
+        <h2>Merged</h2>
+        {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}
+          change={change} onNavigate={onNavigate}
+          verdictRunID={verdict?.type === "verdict" && verdict.value.change_id === change.change_id ? verdict.value.run_id : undefined} />)}</ul>}
+        {mergeChecks.length === 0 ? null : <div className="workspace-actions">
+          {mergeChecks.map(({ id, title, run, disabled }) => <Button key={id} variant="secondary" onClick={run} disabled={disabled}>
+            Run checks again for {title}
+          </Button>)}
+        </div>}
+      </section>}
+      {setAside}
     </main>
   );
 }
 
-function ProjectChangeRow({ change, state, agreedRevision, verdictRunID, onNavigate }: {
+function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
-  state: string;
-  agreedRevision?: string;
+  state?: string;
   verdictRunID?: string;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return (
     <li>
       <WorkspaceLink address={verdictRunID === undefined
-        ? { kind: "change", id: change.change_id, proposal: agreedRevision === undefined ? undefined : { revision: agreedRevision } }
+        ? { kind: "change", id: change.change_id }
         : { kind: "verdict", id: change.change_id, runID: verdictRunID }} onNavigate={onNavigate}>
         <strong>{change.summary}</strong>
-        <span>{state}</span>
+        {state === undefined ? null : <span>{state}</span>}
       </WorkspaceLink>
     </li>
   );
 }
 
 // NeedsYou renders the same saved requests the workspace bar counts.
-export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onOpenChannel, onRetry }: {
+export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onOpenAgent, onOpenChannel, onRetry }: {
   workspace: WorkspaceOverview;
+  activeBuild?: { title: string; address: WorkspaceAddress; progress: string };
   disconnected: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenAgent: (role: TeamRoleState) => void;
   onOpenChannel: () => void;
   onRetry: () => void;
 }) {
-  const { waiting, unreadable, open_build: openBuild } = workspace;
+  const { waiting, unreadable } = workspace;
   const count = waiting.length;
-  const building = workspace.building.find((change) => change.change_id === openBuild?.change_id && change.state === "building");
   const reading = workspace.designing.filter((change) => change.state === "reading");
   const heading = count > 0
     ? count === 1 ? "One thing needs you." : `${smallCounts[count] ?? count} things need you.`
@@ -220,12 +217,11 @@ export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onO
         </ul>
       ) : null}
       <UnreadableChanges changes={unreadable} onNavigate={onNavigate} onRetry={onRetry} />
-      {count === 0 && (building !== undefined || reading.length > 0) ? (
+      {count === 0 && (activeBuild !== undefined || reading.length > 0) ? (
         <ul className="workspace-rows" aria-label="Work in progress">
-          {building === undefined ? null : <ProjectChangeRow change={building}
-            state={openBuild?.total_slices === undefined ? "Building" :
-              `${openBuild.checked_slices} of ${openBuild.total_slices} services checked`}
-            onNavigate={onNavigate} />}
+          {activeBuild === undefined ? null : <li><WorkspaceLink address={activeBuild.address} onNavigate={onNavigate}>
+            <strong>{activeBuild.title}</strong><span>{activeBuild.progress}</span>
+          </WorkspaceLink></li>}
           {reading.map((change) => (
             <ProjectChangeRow key={change.change_id} change={change} state="The Architect is drafting the proposal."
               onNavigate={onNavigate} />

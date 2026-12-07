@@ -1,14 +1,16 @@
 // Support info presents the observed project state and recent operations.
 import React, { useState } from "react";
-import { describeRoleChip } from "../../domain/roles";
+import { describeRoleChip, type ChangeTitle } from "../../domain/roles";
 import type { BrowserSession, TraceSpan, WorkspaceOverview } from "../../types";
 import { Button, ModalDialog } from "../../ui";
 
 /** SupportInfo copies the same named facts and operations shown in its report. */
-export function SupportInfo({ open, session, workspace, traces, refreshing, refreshed, error, disabled, onClose, onRefresh }: {
+export function SupportInfo({ open, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error, disabled, onClose, onRefresh }: {
   open: boolean;
   session: BrowserSession;
   workspace: WorkspaceOverview;
+  changes: readonly ChangeTitle[];
+  buildStatus?: string;
   traces: TraceSpan[];
   refreshing: boolean;
   refreshed: boolean;
@@ -18,22 +20,22 @@ export function SupportInfo({ open, session, workspace, traces, refreshing, refr
   onRefresh: () => void;
 }) {
   const [copyResult, setCopyResult] = useState<string>();
-  const active = [...workspace.designing, ...workspace.building];
+  const included = workspace.open_build?.target_progress?.target.agreements ?? [];
+  const waiting = new Set([...workspace.waiting_agreements, ...workspace.preparing_agreements].map((item) => item.change_id));
+  const active = new Set([...workspace.designing.map((item) => item.change_id), ...included.map((item) => item.change_id), ...waiting]);
   const bands = [
-    workspace.building.length > 0 ? `${workspace.building.length} in build` : "",
+    included.length > 0 ? `${included.length} in build` : "",
     workspace.designing.length > 0 ? `${workspace.designing.length} designing` : "",
+    waiting.size > 0 ? `${waiting.size} waiting` : "",
   ].filter(Boolean);
-  const build = workspace.open_build;
-  const activeBuild = build === undefined ? undefined : build.total_slices === undefined || build.checked_slices === undefined ?
-    "Building" : `Building · ${build.checked_slices} of ${build.total_slices} services checked`;
   const facts = [
     ["Project", session.project_name],
     ["Highbay version", session.version],
     ["Target branch", workspace.target_branch],
-    ["Changes", active.length === 0 ? undefined : `${active.length} active · ${bands.join(", ")}`],
-    ["Active build", activeBuild],
+    ["Changes", active.size === 0 ? undefined : `${active.size} active · ${bands.join(", ")}`],
+    ["Active build", buildStatus],
     ["Roles", workspace.team.roles.map((role) => {
-      const { title, statusLabel } = describeRoleChip(role, role.role, active);
+      const { title, statusLabel } = describeRoleChip(role, role.role, changes);
       return (role.service_key === undefined ? title : `${title} · ${role.service_key}`) + ": " + statusLabel;
     }).join(" · ")],
   ].filter((fact): fact is [string, string] => fact[1] !== undefined && fact[1] !== "");
