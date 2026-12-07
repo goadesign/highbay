@@ -1,0 +1,486 @@
+// These tests follow the served browser controls that change an exact build or proposal.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/require"
+)
+
+// buildOperationsPageFixture exposes the visible results of the build actions.
+// The control plane's operation tests exercise whether those actions are eligible.
+type buildOperationsPageFixture struct {
+	*ControlPlane
+	mu        sync.Mutex
+	progress  *genhighbay.BuildTargetProgress
+	merged    *genhighbay.BuildTarget
+	summaries []*genhighbay.AgreedChangeSummary
+	aside     bool
+	waiting   bool
+}
+
+// buildProposalPageFixture keeps the selected proposals on their saved revisions,
+// with an observed build target whose acceptance the browser can read back.
+type buildProposalPageFixture struct {
+	*ControlPlane
+	mu          sync.Mutex
+	progress    *genhighbay.BuildTargetProgress
+	summaries   []*genhighbay.AgreedChangeSummary
+	earlier     *genhighbay.ChangeCard
+	latest      *genhighbay.ChangeCard
+	refuseStart bool
+}
+
+// TestViewsPageActsOnTheBuildItShows follows preparation, pause, rebuild,
+// set aside, restore, and another check of an earlier merge through the page.
+func TestViewsPageActsOnTheBuildItShows(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	const title = "Cap shipment refunds"
+	card := mustPropose(t, cp, guide, "shipments", title, refundAnalysis(title))
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples,
+	})
+	require.NoError(t, err)
+	const laterTitle = "Notify customers about refunds"
+	later := mustPropose(t, cp, guide, "notifications", laterTitle, refundAnalysis(laterTitle))
+	laterAgreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: later.ChangeID, RequestRevision: later.RequestRevision,
+		Answers: map[string]string{}, Examples: later.Examples,
+	})
+	require.NoError(t, err)
+	preparing, summaries := viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
+	preparing.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{})
+	merged := *preparing.Target
+	merged.ID = genhighbay.BuildTargetID(strings.Repeat("e", 32))
+	preparing.Target.Agreements = append(preparing.Target.Agreements, &genhighbay.BuildAgreement{
+		ChangeID: laterAgreed.ChangeID, RequestRevision: laterAgreed.RequestRevision,
+	})
+	summaries = append(summaries, &genhighbay.AgreedChangeSummary{
+		ChangeID: laterAgreed.ChangeID, RequestRevision: laterAgreed.RequestRevision, Summary: laterTitle,
+	})
+	fixture := &buildOperationsPageFixture{
+		ControlPlane: cp, progress: preparing, merged: &merged, summaries: summaries,
+	}
+	ps := startPageServer(t, fixture)
+	ps.act("finish-preparation", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		ready := *fixture.progress
+		ready.Setup = &genhighbay.BuildTargetSetup{
+			Progress: genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{}),
+		}
+		fixture.progress = &ready
+	})
+	runPageScript(t, ps, map[string]any{
+		"target": preparing.Target.ID, "mergedTarget": merged.ID,
+		"change": agreed.ChangeID, "revision": agreed.RequestRevision, "title": title, "laterTitle": laterTitle,
+		"rebuiltTarget": strings.Repeat("b", 32),
+	}, `
+const button = (page, text, root = "") => page.$$(root + " button").find(b => b.textContent.trim() === text);
+const clickButton = async (page, text, root) => {
+  const action = await until(() => {
+    const item = button(page, text, root);
+    return item && !item.disabled && item;
+  }, "the page did not offer " + text);
+  action.click();
+};
+const menu = async (page, name, choice) => {
+  const trigger = await until(() => page.$('button[aria-label="' + name + '"]'), name + " did not appear");
+  trigger.focus();
+  trigger.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+  const item = await until(() => page.$$('[role="menuitem"]').find(el => el.textContent === choice), choice + " did not appear");
+  item.click();
+};
+const openBuild = link => openPage(origin, {link, search: "?view=build"});
+let page = await openBuild(input.link);
+await until(() => page.text("main h1") === "Preparing the build", "the unfinished target did not appear");
+const pause = await until(() => page.$('button[aria-label="Pause build"]'), "the preparing build could not be paused");
+pause.click();
+const pausePath = "/build/target/" + input.target + "/pause";
+expect(page.sent("POST", pausePath).length === 0, "opening the pause dialog paused the build");
+await clickButton(page, "Pause build", "#pause-build[open]");
+await until(() => page.sent("POST", pausePath).length === 1, "pause did not name the preparing target");
+await until(() => page.text("main h1") === "Build paused", "the paused target did not appear");
+page.close();
+
+await control(origin, "act", {key: "finish-preparation"});
+page = await openBuild(input.link + "-1");
+await until(() => page.text("main h1") === "Build paused", "the paused target was lost when reopening Build");
+await menu(page, "Build options", "Rebuild from scratch");
+const rebuild = await until(() => page.$("#rebuild-from-scratch[open]"), "rebuild did not ask for confirmation");
+expect(rebuild.textContent.includes(input.title) && rebuild.querySelector("code")?.textContent === "main",
+  "the rebuild dialog did not show the saved agreement and source");
+const rebuildPath = "/build/target/" + input.target + "/rebuild";
+expect(page.sent("POST", rebuildPath).length === 0, "opening the rebuild dialog rebuilt the target");
+await clickButton(page, "Rebuild from scratch", "#rebuild-from-scratch[open]");
+await until(() => page.sent("POST", rebuildPath).length === 1, "rebuild did not name the current target");
+await until(() => page.text("main h1") === "Preparing the build", "the accepted rebuild did not appear");
+expect(page.text(".build-membership").includes(input.title), "the rebuilt target lost its agreement");
+page.close();
+
+const endingConfirmations = [];
+const openSetAside = async page => {
+  await menu(page, "Actions for " + input.title, "Set aside");
+  const aside = await until(() => page.$("#build-set-aside[open]"), "set aside did not ask for confirmation");
+  endingConfirmations.push(aside.textContent);
+};
+page = await openPage(origin, {link: input.link + "-2"});
+await until(() => page.text('[aria-label="Active agreements"]').includes(input.laterTitle), "Project lost the second agreement");
+await openSetAside(page);
+page.close();
+
+page = await openBuild(input.link + "-3");
+await until(() => page.text(".build-membership").includes(input.laterTitle), "Build lost the second agreement");
+await openSetAside(page);
+expect(endingConfirmations.every(text => text.includes("This build will end.") && text.includes("depend on it") &&
+  text.includes("working copies and commits")), "Project or Build misstated the consequence of setting aside the first agreement");
+expect(page.sent("POST", "/build/set-aside").length === 0, "opening the confirmation set the agreement aside");
+await clickButton(page, "Set aside", "#build-set-aside[open]");
+const setAside = await until(() => page.sent("POST", "/build/set-aside")[0], "the browser did not set the agreement aside");
+expect(setAside.body.agreement.change_id === input.change && setAside.body.agreement.request_revision === input.revision &&
+  setAside.body.from.kind === "current_target" && setAside.body.from.target_id === input.rebuiltTarget,
+  "set aside did not name the exact agreement and the rebuilt target");
+await until(() => page.text("main").includes("The build ended."), "the page did not return to the project after the build ended");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-4"});
+await clickButton(page, "Set aside (1)");
+const restore = await until(() => page.$('#project-set-aside:not([hidden]) button[aria-label="Resume ' + input.title + '"]'),
+  "the saved agreement could not be resumed from the project");
+restore.click();
+const restored = await until(() => page.sent("POST", "/build/set-aside/restore")[0], "resume did not restore the set-aside agreement");
+expect(restored.body.change_id === input.change && restored.body.request_revision === input.revision,
+  "resume did not name the exact saved agreement");
+await until(() => !button(page, "Set aside (1)") && page.text('section[aria-label="Agreed for the next build"]').includes(input.title),
+  "the restored agreement did not move to the project’s waiting list");
+await clickButton(page, "Run checks again for " + input.title);
+const retryPath = "/build/target/" + input.mergedTarget + "/check-again";
+await until(() => page.sent("POST", retryPath).length === 1, "checking again did not use the earlier merged target");
+await until(() => page.text("main h1") === "Running tests against the assembled build", "the new checks did not open on Build");
+page.close();
+`)
+}
+
+// TestViewsPageDefersTheExactBuildProposal reopens the browser after Not now.
+// The owner no longer owes a review, and the same proposal stays available from Build.
+func TestViewsPageDefersTheExactBuildProposal(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, true)
+	latest := fixture.latest
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": latest.ChangeID, "revision": latest.RequestRevision, "title": latest.Summary,
+	}, `
+const proposalURL = "?change=" + input.change + "&revision=" + input.revision;
+let page = await openPage(origin, {link: input.link, search: proposalURL});
+const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now"),
+  "the ready proposal offered no way to postpone review");
+await until(() => page.text(".workspace-count") !== "", "the proposal did not appear in Needs you before deferral");
+notNow.click();
+const request = await until(() => page.sent("POST", "/changes/" + input.change + "/defer")[0], "Not now did not defer the proposal");
+expect(request.body.request_revision === input.revision, "Not now did not name the revision being read");
+expect(page.sent("POST", "/changes/confirm").length === 0 && page.sent("POST", "/build/target").length === 0,
+  "postponing the review agreed to the proposal or changed the build");
+await until(() => page.$('main[data-view="build"]'), "the active Build did not return after deferral");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-1", search: "?view=build"});
+const proposal = await until(() => page.$('.build-waiting a[href="/views' + proposalURL + '"]'),
+  "the same proposal could not be reopened after deferral");
+expect(!page.$(".workspace-count"), "the postponed proposal returned to Needs you after reload");
+proposal.click();
+await until(() => page.text("main h1") === input.title, "the exact deferred proposal did not reopen");
+page.close();
+`)
+}
+
+// TestViewsPageAgreesBeforeAddingACombinedDesign confirms each proposal in
+// design order and adds the revisions returned by those confirmations.
+func TestViewsPageAgreesBeforeAddingACombinedDesign(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, true)
+	fixture.earlier = saveBuildPageProposal(t, fixture.ControlPlane, "pickup", "Send a pickup receipt", "b")
+	latest, earlier := fixture.latest, fixture.earlier
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": latest.ChangeID, "revision": latest.RequestRevision, "title": latest.Summary,
+		"earlierChange": earlier.ChangeID, "earlierRevision": earlier.RequestRevision, "earlierTitle": earlier.Summary,
+		"target": fixture.progress.Target.ID,
+	}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&revision=" + input.revision});
+const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and update build" && !button.disabled),
+  "the combined design did not offer agreement");
+const earlier = page.$$('.proposal-agreement a').find(link => link.textContent === input.earlierTitle);
+expect(earlier && earlier.search.includes(input.earlierRevision), "the included earlier proposal did not link to its exact revision");
+agree.click();
+const add = await until(() => {
+  const refused = page.sent("POST", "/changes/confirm").find(item => item.status >= 400);
+  return refused || page.sent("POST", "/build/target")[0];
+}, "the agreements were not added");
+expect(add.path === "/build/target", "confirmation was refused: " + add.answer);
+const confirm = page.sent("POST", "/changes/confirm");
+expect(confirm.length === 2 && confirm[0].body.change_id === input.earlierChange && confirm[1].body.change_id === input.change &&
+  confirm[0].body.request_revision === input.earlierRevision && confirm[1].body.request_revision === input.revision,
+  "the browser did not confirm the exact proposals in design order");
+expect(add.body.base.kind === "current_target" && add.body.base.target_id === input.target,
+  "the combined add did not compare the target the proposal was read against");
+const saved = confirm.map(item => JSON.parse(item.answer));
+expect(add.body.agreements.length === 2 && add.body.agreements.every((agreement, i) =>
+  agreement.change_id === saved[i].change_id && agreement.request_revision === saved[i].request_revision),
+  "add did not use the exact agreements returned by confirmation");
+await until(() => page.text(".build-membership").includes(input.title) && page.text(".build-membership").includes(input.earlierTitle),
+  "the active build did not show both new agreements");
+page.close();
+`)
+}
+
+// TestViewsPageRetriesARefusedStartWithoutAgreeingAgain checks that a known
+// pre-admission refusal keeps the saved design and retries only Add.
+func TestViewsPageRetriesARefusedStartWithoutAgreeingAgain(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, false)
+	fixture.refuseStart = true
+	latest := fixture.latest
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{"change": latest.ChangeID, "revision": latest.RequestRevision}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&revision=" + input.revision});
+const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the first build could not be started");
+agree.click();
+const retry = await until(() => page.sent("POST", "/changes/confirm").find(item => item.status >= 400) ||
+    page.$$("main button").find(button => button.textContent === "Retry build now" && !button.disabled),
+  "the refused admission did not offer a retry");
+expect(retry.textContent, "confirmation was refused: " + retry.answer);
+expect(page.text("main").includes("Your agreement is saved.") && page.text("main").includes("Commit the project work before starting the build."),
+  "the refusal did not leave the saved agreement visible with the next step");
+const first = page.sent("POST", "/build/target")[0];
+const [confirmation] = page.sent("POST", "/changes/confirm");
+expect(first?.body.base.kind === "no_open_build" &&
+  first.body.agreements[0].request_revision === JSON.parse(confirmation.answer).request_revision,
+  "the refused start did not name the saved agreement");
+retry.click();
+await until(() => page.$('main[data-view="build"]') && page.sent("POST", "/build/target").length === 2,
+  "the retry did not start the agreed build");
+expect(JSON.stringify(page.sent("POST", "/build/target")[1].body) === JSON.stringify(first.body),
+  "retry did not send the same agreement and launch choices");
+expect(page.sent("POST", "/changes/confirm").length === 1, "retry confirmed the already-saved proposal again");
+page.close();
+`)
+}
+
+// GetWorkspace reports the saved placement of the agreement and the target
+// after each action. The merged target remains available while Build is closed.
+func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	agreement := fixture.merged.Agreements[0]
+	workspace.AgreementSummaries = fixture.summaries
+	workspace.ReadyAgreements, workspace.WaitingAgreements = nil, nil
+	if fixture.progress != nil {
+		members := fixture.progress.Target.Agreements
+		last := members[len(members)-1]
+		workspace.OpenBuild = &genhighbay.WorkspaceOpenBuild{
+			ChangeID: last.ChangeID, RequestRevision: last.RequestRevision,
+			StartedAt: time.Unix(1, 0).UTC().Format(time.RFC3339), TargetProgress: fixture.progress,
+		}
+	} else {
+		workspace.CheckableMerges = []*genhighbay.BuildTarget{fixture.merged}
+	}
+	if fixture.aside {
+		workspace.SetAsideAgreements = []*genhighbay.BuildAgreement{agreement}
+	}
+	if fixture.waiting {
+		workspace.WaitingAgreements = []*genhighbay.BuildAgreement{agreement}
+	}
+	return workspace, nil
+}
+
+// PauseBuild makes the existing preparation target read back as paused.
+func (fixture *buildOperationsPageFixture) PauseBuild(
+	context.Context, *genhighbay.PauseBuildPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	paused := *fixture.progress
+	paused.Paused = true
+	fixture.progress = &paused
+	return fixture.progress, nil
+}
+
+// RebuildFromScratch exposes a different preparing target with the same agreement.
+func (fixture *buildOperationsPageFixture) RebuildFromScratch(
+	context.Context, *genhighbay.RebuildFromScratchPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	rebuilt, target := *fixture.progress, *fixture.progress.Target
+	target.ID = genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	rebuilt.Target = &target
+	rebuilt.Paused = false
+	rebuilt.Setup = &genhighbay.BuildTargetSetup{
+		Progress: genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{}),
+	}
+	fixture.progress = &rebuilt
+	return fixture.progress, nil
+}
+
+// SetAsideChange ends the one-agreement target and returns its new placement.
+func (fixture *buildOperationsPageFixture) SetAsideChange(
+	ctx context.Context, _ *genhighbay.SetAsideChangePayload,
+) (*genhighbay.WorkspaceOverview, error) {
+	fixture.mu.Lock()
+	fixture.aside, fixture.progress = true, nil
+	fixture.mu.Unlock()
+	return fixture.GetWorkspace(ctx)
+}
+
+// RestoreSetAsideChange puts the agreement back in the waiting list.
+func (fixture *buildOperationsPageFixture) RestoreSetAsideChange(
+	ctx context.Context, _ *genhighbay.BuildAgreement,
+) (*genhighbay.WorkspaceOverview, error) {
+	fixture.mu.Lock()
+	fixture.aside, fixture.waiting = false, true
+	fixture.mu.Unlock()
+	return fixture.GetWorkspace(ctx)
+}
+
+// RunChecksAgain exposes a verifying target for the earlier merge.
+func (fixture *buildOperationsPageFixture) RunChecksAgain(
+	context.Context, *genhighbay.RunChecksAgainPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	summary := fixture.summaries[0]
+	checking, _ := viewsBuildTargetFixture(summary.ChangeID, summary.RequestRevision, summary.Summary, "main")
+	checking.Target.ID = genhighbay.BuildTargetID(strings.Repeat("c", 32))
+	checking.VerifyingRunID = new("run-for-earlier-merge")
+	fixture.progress = checking
+	fixture.waiting = false
+	return fixture.progress, nil
+}
+
+// newBuildProposalPageFixture provides an evaluated proposal, with an optional
+// separate earlier agreement already in the build.
+func newBuildProposalPageFixture(t *testing.T, withBuild bool) *buildProposalPageFixture {
+	t.Helper()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	fixture := &buildProposalPageFixture{ControlPlane: cp}
+	if withBuild {
+		const title = "Track shipments"
+		initial := mustPropose(t, cp, asCaller(pageOwner, CallerGuide), "shipments", title, refundAnalysis(title))
+		agreed, err := cp.ConfirmIntent(asCaller(pageOwner, CallerUser), &genhighbay.ConfirmIntentPayload{
+			ChangeID: initial.ChangeID, RequestRevision: initial.RequestRevision, Examples: initial.Examples,
+			Answers: map[string]string{},
+		})
+		require.NoError(t, err)
+		fixture.progress, fixture.summaries = viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
+	}
+	fixture.latest = saveBuildPageProposal(t, cp, "returns", "Notify customers about returns", "c")
+	return fixture
+}
+
+// saveBuildPageProposal attaches an evaluated Story to an exact saved proposal.
+func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string) *genhighbay.ChangeCard {
+	t.Helper()
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = nil
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat(key, 32), id, evaluation)
+	analysis := studioCP1Analysis()
+	analysis.Summary = title
+	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), &genhighbay.ProposeChangePayload{
+		ChangeID: id, Prompt: title, Analysis: analysis, StoryRefreshOpID: &op,
+	})
+	require.NoError(t, err)
+	_, err = cp.SubmitDesignReview(asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: id, ReviewedRevision: card.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	return card
+}
+
+// GetStudioSnapshot describes the earlier proposal included by the exact
+// combined design without making the test run the Architect.
+func (fixture *buildProposalPageFixture) GetStudioSnapshot(
+	ctx context.Context, payload *genhighbay.GetStudioSnapshotPayload,
+) (*genhighbay.StudioSnapshot, error) {
+	snapshot, err := fixture.ControlPlane.GetStudioSnapshot(ctx, payload)
+	if err != nil {
+		return nil, err
+	}
+	if fixture.earlier != nil && payload.ChangeID != nil && *payload.ChangeID == fixture.latest.ChangeID &&
+		snapshot.SubjectKind == "proposal" {
+		snapshot.BasedOn = []*genhighbay.ChangeRevision{{
+			ChangeID: fixture.earlier.ChangeID, RequestRevision: fixture.earlier.RequestRevision,
+		}}
+	}
+	return snapshot, nil
+}
+
+// GetWorkspace exposes the accepted target alongside the owner’s real saved
+// proposal and agreement lists.
+func (fixture *buildProposalPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if fixture.progress != nil {
+		agreements := fixture.progress.Target.Agreements
+		latest := agreements[len(agreements)-1]
+		workspace.OpenBuild = &genhighbay.WorkspaceOpenBuild{
+			ChangeID: latest.ChangeID, RequestRevision: latest.RequestRevision, TargetProgress: fixture.progress,
+			StartedAt: time.Unix(1, 0).UTC().Format(time.RFC3339),
+		}
+		workspace.AgreementSummaries = append(workspace.AgreementSummaries, fixture.summaries...)
+		workspace.ReadyAgreements = nil
+		workspace.WaitingAgreements = nil
+	}
+	return workspace, nil
+}
+
+// AddToBuild refuses the first start when requested and exposes the exact
+// membership of a successful addition in subsequent workspace reads.
+func (fixture *buildProposalPageFixture) AddToBuild(
+	ctx context.Context, payload *genhighbay.AddToBuildPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if fixture.refuseStart {
+		fixture.refuseStart = false
+		return nil, genhighbay.MakeUnprocessable(errors.New("Commit the project work before starting the build."))
+	}
+	latest := payload.Agreements[len(payload.Agreements)-1]
+	progress, _ := viewsBuildTargetFixture(latest.ChangeID, latest.RequestRevision, fixture.latest.Summary, "main")
+	progress.Target.ID = genhighbay.BuildTargetID(strings.Repeat("d", 32))
+	progress.Target.Agreements = payload.Agreements
+	if fixture.progress != nil {
+		progress.Target.Agreements = append(append([]*genhighbay.BuildAgreement{}, fixture.progress.Target.Agreements...), payload.Agreements...)
+	}
+	for _, agreement := range payload.Agreements {
+		card, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: agreement.ChangeID})
+		if err != nil {
+			return nil, err
+		}
+		fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
+			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision, Summary: card.Summary,
+		})
+	}
+	fixture.progress = progress
+	return fixture.progress, nil
+}

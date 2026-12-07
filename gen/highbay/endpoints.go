@@ -69,7 +69,6 @@ type Endpoints struct {
 	BeginChange                 goa.Endpoint
 	GetBrief                    goa.Endpoint
 	RecordBriefOutcomes         goa.Endpoint
-	StartBuild                  goa.Endpoint
 	DropBuild                   goa.Endpoint
 	GetBuild                    goa.Endpoint
 	GetTestFindings             goa.Endpoint
@@ -80,8 +79,16 @@ type Endpoints struct {
 	WaitForTestWriterAssignment goa.Endpoint
 	GetTestWriterAssignment     goa.Endpoint
 	ReportTestsFinished         goa.Endpoint
-	SetBuildQueue               goa.Endpoint
-	SetBuildPaused              goa.Endpoint
+	DeferProposal               goa.Endpoint
+	AddToBuild                  goa.Endpoint
+	PauseBuild                  goa.Endpoint
+	ResumeBuild                 goa.Endpoint
+	FinishBuildSetup            goa.Endpoint
+	StartBuildWorkers           goa.Endpoint
+	SetAsideChange              goa.Endpoint
+	RestoreSetAsideChange       goa.Endpoint
+	RebuildFromScratch          goa.Endpoint
+	RunChecksAgain              goa.Endpoint
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
 	AnswerDecision              goa.Endpoint
@@ -167,7 +174,6 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                 NewBeginChangeEndpoint(s),
 		GetBrief:                    NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:         NewRecordBriefOutcomesEndpoint(s),
-		StartBuild:                  NewStartBuildEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
 		GetBuild:                    NewGetBuildEndpoint(s),
 		GetTestFindings:             NewGetTestFindingsEndpoint(s),
@@ -178,8 +184,16 @@ func NewEndpoints(s Service) *Endpoints {
 		WaitForTestWriterAssignment: NewWaitForTestWriterAssignmentEndpoint(s),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentEndpoint(s),
 		ReportTestsFinished:         NewReportTestsFinishedEndpoint(s),
-		SetBuildQueue:               NewSetBuildQueueEndpoint(s),
-		SetBuildPaused:              NewSetBuildPausedEndpoint(s),
+		DeferProposal:               NewDeferProposalEndpoint(s),
+		AddToBuild:                  NewAddToBuildEndpoint(s),
+		PauseBuild:                  NewPauseBuildEndpoint(s),
+		ResumeBuild:                 NewResumeBuildEndpoint(s),
+		FinishBuildSetup:            NewFinishBuildSetupEndpoint(s),
+		StartBuildWorkers:           NewStartBuildWorkersEndpoint(s),
+		SetAsideChange:              NewSetAsideChangeEndpoint(s),
+		RestoreSetAsideChange:       NewRestoreSetAsideChangeEndpoint(s),
+		RebuildFromScratch:          NewRebuildFromScratchEndpoint(s),
+		RunChecksAgain:              NewRunChecksAgainEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		AnswerDecision:              NewAnswerDecisionEndpoint(s),
@@ -255,7 +269,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
-	e.StartBuild = m(e.StartBuild)
 	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
 	e.GetTestFindings = m(e.GetTestFindings)
@@ -266,8 +279,16 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.WaitForTestWriterAssignment = m(e.WaitForTestWriterAssignment)
 	e.GetTestWriterAssignment = m(e.GetTestWriterAssignment)
 	e.ReportTestsFinished = m(e.ReportTestsFinished)
-	e.SetBuildQueue = m(e.SetBuildQueue)
-	e.SetBuildPaused = m(e.SetBuildPaused)
+	e.DeferProposal = m(e.DeferProposal)
+	e.AddToBuild = m(e.AddToBuild)
+	e.PauseBuild = m(e.PauseBuild)
+	e.ResumeBuild = m(e.ResumeBuild)
+	e.FinishBuildSetup = m(e.FinishBuildSetup)
+	e.StartBuildWorkers = m(e.StartBuildWorkers)
+	e.SetAsideChange = m(e.SetAsideChange)
+	e.RestoreSetAsideChange = m(e.RestoreSetAsideChange)
+	e.RebuildFromScratch = m(e.RebuildFromScratch)
+	e.RunChecksAgain = m(e.RunChecksAgain)
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.AnswerDecision = m(e.AnswerDecision)
@@ -756,15 +777,6 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewStartBuildEndpoint returns an endpoint function that calls the method
-// "start_build" of service "highbay".
-func NewStartBuildEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*StartBuildPayload)
-		return s.StartBuild(ctx, p)
-	}
-}
-
 // NewDropBuildEndpoint returns an endpoint function that calls the method
 // "drop_build" of service "highbay".
 func NewDropBuildEndpoint(s Service) goa.Endpoint {
@@ -853,21 +865,93 @@ func NewReportTestsFinishedEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewSetBuildQueueEndpoint returns an endpoint function that calls the method
-// "set_build_queue" of service "highbay".
-func NewSetBuildQueueEndpoint(s Service) goa.Endpoint {
+// NewDeferProposalEndpoint returns an endpoint function that calls the method
+// "defer_proposal" of service "highbay".
+func NewDeferProposalEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*SetBuildQueuePayload)
-		return s.SetBuildQueue(ctx, p)
+		p := req.(*ChangeRevision)
+		return s.DeferProposal(ctx, p)
 	}
 }
 
-// NewSetBuildPausedEndpoint returns an endpoint function that calls the method
-// "set_build_paused" of service "highbay".
-func NewSetBuildPausedEndpoint(s Service) goa.Endpoint {
+// NewAddToBuildEndpoint returns an endpoint function that calls the method
+// "add_to_build" of service "highbay".
+func NewAddToBuildEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*SetBuildPausedPayload)
-		return s.SetBuildPaused(ctx, p)
+		p := req.(*AddToBuildPayload)
+		return s.AddToBuild(ctx, p)
+	}
+}
+
+// NewPauseBuildEndpoint returns an endpoint function that calls the method
+// "pause_build" of service "highbay".
+func NewPauseBuildEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PauseBuildPayload)
+		return s.PauseBuild(ctx, p)
+	}
+}
+
+// NewResumeBuildEndpoint returns an endpoint function that calls the method
+// "resume_build" of service "highbay".
+func NewResumeBuildEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ResumeBuildPayload)
+		return s.ResumeBuild(ctx, p)
+	}
+}
+
+// NewFinishBuildSetupEndpoint returns an endpoint function that calls the
+// method "finish_build_setup" of service "highbay".
+func NewFinishBuildSetupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*FinishBuildSetupPayload)
+		return s.FinishBuildSetup(ctx, p)
+	}
+}
+
+// NewStartBuildWorkersEndpoint returns an endpoint function that calls the
+// method "start_build_workers" of service "highbay".
+func NewStartBuildWorkersEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartBuildWorkersPayload)
+		return s.StartBuildWorkers(ctx, p)
+	}
+}
+
+// NewSetAsideChangeEndpoint returns an endpoint function that calls the method
+// "set_aside_change" of service "highbay".
+func NewSetAsideChangeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SetAsideChangePayload)
+		return s.SetAsideChange(ctx, p)
+	}
+}
+
+// NewRestoreSetAsideChangeEndpoint returns an endpoint function that calls the
+// method "restore_set_aside_change" of service "highbay".
+func NewRestoreSetAsideChangeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*BuildAgreement)
+		return s.RestoreSetAsideChange(ctx, p)
+	}
+}
+
+// NewRebuildFromScratchEndpoint returns an endpoint function that calls the
+// method "rebuild_from_scratch" of service "highbay".
+func NewRebuildFromScratchEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RebuildFromScratchPayload)
+		return s.RebuildFromScratch(ctx, p)
+	}
+}
+
+// NewRunChecksAgainEndpoint returns an endpoint function that calls the method
+// "run_checks_again" of service "highbay".
+func NewRunChecksAgainEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RunChecksAgainPayload)
+		return s.RunChecksAgain(ctx, p)
 	}
 }
 

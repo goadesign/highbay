@@ -156,11 +156,17 @@ agents read or act on each revision.
 
 ## Building
 
-Once you agree to a revision and start its build, Highbay prepares the
-design and generated code in an exact starting commit. A Builder works
-in an isolated Git working copy for each affected service. A separate
-Tester writes scenarios for the agreed flows. Highbay checks the design,
-contracts, and service boundaries against what you approved.
+**Agree and build** saves your agreement and starts work on the exact design.
+While a build is open, choose **Agree and update build** to add the agreement or
+**Agree for after this build** to keep the current work in force. An update can
+include several agreements in design order. Open **Build** to see which
+agreements the team is carrying out.
+
+Highbay generates code for the accepted design. Builders work in separate Git
+working copies for affected services, and a Tester writes scenarios for the
+agreed flows. When you update the build, Highbay carries committed work forward
+and checks it against the new design. A Builder's unfinished files stay in its
+working copy until it can take the new assignment.
 
 ### What a build adds
 
@@ -171,9 +177,11 @@ verification suite, that suite supplies its scenarios. See
 [Story flows and test generation](STORY_TEST_DESIGN.md) and
 [how builds own their working copies](ARCHITECTURE_PLAYBOOK.md#change-cards-and-builds).
 
-A build can reuse work that still applies after a failure or interruption.
-Highbay keeps the commits when a build is stopped. The next build is
-checked against its own agreed revision and test inputs.
+**Pause** stops the workers Highbay started and keeps their work. If a worker
+is still running in your own terminal, Highbay shows it so you can stop it
+there. **Resume** continues from the saved work. If setup stopped halfway,
+**Finish setup** retries the same accepted target. If a worker is unavailable
+after setup, **Start the agents** starts the missing workers for that target.
 
 ## Trying prompt wording on a live target
 

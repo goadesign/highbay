@@ -42,6 +42,8 @@ type (
 		systemEval *designeval.SystemEvaluation
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
+		// revisions is the saved design order observed when evaluating the draft.
+		revisions []draftDesignRevision
 	}
 	// storyRefreshKey identifies the owner's current Story refresh slot for a
 	// verified bound workspace directory identity.
@@ -101,6 +103,8 @@ type (
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
 		madeFrom *madeFromSnapshot
+		// revisions preserves the exact earlier designs available at this refresh.
+		revisions []draftDesignRevision
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
 		// diagnostic holds the safe failure or timeout message when state is
@@ -170,9 +174,16 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		c.workspaceMu.RUnlock()
 		return nil, err
 	}
+	revisions, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
+	if err != nil {
+		c.mu.RUnlock()
+		c.workspaceMu.RUnlock()
+		return nil, err
+	}
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
+		slices.Equal(current.revisions, revisions) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		res := storyRefreshResultFromOp(current, wsDir)
 		c.storyRefreshMu.Unlock()
@@ -196,6 +207,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		cancel:         cancel,
 		files:          files,
 		madeFrom:       &madeFromSnapshot{Start: madeFrom.Start, Entries: madeFrom.Entries},
+		revisions:      revisions,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
 	}
@@ -395,6 +407,7 @@ func (c *ControlPlane) adoptStoryRefresh(
 		architecture: op.architecture,
 		systemEval:   op.systemEval,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
+		revisions:    slices.Clone(op.revisions),
 	}, nil
 }
 

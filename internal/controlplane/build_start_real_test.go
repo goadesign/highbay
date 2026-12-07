@@ -52,7 +52,7 @@ func TestStartBuildUsesTheProductionCopy(t *testing.T) {
 	for _, subdir := range []string{".", "apps/shop"} {
 		t.Run(subdir, func(t *testing.T) {
 			repo, project, cp, card := studioProjectWithoutEvaluatorSums(t, subdir, studioOwner)
-			ready, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+			ready, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestStartBuildPreSaveInspectRefusals(t *testing.T) {
 			path := filepath.Join(repo, role.Folder)
 			require.NoError(t, os.WriteFile(path, []byte("occupied"), 0o600))
 
-			_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+			_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			assertRefused(t, err, "copy_folder_in_use")
@@ -127,7 +127,7 @@ func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 	}
 	finished := make(chan error, 1)
 	go func() {
-		_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+		_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		})
 		finished <- err
@@ -145,110 +145,6 @@ func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 	assertNoBuildSaved(t, cp, card.ChangeID)
 	assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
 	assert.Nil(t, team.lastRegisteredFolders())
-}
-
-// TestBuildAgainMakesMissingCopiesAtTheSavedBase verifies that a user can
-// restart after both linked copies disappeared and the project moved on.
-// The new attempt still synthesizes its base from the saved project commit.
-func TestBuildAgainMakesMissingCopiesAtTheSavedBase(t *testing.T) {
-	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
-	card := confirmTwoServiceBuild(t, cp, repo, "chg")
-	user := asCaller(studioOwner, CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
-	original := mustOpenBuildFile(t, cp)
-	for _, role := range []testwriter.Role{testwriter.BuilderSlotRole(0), testwriter.TestsRole} {
-		productionBuildGit(t, repo, "worktree", "remove", filepath.Join(repo, role.Folder))
-	}
-	writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "later\n"})
-	productionBuildGit(t, repo, "add", "later.txt")
-	productionBuildGit(t, repo, "commit", "--quiet", "-m", "Advance the project")
-	newHead := productionBuildGit(t, repo, "rev-parse", "HEAD")
-
-	restarted, err := startBuildAgain(t, cp, user, card.ChangeID, card.RequestRevision)
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildTeamOutcomeKindReady, restarted.Team.Kind())
-	next := mustOpenBuildFile(t, cp)
-	assert.NotEqual(t, original.AttemptID, next.AttemptID)
-	assert.Greater(t, next.Number, original.Number)
-	assert.Equal(t, original.Base, next.Base)
-	assert.NotEqual(t, newHead, next.Base)
-	g0 := next.BaseCommits[0]
-	assert.Equal(t, original.Base, productionBuildGit(t, repo, "rev-parse", g0+"^"))
-	assert.Equal(t, original.BaseCommits[0], productionBuildGit(t, repo, "rev-parse", testwriter.BaseBranch(original.Number, 0)))
-	for name, branch := range map[string]string{
-		testwriter.BuilderSlotRole(0).Folder: testwriter.SliceBranch(next.Number, "alpha"),
-		testwriter.TestsRole.Folder:          testwriter.TestsRole.Branch(next.Number),
-	} {
-		dir := filepath.Join(repo, name)
-		assert.Equal(t, g0, productionBuildGit(t, dir, "rev-parse", "HEAD"), "%s at the new g0", name)
-		assert.Equal(t, branch, productionBuildGit(t, dir, "symbolic-ref", "--short", "HEAD"))
-		assert.NoFileExists(t, filepath.Join(dir, "later.txt"))
-	}
-}
-
-// TestBuildNeverMovesAnExistingCopy verifies that restarting leaves changes
-// in both existing copies and defers test generation until an assignment read.
-func TestBuildNeverMovesAnExistingCopy(t *testing.T) {
-	t.Parallel()
-	repo, team, cp := newStudioBuildHarness(t)
-	card := confirmTwoServiceBuild(t, cp, repo, "chg")
-	user := asCaller(studioOwner, CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
-	originalRoles := team.lastRegisteredFolders()
-	tests := filepath.Join(repo, testwriter.TestsRole.Folder)
-	for _, role := range []testwriter.Role{testwriter.BuilderSlotRole(0), testwriter.TestsRole} {
-		dir := filepath.Join(repo, role.Folder)
-		productionBuildGit(t, dir, "switch", "--quiet", "-c", "mine-"+role.Folder[1:])
-		writeWorkspaceFiles(t, dir, map[string]string{"wip.txt": "wip\n"})
-	}
-	_, err = startBuildAgain(t, cp, user, card.ChangeID, card.RequestRevision)
-	require.NoError(t, err)
-	for _, role := range []testwriter.Role{testwriter.BuilderSlotRole(0), testwriter.TestsRole} {
-		dir := filepath.Join(repo, role.Folder)
-		assert.Equal(t, "mine-"+role.Folder[1:], productionBuildGit(t, dir, "symbolic-ref", "--short", "HEAD"))
-		assert.FileExists(t, filepath.Join(dir, "wip.txt"))
-	}
-	assert.NoDirExists(t, filepath.Join(tests, "eval", "gen"))
-	assert.Equal(t, originalRoles, team.lastRegisteredFolders())
-}
-
-// TestMakeCopyFailsAfterTheSave checks the caller receives the saved attempt
-// and its recovery action when a missing worker's copy cannot be recreated.
-func TestMakeCopyFailsAfterTheSave(t *testing.T) {
-	t.Parallel()
-	for _, role := range []testwriter.Role{testwriter.BuilderSlotRole(0), testwriter.TestsRole} {
-		t.Run(role.Folder, func(t *testing.T) {
-			repo, team, cp := newStudioBuildHarness(t)
-			card := confirmTwoServiceBuild(t, cp, repo, "chg")
-			user := asCaller(studioOwner, CallerUser)
-			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			})
-			require.NoError(t, err)
-			folder := filepath.Join(repo, role.Folder)
-			productionBuildGit(t, repo, "worktree", "lock", folder)
-			require.NoError(t, os.RemoveAll(folder))
-			team.register = func(context.Context, BuildFolders) error {
-				t.Fatal("a build with a missing required copy cannot register all its roles")
-				return nil
-			}
-
-			result, err := startBuildAgain(t, cp, user, card.ChangeID, card.RequestRevision)
-			require.NoError(t, err)
-			unavailable, ok := result.Team.AsUnavailable()
-			require.True(t, ok)
-			assert.Equal(t, genhighbay.BuildStartStep("Build this change again on the views page."), unavailable.Step)
-			assert.NotEqual(t, first.Build.StartedAt, result.Build.StartedAt)
-			assert.Equal(t, result.Build, mustStartedBuild(t, cp, user, card.ChangeID))
-		})
-	}
 }
 
 // studioProjectWithoutEvaluatorSums provides the agreed system and a test

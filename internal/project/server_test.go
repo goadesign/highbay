@@ -239,13 +239,16 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				}
 				// The views page's HTTP-only operations are not listed as tools.
 				httpOrResourceOnly := map[string]bool{
-					"golden_path": true, "model_diagram_writing": true, "get_workspace": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
+					"golden_path": true, "model_diagram_writing": true, "get_workspace": true, "wait_for_changes": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
 					"get_team": true, "start_team_agents": true, "hand_over_model_settings": true,
 					"get_team_conversation": true, "send_team_message": true, "restart_team_role": true,
 					"start_team_role": true, "set_team_agent_choice": true, "set_parallel_builder_limit": true,
 					"create_terminal_ticket": true, "attach_role_terminal": true,
 					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true, "approve_and_merge": true,
-					"set_build_queue": true, "set_build_paused": true,
+					"add_to_build": true, "pause_build": true, "resume_build": true, "finish_build_setup": true,
+					"defer_proposal":      true,
+					"start_build_workers": true, "set_aside_change": true, "restore_set_aside_change": true,
+					"rebuild_from_scratch": true, "run_checks_again": true,
 					"answer_decision": true, "save_diagram_layout": true, "write_baseline_layout": true,
 					"export_agreed_design_view": true, "submit_design_update": true, "open_design_document": true,
 					"cancel_design_update": true, "resolve_design_update": true, "undo_design_update": true,
@@ -532,6 +535,7 @@ type policyHTTPRequest struct{ operation, method, path, body string }
 func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []policyHTTPRequest {
 	commit := strings.Repeat("a", 40)
 	revision := card.RequestRevision
+	target := "/build/target/" + strings.Repeat("a", 32)
 	revise := fmt.Sprintf(`{"change_id":"change","request_revision":%q,"prompt":"Keep refunds bounded","revision_note":"Revise the change.","analysis":{"summary":"Bound refunds","ambiguities":[],"examples":[{"prior_id":"check_01","scenario":"refund","input_summary":"refund 10","expected_outcome":"refund 10","verification_kind":"deterministic"}],"removed_example_ids":[],"preserved_behaviors":[]}}`, revision)
 	return []policyHTTPRequest{
 		{"drop_build", http.MethodPost, "/changes/change/build/drop", `{"started_at":"2026-01-02T03:04:05Z"}`},
@@ -551,8 +555,16 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"open_views", http.MethodPost, "/views/open", ""},
 		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main"}`, revision, commit)},
 		{"approve_and_merge", http.MethodPost, "/changes/change/approve-and-merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main"}`, revision, commit)},
-		{"set_build_queue", http.MethodPut, "/builds/queue", `{"change_ids":[]}`},
-		{"set_build_paused", http.MethodPut, "/builds/paused", `{"paused":true}`},
+		{"add_to_build", http.MethodPost, "/build/target", fmt.Sprintf(`{"agreements":[{"change_id":"change","request_revision":%q}],"base":{"kind":"no_open_build"}}`, revision)},
+		{"defer_proposal", http.MethodPost, "/changes/change/defer", fmt.Sprintf(`{"request_revision":%q}`, revision)},
+		{"pause_build", http.MethodPost, target + "/pause", ""},
+		{"resume_build", http.MethodPost, target + "/resume", ""},
+		{"finish_build_setup", http.MethodPost, target + "/finish-setup", ""},
+		{"start_build_workers", http.MethodPost, target + "/start-workers", ""},
+		{"set_aside_change", http.MethodPost, "/build/set-aside", fmt.Sprintf(`{"agreement":{"change_id":"change","request_revision":%q},"from":{"kind":"waiting"}}`, revision)},
+		{"restore_set_aside_change", http.MethodPost, "/build/set-aside/restore", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
+		{"rebuild_from_scratch", http.MethodPost, target + "/rebuild", ""},
+		{"run_checks_again", http.MethodPost, target + "/check-again", ""},
 		{"golden_path", "GET", "/golden-path", ""},
 		{"model_diagram_writing", "GET", "/model-diagram-writing", ""},
 		{"propose_change", "POST", "/changes/propose", propose},
@@ -591,7 +603,6 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"list_changes", "GET", "/changes", ""},
 		{"get_workspace", http.MethodGet, "/workspace/overview", ""},
 		{"wait_for_changes", "GET", "/change-updates?since=version", ""},
-		{"start_build", "POST", "/changes/change/build", fmt.Sprintf(`{"request_revision":%q}`, revision)},
 		{"get_build", "GET", "/changes/change/build", ""},
 		{"get_test_findings", "GET", "/changes/change/build/findings", ""},
 		{"list_builder_assignments", "GET", "/assignments/builder", ""},

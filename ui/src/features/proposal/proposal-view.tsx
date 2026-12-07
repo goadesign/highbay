@@ -1,11 +1,12 @@
 // The proposal shows the evaluated design and keeps each action tied to the revision the person reads.
 import React, { useState } from "react";
-import { Button, DesignDiagram, Ledger, LedgerRow, LinkButton, ModalDialog, QuestionCard, type QuestionDraft } from "../../ui";
-import { designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
+import { Button, DesignDiagram, Ledger, LedgerRow, LinkButton, ModalDialog, QuestionCard, WorkspaceLink, type QuestionDraft } from "../../ui";
+import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
   AnswerDecisionPayload, ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
+import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 
 interface ProposalViewProps {
   revision: ChangeCard | ProposedRevision;
@@ -22,14 +23,16 @@ interface ProposalViewProps {
   onDraft: (draft: QuestionDraft) => void;
   onOpenCurrent?: () => void;
   onOpenAgreed?: () => void;
-  agreement: React.ReactNode;
+  agreement: ProposalAgreementProps;
   walkFlows: StudioFlow[];
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
   onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean) => void;
-  onDecline: () => void;
+  onDefer?: () => void;
+  replacingBuild: boolean;
+  onDecline?: () => void;
   onCorrect: (subject: string) => void;
 }
 
@@ -37,7 +40,7 @@ interface ProposalViewProps {
 export function ProposalView({
   revision, snapshot, decisionKey, questionsToAnswer, original, updateNotice, boundary, privateSources, disabled, error, draft, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
-  onDecision, onAnswer, onDecline, onCorrect,
+  onDecision, onAnswer, onDefer, replacingBuild, onDecline, onCorrect,
 }: ProposalViewProps) {
   const [declining, setDeclining] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -51,7 +54,11 @@ export function ProposalView({
   const canAgree = snapshot.agreement?.state === "ready";
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running");
   const firstWalk = snapshot.compared_with === "none";
-  const canDecline = !("status" in revision);
+  const canDecline = onDecline !== undefined;
+  const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
+  const hasDesignDoc = snapshot.design_docs.files.length > 0;
+  const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
+    ? snapshot.changes.filter((change) => change.kind === "doc") : [];
   const answers = snapshot.decision_answers;
   const findings = snapshot.skeptic_findings;
   const repairIDs = new Set(snapshot.agreement?.blockers
@@ -94,18 +101,22 @@ export function ProposalView({
       {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
       {decisionKey === undefined ? (
         <>
-          <div className="proposal-ready-actions">
-            {!readyToWalk ? null : (
-              <Button variant={canAgree && firstWalk ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
+          <ProposalAgreement {...agreement}
+            walkAction={!readyToWalk ? undefined : (
+              <Button variant={canAgree && !agreement.prominent ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
                 {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
               </Button>
             )}
-            {agreement}
-            {snapshot.design_docs.files.length === 0 ? null : (
-              <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton>
-            )}
-          </div>
-          {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>Decline proposal</Button> : null}
+            moreActions={onDefer === undefined && !canDecline && !hasDesignDoc ? undefined : <>
+              {onDefer === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>}
+              {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
+              {hasDesignDoc ? <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton> : null}
+            </>} />
+          {changedDocs.length === 0 ? null : <div className="workspace-actions">
+            <span>Changed documents</span>
+            {changedDocs.map((change) => <WorkspaceLink key={change.key}
+              address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{change.title}</WorkspaceLink>)}
+          </div>}
           {unanswered.length > 0 ? (
             <section className="proposal-section">
               <h2>Design questions</h2>
@@ -205,9 +216,10 @@ export function ProposalView({
         </section>
       )}
       {original}
-      <ModalDialog id="workspace-decline-proposal" open={declining && canDecline} title="Decline this proposal?"
+      <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
+        title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
         onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
-          onClick={() => { setDeclining(false); onDecline(); }}>Decline proposal</Button>}>
+          onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
         <p>Continue with the design you already agreed to.</p>
       </ModalDialog>
       <ModalDialog id="workspace-review-record" open={reviewOpen} title="Review record" onClose={() => setReviewOpen(false)}>
@@ -283,6 +295,9 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
   onCorrect: (subject: string) => void;
 }) {
   const [picked, setPicked] = useState<{ flowKey: string; exampleKey: string }>();
+  const [showUnchanged, setShowUnchanged] = useState(false);
+  const changed = new Set(flows.map(({ key }) => key));
+  const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
   const caseFlows = flows.filter((flow) => flow.examples.length > 0);
   const active = caseFlows.find((flow) => flow.key === picked?.flowKey) ?? caseFlows[0];
   const example = active?.examples.find((item) => item.key === picked?.exampleKey) ?? active?.examples[0];
@@ -328,6 +343,18 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
               </LedgerRow>
             ))}
           </Ledger>
+          {unchanged.length === 0 ? null : <>
+            <Button variant="ghost" aria-controls="proposal-unchanged-flows" aria-expanded={showUnchanged}
+              onClick={() => setShowUnchanged(!showUnchanged)}>{showUnchanged ? "Hide unchanged" : "Show unchanged"}</Button>
+            <div hidden={!showUnchanged} id="proposal-unchanged-flows">
+              <Ledger label="Unchanged flows">
+                {unchanged.map(({ key, title }) => <LedgerRow key={key}>
+                  <WorkspaceLink address={designAddress({ kind: "overview", flowKey: key })}
+                    onNavigate={onNavigate}>{title}</WorkspaceLink>
+                </LedgerRow>)}
+              </Ledger>
+            </div>
+          </>}
         </section>
       </div>
       {snapshot.proposal_view_key === undefined ? null : <section className="proposal-section">

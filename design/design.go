@@ -243,6 +243,7 @@ var ProposedRevision = Type("ProposedRevision", func() {
 	Attribute("examples", ArrayOf(AcceptanceExample), "Concrete examples mapped to evaluator checks.")
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.")
+	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.")
 	Attribute("request_revision", String, "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.")
 	Attribute("skeptic_status", String, "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
@@ -251,7 +252,7 @@ var ProposedRevision = Type("ProposedRevision", func() {
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
 	Attribute("pending_answers", MapOf(String, String), "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.")
 	Attribute("changed_design_files", ArrayOf(String), "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.")
-	Required("prompt", "summary", "examples", "preserved_behaviors", "request_revision", "changed_design_files")
+	Required("prompt", "summary", "examples", "preserved_behaviors", "based_on", "request_revision", "changed_design_files")
 })
 
 // ChangeCard is the output of CP1 propose_change, revise_change,
@@ -270,6 +271,7 @@ var ChangeCard = Type("ChangeCard", func() {
 	Attribute("examples", ArrayOf(AcceptanceExample), "Concrete examples mapped to evaluator checks.")
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
+	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.")
 	Attribute("confirmed_by", String, "User who confirmed the Change Card.")
 	Attribute("request_revision", String, "SHA-256 digest of the canonical versioned Change Card.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
@@ -283,7 +285,7 @@ var ChangeCard = Type("ChangeCard", func() {
 	Attribute("proposed_revision", ProposedRevision, "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.")
 	Attribute("design_updates", DesignUpdates, "The change owner's current Design updates history, available when the user reads this change with get_change.")
-	Required("change_id", "status", "prompt", "summary", "examples", "preserved_behaviors", "request_revision")
+	Required("change_id", "status", "prompt", "summary", "examples", "preserved_behaviors", "based_on", "request_revision")
 })
 
 // ConfirmIntentPayload locks the user's confirmed ambiguity answers and example table at CP1.
@@ -296,9 +298,6 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
 		Default(false)
 	})
-	Attribute("build_choices", MapOf(String, RoleAgentChoice, func() {
-		Key(func() { Enum("builder", "test_writer") })
-	}), "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.")
 	Required("change_id", "request_revision", "answers", "examples")
 })
 
@@ -845,13 +844,12 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("confirm_intent", func() {
-		Description("Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.")
+		Description("Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. The agreement stays available for the owner to add to a build.")
 		Payload(ConfirmIntentPayload)
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
 		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
-		Error("team_unavailable", ErrorResult, "The requested worker preferences could not be saved before accepting the agreement.")
 		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
 		HTTP(func() {
 			POST("/changes/confirm")
@@ -859,7 +857,6 @@ var _ = Service("highbay", func() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
-			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
 
@@ -1207,7 +1204,7 @@ var _ = Service("highbay", func() {
 	changeListMethods()
 	briefMethods()
 	buildMethods()
-	buildQueueMethods()
+	buildTargetMethods()
 	verificationReviewMethod()
 	studioMethods()
 	designUpdateMethods()

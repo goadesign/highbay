@@ -109,8 +109,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		&bearerDoer{client: srv.Client(), token: "test-token"},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{
-		ConfirmIntentEndpoint: userTransport.ConfirmIntent(), StartBuildEndpoint: userTransport.StartBuild(),
-		SetBuildPausedEndpoint: userTransport.SetBuildPaused(),
+		ConfirmIntentEndpoint: userTransport.ConfirmIntent(), AddToBuildEndpoint: userTransport.AddToBuild(),
 	}
 
 	assignment := journeyBuild(t, client, user)
@@ -215,10 +214,6 @@ func journeyBuild(
 	require.NoError(t, err)
 	confirmCtx, cancelConfirm := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelConfirm()
-	// This journey starts its build itself, so it holds the build queue first:
-	// agreeing would otherwise start the build.
-	_, err = user.SetBuildPaused(confirmCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
 		Answers: map[string]string{}, Examples: proposed.Examples, WaiveSkeptic: true,
@@ -226,11 +221,9 @@ func journeyBuild(
 	require.NoError(t, err)
 	buildCtx, cancelBuild := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelBuild()
-	started, err := user.StartBuild(buildCtx, &genhighbay.StartBuildPayload{
-		ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision,
-	})
+	started, err := user.AddToBuild(buildCtx, firstBuildAgreement(confirmed.ChangeID, confirmed.RequestRevision))
 	require.NoError(t, err)
-	require.Equal(t, confirmed.RequestRevision, started.Build.RequestRevision)
+	require.Equal(t, confirmed.RequestRevision, started.Target.Agreements[0].RequestRevision)
 	args, err = json.Marshal(map[string]string{"change_id": confirmed.ChangeID})
 	require.NoError(t, err)
 	assignment, err := genhighbay.DecodeBuilderAssignment(

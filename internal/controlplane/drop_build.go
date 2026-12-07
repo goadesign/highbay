@@ -133,7 +133,6 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 	}
 
 	c.stopFinishedBuildWorkers(ctx, team, BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt})
-	c.wakeBuildQueue()
 	return &genhighbay.ChangeBuild{
 		ChangeID: current.ChangeID, DraftedBeforeDrop: draftedBeforeDrop(record, provenance),
 		Build: genhighbay.NewChangeBuildStateStarted(progress),

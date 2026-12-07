@@ -95,7 +95,7 @@ var BuilderProgress = Type("BuilderProgress", func() {
 	Description("The builder's assignment for one build. It exists from the moment the user starts the build; verification of the build's revision, not the assignment, judges the builder's work. branch, head_commit and the last check are three independent recorded facts: none says that a check or a verification ran on head_commit.")
 	Attribute("read", Boolean, "True once the builder read this assignment in full with get_builder_assignment.")
 	Attribute("branch", String, "The build's builder branch, highbay/build-<n>.")
-	Attribute("head_commit", String, "The commit the builder's branch points at, returned by get_build and reflected in list_changes.version (start_build omits it before any branch commit exists, and list_changes items carry no branch field): present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.", func() {
+	Attribute("head_commit", String, "The commit the builder's branch points at, returned by get_build and reflected in list_changes.version: present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
 	Attribute("last_check_passed", Boolean, "Whether the builder's latest completed check_project in this build passed; absent until one completed. The check covered the builder's working folder as it was then, committed or not.")
@@ -135,12 +135,12 @@ var BuildPassed = Type("BuildPassed", func() {
 
 // BuildMerged says the user took the open build.
 var BuildMerged = Type("BuildMerged", func() {
-	Description("The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; start_build's other checks still apply.")
+	Description("The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; Adding new agreements still checks the current project and design.")
 })
 
 // BuildDropped says the user dropped the open build.
 var BuildDropped = Type("BuildDropped", func() {
-	Description("The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and start_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.")
+	Description("The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and add_to_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.")
 	Attribute("kept_branches", ArrayOf(String), "The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.")
 	Required("kept_branches")
 })
@@ -157,13 +157,18 @@ var BuilderSliceProgress = Type("BuilderSliceProgress", func() {
 	Attribute("base_generation", Int, "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.", func() {
 		Minimum(0)
 	})
+	Attribute("adopted_target_id", BuildTargetID, "Build target the service's working copy or carried commits have joined.")
+	Attribute("update_state", String, "Work to join the newest build target. Omitted when the slice has no update in progress.", func() {
+		Enum("rechecking", "updating", "waiting", "notified")
+	})
+	Attribute("conflict_paths", ArrayOf(String), "Repository paths the service's Builder must reconcile after carrying work. Empty when no paths conflicted.")
 	Attribute("slice_commit", String, "Verified commit ID of this slice when state is checked.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
 	Attribute("last_check_passed", Boolean, "Whether the latest completed check_project on this slice passed.")
 	Attribute("last_check_at", String, "Timestamp when the latest check_project on this slice completed.", func() { Format(FormatDateTime) })
 	Attribute("finding_count", Int, "Number of repair or check findings currently open on this slice.", func() { Minimum(0) })
-	Required("service_key", "state", "base_generation", "finding_count")
+	Required("service_key", "state", "base_generation", "finding_count", "conflict_paths")
 })
 
 // EarlyAgreementReview reports the review the person waived and evidence received after they agreed.
@@ -180,6 +185,7 @@ var EarlyAgreementReview = Type("EarlyAgreementReview", func() {
 // StartedBuild is a change's build as the user started it.
 var StartedBuild = Type("StartedBuild", func() {
 	Description("The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.")
+	Attribute("target_progress", BuildTargetProgress, "Accepted target membership, saved setup state, and whether its build work is paused.")
 	Attribute("request_revision", String, "Change Card revision the user built.")
 	Attribute("started_at", String, "When the user started this build.", func() { Format(FormatDateTime) })
 	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.")
@@ -216,7 +222,7 @@ var BuildNotStarted = Type("BuildNotStarted", func() {
 var ChangeBuild = Type("ChangeBuild", func() {
 	Description("A change's build as get_build reports it.")
 	Attribute("change_id", String, "Change Card identifier.")
-	Attribute("drafted_before_drop", Boolean, "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: start_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. start_build rechecks concurrent changes.")
+	Attribute("drafted_before_drop", Boolean, "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.")
 	OneOf("build", "not_started when the change has no usable build for the current test source; start a new build on the views page. Otherwise started with the usable build.", func() {
 		TypeName("ChangeBuildState")
 		Meta("oneof:json:flatten")
@@ -369,34 +375,6 @@ var TestFindings = Type("TestFindings", func() {
 // buildMethods exposes starting and reading builds and the role-limited
 // assignment operations of the builder and the test writer.
 func buildMethods() {
-	Method("start_build", func() {
-		Description("Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.")
-		Payload(func() {
-			Attribute("change_id", String, "Confirmed Change Card identifier.", func() { MinLength(1) })
-			Attribute("request_revision", String, "The Change Card's agreed revision, the one in force (not a waiting proposal's).", func() { MinLength(1) })
-			Attribute("replaces", OpenBuildIdentity, "The open build of this same change the page showed when the user confirmed building it again. Required while no verification of the open build has passed, and validated against the current open build whenever supplied.")
-			Attribute("choices", MapOf(String, RoleAgentChoice, func() { Key(func() { Enum("builder", "test_writer") }) }), "Builder and Tester preferences saved before the build is published. Missing workers launch with the current preferences or installed cross-family defaults. This input never changes or starts a design role.")
-			Required("change_id", "request_revision")
-		})
-		Result(StartBuildResult)
-		buildStartRefusals()
-		Error("unavailable", ErrorResult, "The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.")
-		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.")
-		Error("unprocessable", ErrorResult, "The agreed Story has a finished flow whose key gives its required test an empty name, or two finished flows whose required tests would have the same name; revise the Story. Nothing changed.")
-		Error("team_unavailable", ErrorResult, "The requested worker preferences could not be saved before accepting the build.")
-		HTTP(func() {
-			POST("/changes/{change_id}/build")
-			Response(StatusOK)
-			Response("not_found", StatusNotFound)
-			Response("conflict", StatusConflict)
-			Response("unprocessable", StatusUnprocessableEntity)
-			Response("unavailable", StatusServiceUnavailable)
-			Response("team_unavailable", StatusServiceUnavailable)
-			buildStartRefusalResponses()
-		})
-	})
-
 	Method("drop_build", func() {
 		Description("The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.")
 		Payload(func() {

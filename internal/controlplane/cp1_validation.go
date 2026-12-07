@@ -71,7 +71,6 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if err != nil {
 		return nil, err
 	}
-	c.wakeBuildQueue()
 	if changed {
 		return record.card, nil
 	}
@@ -445,10 +444,7 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 	}
 }
 
-// confirm applies a confirm_intent submission and, under the same hold of
-// c.mu, queues the agreed revision to build, so a later confirmation's pin
-// can never be replaced by an earlier one's. When the queue cannot be saved,
-// the confirmation is still saved and the error says so.
+// confirm saves the exact agreement while holding the Change Card lock.
 func (c *ControlPlane) confirm(
 	ctx context.Context,
 	principal Principal,
@@ -456,32 +452,8 @@ func (c *ControlPlane) confirm(
 	wsDir string,
 	wsDev, wsIno uint64,
 ) (storedChangeCard, bool, error) {
-	saveChoices := c.prepareAgentChoices(ctx, p.BuildChoices)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(ctx, principal, p, wsDir, wsDev, wsIno, saveChoices)
-	if err != nil {
-		return storedChangeCard{}, false, err
-	}
-	if err := c.enqueueAgreed(record); err != nil {
-		return storedChangeCard{}, false, fmt.Errorf(
-			"your agreement was saved, but Highbay could not add the change to the build queue; reorder the queue to add it: %w", err,
-		)
-	}
-	return record, changed, nil
-}
-
-// confirmLocked applies a confirm_intent submission; callers hold c.mu. It returns the
-// saved change and true when the submission adopted the proposal or changed
-// the answers or examples, or the unchanged saved change and false.
-func (c *ControlPlane) confirmLocked(
-	ctx context.Context,
-	principal Principal,
-	p *genhighbay.ConfirmIntentPayload,
-	wsDir string,
-	wsDev, wsIno uint64,
-	saveChoices func() error,
-) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -552,6 +524,7 @@ func (c *ControlPlane) confirmLocked(
 		Answers:            maps.Clone(p.Answers),
 		Examples:           examples,
 		PreservedBehaviors: slices.Clone(existing.PreservedBehaviors),
+		BasedOn:            revisionReferences(changeRevisions(existing.BasedOn)),
 		Stories:            storySummaryItemsOrNil(base.stories),
 		ConfirmedBy:        &confirmedBy,
 	}
@@ -678,13 +651,6 @@ func (c *ControlPlane) confirmLocked(
 	saved.rememberDesign(record.revisionInForce())
 	if adopting {
 		saved.rememberDesign(*record.proposed)
-	}
-	// A replay of an already agreed revision returned above. Only a new
-	// agreement writes preferences before the queue can act on it.
-	if saveChoices != nil {
-		if err := saveChoices(); err != nil {
-			return storedChangeCard{}, false, err
-		}
 	}
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err

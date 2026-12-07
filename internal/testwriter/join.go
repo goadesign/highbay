@@ -49,6 +49,8 @@ type (
 		// UncommittedCount is the total number of uncommitted or untracked
 		// paths in the working copy.
 		UncommittedCount int
+		// ConflictPaths are the repository paths that conflicted in commit replay.
+		ConflictPaths []string
 	}
 
 	// JoinOutcome is the result of WorkingCopy.Join.

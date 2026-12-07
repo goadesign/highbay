@@ -1,0 +1,272 @@
+// This file records the immutable inputs to each target of a numbered build.
+package controlplane
+
+import (
+	"errors"
+	"fmt"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+type (
+	// changeRevision names an exact saved version of a Change Card.
+	changeRevision struct {
+		ChangeID        string `json:"change_id"`
+		RequestRevision string `json:"request_revision"`
+	}
+
+	// buildAgreement pins a confirmed revision included in a build target.
+	buildAgreement changeRevision
+
+	// buildTarget pins the inputs before Highbay moves any build branch.
+	buildTarget struct {
+		ID            string           `json:"id"`
+		Agreements    []buildAgreement `json:"agreements"`
+		DesignCommit  string           `json:"design_commit"`
+		ProjectCommit string           `json:"project_commit"`
+		ProjectBranch string           `json:"project_branch,omitempty"`
+		Cause         buildTargetCause `json:"cause"`
+	}
+
+	// publishedBuildTarget records the generated commit workers can check out.
+	publishedBuildTarget struct {
+		buildTarget
+		BaseCommit string `json:"base_commit"`
+	}
+
+	// buildTargetTransition records the next accepted target before Git writes.
+	// Its predecessor may itself still be preparing when this target is accepted.
+	buildTargetTransition struct {
+		buildTarget
+		PredecessorID string `json:"predecessor_id,omitempty"`
+		// BaseCommit and Services are saved before publishing the generated ref.
+		BaseCommit string   `json:"base_commit,omitempty"`
+		Services   []string `json:"services,omitempty"`
+		// CandidateCommit pins the assembled result before the branch moves.
+		CandidateCommit string `json:"candidate_commit,omitempty"`
+		// RecheckingService is the carried slice currently undergoing a check.
+		RecheckingService string `json:"rechecking_service,omitempty"`
+	}
+
+	// buildTargetSetup records the preparation stage reached for the open build.
+	// Once a step stops, the saved reason survives a reload.
+	buildTargetSetup struct {
+		State  string `json:"state"`
+		Step   string `json:"step,omitempty"`
+		Reason string `json:"reason,omitempty"`
+	}
+
+	// buildTargetCause identifies which input led to a new target.
+	buildTargetCause string
+)
+
+const (
+	// buildTargetAgreement applies accepted agreement membership.
+	buildTargetAgreement buildTargetCause = "agreement"
+	// buildTargetDependencies applies accepted module requirements.
+	buildTargetDependencies buildTargetCause = "dependencies"
+	// buildTargetProjectMoved applies the current checked-out project commit.
+	buildTargetProjectMoved buildTargetCause = "project_moved"
+	// buildTargetSetAside applies reconciled agreements after setting one aside.
+	buildTargetSetAside buildTargetCause = "set_aside"
+	// buildTargetRebuild identifies a new build from the same agreement.
+	buildTargetRebuild buildTargetCause = "rebuild"
+	// buildTargetCheckAgain starts fresh checks after an earlier merge.
+	buildTargetCheckAgain buildTargetCause = "check_again"
+)
+
+// newestAcceptedTarget selects the identity to compare against a person's next
+// action, including an action accepted while a predecessor is being prepared.
+func (build buildFile) newestAcceptedTarget() *buildTarget {
+	if count := len(build.PendingTargets); count > 0 {
+		return &build.PendingTargets[count-1].buildTarget
+	}
+	if build.PendingBaseGen != nil && build.PendingBaseGen.Target != nil {
+		return build.PendingBaseGen.Target
+	}
+	if count := len(build.Targets); count > 0 {
+		return &build.Targets[count-1].buildTarget
+	}
+	return nil
+}
+
+// saveBuildTargetSetup updates the outcome only while it still names the
+// latest accepted target. A concurrent newer target owns its own setup.
+func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSetup) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil || !found {
+		return err
+	}
+	current := saved.newestAcceptedTarget()
+	if current == nil || current.ID != targetID {
+		return nil
+	}
+	saved.TargetSetup = setup
+	return c.cards.saveOpenBuild(saved)
+}
+
+// buildTargetResult exposes target membership without its private design ref.
+func buildTargetResult(target *buildTarget) *genhighbay.BuildTarget {
+	out := &genhighbay.BuildTarget{
+		ID: genhighbay.BuildTargetID(target.ID), ProjectCommit: target.ProjectCommit,
+		Agreements: make([]*genhighbay.BuildAgreement, 0, len(target.Agreements)),
+	}
+	if target.ProjectBranch != "" {
+		out.ProjectBranch = &target.ProjectBranch
+	}
+	for _, agreed := range target.Agreements {
+		out.Agreements = append(out.Agreements, &genhighbay.BuildAgreement{
+			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+		})
+	}
+	return out
+}
+
+// targetProgress combines the saved target with the team's last observation.
+// The project owner can distinguish a paused build from a user-owned process
+// whose terminal the server can only observe.
+func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay.BuildTargetProgress {
+	accepted := build.newestAcceptedTarget()
+	if accepted == nil {
+		return nil
+	}
+	progress := &genhighbay.BuildTargetProgress{
+		Target: buildTargetResult(accepted), Paused: build.Paused,
+		Setup:                  &genhighbay.BuildTargetSetup{},
+		RunningAttachedWorkers: []*genhighbay.BuildWorker{},
+		UnavailableWorkers:     []*genhighbay.BuildWorker{},
+	}
+	if count := len(build.Targets); count > 0 && build.Targets[count-1].ID != accepted.ID {
+		progress.PreviousTarget = buildTargetResult(&build.Targets[count-1].buildTarget)
+	}
+	switch build.TargetSetup.State {
+	case "preparing":
+		progress.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{})
+	case "stopped":
+		progress.Setup.Progress = genhighbay.NewBuildSetupStateStopped(&genhighbay.BuildSetupStateBranchStopped{
+			Step: build.TargetSetup.Step, Reason: build.TargetSetup.Reason,
+		})
+	case "ready":
+		progress.Setup.Progress = genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})
+	}
+	for _, role := range team.Roles {
+		if role.Role != "builder" && role.Role != "test_writer" {
+			continue
+		}
+		worker := &genhighbay.BuildWorker{Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey}
+		if build.Paused && role.HasTerminal && !role.TerminalManaged &&
+			role.State != "ended" && role.State != "not_started" && role.State != "unknown" {
+			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
+		}
+		if !build.Paused && build.TargetSetup.State == "ready" &&
+			(role.Assignment == "unread" || role.Assignment == "nothing_owed") &&
+			(role.State == "ended" || role.State == "not_started" || role.State == "error") {
+			progress.UnavailableWorkers = append(progress.UnavailableWorkers, worker)
+		}
+	}
+	return progress
+}
+
+// validateBuildTargets checks the history and pending list form one ordered
+// sequence. Decoding rejects ambiguous membership or predecessor identities.
+func validateBuildTargets(build buildFile) error {
+	if build.newestAcceptedTarget() != nil {
+		switch build.TargetSetup.State {
+		case "preparing", "ready":
+			if build.TargetSetup.Step != "" || build.TargetSetup.Reason != "" {
+				return errors.New("build setup still holds a failure after restarting")
+			}
+		case "stopped":
+			if build.TargetSetup.Reason == "" {
+				return errors.New("stopped build setup has no reason")
+			}
+			switch build.TargetSetup.Step {
+			case "prepare_base", "carry_work", "prepare_workers":
+			default:
+				return errors.New("stopped build setup has an unknown step")
+			}
+		default:
+			return errors.New("a build target has no setup state")
+		}
+	}
+	ids := make(map[string]struct{}, len(build.Targets)+len(build.PendingTargets))
+	var predecessor string
+	for _, target := range build.Targets {
+		if !commitIDPattern.MatchString(target.BaseCommit) {
+			return errors.New("a published build target has an invalid base commit")
+		}
+		if err := validateBuildTargetInputs(target.buildTarget, ids); err != nil {
+			return err
+		}
+		predecessor = target.ID
+	}
+	if build.PendingBaseGen != nil && build.PendingBaseGen.Target != nil {
+		target := build.PendingBaseGen.Target
+		if predecessor == "" || target.Cause != buildTargetDependencies {
+			return errors.New("a dependency target does not follow a published build target")
+		}
+		if err := validateBuildTargetInputs(*target, ids); err != nil {
+			return err
+		}
+		predecessor = target.ID
+	}
+	for _, target := range build.PendingTargets {
+		if target.PredecessorID != predecessor {
+			return errors.New("a pending build target does not follow the preceding target")
+		}
+		if err := validateBuildTargetInputs(target.buildTarget, ids); err != nil {
+			return err
+		}
+		if target.BaseCommit != "" && !commitIDPattern.MatchString(target.BaseCommit) ||
+			target.BaseCommit == "" && (len(target.Services) != 0 || target.CandidateCommit != "") ||
+			target.CandidateCommit != "" && !commitIDPattern.MatchString(target.CandidateCommit) {
+			return errors.New("a pending build target records invalid generated inputs")
+		}
+		predecessor = target.ID
+	}
+	return nil
+}
+
+// validateBuildTargetInputs checks recorded references before a consumer reads
+// a design or changes a build branch.
+func validateBuildTargetInputs(target buildTarget, ids map[string]struct{}) error {
+	if !opIDPattern.MatchString(target.ID) || !commitIDPattern.MatchString(target.DesignCommit) ||
+		!commitIDPattern.MatchString(target.ProjectCommit) {
+		return errors.New("a build target has an invalid identity or input commit")
+	}
+	if _, exists := ids[target.ID]; exists {
+		return errors.New("a build target repeats an earlier identity")
+	}
+	ids[target.ID] = struct{}{}
+	if len(target.Agreements) == 0 {
+		return errors.New("a build target has no agreements")
+	}
+	if err := validateBuildAgreements(target.Agreements); err != nil {
+		return err
+	}
+	switch target.Cause {
+	case buildTargetAgreement, buildTargetDependencies, buildTargetProjectMoved, buildTargetSetAside,
+		buildTargetRebuild, buildTargetCheckAgain:
+		return nil
+	default:
+		return fmt.Errorf("a build target records an unknown cause %q", target.Cause)
+	}
+}
+
+// validateBuildAgreements rejects missing references and more than one
+// agreement per change within a placement.
+func validateBuildAgreements(agreements []buildAgreement) error {
+	changes := make(map[string]struct{}, len(agreements))
+	for _, agreed := range agreements {
+		if agreed.ChangeID == "" || !cardFileDigestPattern.MatchString(agreed.RequestRevision) {
+			return errors.New("the project build holds an invalid agreement reference")
+		}
+		if _, exists := changes[agreed.ChangeID]; exists {
+			return fmt.Errorf("the agreement placement holds more than one revision of change %q", agreed.ChangeID)
+		}
+		changes[agreed.ChangeID] = struct{}{}
+	}
+	return nil
+}

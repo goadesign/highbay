@@ -1,0 +1,353 @@
+// This file declares the agreements the project owner adds to a build and
+// the target they can read back before making another change to the build.
+package design
+
+import . "goa.design/goa/v3/dsl"
+
+// BuildTargetID identifies one fixed set of build inputs.
+var BuildTargetID = Type("BuildTargetID", String, func() {
+	Description("Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.")
+	Pattern("^[0-9a-f]{32}$")
+})
+
+// OpenBuildSummary identifies the build's current evaluated design.
+var OpenBuildSummary = Type("OpenBuildSummary", func() {
+	Description("The open build and the revision that supplies its currently published design.")
+	Attribute("change_id", String, "Change whose evaluated design provides the build's source.")
+	Attribute("request_revision", String, "Exact agreed revision that provides the evaluated design.")
+	Attribute("started_at", String, "When this numbered build first started.", func() { Format(FormatDateTime) })
+	Required("change_id", "request_revision", "started_at")
+})
+
+// ChangeRevision names a saved revision of a Change Card.
+var ChangeRevision = Type("ChangeRevision", func() {
+	Description("The Change Card and the exact saved revision to read.")
+	Attribute("change_id", String, "Identifier of the Change Card.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
+	Attribute("request_revision", String, "Identifier of the exact saved revision.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	Required("change_id", "request_revision")
+})
+
+// BuildAgreement names the exact agreement included in a build target.
+var BuildAgreement = Type("BuildAgreement", func() {
+	Description("A change and the exact revision the project owner agreed to. Each target records these agreements in design order.")
+	Extend(ChangeRevision)
+})
+
+// AgreedChangeSummary names the title saved with an exact agreement.
+var AgreedChangeSummary = Type("AgreedChangeSummary", func() {
+	Description("The summary of an agreement shown in the workspace, taken from the revision named by the reference.")
+	Extend(BuildAgreement)
+	Attribute("summary", String, "Summary the owner saw at Agreement.", func() { MinLength(1) })
+	Required("summary")
+})
+
+// BuildSetupPreparing describes an accepted target still being prepared.
+var BuildSetupPreparing = Type("BuildSetupPreparing", func() {
+	Description("Highbay is generating the target base, carrying work, or preparing roles.")
+})
+
+// BuildSetupReady describes an accepted target whose work can start.
+var BuildSetupReady = Type("BuildSetupReady", func() {
+	Description("The generated base and the roles' working copies are ready.")
+})
+
+// BuildTarget identifies what a numbered build is carrying out.
+var BuildTarget = Type("BuildTarget", func() {
+	Description("The exact ordered agreements of one accepted build target. A later target can include other agreements under the same build number.")
+	Attribute("id", BuildTargetID, "The target identity returned to a caller that needs to compare it with the current target.")
+	Attribute("agreements", ArrayOf(BuildAgreement), "All agreements this target includes, in design order.", func() { MinLength(1) })
+	Attribute("project_commit", String, "Project checkout commit Highbay selected before accepting this target.", func() {
+		Pattern("^[0-9a-f]{40}$")
+	})
+	Attribute("project_branch", String, "Project branch that supplied the commit, absent for a detached checkout.", func() { MinLength(1) })
+	Required("id", "agreements", "project_commit")
+})
+
+// BuildTargetSetup reports how far a saved target reached before work started.
+var BuildTargetSetup = Type("BuildTargetSetup", func() {
+	Description("Preparation of a saved target, as read after an action or reload.")
+	OneOf("progress", "The target's current setup outcome.", func() {
+		TypeName("BuildSetupState")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "state")
+		Attribute("preparing", BuildSetupPreparing)
+		Attribute("ready", BuildSetupReady)
+		Attribute("stopped", func() {
+			Description("Setup stopped after the target was saved. Finish setup resumes work on the same target.")
+			Attribute("step", String, "The stage where setup stopped.", func() {
+				Enum("prepare_base", "carry_work", "prepare_workers")
+			})
+			Attribute("reason", String, "What stopped setup and what the owner can do to retry.", func() {
+				MinLength(1)
+				MaxLength(1024)
+			})
+			Required("step", "reason")
+		})
+	})
+	Required("progress")
+})
+
+// BuildWorker names an observed Builder or Tester assigned to the build.
+var BuildWorker = Type("BuildWorker", func() {
+	Description("An assigned worker identified by its project role, handle and service when it is a Builder.")
+	Attribute("role", String, "The worker's build role.", func() { Enum("builder", "test_writer") })
+	Attribute("handle", String, "The worker's registered project handle.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
+	Attribute("service_key", String, "The service a Builder is assigned to.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
+	Required("role", "handle")
+})
+
+// BuildWaitingAgreement marks an agreement whose work is outside the build.
+var BuildWaitingAgreement = Type("BuildWaitingAgreement", func() {
+	Description("An agreement the owner sees waiting to enter a build.")
+})
+
+// BuildTargetProgress reports an open build's membership and saved controls.
+var BuildTargetProgress = Type("BuildTargetProgress", func() {
+	Description("The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.")
+	Attribute("target", BuildTarget, "Newest accepted target, including one whose setup is still underway.")
+	Attribute("previous_target", BuildTarget, "Earlier published target when workers are still on it while the newest target is prepared.")
+	Attribute("setup", BuildTargetSetup, "The saved setup outcome for the newest target.")
+	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
+	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
+	Attribute("unavailable_workers", ArrayOf(BuildWorker), "Assigned workers observed unavailable after setup completed.")
+	Attribute("verifying_run_id", String, "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.", func() { MinLength(1) })
+	Required("target", "setup", "paused", "running_attached_workers", "unavailable_workers")
+})
+
+// BuildTargetChanged gives the owner the accepted membership to review.
+var BuildTargetChanged = Type("BuildTargetChanged", func() {
+	Description("The target the owner saw differs from the newest accepted target. The refusal includes that target and its exact agreements when a build is still open.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("message", String, "What the owner can review before trying the action again.")
+	Attribute("target", BuildTarget, "Newest target already accepted into the open build, including a target whose setup is still underway.")
+	Required("name", "message")
+})
+
+// buildTargetMethods declares the owner's entry point into a continuous build.
+func buildTargetMethods() {
+	Method("defer_proposal", func() {
+		Description("Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.")
+		Payload(ChangeRevision)
+		Result(WorkspaceOverview)
+		Error("not_found", ErrorResult, "The named Change Card does not exist.")
+		Error("conflict", ErrorResult, "The proposed revision changed or has already been confirmed.")
+		HTTP(func() {
+			POST("/changes/{change_id}/defer")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+
+	Method("add_to_build", func() {
+		Description("Add an ordered prefix of the waiting agreements to the build. Highbay checks the exact agreements and the newest accepted target, then saves the new target before carrying work to it. Starting without an open build takes the same action. A repeat of an accepted addition returns that target. A stale request returns the target to review.")
+		Payload(func() {
+			Attribute("agreements", ArrayOf(BuildAgreement), "Exact prefix of agreements the owner chose to add, in the design order shown.", func() { MinLength(1) })
+			OneOf("base", "The state the owner saw before adding these agreements.", func() {
+				TypeName("ActiveBuildState")
+				Meta("oneof:json:flatten")
+				Meta("oneof:type:field", "kind")
+				Attribute("no_open_build", func() {
+					Description("The owner saw a project without an open build and chose to start one.")
+					Attribute("choices", MapOf(String, RoleAgentChoice, func() {
+						Key(func() { Enum("builder", "test_writer") })
+					}), "Worker choices for the new build. Omit to use saved preferences.")
+				})
+				Attribute("current_target", func() {
+					Description("The owner saw an open build and chose to add work to it.")
+					Attribute("target_id", BuildTargetID, "Newest accepted target the owner saw.")
+					Required("target_id")
+				})
+			})
+			Required("agreements", "base")
+		})
+		Result(BuildTargetProgress)
+		buildStartRefusals()
+		Error("team_unavailable", ErrorResult, "The selected worker preferences could not be saved before accepting the build.")
+		Error("not_found", ErrorResult, "An agreement named in the request could not be found.")
+		Error("target_changed", BuildTargetChanged, "Another action changed the newest accepted target. Review its agreements before adding to the build.")
+		Error("conflict", ErrorResult, "The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.")
+		Error("unprocessable", ErrorResult, "The agreements require design reconciliation before Highbay can prepare their combined target.")
+		Error("unavailable", ErrorResult, "The server could not accept the target. Review the saved agreements before retrying.")
+		HTTP(func() {
+			POST("/build/target")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+			Response("team_unavailable", StatusServiceUnavailable)
+			buildStartRefusalResponses()
+		})
+	})
+
+	Method("pause_build", func() {
+		Description("Pause the named build target before stopping its managed Builders and Tester. Existing working copies, commits, checks and agreements stay available. Highbay reports user-owned workers still observed running so the person can stop them in their own terminals.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Target identity the owner saw when choosing Pause.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("target_changed", BuildTargetChanged, "The target changed after the owner opened the pause confirmation.")
+		Error("unavailable", ErrorResult, "Highbay could not record the pause for this build.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/pause")
+			Response(StatusOK)
+			Response("target_changed", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("resume_build", func() {
+		Description("Resume build work from its saved folders. When the project commit moved while paused, Highbay checks the current agreement against it and prepares a target for that commit before reassigning work.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Target identity the owner saw when choosing Resume.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("target_changed", BuildTargetChanged, "The target changed after the owner opened the paused build.")
+		Error("conflict", ErrorResult, "The project needs design reconciliation before work can resume.")
+		Error("unavailable", ErrorResult, "Highbay could not record resumption for this build.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/resume")
+			Response(StatusOK)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("finish_build_setup", func() {
+		Description("Continue the saved setup of the named target from the step that stopped. The target keeps the same agreement membership and working copies.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Target identity whose stopped setup the owner saw.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("target_changed", BuildTargetChanged, "The target changed after the owner saw the stopped setup.")
+		Error("conflict", ErrorResult, "The named target has no stopped setup to finish.")
+		Error("unavailable", ErrorResult, "Highbay could not resume setup for this build.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/finish-setup")
+			Response(StatusOK)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("start_build_workers", func() {
+		Description("Start missing assigned Builders and Tester for the exact ready target the owner saw. Running and attached workers keep their terminals.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Target whose missing agents the owner chose to start.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("target_changed", BuildTargetChanged, "The target changed before the owner started its workers.")
+		Error("conflict", ErrorResult, "The build is paused or its setup is incomplete.")
+		Error("unprocessable", ErrorResult, "An agent preference or client policy prevents the worker from starting.")
+		Error("unavailable", ErrorResult, "Highbay could not start the missing workers. The target and copies are still available.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/start-workers")
+			Response(StatusOK)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("set_aside_change", func() {
+		Description("Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.")
+		Payload(func() {
+			Attribute("agreement", BuildAgreement, "Exact agreement the owner decided to set aside.")
+			OneOf("from", "Where the owner saw the agreement before setting it aside.", func() {
+				TypeName("AgreementPlacement")
+				Meta("oneof:json:flatten")
+				Meta("oneof:type:field", "kind")
+				Attribute("waiting", BuildWaitingAgreement)
+				Attribute("current_target", func() {
+					Description("The owner saw this agreement in the current build.")
+					Attribute("target_id", BuildTargetID, "Newest accepted target whose membership the owner saw.")
+					Required("target_id")
+				})
+			})
+			Required("agreement", "from")
+		})
+		Result(WorkspaceOverview)
+		Error("not_found", ErrorResult, "The agreement could not be found.")
+		Error("target_changed", BuildTargetChanged, "The agreement entered another target after the owner opened the confirmation.")
+		Error("conflict", ErrorResult, "The agreement changed after the owner opened the confirmation.")
+		HTTP(func() {
+			POST("/build/set-aside")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+		})
+	})
+
+	Method("restore_set_aside_change", func() {
+		Description("Return an agreement that was set aside to the waiting designs. The Architect checks it with earlier changes before it becomes eligible to enter a build.")
+		Payload(BuildAgreement)
+		Result(WorkspaceOverview)
+		Error("not_found", ErrorResult, "The agreement could not be found.")
+		Error("conflict", ErrorResult, "The named agreement is no longer set aside.")
+		HTTP(func() {
+			POST("/build/set-aside/restore")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+
+	Method("rebuild_from_scratch", func() {
+		Description("Start fresh working copies for the exact target the owner chose to rebuild. The saved agreements and earlier Git commits remain available.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Target named in the owner's rebuild confirmation.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("target_changed", BuildTargetChanged, "The target changed after the owner opened the rebuild confirmation.")
+		Error("conflict", ErrorResult, "Highbay cannot rebuild the requested target from the current project commit.")
+		Error("unavailable", ErrorResult, "Highbay could not accept the rebuild.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/rebuild")
+			Response(StatusOK)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("run_checks_again", func() {
+		Description("Start a checks-only build for the exact merged target whose agreements changed no service. Highbay reads the current checked-out project commit and keeps the earlier merge in the project record.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Earlier merged target the owner chose to check again.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("not_found", ErrorResult, "The earlier target could not be found.")
+		Error("conflict", ErrorResult, "The target is ineligible for a checks-only build, or another build has opened.")
+		Error("unavailable", ErrorResult, "Highbay could not accept the checks-only build.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/check-again")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+}

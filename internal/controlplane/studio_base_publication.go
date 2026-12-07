@@ -225,8 +225,8 @@ func (c *ControlPlane) publishPendingStudioBase(
 	base, err := c.commitManifestBaseGeneration(
 		work, repo, prefix, saved.CurrentBaseCommit(), saved.Number, nextGen, pending.GoMod, pending.GoSum,
 	)
-	if err == nil {
-		return base, nil
+	if err == nil || pending.Target != nil {
+		return base, err
 	}
 	// Git can publish the ref before an error or cancellation reaches us.
 	// Only a successful exact ref listing can establish that it is absent.
@@ -272,12 +272,12 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	sl sliceAssignment,
 ) transplantedSliceOutcome {
 	newCommit, conflict, err := testwriter.TransplantOntoBase(ctx, repo, prevBaseCommit, nextBaseCommit, sl.SliceCommit)
-	if err != nil || conflict {
+	if err != nil || len(conflict) > 0 {
 		msg := "Transplant onto updated base_generation conflicted; rebase and re-run check_project."
 		if err != nil {
 			msg = fmt.Sprintf("Transplant onto updated base_generation failed: %v", err)
 		}
-		return transplantedSliceOutcome{passed: false, finding: msg}
+		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}
 	}
 	_, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
 	if err != nil || len(disallowed) > 0 {
@@ -292,9 +292,8 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	return outcome
 }
 
-// publishTransplantedStudioSlice installs a checked proposal. A replay may
-// find an earlier checkout of the same validated tree with a different commit
-// timestamp. Its proof binds the commit actually on the branch.
+// publishTransplantedStudioSlice advances a clean dependency-update copy
+// before recording the rechecked result.
 func publishTransplantedStudioSlice(
 	ctx context.Context,
 	workspace, repo, nextBase, branch, attemptID string,
@@ -302,7 +301,21 @@ func publishTransplantedStudioSlice(
 	slice sliceAssignment,
 	outcome transplantedSliceOutcome,
 ) transplantedSliceOutcome {
-	updated, syncErr := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
+	updated, err := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
+	return recordTransplantedStudioSlice(ctx, repo, nextBase, branch, attemptID, nextGen, slice, outcome, updated, err)
+}
+
+// recordTransplantedStudioSlice binds the check to the commit installed on the
+// branch. A retry can find the same validated tree with a new Git timestamp.
+func recordTransplantedStudioSlice(
+	ctx context.Context,
+	repo, nextBase, branch, attemptID string,
+	nextGen int,
+	slice sliceAssignment,
+	outcome transplantedSliceOutcome,
+	updated bool,
+	syncErr error,
+) transplantedSliceOutcome {
 	if !updated {
 		ref := "refs/heads/" + branch
 		raw, readErr := runGitRead(ctx, repo, "show", "--no-patch", "--format=%H%n%T", "--end-of-options", ref)

@@ -98,7 +98,7 @@ func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
-	_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
@@ -154,7 +154,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		assert.False(t, bounded, "StartAgents receives its own server-owned lifetime")
 		return &genhighbay.ProjectTeam{Team: "team", Roles: []*genhighbay.ProjectTeamRole{}, Step: "Read the fixture assignments."}, nil
 	}
-	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	startRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
@@ -339,7 +339,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, err)
 
 	card2 := confirmStudioChange(t, cp, "chg-two-svc-drop", head, twoFiles, goMod, twoDeps, twoEval)
-	startRes2, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	startRes2, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card2.ChangeID,
 		RequestRevision: card2.RequestRevision,
 	})
@@ -479,7 +479,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	card := confirmStudioChange(t, cp, "chg-five-svc", head, fiveFiles, goMod, fiveDeps, fiveEval)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
-	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	startRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
@@ -612,14 +612,20 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 
 	// 4. Simulate interrupted PendingBaseGen (g2) before server crash and verify startup reconciliation.
 	cardsDir := cp.cards.dir
+	recoveryID, err := newStudioAttemptID()
+	require.NoError(t, err)
 	cp.mu.Lock()
 	saved, found, err := cp.cards.loadOpenBuild()
 	var saveOpenErr error
 	if err == nil && found {
+		target := *saved.newestAcceptedTarget()
+		target.ID, target.Cause = recoveryID, buildTargetDependencies
 		saved.PendingBaseGen = &pendingBaseGeneration{
 			Generation: 2,
+			Target:     &target,
 			GoMod:      readDesignFixture(t, cp, saved.DesignCommit)["go.mod"] + "// recovered g2\n",
 		}
+		saved.TargetSetup = buildTargetSetup{State: "preparing"}
 		saveOpenErr = cp.cards.saveOpenBuild(saved)
 	}
 	cp.mu.Unlock()
@@ -648,6 +654,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	assert.Equal(t, 2, *startedG2.BaseGeneration)
 	g2Commit := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2)))
 	assert.NotEmpty(t, g2Commit)
+	assert.Equal(t, genhighbay.BuildTargetID(recoveryID), startedG2.TargetProgress.Target.ID)
+	current := mustOpenBuildFile(t, reopened)
+	assert.Equal(t, g2Commit, current.Targets[len(current.Targets)-1].BaseCommit)
 	require.Len(t, startedG2.Slices, 5)
 	for _, sl := range startedG2.Slices {
 		assert.Equal(t, "checked", sl.State, "startup recovery must preserve checked slice %s on g2", sl.ServiceKey)
@@ -701,7 +710,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 
 	// 1. Zero-diff Studio card relative to current HEAD refuses StartBuild cleanly!
-	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        zeroCard.ChangeID,
 		RequestRevision: zeroCard.RequestRevision,
 	})
@@ -709,6 +718,11 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
 	assert.Contains(t, err.Error(), "No service contracts, specifications, flows, or examples changed")
+	_, err = cp.SetAsideChange(userCtx, &genhighbay.SetAsideChangePayload{
+		Agreement: &genhighbay.BuildAgreement{ChangeID: zeroCard.ChangeID, RequestRevision: zeroCard.RequestRevision},
+		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	})
+	require.NoError(t, err)
 
 	// 2. |S| == 0 Flow-step refinement (no service contract, doc, or service-bound Example change) starts a TestWriterOnly build!
 	flowOnlyFiles := maps.Clone(twoFiles)
@@ -727,7 +741,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles))
 	flowCard := confirmStudioChange(t, cp, "chg-flow-only", day1Head, flowOnlyFiles, goMod, twoDeps, flowOnlyEval)
 
-	twRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	twRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        flowCard.ChangeID,
 		RequestRevision: flowCard.RequestRevision,
 	})
@@ -744,6 +758,29 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	twList, err := cp.ListTestWriterAssignments(testsCtx)
 	require.NoError(t, err)
 	require.Len(t, twList.Assignments, 1)
+	testBranch := testwriter.TestsRole.Branch(1)
+	originalTestTip := productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testBranch)
+	_, err = cp.PauseBuild(userCtx, &genhighbay.PauseBuildPayload{TargetID: twRes.Progress.Target.ID})
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "advance the project\n"})
+	productionBuildGit(t, repo, "add", "later.txt")
+	productionBuildGit(t, repo, "commit", "-m", "Advance the project while paused")
+	updated, err := cp.ResumeBuild(userCtx, &genhighbay.ResumeBuildPayload{TargetID: twRes.Progress.Target.ID})
+	require.NoError(t, err)
+	assert.NotEqual(t, twRes.Progress.Target.ID, updated.Target.ID)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		view, err := cp.GetWorkspace(userCtx)
+		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) {
+			return
+		}
+		assert.Equal(c, updated.Target, view.OpenBuild.TargetProgress.Target)
+		assert.Equal(c, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind())
+	}, time.Minute, 100*time.Millisecond)
+	current := mustOpenBuildFile(t, cp)
+	assert.True(t, current.TestWriterOnly)
+	assert.Equal(t, current.CurrentBaseCommit(), current.AssembledCommit)
+	assert.Equal(t, current.AssembledCommit, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BuilderRole.Branch(1)))
+	assert.Equal(t, originalTestTip, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testBranch))
 
 	// Drop Tester-only build so we can start the 1-service Day-2 Small Change build.
 	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
@@ -763,9 +800,9 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	)
 	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), smallFiles, baseManifests)
 	require.NoError(t, err)
-	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", day1Head, smallFiles, goMod, twoDeps, smallEval)
+	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", updated.Target.ProjectCommit, smallFiles, goMod, twoDeps, smallEval)
 
-	smallRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	smallRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        smallCard.ChangeID,
 		RequestRevision: smallCard.RequestRevision,
 	})
@@ -1055,9 +1092,6 @@ func newStudioBuildHarness(
 	cp, err := New(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-	pauseCtx := asCaller(opts.Team.Owner, CallerUser)
-	_, err = cp.SetBuildPaused(pauseCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	return repo, tracker, cp
 }
 
@@ -1127,11 +1161,13 @@ func confirmStudioChange(
 		}
 	}
 	var snapMadeFrom *madeFromSnapshot
+	var revisions []draftDesignRevision
 	if provErr == nil {
 		snapMadeFrom = cloneMadeFromSnapshot(&madeFromSnapshot{
 			Start:   prov.Start,
 			Entries: prov.Entries,
 		})
+		revisions, provErr = cp.draftRevisionOrder(t.Context(), cp.team.Owner, prov)
 	}
 	cp.mu.Unlock()
 	require.NoError(t, provErr)
@@ -1164,6 +1200,7 @@ func confirmStudioChange(
 		files:          files,
 		designDeps:     maps.Clone(designDeps),
 		madeFrom:       snapMadeFrom,
+		revisions:      revisions,
 	}
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {

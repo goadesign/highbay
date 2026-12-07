@@ -93,7 +93,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	card := confirmStudioChange(t, cp, "same-revision", base, files, goMod, dependencies, evaluation)
 	if projectUpdate == "" {
-		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		_, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		})
 		require.NoError(t, err)
@@ -190,7 +190,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	require.NoError(t, err)
 	staleBuild := read(true)
 	assert.True(t, staleBuild.InForce)
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
+	_, err = addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	assertRefused(t, err, "drafted_before_drop")
@@ -264,7 +264,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	before := read(false)
 	assert.True(t, before.InForce)
 	assert.Equal(t, genhighbay.BuildDispositionKindDropped, before.Taking.Kind())
-	started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: beforeCard.RequestRevision,
 	})
 	require.NoError(t, err)

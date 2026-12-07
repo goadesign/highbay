@@ -8,6 +8,9 @@ import type { TeamMessage, TeamRoleState, WorkspaceChange } from "../types";
 // AgentRole identifies a role on the Highbay project team.
 export type AgentRole = TeamRoleState["role"];
 
+// ChangeTitle names a saved change for the role's activity text.
+export type ChangeTitle = Pick<WorkspaceChange, "change_id" | "summary">;
+
 // ROLE_TITLES maps internal wire role keys to workspace role names.
 export const ROLE_TITLES: Readonly<Record<AgentRole, string>> = {
   guide: "Architect",
@@ -70,7 +73,7 @@ export function changeShortTitle(summary: string, fallbackId: string, maxChars =
 // findChangeTitle resolves active_change_id against known Change Cards.
 function findChangeTitle(
   changeId: string | undefined,
-  changes: readonly WorkspaceChange[],
+  changes: readonly ChangeTitle[],
 ): string | null {
   if (changeId === undefined || changeId === "") {
     return null;
@@ -101,7 +104,7 @@ export function describeRoleAttention(attention: TeamRoleState["attention"]): st
 export function describeRoleChip(
   roleState: TeamRoleState | undefined,
   role: AgentRole,
-  changes: readonly WorkspaceChange[],
+  changes: readonly ChangeTitle[],
 ): RoleChipPresentation {
   const title = ROLE_TITLES[role];
   if (roleState === undefined || roleState.state === "not_started") {

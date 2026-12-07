@@ -24,6 +24,8 @@ import (
 
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -61,11 +63,10 @@ func studioWorkerCount(affectedCount, limit int) int {
 // studioFlowsOrExamplesChanged reports whether finished Story Flows or Flow
 // Examples changed from beforeEval using the same structural and example
 // comparison predicates enforced by ConfirmIntent.
-func studioFlowsOrExamplesChanged(beforeEval *designeval.SystemEvaluation, record storedChangeCard) bool {
+func studioFlowsOrExamplesChanged(beforeEval, afterEval *designeval.SystemEvaluation) bool {
 	if beforeEval == nil {
 		return true
 	}
-	afterEval := record.systemEval
 	if afterEval == nil {
 		return false
 	}
@@ -345,108 +346,36 @@ func newStudioAttemptID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
-// startStudioBuild executes StartBuild for a confirmed 4-layer System Studio
-// Change Card while the caller holds all Builder slot turns and workingCopyTurn.
+// startStudioBuild saves and prepares the first target while the caller holds
+// the Builder turns and the test copy turn.
 func (c *ControlPlane) startStudioBuild(
 	work, accepted context.Context,
 	span trace.Span,
 	team Team,
 	principal Principal,
-	p *genhighbay.StartBuildPayload,
-	turn *queuedBuild,
+	agreements []buildAgreement,
+	choices map[string]*genhighbay.RoleAgentChoice,
 	record storedChangeCard,
 	checkedHistory *madeFromSnapshot,
 	open buildFile,
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
 	source testSource,
-	workspace, repo, prefix, preflightTip, base string,
+	workspace, repo, prefix, base string,
 	number int,
 	releaseTurns func(),
-) (*genhighbay.StartBuildResult, error) {
-	agreedFiles, err := c.cards.readDesignCommit(work, record.designCommit)
+) (*genhighbay.BuildTargetProgress, error) {
+	lastAgreement := agreements[len(agreements)-1]
+	projectBranch, local, err := checkedOutBranch(work, repo)
 	if err != nil {
-		return nil, failGenerateFault(span, "the agreed revision's saved design could not be read", err)
+		return nil, recordBuildError(span, err, "read the target project branch")
 	}
-	agreedDesign, agreedManifests := splitAuthoredAndManifests(agreedFiles)
-	stageRootDir, err := os.MkdirTemp(c.cards.dir, "studio-base-*")
+	if !local {
+		projectBranch = ""
+	}
+	g0Commit, affected, err := c.synthesizeBuildTargetBase(work, record.revisionInForce(), source, repo, prefix, base, number, 0, buildFile{})
 	if err != nil {
-		return nil, recordBuildError(span, fmt.Errorf("create Studio base staging directory: %w", err), "stage studio base")
-	}
-	defer func() {
-		if rmErr := os.RemoveAll(stageRootDir); rmErr != nil {
-			span.RecordError(rmErr)
-		}
-	}()
-
-	checkoutDir := filepath.Join(stageRootDir, "tree")
-	if err := os.MkdirAll(checkoutDir, 0o700); err != nil {
-		return nil, recordBuildError(span, err, "prepare studio base tree")
-	}
-	if err := exportCommitToDir(work, repo, base, filepath.Join(stageRootDir, "export.index"), checkoutDir); err != nil {
-		return nil, recordBuildError(span, buildStartError(work, workspace, err), "export base commit")
-	}
-	stageModuleDir := filepath.Join(checkoutDir, filepath.FromSlash(prefix))
-	if err := os.MkdirAll(stageModuleDir, 0o700); err != nil {
-		return nil, recordBuildError(span, err, "prepare staged module directory")
-	}
-
-	var (
-		beforeAuthored map[string]string
-		beforeEval     *designeval.SystemEvaluation
-	)
-	stageRoot, err := os.OpenRoot(stageModuleDir)
-	if err != nil {
-		return nil, recordBuildError(span, err, "open staged module root")
-	}
-	beforeAuthored, beforeManifests, readBeforeErr := designeval.ReadSystemDesignFromRoot(stageRoot)
-	if readBeforeErr != nil {
-		return nil, recordBuildError(span, errors.Join(readBeforeErr, stageRoot.Close()), "read base system design")
-	}
-	if len(beforeAuthored) > 0 && beforeManifests["go.mod"] != "" {
-		evalRes, evalErr := c.evaluator.EvaluateSystem(work, beforeAuthored, beforeManifests)
-		if evalErr == nil && evalRes.Outcome != designeval.OutcomeFailed {
-			beforeEval = evalRes
-		}
-	}
-
-	affected := designeval.AffectedServices(beforeEval, record.systemEval, beforeAuthored, agreedDesign)
-	flowsChanged := studioFlowsOrExamplesChanged(beforeEval, record)
-	if len(affected) == 0 && !flowsChanged {
-		if closeErr := stageRoot.Close(); closeErr != nil {
-			span.RecordError(closeErr)
-		}
-		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
-		))
-	}
-	if len(affected) == 0 && source == testSourceStoredEvaluator {
-		if closeErr := stageRoot.Close(); closeErr != nil {
-			span.RecordError(closeErr)
-		}
-		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"Only Flows or Examples changed and this project uses operator-stored verification tests, so no worker has changes to build.",
-		))
-	}
-
-	if agreedSum := agreedManifests["go.sum"]; agreedSum != "" {
-		// Code generation runs with -mod=readonly. Keep sums from the
-		// checkout and add the ones required by the evaluated design.
-		lines := strings.FieldsFunc(beforeManifests["go.sum"]+"\n"+agreedSum, func(r rune) bool {
-			return r == '\n'
-		})
-		slices.Sort(lines)
-		agreedManifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
-	}
-	g0Commit, genErr := c.synthesizeStudioBaseZero(
-		work, repo, prefix, base, stageRootDir, stageModuleDir, stageRoot,
-		agreedDesign, agreedManifests, record.systemEval, number,
-	)
-	if closeErr := stageRoot.Close(); closeErr != nil && genErr == nil {
-		genErr = closeErr
-	}
-	if genErr != nil {
-		return nil, recordBuildError(span, buildStartError(work, workspace, genErr), "synthesize Studio base g0")
+		return nil, recordBuildError(span, buildStartError(work, workspace, err), "synthesize build base")
 	}
 
 	slots, err := c.planStudioWorkerSlots(work, team, len(affected))
@@ -455,19 +384,16 @@ func (c *ControlPlane) startStudioBuild(
 	}
 
 	// Inspect target Builder slot copies and Tester copy before saving buildFile.
-	builderExisting := make([]bool, len(slots))
 	for i, sl := range slots {
 		role := testwriter.BuilderSlotRole(sl.Slot)
 		sliceBranch := testwriter.SliceBranch(number, affected[i])
-		_, existed, inspectErr := testwriter.InspectCopy(work, workspace, role, sliceBranch)
+		_, _, inspectErr := testwriter.InspectCopy(work, workspace, role, sliceBranch)
 		if inspectErr != nil {
 			return nil, recordBuildError(span, buildStartError(work, workspace, inspectErr), "inspect slice builder copy")
 		}
-		builderExisting[i] = existed
 	}
-	var testsExisted bool
 	if source != testSourceStoredEvaluator {
-		_, testsExisted, err = testwriter.InspectCopy(
+		_, _, err = testwriter.InspectCopy(
 			work, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(number),
 		)
 		if err != nil {
@@ -517,25 +443,14 @@ func (c *ControlPlane) startStudioBuild(
 	}
 
 	var saveChoices func() error
-	if len(p.Choices) > 0 {
-		saveChoices, err = team.PrepareAgentChoices(work, p.Choices)
+	if len(choices) > 0 {
+		saveChoices, err = team.PrepareAgentChoices(work, choices)
 		if err != nil {
 			return nil, err
 		}
 	}
 	c.mu.Lock()
-	if turn != nil {
-		qErr := c.checkQueueTurn(*turn)
-		if qErr == nil {
-			qErr = checkProjectTip(work, repo, preflightTip)
-		}
-		if qErr != nil {
-			c.mu.Unlock()
-			span.AddEvent("queue_turn_changed")
-			return nil, qErr
-		}
-	}
-	rechecked, err := c.buildableCard(principal, p.ChangeID, p.RequestRevision)
+	rechecked, err := c.buildableCard(principal, lastAgreement.ChangeID, lastAgreement.RequestRevision)
 	if err == nil {
 		err = work.Err()
 	}
@@ -546,14 +461,27 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "check change before save")
 	}
-	current, currentFound, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "check the open build before save")
 	}
+	var current buildFile
+	currentFound := state.Current != nil
+	if currentFound {
+		current = *state.Current
+	}
 	if currentFound != openFound || currentFound && (current.ChangeID != open.ChangeID || !current.StartedAt.Equal(open.StartedAt)) {
 		c.mu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
+		return nil, buildTargetChanged(current.newestAcceptedTarget())
+	}
+	if err := checkProjectCheckout(work, repo, projectBranch, base); err != nil {
+		c.mu.Unlock()
+		return nil, err
+	}
+	if err := c.checkReadyAgreements(principal, agreements, openProgress); err != nil {
+		c.mu.Unlock()
+		return nil, err
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
@@ -568,23 +496,20 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
 	}
-	if currentFound {
-		currentProgress, pErr := startedBuild(heldBuild{file: current, inForce: buildInForce(current, rechecked), storedEvaluator: c.storedEvaluator()}, openProgress.Taking)
-		if pErr != nil {
-			c.mu.Unlock()
-			return nil, pErr
-		}
-		if pErr := checkBuildReplacement(p, current, currentProgress); pErr != nil {
-			c.mu.Unlock()
-			return nil, pErr
-		}
-	}
-
 	saved := buildFile{
-		ChangeID:           p.ChangeID,
-		RequestRevision:    p.RequestRevision,
-		StartedAt:          time.Now().UTC(),
-		Number:             number,
+		ChangeID:        lastAgreement.ChangeID,
+		RequestRevision: lastAgreement.RequestRevision,
+		StartedAt:       time.Now().UTC(),
+		Number:          number,
+		Targets: []publishedBuildTarget{{
+			buildTarget: buildTarget{
+				ID: attemptID, DesignCommit: rechecked.designCommit, ProjectCommit: base,
+				ProjectBranch: projectBranch, Cause: buildTargetAgreement,
+				Agreements: agreements,
+			},
+			BaseCommit: g0Commit,
+		}},
+		TargetSetup:        buildTargetSetup{State: "preparing"},
 		Base:               base,
 		MadeFrom:           *rechecked.madeFrom,
 		Roles:              roles,
@@ -604,160 +529,197 @@ func (c *ControlPlane) startStudioBuild(
 		AssembledCommit:    assembled,
 		TestWriterOnly:     testOnly,
 	}
-	progress, err := startedBuild(heldBuild{
-		file: saved, record: rechecked, inForce: true, storedEvaluator: c.storedEvaluator(),
-	}, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
-	if err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
 	if saveChoices != nil {
 		if err := saveChoices(); err != nil {
 			c.mu.Unlock()
 			return nil, err
 		}
 	}
-	err = c.cards.saveOpenBuild(saved)
-	if err == nil {
-		if queueErr := c.dequeueStarted(p.ChangeID); queueErr != nil {
-			span.RecordError(queueErr)
-		}
+	if state.Current != nil {
+		state.finishCurrentBuild(openProgress.Taking.Kind() == genhighbay.BuildDispositionKindMerged)
 	}
+	state.Current = &saved
+	err = c.cards.saveProjectBuilds(state)
 	c.mu.Unlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "save Studio build")
 	}
-
-	// Publish immutable g0 and initial slice/candidate refs only after the build
-	// record is durably committed so refused StartBuild calls leave zero orphan refs.
-	zeroOID := strings.Repeat("0", len(g0Commit))
-	baseBranch := testwriter.BaseBranch(number, 0)
-	if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+baseBranch, g0Commit, zeroOID); refErr != nil {
-		return nil, recordBuildError(span, fmt.Errorf("record %s ref: %w", baseBranch, refErr), "record g0 ref")
+	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
+	if prepareErr != nil {
+		span.RecordError(prepareErr)
+		span.SetStatus(codes.Error, "prepare saved build target")
 	}
-	for i := 0; i < len(slots) && i < len(affected); i++ {
-		sliceBranch := testwriter.SliceBranch(number, affected[i])
-		if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+sliceBranch, g0Commit, zeroOID); refErr != nil {
-			return nil, recordBuildError(span, refErr, "create initial slice branch")
-		}
-	}
-	if testOnly {
-		targetBranch := testwriter.BuilderRole.Branch(number)
-		if _, refErr := runGitWrite(work, repo, "update-ref", "refs/heads/"+targetBranch, g0Commit, zeroOID); refErr != nil {
-			return nil, recordBuildError(span, refErr, "point candidate branch at g0")
-		}
-	}
-
-	result := &genhighbay.StartBuildResult{Build: progress}
-
-	// Materialize Builder slot working copies and Tester working copy.
-	var makeErr error
-	regSlots := make([]BuilderWorkerSlot, 0, len(slots))
-	for i, sl := range slots {
-		role := testwriter.BuilderSlotRole(sl.Slot)
-		folder := filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
-		sliceBranch := testwriter.SliceBranch(saved.Number, affected[i])
-		if !builderExisting[i] {
-			bWC, bErr := testwriter.MakeCopy(work, workspace, role, sliceBranch, g0Commit)
-			if bErr != nil {
-				if makeErr == nil {
-					makeErr = bErr
-				}
-			} else {
-				builderExisting[i] = true
-				folder = bWC.Project()
-			}
-		}
-		if builderExisting[i] {
-			regSlots = append(regSlots, BuilderWorkerSlot{
-				Slot:       sl.Slot,
-				Folder:     folder,
-				ServiceKey: affected[i],
-			})
-		}
-	}
-	testsFolder := ""
-	if source != testSourceStoredEvaluator {
-		testsFolder = filepath.Join(workspace, testwriter.TestsRole.Folder, filepath.FromSlash(prefix))
-		if !testsExisted {
-			tWC, tErr := testwriter.MakeCopy(work, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(saved.Number), g0Commit)
-			if tErr != nil {
-				if makeErr == nil {
-					makeErr = tErr
-				}
-			} else {
-				testsExisted = true
-				testsFolder = tWC.Project()
-			}
-		}
-	}
-
-	var folders BuildFolders
-	switch {
-	case testOnly && testsExisted:
-		folders = TestWriterOnly{TestWriterFolder: testsFolder}
-	case !testOnly && len(regSlots) == len(slots) && (source == testSourceStoredEvaluator || testsExisted):
-		twFolder := ""
-		if source != testSourceStoredEvaluator {
-			twFolder = testsFolder
-		}
-		folders = SliceBuilders{Builders: regSlots, TestWriterFolder: twFolder}
-	}
-	if folders != nil {
-		if err := team.RegisterBuildRoles(accepted, folders); err != nil {
-			span.RecordError(errors.New("saved Studio build roles could not be registered"))
-			span.SetStatus(codes.Error, "register saved Studio build roles")
-			result.Team = buildAgainTeamOutcome()
-			return result, nil
-		}
-		if err := c.syncStudioWorkerHandles(accepted, team, saved.AttemptID); err != nil {
-			span.RecordError(err)
-		}
-	}
-	if makeErr != nil {
-		span.RecordError(makeErr)
-		span.SetStatus(codes.Error, "make Studio working copy")
-		result.Team = buildAgainTeamOutcome()
-		return result, nil
-	}
-
 	releaseTurns()
-	if accepted.Err() != nil {
-		result.Team = buildAgainTeamOutcome()
-		return result, nil
-	}
-	prepared, err := team.StartAgents(accepted, nil)
-	result.Team = buildTeamOutcome(prepared, err)
-	return result, nil
+	return c.startPreparedBuildWorkers(accepted, team, attemptID, prepareErr)
 }
 
-// synthesizeStudioBaseZero writes the agreed design and the build's module
-// manifests, generates code, scaffolds initial service.go stubs for brand-new
-// services, and creates the g0 commit object with parent baseCommit (which
-// startStudioBuild publishes to refs/heads/highbay/base-<n>-g0 after saving
-// buildFile). The eval/ test suite is prepared later by testwriter.Checker.Prepare
-// when the Tester starts its assignment against g0.
-func (c *ControlPlane) synthesizeStudioBaseZero(
+// synthesizeBuildTargetBase prepares the exact target in a staging directory
+// and returns its commit object and the services requiring work.
+func (c *ControlPlane) synthesizeBuildTargetBase(
+	ctx context.Context, revision storedRevision, source testSource,
+	repo, prefix, projectCommit string, number, generation int,
+	previousBuild buildFile,
+) (_ string, _ []string, resultErr error) {
+	agreedFiles, err := c.cards.readDesignCommit(ctx, revision.designCommit)
+	if err != nil {
+		return "", nil, fmt.Errorf("read the agreed design: %w", err)
+	}
+	authored, manifests := splitAuthoredAndManifests(agreedFiles)
+	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-base-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("create build base staging directory: %w", err)
+	}
+	defer func() { resultErr = errors.Join(resultErr, os.RemoveAll(stageDir)) }()
+	treeDir := filepath.Join(stageDir, "tree")
+	if err := os.MkdirAll(treeDir, 0o700); err != nil {
+		return "", nil, fmt.Errorf("create staged project tree: %w", err)
+	}
+	if err := exportCommitToDir(ctx, repo, projectCommit, filepath.Join(stageDir, "export.index"), treeDir); err != nil {
+		return "", nil, fmt.Errorf("export the project commit: %w", err)
+	}
+	moduleDir := filepath.Join(treeDir, filepath.FromSlash(prefix))
+	if err := os.MkdirAll(moduleDir, 0o700); err != nil {
+		return "", nil, fmt.Errorf("create staged build module: %w", err)
+	}
+	root, err := os.OpenRoot(moduleDir)
+	if err != nil {
+		return "", nil, fmt.Errorf("open staged build module: %w", err)
+	}
+	defer func() { resultErr = errors.Join(resultErr, root.Close()) }()
+	previous, previousManifests, err := designeval.ReadSystemDesignFromRoot(root)
+	if err != nil {
+		return "", nil, fmt.Errorf("read the project design: %w", err)
+	}
+	var previousEval *designeval.SystemEvaluation
+	if len(previous) > 0 && previousManifests["go.mod"] != "" {
+		result, err := c.evaluator.EvaluateSystem(ctx, previous, previousManifests)
+		if err == nil && result.Outcome != designeval.OutcomeFailed {
+			previousEval = result
+		}
+	}
+	affected := designeval.AffectedServices(previousEval, revision.systemEval, previous, authored)
+	if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
+		return "", nil, genhighbay.MakeUnprocessable(errors.New(
+			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
+		))
+	}
+	if len(affected) == 0 && source == testSourceStoredEvaluator {
+		return "", nil, genhighbay.MakeUnprocessable(errors.New(
+			"Only Flows or Examples changed and this project uses operator-stored verification tests, so no worker has changes to build.",
+		))
+	}
+	var runtimeSum []byte
+	var runtimeChanged bool
+	if previousBase := previousBuild.CurrentBaseCommit(); previousBase != "" {
+		runtimeSum, _, err = readGitBlob(ctx, repo, previousBase, path.Join(prefix, "go.sum"))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the current build's go.sum: %w", err)
+		}
+		runtimeMod, found, err := readGitBlob(ctx, repo, previousBase, path.Join(prefix, "go.mod"))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the current build's go.mod: %w", err)
+		}
+		if !found {
+			return "", nil, errors.New("the current build base has no go.mod")
+		}
+		manifests["go.mod"], runtimeChanged, err = carryStudioRuntimeRequirements(
+			manifests["go.mod"], runtimeMod, previousBuild.DesignDeps, revision.designDeps,
+		)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	// The generator needs the checksums of the project, the agreed design and
+	// any runtime dependencies kept from an earlier target.
+	sums := strings.TrimSpace(previousManifests["go.sum"] + "\n" + manifests["go.sum"] + "\n" + string(runtimeSum))
+	if sums != "" {
+		lines := strings.Split(sums, "\n")
+		lines = slices.DeleteFunc(lines, func(line string) bool { return line == "" })
+		slices.Sort(lines)
+		manifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
+	}
+	if runtimeChanged {
+		combined, err := c.evaluator.EvaluateSystem(ctx, authored, manifests)
+		if err != nil {
+			return "", nil, fmt.Errorf("evaluate the agreed design with the carried runtime dependencies: %w", err)
+		}
+		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
+			return "", nil, genhighbay.MakeUnprocessable(errors.New("The carried runtime dependencies conflict with the agreed design dependencies. Ask the Architect to reconcile the requirements before finishing setup."))
+		}
+	}
+	commit, err := c.generateStudioBase(
+		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
+		authored, manifests, revision.systemEval, number, generation,
+	)
+	return commit, affected, err
+}
+
+// carryStudioRuntimeRequirements keeps additive requirements without replacing
+// either design's pinned dependencies or the selected design's directives.
+func carryStudioRuntimeRequirements(
+	agreed string, runtime []byte, priorDesignDeps, nextDesignDeps map[string]string,
+) (string, bool, error) {
+	next, err := modfile.Parse("go.mod", []byte(agreed), nil)
+	if err != nil {
+		return "", false, fmt.Errorf("parse the agreed go.mod: %w", err)
+	}
+	previous, err := modfile.Parse("go.mod", runtime, nil)
+	if err != nil {
+		return "", false, fmt.Errorf("parse the current build's go.mod: %w", err)
+	}
+	versions := make(map[string]string, len(next.Require))
+	for _, req := range next.Require {
+		versions[req.Mod.Path] = req.Mod.Version
+	}
+	changed := false
+	for _, req := range previous.Require {
+		module := req.Mod.Path
+		if priorDesignDeps[module] != "" || nextDesignDeps[module] != "" {
+			continue
+		}
+		if version, found := versions[module]; found {
+			if semver.Compare(req.Mod.Version, version) <= 0 {
+				continue
+			}
+			if err := next.AddRequire(module, req.Mod.Version); err != nil {
+				return "", false, err
+			}
+		} else {
+			next.AddNewRequire(module, req.Mod.Version, req.Indirect)
+		}
+		changed = true
+	}
+	if !changed {
+		return agreed, false, nil
+	}
+	next.Cleanup()
+	return string(modfile.Format(next.Syntax)), true, nil
+}
+
+// generateStudioBase writes the agreed design and manifests, generates code
+// and new service stubs, then creates the base commit object. The caller
+// records it with the target before publishing a branch or preparing tests.
+func (c *ControlPlane) generateStudioBase(
 	ctx context.Context,
 	repo, prefix, baseCommit, stageRootDir, stageModuleDir string,
 	stageRoot *os.Root,
 	agreedDesign, agreedManifests map[string]string,
 	sysEval *designeval.SystemEvaluation,
-	buildNumber int,
+	buildNumber, generation int,
 ) (string, error) {
 	if err := writeBuildDesign(ctx, stageRoot, agreedDesign); err != nil {
-		return "", fmt.Errorf("write agreed 4-layer design into g0 staging tree: %w", err)
+		return "", fmt.Errorf("write agreed design into the staged base: %w", err)
 	}
 	for _, name := range []string{"go.mod", "go.sum"} {
 		if content, exists := agreedManifests[name]; exists {
 			if err := os.WriteFile(filepath.Join(stageModuleDir, name), []byte(content), 0o600); err != nil {
-				return "", fmt.Errorf("write agreed %s into g0 staging tree: %w", name, err)
+				return "", fmt.Errorf("write agreed %s into the staged base: %w", name, err)
 			}
 		}
 	}
 	files, err := designeval.ReadModuleSnapshotFromRoot(stageModuleDir, stageRoot)
 	if err != nil {
-		return "", fmt.Errorf("read staged g0 module snapshot: %w", err)
+		return "", fmt.Errorf("read staged base module snapshot: %w", err)
 	}
 	generate := c.studioGenerate
 	if generate == nil {
@@ -765,10 +727,10 @@ func (c *ControlPlane) synthesizeStudioBaseZero(
 	}
 	generated, err := generate(ctx, files)
 	if err != nil {
-		return "", fmt.Errorf("generate g0 contracts and clients: %w", err)
+		return "", fmt.Errorf("generate base contracts and clients: %w", err)
 	}
 	if _, err := genpublish.Publish(ctx, stageRoot, generated); err != nil {
-		return "", fmt.Errorf("publish g0 generated outputs: %w", err)
+		return "", fmt.Errorf("publish generated base outputs: %w", err)
 	}
 	for _, sc := range sysEval.ServiceContracts {
 		if sc == nil || sc.ServiceKey == "" {
@@ -778,8 +740,8 @@ func (c *ControlPlane) synthesizeStudioBaseZero(
 			return "", err
 		}
 	}
-	indexPath := filepath.Join(stageRootDir, "g0.index")
-	baseBranch := testwriter.BaseBranch(buildNumber, 0)
+	indexPath := filepath.Join(stageRootDir, "base.index")
+	baseBranch := testwriter.BaseBranch(buildNumber, generation)
 	commit, err := commitStagedModuleTree(
 		ctx, repo, prefix, baseCommit, stageModuleDir, indexPath,
 		fmt.Sprintf("Synthesize Studio build base %s", baseBranch),

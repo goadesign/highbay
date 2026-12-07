@@ -92,6 +92,15 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	if copy.Roles == nil {
 		copy.Roles = []*genhighbay.TeamRoleState{}
 	}
+	if copy.RecentMessages == nil {
+		copy.RecentMessages = []*genhighbay.TeamMessage{}
+	}
+	if version, err := json.Marshal(f.conversation); err != nil {
+		return nil, err
+	} else {
+		text := string(version)
+		copy.ConversationVersion = &text
+	}
 	if copy.SavedChoices == nil {
 		copy.SavedChoices = map[string]*genhighbay.RoleAgentChoice{}
 	}
@@ -216,6 +225,15 @@ func (f *teamServiceFixture) StartAgents(ctx context.Context, choices map[string
 	}
 	return &genhighbay.ProjectTeam{Team: "team", Step: "The fixture agents have started.", Roles: []*genhighbay.ProjectTeamRole{}}, nil
 }
+
+// StartBuildWorkers records the fixture's worker start without launching a process.
+func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay.BuildTargetID) error {
+	_, err := f.StartAgents(ctx, nil)
+	return err
+}
+
+// AssignmentNotified reports no delivery from this fixture's unstarted supervisor.
+func (f *teamServiceFixture) AssignmentNotified(AssignmentGeneration) bool { return false }
 
 // EnsureSkeptic runs the optional ensureSkeptic hook when bound by a Studio test.
 func (f *teamServiceFixture) EnsureSkeptic(ctx context.Context) error {
@@ -645,7 +663,7 @@ func TestTeamVersionBelongsToResourceOwner(t *testing.T) {
 	require.NoError(t, err)
 	b, err := cp.ListChanges(bob)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"read", "conversation"}, f.calls, "only the owner's list reads the team and its conversation")
+	assert.Equal(t, []string{"read"}, f.calls, "only the owner's list reads the bounded team snapshot")
 	f.mu.Lock()
 	f.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", Handle: "builder", State: "waiting", Attention: "none", Assignment: "unread"}}
 	f.calls = nil

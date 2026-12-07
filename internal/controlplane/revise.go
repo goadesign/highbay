@@ -149,6 +149,7 @@ func (c *ControlPlane) ReviseChange(
 		Examples:           examples,
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
+		BasedOn:            revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
 	}
 	baselineCommit := latest.baselineCommit
 	baselineDesign, baselineEval := latest.baselineDesignCommit, latest.baselineEval
@@ -257,7 +258,7 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 // in force: the card's revision once the user confirmed it, and still that
 // revision while a proposal waits beside it; "" while the change awaits its
 // first confirmation. A proposal never becomes in force until the user adopts
-// it. start_build accepts only this revision, get_build and every assignment
+// it. add_to_build accepts only this revision, get_build and every assignment
 // read report in_force against it, and confirm_intent and revise_change use
 // it to recognize the agreed revision while a proposal waits.
 func (r storedChangeCard) agreedRevision() string {
@@ -346,6 +347,7 @@ func (c *ControlPlane) saveRevision(
 		next.architecture, next.systemEval, next.madeFrom = latest.architecture, latest.systemEval, latest.madeFrom
 		next.baselineCommit, next.baselineDesignCommit, next.baselineEval = latest.baselineCommit, latest.baselineDesignCommit, latest.baselineEval
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
+		next.card.BasedOn = revisionReferences(changeRevisions(latest.card.BasedOn))
 	} else {
 		authored, _ := splitAuthoredAndManifests(files)
 		if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
@@ -561,6 +563,7 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 		Ambiguities:        card.Ambiguities,
 		Examples:           card.Examples,
 		PreservedBehaviors: card.PreservedBehaviors,
+		BasedOn:            revisionReferences(changeRevisions(card.BasedOn)),
 		Stories:            card.Stories,
 		RequestRevision:    card.RequestRevision,
 		DraftAnswers:       draftAnswers,

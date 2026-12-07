@@ -559,6 +559,7 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 			assert.Nil(t, loaded.card.UnverifiedApproval)
 			expected := *tc.card
 			expected.UnverifiedApproval = nil
+			expected.BasedOn = nonNilSlice(expected.BasedOn)
 			assert.Equal(t, &expected, loaded.card)
 		})
 	}

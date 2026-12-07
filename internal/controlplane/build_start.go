@@ -10,7 +10,6 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -23,40 +22,22 @@ import (
 // window phase has its own 45-second bound after that turn is released.
 const defaultBuildStartTimeout = 5 * time.Minute
 
-// StartBuild saves the agreed revision and its snapshots before registering
-// roles or generating tests. The copy turn is nonblocking and covers both test
-// sources; team window work starts only after it is released. Accepted work
-// survives a client disconnect and drains before Close releases its owners.
-func (c *ControlPlane) StartBuild(
-	ctx context.Context, p *genhighbay.StartBuildPayload,
-) (*genhighbay.StartBuildResult, error) {
-	return c.startBuild(ctx, p, nil)
-}
-
-// startBuild is StartBuild for the user or, when turn is not nil, for the
-// build queue's turn: the queued entry it is starting. A queue start saves
-// only while turn is still the first entry the queue may start and the queue
-// is not paused, checked under the same lock as the save, so pausing,
-// removing or reordering after the queue chose turn always wins; it then
-// returns errQueueTurnChanged and saves nothing. A queue start also returns
-// errQueueHeld, saving nothing, when its own read finds an open build that
-// is neither merged nor dropped.
-func (c *ControlPlane) startBuild(
-	ctx context.Context, p *genhighbay.StartBuildPayload, turn *queuedBuild,
-) (*genhighbay.StartBuildResult, error) {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
-		return nil, err
-	}
-	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the principal and owner.
+// startNumberedBuild validates the selected agreements and prepares their first
+// target. Server-owned work survives a client disconnect. It releases the copy
+// turns before starting worker terminals.
+func (c *ControlPlane) startNumberedBuild(
+	ctx context.Context, team Team, principal Principal, agreements []buildAgreement,
+	choices map[string]*genhighbay.RoleAgentChoice,
+) (*genhighbay.BuildTargetProgress, error) {
+	lastAgreement := agreements[len(agreements)-1]
 	accepted, finish, err := c.admitBuildStart(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer finish()
-	accepted, span := c.tracer("highbay/controlplane").Start(accepted, "highbay.controlplane.start_build", trace.WithAttributes(
-		attribute.String("highbay.change_id", p.ChangeID),
-		attribute.String("highbay.request_revision", p.RequestRevision),
+	accepted, span := c.tracer("highbay/controlplane").Start(accepted, "highbay.controlplane.add_to_build", trace.WithAttributes(
+		attribute.String("highbay.change_id", lastAgreement.ChangeID),
+		attribute.String("highbay.request_revision", lastAgreement.RequestRevision),
 	))
 	defer span.End()
 	releaseBuilderTurns, gotBuilderTurns := c.acquireAllBuilderSlotTurns()
@@ -89,7 +70,7 @@ func (c *ControlPlane) startBuild(
 
 	// Check the agreed revision before any working-copy or team effect.
 	c.mu.RLock()
-	record, err := c.buildableCard(principal, p.ChangeID, p.RequestRevision)
+	record, err := c.buildableCard(principal, lastAgreement.ChangeID, lastAgreement.RequestRevision)
 	if err == nil {
 		err = c.checkDraftAfterDrop(record)
 	}
@@ -111,9 +92,6 @@ func (c *ControlPlane) startBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")
 	}
-	if !openFound && p.Replaces != nil {
-		return nil, genhighbay.MakeConflict(errors.New("This build is no longer open. Review the current build and try again."))
-	}
 	source, _, workspace, err := c.projectTestLayout(work)
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, "", err), "read test source")
@@ -131,9 +109,7 @@ func (c *ControlPlane) startBuild(
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "read the build base")
 	}
 	base := strings.TrimSpace(string(head))
-	// preflightTip is the project commit every Git read below judged the open
-	// build against, such as whether its result is merged.
-	preflightTip := base
+	// Determine whether the open build has been merged into the observed commit.
 	var openProgress *genhighbay.StartedBuild
 	if openFound {
 		openProgress, err = c.startedBuildAt(work, principal.ID, heldBuild{
@@ -142,33 +118,15 @@ func (c *ControlPlane) startBuild(
 		if err != nil {
 			return nil, recordBuildError(span, err, "read the open build's passed runs")
 		}
-		// The queue never replaces an open build, not even one of the same
-		// change, whose passed result the user may still merge.
-		if kind := openProgress.Taking.Kind(); turn != nil &&
-			kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
-			span.AddEvent("queue_held_by_open_build")
-			return nil, errQueueHeld
-		}
-		if err := checkBuildReplacement(p, open, openProgress); err != nil {
-			if refusal, ok := err.(*genhighbay.OpenBuildRefusal); ok && refusal.Name == "previous_change_open" {
-				if passed, ok := openProgress.Taking.AsPassed(); ok {
-					safe, readErr := dropSafeGuidance(work, repo, open.Base, base, passed.CandidateCommit)
-					if readErr != nil {
-						return nil, readErr
-					}
-					if safe {
-						refusal.Message += fmt.Sprintf(" If your branch already holds what you want from %s, Drop is safe: the next change starts from your branch as it is.", open.ChangeID)
-					}
-				} else {
-					refusal.Message += fmt.Sprintf(" No verification of %s has passed, so there is nothing to merge yet: let the builder finish, or drop it.", open.ChangeID)
-				}
-			}
-			return nil, err
+		if isOpenTarget(openProgress) {
+			return nil, buildTargetChanged(open.newestAcceptedTarget())
 		}
 	}
-	reuseBase := openFound && openProgress.Taking.Kind() != genhighbay.BuildDispositionKindMerged && openProgress.Taking.Kind() != genhighbay.BuildDispositionKindDropped
-	if reuseBase {
-		base = open.Base
+	c.mu.RLock()
+	err = c.checkReadyAgreements(principal, agreements, openProgress)
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
 	}
 	// Check exactly the immutable provenance and base this build will save,
 	// before assigning a number or touching either working copy.
@@ -211,9 +169,8 @@ func (c *ControlPlane) startBuild(
 		cancel()
 	}
 	return c.startStudioBuild(
-		work, accepted, span, team, principal, p, turn, record, checkedHistory,
-		open, openFound, openProgress, source, workspace, repo, prefix, preflightTip,
-		base, number, finishPreparation,
+		work, accepted, span, team, principal, agreements, choices, record, checkedHistory,
+		open, openFound, openProgress, source, workspace, repo, prefix, base, number, finishPreparation,
 	)
 }
 
@@ -329,11 +286,6 @@ func buildStartError(ctx context.Context, workspace string, err error) error {
 	}
 }
 
-// buildAgainTeamOutcome is the recovery for a saved start interrupted before its team phase.
-func buildAgainTeamOutcome() genhighbay.BuildTeamOutcome {
-	return genhighbay.NewBuildTeamOutcomeUnavailable(&genhighbay.BuildTeamUnavailable{Step: "Build this change again on the views page."})
-}
-
 // boundedBuildReason fits a safe owner diagnostic to the declared reason bound.
 func boundedBuildReason(reason string) string {
 	runes := []rune(reason)
@@ -371,94 +323,6 @@ func (c *ControlPlane) buildStartDeadline(ctx context.Context) (context.Context,
 		withTimeout = context.WithTimeout
 	}
 	return withTimeout(ctx, defaultBuildStartTimeout)
-}
-
-// buildTeamOutcome preserves a saved build when its team cannot become ready.
-// Outside error messages never become user steps: the team returns typed
-// conditions, and this boundary owns the action shown by start_build. A team
-// failure keeps its typed cause, which selects the cause's own step.
-func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.BuildTeamOutcome {
-	if err == nil {
-		return genhighbay.NewBuildTeamOutcomeReady(team)
-	}
-	var policy *TeamPolicyRefusal
-	if errors.As(err, &policy) {
-		return genhighbay.NewBuildTeamOutcomeUnavailable(&genhighbay.BuildTeamUnavailable{
-			Step: genhighbay.BuildStartStep(policy.Step(
-				"then retry starting the agents for this saved build.",
-			)),
-		})
-	}
-	cause := ""
-	var failure *genproject.TeamUnavailable
-	if errors.As(err, &failure) {
-		cause = failure.Cause
-	}
-	return genhighbay.NewBuildTeamOutcomeUnavailable(&genhighbay.BuildTeamUnavailable{
-		Step: genhighbay.BuildStartStep(buildTeamStep(cause)),
-	})
-}
-
-// buildTeamStep is a saved build's step for one team failure cause: what
-// could not be used, how to recover it, and how to retry the saved build's
-// team start. An unknown cause asks the user to retry. Each step fits BuildStartStep.
-func buildTeamStep(cause string) string {
-	const retry = "then retry starting the agents for this saved build."
-	switch cause {
-	case "stopping":
-		return "The project server is stopping. Run highbay in the project folder, or ask your coding agent to open Highbay views; " +
-			"either starts the server again and opens a fresh page, " + retry
-	case "chorus":
-		return "Chorus is not running or its settings are invalid. Run chorus status to see the error (highbay up installs and starts it), " + retry
-	case "hc":
-		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command. " +
-			"Run hc server status to see the error (highbay up installs and starts it), " + retry
-	case "project_state":
-		return "This project's private state could not be read or written. Make sure this account can read and write " +
-			"this project's Highbay state (under highbay/operator in your user configuration folder) and restore anything " +
-			"missing or damaged there from a backup; once Build can read this build again, start the team agents for this saved build."
-	case "role_folder":
-		return "A team role's working folder could not be read. Make sure this account can open " +
-			"the project folder and its build working folders, " + retry
-	}
-	return "The project team could not be prepared. Retry starting the agents for this saved build."
-}
-
-// checkProjectTip returns errQueueTurnChanged when the project's HEAD is no
-// longer tip, the commit a queue start's preflight read.
-func checkProjectTip(ctx context.Context, repo, tip string) error {
-	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(string(out)) != tip {
-		return errQueueTurnChanged
-	}
-	return nil
-}
-
-// checkBuildReplacement refuses another change while the open build remains,
-// refuses an unfinished restart without consent naming the observed start, and
-// refuses any supplied replaces that no longer matches the open build.
-func checkBuildReplacement(p *genhighbay.StartBuildPayload, saved buildFile, progress *genhighbay.StartedBuild) error {
-	replacesMatches := p.Replaces != nil &&
-		p.Replaces.ChangeID == saved.ChangeID &&
-		p.Replaces.StartedAt == saved.StartedAt.UTC().Format(time.RFC3339Nano)
-	if progress.Taking.Kind() != genhighbay.BuildDispositionKindMerged &&
-		progress.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
-		if saved.ChangeID != p.ChangeID {
-			message := fmt.Sprintf("Change %s still has an open build. Merge a passed run or drop that build before building %s.", saved.ChangeID, p.ChangeID)
-			return &genhighbay.OpenBuildRefusal{Name: "previous_change_open", Message: message, ChangeID: saved.ChangeID, Build: progress}
-		}
-		if progress.Taking.Kind() == genhighbay.BuildDispositionKindBuilding && !replacesMatches {
-			message := fmt.Sprintf("No verification of change %s's open build has passed. Decide whether to build it again, then send replaces naming the build shown.", saved.ChangeID)
-			return &genhighbay.OpenBuildRefusal{Name: "unfinished_build_open", Message: message, ChangeID: saved.ChangeID, Build: progress}
-		}
-	}
-	if p.Replaces != nil && !replacesMatches {
-		return genhighbay.MakeConflict(errors.New("This build changed since you chose to build again. Review the current build and try again."))
-	}
-	return nil
 }
 
 // checkDraftAfterDrop refuses only revisions older than an actual drop.

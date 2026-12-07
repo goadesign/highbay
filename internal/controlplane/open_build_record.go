@@ -19,6 +19,25 @@ import (
 )
 
 type (
+	// projectBuilds saves build membership and set-aside agreements together.
+	// The project can have set-aside agreements before it opens a build.
+	projectBuilds struct {
+		Current  *buildFile       `json:"current,omitempty"`
+		SetAside []buildAgreement `json:"set_aside,omitempty"`
+		Finished []finishedBuild  `json:"finished,omitempty"`
+	}
+
+	// finishedBuild keeps the build's exact targets and closure after a new
+	// build opens or all its agreements leave. Git owns its retained branches.
+	finishedBuild struct {
+		Number     int           `json:"number"`
+		ChangeID   string        `json:"change_id"`
+		StartedAt  time.Time     `json:"started_at"`
+		Targets    []buildTarget `json:"targets"`
+		Merged     bool          `json:"merged"`
+		ChecksOnly bool          `json:"checks_only"`
+	}
+
 	// buildFile is the project's numbered build, including a snapshot of
 	// the agreed revision. Legacy per-change records are not read.
 	buildFile struct {
@@ -43,6 +62,16 @@ type (
 		ReportNumber int `json:"report_number"`
 		// Number names this build's highbay/build-N and highbay/tests-N branches.
 		Number int `json:"number"`
+		// Targets are the build's generated targets in publication order.
+		Targets []publishedBuildTarget `json:"targets,omitempty"`
+		// PendingTargets keeps accepted targets in order before branch writes.
+		PendingTargets []buildTargetTransition `json:"pending_targets,omitempty"`
+		// TargetSetup is the saved preparation state of the accepted target.
+		TargetSetup buildTargetSetup `json:"target_setup,omitzero"`
+		// Paused preserves the current build while stopping its work admission.
+		Paused bool `json:"paused,omitempty"`
+		// ReplaceCopies records the owner's pending rebuild before copy removal.
+		ReplaceCopies bool `json:"replace_copies,omitempty"`
 		// Base is the project commit from which this build's branches begin.
 		Base string `json:"base"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.
@@ -81,6 +110,8 @@ type (
 	pendingBaseGeneration struct {
 		// Generation is the target k+1 base generation number.
 		Generation int `json:"generation"`
+		// Target pins the accepted build inputs while the manifests are published.
+		Target *buildTarget `json:"target,omitempty"`
 		// GoMod is the tidied root go.mod text for Generation.
 		GoMod string `json:"go_mod"`
 		// GoSum is the tidied root go.sum text for Generation.
@@ -121,6 +152,8 @@ type (
 		FindingCount int `json:"finding_count"`
 		// Findings retains actionable failure notes for the Builder when a transplant re-check demotes the slice.
 		Findings []string `json:"findings,omitempty"`
+		// ConflictPaths keeps the paths Git refused to carry to the current target.
+		ConflictPaths []string `json:"conflict_paths,omitempty"`
 		// RepairNoticeKind retains NoticeVerificationRepair or NoticeVerificationHoldout
 		// when verification failure reopens this slice so sibling Builders still receive
 		// the exact repair/holdout notice even if another slot reopened the build first.
@@ -186,6 +219,9 @@ func decodeOpenBuild(data []byte) (buildFile, error) {
 		return buildFile{}, err
 	}
 	if err := validateStoredCoverage(saved); err != nil {
+		return buildFile{}, err
+	}
+	if err := validateBuildTargets(saved); err != nil {
 		return buildFile{}, err
 	}
 	return saved, nil
@@ -311,46 +347,139 @@ func validateStudioOpenBuild(saved buildFile) error {
 	return nil
 }
 
-// loadOpenBuild returns absence as a value; malformed or unreadable records fail.
+// loadOpenBuild reads the current numbered build from the project build record.
 func (s *cardStore) loadOpenBuild() (buildFile, bool, error) {
+	state, err := s.loadProjectBuilds()
+	if err != nil || state.Current == nil {
+		return buildFile{}, false, err
+	}
+	return *state.Current, true, nil
+}
+
+// loadProjectBuilds reads the project's build record without following paths
+// supplied by an external editor or another process.
+func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	if s.lock == nil {
-		return buildFile{}, false, errCardsClosed
+		return projectBuilds{}, errCardsClosed
 	}
 	f, err := os.OpenFile(filepath.Join(s.dir, openBuildRecordFile), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
-		return buildFile{}, false, nil
+		return projectBuilds{}, nil
 	}
 	if err != nil {
-		return buildFile{}, false, fmt.Errorf("read open build: %w", err)
+		return projectBuilds{}, fmt.Errorf("read project builds: %w", err)
 	}
 	info, statErr := f.Stat()
 	if statErr != nil || !info.Mode().IsRegular() {
-		return buildFile{}, false, errors.Join(errors.New("record is not a regular file"), statErr, f.Close())
+		return projectBuilds{}, errors.Join(errors.New("record is not a regular file"), statErr, f.Close())
 	}
 	data, readErr := io.ReadAll(f)
 	if err := errors.Join(readErr, f.Close()); err != nil {
-		return buildFile{}, false, fmt.Errorf("read open build: %w", err)
+		return projectBuilds{}, fmt.Errorf("read project builds: %w", err)
 	}
-	saved, err := decodeOpenBuild(data)
-	return saved, err == nil, err
+	var state projectBuilds
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&state); err != nil {
+		return projectBuilds{}, fmt.Errorf("decode project builds: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return projectBuilds{}, errors.New("decode project builds: trailing data")
+	}
+	if err := validateProjectBuilds(state); err != nil {
+		return projectBuilds{}, err
+	}
+	return state, nil
 }
 
-// saveOpenBuild atomically replaces the numbered record. Callers hold c.mu;
-// errors before rename preserve the previous record, and a directory-sync error
-// explicitly reports that publication happened but crash durability is unknown.
+// saveOpenBuild saves worker progress while preserving the other project build
+// state. Callers hold the card lock throughout the operation.
 func (s *cardStore) saveOpenBuild(saved buildFile) error {
+	state, err := s.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	state.Current = &saved
+	return s.saveProjectBuilds(state)
+}
+
+// validateProjectBuilds rejects an ambiguous agreement or build record before
+// the project uses it to offer work.
+func validateProjectBuilds(state projectBuilds) error {
+	if err := validateBuildAgreements(state.SetAside); err != nil {
+		return err
+	}
+	last := 0
+	ids := map[string]struct{}{}
+	for _, build := range state.Finished {
+		if build.Number <= last || build.ChangeID == "" || build.StartedAt.IsZero() || len(build.Targets) == 0 {
+			return errors.New("the project has an invalid finished build")
+		}
+		last = build.Number
+		for _, target := range build.Targets {
+			if err := validateBuildTargetInputs(target, ids); err != nil {
+				return err
+			}
+		}
+	}
+	if state.Current == nil {
+		return nil
+	}
+	if state.Current.Number <= last {
+		return errors.New("the current build does not follow its finished builds")
+	}
+	if err := validateOpenBuild(*state.Current); err != nil {
+		return err
+	}
+	if err := validateStoredCoverage(*state.Current); err != nil {
+		return err
+	}
+	return validateBuildTargets(*state.Current)
+}
+
+// finishCurrentBuild records the current build's targets before it is closed.
+// The previous writable assignments are no longer used.
+func (state *projectBuilds) finishCurrentBuild(merged bool) {
+	current := state.Current
+	if len(current.Targets) > 0 {
+		build := finishedBuild{
+			Number: current.Number, ChangeID: current.ChangeID, StartedAt: current.StartedAt,
+			Merged: merged, ChecksOnly: current.TestWriterOnly,
+		}
+		for _, target := range current.Targets {
+			build.Targets = append(build.Targets, target.buildTarget)
+		}
+		if current.PendingBaseGen != nil && current.PendingBaseGen.Target != nil {
+			build.Targets = append(build.Targets, *current.PendingBaseGen.Target)
+		}
+		for _, transition := range current.PendingTargets {
+			build.Targets = append(build.Targets, transition.buildTarget)
+		}
+		state.Finished = append(state.Finished, build)
+	}
+	state.Current = nil
+}
+
+// saveProjectBuilds atomically saves target acceptance and agreement
+// placement. On a directory-sync error the process can see the new record
+// but its survival across a crash is uncertain. Callers hold the card lock.
+func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
-	if err := validateOpenBuild(saved); err != nil {
+	if err := validateProjectBuilds(state); err != nil {
 		return err
 	}
-	saved.StartedAt = saved.StartedAt.UTC()
-	saved.TestWriter.CheckedAt = saved.TestWriter.CheckedAt.UTC()
-	saved.MadeFrom.Start = utcMadeFromStart(saved.MadeFrom.Start)
-	data, err := json.Marshal(saved)
+	if state.Current != nil {
+		saved := *state.Current
+		saved.StartedAt = saved.StartedAt.UTC()
+		saved.TestWriter.CheckedAt = saved.TestWriter.CheckedAt.UTC()
+		saved.MadeFrom.Start = utcMadeFromStart(saved.MadeFrom.Start)
+		state.Current = &saved
+	}
+	data, err := json.Marshal(state)
 	if err != nil {
-		return fmt.Errorf("encode open build: %w", err)
+		return fmt.Errorf("encode project builds: %w", err)
 	}
 	staging := filepath.Join(s.dir, openBuildStagingFile)
 	f, err := openRegularStaging(unix.AT_FDCWD, staging)
@@ -365,18 +494,20 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 		err = os.Rename(staging, filepath.Join(s.dir, openBuildRecordFile))
 	}
 	if err != nil {
-		return fmt.Errorf("save open build: %w", err)
+		return fmt.Errorf("save project builds: %w", err)
 	}
 	if err := syncDir(s.dir); err != nil {
-		return fmt.Errorf("open build is saved but may not survive a crash: %w", err)
+		return fmt.Errorf("project builds are saved but may not survive a crash: %w", err)
 	}
 	return nil
 }
 
-// testsBaseCommit returns the immutable contract base commit for .highbay-tests:
-// highbay/base-<n>-g0 on a Studio build (which already pins the design and
-// generated contracts), or Base on a pre-Studio build.
+// testsBaseCommit returns the immutable base that pins the Tester's design
+// and generated contracts for the published target.
 func (b buildFile) testsBaseCommit() string {
+	if count := len(b.Targets); count > 0 {
+		return b.Targets[count-1].BaseCommit
+	}
 	if b.StudioBuild {
 		if c := b.BaseCommits[0]; c != "" {
 			return c

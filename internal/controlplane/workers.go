@@ -276,6 +276,9 @@ func (c *ControlPlane) GetTestWriterAssignment(
 				testwriter.TestsRole, owned.file.ChangeID, testwriter.TestsRole.Branch(owned.file.Number), joined, facts, "get_test_writer_assignment",
 			), "join test-writer copy")
 		}
+		if err := carryTesterWork(work, wc, repo, owned.file); err != nil {
+			return nil, recordBuildError(span, err, "carry tests to the build target")
+		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
 			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 				"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
@@ -538,6 +541,12 @@ func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (h
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return heldBuild{}, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no usable build; start a new build on the views page", changeID))
 	}
+	if saved.Paused {
+		return heldBuild{}, pausedBuildWork()
+	}
+	if saved.newestAcceptedTarget() != nil && saved.TargetSetup.State != "ready" {
+		return heldBuild{}, preparingBuildWork()
+	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
 		return heldBuild{}, err
@@ -595,6 +604,14 @@ func (c *ControlPlane) builderCopyReady(
 	if record.owner != principal.ID {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, saved.ChangeID))
+	}
+	if saved.Paused {
+		c.mu.RUnlock()
+		return builderReadyCopy{}, pausedBuildWork()
+	}
+	if saved.newestAcceptedTarget() != nil && saved.TargetSetup.State != "ready" {
+		c.mu.RUnlock()
+		return builderReadyCopy{}, preparingBuildWork()
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {

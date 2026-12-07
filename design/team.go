@@ -51,6 +51,8 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 	Attribute("team", String, "Stable Chorus swarm name for this project.")
 	Attribute("channel", String, "Primary Chorus #channel for this project.")
 	Attribute("roles", ArrayOf(TeamRoleState), "Registered roles in guide, builder, test_writer order; empty before registration.")
+	Attribute("recent_messages", ArrayOf(TeamMessage), "Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.", func() { MaxLength(5) })
+	Attribute("conversation_version", String, "Opaque version of the observed Chorus view. A change can prompt a new full conversation read.", func() { MinLength(1) })
 	Attribute("saved_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Saved client choices by role.")
 	Attribute("max_parallel_builders", Int, "Maximum number of Builder terminals a new build may use.", func() {
 		Minimum(1)
@@ -60,7 +62,7 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 	Attribute("chorus_status", String, "Whether Highbay's local Chorus connection is healthy.", func() {
 		Enum("connected", "unavailable")
 	})
-	Required("team", "channel", "roles", "saved_choices", "max_parallel_builders", "dismissed_notices", "chorus_status")
+	Required("team", "channel", "roles", "recent_messages", "saved_choices", "max_parallel_builders", "dismissed_notices", "chorus_status")
 })
 
 // TeamMessage is one structured message in the project's Chorus conversation.

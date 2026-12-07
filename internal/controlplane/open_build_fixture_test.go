@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -261,31 +260,36 @@ func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.Cha
 	defer func() { <-cp.builderCopyTurn }()
 	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
 	cp.mu.Lock()
-	queue, qErr := cp.cards.loadBuildQueue()
-	if qErr == nil && len(queue.Entries) > 0 {
-		queue.Entries = slices.DeleteFunc(queue.Entries, func(e queuedBuild) bool { return e.ChangeID == card.ChangeID })
-		qErr = cp.cards.saveBuildQueue(queue)
-	}
-	err := errors.Join(qErr, cp.cards.saveOpenBuild(build))
+	err := cp.cards.saveOpenBuild(build)
 	cp.mu.Unlock()
 	require.NoError(t, err)
 }
 
-// startBuildAgain explicitly names the unfinished start the fixture just read,
-// as a user's second Build confirmation does. It never bypasses a refusal.
-func startBuildAgain(
-	t *testing.T, cp *ControlPlane, caller context.Context, changeID, revision string,
-) (*genhighbay.StartBuildResult, error) {
-	t.Helper()
-	cp.mu.RLock()
-	open, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	payload := &genhighbay.StartBuildPayload{ChangeID: changeID, RequestRevision: revision}
-	if found && open.ChangeID == changeID {
-		payload.Replaces = &genhighbay.OpenBuildIdentity{ChangeID: changeID, StartedAt: open.StartedAt.Format(time.RFC3339Nano)}
+// singleAgreementStart returns the newly accepted setup and the public build
+// view used by fixture assertions.
+type singleAgreementStart struct {
+	Progress *genhighbay.BuildTargetProgress
+	Build    *genhighbay.StartedBuild
+}
+
+// addSingleAgreement starts the first target through the same request the
+// browser sends, then reads the saved build for assignment assertions.
+func addSingleAgreement(
+	cp *ControlPlane, ctx context.Context, agreement *genhighbay.BuildAgreement,
+) (*singleAgreementStart, error) {
+	result, err := cp.AddToBuild(ctx, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{agreement},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	if err != nil {
+		return nil, err
 	}
-	return cp.StartBuild(caller, payload)
+	view, err := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: agreement.ChangeID})
+	if err != nil {
+		return nil, err
+	}
+	build, _ := view.Build.AsStarted()
+	return &singleAgreementStart{Progress: result, Build: build}, nil
 }
 
 // fixtureTestWriterFolder derives the same project-relative copy path as the

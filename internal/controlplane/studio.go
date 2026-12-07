@@ -50,6 +50,8 @@ type (
 		DecisionAnswers []*genhighbay.DecisionAnswerState `json:"decision_answers,omitempty"`
 		// DiagramLayouts holds C4 view layouts saved on the Change Card.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
+		// DeferredProposalRevision identifies the proposal the owner deferred.
+		DeferredProposalRevision string `json:"deferred_proposal_revision,omitempty"`
 		// ProposedSkepticStatus is the Skeptic state on a waiting proposal.
 		ProposedSkepticStatus string `json:"proposed_skeptic_status,omitempty"`
 		// ProposedSkepticFindings lists Skeptic findings on a waiting proposal.
@@ -514,11 +516,13 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		next.pendingOptionChecks = nil
 	}
 
+	basisChanged := prior.card != nil && next.card != nil &&
+		!slices.Equal(changeRevisions(prior.card.BasedOn), changeRevisions(next.card.BasedOn))
 	switch {
 	case !isCompleteStudioDraft(next.systemEval):
 		next.skepticStatus = skepticStatusDidNotRun
 	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval) ||
-		refreshed && (skepticTriggerChanged(prior.systemEval, next.systemEval) ||
+		refreshed && (basisChanged || skepticTriggerChanged(prior.systemEval, next.systemEval) ||
 			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
 				slices.ContainsFunc(next.skepticFindings, openDefect))):
 		next.skepticStatus = skepticStatusPending
@@ -537,12 +541,13 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 // ChangeList.Version so wait_for_changes wakes the browser on Studio updates.
 func studioCardVersionDigest(record storedChangeCard) (string, error) {
 	payload := studioCardVersionPayload{
-		ChangeID:             record.card.ChangeID,
-		SkepticStatus:        record.skepticStatus,
-		SkepticFindings:      record.skepticFindings,
-		EarlyAgreementReview: record.earlyAgreementReview,
-		DecisionAnswers:      record.decisionAnswers,
-		DiagramLayouts:       record.diagramLayouts,
+		ChangeID:                 record.card.ChangeID,
+		SkepticStatus:            record.skepticStatus,
+		SkepticFindings:          record.skepticFindings,
+		EarlyAgreementReview:     record.earlyAgreementReview,
+		DecisionAnswers:          record.decisionAnswers,
+		DiagramLayouts:           record.diagramLayouts,
+		DeferredProposalRevision: record.deferredProposalRevision,
 	}
 	if record.proposed != nil {
 		payload.ProposedSkepticStatus = record.proposed.skepticStatus

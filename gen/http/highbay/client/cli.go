@@ -110,7 +110,7 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 		err = json.Unmarshal([]byte(*highbayConfirmIntentBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"build_choices\": {\n         \"test_writer\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
 		}
 		if body.Answers == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
@@ -121,16 +121,6 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		for _, e := range body.Examples {
 			if e != nil {
 				if err2 := validateAcceptanceExampleRequestBody(e, "body.examples[*]"); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		}
-		for k, v := range body.BuildChoices {
-			if !(k == "builder" || k == "test_writer") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
-			}
-			if v != nil {
-				if err2 := validateRoleAgentChoiceRequestBody(v, "body.build_choices[key]"); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -168,17 +158,6 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		var zero bool
 		if v.WaiveSkeptic == zero {
 			v.WaiveSkeptic = false
-		}
-	}
-	if body.BuildChoices != nil {
-		v.BuildChoices = make(map[string]*highbay.RoleAgentChoice, len(body.BuildChoices))
-		for key, val := range body.BuildChoices {
-			tk := key
-			if val == nil {
-				v.BuildChoices[tk] = nil
-				continue
-			}
-			v.BuildChoices[tk] = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
 		}
 	}
 
@@ -1528,76 +1507,6 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 	return v, nil
 }
 
-// BuildStartBuildPayload builds the payload for the highbay start_build
-// endpoint from CLI flags.
-func BuildStartBuildPayload(highbayStartBuildBody *string, highbayStartBuildChangeID *string) (*highbay.StartBuildPayload, error) {
-	var err error
-	var body StartBuildRequestBody
-	{
-		if highbayStartBuildBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayStartBuildBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choices\": {\n         \"builder\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         },\n         \"test_writer\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"replaces\": {\n         \"change_id\": \"v7\",\n         \"started_at\": \"1971-07-05T22:09:49Z\"\n      },\n      \"request_revision\": \"5\"\n   }'")
-		}
-		if utf8.RuneCountInString(body.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
-		}
-		if body.Replaces != nil {
-			if err2 := validateOpenBuildIdentityRequestBody(body.Replaces, "body.replaces"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-		for k, v := range body.Choices {
-			if !(k == "builder" || k == "test_writer") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choices.key", k, []any{"builder", "test_writer"}))
-			}
-			if v != nil {
-				if err2 := validateRoleAgentChoiceRequestBody(v, "body.choices[key]"); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	var changeID string
-	{
-		if highbayStartBuildChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --change-id")
-		}
-		changeID = *highbayStartBuildChangeID
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.StartBuildPayload{
-		RequestRevision: body.RequestRevision,
-	}
-	if body.Replaces != nil {
-		v.Replaces = marshalOpenBuildIdentityRequestBodyToHighbayOpenBuildIdentity(body.Replaces)
-	}
-	if body.Choices != nil {
-		v.Choices = make(map[string]*highbay.RoleAgentChoice, len(body.Choices))
-		for key, val := range body.Choices {
-			tk := key
-			if val == nil {
-				v.Choices[tk] = nil
-				continue
-			}
-			v.Choices[tk] = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
-		}
-	}
-	v.ChangeID = changeID
-
-	return v, nil
-}
-
 // BuildDropBuildPayload builds the payload for the highbay drop_build endpoint
 // from CLI flags.
 func BuildDropBuildPayload(highbayDropBuildBody *string, highbayDropBuildChangeID *string) (*highbay.DropBuildPayload, error) {
@@ -1839,61 +1748,369 @@ func BuildReportTestsFinishedPayload(highbayReportTestsFinishedBody *string, hig
 	return v, nil
 }
 
-// BuildSetBuildQueuePayload builds the payload for the highbay set_build_queue
+// BuildDeferProposalPayload builds the payload for the highbay defer_proposal
 // endpoint from CLI flags.
-func BuildSetBuildQueuePayload(highbaySetBuildQueueBody *string) (*highbay.SetBuildQueuePayload, error) {
+func BuildDeferProposalPayload(highbayDeferProposalBody *string, highbayDeferProposalChangeID *string) (*highbay.ChangeRevision, error) {
 	var err error
-	var body SetBuildQueueRequestBody
+	var body DeferProposalRequestBody
 	{
-		if highbaySetBuildQueueBody == nil {
+		if highbayDeferProposalBody == nil {
 			return nil, fmt.Errorf("missing required flag --body")
 		}
-		err = json.Unmarshal([]byte(*highbaySetBuildQueueBody), &body)
+		err = json.Unmarshal([]byte(*highbayDeferProposalBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_ids\": [\n         \"t\"\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"request_revision\": \"43c375414462cf1c22d61deba612123e2a26511e32ca44ac55e28be864a3f7e4\"\n   }'")
 		}
-		if body.ChangeIds == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("change_ids", "body"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
 		}
-		for _, e := range body.ChangeIds {
-			if utf8.RuneCountInString(e) < 1 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_ids[*]", e, utf8.RuneCountInString(e), 1, true))
-			}
+	}
+	var changeID string
+	{
+		if highbayDeferProposalChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayDeferProposalChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if utf8.RuneCountInString(changeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 128, false))
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
-	v := &highbay.SetBuildQueuePayload{}
-	if body.ChangeIds != nil {
-		v.ChangeIds = make([]string, len(body.ChangeIds))
-		for i, val := range body.ChangeIds {
-			v.ChangeIds[i] = val
+	v := &highbay.ChangeRevision{
+		RequestRevision: body.RequestRevision,
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildAddToBuildPayload builds the payload for the highbay add_to_build
+// endpoint from CLI flags.
+func BuildAddToBuildPayload(highbayAddToBuildBody *string) (*highbay.AddToBuildPayload, error) {
+	var err error
+	var body AddToBuildRequestBody
+	{
+		if highbayAddToBuildBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayAddToBuildBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agreements\": [\n         {\n            \"change_id\": \"0\",\n            \"request_revision\": \"f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba\"\n         }\n      ],\n      \"base\": {\n         \"kind\": \"current_target\",\n         \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n      }\n   }'")
+		}
+		if body.Agreements == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+		}
+		if body.Base.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+		}
+		if len(body.Agreements) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", body.Agreements, len(body.Agreements), 1, true))
+		}
+		for _, e := range body.Agreements {
+			if e != nil {
+				if err2 := validateBuildAgreementRequestBody(e, "body.agreements[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+
+		if err2 := body.Base.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Base.Kind()) {
+			case "no_open_build":
+				actual, _ := body.Base.AsNoOpenBuild()
+				if actual != nil {
+					if err2 := validateActiveBuildStateNoOpenBuildRequestBody(actual, "body.base.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "current_target":
+				actual, _ := body.Base.AsCurrentTarget()
+				if actual != nil {
+					if err2 := validateActiveBuildStateCurrentTargetRequestBody(actual, "body.base.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.AddToBuildPayload{}
+	if body.Agreements != nil {
+		v.Agreements = make([]*highbay.BuildAgreement, len(body.Agreements))
+		for i, val := range body.Agreements {
+			if val == nil {
+				v.Agreements[i] = nil
+				continue
+			}
+			v.Agreements[i] = marshalBuildAgreementRequestBodyToHighbayBuildAgreement(val)
 		}
 	} else {
-		v.ChangeIds = []string{}
+		v.Agreements = []*highbay.BuildAgreement{}
+	}
+	if body.Base.Kind() != "" {
+		switch string(body.Base.Kind()) {
+		case "no_open_build":
+			actual, _ := body.Base.AsNoOpenBuild()
+			var obj *highbay.ActiveBuildStateBranchNoOpenBuild
+			if actual != nil {
+				obj = marshalActiveBuildStateNoOpenBuildRequestBodyToHighbayActiveBuildStateNoOpenBuild(actual)
+			}
+			u := v.Base
+			u.SetNoOpenBuild((*highbay.ActiveBuildStateBranchNoOpenBuild)(obj))
+			v.Base = u
+		case "current_target":
+			actual, _ := body.Base.AsCurrentTarget()
+			var obj *highbay.ActiveBuildStateBranchCurrentTarget
+			if actual != nil {
+				obj = marshalActiveBuildStateCurrentTargetRequestBodyToHighbayActiveBuildStateCurrentTarget(actual)
+			}
+			u := v.Base
+			u.SetCurrentTarget((*highbay.ActiveBuildStateBranchCurrentTarget)(obj))
+			v.Base = u
+		}
 	}
 
 	return v, nil
 }
 
-// BuildSetBuildPausedPayload builds the payload for the highbay
-// set_build_paused endpoint from CLI flags.
-func BuildSetBuildPausedPayload(highbaySetBuildPausedBody *string) (*highbay.SetBuildPausedPayload, error) {
+// BuildPauseBuildPayload builds the payload for the highbay pause_build
+// endpoint from CLI flags.
+func BuildPauseBuildPayload(highbayPauseBuildTargetID *string) (*highbay.PauseBuildPayload, error) {
 	var err error
-	var body SetBuildPausedRequestBody
+	var targetID string
 	{
-		if highbaySetBuildPausedBody == nil {
+		if highbayPauseBuildTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayPauseBuildTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.PauseBuildPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildResumeBuildPayload builds the payload for the highbay resume_build
+// endpoint from CLI flags.
+func BuildResumeBuildPayload(highbayResumeBuildTargetID *string) (*highbay.ResumeBuildPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayResumeBuildTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayResumeBuildTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ResumeBuildPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildFinishBuildSetupPayload builds the payload for the highbay
+// finish_build_setup endpoint from CLI flags.
+func BuildFinishBuildSetupPayload(highbayFinishBuildSetupTargetID *string) (*highbay.FinishBuildSetupPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayFinishBuildSetupTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayFinishBuildSetupTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.FinishBuildSetupPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildStartBuildWorkersPayload builds the payload for the highbay
+// start_build_workers endpoint from CLI flags.
+func BuildStartBuildWorkersPayload(highbayStartBuildWorkersTargetID *string) (*highbay.StartBuildWorkersPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayStartBuildWorkersTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayStartBuildWorkersTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartBuildWorkersPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildSetAsideChangePayload builds the payload for the highbay
+// set_aside_change endpoint from CLI flags.
+func BuildSetAsideChangePayload(highbaySetAsideChangeBody *string) (*highbay.SetAsideChangePayload, error) {
+	var err error
+	var body SetAsideChangeRequestBody
+	{
+		if highbaySetAsideChangeBody == nil {
 			return nil, fmt.Errorf("missing required flag --body")
 		}
-		err = json.Unmarshal([]byte(*highbaySetBuildPausedBody), &body)
+		err = json.Unmarshal([]byte(*highbaySetAsideChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"paused\": true\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agreement\": {\n         \"change_id\": \"0\",\n         \"request_revision\": \"f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba\"\n      },\n      \"from\": {\n         \"kind\": \"current_target\",\n         \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n      }\n   }'")
+		}
+		if body.Agreement == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("agreement", "body"))
+		}
+		if body.From.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+		}
+		if body.Agreement != nil {
+			if err2 := validateBuildAgreementRequestBody(body.Agreement, "body.agreement"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+
+		if err2 := body.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.From.Kind()) {
+			case "current_target":
+				actual, _ := body.From.AsCurrentTarget()
+				if actual != nil {
+					if err2 := validateAgreementPlacementCurrentTargetRequestBody(actual, "body.from.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+		if err != nil {
+			return nil, err
 		}
 	}
-	v := &highbay.SetBuildPausedPayload{
-		Paused: body.Paused,
+	v := &highbay.SetAsideChangePayload{}
+	if body.Agreement != nil {
+		v.Agreement = marshalBuildAgreementRequestBodyToHighbayBuildAgreement(body.Agreement)
 	}
+	if body.From.Kind() != "" {
+		switch string(body.From.Kind()) {
+		case "waiting":
+			actual, _ := body.From.AsWaiting()
+			var obj *highbay.BuildWaitingAgreement
+			if actual != nil {
+				obj = marshalBuildWaitingAgreementRequestBodyToHighbayBuildWaitingAgreement(actual)
+			}
+			u := v.From
+			u.SetWaiting((*highbay.BuildWaitingAgreement)(obj))
+			v.From = u
+		case "current_target":
+			actual, _ := body.From.AsCurrentTarget()
+			var obj *highbay.AgreementPlacementBranchCurrentTarget
+			if actual != nil {
+				obj = marshalAgreementPlacementCurrentTargetRequestBodyToHighbayAgreementPlacementCurrentTarget(actual)
+			}
+			u := v.From
+			u.SetCurrentTarget((*highbay.AgreementPlacementBranchCurrentTarget)(obj))
+			v.From = u
+		}
+	}
+
+	return v, nil
+}
+
+// BuildRestoreSetAsideChangePayload builds the payload for the highbay
+// restore_set_aside_change endpoint from CLI flags.
+func BuildRestoreSetAsideChangePayload(highbayRestoreSetAsideChangeBody *string) (*highbay.BuildAgreement, error) {
+	var err error
+	var body RestoreSetAsideChangeRequestBody
+	{
+		if highbayRestoreSetAsideChangeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRestoreSetAsideChangeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"6iu\",\n      \"request_revision\": \"a3f71e3869d9227ccd588c0d71c7666a39f81f77bc1fa48bae60511e0e2d70ac\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.BuildAgreement{
+		ChangeID:        body.ChangeID,
+		RequestRevision: body.RequestRevision,
+	}
+
+	return v, nil
+}
+
+// BuildRebuildFromScratchPayload builds the payload for the highbay
+// rebuild_from_scratch endpoint from CLI flags.
+func BuildRebuildFromScratchPayload(highbayRebuildFromScratchTargetID *string) (*highbay.RebuildFromScratchPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayRebuildFromScratchTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayRebuildFromScratchTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RebuildFromScratchPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildRunChecksAgainPayload builds the payload for the highbay
+// run_checks_again endpoint from CLI flags.
+func BuildRunChecksAgainPayload(highbayRunChecksAgainTargetID *string) (*highbay.RunChecksAgainPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayRunChecksAgainTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayRunChecksAgainTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RunChecksAgainPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
 
 	return v, nil
 }

@@ -60,6 +60,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -203,10 +207,6 @@ type (
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
-		// Project preferences for Builder and Tester launches. A new agreement saves
-		// the supplied choices before it is published. The next launch reads the
-		// current preference.
-		BuildChoices map[string]*RoleAgentChoiceTransport `json:"build_choices,omitempty"`
 	}
 	// ConfirmIntentResultTransport is the internal JSON transport type for ConfirmIntentResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -244,6 +244,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -346,6 +350,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -516,14 +524,14 @@ type (
 		// Change Card identifier.
 		ChangeID *string `json:"change_id"`
 		// True only when the current agreed revision’s saved record of how its design
-		// was drafted predates the current actual drop: start_build would refuse it
+		// was drafted predates the current actual drop: add_to_build would refuse it
 		// with drafted_before_drop. It becomes true after that drop and false once the
 		// user adopts a revision drafted after the drop, even if its request_revision
 		// is unchanged. A waiting proposal does not change this fact; ask the guide to
 		// refresh_story and revise_change from that refresh, then adopt the revision
 		// before building. False says only that this refusal does not apply, not that
 		// every other build check will pass; it is also false without an agreed
-		// revision or saved record of its draft. start_build rechecks concurrent
+		// revision or saved record of its draft. add_to_build rechecks concurrent
 		// changes.
 		DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 		// not_started when the change has no usable build for the current test source;
@@ -626,6 +634,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -766,6 +778,13 @@ type (
 		ChangeID *string `json:"change_id,omitempty"`
 		// Bound request_revision when subject_kind is proposal or confirmed.
 		RequestRevision *string `json:"request_revision,omitempty"`
+		// Earlier design revisions Highbay recorded with this exact design, in design
+		// order. Empty for the project design and standalone changes.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
+		// The first earlier designs whose current agreements keep the reviewed design
+		// and commitments. Stops before the first predecessor that has no matching
+		// agreement.
+		AgreedPredecessors []*BuildAgreementTransport `json:"agreed_predecessors"`
 		// Repository HEAD commit when subject_kind is repository_head.
 		HeadCommit *string `json:"head_commit,omitempty"`
 		// True when repository_head has a passed verification report; false shows
@@ -1009,14 +1028,9 @@ type (
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`
-		// Opaque value for change detection. It changes whenever a brief is saved or
-		// first opened by the Architect, the listed cards, a card's get_build view
-		// (including the builder's branch head_commit and latest check),
-		// approval_available, initializing_phase, the owner's Story evaluation,
-		// get_team, get_team_conversation, get_live_target, target_branch,
-		// build_queue, build_paused or open_build changes; list_changes items carry no
-		// build or branch fields, so read get_build for those facts. Compare it only
-		// for equality.
+		// Opaque value for change detection. It changes when briefs, Change Cards,
+		// build targets, verification, agreement placement, the project branch, or the
+		// team's latest observed state change. Compare it only for equality.
 		Version *string `json:"version"`
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -1045,15 +1059,8 @@ type (
 		// each Git write. Absent without open_build or while HEAD is detached. version
 		// changes with it.
 		TargetBranch *string `json:"target_branch,omitempty"`
-		// Agreed changes waiting to build, in the project owner's priority order;
-		// empty when none wait, and always empty for any other caller. version changes
-		// with it.
-		BuildQueue []*QueuedBuildTransport `json:"build_queue"`
-		// Whether the user paused the build queue: while true, no queued change starts
-		// automatically. version changes with it.
-		BuildPaused *bool `json:"build_paused"`
-		// The open build while it holds the queue: started and neither merged nor
-		// dropped. Absent otherwise. version changes with it.
+		// The project's open build and the last agreement in its newest accepted
+		// target. Absent after the build closes. version changes with it.
 		OpenBuild *OpenBuildSummaryTransport `json:"open_build,omitempty"`
 	}
 	// ListTestWriterAssignmentsPayloadTransport is the internal JSON transport type for ListTestWriterAssignmentsPayload.
@@ -1227,6 +1234,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -1592,6 +1603,10 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this change, in design order.
+		// Empty for a standalone change. Highbay checks that their agreed commitments
+		// still match before adding this design to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
 		// SHA-256 digest of the canonical versioned Change Card.
@@ -1984,6 +1999,16 @@ type (
 		// The information from this source that matters to this change.
 		Observed *string `json:"observed"`
 	}
+	// BuildAgreementTransport is the internal JSON transport type for BuildAgreementTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildAgreementTransport struct {
+		// Identifier of the Change Card.
+		ChangeID *string `json:"change_id"`
+		// Identifier of the exact saved revision.
+		RequestRevision *string `json:"request_revision"`
+	}
 	// BuildBuildingTransport is the internal JSON transport type for BuildBuildingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2045,6 +2070,90 @@ type (
 		// again starts from the branch as it is.
 		BaseInBranch *bool `json:"base_in_branch"`
 	}
+	// BuildSetupPreparingTransport is the internal JSON transport type for BuildSetupPreparingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildSetupPreparingTransport struct {
+	}
+	// BuildSetupReadyTransport is the internal JSON transport type for BuildSetupReadyTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildSetupReadyTransport struct {
+	}
+	// BuildSetupStateStoppedTransport is the internal JSON transport type for BuildSetupStateStoppedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildSetupStateStoppedTransport struct {
+		// The stage where setup stopped.
+		Step *string `json:"step"`
+		// What stopped setup and what the owner can do to retry.
+		Reason *string `json:"reason"`
+	}
+	// BuildTargetIDTransport is the internal JSON transport type for BuildTargetIDTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildTargetIDTransport string
+	// BuildTargetProgressTransport is the internal JSON transport type for BuildTargetProgressTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildTargetProgressTransport struct {
+		// Newest accepted target, including one whose setup is still underway.
+		Target *BuildTargetTransport `json:"target"`
+		// Earlier published target when workers are still on it while the newest
+		// target is prepared.
+		PreviousTarget *BuildTargetTransport `json:"previous_target,omitempty"`
+		// The saved setup outcome for the newest target.
+		Setup *BuildTargetSetupTransport `json:"setup"`
+		// Whether Highbay has paused build assignment and checks for the target.
+		Paused *bool `json:"paused"`
+		// User-owned worker sessions still observed running after a pause.
+		RunningAttachedWorkers []*BuildWorkerTransport `json:"running_attached_workers"`
+		// Assigned workers observed unavailable after setup completed.
+		UnavailableWorkers []*BuildWorkerTransport `json:"unavailable_workers"`
+		// Identifier of a verification run currently running for this exact target.
+		// Omitted when no verification of this target is running.
+		VerifyingRunID *string `json:"verifying_run_id,omitempty"`
+	}
+	// BuildTargetSetupTransport is the internal JSON transport type for BuildTargetSetupTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildTargetSetupTransport struct {
+		// The target's current setup outcome.
+		Progress *BuildSetupState `json:"progress"`
+	}
+	// BuildTargetTransport is the internal JSON transport type for BuildTargetTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildTargetTransport struct {
+		// The target identity returned to a caller that needs to compare it with the
+		// current target.
+		ID *BuildTargetIDTransport `json:"id"`
+		// All agreements this target includes, in design order.
+		Agreements []*BuildAgreementTransport `json:"agreements"`
+		// Project checkout commit Highbay selected before accepting this target.
+		ProjectCommit *string `json:"project_commit"`
+		// Project branch that supplied the commit, absent for a detached checkout.
+		ProjectBranch *string `json:"project_branch,omitempty"`
+	}
+	// BuildWorkerTransport is the internal JSON transport type for BuildWorkerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildWorkerTransport struct {
+		// The worker's build role.
+		Role *string `json:"role"`
+		// The worker's registered project handle.
+		Handle *string `json:"handle"`
+		// The service a Builder is assigned to.
+		ServiceKey *string `json:"service_key,omitempty"`
+	}
 	// BuilderAssignmentTransport is the internal JSON transport type for BuilderAssignmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2100,11 +2209,10 @@ type (
 		// The build's builder branch, highbay/build-<n>.
 		Branch *string `json:"branch,omitempty"`
 		// The commit the builder's branch points at, returned by get_build and
-		// reflected in list_changes.version (start_build omits it before any branch
-		// commit exists, and list_changes items carry no branch field): present while
-		// the build is still building, once the branch exists and points at another
-		// commit than the one the build started from. Omitted in other states. A
-		// passed build records its verified candidate_commit in taking.
+		// reflected in list_changes.version: present while the build is still
+		// building, once the branch exists and points at another commit than the one
+		// the build started from. Omitted in other states. A passed build records its
+		// verified candidate_commit in taking.
 		HeadCommit *string `json:"head_commit,omitempty"`
 		// Whether the builder's latest completed check_project in this build passed;
 		// absent until one completed. The check covered the builder's working folder
@@ -2130,6 +2238,14 @@ type (
 		// Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice
 		// is bound to.
 		BaseGeneration *int `json:"base_generation"`
+		// Build target the service's working copy or carried commits have joined.
+		AdoptedTargetID *BuildTargetIDTransport `json:"adopted_target_id,omitempty"`
+		// Work to join the newest build target. Omitted when the slice has no update
+		// in progress.
+		UpdateState *string `json:"update_state,omitempty"`
+		// Repository paths the service's Builder must reconcile after carrying work.
+		// Empty when no paths conflicted.
+		ConflictPaths []string `json:"conflict_paths"`
 		// Verified commit ID of this slice when state is checked.
 		SliceCommit *string `json:"slice_commit,omitempty"`
 		// Whether the latest completed check_project on this slice passed.
@@ -2316,6 +2432,16 @@ type (
 		// Existing user-facing behaviors of the product that this revision must keep,
 		// each stated in plain domain terms; empty when none apply.
 		PreservedBehaviors []*string `json:"preserved_behaviors"`
+	}
+	// ChangeRevisionTransport is the internal JSON transport type for ChangeRevisionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ChangeRevisionTransport struct {
+		// Identifier of the Change Card.
+		ChangeID *string `json:"change_id"`
+		// Identifier of the exact saved revision.
+		RequestRevision *string `json:"request_revision"`
 	}
 	// ChangeSummaryTransport is the internal JSON transport type for ChangeSummaryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2708,11 +2834,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	OpenBuildSummaryTransport struct {
-		// Change being built.
+		// Change whose evaluated design provides the build's source.
 		ChangeID *string `json:"change_id"`
-		// Agreed revision being built.
+		// Exact agreed revision that provides the evaluated design.
 		RequestRevision *string `json:"request_revision"`
-		// When the build started, as get_build reports it.
+		// When this numbered build first started.
 		StartedAt *string `json:"started_at"`
 	}
 	// OperatorEvaluatorTestsTransport is the internal JSON transport type for OperatorEvaluatorTestsTransport.
@@ -2772,6 +2898,9 @@ type (
 		// Evaluated domain Stories of this revision in declaration order; omitted when
 		// it has none. Included in its request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions Highbay recorded with this proposal, in design
+		// order. Reconcile their commitments when reviewing the combination.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 		// decline_revision declines it, and revise_change replaces it when given this
 		// value.
@@ -2807,23 +2936,6 @@ type (
 		// removed or changed), in path order; empty when both were made from the same
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string `json:"changed_design_files"`
-	}
-	// QueuedBuildTransport is the internal JSON transport type for QueuedBuildTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	QueuedBuildTransport struct {
-		// Queued change identifier.
-		ChangeID *string `json:"change_id"`
-		// The agreed revision the queue will build. A revision the user has not agreed
-		// to is never built from the queue.
-		RequestRevision *string `json:"request_revision"`
-		// Why the queue's last automatic start of this change was refused, in the
-		// user's terms with the step that resolves it, for example a build dropped
-		// after this revision was drafted. Absent until a start is refused. The queue
-		// skips a change while it has last_error; reordering the queue or confirming
-		// the change again clears it.
-		LastError *string `json:"last_error,omitempty"`
 	}
 	// RecordedRunStoryTransport is the internal JSON transport type for RecordedRunStoryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2919,22 +3031,6 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []*string `json:"example_ids,omitempty"`
-	}
-	// RoleAgentChoiceTransport is the internal JSON transport type for RoleAgentChoiceTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	RoleAgentChoiceTransport struct {
-		// Installed coding-agent client family.
-		Client *string `json:"client"`
-		// Installed executable selected from list_team_agent_options.
-		Program *string `json:"program"`
-		// Optional client-supported model.
-		Model *string `json:"model,omitempty"`
-		// Optional client-supported reasoning effort.
-		Thinking *string `json:"thinking,omitempty"`
-		// Whether to enable this client's advertised unattended permission mode.
-		Yolo *bool `json:"yolo"`
 	}
 	// RunApprovalAvailableTransport is the internal JSON transport type for RunApprovalAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3056,6 +3152,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	StartedBuildTransport struct {
+		// Accepted target membership, saved setup state, and whether its build work is
+		// paused.
+		TargetProgress *BuildTargetProgressTransport `json:"target_progress,omitempty"`
 		// Change Card revision the user built.
 		RequestRevision *string `json:"request_revision"`
 		// When the user started this build.

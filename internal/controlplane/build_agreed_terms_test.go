@@ -115,8 +115,9 @@ func TestBuildFileKeepsTheAgreedTerms(t *testing.T) {
 			require.True(t, found)
 			assert.Equal(t, saved, loaded)
 			var fields map[string]json.RawMessage
-			require.NoError(t, json.Unmarshal(readBuildFile(t, cp, "chg"), &fields))
+			require.NoError(t, json.Unmarshal(currentBuildJSON(t, readBuildFile(t, cp, "chg")), &fields))
 			for _, key := range []string{"answers", "examples", "preserved_behaviors"} {
+				assert.Contains(t, fields, key)
 				assert.NotEqual(t, "null", string(fields[key]), key)
 			}
 		})
@@ -171,7 +172,9 @@ func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
 	delete(fields, "preserved_behaviors")
 	raw, err = json.Marshal(fields)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), raw, 0o600))
+	projectRecord, err := json.Marshal(map[string]json.RawMessage{"current": raw})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), projectRecord, 0o600))
 
 	build := mustStartedBuild(t, cp, agreedUser, "chg")
 	assert.True(t, build.InForce)

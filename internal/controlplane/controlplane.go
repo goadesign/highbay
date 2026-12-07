@@ -285,6 +285,8 @@ type (
 		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
+		// deferredProposalRevision is the exact proposal the owner chose to review later.
+		deferredProposalRevision string
 		// designHistory maps prior revision IDs to the evaluation and design they held.
 		designHistory map[string]savedHistoricalDesign
 		// editableDocuments identifies the saved text each local editor copy came from.
@@ -388,6 +390,8 @@ type (
 		// DesignDeps is the sorted slice of transitive design dependency digests,
 		// omitted when empty so pre-cutover fixtures retain exact digests.
 		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
+		// BasedOn identifies the earlier exact agreements implemented by this design.
+		BasedOn []changeRevision `json:"based_on,omitempty"`
 		// Stories is the ordered slice of evaluated domain Stories adopted for
 		// this revision.
 		Stories []designeval.StorySummary `json:"stories"`
@@ -621,10 +625,6 @@ type (
 		// team is the single injected owner; teamWorker drains before stores close.
 		team       TeamBinding
 		teamWorker sync.WaitGroup
-		// buildQueueWake asks the build queue runner for a pass; it holds at most
-		// one pending request. buildQueueWorker drains the runner before stores close.
-		buildQueueWake   chan struct{}
-		buildQueueWorker sync.WaitGroup
 		// editableDesignWorker notices saves to the person's local document copies.
 		editableDesignWorker sync.WaitGroup
 		// designUpdateWake requests delivery for a newly available queue item.
@@ -802,7 +802,6 @@ func newWithWorkspaceGitTimeout(
 		builderCopyTurn:          make(chan struct{}, 1),
 		workingCopyTurn:          make(chan struct{}, 1),
 		reportWake:               make(chan struct{}, 1),
-		buildQueueWake:           make(chan struct{}, 1),
 		team:                     *opts.Team,
 		openViews:                opts.OpenViews,
 	}
@@ -850,7 +849,9 @@ func newWithWorkspaceGitTimeout(
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()
-	cp.buildQueueWorker.Go(cp.runBuildQueue)
+	if err := cp.resumeSavedBuildSetup(); err != nil {
+		return nil, errors.Join(err, cp.Close())
+	}
 	cp.designUpdateWake = make(chan struct{}, 1)
 	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
 	return cp, nil
@@ -1049,6 +1050,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		Examples:           examples,
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
+		BasedOn:            revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
 	}
 	if skepticStatus != "" {
 		s := skepticStatus
@@ -1198,7 +1200,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 func (c *ControlPlane) Close() error {
 	c.cancelServer()
 	c.teamWorker.Wait()
-	c.buildQueueWorker.Wait()
 	c.editableDesignWorker.Wait()
 	teamErr := c.team.Service.Close()
 	c.reportWorker.Wait()
@@ -1475,6 +1476,7 @@ func computeCanonicalRevisionWithDeps(
 		Prompt:             card.Prompt,
 		DesignCommit:       designCommit,
 		DesignDeps:         deps,
+		BasedOn:            changeRevisions(card.BasedOn),
 		Stories:            canonicalStorySummariesFromItems(card.Stories),
 		Summary:            card.Summary,
 		Ambiguities:        card.Ambiguities,

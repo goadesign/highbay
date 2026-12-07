@@ -64,6 +64,10 @@ type (
 		// SaveParallelBuilderLimit sets the cap future build plans read.
 		SaveParallelBuilderLimit(context.Context, int) error
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
+		// StartBuildWorkers starts missing workers only for the specified ready target.
+		StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error
+		// AssignmentNotified reports whether Chorus accepted a notice for this generation.
+		AssignmentNotified(AssignmentGeneration) bool
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
 		EnsureSkeptic(context.Context) error
@@ -122,8 +126,7 @@ type (
 	// TeamPolicyRefusal is the Team owner's bounded refusal to start non-Yolo
 	// agents when an explicit setting in a coding client's configuration
 	// blocks required Highbay/Chorus MCP operations or folder trust. It omits raw
-	// filesystem paths so StartTeamAgents and StartBuild's BuildStartStep
-	// (<= 512 characters) present the exact setting and retry step.
+	// filesystem paths so the owner sees the exact setting and retry step.
 	TeamPolicyRefusal struct {
 		// Kind selects the bounded recovery message template.
 		Kind PolicyRefusalKind
@@ -148,9 +151,15 @@ type (
 	TeamAssignments struct {
 		// BuildIdentity selects the currently observed saved build, including a dropped one.
 		BuildIdentity *BuildIdentity
+		// Target is the latest accepted build target, with its saved setup and pause.
+		Target *genhighbay.BuildTarget
+		// TargetReady means the saved target's preparation has finished.
+		TargetReady bool
 		// Merged and Dropped end workers only for the exact observed build.
 		Merged  bool
 		Dropped bool
+		// Paused means the user stopped new work on the saved build.
+		Paused bool
 		// ReportCheckInFlight prevents another test-writer invocation while its report is checked.
 		ReportCheckInFlight bool
 		// VerificationInFlight prevents a builder invocation while verification runs.
@@ -426,7 +435,7 @@ func (e *TeamPolicyRefusal) Error() string {
 
 // Step formats the bounded recovery instruction naming the client configuration
 // file, exact setting to update, and caller-supplied retry action. Every result
-// fits within BuildStartStep's 512-character contract without suggesting Yolo.
+// fits within the policy message's 512-character limit.
 func (e *TeamPolicyRefusal) Step(retry string) string {
 	server := boundedPolicyText(e.Server, 16)
 	list := boundedPolicyText(e.List, 16)
@@ -716,7 +725,15 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	var saved buildFile
 	var found bool
 	if loadErr == nil {
-		saved, found, loadErr = c.cards.loadOpenBuild()
+		var state projectBuilds
+		state, loadErr = c.cards.loadProjectBuilds()
+		if state.Current != nil {
+			saved, found = *state.Current, true
+		} else if count := len(state.Finished); count > 0 {
+			finished := state.Finished[count-1]
+			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
+			result.Merged, result.Dropped = finished.Merged, !finished.Merged
+		}
 	}
 	if loadErr == nil && found {
 		var record storedChangeCard
@@ -731,8 +748,15 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
 			result.BuildIdentity = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 			result.Dropped = hasProvenance && buildDropped(provenance, saved)
+			result.Paused = saved.Paused
 			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported
-			if !result.Dropped && c.usableBuild(saved) {
+			target := saved.newestAcceptedTarget()
+			if target != nil {
+				result.Target = buildTargetResult(target)
+				result.TargetReady = saved.TargetSetup.State == "ready"
+			}
+			setupReady := target == nil || result.TargetReady
+			if !result.Dropped && !result.Paused && setupReady && c.usableBuild(saved) {
 				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
 			}
 		}
@@ -825,43 +849,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 						if activeIdx >= 0 {
 							sl := saved.Slices[activeIdx]
 							if !sl.Read || sl.PendingBaseGen != nil {
-								var (
-									generation string
-									gErr       error
-								)
-								noticeKind := sl.RepairNoticeKind
-								if sl.PendingBaseGen != nil {
-									noticeKind = ""
-								}
-								if noticeKind != "" && saved.LastRepairedRunID != "" {
-									generation, gErr = studioRepairGeneration(saved, saved.LastRepairedRunID, noticeKind, ws.Slot)
-								} else {
-									pendingGen := -1
-									if sl.PendingBaseGen != nil {
-										pendingGen = *sl.PendingBaseGen
-									}
-									generation, gErr = assignmentGeneration(struct {
-										Change, Revision string
-										Started          time.Time
-										Slot             int
-										ServiceKey       string
-										BaseGen          int
-										PendingGen       int
-										Accepted         string
-										RepairRunID      string
-										NoticeKind       string
-									}{
-										saved.ChangeID, saved.RequestRevision, saved.StartedAt,
-										ws.Slot, sl.ServiceKey, sl.BaseGeneration, pendingGen, saved.TestWriter.Commit,
-										saved.LastRepairedRunID, noticeKind,
-									})
-								}
+								owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
 								if gErr != nil {
 									return TeamAssignments{}, gErr
 								}
-								result.Unread = append(result.Unread, AssignmentGeneration{
-									Role: "builder", Handle: ws.Handle, Generation: generation, NoticeKind: noticeKind,
-								})
+								result.Unread = append(result.Unread, owed)
 							}
 						} else if slotWork {
 							if !saved.Builder.Read {

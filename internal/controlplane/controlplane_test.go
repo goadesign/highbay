@@ -947,17 +947,6 @@ func newControlPlane(t *testing.T, opts Options) *ControlPlane {
 	cp, err := New(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-	// Tests start builds themselves, so the queue runner must not race them
-	// after a confirmation: the project starts with building paused, as a
-	// user can leave it. Build queue tests resume it.
-	cp.mu.Lock()
-	queue, err := cp.cards.loadBuildQueue()
-	if err == nil {
-		queue.Paused = true
-		err = cp.cards.saveBuildQueue(queue)
-	}
-	cp.mu.Unlock()
-	require.NoError(t, err)
 	return cp
 }
 

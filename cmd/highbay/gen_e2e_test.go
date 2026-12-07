@@ -229,12 +229,6 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	runTestGit(t, dir, "commit", "-qm", "Add evaluator design comment")
 	candidateCommit := strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
 	require.NotEqual(t, initialized.Commit, candidateCommit)
-	// The refusal below needs a change with no build, so the operator holds the
-	// build queue: agreeing would otherwise start the change's build.
-	_, err = cp.SetBuildPaused(controlplane.WithPrincipal(t.Context(), controlplane.Principal{
-		ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser,
-	}), &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	phaseStart = time.Now()
 	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", candidateCommit)
 	t.Logf("initial refresh and refused verification: %s", time.Since(phaseStart))

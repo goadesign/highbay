@@ -109,7 +109,30 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if err != nil {
 		return nil, err
 	}
-	return c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+	result, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+	if err != nil {
+		return nil, err
+	}
+	if build, started := result.Build.AsStarted(); started && saved.newestAcceptedTarget() != nil {
+		observed, err := c.team.Service.ReadTeam(ctx)
+		if err != nil {
+			return nil, err
+		}
+		build.TargetProgress = saved.targetProgress(observed)
+		if c.runsDir != "" {
+			runs, err := verifyrun.List(c.runsDir, record.owner, saved.ChangeID)
+			if err != nil {
+				return nil, err
+			}
+			for _, run := range runs {
+				if id := c.verifyingRunID(record, saved, run); id != nil {
+					build.TargetProgress.VerifyingRunID = id
+					break
+				}
+			}
+		}
+	}
+	return result, nil
 }
 
 // GetTestFindings returns, for the owner's page, the text of the findings of
@@ -247,6 +270,21 @@ func (c *ControlPlane) changeBuild(
 	build, err := c.startedBuild(ctx, record.owner, held)
 	if err != nil {
 		return nil, err
+	}
+	if record.owner == c.team.Owner {
+		for i, slice := range build.Slices {
+			if slice.UpdateState == nil || *slice.UpdateState != "waiting" || slice.WorkerHandle == nil {
+				continue
+			}
+			owed, err := studioSliceNotice(saved, saved.Slices[i], *slice.WorkerHandle)
+			if err != nil {
+				return nil, err
+			}
+			if c.team.Service.AssignmentNotified(owed) {
+				state := "notified"
+				slice.UpdateState = &state
+			}
+		}
 	}
 	// The branch's current commit is a fact of a build still in progress.
 	// Once a verification passed, the build names the verified commit and
@@ -569,7 +607,7 @@ func (c *ControlPlane) ownedBuilds(owner string) ([]heldBuild, error) {
 // started without a writer remains usable only while stored verification
 // settings still supply its tests. A writer build retains its saved copy,
 // snapshots and unread work even when its revision is no longer in force.
-// Callers pass a build validated by decodeBuild or constructed at StartBuild.
+// Callers pass a build validated by the project record owner.
 func (c *ControlPlane) usableBuild(saved buildFile) bool {
 	return saved.Roles == buildRolesBuilderAndTestWriter ||
 		saved.Roles == buildRolesBuilderOnly && c.storedEvaluator() ||
@@ -664,14 +702,12 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		}
 		project = strings.TrimSpace(string(projectBytes))
 	}
-	for _, candidate := range runs {
-		merged, err := runTaken(work, repo, project, candidate)
-		if err != nil {
-			return nil, err
-		}
-		if merged {
-			return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}))
-		}
+	merged, err := buildRunsTaken(work, repo, project, runs)
+	if err != nil {
+		return nil, err
+	}
+	if merged {
+		return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}))
 	}
 	run := runs[0]
 	candidateBranch := testwriter.BuilderRole.Branch(held.file.Number)

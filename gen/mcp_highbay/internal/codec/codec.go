@@ -163,6 +163,39 @@ func ValidateApproveMergeResultAmbiguityQuestionTransport(value *ApproveMergeRes
 	return err
 }
 
+// ApproveMergeResultChangeRevisionTransport stores JSON fields until they have been validated.
+type ApproveMergeResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateApproveMergeResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultChangeRevisionTransport(value *ApproveMergeResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ApproveMergeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -851,6 +884,9 @@ type ApproveMergeResultProposedRevisionTransport struct {
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
 	Stories []*ApproveMergeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this proposal, in design
+	// order. Reconcile their commitments when reviewing the combination.
+	BasedOn []*ApproveMergeResultChangeRevisionTransport `json:"based_on"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -905,6 +941,9 @@ func ValidateApproveMergeResultProposedRevisionTransport(value *ApproveMergeResu
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -928,6 +967,13 @@ func ValidateApproveMergeResultProposedRevisionTransport(value *ApproveMergeResu
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateApproveMergeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1467,6 +1513,10 @@ type ApproveMergeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ApproveMergeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this change, in design order.
+	// Empty for a standalone change. Highbay checks that their agreed commitments
+	// still match before adding this design to a build.
+	BasedOn []*ApproveMergeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -1546,6 +1596,9 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -1571,6 +1624,13 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateApproveMergeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1822,47 +1882,6 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
-// ConfirmIntentPayloadRoleAgentChoiceTransport stores JSON fields until they have been validated.
-type ConfirmIntentPayloadRoleAgentChoiceTransport struct {
-	// Installed coding-agent client family.
-	Client *string `json:"client"`
-	// Installed executable selected from list_team_agent_options.
-	Program *string `json:"program"`
-	// Optional client-supported model.
-	Model *string `json:"model,omitempty"`
-	// Optional client-supported reasoning effort.
-	Thinking *string `json:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo *bool `json:"yolo"`
-}
-
-// ValidateConfirmIntentPayloadRoleAgentChoiceTransport checks decoded JSON before it becomes a service value.
-func ValidateConfirmIntentPayloadRoleAgentChoiceTransport(value *ConfirmIntentPayloadRoleAgentChoiceTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Client == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
-	}
-	if value.Program == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if value.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
-	}
-	if value.Client != nil {
-		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
-		}
-	}
-	if value.Program != nil {
-		if utf8.RuneCountInString(*value.Program) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
-		}
-	}
-	return err
-}
-
 // ConfirmIntentPayloadTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadTransport struct {
 	// Change identifier.
@@ -1885,10 +1904,6 @@ type ConfirmIntentPayloadTransport struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
-	// Project preferences for Builder and Tester launches. A new agreement saves
-	// the supplied choices before it is published. The next launch reads the
-	// current preference.
-	BuildChoices map[string]*ConfirmIntentPayloadRoleAgentChoiceTransport `json:"build_choices,omitempty"`
 }
 
 // ValidateConfirmIntentPayloadTransport checks decoded JSON before it becomes a service value.
@@ -1911,16 +1926,6 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	for _, e := range value.Examples {
 		if e != nil {
 			if err2 := ValidateConfirmIntentPayloadAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for k, v := range value.BuildChoices {
-		if !(k == "builder" || k == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
-		}
-		if v != nil {
-			if err2 := ValidateConfirmIntentPayloadRoleAgentChoiceTransport(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -2028,6 +2033,39 @@ func ValidateConfirmIntentResultAmbiguityQuestionTransport(value *ConfirmIntentR
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultChangeRevisionTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateConfirmIntentResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultChangeRevisionTransport(value *ConfirmIntentResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -2720,6 +2758,9 @@ type ConfirmIntentResultProposedRevisionTransport struct {
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
 	Stories []*ConfirmIntentResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this proposal, in design
+	// order. Reconcile their commitments when reviewing the combination.
+	BasedOn []*ConfirmIntentResultChangeRevisionTransport `json:"based_on"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -2774,6 +2815,9 @@ func ValidateConfirmIntentResultProposedRevisionTransport(value *ConfirmIntentRe
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -2797,6 +2841,13 @@ func ValidateConfirmIntentResultProposedRevisionTransport(value *ConfirmIntentRe
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateConfirmIntentResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -3336,6 +3387,10 @@ type ConfirmIntentResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ConfirmIntentResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this change, in design order.
+	// Empty for a standalone change. Highbay checks that their agreed commitments
+	// still match before adding this design to a build.
+	BasedOn []*ConfirmIntentResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -3415,6 +3470,9 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -3440,6 +3498,13 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateConfirmIntentResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -3643,6 +3708,39 @@ func ValidateDeclineRevisionResultAmbiguityQuestionTransport(value *DeclineRevis
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultChangeRevisionTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateDeclineRevisionResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultChangeRevisionTransport(value *DeclineRevisionResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -4335,6 +4433,9 @@ type DeclineRevisionResultProposedRevisionTransport struct {
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
 	Stories []*DeclineRevisionResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this proposal, in design
+	// order. Reconcile their commitments when reviewing the combination.
+	BasedOn []*DeclineRevisionResultChangeRevisionTransport `json:"based_on"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -4389,6 +4490,9 @@ func ValidateDeclineRevisionResultProposedRevisionTransport(value *DeclineRevisi
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -4412,6 +4516,13 @@ func ValidateDeclineRevisionResultProposedRevisionTransport(value *DeclineRevisi
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateDeclineRevisionResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -4951,6 +5062,10 @@ type DeclineRevisionResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*DeclineRevisionResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this change, in design order.
+	// Empty for a standalone change. Highbay checks that their agreed commitments
+	// still match before adding this design to a build.
+	BasedOn []*DeclineRevisionResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -5030,6 +5145,9 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -5055,6 +5173,13 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateDeclineRevisionResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -5604,6 +5729,39 @@ func ValidateGetBuildResultAcceptanceExampleTransport(value *GetBuildResultAccep
 	return err
 }
 
+// GetBuildResultBuildAgreementTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildAgreementTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetBuildResultBuildAgreementTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildAgreementTransport(value *GetBuildResultBuildAgreementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // GetBuildResultBuildBuildingTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildBuildingTransport struct {
 }
@@ -5751,6 +5909,283 @@ func ValidateGetBuildResultBuildPassedTransport(value *GetBuildResultBuildPassed
 	return err
 }
 
+// GetBuildResultBuildSetupPreparingTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildSetupPreparingTransport struct {
+}
+
+// ValidateGetBuildResultBuildSetupPreparingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildSetupPreparingTransport(value *GetBuildResultBuildSetupPreparingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultBuildSetupReadyTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildSetupReadyTransport struct {
+}
+
+// ValidateGetBuildResultBuildSetupReadyTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildSetupReadyTransport(value *GetBuildResultBuildSetupReadyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultBuildSetupStateStoppedTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildSetupStateStoppedTransport struct {
+	// The stage where setup stopped.
+	Step *string `json:"step"`
+	// What stopped setup and what the owner can do to retry.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetBuildResultBuildSetupStateStoppedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildSetupStateStoppedTransport(value *GetBuildResultBuildSetupStateStoppedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Step != nil {
+		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *value.Step, []any{"prepare_base", "carry_work", "prepare_workers"}))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
+		}
+	}
+	return err
+}
+
+// GetBuildResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildTargetIDTransport string
+
+// ValidateGetBuildResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildTargetIDTransport(value GetBuildResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// GetBuildResultBuildTargetProgressTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildTargetProgressTransport struct {
+	// Newest accepted target, including one whose setup is still underway.
+	Target *GetBuildResultBuildTargetTransport `json:"target"`
+	// Earlier published target when workers are still on it while the newest
+	// target is prepared.
+	PreviousTarget *GetBuildResultBuildTargetTransport `json:"previous_target,omitempty"`
+	// The saved setup outcome for the newest target.
+	Setup *GetBuildResultBuildTargetSetupTransport `json:"setup"`
+	// Whether Highbay has paused build assignment and checks for the target.
+	Paused *bool `json:"paused"`
+	// User-owned worker sessions still observed running after a pause.
+	RunningAttachedWorkers []*GetBuildResultBuildWorkerTransport `json:"running_attached_workers"`
+	// Assigned workers observed unavailable after setup completed.
+	UnavailableWorkers []*GetBuildResultBuildWorkerTransport `json:"unavailable_workers"`
+	// Identifier of a verification run currently running for this exact target.
+	// Omitted when no verification of this target is running.
+	VerifyingRunID *string `json:"verifying_run_id,omitempty"`
+}
+
+// ValidateGetBuildResultBuildTargetProgressTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBuildTargetProgressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if value.Paused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
+	}
+	if value.RunningAttachedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
+	}
+	if value.UnavailableWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	}
+	if value.Target != nil {
+		if err2 := ValidateGetBuildResultBuildTargetTransport(value.Target); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousTarget != nil {
+		if err2 := ValidateGetBuildResultBuildTargetTransport(value.PreviousTarget); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Setup != nil {
+		if err2 := ValidateGetBuildResultBuildTargetSetupTransport(value.Setup); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.RunningAttachedWorkers {
+		if e != nil {
+			if err2 := ValidateGetBuildResultBuildWorkerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.UnavailableWorkers {
+		if e != nil {
+			if err2 := ValidateGetBuildResultBuildWorkerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.VerifyingRunID != nil {
+		if utf8.RuneCountInString(*value.VerifyingRunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verifying_run_id", *value.VerifyingRunID, utf8.RuneCountInString(*value.VerifyingRunID), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultBuildTargetSetupTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildTargetSetupTransport struct {
+	// The target's current setup outcome.
+	Progress *GetBuildResultBuildSetupStateTransport `json:"progress"`
+}
+
+// ValidateGetBuildResultBuildTargetSetupTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildTargetSetupTransport(value *GetBuildResultBuildTargetSetupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "stopped":
+				actual, _ := value.Progress.AsStopped()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultBuildSetupStateStoppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetBuildResultBuildTargetTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildTargetTransport struct {
+	// The target identity returned to a caller that needs to compare it with the
+	// current target.
+	ID *GetBuildResultBuildTargetIDTransport `json:"id"`
+	// All agreements this target includes, in design order.
+	Agreements []*GetBuildResultBuildAgreementTransport `json:"agreements"`
+	// Project checkout commit Highbay selected before accepting this target.
+	ProjectCommit *string `json:"project_commit"`
+	// Project branch that supplied the commit, absent for a detached checkout.
+	ProjectBranch *string `json:"project_branch,omitempty"`
+}
+
+// ValidateGetBuildResultBuildTargetTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildTargetTransport(value *GetBuildResultBuildTargetTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*value.ID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateGetBuildResultBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", *value.ProjectCommit, "^[0-9a-f]{40}$"))
+	}
+	if value.ProjectBranch != nil {
+		if utf8.RuneCountInString(*value.ProjectBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.project_branch", *value.ProjectBranch, utf8.RuneCountInString(*value.ProjectBranch), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultBuildWorkerTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildWorkerTransport struct {
+	// The worker's build role.
+	Role *string `json:"role"`
+	// The worker's registered project handle.
+	Handle *string `json:"handle"`
+	// The service a Builder is assigned to.
+	ServiceKey *string `json:"service_key,omitempty"`
+}
+
+// ValidateGetBuildResultBuildWorkerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildWorkerTransport(value *GetBuildResultBuildWorkerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
+	}
+	if value.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if value.Role != nil {
+		if !(*value.Role == "builder" || *value.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"builder", "test_writer"}))
+		}
+	}
+	if value.Handle != nil {
+		if utf8.RuneCountInString(*value.Handle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.handle", *value.Handle, utf8.RuneCountInString(*value.Handle), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Handle) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.handle", *value.Handle, utf8.RuneCountInString(*value.Handle), 128, false))
+		}
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ServiceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 128, false))
+		}
+	}
+	return err
+}
+
 // GetBuildResultBuilderProgressTransport stores JSON fields until they have been validated.
 type GetBuildResultBuilderProgressTransport struct {
 	// True once the builder read this assignment in full with
@@ -5759,11 +6194,10 @@ type GetBuildResultBuilderProgressTransport struct {
 	// The build's builder branch, highbay/build-<n>.
 	Branch *string `json:"branch,omitempty"`
 	// The commit the builder's branch points at, returned by get_build and
-	// reflected in list_changes.version (start_build omits it before any branch
-	// commit exists, and list_changes items carry no branch field): present while
-	// the build is still building, once the branch exists and points at another
-	// commit than the one the build started from. Omitted in other states. A
-	// passed build records its verified candidate_commit in taking.
+	// reflected in list_changes.version: present while the build is still
+	// building, once the branch exists and points at another commit than the one
+	// the build started from. Omitted in other states. A passed build records its
+	// verified candidate_commit in taking.
 	HeadCommit *string `json:"head_commit,omitempty"`
 	// Whether the builder's latest completed check_project in this build passed;
 	// absent until one completed. The check covered the builder's working folder
@@ -5804,6 +6238,14 @@ type GetBuildResultBuilderSliceProgressTransport struct {
 	// Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice
 	// is bound to.
 	BaseGeneration *int `json:"base_generation"`
+	// Build target the service's working copy or carried commits have joined.
+	AdoptedTargetID *GetBuildResultBuildTargetIDTransport `json:"adopted_target_id,omitempty"`
+	// Work to join the newest build target. Omitted when the slice has no update
+	// in progress.
+	UpdateState *string `json:"update_state,omitempty"`
+	// Repository paths the service's Builder must reconcile after carrying work.
+	// Empty when no paths conflicted.
+	ConflictPaths []string `json:"conflict_paths"`
 	// Verified commit ID of this slice when state is checked.
 	SliceCommit *string `json:"slice_commit,omitempty"`
 	// Whether the latest completed check_project on this slice passed.
@@ -5831,6 +6273,9 @@ func ValidateGetBuildResultBuilderSliceProgressTransport(value *GetBuildResultBu
 	if value.FindingCount == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("finding_count", "body"))
 	}
+	if value.ConflictPaths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conflict_paths", "body"))
+	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
@@ -5844,6 +6289,14 @@ func ValidateGetBuildResultBuilderSliceProgressTransport(value *GetBuildResultBu
 	if value.BaseGeneration != nil {
 		if *value.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *value.BaseGeneration, 0, true))
+		}
+	}
+	if value.AdoptedTargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.adopted_target_id", string(*value.AdoptedTargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.UpdateState != nil {
+		if !(*value.UpdateState == "rechecking" || *value.UpdateState == "updating" || *value.UpdateState == "waiting" || *value.UpdateState == "notified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.update_state", *value.UpdateState, []any{"rechecking", "updating", "waiting", "notified"}))
 		}
 	}
 	if value.SliceCommit != nil {
@@ -6188,6 +6641,9 @@ func ValidateGetBuildResultSkepticRecheckTransport(value *GetBuildResultSkepticR
 
 // GetBuildResultStartedBuildTransport stores JSON fields until they have been validated.
 type GetBuildResultStartedBuildTransport struct {
+	// Accepted target membership, saved setup state, and whether its build work is
+	// paused.
+	TargetProgress *GetBuildResultBuildTargetProgressTransport `json:"target_progress,omitempty"`
 	// Change Card revision the user built.
 	RequestRevision *string `json:"request_revision"`
 	// When the user started this build.
@@ -6272,6 +6728,11 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 	}
 	if value.Taking == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("taking", "body"))
+	}
+	if value.TargetProgress != nil {
+		if err2 := ValidateGetBuildResultBuildTargetProgressTransport(value.TargetProgress); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
@@ -6676,14 +7137,14 @@ type GetBuildResultTransport struct {
 	// Change Card identifier.
 	ChangeID *string `json:"change_id"`
 	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: start_build would refuse it
+	// was drafted predates the current actual drop: add_to_build would refuse it
 	// with drafted_before_drop. It becomes true after that drop and false once the
 	// user adopts a revision drafted after the drop, even if its request_revision
 	// is unchanged. A waiting proposal does not change this fact; ask the guide to
 	// refresh_story and revise_change from that refresh, then adopt the revision
 	// before building. False says only that this refusal does not apply, not that
 	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. start_build rechecks concurrent
+	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 	// not_started when the change has no usable build for the current test source;
@@ -7032,6 +7493,39 @@ func ValidateGetChangeResultAmbiguityQuestionTransport(value *GetChangeResultAmb
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// GetChangeResultChangeRevisionTransport stores JSON fields until they have been validated.
+type GetChangeResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetChangeResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultChangeRevisionTransport(value *GetChangeResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -7724,6 +8218,9 @@ type GetChangeResultProposedRevisionTransport struct {
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
 	Stories []*GetChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this proposal, in design
+	// order. Reconcile their commitments when reviewing the combination.
+	BasedOn []*GetChangeResultChangeRevisionTransport `json:"based_on"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -7778,6 +8275,9 @@ func ValidateGetChangeResultProposedRevisionTransport(value *GetChangeResultProp
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -7801,6 +8301,13 @@ func ValidateGetChangeResultProposedRevisionTransport(value *GetChangeResultProp
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateGetChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateGetChangeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -8340,6 +8847,10 @@ type GetChangeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*GetChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this change, in design order.
+	// Empty for a standalone change. Highbay checks that their agreed commitments
+	// still match before adding this design to a build.
+	BasedOn []*GetChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -8419,6 +8930,9 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -8444,6 +8958,13 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateGetChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateGetChangeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -9199,6 +9720,72 @@ func ValidateGetStudioSnapshotResultAgentPolicyTransport(value *GetStudioSnapsho
 	}
 	if value.CacheAfterTools == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cache_after_tools", "body"))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultBuildAgreementTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultBuildAgreementTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetStudioSnapshotResultBuildAgreementTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultBuildAgreementTransport(value *GetStudioSnapshotResultBuildAgreementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultChangeRevisionTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetStudioSnapshotResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultChangeRevisionTransport(value *GetStudioSnapshotResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -11705,6 +12292,13 @@ type GetStudioSnapshotResultTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// Bound request_revision when subject_kind is proposal or confirmed.
 	RequestRevision *string `json:"request_revision,omitempty"`
+	// Earlier design revisions Highbay recorded with this exact design, in design
+	// order. Empty for the project design and standalone changes.
+	BasedOn []*GetStudioSnapshotResultChangeRevisionTransport `json:"based_on"`
+	// The first earlier designs whose current agreements keep the reviewed design
+	// and commitments. Stops before the first predecessor that has no matching
+	// agreement.
+	AgreedPredecessors []*GetStudioSnapshotResultBuildAgreementTransport `json:"agreed_predecessors"`
 	// Repository HEAD commit when subject_kind is repository_head.
 	HeadCommit *string `json:"head_commit,omitempty"`
 	// True when repository_head has a passed verification report; false shows
@@ -11785,6 +12379,12 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	if value.SubjectKind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.AgreedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreed_predecessors", "body"))
+	}
 	if value.HeadVerified == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", "body"))
 	}
@@ -11860,6 +12460,20 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	if value.SubjectKind != nil {
 		if !(*value.SubjectKind == "repository_head" || *value.SubjectKind == "proposal" || *value.SubjectKind == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *value.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.AgreedPredecessors {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.RefreshState != nil {
@@ -13542,11 +14156,11 @@ func ValidateListChangesResultDesigningChangeTransport(value *ListChangesResultD
 
 // ListChangesResultOpenBuildSummaryTransport stores JSON fields until they have been validated.
 type ListChangesResultOpenBuildSummaryTransport struct {
-	// Change being built.
+	// Change whose evaluated design provides the build's source.
 	ChangeID *string `json:"change_id"`
-	// Agreed revision being built.
+	// Exact agreed revision that provides the evaluated design.
 	RequestRevision *string `json:"request_revision"`
-	// When the build started, as get_build reports it.
+	// When this numbered build first started.
 	StartedAt *string `json:"started_at"`
 }
 
@@ -13570,49 +14184,15 @@ func ValidateListChangesResultOpenBuildSummaryTransport(value *ListChangesResult
 	return err
 }
 
-// ListChangesResultQueuedBuildTransport stores JSON fields until they have been validated.
-type ListChangesResultQueuedBuildTransport struct {
-	// Queued change identifier.
-	ChangeID *string `json:"change_id"`
-	// The agreed revision the queue will build. A revision the user has not agreed
-	// to is never built from the queue.
-	RequestRevision *string `json:"request_revision"`
-	// Why the queue's last automatic start of this change was refused, in the
-	// user's terms with the step that resolves it, for example a build dropped
-	// after this revision was drafted. Absent until a start is refused. The queue
-	// skips a change while it has last_error; reordering the queue or confirming
-	// the change again clears it.
-	LastError *string `json:"last_error,omitempty"`
-}
-
-// ValidateListChangesResultQueuedBuildTransport checks decoded JSON before it becomes a service value.
-func ValidateListChangesResultQueuedBuildTransport(value *ListChangesResultQueuedBuildTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	return err
-}
-
 // ListChangesResultTransport stores JSON fields until they have been validated.
 type ListChangesResultTransport struct {
 	// Saved Change Cards, most recently saved first.
 	Changes []*ListChangesResultChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
-	// Opaque value for change detection. It changes whenever a brief is saved or
-	// first opened by the Architect, the listed cards, a card's get_build view
-	// (including the builder's branch head_commit and latest check),
-	// approval_available, initializing_phase, the owner's Story evaluation,
-	// get_team, get_team_conversation, get_live_target, target_branch,
-	// build_queue, build_paused or open_build changes; list_changes items carry no
-	// build or branch fields, so read get_build for those facts. Compare it only
-	// for equality.
+	// Opaque value for change detection. It changes when briefs, Change Cards,
+	// build targets, verification, agreement placement, the project branch, or the
+	// team's latest observed state change. Compare it only for equality.
 	Version *string `json:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -13641,15 +14221,8 @@ type ListChangesResultTransport struct {
 	// each Git write. Absent without open_build or while HEAD is detached. version
 	// changes with it.
 	TargetBranch *string `json:"target_branch,omitempty"`
-	// Agreed changes waiting to build, in the project owner's priority order;
-	// empty when none wait, and always empty for any other caller. version changes
-	// with it.
-	BuildQueue []*ListChangesResultQueuedBuildTransport `json:"build_queue"`
-	// Whether the user paused the build queue: while true, no queued change starts
-	// automatically. version changes with it.
-	BuildPaused *bool `json:"build_paused"`
-	// The open build while it holds the queue: started and neither merged nor
-	// dropped. Absent otherwise. version changes with it.
+	// The project's open build and the last agreement in its newest accepted
+	// target. Absent after the build closes. version changes with it.
 	OpenBuild *ListChangesResultOpenBuildSummaryTransport `json:"open_build,omitempty"`
 }
 
@@ -13670,12 +14243,6 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	if value.ApprovalAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval_available", "body"))
 	}
-	if value.BuildQueue == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build_queue", "body"))
-	}
-	if value.BuildPaused == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build_paused", "body"))
-	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateListChangesResultChangeSummaryTransport(e); err2 != nil {
@@ -13693,13 +14260,6 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	if value.DraftState != nil {
 		if !(*value.DraftState == "initialized" || *value.DraftState == "editing" || *value.DraftState == "evaluating_story" || *value.DraftState == "story_ready" || *value.DraftState == "story_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *value.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
-		}
-	}
-	for _, e := range value.BuildQueue {
-		if e != nil {
-			if err2 := ValidateListChangesResultQueuedBuildTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	if value.OpenBuild != nil {
@@ -15358,6 +15918,39 @@ func ValidateProposeChangeResultAmbiguityQuestionTransport(value *ProposeChangeR
 	return err
 }
 
+// ProposeChangeResultChangeRevisionTransport stores JSON fields until they have been validated.
+type ProposeChangeResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateProposeChangeResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultChangeRevisionTransport(value *ProposeChangeResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ProposeChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -16046,6 +16639,9 @@ type ProposeChangeResultProposedRevisionTransport struct {
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
 	Stories []*ProposeChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this proposal, in design
+	// order. Reconcile their commitments when reviewing the combination.
+	BasedOn []*ProposeChangeResultChangeRevisionTransport `json:"based_on"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -16100,6 +16696,9 @@ func ValidateProposeChangeResultProposedRevisionTransport(value *ProposeChangeRe
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -16123,6 +16722,13 @@ func ValidateProposeChangeResultProposedRevisionTransport(value *ProposeChangeRe
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateProposeChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -16662,6 +17268,10 @@ type ProposeChangeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ProposeChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this change, in design order.
+	// Empty for a standalone change. Highbay checks that their agreed commitments
+	// still match before adding this design to a build.
+	BasedOn []*ProposeChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -16741,6 +17351,9 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -16766,6 +17379,13 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateProposeChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -19930,6 +20550,39 @@ func ValidateReviseChangeResultAmbiguityQuestionTransport(value *ReviseChangeRes
 	return err
 }
 
+// ReviseChangeResultChangeRevisionTransport stores JSON fields until they have been validated.
+type ReviseChangeResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateReviseChangeResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultChangeRevisionTransport(value *ReviseChangeResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ReviseChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -20618,6 +21271,9 @@ type ReviseChangeResultProposedRevisionTransport struct {
 	// Evaluated domain Stories of this revision in declaration order; omitted when
 	// it has none. Included in its request_revision.
 	Stories []*ReviseChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this proposal, in design
+	// order. Reconcile their commitments when reviewing the combination.
+	BasedOn []*ReviseChangeResultChangeRevisionTransport `json:"based_on"`
 	// SHA-256 digest of this proposed revision: confirm_intent adopts it,
 	// decline_revision declines it, and revise_change replaces it when given this
 	// value.
@@ -20672,6 +21328,9 @@ func ValidateReviseChangeResultProposedRevisionTransport(value *ReviseChangeResu
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -20695,6 +21354,13 @@ func ValidateReviseChangeResultProposedRevisionTransport(value *ReviseChangeResu
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateReviseChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -21234,6 +21900,10 @@ type ReviseChangeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ReviseChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions Highbay recorded with this change, in design order.
+	// Empty for a standalone change. Highbay checks that their agreed commitments
+	// still match before adding this design to a build.
+	BasedOn []*ReviseChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
 	// SHA-256 digest of the canonical versioned Change Card.
@@ -21313,6 +21983,9 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
@@ -21338,6 +22011,13 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 	for _, e := range value.Stories {
 		if e != nil {
 			if err2 := ValidateReviseChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultChangeRevisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -25580,6 +26260,148 @@ func (u GetBuildResultBuildDispositionTransport) MarshalJSON() ([]byte, error) {
 	}
 	if _, exists := fields["state"]; exists {
 		return nil, fmt.Errorf("GetBuildResultBuildDispositionTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// GetBuildResultBuildSetupStateTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultBuildSetupStateTransport struct {
+	kind      GetBuildResultBuildSetupStateTransportKind
+	Preparing *GetBuildResultBuildSetupPreparingTransport
+	Ready     *GetBuildResultBuildSetupReadyTransport
+	Stopped   *GetBuildResultBuildSetupStateStoppedTransport
+}
+
+// GetBuildResultBuildSetupStateTransportKind identifies the selected branch of GetBuildResultBuildSetupStateTransport.
+type GetBuildResultBuildSetupStateTransportKind string
+
+const (
+	GetBuildResultBuildSetupStateTransportKindPreparing GetBuildResultBuildSetupStateTransportKind = "preparing"
+	GetBuildResultBuildSetupStateTransportKindReady     GetBuildResultBuildSetupStateTransportKind = "ready"
+	GetBuildResultBuildSetupStateTransportKindStopped   GetBuildResultBuildSetupStateTransportKind = "stopped"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultBuildSetupStateTransport) Kind() GetBuildResultBuildSetupStateTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultBuildSetupStateTransportPreparing creates GetBuildResultBuildSetupStateTransport with its preparing branch selected.
+func NewGetBuildResultBuildSetupStateTransportPreparing(value *GetBuildResultBuildSetupPreparingTransport) GetBuildResultBuildSetupStateTransport {
+	return GetBuildResultBuildSetupStateTransport{kind: GetBuildResultBuildSetupStateTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u GetBuildResultBuildSetupStateTransport) AsPreparing() (_ *GetBuildResultBuildSetupPreparingTransport, ok bool) {
+	if u.kind != GetBuildResultBuildSetupStateTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *GetBuildResultBuildSetupStateTransport) SetPreparing(value *GetBuildResultBuildSetupPreparingTransport) {
+	u.kind = GetBuildResultBuildSetupStateTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewGetBuildResultBuildSetupStateTransportReady creates GetBuildResultBuildSetupStateTransport with its ready branch selected.
+func NewGetBuildResultBuildSetupStateTransportReady(value *GetBuildResultBuildSetupReadyTransport) GetBuildResultBuildSetupStateTransport {
+	return GetBuildResultBuildSetupStateTransport{kind: GetBuildResultBuildSetupStateTransportKindReady, Ready: value}
+}
+
+// AsReady returns the ready branch when it is selected.
+func (u GetBuildResultBuildSetupStateTransport) AsReady() (_ *GetBuildResultBuildSetupReadyTransport, ok bool) {
+	if u.kind != GetBuildResultBuildSetupStateTransportKindReady {
+		return
+	}
+	return u.Ready, true
+}
+
+// SetReady selects the ready branch.
+func (u *GetBuildResultBuildSetupStateTransport) SetReady(value *GetBuildResultBuildSetupReadyTransport) {
+	u.kind = GetBuildResultBuildSetupStateTransportKindReady
+	u.Ready = value
+}
+
+// NewGetBuildResultBuildSetupStateTransportStopped creates GetBuildResultBuildSetupStateTransport with its stopped branch selected.
+func NewGetBuildResultBuildSetupStateTransportStopped(value *GetBuildResultBuildSetupStateStoppedTransport) GetBuildResultBuildSetupStateTransport {
+	return GetBuildResultBuildSetupStateTransport{kind: GetBuildResultBuildSetupStateTransportKindStopped, Stopped: value}
+}
+
+// AsStopped returns the stopped branch when it is selected.
+func (u GetBuildResultBuildSetupStateTransport) AsStopped() (_ *GetBuildResultBuildSetupStateStoppedTransport, ok bool) {
+	if u.kind != GetBuildResultBuildSetupStateTransportKindStopped {
+		return
+	}
+	return u.Stopped, true
+}
+
+// SetStopped selects the stopped branch.
+func (u *GetBuildResultBuildSetupStateTransport) SetStopped(value *GetBuildResultBuildSetupStateStoppedTransport) {
+	u.kind = GetBuildResultBuildSetupStateTransportKindStopped
+	u.Stopped = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultBuildSetupStateTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultBuildSetupStateTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildSetupStateTransport")
+		}
+		return nil
+	case GetBuildResultBuildSetupStateTransportKindReady:
+		if u.Ready == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildSetupStateTransport")
+		}
+		return nil
+	case GetBuildResultBuildSetupStateTransportKindStopped:
+		if u.Stopped == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildSetupStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetBuildResultBuildSetupStateTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildSetupStateTransportKindPreparing), string(GetBuildResultBuildSetupStateTransportKindReady), string(GetBuildResultBuildSetupStateTransportKindStopped)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultBuildSetupStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultBuildSetupStateTransportKindPreparing:
+		value = u.Preparing
+	case GetBuildResultBuildSetupStateTransportKindReady:
+		value = u.Ready
+	case GetBuildResultBuildSetupStateTransportKindStopped:
+		value = u.Stopped
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultBuildSetupStateTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("GetBuildResultBuildSetupStateTransport branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -31694,6 +32516,14 @@ func EncodeApproveMergeResult(in *highbay.ChangeCard) ([]byte, error) {
 				body.Stories[i] = encodeStorySummaryToApproveMergeResultStorySummaryTransport(val)
 			}
 		}
+		body.BasedOn = make([]*ApproveMergeResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToApproveMergeResultChangeRevisionTransport(val)
+		}
 		if in.SkepticFindings != nil {
 			body.SkepticFindings = make([]*ApproveMergeResultSkepticFindingTransport, len(in.SkepticFindings))
 			for i, val := range in.SkepticFindings {
@@ -31898,17 +32728,6 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 		if body.WaiveSkeptic == nil {
 			out.WaiveSkeptic = false
 		}
-		if body.BuildChoices != nil {
-			out.BuildChoices = make(map[string]*highbay.RoleAgentChoice, len(body.BuildChoices))
-			for key, val := range body.BuildChoices {
-				tk := key
-				if val == nil {
-					out.BuildChoices[tk] = nil
-					continue
-				}
-				out.BuildChoices[tk] = decodeConfirmIntentPayloadRoleAgentChoiceTransportToRoleAgentChoice(val)
-			}
-		}
 	}
 	return out, nil
 }
@@ -31966,6 +32785,14 @@ func EncodeConfirmIntentResult(in *highbay.ChangeCard) ([]byte, error) {
 				}
 				body.Stories[i] = encodeStorySummaryToConfirmIntentResultStorySummaryTransport(val)
 			}
+		}
+		body.BasedOn = make([]*ConfirmIntentResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport(val)
 		}
 		if in.SkepticFindings != nil {
 			body.SkepticFindings = make([]*ConfirmIntentResultSkepticFindingTransport, len(in.SkepticFindings))
@@ -32098,6 +32925,14 @@ func EncodeDeclineRevisionResult(in *highbay.ChangeCard) ([]byte, error) {
 				}
 				body.Stories[i] = encodeStorySummaryToDeclineRevisionResultStorySummaryTransport(val)
 			}
+		}
+		body.BasedOn = make([]*DeclineRevisionResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport(val)
 		}
 		if in.SkepticFindings != nil {
 			body.SkepticFindings = make([]*DeclineRevisionResultSkepticFindingTransport, len(in.SkepticFindings))
@@ -32595,6 +33430,14 @@ func EncodeGetChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 				body.Stories[i] = encodeStorySummaryToGetChangeResultStorySummaryTransport(val)
 			}
 		}
+		body.BasedOn = make([]*GetChangeResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToGetChangeResultChangeRevisionTransport(val)
+		}
 		if in.SkepticFindings != nil {
 			body.SkepticFindings = make([]*GetChangeResultSkepticFindingTransport, len(in.SkepticFindings))
 			for i, val := range in.SkepticFindings {
@@ -32797,6 +33640,22 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 			SkepticStatus:       &in.SkepticStatus,
 			ComparedWith:        &in.ComparedWith,
 			BaseCommit:          in.BaseCommit,
+		}
+		body.BasedOn = make([]*GetStudioSnapshotResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport(val)
+		}
+		body.AgreedPredecessors = make([]*GetStudioSnapshotResultBuildAgreementTransport, len(in.AgreedPredecessors))
+		for i, val := range in.AgreedPredecessors {
+			if val == nil {
+				body.AgreedPredecessors[i] = nil
+				continue
+			}
+			body.AgreedPredecessors[i] = encodeBuildAgreementToGetStudioSnapshotResultBuildAgreementTransport(val)
 		}
 		body.Diagnostics = make([]*GetStudioSnapshotResultStudioDesignDiagnosticTransport, len(in.Diagnostics))
 		for i, val := range in.Diagnostics {
@@ -33211,7 +34070,6 @@ func EncodeListChangesResult(in *highbay.ChangeList) ([]byte, error) {
 			InitializingPhase: in.InitializingPhase,
 			DraftState:        in.DraftState,
 			TargetBranch:      in.TargetBranch,
-			BuildPaused:       &in.BuildPaused,
 		}
 		body.Changes = make([]*ListChangesResultChangeSummaryTransport, len(in.Changes))
 		for i, val := range in.Changes {
@@ -33228,14 +34086,6 @@ func EncodeListChangesResult(in *highbay.ChangeList) ([]byte, error) {
 				continue
 			}
 			body.Designing[i] = encodeDesigningChangeToListChangesResultDesigningChangeTransport(val)
-		}
-		body.BuildQueue = make([]*ListChangesResultQueuedBuildTransport, len(in.BuildQueue))
-		for i, val := range in.BuildQueue {
-			if val == nil {
-				body.BuildQueue[i] = nil
-				continue
-			}
-			body.BuildQueue[i] = encodeQueuedBuildToListChangesResultQueuedBuildTransport(val)
 		}
 		if in.OpenBuild != nil {
 			body.OpenBuild = encodeOpenBuildSummaryToListChangesResultOpenBuildSummaryTransport(in.OpenBuild)
@@ -33573,6 +34423,14 @@ func EncodeProposeChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 				}
 				body.Stories[i] = encodeStorySummaryToProposeChangeResultStorySummaryTransport(val)
 			}
+		}
+		body.BasedOn = make([]*ProposeChangeResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport(val)
 		}
 		if in.SkepticFindings != nil {
 			body.SkepticFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(in.SkepticFindings))
@@ -34133,6 +34991,14 @@ func EncodeReviseChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 				body.Stories[i] = encodeStorySummaryToReviseChangeResultStorySummaryTransport(val)
 			}
 		}
+		body.BasedOn = make([]*ReviseChangeResultChangeRevisionTransport, len(in.BasedOn))
+		for i, val := range in.BasedOn {
+			if val == nil {
+				body.BasedOn[i] = nil
+				continue
+			}
+			body.BasedOn[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport(val)
+		}
 		if in.SkepticFindings != nil {
 			body.SkepticFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(in.SkepticFindings))
 			for i, val := range in.SkepticFindings {
@@ -34663,18 +35529,6 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 		InputSummary:     *v.InputSummary,
 		ExpectedOutcome:  *v.ExpectedOutcome,
 		VerificationKind: *v.VerificationKind,
-	}
-
-	return res
-}
-
-func decodeConfirmIntentPayloadRoleAgentChoiceTransportToRoleAgentChoice(v *ConfirmIntentPayloadRoleAgentChoiceTransport) *highbay.RoleAgentChoice {
-	res := &highbay.RoleAgentChoice{
-		Client:   *v.Client,
-		Program:  *v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -35538,6 +36392,33 @@ func encodeBriefSourceReadToRecordBriefOutcomesResultBriefSourceReadTransport(v 
 	return res
 }
 
+func encodeBuildAgreementToGetBuildResultBuildAgreementTransport(v *highbay.BuildAgreement) *GetBuildResultBuildAgreementTransport {
+	res := &GetBuildResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToGetBuildResultBuildAgreementTransport2(v *highbay.BuildAgreement) *GetBuildResultBuildAgreementTransport {
+	res := &GetBuildResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToGetStudioSnapshotResultBuildAgreementTransport(v *highbay.BuildAgreement) *GetStudioSnapshotResultBuildAgreementTransport {
+	res := &GetStudioSnapshotResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeBuildBuildingToGetBuildResultBuildBuildingTransport(v *highbay.BuildBuilding) *GetBuildResultBuildBuildingTransport {
 	res := &GetBuildResultBuildBuildingTransport{}
 
@@ -35604,6 +36485,152 @@ func encodeBuildPassedToGetBuildResultBuildPassedTransport(v *highbay.BuildPasse
 		testsValue = u
 	}
 	res.Tests = &testsValue
+
+	return res
+}
+
+func encodeBuildSetupPreparingToGetBuildResultBuildSetupPreparingTransport(v *highbay.BuildSetupPreparing) *GetBuildResultBuildSetupPreparingTransport {
+	res := &GetBuildResultBuildSetupPreparingTransport{}
+
+	return res
+}
+
+func encodeBuildSetupReadyToGetBuildResultBuildSetupReadyTransport(v *highbay.BuildSetupReady) *GetBuildResultBuildSetupReadyTransport {
+	res := &GetBuildResultBuildSetupReadyTransport{}
+
+	return res
+}
+
+func encodeBuildSetupStateStoppedToGetBuildResultBuildSetupStateStoppedTransport(v *highbay.BuildSetupStateBranchStopped) *GetBuildResultBuildSetupStateStoppedTransport {
+	res := &GetBuildResultBuildSetupStateStoppedTransport{
+		Step:   &v.Step,
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *highbay.BuildTargetProgress) *GetBuildResultBuildTargetProgressTransport {
+	res := &GetBuildResultBuildTargetProgressTransport{
+		Paused:         &v.Paused,
+		VerifyingRunID: v.VerifyingRunID,
+	}
+	res.Target = encodeBuildTargetToGetBuildResultBuildTargetTransport(v.Target)
+	if v.PreviousTarget != nil {
+		res.PreviousTarget = encodeBuildTargetToGetBuildResultBuildTargetTransport2(v.PreviousTarget)
+	}
+	res.Setup = encodeBuildTargetSetupToGetBuildResultBuildTargetSetupTransport(v.Setup)
+	res.RunningAttachedWorkers = make([]*GetBuildResultBuildWorkerTransport, len(v.RunningAttachedWorkers))
+	for i, val := range v.RunningAttachedWorkers {
+		if val == nil {
+			res.RunningAttachedWorkers[i] = nil
+			continue
+		}
+		res.RunningAttachedWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport(val)
+	}
+	res.UnavailableWorkers = make([]*GetBuildResultBuildWorkerTransport, len(v.UnavailableWorkers))
+	for i, val := range v.UnavailableWorkers {
+		if val == nil {
+			res.UnavailableWorkers[i] = nil
+			continue
+		}
+		res.UnavailableWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(val)
+	}
+
+	return res
+}
+
+func encodeBuildTargetSetupToGetBuildResultBuildTargetSetupTransport(v *highbay.BuildTargetSetup) *GetBuildResultBuildTargetSetupTransport {
+	res := &GetBuildResultBuildTargetSetupTransport{}
+	var progressValue GetBuildResultBuildSetupStateTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *GetBuildResultBuildSetupPreparingTransport
+		if actual != nil {
+			obj = encodeBuildSetupPreparingToGetBuildResultBuildSetupPreparingTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*GetBuildResultBuildSetupPreparingTransport)(obj))
+		progressValue = u
+	case "ready":
+		actual, _ := v.Progress.AsReady()
+		var obj *GetBuildResultBuildSetupReadyTransport
+		if actual != nil {
+			obj = encodeBuildSetupReadyToGetBuildResultBuildSetupReadyTransport(actual)
+		}
+		u := progressValue
+		u.SetReady((*GetBuildResultBuildSetupReadyTransport)(obj))
+		progressValue = u
+	case "stopped":
+		actual, _ := v.Progress.AsStopped()
+		var obj *GetBuildResultBuildSetupStateStoppedTransport
+		if actual != nil {
+			obj = encodeBuildSetupStateStoppedToGetBuildResultBuildSetupStateStoppedTransport(actual)
+		}
+		u := progressValue
+		u.SetStopped((*GetBuildResultBuildSetupStateStoppedTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeBuildTargetToGetBuildResultBuildTargetTransport(v *highbay.BuildTarget) *GetBuildResultBuildTargetTransport {
+	res := &GetBuildResultBuildTargetTransport{
+		ProjectCommit: &v.ProjectCommit,
+		ProjectBranch: v.ProjectBranch,
+	}
+	id := GetBuildResultBuildTargetIDTransport(v.ID)
+	res.ID = &id
+	res.Agreements = make([]*GetBuildResultBuildAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuildAgreementToGetBuildResultBuildAgreementTransport(val)
+	}
+
+	return res
+}
+
+func encodeBuildTargetToGetBuildResultBuildTargetTransport2(v *highbay.BuildTarget) *GetBuildResultBuildTargetTransport {
+	res := &GetBuildResultBuildTargetTransport{
+		ProjectCommit: &v.ProjectCommit,
+		ProjectBranch: v.ProjectBranch,
+	}
+	id := GetBuildResultBuildTargetIDTransport(v.ID)
+	res.ID = &id
+	res.Agreements = make([]*GetBuildResultBuildAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuildAgreementToGetBuildResultBuildAgreementTransport2(val)
+	}
+
+	return res
+}
+
+func encodeBuildWorkerToGetBuildResultBuildWorkerTransport(v *highbay.BuildWorker) *GetBuildResultBuildWorkerTransport {
+	res := &GetBuildResultBuildWorkerTransport{
+		Role:       &v.Role,
+		Handle:     &v.Handle,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+func encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(v *highbay.BuildWorker) *GetBuildResultBuildWorkerTransport {
+	res := &GetBuildResultBuildWorkerTransport{
+		Role:       &v.Role,
+		Handle:     &v.Handle,
+		ServiceKey: v.ServiceKey,
+	}
 
 	return res
 }
@@ -35733,10 +36760,19 @@ func encodeBuilderSliceProgressToGetBuildResultBuilderSliceProgressTransport(v *
 		WorkerHandle:    v.WorkerHandle,
 		Branch:          v.Branch,
 		BaseGeneration:  &v.BaseGeneration,
+		UpdateState:     v.UpdateState,
 		SliceCommit:     v.SliceCommit,
 		LastCheckPassed: v.LastCheckPassed,
 		LastCheckAt:     v.LastCheckAt,
 		FindingCount:    &v.FindingCount,
+	}
+	if v.AdoptedTargetID != nil {
+		adoptedTargetID := GetBuildResultBuildTargetIDTransport(*v.AdoptedTargetID)
+		res.AdoptedTargetID = &adoptedTargetID
+	}
+	res.ConflictPaths = make([]string, len(v.ConflictPaths))
+	for i, val := range v.ConflictPaths {
+		res.ConflictPaths[i] = val
 	}
 
 	return res
@@ -35834,6 +36870,123 @@ func encodeC4EdgeToPreviewArchitectureResultC4EdgeTransport(v *highbay.C4Edge) *
 		FromID:   &v.FromID,
 		ToID:     &v.ToID,
 		Protocol: &v.Protocol,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
+	res := &ApproveMergeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
+	res := &ApproveMergeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
+	res := &ConfirmIntentResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
+	res := &ConfirmIntentResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
+	res := &DeclineRevisionResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport2(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
+	res := &DeclineRevisionResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetChangeResultChangeRevisionTransport(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
+	res := &GetChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetChangeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
+	res := &GetChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
 	}
 
 	return res
@@ -38741,6 +39894,14 @@ func encodeProposedRevisionToApproveMergeResultProposedRevisionTransport(v *high
 			res.Stories[i] = encodeStorySummaryToApproveMergeResultStorySummaryTransport2(val)
 		}
 	}
+	res.BasedOn = make([]*ApproveMergeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToApproveMergeResultChangeRevisionTransport2(val)
+	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*ApproveMergeResultSkepticFindingTransport, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
@@ -38814,6 +39975,14 @@ func encodeProposedRevisionToConfirmIntentResultProposedRevisionTransport(v *hig
 			}
 			res.Stories[i] = encodeStorySummaryToConfirmIntentResultStorySummaryTransport2(val)
 		}
+	}
+	res.BasedOn = make([]*ConfirmIntentResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport2(val)
 	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*ConfirmIntentResultSkepticFindingTransport, len(v.SkepticFindings))
@@ -38889,6 +40058,14 @@ func encodeProposedRevisionToDeclineRevisionResultProposedRevisionTransport(v *h
 			res.Stories[i] = encodeStorySummaryToDeclineRevisionResultStorySummaryTransport2(val)
 		}
 	}
+	res.BasedOn = make([]*DeclineRevisionResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport2(val)
+	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*DeclineRevisionResultSkepticFindingTransport, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
@@ -38962,6 +40139,14 @@ func encodeProposedRevisionToGetChangeResultProposedRevisionTransport(v *highbay
 			}
 			res.Stories[i] = encodeStorySummaryToGetChangeResultStorySummaryTransport2(val)
 		}
+	}
+	res.BasedOn = make([]*GetChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToGetChangeResultChangeRevisionTransport2(val)
 	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*GetChangeResultSkepticFindingTransport, len(v.SkepticFindings))
@@ -39037,6 +40222,14 @@ func encodeProposedRevisionToProposeChangeResultProposedRevisionTransport(v *hig
 			res.Stories[i] = encodeStorySummaryToProposeChangeResultStorySummaryTransport2(val)
 		}
 	}
+	res.BasedOn = make([]*ProposeChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport2(val)
+	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
@@ -39111,6 +40304,14 @@ func encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(v *high
 			res.Stories[i] = encodeStorySummaryToReviseChangeResultStorySummaryTransport2(val)
 		}
 	}
+	res.BasedOn = make([]*ReviseChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport2(val)
+	}
 	if v.SkepticFindings != nil {
 		res.SkepticFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(v.SkepticFindings))
 		for i, val := range v.SkepticFindings {
@@ -39140,16 +40341,6 @@ func encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(v *high
 	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
 	for i, val := range v.ChangedDesignFiles {
 		res.ChangedDesignFiles[i] = val
-	}
-
-	return res
-}
-
-func encodeQueuedBuildToListChangesResultQueuedBuildTransport(v *highbay.QueuedBuild) *ListChangesResultQueuedBuildTransport {
-	res := &ListChangesResultQueuedBuildTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		LastError:       v.LastError,
 	}
 
 	return res
@@ -40387,6 +41578,9 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 		InForce:           &v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: &v.RequiredTestCount,
+	}
+	if v.TargetProgress != nil {
+		res.TargetProgress = encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v.TargetProgress)
 	}
 	if v.Slices != nil {
 		res.Slices = make([]*GetBuildResultBuilderSliceProgressTransport, len(v.Slices))

@@ -1,0 +1,468 @@
+// This file carries the project's saved work to a successor build target.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"go.opentelemetry.io/otel/codes"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+)
+
+// prepareAcceptedTargets works through accepted targets in order. The
+// admission belongs to the project server even if the owner's page closes.
+func (c *ControlPlane) prepareAcceptedTargets(ctx context.Context, finish func(), team Team) {
+	defer finish()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.prepare_build_targets")
+	defer span.End()
+	if err := c.prepareTargetTransitions(ctx, team); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "prepare build target")
+		return
+	}
+	c.mu.RLock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err == nil {
+		found, err = c.activeBuildFound(saved, found)
+	}
+	c.mu.RUnlock()
+	if err == nil && found && !saved.Paused && saved.TargetSetup.State == "ready" {
+		target := saved.newestAcceptedTarget()
+		if target != nil {
+			err = team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(target.ID))
+		}
+	}
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "start prepared build workers")
+	}
+}
+
+// prepareTargetTransitions serializes branch preparation with worker copy
+// operations and dependency changes. Each target's work has its own deadline.
+func (c *ControlPlane) prepareTargetTransitions(ctx context.Context, team Team) error {
+	for ctx.Err() == nil {
+		work, cancel := c.buildStartDeadline(ctx)
+		err := c.prepareNextTarget(work, team)
+		cancel()
+		if errors.Is(err, errNoTargetTransition) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
+// errNoTargetTransition means the open build has no successor left to prepare.
+var errNoTargetTransition = errors.New("no accepted build target remains to prepare")
+
+// prepareNextTarget prepares the first saved successor, retaining its
+// generated commit across retries and leaving occupied copies for workers.
+func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (resultErr error) {
+	release, err := c.holdTargetCopies(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	c.baseGenMu.Lock()
+	defer c.baseGenMu.Unlock()
+	c.mu.RLock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err == nil {
+		found, err = c.activeBuildFound(saved, found)
+	}
+	if err != nil {
+		c.mu.RUnlock()
+		return err
+	}
+	if !found {
+		c.mu.RUnlock()
+		return errNoTargetTransition
+	}
+	if saved.PendingBaseGen != nil {
+		c.mu.RUnlock()
+		return c.resumePendingBaseGeneration(ctx, c.currentWorkspaceDir())
+	}
+	if len(saved.PendingTargets) == 0 {
+		c.mu.RUnlock()
+		return errNoTargetTransition
+	}
+	next := saved.PendingTargets[0]
+	revision, err := c.agreementRevision(next.Agreements[len(next.Agreements)-1])
+	c.mu.RUnlock()
+	step := "prepare_base"
+	defer func() {
+		if resultErr != nil && c.serverCtx.Err() == nil {
+			failure := buildTargetSetup{State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error()))}
+			resultErr = errors.Join(resultErr, c.stopTargetAfterFailure(next.ID, failure))
+		}
+	}()
+	if err != nil {
+		return err
+	}
+	source, _, workspace, err := c.projectTestLayout(ctx)
+	if err != nil {
+		return err
+	}
+	repo, prefix, err := resolveStarterRepo(ctx, workspace)
+	if err != nil {
+		return err
+	}
+	number, generation := saved.Number, saved.BaseGeneration+1
+	if next.BaseCommit == "" {
+		if err := checkDesignBase(ctx, workspace, next.ProjectCommit, revision.madeFrom); err != nil {
+			return err
+		}
+		next.BaseCommit, next.Services, err = c.synthesizeBuildTargetBase(
+			ctx, revision, source, repo, prefix, next.ProjectCommit, number, generation, saved,
+		)
+		if err != nil {
+			return err
+		}
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
+	}
+	c.mu.RLock()
+	_, err = c.pendingTargetBuild(next.ID)
+	if err == nil {
+		err = publishBuildBranch(ctx, repo, testwriter.BaseBranch(number, generation), next.BaseCommit)
+	}
+	c.mu.RUnlock()
+	if err != nil {
+		return err
+	}
+
+	step = "carry_work"
+	carry := make(map[string]transplantedSliceOutcome)
+	for _, slice := range saved.Slices {
+		if slice.State != "checked" || !slices.Contains(next.Services, slice.ServiceKey) {
+			continue
+		}
+		branch := testwriter.SliceBranch(number, slice.ServiceKey)
+		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		next.RecheckingService = slice.ServiceKey
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
+		carry[slice.ServiceKey] = c.transplantAndRecheckSlice(ctx, repo, prefix, generation, saved.CurrentBaseCommit(), next.BaseCommit, slice)
+	}
+	if next.RecheckingService != "" {
+		next.RecheckingService = ""
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(next.Services) > 0 && len(saved.WorkerSlots) == 0 {
+		saved.WorkerSlots, err = c.planStudioWorkerSlots(ctx, team, len(next.Services))
+		if err != nil {
+			return err
+		}
+	}
+	for _, slice := range saved.Slices {
+		outcome, checked := carry[slice.ServiceKey]
+		if !checked || outcome.sliceCommit == "" {
+			continue
+		}
+		branch := testwriter.SliceBranch(number, slice.ServiceKey)
+		// Transplant on a hidden branch only while no working copy uses it.
+		// A late commit or checkout leaves the work for the next assignment.
+		c.mu.RLock()
+		_, err = c.pendingTargetBuild(next.ID)
+		if err != nil {
+			c.mu.RUnlock()
+			return err
+		}
+		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
+			c.mu.RUnlock()
+			if err != nil {
+				return err
+			}
+			delete(carry, slice.ServiceKey)
+			continue
+		}
+		publishErr := testwriter.PublishBranchRef(ctx, repo, branch, outcome.sliceCommit, slice.SliceCommit)
+		carry[slice.ServiceKey] = recordTransplantedStudioSlice(
+			ctx, repo, next.BaseCommit, branch, saved.AttemptID, generation, slice, outcome, publishErr == nil, publishErr,
+		)
+		c.mu.RUnlock()
+	}
+
+	step = "prepare_workers"
+	updated := transitionBuild(saved, next, revision, generation, carry)
+	if next.CandidateCommit != "" && !updated.TestWriterOnly && !allSlicesCheckedAt(updated) {
+		next.CandidateCommit = ""
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
+	} else if next.CandidateCommit == "" {
+		switch {
+		case updated.TestWriterOnly:
+			next.CandidateCommit = next.BaseCommit
+		case allSlicesCheckedAt(updated):
+			next.CandidateCommit, err = createStudioCandidateCommit(ctx, repo, updated)
+			if err != nil {
+				return fmt.Errorf("assemble the carried service slices: %w", err)
+			}
+		}
+		if next.CandidateCommit != "" {
+			if err := c.saveGeneratedTarget(next); err != nil {
+				return err
+			}
+		}
+	}
+	updated.AssembledCommit = next.CandidateCommit
+	if err := c.prepareTransitionRoles(ctx, team, saved, updated, next, workspace, prefix); err != nil {
+		return err
+	}
+	return c.publishTargetRecord(ctx, repo, next, updated)
+}
+
+// holdTargetCopies reserves the worker copies in the same order as build
+// start and waits for existing bounded operations to release their turns.
+func (c *ControlPlane) holdTargetCopies(ctx context.Context) (func(), error) {
+	var turns []chan struct{}
+	release := func() {
+		for _, turn := range slices.Backward(turns) {
+			<-turn
+		}
+		turns = nil
+	}
+	for _, turn := range append(c.builderSlotTurns[:], c.workingCopyTurn) {
+		if turn == nil {
+			continue
+		}
+		select {
+		case turn <- struct{}{}:
+			turns = append(turns, turn)
+		case <-ctx.Done():
+			release()
+			return nil, ctx.Err()
+		}
+	}
+	return release, nil
+}
+
+// agreementRevision loads the saved revision, including a superseded
+// agreement already accepted into a target. The caller holds the card lock.
+func (c *ControlPlane) agreementRevision(agreement buildAgreement) (storedRevision, error) {
+	record, found, err := c.cards.load(agreement.ChangeID)
+	if err != nil {
+		return storedRevision{}, err
+	}
+	if found {
+		revision, exists, err := record.revisionAt(agreement.RequestRevision)
+		if err != nil {
+			return storedRevision{}, err
+		}
+		if exists && revision.card.Status == StatusConfirmed {
+			return revision, nil
+		}
+	}
+	return storedRevision{}, fmt.Errorf("accepted change %q has no agreement at revision %q", agreement.ChangeID, agreement.RequestRevision)
+}
+
+// saveGeneratedTarget stores the generated commit before its ref is visible.
+func (c *ControlPlane) saveGeneratedTarget(generated buildTargetTransition) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.pendingTargetBuild(generated.ID)
+	if err != nil {
+		return err
+	}
+	saved.PendingTargets[0] = generated
+	return c.cards.saveOpenBuild(saved)
+}
+
+// pendingTargetBuild checks the expected next target under the card lock.
+func (c *ControlPlane) pendingTargetBuild(id string) (buildFile, error) {
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		return buildFile{}, err
+	}
+	active, err := c.activeBuildFound(saved, found)
+	if err != nil {
+		return buildFile{}, err
+	}
+	if !active || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
+		return buildFile{}, errors.New("the accepted build changed during target preparation")
+	}
+	return saved, nil
+}
+
+// stopTargetAfterFailure preserves the first unfinished transition and makes
+// its reason readable from the newest target the owner accepted.
+func (c *ControlPlane) stopTargetAfterFailure(id string, setup buildTargetSetup) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil || !found || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
+		return err
+	}
+	saved.TargetSetup = setup
+	return c.cards.saveOpenBuild(saved)
+}
+
+// transitionBuild prepares the next assignments from the new base and the
+// old slices' work. Only rechecked slices carry a positive proof forward.
+func transitionBuild(
+	saved buildFile, next buildTargetTransition, revision storedRevision, generation int,
+	carry map[string]transplantedSliceOutcome,
+) buildFile {
+	updated := saved
+	updated.BaseCommits = maps.Clone(saved.BaseCommits)
+	updated.Slices = slices.DeleteFunc(slices.Clone(saved.Slices), func(slice sliceAssignment) bool {
+		return !slices.Contains(next.Services, slice.ServiceKey)
+	})
+	oldServices := make(map[string]bool, len(updated.Slices))
+	for _, slice := range updated.Slices {
+		oldServices[slice.ServiceKey] = true
+	}
+	for _, service := range next.Services {
+		if !oldServices[service] {
+			updated.Slices = append(updated.Slices, sliceAssignment{ServiceKey: service, State: "queued", WorkerSlot: -1})
+		}
+	}
+	applyCommittedBaseGeneration(&updated, saved.BaseGeneration, generation, next.BaseCommit, -1, carry)
+	for i := range updated.Slices {
+		slice := &updated.Slices[i]
+		if slice.State != "checked" {
+			slice.LastCheckAt, slice.LastCheckPassed = nil, nil
+		}
+	}
+	last := next.Agreements[len(next.Agreements)-1]
+	updated.ChangeID, updated.RequestRevision = last.ChangeID, last.RequestRevision
+	updated.Base, updated.DesignCommit = next.ProjectCommit, next.DesignCommit
+	updated.MadeFrom, updated.DesignDeps = *revision.madeFrom, maps.Clone(revision.designDeps)
+	updated.Stories = cloneStorySummaries(revision.stories)
+	updated.Answers = confirmedAnswers(revision.card)
+	updated.Examples = slices.Clone(revision.card.Examples)
+	updated.PreservedBehaviors = slices.Clone(revision.card.PreservedBehaviors)
+	updated.Builder = builderAssignment{}
+	updated.TestWriter, updated.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
+	updated.LastRepairedRunID = ""
+	updated.TestWriterOnly = len(next.Services) == 0
+	if updated.TestWriterOnly {
+		updated.Roles = buildRolesTestWriterOnly
+	} else if updated.Roles == buildRolesTestWriterOnly {
+		updated.Roles = buildRolesBuilderAndTestWriter
+	}
+	return updated
+}
+
+// prepareTransitionRoles ensures only newly required copies are created.
+// Existing assigned copies join the new target when their worker reads it.
+func (c *ControlPlane) prepareTransitionRoles(
+	ctx context.Context, team Team, previous, updated buildFile, target buildTargetTransition, workspace, prefix string,
+) error {
+	var builders []BuilderWorkerSlot
+	for _, slot := range updated.WorkerSlots {
+		idx := activeSliceIndexForSlot(updated, slot.Slot)
+		if idx < 0 {
+			idx = lastCheckedSliceIndexForSlot(updated, slot.Slot)
+			if idx >= 0 && updated.Slices[idx].WorkerSlot != slot.Slot {
+				continue
+			}
+		}
+		if idx < 0 {
+			continue
+		}
+		slice := updated.Slices[idx]
+		role := testwriter.BuilderSlotRole(slot.Slot)
+		branch := testwriter.SliceBranch(updated.Number, slice.ServiceKey)
+		copy, exists, err := testwriter.InspectCopy(ctx, workspace, role, branch)
+		if err != nil {
+			return err
+		}
+		folder := copy.Project()
+		if !exists {
+			// An assigned but unavailable Builder keeps its previous work.
+			// Restarting the role is the project owner's explicit recovery.
+			assigned := slices.ContainsFunc(previous.Slices, func(earlier sliceAssignment) bool {
+				return earlier.WorkerSlot == slot.Slot
+			})
+			if assigned {
+				folder = filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
+			} else {
+				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, target.BaseCommit)
+				if err != nil {
+					return err
+				}
+				folder = copy.Project()
+			}
+		}
+		builders = append(builders, BuilderWorkerSlot{Slot: slot.Slot, Folder: folder, ServiceKey: slice.ServiceKey})
+	}
+	var tester string
+	if updated.Roles != buildRolesBuilderOnly {
+		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(updated.Number), target.BaseCommit)
+		if err != nil {
+			return err
+		}
+		tester = copy.Project()
+	}
+	if updated.TestWriterOnly {
+		return team.RegisterBuildRoles(ctx, TestWriterOnly{TestWriterFolder: tester})
+	}
+	if len(builders) > 0 {
+		return team.RegisterBuildRoles(ctx, SliceBuilders{Builders: builders, TestWriterFolder: tester})
+	}
+	return errors.New("The prepared service slices have no Builder slot to take the build.")
+}
+
+// publishTargetRecord installs the target and its assignments together. An
+// owner may have paused the build or accepted another successor meanwhile.
+func (c *ControlPlane) publishTargetRecord(
+	ctx context.Context, repo string, next buildTargetTransition, updated buildFile,
+) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.pendingTargetBuild(next.ID)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if next.CandidateCommit != "" {
+		branch := testwriter.BuilderRole.Branch(saved.Number)
+		_, held, err := worktreeHoldingBranch(ctx, repo, branch)
+		if err != nil {
+			return err
+		}
+		if held {
+			return fmt.Errorf("branch %s is checked out in a working copy. Check out another branch there and finish setup again", branch)
+		}
+		if tip, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err != nil ||
+			next.CandidateCommit != strings.TrimSpace(string(tip)) {
+			if err := publishStudioCandidateRef(ctx, repo, saved, next.CandidateCommit); err != nil {
+				return err
+			}
+		}
+	}
+	updated.Paused = saved.Paused
+	updated.PendingTargets = saved.PendingTargets[1:]
+	updated.Targets = append(saved.Targets, publishedBuildTarget{buildTarget: next.buildTarget, BaseCommit: next.BaseCommit})
+	updated.TargetSetup = buildTargetSetup{State: "preparing"}
+	if len(updated.PendingTargets) == 0 {
+		updated.TargetSetup.State = "ready"
+	}
+	return c.cards.saveOpenBuild(updated)
+}

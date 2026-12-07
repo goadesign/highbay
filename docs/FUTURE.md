@@ -61,7 +61,7 @@ These needs complement the [product direction](PRODUCT_DIRECTION.md). The
 
 ## Decided against
 
-- **Ordering agreed changes inside one build.** If a build carries several
-  agreed changes, it builds and verifies them together, so their order within
-  it has no effect. Today the [build queue](REFERENCE.md#set_build_queue)
-  orders separate builds.
+- **Reordering design dependencies.** The design order records which earlier
+  commitments each change includes. Choose which agreements to add together or
+  set one aside and reconcile its dependents. A build verifies its accepted
+  agreements together.

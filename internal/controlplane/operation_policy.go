@@ -44,7 +44,6 @@ var operationRoles = map[string][]CallerKind{
 	// highbay update command may each install one.
 	"get_update_status": {CallerUser}, "apply_update": {CallerUser, CallerManagement},
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
-	"set_build_queue": {CallerUser}, "set_build_paused": {CallerUser},
 	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
@@ -80,7 +79,11 @@ var operationRoles = map[string][]CallerKind{
 	"set_team_agent_choice":      {CallerUser},
 	"restart_team_role":          {CallerUser},
 	"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
-	"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
+	"get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
+	"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
+	"defer_proposal":     {CallerUser},
+	"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
+	"restore_set_aside_change": {CallerUser}, "rebuild_from_scratch": {CallerUser}, "run_checks_again": {CallerUser},
 	// get_builder_assignment and get_test_writer_assignment are GET routes that
 	// record that the assignment was read. The diagnostics history leaves out
 	// the user's GET requests that succeed (diagnosticTracer in traces.go), so
@@ -202,13 +205,20 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.OpenViews = wrap("open_views", e.OpenViews)
 	e.MergeChange = wrap("merge_change", e.MergeChange)
 	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
-	e.SetBuildQueue = wrap("set_build_queue", e.SetBuildQueue)
-	e.SetBuildPaused = wrap("set_build_paused", e.SetBuildPaused)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)
 	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
 	e.DropBuild = wrap("drop_build", e.DropBuild)
 	e.UpdateDraft = wrap("update_draft", e.UpdateDraft)
-	e.StartBuild = wrap("start_build", e.StartBuild)
+	e.AddToBuild = wrap("add_to_build", e.AddToBuild)
+	e.DeferProposal = wrap("defer_proposal", e.DeferProposal)
+	e.PauseBuild = wrap("pause_build", e.PauseBuild)
+	e.ResumeBuild = wrap("resume_build", e.ResumeBuild)
+	e.FinishBuildSetup = wrap("finish_build_setup", e.FinishBuildSetup)
+	e.StartBuildWorkers = wrap("start_build_workers", e.StartBuildWorkers)
+	e.SetAsideChange = wrap("set_aside_change", e.SetAsideChange)
+	e.RestoreSetAsideChange = wrap("restore_set_aside_change", e.RestoreSetAsideChange)
+	e.RebuildFromScratch = wrap("rebuild_from_scratch", e.RebuildFromScratch)
+	e.RunChecksAgain = wrap("run_checks_again", e.RunChecksAgain)
 	e.GetBuild = wrap("get_build", e.GetBuild)
 	e.GetTestFindings = wrap("get_test_findings", e.GetTestFindings)
 	e.ListBuilderAssignments = wrap("list_builder_assignments", e.ListBuilderAssignments)
@@ -282,7 +292,7 @@ func expectedRequestRefusal(err error) bool {
 	switch failure := requestErrorOwner(err).(type) {
 	case *goa.ServiceError:
 		return !failure.Fault
-	case *genhighbay.CopyOffBranch, *genhighbay.OpenBuildRefusal:
+	case *genhighbay.CopyOffBranch, *genhighbay.OpenBuildRefusal, *genhighbay.BuildTargetChanged:
 		return true
 	default:
 		return false

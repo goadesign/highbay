@@ -23,7 +23,7 @@ type ProposalAddress = { revision: string } & (
 
 // WorkspaceAddress is what an ordinary link or a history entry opens.
 export type WorkspaceAddress =
-  | { kind: "project" | "needs-you" }
+  | { kind: "project" | "needs-you" | "build" }
   | { kind: "project-design"; design: DesignPosition }
   | { kind: "change"; id: string; proposal?: ProposalAddress }
   | { kind: "verdict"; id: string; runID: string };
@@ -56,7 +56,7 @@ export function workspaceURL(address: WorkspaceAddress): string {
     }
     return "/views?" + query;
   }
-  return address.kind === "needs-you" ? "/views?view=needs-you" : "/views";
+  return address.kind === "project" ? "/views" : `/views?view=${address.kind}`;
 }
 
 // addressFromURL selects the bookmarked view or the project landing page.
@@ -78,7 +78,8 @@ export function addressFromURL(search: string): WorkspaceAddress {
   }
   const design = designFromURL(query);
   if (design !== undefined) return { kind: "project-design", design };
-  return { kind: query.get("view") === "needs-you" ? "needs-you" : "project" };
+  const view = query.get("view");
+  return { kind: view === "needs-you" || view === "build" ? view : "project" };
 }
 
 // writeDesignPosition encodes only the identifiers the current design view reads.

@@ -40,17 +40,15 @@ var ChangeList = Type("ChangeList", func() {
 	Description("The project's saved Change Cards, most recently saved first (tie-broken by change_id).")
 	Attribute("changes", ArrayOf(ChangeSummary), "Saved Change Cards, most recently saved first.")
 	Attribute("designing", ArrayOf(DesigningChange), "Saved briefs without a Change Card, most recently submitted first.")
-	Attribute("version", String, "Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.")
+	Attribute("version", String, "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.")
 	Attribute("approval_available", Boolean, "Whether approve_merge can record approvals on this server: true when the server runs Checkpoint 4 verification, as every server highbay starts does, and any stored promotion settings could be resolved; false when the server runs no verification or resolving the promotion target fails.")
 	Attribute("initializing_phase", String, "What init_project is doing now, as a short sentence for the user, such as \"Resolving the service's Go modules\"; absent when no initialization is running. A first initialization downloads Go modules and can take a few minutes. version changes with it, so wait_for_changes reports each phase.")
 	Attribute("draft_state", String, "Progress of preparing the project's first Change Card while changes is empty and initializing_phase is absent: initialized after init_project published the starter in this server run, editing once update_draft prepared the guide's draft, evaluating_story while refresh_story is checking the Story and Goa design, story_ready after refresh_story succeeded and before propose_change saves the card, or story_failed when the latest refresh_story failed. Absent once a Change Card exists, while initializing_phase is set, or before starter initialization and draft preparation begin. version changes with it.", func() {
 		Enum("initialized", "editing", "evaluating_story", "story_ready", "story_failed")
 	})
 	Attribute("target_branch", String, "Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build's approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.")
-	Attribute("build_queue", ArrayOf(QueuedBuild), "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.")
-	Attribute("build_paused", Boolean, "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.")
-	Attribute("open_build", OpenBuildSummary, "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.")
-	Required("changes", "designing", "version", "approval_available", "build_queue", "build_paused")
+	Attribute("open_build", OpenBuildSummary, "The project's open build and the last agreement in its newest accepted target. Absent after the build closes. version changes with it.")
+	Required("changes", "designing", "version", "approval_available")
 })
 
 // ChangeListVersion names the change list current when a wait ends.

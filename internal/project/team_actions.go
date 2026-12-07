@@ -33,9 +33,23 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		Team:             record.Team,
 		Channel:          "#" + record.Team,
 		Roles:            make([]*genhighbay.TeamRoleState, 0, len(roles)),
+		RecentMessages:   []*genhighbay.TeamMessage{},
 		SavedChoices:     make(map[string]*genhighbay.RoleAgentChoice, len(record.SavedChoices)),
 		DismissedNotices: append([]string{}, record.DismissedNotices...),
 		ChorusStatus:     s.team.observed.chorusStatus(),
+	}
+	if view := s.team.observed.chorusView(); view != nil {
+		if view.Etag != "" {
+			result.ConversationVersion = &view.Etag
+		}
+		for _, channel := range view.Channels {
+			if channel.Name == result.Channel {
+				for _, message := range channel.Messages[max(0, len(channel.Messages)-5):] {
+					result.RecentMessages = append(result.RecentMessages, teamMessage(result.Channel, message, userHandle(record), roles))
+				}
+				break
+			}
+		}
 	}
 	result.MaxParallelBuilders = record.MaxParallelBuilders
 	if result.MaxParallelBuilders == 0 {

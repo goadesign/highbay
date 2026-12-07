@@ -29,16 +29,29 @@ func (fixture *supportPageFixture) GetWorkspace(ctx context.Context) (*genhighba
 		branch = "release"
 	}
 	workspace.TargetBranch = &branch
+	revision := strings.Repeat("a", 64)
 	workspace.OpenBuild = &genhighbay.WorkspaceOpenBuild{
-		ChangeID: "shipment", RequestRevision: "agreed", StartedAt: time.Unix(1, 0).UTC().Format(time.RFC3339),
+		ChangeID: "shipment", RequestRevision: revision, StartedAt: time.Unix(1, 0).UTC().Format(time.RFC3339),
 		CheckedSlices: new(2), TotalSlices: new(3),
 	}
-	workspace.Building = []*genhighbay.WorkspaceChange{{ChangeID: "shipment", Summary: "Track shipments", State: "building"}}
+	workspace.OpenBuild.TargetProgress, workspace.AgreementSummaries = viewsBuildTargetFixture("shipment", revision, "Track shipments", branch)
 	workspace.Team.Roles = []*genhighbay.TeamRoleState{{
 		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipment"),
 		Assignment: "unread", State: "working", Attention: "none", TerminalManaged: true, HasTerminal: true,
 	}}
 	return workspace, nil
+}
+
+// viewsBuildTargetFixture describes a ready owner-visible target in browser tests.
+func viewsBuildTargetFixture(changeID, revision, summary, branch string) (*genhighbay.BuildTargetProgress, []*genhighbay.AgreedChangeSummary) {
+	return &genhighbay.BuildTargetProgress{
+		Target: &genhighbay.BuildTarget{
+			ID: genhighbay.BuildTargetID(strings.Repeat("a", 32)), ProjectBranch: &branch, ProjectCommit: strings.Repeat("b", 40),
+			Agreements: []*genhighbay.BuildAgreement{{ChangeID: changeID, RequestRevision: revision}},
+		},
+		Setup:                  &genhighbay.BuildTargetSetup{Progress: genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})},
+		RunningAttachedWorkers: []*genhighbay.BuildWorker{}, UnavailableWorkers: []*genhighbay.BuildWorker{},
+	}, []*genhighbay.AgreedChangeSummary{{ChangeID: changeID, RequestRevision: revision, Summary: summary}}
 }
 
 // ListTraces returns one observed operation with a new version after refresh.

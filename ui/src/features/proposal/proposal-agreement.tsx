@@ -1,39 +1,77 @@
 // Agreement always refers to the proposal the person is reading.
 import React, { useState } from "react";
-import { Button, ModalDialog } from "../../ui";
+import { Button, ModalDialog, WorkspaceLink } from "../../ui";
+import type { WorkspaceAddress } from "../../domain/journey";
 import type { StudioAgreementReadiness } from "../../types";
 
-// ProposalAgreement keeps the same agreement and launch choices within reach in the walk.
-export function ProposalAgreement({ state, prominent, disabled, launchUnavailable, launchChoices, onAgree }: {
+// ProposalAgreementProps ties both agreement choices to the proposal on screen.
+export interface ProposalAgreementProps {
   state: StudioAgreementReadiness["state"] | undefined;
   prominent: boolean;
   disabled: boolean;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
+  updating: boolean;
+  includes: readonly { id: string; title: string; address: WorkspaceAddress }[];
+  waitingForProposals: boolean;
+  holdFirst: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
   onAgree: (early: boolean) => void;
-}) {
+  onHold?: () => void;
+  walkAction?: React.ReactNode;
+  moreActions?: React.ReactNode;
+}
+
+// ProposalAgreement keeps related choices together in both the proposal and the walk.
+export function ProposalAgreement({
+  state, prominent, disabled, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
+  holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions,
+}: ProposalAgreementProps) {
   const [earlyAgreement, setEarlyAgreement] = useState(false);
-  if (state === "ready") return (
-    <div className="proposal-agreement">
-      <Button variant={prominent ? "primary" : "secondary"} disabled={disabled || launchUnavailable}
-        onClick={() => onAgree(false)}>Agree and build</Button>
-      {launchChoices}
-    </div>
-  );
-  if (state !== "skeptic_running") return null;
-  return <>
-    <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
-      Agree before review finishes
-    </Button>
-    <ModalDialog id="workspace-agree-early" open={earlyAgreement} title="Agree before the review finishes?"
+  const earlier = <>
+    {includes.length === 0 ? null : <div className="workspace-actions">
+      <span>Includes</span>
+      {includes.map(({ id, title, address }) => <WorkspaceLink key={id} address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>)}
+    </div>}
+    {waitingForProposals ? <p>Agreement opens when the earlier changes are ready.</p> : null}
+  </>;
+  const ready = state === "ready";
+  const reviewing = state === "skeptic_running";
+  const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? "primary" : "ghost"} disabled={disabled} onClick={onHold}>
+    Agree for after this build
+  </Button>;
+  const preferHold = holdFirst && hold !== null;
+  const agree = ready ? <Button variant={prominent && !preferHold ? "primary" : "secondary"}
+    disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>
+    {updating ? "Agree and update build" : "Agree and build"}
+  </Button> : reviewing ? <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
+    Agree before review finishes
+  </Button> : null;
+  const agreementAction = preferHold ? hold : agree;
+  const alternateAgreement = preferHold ? agree : hold;
+  const walkFirst = !prominent && !preferHold;
+  if (agree === null && walkAction === undefined && moreActions === undefined) return null;
+
+  return <div className="proposal-agreement">
+    {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
+      {walkFirst ? walkAction : agreementAction}
+      {walkFirst ? agreementAction : walkAction}
+    </div>}
+    {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">
+      {alternateAgreement}
+      {moreActions}
+    </div>}
+    {ready ? launchChoices : null}
+    {ready || reviewing ? earlier : null}
+    {reviewing ? <ModalDialog id="workspace-agree-early" open={earlyAgreement} title="Agree before the review finishes?"
       onClose={() => setEarlyAgreement(false)} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable}
           onClick={() => { setEarlyAgreement(false); onAgree(true); }}>Agree now</Button>
         <Button variant="primary" onClick={() => setEarlyAgreement(false)}>Wait for the review</Button>
       </>}>
-      <p>The independent review continues while the build starts.</p>
+      <p>The independent review continues while {updating ? "the build takes the update" : "the build starts"}.</p>
       <p>If the review finds an issue, the build keeps going and you see the issue at the verdict before you approve.</p>
       {launchChoices}
-    </ModalDialog>
-  </>;
+    </ModalDialog> : null}
+  </div>;
 }

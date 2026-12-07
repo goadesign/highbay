@@ -33,15 +33,19 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	return workspaceOverview(state), nil
 }
 
-// workspaceOverview groups saved changes by their current stage. The open build
-// and queued changes come before other agreed changes that could be built.
+// workspaceOverview groups the owner's saved changes and exact agreements.
 func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
-		Designing: []*genhighbay.WorkspaceChange{}, Building: []*genhighbay.WorkspaceChange{},
-		Merged: []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
-		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase, BuildPaused: list.BuildPaused,
+		Designing:      []*genhighbay.WorkspaceChange{},
+		ReadyProposals: []*genhighbay.WorkspaceProposal{},
+		Merged:         []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
+		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase,
+		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
+		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
+		CheckableMerges:    nonNilSlice(state.checkableMerges),
+		AgreementSummaries: state.agreements.Summaries,
 	}
 	for _, brief := range list.Designing {
 		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
@@ -51,20 +55,17 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		overview.Designing = append(overview.Designing, row)
 	}
 
-	var active *genhighbay.WorkspaceChange
-	queued := make(map[string]*genhighbay.WorkspaceChange, len(list.BuildQueue))
-	for _, entry := range list.BuildQueue {
-		queued[entry.ChangeID] = nil
+	merged := make(map[string]buildAgreement)
+	for _, agreement := range state.mergedAgreements {
+		merged[agreement.ChangeID] = agreement
 	}
-	var agreed []*genhighbay.WorkspaceChange
 	for _, record := range state.records {
 		card := record.card
-		row := &genhighbay.WorkspaceChange{ChangeID: card.ChangeID, Summary: card.Summary}
+		latest := record.latest().card
 		for _, update := range record.designUpdates {
 			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindNeedsAttention {
 				continue
 			}
-			latest := record.latest().card
 			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
 					ChangeID: card.ChangeID, RequestRevision: latest.RequestRevision,
@@ -72,39 +73,33 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 				}),
 			})
 		}
-		if record.latest().card.Status == StatusNeedsConfirmation {
+		if latest.Status == StatusNeedsConfirmation {
 			appendProposalRequests(overview, record)
 		}
-		switch {
-		case list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID:
-			active = row
-			addWorkspaceBuild(overview, row, list.OpenBuild, state.held)
-		case state.held != nil && state.held.Taking.Kind() == genhighbay.BuildDispositionKindMerged &&
-			state.heldID == card.ChangeID:
-			row.State = "merged"
-			overview.Merged = append(overview.Merged, row)
-		case card.Status == StatusNeedsConfirmation:
-			row.State = "proposal"
-			overview.Designing = append(overview.Designing, row)
-		default:
-			if _, waiting := queued[row.ChangeID]; waiting {
-				row.State = "queued"
-				queued[row.ChangeID] = row
-				continue
+		mergedRow := false
+		if agreement, found := merged[card.ChangeID]; found {
+			if summary, found := record.agreementSummary(agreement.RequestRevision); found {
+				overview.Merged = append(overview.Merged, &genhighbay.WorkspaceChange{
+					ChangeID: card.ChangeID, Summary: summary, State: "merged",
+				})
+				mergedRow = true
 			}
-			row.State = "agreed"
-			agreed = append(agreed, row)
+		}
+		if !mergedRow && state.held != nil && state.held.Taking.Kind() == genhighbay.BuildDispositionKindMerged &&
+			state.heldID == card.ChangeID {
+			overview.Merged = append(overview.Merged, &genhighbay.WorkspaceChange{
+				ChangeID: card.ChangeID, Summary: card.Summary, State: "merged",
+			})
+		}
+		if list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID {
+			summary, _ := record.agreementSummary(list.OpenBuild.RequestRevision)
+			addWorkspaceBuild(overview, summary, list.OpenBuild, state.held, state.target)
+		} else if latest.Status == StatusNeedsConfirmation {
+			overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
+				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
+			})
 		}
 	}
-	if active != nil {
-		overview.Building = append(overview.Building, active)
-	}
-	for _, entry := range list.BuildQueue {
-		if row := queued[entry.ChangeID]; row != nil {
-			overview.Building = append(overview.Building, row)
-		}
-	}
-	overview.Building = append(overview.Building, agreed...)
 	for _, role := range overview.Team.Roles {
 		var summary string
 		switch role.Attention {
@@ -128,12 +123,16 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 
 // addWorkspaceBuild reports a verdict only for the open build's own agreed revision.
 func addWorkspaceBuild(
-	overview *genhighbay.WorkspaceOverview, row *genhighbay.WorkspaceChange,
-	open *genhighbay.OpenBuildSummary, held *genhighbay.StartedBuild,
+	overview *genhighbay.WorkspaceOverview, summary string,
+	open *genhighbay.OpenBuildSummary, held *genhighbay.StartedBuild, target *genhighbay.BuildTargetProgress,
 ) {
-	row.State = "building"
 	build := &genhighbay.WorkspaceOpenBuild{
 		ChangeID: open.ChangeID, RequestRevision: open.RequestRevision, StartedAt: open.StartedAt,
+		TargetProgress: target,
+	}
+	overview.OpenBuild = build
+	if target != nil && target.PreviousTarget != nil {
+		return
 	}
 	if total := len(held.Slices); total > 0 {
 		checked := 0
@@ -144,12 +143,10 @@ func addWorkspaceBuild(
 		}
 		build.CheckedSlices, build.TotalSlices = &checked, &total
 	}
-	overview.OpenBuild = build
 	if passed, ok := held.Taking.AsPassed(); ok && held.InForce {
-		row.State = "verified"
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
-				ChangeID: open.ChangeID, Summary: row.Summary, RequestRevision: open.RequestRevision,
+				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,
 				StartedAt: open.StartedAt, RunID: passed.RunID,
 				EarlyAgreementReview: held.EarlyAgreementReview,
 			}),
@@ -163,14 +160,6 @@ func addWorkspaceBuild(
 func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record storedChangeCard) {
 	revision := record.latest()
 	card := revision.card
-	first := record.firstUnfinishedDesignUpdate()
-	if first == nil && !slices.ContainsFunc(revision.skepticFindings, openDefect) {
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
-				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
-			}),
-		})
-	}
 	// A queued choice already records the user's response. An update's open
 	// question has its own request in Needs you.
 	handled := make(map[string]bool)
@@ -201,10 +190,14 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 		})
 	}
 	decisions, answers, _ := decisionsForAgreement(revision)
+	hasOpenQuestion := false
 	for _, decision := range decisions {
 		answer := answers[decision.Key]
-		if answer == nil || (!isDecisionResolvedForAgreement(answer, answers) &&
-			(answer.Status == decisionStatusOptionsUpdated || answer.Status == decisionStatusSuperseded)) {
+		if isDecisionResolvedForAgreement(answer, answers) {
+			continue
+		}
+		hasOpenQuestion = true
+		if answer == nil || answer.Status == decisionStatusOptionsUpdated || answer.Status == decisionStatusSuperseded {
 			question(decision.Key, decision.Prompt)
 		}
 	}
@@ -213,8 +206,24 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 		if _, answered := accepted[ambiguity.ID]; answered {
 			continue
 		}
+		hasOpenQuestion = true
 		if _, waiting := pending[ambiguity.ID]; !waiting {
 			question(ambiguity.ID, ambiguity.Question)
 		}
+	}
+	if len(pending) != 0 {
+		hasOpenQuestion = true
+	}
+	if record.firstUnfinishedDesignUpdate() != nil || slices.ContainsFunc(revision.skepticFindings, openDefect) {
+		return
+	}
+	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
+	if !hasOpenQuestion {
+		overview.ReadyProposals = append(overview.ReadyProposals, proposal)
+	}
+	if record.deferredProposalRevision != card.RequestRevision {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
+		})
 	}
 }

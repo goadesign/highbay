@@ -339,8 +339,6 @@ func newCheckTestServer(t *testing.T, opts Options) checkClients {
 // owner. Recovery-only fixtures do not call it.
 func readCheckBuilderFixture(t *testing.T, cp *ControlPlane) string {
 	t.Helper()
-	_, err := cp.SetBuildPaused(asCaller("alice@example.com", CallerUser), &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	workspace := cp.currentWorkspaceDir()
 	prepareCheckProjectFixture(t, workspace)
 	card := buildableChange(t, cp, "check-builder")
@@ -350,7 +348,7 @@ func readCheckBuilderFixture(t *testing.T, cp *ControlPlane) string {
 	}
 	saved := fixtureOpenBuild(t, cp, card, roles)
 	cp.mu.Lock()
-	err = cp.cards.saveOpenBuild(saved)
+	err := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)

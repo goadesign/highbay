@@ -101,8 +101,51 @@ func (c *ControlPlane) mergeAndFinish(
 		return nil, err
 	}
 	c.stopFinishedBuildWorkers(ctx, team, build)
-	c.wakeBuildQueue()
+	c.continueAfterMerge(ctx, build)
 	return result, nil
+}
+
+// continueAfterMerge starts the next eligible exact agreement prefix once the
+// merged build releases its workers. Reconciliation refusals leave the
+// agreements visible for the Architect to revise.
+func (c *ControlPlane) continueAfterMerge(ctx context.Context, merged BuildIdentity) {
+	accepted, finish, err := c.admitBuildStart(ctx)
+	if err != nil {
+		return
+	}
+	go c.startWaitingAgreements(accepted, finish, merged)
+}
+
+// startWaitingAgreements rereads the merged build and the ready prefix before
+// using the same admission path as the owner's explicit add action.
+func (c *ControlPlane) startWaitingAgreements(ctx context.Context, finish func(), merged BuildIdentity) {
+	defer finish()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.continue_after_merge")
+	defer span.End()
+	work, cancel := c.buildStartDeadline(ctx)
+	defer cancel()
+	work = WithPrincipal(work, Principal{ID: c.team.Owner, CallerID: "highbay", Kind: CallerUser})
+	build, err := c.GetBuild(work, &genhighbay.GetBuildPayload{ChangeID: merged.ChangeID})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read merged build")
+		return
+	}
+	started, ok := build.Build.AsStarted()
+	if !ok || started.StartedAt != merged.StartedAt.UTC().Format(time.RFC3339Nano) || started.Taking.Kind() != genhighbay.BuildDispositionKindMerged {
+		return
+	}
+	workspace, err := c.GetWorkspace(work)
+	if err == nil && workspace.OpenBuild == nil && len(workspace.ReadyAgreements) > 0 {
+		_, err = c.AddToBuild(work, &genhighbay.AddToBuildPayload{
+			Agreements: workspace.ReadyAgreements,
+			Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+		})
+	}
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "start agreements after merge")
+	}
 }
 
 // mergeApproved holds the workspace lifetime and both copy turns for the Git
@@ -213,7 +256,7 @@ func (c *ControlPlane) mergeBuild(principal Principal, p *genhighbay.MergeChange
 		saved.CandidateCommit != p.CandidateCommit || saved.ReportDigest != p.ReportDigest {
 		return heldBuild{}, mergeNotApproved()
 	}
-	if held.file.StudioBuild && (held.file.AssembledCommit != p.CandidateCommit ||
+	if held.file.StudioBuild && (held.file.PendingBaseGen != nil || len(held.file.PendingTargets) != 0 || held.file.AssembledCommit != p.CandidateCommit ||
 		(!held.file.TestWriterOnly && !allSlicesCheckedAt(held.file))) {
 		return heldBuild{}, mergeNotApproved()
 	}

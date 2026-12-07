@@ -29,6 +29,10 @@ type projectChanges struct {
 	records          []storedChangeCard
 	held             *genhighbay.StartedBuild
 	heldID           string
+	target           *genhighbay.BuildTargetProgress
+	agreements       agreementPlacements
+	checkableMerges  []*genhighbay.BuildTarget
+	mergedAgreements []buildAgreement
 	team             *genhighbay.TeamSnapshot
 	unreadableCards  []unreadableChangeFile
 	unreadableBriefs []unreadableChangeFile
@@ -185,17 +189,18 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read submitted briefs")
 		return nil, errors.New("list changes: saved briefs could not be read")
 	}
-	saved, found, err := c.cards.loadOpenBuild()
+	projectBuild, err := c.cards.loadProjectBuilds()
+	var saved buildFile
+	found := projectBuild.Current != nil
+	if found {
+		saved = *projectBuild.Current
+	}
 	var (
 		provenance    madeFromRecord
 		madeFromFound bool
 	)
 	if err == nil {
 		provenance, madeFromFound, err = c.cards.loadMadeFrom()
-	}
-	var queue buildQueueFile
-	if err == nil {
-		queue, err = c.cards.loadBuildQueue()
 	}
 	activeFound := found && !buildDropped(provenance, saved)
 	c.mu.RUnlock()
@@ -316,28 +321,11 @@ func (c *ControlPlane) readProjectChanges(
 			targetBranch = &branch
 		}
 	}
-	// The queue belongs to the project owner: other principals see it empty.
-	if owner != c.team.Owner {
-		queue = buildQueueFile{}
-	}
-	buildQueue := make([]*genhighbay.QueuedBuild, len(queue.Entries))
-	for i, entry := range queue.Entries {
-		buildQueue[i] = &genhighbay.QueuedBuild{ChangeID: entry.ChangeID, RequestRevision: entry.RequestRevision}
-		if entry.LastError != "" {
-			buildQueue[i].LastError = &entry.LastError
-		}
-	}
-	// The team and its conversation are what the owner last observed, read
-	// without calling herdr-core or Chorus, so a new message or a role's
-	// changed state ends a wait the same way a saved card does.
+	// The team's bounded snapshot includes the observed Chorus version. A
+	// changed message ends a wait without reading the full conversation here.
 	var team *genhighbay.TeamSnapshot
-	var conversation *genhighbay.TeamConversation
 	if c.team.Owner == owner {
 		team, err = c.team.Service.ReadTeam(ctx)
-		if err != nil {
-			return nil, err
-		}
-		conversation, err = c.team.Service.ReadConversation(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -372,6 +360,36 @@ func (c *ControlPlane) readProjectChanges(
 			unknown = append(unknown, row)
 		}
 	}
+	var target *genhighbay.BuildTargetProgress
+	if activeFound && c.team.Owner == owner && openBuild != nil {
+		target = saved.targetProgress(team)
+		if target != nil {
+			agreements := target.Target.Agreements
+			latestAgreement := agreements[len(agreements)-1]
+			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
+			for _, record := range records {
+				if record.card.ChangeID == saved.ChangeID {
+					target.VerifyingRunID = c.verifyingRunID(record, saved, latest[saved.ChangeID])
+					break
+				}
+			}
+		}
+	}
+	var agreements agreementPlacements
+	var checkable []*genhighbay.BuildTarget
+	var merged []buildAgreement
+	if c.team.Owner == owner {
+		agreements, err = projectAgreements(records, projectBuild, held, provenance)
+		if err != nil {
+			return nil, err
+		}
+		checkable = checkableMerges(projectBuild, held)
+		for _, build := range projectBuild.Finished {
+			if build.Merged {
+				merged = append(merged, build.Targets[len(build.Targets)-1].Agreements...)
+			}
+		}
+	}
 	raw, err := json.Marshal(struct {
 		Designing         []*genhighbay.DesigningChange           `json:"designing"`
 		BriefOutcomes     map[string]int64                        `json:"brief_outcomes,omitempty"`
@@ -381,19 +399,20 @@ func (c *ControlPlane) readProjectChanges(
 		BaselineLayout    string                                  `json:"baseline_layout,omitempty"`
 		ApprovalAvailable bool                                    `json:"approval_available"`
 		Team              *genhighbay.TeamSnapshot                `json:"team"`
-		Conversation      *genhighbay.TeamConversation            `json:"conversation"`
 		StoryEvaluation   storyEvaluationVersion                  `json:"story_evaluation"`
 		LiveTarget        liveTargetVersion                       `json:"live_target"`
 		Initializing      *string                                 `json:"initializing,omitempty"`
 		DraftState        *string                                 `json:"draft_state,omitempty"`
 		TargetBranch      *string                                 `json:"target_branch,omitempty"`
-		BuildQueue        []*genhighbay.QueuedBuild               `json:"build_queue"`
-		BuildPaused       bool                                    `json:"build_paused"`
 		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
+		BuildTarget       *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		Agreements        agreementPlacements                     `json:"agreements"`
+		CheckableMerges   []*genhighbay.BuildTarget               `json:"checkable_merges"`
+		MergedAgreements  []buildAgreement                        `json:"merged_agreements"`
 		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
 		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
-		buildQueue, queue.Paused, openBuild, unreadableNames, unknown})
+	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -409,14 +428,23 @@ func (c *ControlPlane) readProjectChanges(
 		InitializingPhase: initializing,
 		DraftState:        draftState,
 		TargetBranch:      targetBranch,
-		BuildQueue:        buildQueue,
-		BuildPaused:       queue.Paused,
 		OpenBuild:         openBuild,
 	}
 	return &projectChanges{
-		list: list, records: records, held: held, heldID: saved.ChangeID,
+		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
+		checkableMerges: checkable, mergedAgreements: merged,
 		team: team, unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
+}
+
+// verifyingRunID reports a run only while its exact candidate and inputs
+// still belong to the newest accepted target.
+func (c *ControlPlane) verifyingRunID(record storedChangeCard, saved buildFile, run verifyrun.Run) *string {
+	if len(saved.PendingTargets) != 0 || run.State.Kind != verifyrun.StateRunning ||
+		!c.verificationInputsCurrent(record, saved, true, run.Request) {
+		return nil
+	}
+	return &run.Request.RunID
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.
@@ -487,7 +515,7 @@ func studioProvenanceRequired(record storedChangeCard, build buildFile, req *ver
 // Studio build provenance (build number, start time, attempt ID, base
 // generation, and accepted-at bound) matching build.
 func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
-	return !req.AcceptedAt.Before(build.StartedAt) &&
+	return build.PendingBaseGen == nil && len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
 		req.StoryContext.State == verifyrun.StoryRecorded &&
 		req.StoryContext.BuildNumber == build.Number &&
 		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&

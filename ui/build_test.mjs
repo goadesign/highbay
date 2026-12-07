@@ -229,8 +229,13 @@ test("dismissed notices are an array of enum values in types and results", () =>
   assert.ok(source.includes(`dismissed_notices: ${expectedArrayType};`), "the array must contain the entire union");
 
   const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
-  const overview = { version: "version", designing: [], building: [], merged: [], waiting: [], unreadable: [], build_paused: false };
-  const snapshot = { team: "team", channel: "#team", roles: [], saved_choices: {}, max_parallel_builders: 4, chorus_status: "connected" };
+  const overview = {
+    version: "version", designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [],
+    ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [],
+    checkable_merges: [],
+  };
+  const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
+    max_parallel_builders: 4, chorus_status: "connected" };
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: [] } }), true);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices } }), true);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices[0] } }), false);
