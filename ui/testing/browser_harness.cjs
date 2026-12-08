@@ -878,7 +878,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
       "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.");
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    const picker = document.querySelector('.brief-field input[type=file]');
+    const picker = document.querySelector('[data-brief-form] input[type=file]');
     const files = new DataTransfer();
     files.items.add(new File(["Every parcel has a carrier and tracking number."], "parcel-notes.txt", { type: "text/plain" }));
     picker.files = files.files;
