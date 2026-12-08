@@ -333,6 +333,9 @@ func workspaceAdoption(
 // is ready. Saving or reading the user's words remains available during setup.
 func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
 	state, err := c.readWorkspaceAdoption(ctx)
+	if errors.Is(err, errCardsClosed) {
+		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
+	}
 	if err != nil {
 		return err
 	}
