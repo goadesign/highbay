@@ -98,6 +98,10 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	}
 	next := saved.PendingTargets[0]
 	revision, err := c.agreementRevision(next.Agreements[len(next.Agreements)-1])
+	var changesFlows bool
+	if err == nil && !c.storedEvaluator() {
+		changesFlows, err = c.agreementsChangeFinishedFlows(next.Agreements)
+	}
 	c.mu.RUnlock()
 	step := "prepare_base"
 	defer func() {
@@ -132,7 +136,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			return err
 		}
 	}
-	roles, existingSuite, err := c.studioBuildRoles(ctx, source, next.Services, next.Agreements, repo, prefix, next.BaseCommit)
+	roles, existingSuite, err := studioBuildRoles(ctx, source, next.Services, changesFlows, repo, prefix, next.BaseCommit)
 	if err != nil {
 		return err
 	}

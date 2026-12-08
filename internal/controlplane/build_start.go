@@ -122,8 +122,14 @@ func (c *ControlPlane) startNumberedBuild(
 			return nil, buildTargetChanged(open.newestAcceptedTarget())
 		}
 	}
+	// Read the finished-flow changes from the same agreements that passed
+	// admission. The save still rechecks those agreements after generation.
+	var changesFlows bool
 	c.mu.RLock()
 	err = c.checkReadyAgreements(work, principal, agreements, openProgress)
+	if err == nil && source == testSourceStarterLayout {
+		changesFlows, err = c.agreementsChangeFinishedFlows(agreements)
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -170,7 +176,7 @@ func (c *ControlPlane) startNumberedBuild(
 	}
 	return c.startStudioBuild(
 		work, accepted, span, team, principal, agreements, choices, record, checkedHistory,
-		open, openFound, openProgress, source, workspace, repo, prefix, base, number, finishPreparation,
+		open, openFound, openProgress, source, changesFlows, workspace, repo, prefix, base, number, finishPreparation,
 	)
 }
 

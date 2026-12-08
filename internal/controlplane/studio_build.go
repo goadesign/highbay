@@ -334,6 +334,7 @@ func (c *ControlPlane) startStudioBuild(
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
 	source testSource,
+	changesFlows bool,
 	workspace, repo, prefix, base string,
 	number int,
 	releaseTurns func(),
@@ -350,7 +351,7 @@ func (c *ControlPlane) startStudioBuild(
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "synthesize build base")
 	}
-	roles, existingSuite, err := c.studioBuildRoles(work, source, affected, agreements, repo, prefix, g0Commit)
+	roles, existingSuite, err := studioBuildRoles(work, source, affected, changesFlows, repo, prefix, g0Commit)
 	if err != nil {
 		return nil, recordBuildError(span, err, "select the build's tests")
 	}
@@ -523,8 +524,8 @@ func (c *ControlPlane) startStudioBuild(
 
 // studioBuildRoles assigns a Tester when the project owns its suite and the
 // accepted agreements change finished flows or examples.
-func (c *ControlPlane) studioBuildRoles(
-	ctx context.Context, source testSource, services []string, agreements []buildAgreement,
+func studioBuildRoles(
+	ctx context.Context, source testSource, services []string, changesFlows bool,
 	repo, prefix, base string,
 ) (roles string, existingSuite bool, err error) {
 	switch {
@@ -532,17 +533,8 @@ func (c *ControlPlane) studioBuildRoles(
 		return buildRolesTestWriterOnly, false, nil
 	case source == testSourceStoredEvaluator:
 		return buildRolesBuilderOnly, false, nil
-	}
-	c.mu.RLock()
-	evidence, err := c.acceptedAgreementEvidence(agreements)
-	c.mu.RUnlock()
-	if err != nil {
-		return "", false, err
-	}
-	for _, agreement := range evidence {
-		if len(agreement.FlowKeys) > 0 {
-			return buildRolesBuilderAndTestWriter, false, nil
-		}
+	case changesFlows:
+		return buildRolesBuilderAndTestWriter, false, nil
 	}
 	if _, err := starterSuiteCommandAt(ctx, repo, base, path.Clean("./"+prefix), testWriterActs); err != nil {
 		var layout *layoutRefusal

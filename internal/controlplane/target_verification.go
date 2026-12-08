@@ -201,6 +201,22 @@ func (c *ControlPlane) acceptedAgreementEvidence(agreements []buildAgreement) ([
 	return evidence, nil
 }
 
+// agreementsChangeFinishedFlows derives whether a target needs tests for a
+// new or changed flow from the same evidence verification records.
+// The caller holds the card lock to read the admitted revisions together.
+func (c *ControlPlane) agreementsChangeFinishedFlows(agreements []buildAgreement) (bool, error) {
+	evidence, err := c.acceptedAgreementEvidence(agreements)
+	if err != nil {
+		return false, err
+	}
+	for _, agreement := range evidence {
+		if len(agreement.FlowKeys) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // changedFinishedFlowKeys uses the agreement checks' structural and example
 // comparisons. Removed flows follow added and edited flows in former design order.
 func changedFinishedFlowKeys(before, after *designeval.SystemEvaluation) []string {
