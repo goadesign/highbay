@@ -142,7 +142,7 @@ export function findingBadge(severity: RepositoryFinding["severity"]): { variant
 
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
-export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary {
+export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary {
   const { repository, baseline } = adoption;
   const currentCommit = repository.commit;
   const currentShort = shortCommit(currentCommit);
@@ -183,7 +183,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary {
         badgeVariant: "accent",
         badgeLabel: "Running",
         heading: "Baseline tests",
-        detail: `Running GOWORK=off go test ./... on commit ${checkedShort}. You can write and save your request while checks finish.`,
+        detail: requestSaved
+          ? `Running GOWORK=off go test ./... on commit ${checkedShort}. Highbay will notify the Architect automatically once checks pass.`
+          : `Running GOWORK=off go test ./... on commit ${checkedShort}. You can write and save your request while checks finish.`,
         stale: false,
       };
     case "passed":

@@ -166,7 +166,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     (workspaceAdoption.next === "resolve_findings" || workspaceAdoption.next === "fix_tests");
   const renderAdoptionPanel = (
     primaryBaselineAction: boolean,
-    options?: { hideServiceNotice?: boolean; placement?: "above" | "below" },
+    options?: { hideServiceNotice?: boolean; requestSaved?: boolean; placement?: "above" | "below" },
   ) =>
     showAdoptionPanel ? (
       <AdoptionPanel
@@ -176,6 +176,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         baselineError={adoption.state.baselineError}
         primaryBaselineAction={primaryBaselineAction}
         hideServiceNotice={options?.hideServiceNotice}
+        requestSaved={options?.requestSaved}
         placement={options?.placement}
         onRunBaseline={(commit) => void adoption.runBaseline(commit)}
         onOpenOutput={(opID) => adoption.openOutput(opID)}
@@ -920,7 +921,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         brief={briefRecord}
         adoption={workspaceAdoption}
         adoptionPanel={renderAdoptionPanel(!canStartSaved, {
-          hideServiceNotice: showSavedService,
+          hideServiceNotice: showSavedService || briefRecord.delivery?.service !== undefined,
+          requestSaved: true,
           placement: canStartSaved ? "below" : "above",
         })}
         savedServiceSelector={showSavedService && workspaceAdoption !== undefined ? (

@@ -17,6 +17,7 @@ interface AdoptionPanelProps {
   baselineError: string | null;
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
+  requestSaved?: boolean;
   placement?: "above" | "below";
   onRunBaseline: (commit: string) => void;
   onOpenOutput: (opID: string) => void;
@@ -32,6 +33,7 @@ export function AdoptionPanel({
   baselineError,
   primaryBaselineAction = false,
   hideServiceNotice = false,
+  requestSaved = false,
   placement = "above",
   onRunBaseline,
   onOpenOutput,
@@ -45,7 +47,7 @@ export function AdoptionPanel({
   const findings = hideServiceNotice
     ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint")
     : repository.findings;
-  const summary = showBaseline ? baselineSummary(adoption) : null;
+  const summary = showBaseline ? baselineSummary(adoption, requestSaved) : null;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"

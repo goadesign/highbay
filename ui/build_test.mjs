@@ -917,4 +917,31 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(embeddedPickerHtml.includes("Choose what Highbay should design"), false, "omitHeading must not repeat the page heading");
   assert.ok(embeddedPickerHtml.includes('data-embedded="true"'));
+
+  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: commitA,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/orders"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
+      },
+      baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
+      next: "wait_for_baseline",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    hideServiceNotice: true,
+    requestSaved: true,
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
+  assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
+  assert.ok(runningSavedHtml.includes("notify the Architect automatically"));
 });
