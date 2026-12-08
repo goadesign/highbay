@@ -204,8 +204,8 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 }
 
 // mergePassedRun has the user merge the verified assembly and accepted tests
-// through the page's action. The project history contains both commits and
-// both workers see the build as merged.
+// through the page's action. The project history contains both commits, the
+// workspace records the closed merge, and build 1 leaves neither worker work.
 func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	page, err := j.user.GetBuild(stepContext(t, journeyQuickWait),
 		&genhighbay.GetBuildPayload{ChangeID: j.changeID})
@@ -219,7 +219,7 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	target := strings.TrimSpace(runTestGit(t, j.dir, "branch", "--show-current"))
 	completed, ok := j.passed.State.AsCompleted()
 	require.True(t, ok)
-	_, err = j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
+	merged, err := j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
 		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: passed.CandidateCommit,
 		ReportDigest: completed.Report.ReportDigest, TargetID: j.passed.TargetID, RunID: j.passed.RunID,
 		TargetBranch: target, ExpectedHeadCommit: journeyBranchTip(t, j.dir, target),
@@ -227,6 +227,10 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	require.NoError(t, err)
 	j.merged = strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", "HEAD"))
 	require.NotEqual(t, j.projectCommit, j.merged)
+	assert.Equal(t, target, merged.Branch)
+	assert.Equal(t, j.merged, merged.HeadCommit)
+	assert.Equal(t, j.passed.TargetID, merged.TargetID)
+	assert.Equal(t, j.passed.RunID, merged.RunID)
 	history := runTestGit(t, j.dir, "rev-list", j.merged)
 	assert.Contains(t, history, passed.CandidateCommit, "the project's branch holds the builder's commit")
 	assert.Contains(t, history, tests.Commit, "the project's branch holds the tests' commit")
@@ -236,17 +240,30 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 		"the merge brings the agreed design into the project folder")
 
 	ctx := stepContext(t, journeyQuickWait)
-	for who, build := range j.buildReads(t, ctx, j.changeID) {
-		assert.Equal(t, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{
-			TargetID: j.passed.TargetID, RunID: j.passed.RunID,
-		}), build.Taking, "the %s reads the build merged from the user's own git", who)
-		assert.Equal(t, j.startedAt, build.StartedAt)
+	workspace, err := j.user.GetWorkspace(ctx)
+	require.NoError(t, err)
+	require.Len(t, workspace.Merged, 1, "the workspace lists the closed merged build")
+	assert.Equal(t, j.changeID, workspace.Merged[0].ChangeID)
+	assert.Equal(t, j.passed.TargetID, workspace.Merged[0].TargetID)
+	assert.Equal(t, j.passed.RunID, workspace.Merged[0].RunID)
+	assert.Equal(t, &genhighbay.BranchCommit{Branch: target, HeadCommit: j.merged}, workspace.Merged[0].Landing)
+	closed, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.changeID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, closed.Build.Kind(),
+		"closing the merged build leaves change 1 with no open build")
+	// continueAfterMerge starts the waiting second agreement asynchronously, so
+	// each worker has either no assignment yet or only (j.muffinID, j.muffin).
+	builderWork := j.builderWork(t, ctx)
+	assert.LessOrEqual(t, len(builderWork), 1)
+	if len(builderWork) == 1 {
+		assert.Equal(t, j.muffinID, builderWork[0].ChangeID)
+		assert.Equal(t, j.muffin, builderWork[0].RequestRevision)
 	}
-	for _, work := range j.builderWork(t, ctx) {
-		assert.NotEqual(t, j.changeID, work.ChangeID, "a merged build leaves the builder no work for build 1")
-	}
-	for _, work := range j.testWriterWork(t, ctx) {
-		assert.NotEqual(t, j.changeID, work.ChangeID, "a merged build leaves the test writer no work for build 1")
+	testWriterWork := j.testWriterWork(t, ctx)
+	assert.LessOrEqual(t, len(testWriterWork), 1)
+	if len(testWriterWork) == 1 {
+		assert.Equal(t, j.muffinID, testWriterWork[0].ChangeID)
+		assert.Equal(t, j.muffin, testWriterWork[0].RequestRevision)
 	}
 }
 
