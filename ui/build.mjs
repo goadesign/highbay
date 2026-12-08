@@ -65,6 +65,7 @@ const PAGE_OPERATIONS = [
   "highbay#run_checks_again",
   "highbay#verify_build_target",
   "highbay#list_target_verifications",
+  "highbay#get_verification",
   "highbay#review_verification",
   "highbay#approve_and_merge",
   "highbay#merge_change",

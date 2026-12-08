@@ -1652,6 +1652,10 @@ export interface ListTargetVerificationsRequest {
   "target_id": string;
 }
 
+export interface GetVerificationRequest {
+  "run_id": string;
+}
+
 export interface ReviewVerificationRequest {
   "run_id": string;
 }
@@ -1778,6 +1782,7 @@ export interface Operations {
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
   list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
+  get_verification: { request: GetVerificationRequest; result: VerificationRun; failure: ServerError };
   review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
   merge_change: { request: MergeChangeRequest; result: MergedBranch; failure: ServerError };
@@ -2022,6 +2027,10 @@ function encodeVerifyBuildTarget(request: VerifyBuildTargetRequest): EncodedRequ
 
 function encodeListTargetVerifications(request: ListTargetVerificationsRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/verifications", body: undefined };
+}
+
+function encodeGetVerification(request: GetVerificationRequest): EncodedRequest {
+  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)), body: undefined };
 }
 
 function encodeReviewVerification(request: ReviewVerificationRequest): EncodedRequest {
@@ -2369,6 +2378,10 @@ function decodeListTargetVerificationsFailure(_status: number, value: unknown): 
   return isServerError(value);
 }
 
+function decodeGetVerificationFailure(_status: number, value: unknown): value is Operations["get_verification"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeReviewVerificationFailure(_status: number, value: unknown): value is Operations["review_verification"]["failure"] {
   return isServerError(value);
 }
@@ -2529,6 +2542,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
   list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
+  get_verification: { method: "GET", success: 200, encode: encodeGetVerification, decode: isVerificationRun, decodeFailure: decodeGetVerificationFailure },
   review_verification: { method: "GET", success: 200, encode: encodeReviewVerification, decode: isVerificationReviewResult, decodeFailure: decodeReviewVerificationFailure },
   approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergedBranch, decodeFailure: decodeApproveAndMergeFailure },
   merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergedBranch, decodeFailure: decodeMergeChangeFailure },
