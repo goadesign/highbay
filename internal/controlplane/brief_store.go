@@ -40,8 +40,9 @@ type (
 	// briefRepositoryScope persists the authorized commit and the optional
 	// union only when the owner needed to choose a service.
 	briefRepositoryScope struct {
-		Commit  genhighbay.RepositoryCommit `json:"commit"`
-		Service *genhighbay.AdoptionService `json:"service,omitempty"`
+		Commit   genhighbay.RepositoryCommit    `json:"commit"`
+		Service  *genhighbay.AdoptionService    `json:"service,omitempty"`
+		Strategy *genhighbay.RepositoryStrategy `json:"strategy,omitempty"`
 	}
 
 	// briefSubmissionScope records whether the browser originally supplied a scope.
@@ -52,7 +53,8 @@ type (
 	// briefDelivery records the currently authorized scope and whether it was sent.
 	briefDelivery struct {
 		briefRepositoryScope
-		State string `json:"state"`
+		State     string               `json:"state"`
+		Migration *repositoryMigration `json:"migration,omitempty"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.
@@ -146,6 +148,9 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 	if brief.Delivery != nil {
 		if err := genhighbay.ValidateBriefDeliveryValue(brief.Delivery.result()); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief notification: %w", err)
+		}
+		if err := validateSavedRepositoryMigration(brief); err != nil {
+			return briefRecord{}, false, err
 		}
 	}
 	if brief.OriginalSubmission != nil && brief.OriginalSubmission.Scope != nil {

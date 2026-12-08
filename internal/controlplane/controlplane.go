@@ -510,8 +510,8 @@ type (
 		// activeAdoptionBaseline identifies the check this server owns. A saved
 		// running check without this live operation was interrupted. Guarded by mu.
 		activeAdoptionBaseline string
-		// testRepairTask is the running repair operation, guarded by mu.
-		testRepairTask *testRepairTask
+		// repositoryWork is the active isolated repository operation, guarded by mu.
+		repositoryWork *repositoryWorkTask
 		// observeWorkspace is the source of current repository evidence.
 		observeWorkspace ObserveWorkspace
 		// storyRefreshMu guards storyRefreshes and each storyRefreshOp's state.

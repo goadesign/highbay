@@ -1,0 +1,347 @@
+// This file binds a queued feature to the repository migration its owner chose.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
+)
+
+// repositoryMigration anchors the owner's migration decision to the existing
+// module and local branch. The feature's brief manifest owns the workflow.
+type repositoryMigration struct {
+	// Repo holds the physical Git repository for the selected module.
+	Repo string `json:"repo"`
+	// Prefix locates the selected Go module inside the Git tree.
+	Prefix string `json:"prefix,omitempty"`
+	// Ref names the checked-out local branch the owner chose.
+	Ref string `json:"ref"`
+	// Target identifies the original module directory and existing commit.
+	Target adoptionTarget `json:"target"`
+	// Notice records delivery of the request to frame the separate migration.
+	Notice string `json:"notice"`
+	// Cleanup is the owner-approved settlement that makes the feature eligible again.
+	Cleanup *legacyCleanupRecord `json:"cleanup,omitempty"`
+}
+
+// BeginMigrationChange opens the separate migration card selected by the owner.
+// A deterministic identity makes replay independent of the Architect's session.
+func (c *ControlPlane) BeginMigrationChange(
+	ctx context.Context, p *genhighbay.BeginMigrationChangePayload,
+) (*genhighbay.BegunChange, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide || principal.ID != c.team.Owner || principal.CallerID == "" {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	feature, found, err := c.cards.loadBrief(p.QueuedChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if !found || feature.Owner != principal.ID {
+		return nil, genhighbay.MakeNotFound(errors.New("there is no saved feature for that change ID"))
+	}
+	if feature.Delivery == nil || feature.Delivery.Migration == nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the owner has not chosen to migrate this repository before the feature"))
+	}
+	changeID := migrationChangeID(feature)
+	if _, found, err := c.cards.loadBrief(changeID); err != nil {
+		return nil, err
+	} else if found {
+		return &genhighbay.BegunChange{ChangeID: changeID}, nil
+	}
+	adoption, err := c.migrationStartingPoint(ctx, *feature.Delivery.Migration)
+	if err != nil {
+		return nil, err
+	}
+	brief := briefRecord{
+		ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
+		Brief: p.Brief, Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+		Delivery: &briefDelivery{
+			briefRepositoryScope: briefRepositoryScope{Commit: feature.Delivery.Commit, Service: feature.Delivery.Service},
+			State:                "sent",
+		},
+	}
+	if err := c.cards.saveBrief(brief, nil); err != nil {
+		return nil, err
+	}
+	return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
+}
+
+// admitRepositoryStrategy validates the browser's choice against the observed
+// commit, then binds migrate-first to one pending feature on the original ref.
+// The caller holds the card lock through the feature's manifest write.
+func (c *ControlPlane) admitRepositoryStrategy(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, delivery *briefDelivery,
+) error {
+	legacy := insp.Class == repoclass.ClassGo || insp.Class == repoclass.ClassGoaOffPath
+	if legacy != (delivery.Strategy != nil) {
+		return genhighbay.MakeUnprocessable(errors.New("choose an adoption strategy for a Go module outside Golden Path; omit it for Golden Path"))
+	}
+	if delivery.Strategy == nil || *delivery.Strategy != "migrate_first" {
+		return nil
+	}
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
+	if err != nil {
+		return err
+	}
+	for _, feature := range briefs.pending {
+		if briefNeedsMigration(feature) {
+			return genhighbay.MakeConflict(errors.New("this project already has a queued migration; open its saved feature in Discover"))
+		}
+	}
+	ref, err := existingStarterBranch(ctx, insp.GitRoot)
+	if err != nil {
+		return err
+	}
+	delivery.Migration = &repositoryMigration{
+		Repo: insp.GitRoot, Prefix: insp.ModulePrefix, Ref: ref, Target: target, Notice: "queued",
+	}
+	return nil
+}
+
+// migrationStartingPoint returns readiness only for the saved module and
+// branch. A manually switched branch cannot inherit the migration decision.
+// The caller holds the workspace and card locks.
+func (c *ControlPlane) migrationStartingPoint(
+	ctx context.Context, migration repositoryMigration,
+) (*genhighbay.WorkspaceAdoption, error) {
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if target != migration.Target || insp.GitRoot != migration.Repo {
+		return nil, migrationStartingPointChanged()
+	}
+	ref, err := existingStarterBranch(ctx, migration.Repo)
+	if err != nil || ref != migration.Ref {
+		return nil, migrationStartingPointChanged()
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	if adoption.Next != "send_request" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the migration needs a passing baseline on its starting commit"))
+	}
+	return adoption, nil
+}
+
+// deliverMigrationNotice sends the Architect a separate request after the
+// original baseline passes. The caller holds the workspace lock.
+func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID string, explicit bool) error {
+	claimed, err := c.claimMigrationNotice(ctx, featureID, explicit)
+	if err != nil || !claimed {
+		return err
+	}
+	noticeErr := c.team.Service.WakeRepositoryMigration(ctx, featureID)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	feature, found, err := c.cards.loadBrief(featureID)
+	if err != nil {
+		return errors.Join(noticeErr, err)
+	}
+	if !found || !briefNeedsMigration(feature) || feature.Delivery.Migration.Notice != "sending" {
+		return errors.Join(noticeErr, errors.New("the migration notice lost its saved identity"))
+	}
+	feature.Delivery.Migration.Notice = "sent"
+	if noticeErr != nil {
+		feature.Delivery.Migration.Notice = "retry"
+	}
+	return errors.Join(noticeErr, c.cards.replaceBriefManifest(feature))
+}
+
+// claimMigrationNotice records one sender's right to notify the Architect.
+// A failed delivery is eligible for the owner's explicit retry.
+func (c *ControlPlane) claimMigrationNotice(ctx context.Context, featureID string, explicit bool) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	feature, found, err := c.cards.loadBrief(featureID)
+	if err != nil {
+		return false, err
+	}
+	if !found || feature.Owner != c.team.Owner || !briefNeedsMigration(feature) {
+		return false, genhighbay.MakeNotFound(errors.New("there is no repository migration for that saved feature"))
+	}
+	migration := feature.Delivery.Migration
+	if migration.Notice != "queued" && !(explicit && migration.Notice == "retry") {
+		return false, nil
+	}
+	if _, err := c.migrationStartingPoint(ctx, *migration); err != nil {
+		return false, err
+	}
+	migration.Notice = "sending"
+	if err := c.cards.replaceBriefManifest(feature); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// repositoryMigrationProgress projects the saved feature and its separate
+// card independently of first-use adoption, which can end before migration.
+func (c *ControlPlane) repositoryMigrationProgress(
+	ctx context.Context, pending []briefRecord,
+) (*genhighbay.RepositoryMigration, error) {
+	at := slices.IndexFunc(pending, briefNeedsMigration)
+	if at < 0 {
+		return nil, nil
+	}
+	return c.readRepositoryMigrationProgress(ctx, pending[at])
+}
+
+// readRepositoryMigrationProgress observes the same held feature for Discover
+// and for its saved brief.
+func (c *ControlPlane) readRepositoryMigrationProgress(
+	ctx context.Context, feature briefRecord,
+) (*genhighbay.RepositoryMigration, error) {
+	migration := feature.Delivery.Migration
+	result := repositoryMigrationView(feature, "waiting_for_baseline")
+	changeID := migrationChangeID(feature)
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	_, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		result.MigrationChangeID = &changeID
+		result.State = "designing"
+		merge, _, err := c.migrationMerge(feature)
+		if err != nil {
+			return nil, err
+		}
+		if merge != nil {
+			return c.landedMigrationView(ctx, feature, genhighbay.RepositoryCommit(merge.Landing.HeadCommit)), nil
+		}
+		return result, nil
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	if saved.Baseline != nil && saved.BaselineTarget == migration.Target && saved.Baseline.State == "passed" {
+		result.State = "waiting_for_architect"
+		if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {
+			result.State = "retry_architect"
+		}
+	}
+	return result, nil
+}
+
+// landedMigrationView keeps the required checkout and any evidence visible if
+// the owner moves the branch before or after settling cleanup.
+func (c *ControlPlane) landedMigrationView(
+	ctx context.Context, feature briefRecord, landed genhighbay.RepositoryCommit,
+) *genhighbay.RepositoryMigration {
+	migration := feature.Delivery.Migration
+	result := repositoryMigrationView(feature, "cleanup")
+	result.MigrationChangeID = new(migrationChangeID(feature))
+	result.MigrationCommit = &landed
+	expected := landed
+	if cleanup := migration.Cleanup; cleanup != nil {
+		if cleanup.settled() {
+			expected = cleanup.Commit
+			result.FeatureCommit = &cleanup.Commit
+			result.State = "ready"
+		}
+		if cleanup.ID != "" {
+			result.Cleanup = c.legacyCleanupResult(ctx, feature)
+		}
+	}
+	if c.requireMigrationCheckout(ctx, *migration, expected) != nil {
+		result.State = "checkout_changed"
+	}
+	return result
+}
+
+// repositoryMigrationView identifies the held feature and the repository its
+// owner selected without returning the server's private checkout paths.
+func repositoryMigrationView(feature briefRecord, state string) *genhighbay.RepositoryMigration {
+	migration := feature.Delivery.Migration
+	return &genhighbay.RepositoryMigration{
+		FeatureChangeID: feature.ChangeID, StartingCommit: migration.Target.Commit,
+		TargetBranch: strings.TrimPrefix(migration.Ref, "refs/heads/"), State: state,
+	}
+}
+
+// validateSavedRepositoryMigration checks that any saved decision owns the
+// original checkout reference and has a recoverable notice state.
+func validateSavedRepositoryMigration(brief briefRecord) error {
+	migration := brief.Delivery.Migration
+	if migration == nil {
+		if briefNeedsMigration(brief) {
+			return errors.New("saved migrate-first choice has no starting repository")
+		}
+		return nil
+	}
+	if !filepath.IsAbs(migration.Repo) || !filepath.IsAbs(migration.Target.Directory) ||
+		(migration.Prefix != "" && !fs.ValidPath(migration.Prefix)) ||
+		filepath.Join(migration.Repo, filepath.FromSlash(migration.Prefix)) != migration.Target.Directory ||
+		(migration.Target.Class != repoclass.ClassGo && migration.Target.Class != repoclass.ClassGoaOffPath) ||
+		!commitIDPattern.MatchString(string(migration.Target.Commit)) ||
+		!strings.HasPrefix(migration.Ref, "refs/heads/") || migration.Ref == "refs/heads/" ||
+		!slices.Contains([]string{"queued", "sending", "sent", "retry"}, migration.Notice) {
+		return errors.New("saved repository migration has an invalid checkout or notice")
+	}
+	if cleanup := migration.Cleanup; cleanup != nil {
+		if cleanup.settled() && !commitIDPattern.MatchString(string(cleanup.Commit)) {
+			return errors.New("saved cleanup settlement has no commit")
+		}
+		if cleanup.State != "skipped" {
+			if !opIDPattern.MatchString(string(cleanup.ID)) || !commitIDPattern.MatchString(string(cleanup.Base)) {
+				return errors.New("saved cleanup attempt is missing its identity")
+			}
+			if err := genhighbay.ValidateLegacyCleanupStateValue(genhighbay.LegacyCleanupState(cleanup.State)); err != nil {
+				return err
+			}
+			switch cleanup.State {
+			case "checking", "verifying_story", "merging", "merged":
+				if cleanup.Candidate == nil {
+					return errors.New("saved cleanup is missing its checked candidate")
+				}
+			}
+			if cleanup.Candidate != nil {
+				if err := genhighbay.ValidateLegacyCleanupCandidateValue(cleanup.Candidate); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// briefNeedsMigration holds the original request until its owner authorizes
+// design again from the migrated repository.
+func briefNeedsMigration(brief briefRecord) bool {
+	return brief.Delivery != nil && brief.Delivery.Strategy != nil && *brief.Delivery.Strategy == "migrate_first"
+}
+
+// migrationChangeID derives the one separate migration card from the queued
+// feature. A retry after writing the draft never creates a second card.
+func migrationChangeID(feature briefRecord) string {
+	return briefIdentity(feature.Owner, "repository-migration", feature.ChangeID, 0)
+}
+
+// migrationHoldsFeature tells either caller which owner decision comes next.
+func migrationHoldsFeature() error {
+	return genhighbay.MakeUnprocessable(errors.New("the saved feature is waiting for its repository migration and cleanup decision"))
+}
+
+// migrationStartingPointChanged identifies a decision bound to another
+// physical checkout, local ref, or starting commit.
+func migrationStartingPointChanged() error {
+	return genhighbay.MakeConflict(errors.New("check out the migration's original branch and starting commit in the selected Go module"))
+}

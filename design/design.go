@@ -1222,6 +1222,7 @@ var _ = Service("highbay", func() {
 	agentWorkflowMethods()
 	changeListMethods()
 	briefMethods()
+	migrationMethods()
 	testRepairMethods()
 	buildMethods()
 	buildTargetMethods()

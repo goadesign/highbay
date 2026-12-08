@@ -319,7 +319,7 @@ func matchesWorkerTerminal(terminal hc.Terminal, role teamRole) bool {
 	if terminal.Labels[labelRole] != role.Role {
 		return false
 	}
-	if role.Role == string(controlplane.CallerTestRepair) {
+	if role.Role == string(controlplane.CallerTestRepair) || role.Role == string(controlplane.CallerLegacyCleanup) {
 		return terminal.Labels["chorus.handle"] == role.Handle
 	}
 	if role.Role == "builder" && role.Handle != "" {

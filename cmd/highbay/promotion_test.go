@@ -221,6 +221,11 @@ func (f *workflowTeamFixture) WakeArchitect(context.Context, string, *genhighbay
 	return errors.New("the test host runs no agents")
 }
 
+// WakeRepositoryMigration refuses because this fixture has no agent to notify.
+func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context, string) error {
+	return errors.New("the test host runs no agents")
+}
+
 // WakeDesignUpdate accepts a delivery to the fixture's Architect.
 func (f *workflowTeamFixture) WakeDesignUpdate(context.Context, string) error { return nil }
 
@@ -282,11 +287,21 @@ func (f *workflowTeamFixture) StartTestRepairWorker(context.Context, string, str
 	return errors.New("the test host does not launch agents")
 }
 
-// TestRepairWorkerNeedsResume reports no observed worker in this fixture.
-func (f *workflowTeamFixture) TestRepairWorkerNeedsResume(string) bool { return false }
+// RepositoryWorkerNeedsResume reports no observed worker in this fixture.
+func (f *workflowTeamFixture) RepositoryWorkerNeedsResume(controlplane.CallerKind, string) bool {
+	return false
+}
 
 // StopTestRepairWorker completes immediately because the fixture owns no agents.
 func (f *workflowTeamFixture) StopTestRepairWorker(context.Context, string) error { return nil }
+
+// StartLegacyCleanupWorker refuses because this fixture has no agents to start.
+func (f *workflowTeamFixture) StartLegacyCleanupWorker(context.Context, string, string) error {
+	return errors.New("the test host does not launch agents")
+}
+
+// StopLegacyCleanupWorker completes immediately because the fixture owns no agents.
+func (f *workflowTeamFixture) StopLegacyCleanupWorker(context.Context, string) error { return nil }
 
 // AssignmentNotified reports no delivery on this fixture's unstarted team.
 func (f *workflowTeamFixture) AssignmentNotified(controlplane.AssignmentGeneration) bool {

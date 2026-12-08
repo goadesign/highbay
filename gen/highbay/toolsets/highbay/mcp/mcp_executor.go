@@ -27,6 +27,10 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "approve_merge", genhighbay.SpecApproveMerge())
 		case genhighbay.BeginChange:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "begin_change", genhighbay.SpecBeginChange())
+		case genhighbay.BeginMigrationChange:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "begin_migration_change", genhighbay.SpecBeginMigrationChange())
+		case genhighbay.CheckLegacyCleanup:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "check_legacy_cleanup", genhighbay.SpecCheckLegacyCleanup())
 		case genhighbay.CheckProject:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "check_project", genhighbay.SpecCheckProject())
 		case genhighbay.CheckTestRepair:
@@ -51,6 +55,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_builder_assignment", genhighbay.SpecGetBuilderAssignment())
 		case genhighbay.GetChange:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_change", genhighbay.SpecGetChange())
+		case genhighbay.GetLegacyCleanupAssignment:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "get_legacy_cleanup_assignment", genhighbay.SpecGetLegacyCleanupAssignment())
 		case genhighbay.GetLiveTarget:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_live_target", genhighbay.SpecGetLiveTarget())
 		case genhighbay.GetStoryRefresh:

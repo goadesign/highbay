@@ -348,10 +348,15 @@ func (c *ControlPlane) readVerificationRun(
 		// Checked before any later read error, whose text may name
 		// evaluator paths.
 		return verifyrun.Request{}, verifyrun.State{}, false, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of run_id %q", principal.ID, runID))
+	case req.ReplaysRunID != "" && principal.Kind != CallerUser:
+		return verifyrun.Request{}, verifyrun.State{}, false, genhighbay.MakeForbidden(errors.New("only the project owner can read this replay"))
 	case err != nil:
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read verification run")
 		return verifyrun.Request{}, verifyrun.State{}, false, fmt.Errorf("read verification %q: saved verification record could not be read", runID)
+	}
+	if req.ReplaysRunID != "" {
+		return req, state, false, nil
 	}
 	c.mu.RLock()
 	if principal.Kind == CallerTestWriter {

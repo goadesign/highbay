@@ -3237,6 +3237,18 @@ paths:
                             name: not_found
                             temporary: false
                             timeout: false
+                "422":
+                    description: 'unprocessable: The owner selected migration before this feature can be read for design.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBriefUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
             schemes:
                 - http
     /changes/briefs/{change_id}/outcomes:
@@ -3303,6 +3315,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The owner must finish migration and start the saved feature before the Architect can report its outcomes.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecordBriefOutcomesUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
                             temporary: false
                             timeout: false
             schemes:
@@ -3520,6 +3544,79 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/migration:
+        post:
+            tags:
+                - highbay
+            summary: begin_migration_change highbay
+            description: Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.
+            operationId: highbay#begin_migration_change
+            parameters:
+                - name: begin_migration_change_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayBeginMigrationChangeRequestBody'
+                    required:
+                        - queued_change_id
+                        - brief
+            responses:
+                "201":
+                    description: Created response.
+                    schema:
+                        $ref: '#/definitions/BegunChange'
+                        required:
+                            - change_id
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayBeginMigrationChangeForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The named queued feature does not exist for this project.'
+                    schema:
+                        $ref: '#/definitions/HighbayBeginMigrationChangeNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: This repository already has a different migration or the selected branch moved.'
+                    schema:
+                        $ref: '#/definitions/HighbayBeginMigrationChangeConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The owner did not choose migrate first for that feature or its baseline has not passed.'
+                    schema:
+                        $ref: '#/definitions/HighbayBeginMigrationChangeUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
                             temporary: false
                             timeout: false
             schemes:
@@ -5678,6 +5775,7 @@ paths:
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
             responses:
                 "101":
                     description: Switching Protocols response.
@@ -5754,6 +5852,7 @@ paths:
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
             responses:
                 "201":
                     description: Created response.
@@ -6317,6 +6416,478 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/cleanup-assignment:
+        get:
+            tags:
+                - highbay
+            summary: get_legacy_cleanup_assignment highbay
+            description: Read the isolated module and current results assigned to the authenticated cleanup worker.
+            operationId: highbay#get_legacy_cleanup_assignment
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LegacyCleanupAssignment'
+                        required:
+                            - folder
+                            - branch
+                            - starting_commit
+                            - migration_commit
+                            - state
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetLegacyCleanupAssignmentForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: This credential has no active cleanup.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetLegacyCleanupAssignmentNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/cleanup-assignment/check:
+        post:
+            tags:
+                - highbay
+            summary: check_legacy_cleanup highbay
+            description: Check a worker's clean commit of retired-file deletions. Highbay runs the selected module tests and the accepted migration Story on that exact commit.
+            operationId: highbay#check_legacy_cleanup
+            responses:
+                "202":
+                    description: Accepted response.
+                    schema:
+                        $ref: '#/definitions/LegacyCleanupAssignment'
+                        required:
+                            - folder
+                            - branch
+                            - starting_commit
+                            - migration_commit
+                            - state
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayCheckLegacyCleanupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: This credential has no active cleanup.'
+                    schema:
+                        $ref: '#/definitions/HighbayCheckLegacyCleanupNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The checkout cannot accept a new check now.'
+                    schema:
+                        $ref: '#/definitions/HighbayCheckLegacyCleanupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The candidate changes a protected file, has the wrong history, or its checkout is dirty.'
+                    schema:
+                        $ref: '#/definitions/HighbayCheckLegacyCleanupUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/cleanups/{cleanup_id}/approve:
+        post:
+            tags:
+                - highbay
+            summary: approve_legacy_cleanup highbay
+            description: Apply the exact cleanup commit to the verified migration's original branch after both required checks pass.
+            operationId: highbay#approve_legacy_cleanup
+            parameters:
+                - name: cleanup_id
+                  in: path
+                  description: Server-issued identifier for an isolated legacy cleanup.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: approve_legacy_cleanup_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayApproveLegacyCleanupRequestBody'
+                    required:
+                        - candidate_commit
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LegacyCleanup'
+                        required:
+                            - cleanup_id
+                            - state
+                            - base_commit
+                            - worker_action
+                            - approval
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveLegacyCleanupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: That cleanup no longer exists.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveLegacyCleanupNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The candidate or original branch changed.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveLegacyCleanupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The candidate does not have both passing checks or the worktree is busy.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveLegacyCleanupUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/cleanups/{cleanup_id}/diff:
+        get:
+            tags:
+                - highbay
+            summary: get_legacy_cleanup_diff highbay
+            description: Read one page from the saved diff of the exact checked cleanup candidate.
+            operationId: highbay#get_legacy_cleanup_diff
+            parameters:
+                - name: cursor
+                  in: query
+                  description: Continuation from the previous page of that candidate.
+                  required: false
+                  type: string
+                  maxLength: 512
+                - name: cleanup_id
+                  in: path
+                  description: Server-issued identifier for an isolated legacy cleanup.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/RepairDiffPage'
+                        required:
+                            - candidate_commit
+                            - text
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetLegacyCleanupDiffForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The cleanup has no candidate diff.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetLegacyCleanupDiffNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The cursor belongs to an earlier candidate or is invalid.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetLegacyCleanupDiffUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The complete diff is unavailable.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetLegacyCleanupDiffUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/cleanups/{cleanup_id}/discard:
+        post:
+            tags:
+                - highbay
+            summary: discard_legacy_cleanup highbay
+            description: Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.
+            operationId: highbay#discard_legacy_cleanup
+            parameters:
+                - name: cleanup_id
+                  in: path
+                  description: Server-issued identifier for an isolated legacy cleanup.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LegacyCleanup'
+                        required:
+                            - cleanup_id
+                            - state
+                            - base_commit
+                            - worker_action
+                            - approval
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayDiscardLegacyCleanupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: That cleanup no longer exists.'
+                    schema:
+                        $ref: '#/definitions/HighbayDiscardLegacyCleanupNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The cleanup is being applied or has already been applied.'
+                    schema:
+                        $ref: '#/definitions/HighbayDiscardLegacyCleanupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/migrations/{feature_change_id}/cleanup:
+        post:
+            tags:
+                - highbay
+            summary: start_legacy_cleanup highbay
+            description: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.
+            operationId: highbay#start_legacy_cleanup
+            parameters:
+                - name: feature_change_id
+                  in: path
+                  description: The feature waiting for this migration's cleanup.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "202":
+                    description: Accepted response.
+                    schema:
+                        $ref: '#/definitions/LegacyCleanup'
+                        required:
+                            - cleanup_id
+                            - state
+                            - base_commit
+                            - worker_action
+                            - approval
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartLegacyCleanupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: There is no saved migration for that feature.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartLegacyCleanupNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The migration has not reached its starting branch or its cleanup was settled.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartLegacyCleanupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The configured project cannot start the cleanup worker now.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartLegacyCleanupUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/migrations/{feature_change_id}/skip-cleanup:
+        post:
+            tags:
+                - highbay
+            summary: skip_legacy_cleanup highbay
+            description: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.
+            operationId: highbay#skip_legacy_cleanup
+            parameters:
+                - name: feature_change_id
+                  in: path
+                  description: The saved feature waiting for the migration.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/RepositoryMigration'
+                        required:
+                            - feature_change_id
+                            - starting_commit
+                            - target_branch
+                            - state
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbaySkipLegacyCleanupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The saved feature has no migration.'
+                    schema:
+                        $ref: '#/definitions/HighbaySkipLegacyCleanupNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The migration or an active cleanup must finish before the owner can skip cleanup, or the branch moved.'
+                    schema:
+                        $ref: '#/definitions/HighbaySkipLegacyCleanupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
                             temporary: false
                             timeout: false
             schemes:
@@ -7785,6 +8356,7 @@ definitions:
                 service:
                     type: new_service
                     value: {}
+                strategy: migrate_first
         required:
             - change_id
             - brief
@@ -8330,6 +8902,13 @@ definitions:
                     - sending
                     - sent
                     - retry
+            strategy:
+                type: string
+                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
+                example: migrate_first
+                enum:
+                    - adopt_with_request
+                    - migrate_first
         description: Highbay's notification of the Architect for a saved request made against an existing repository.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8338,6 +8917,7 @@ definitions:
                 value:
                     package_dir: lp
             state: retry
+            strategy: migrate_first
         required:
             - state
             - commit
@@ -15530,6 +16110,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
+                        strategy: migrate_first
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
                     - architect_read_at: "2010-05-21T10:00:56Z"
@@ -15541,6 +16122,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
+                        strategy: migrate_first
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
             draft_state:
@@ -15625,6 +16207,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
+                    strategy: migrate_first
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
                 - architect_read_at: "2010-05-21T10:00:56Z"
@@ -15636,6 +16219,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
+                    strategy: migrate_first
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
             draft_state: story_failed
@@ -16665,6 +17249,7 @@ definitions:
                     value:
                         package_dir: lp
                 state: retry
+                strategy: migrate_first
             submitted_at: "1983-04-13T03:00:13Z"
             summary: Et cupiditate.
         required:
@@ -18685,6 +19270,191 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayApproveLegacyCleanupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayApproveLegacyCleanupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayApproveLegacyCleanupNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayApproveLegacyCleanupRequestBody:
+        title: HighbayApproveLegacyCleanupRequestBody
+        type: object
+        properties:
+            candidate_commit:
+                type: string
+                description: Exact cleanup commit the owner inspected.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        example:
+            candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - candidate_commit
+    HighbayApproveLegacyCleanupUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayApproveMergeBuildBranchMismatchResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -19442,6 +20212,198 @@ definitions:
             brief: "\U00010FF0"
         required:
             - brief
+    HighbayBeginMigrationChangeConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayBeginMigrationChangeForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayBeginMigrationChangeNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayBeginMigrationChangeRequestBody:
+        title: HighbayBeginMigrationChangeRequestBody
+        type: object
+        properties:
+            brief:
+                type: string
+                description: Describe the existing behavior this migration must preserve.
+                example: "\U00033967"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+            queued_change_id:
+                type: string
+                description: The feature identified in the migration notice.
+                example: p
+                minLength: 1
+        example:
+            brief: "\U00033967"
+            queued_change_id: p
+        required:
+            - queued_change_id
+            - brief
+    HighbayBeginMigrationChangeUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayCancelDesignUpdateConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -19602,6 +20564,178 @@ definitions:
         description: Error response result type (default view)
         example:
             fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckLegacyCleanupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckLegacyCleanupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckLegacyCleanupNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckLegacyCleanupUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
@@ -20810,6 +21944,135 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDiscardLegacyCleanupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDiscardLegacyCleanupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDiscardLegacyCleanupNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: true
         required:
             - name
@@ -22270,6 +23533,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetBriefUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetBuildForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -22645,6 +23951,264 @@ definitions:
         description: Error response result type (default view)
         example:
             fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetLegacyCleanupAssignmentForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetLegacyCleanupAssignmentNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetLegacyCleanupDiffForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetLegacyCleanupDiffNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetLegacyCleanupDiffUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetLegacyCleanupDiffUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
@@ -26486,6 +28050,49 @@ definitions:
         required:
             - previous_revision
             - direction
+    HighbayRecordBriefOutcomesUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRecordDissentResponseConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -29982,6 +31589,135 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbaySkipLegacyCleanupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySkipLegacyCleanupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySkipLegacyCleanupNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayStartBuildWorkersConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -30112,6 +31848,178 @@ definitions:
             - timeout
             - fault
     HighbayStartBuildWorkersUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartLegacyCleanupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartLegacyCleanupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartLegacyCleanupNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartLegacyCleanupUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
         properties:
@@ -30691,6 +32599,13 @@ definitions:
                         - value
             skeptic_choice:
                 $ref: '#/definitions/RoleAgentChoice'
+            strategy:
+                type: string
+                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
+                example: migrate_first
+                enum:
+                    - adopt_with_request
+                    - migrate_first
             submission_key:
                 type: string
                 description: Browser-generated UUID kept with the draft until the save is confirmed.
@@ -30725,6 +32640,7 @@ definitions:
                 program: f
                 thinking: Sapiente vero ut impedit.
                 yolo: true
+            strategy: migrate_first
             submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
         required:
             - submission_key
@@ -31071,12 +32987,20 @@ definitions:
                       required:
                         - type
                         - value
+            strategy:
+                type: string
+                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
+                example: migrate_first
+                enum:
+                    - adopt_with_request
+                    - migrate_first
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             service:
                 type: existing
                 value:
                     package_dir: lp
+            strategy: migrate_first
         required:
             - commit
     HighbayStartSavedRepositoryBriefUnavailableResponseBody:
@@ -34579,6 +36503,261 @@ definitions:
             - model_supported
             - thinking_supported
             - yolo_supported
+    LegacyCleanup:
+        title: LegacyCleanup
+        type: object
+        properties:
+            approval:
+                type: object
+                description: Whether the owner can apply the exact checked cleanup.
+                example:
+                    type: available
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - available
+                        value:
+                            $ref: '#/definitions/RepairApprovalAvailable'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unavailable
+                        value:
+                            $ref: '#/definitions/RepairApprovalUnavailable'
+                      required:
+                        - type
+                        - value
+            base_commit:
+                type: string
+                description: Verified migration commit from which this cleanup started.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            candidate:
+                $ref: '#/definitions/LegacyCleanupCandidate'
+            cleanup_id:
+                type: string
+                description: The attempt the owner inspects, applies, or discards.
+                example: 358c772fba4fc858d00f5adc045b9885
+                pattern: ^[0-9a-f]{32}$
+            message:
+                type: string
+                description: Actionable detail when the current operation cannot continue.
+                example: Harum aut nobis cumque expedita non.
+            state:
+                type: string
+                description: Current progress of the isolated cleanup.
+                example: preparing
+                enum:
+                    - preparing
+                    - working
+                    - checking
+                    - verifying_story
+                    - ready_for_approval
+                    - setup_failed
+                    - interrupted
+                    - merging
+                    - merged
+                    - discarding
+                    - discarded
+            worker_action:
+                type: string
+                description: Whether repeating Start can resume or retry this worker now.
+                example: resume
+                enum:
+                    - none
+                    - resume
+                    - retry
+        description: An isolated cleanup the owner can inspect before applying it to the migration branch.
+        example:
+            approval:
+                type: available
+                value: {}
+            base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            candidate:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_check:
+                    build_failed_packages:
+                        - Nihil minima maxime.
+                        - Ipsum quia sed qui.
+                        - Qui magni doloremque sint aliquid sed eaque.
+                    failed_packages:
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                    message: 6d7
+                    op_id: eb778733c9c313465bd83e234d9cafb8
+                    state: interrupted
+                retired_files:
+                    - Alias repellendus recusandae.
+                    - Porro sit beatae.
+                story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
+                story_state: failed
+            cleanup_id: 358c772fba4fc858d00f5adc045b9885
+            message: Harum aut nobis cumque expedita non.
+            state: preparing
+            worker_action: resume
+        required:
+            - cleanup_id
+            - state
+            - base_commit
+            - worker_action
+            - approval
+    LegacyCleanupAssignment:
+        title: LegacyCleanupAssignment
+        type: object
+        properties:
+            branch:
+                type: string
+                description: Private branch assigned to this worker.
+                example: Consequatur asperiores eaque odio dolorum laudantium commodi.
+            candidate:
+                $ref: '#/definitions/LegacyCleanupCandidate'
+            folder:
+                type: string
+                description: Physical folder of the selected Go module in the isolated checkout.
+                example: Recusandae magni.
+            migration_commit:
+                type: string
+                description: Verified migration commit used as the cleanup's single parent.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            starting_commit:
+                type: string
+                description: Repository commit from before migration; cleanup can retire only files that existed here.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            state:
+                type: string
+                description: Current progress of the task.
+                example: preparing
+                enum:
+                    - preparing
+                    - working
+                    - checking
+                    - verifying_story
+                    - ready_for_approval
+                    - setup_failed
+                    - interrupted
+                    - merging
+                    - merged
+                    - discarding
+                    - discarded
+        description: The working folder and exact migration commits assigned to this cleanup worker.
+        example:
+            branch: Consequatur asperiores eaque odio dolorum laudantium commodi.
+            candidate:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_check:
+                    build_failed_packages:
+                        - Nihil minima maxime.
+                        - Ipsum quia sed qui.
+                        - Qui magni doloremque sint aliquid sed eaque.
+                    failed_packages:
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                    message: 6d7
+                    op_id: eb778733c9c313465bd83e234d9cafb8
+                    state: interrupted
+                retired_files:
+                    - Alias repellendus recusandae.
+                    - Porro sit beatae.
+                story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
+                story_state: failed
+            folder: Recusandae magni.
+            migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            state: preparing
+        required:
+            - folder
+            - branch
+            - starting_commit
+            - migration_commit
+            - state
+    LegacyCleanupCandidate:
+        title: LegacyCleanupCandidate
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Cleanup commit whose results are shown.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            module_check:
+                $ref: '#/definitions/RepairCheck'
+            retired_files:
+                type: array
+                items:
+                    type: string
+                    example: Alias repellendus recusandae.
+                description: Module-relative paths this commit deletes.
+                example:
+                    - Alias repellendus recusandae.
+                    - Porro sit beatae.
+            story_run_id:
+                type: string
+                description: Verification run of the original migration Story on this cleanup commit.
+                example: 9bcf92bcbbb5af5fecc2031dc4ee188e
+                pattern: ^[0-9a-f]{32}$
+            story_state:
+                type: string
+                description: Outcome of executing the accepted migration verification inputs.
+                example: failed
+                enum:
+                    - not_started
+                    - running
+                    - passed
+                    - failed
+                    - interrupted
+        description: The exact cleanup commit and the two checks required before approval.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            module_check:
+                build_failed_packages:
+                    - Nihil minima maxime.
+                    - Ipsum quia sed qui.
+                    - Qui magni doloremque sint aliquid sed eaque.
+                failed_packages:
+                    - failed_tests:
+                        - Beatae ratione nesciunt et quis corporis.
+                        - Est expedita quo consequatur distinctio.
+                      package: l
+                    - failed_tests:
+                        - Beatae ratione nesciunt et quis corporis.
+                        - Est expedita quo consequatur distinctio.
+                      package: l
+                message: 6d7
+                op_id: eb778733c9c313465bd83e234d9cafb8
+                state: interrupted
+            retired_files:
+                - Alias repellendus recusandae.
+                - Porro sit beatae.
+            story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
+            story_state: failed
+        required:
+            - commit
+            - retired_files
+            - module_check
+            - story_state
     LivePrompt:
         title: LivePrompt
         type: object
@@ -36809,7 +38988,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36831,7 +39010,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36853,7 +39032,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36875,7 +39054,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36920,7 +39099,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -36942,7 +39121,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -36964,7 +39143,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -36986,7 +39165,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -37185,22 +39364,22 @@ definitions:
                 example:
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: skeptic
+                      role: guide
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: skeptic
+                      role: guide
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: skeptic
+                      role: guide
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: skeptic
+                      role: guide
                       running: false
                       service_key: Et velit maiores soluta iusto.
             step:
@@ -37219,22 +39398,22 @@ definitions:
             roles:
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: skeptic
+                  role: guide
                   running: false
                   service_key: Et velit maiores soluta iusto.
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: skeptic
+                  role: guide
                   running: false
                   service_key: Et velit maiores soluta iusto.
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: skeptic
+                  role: guide
                   running: false
                   service_key: Et velit maiores soluta iusto.
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: skeptic
+                  role: guide
                   running: false
                   service_key: Et velit maiores soluta iusto.
             step: r
@@ -37258,13 +39437,14 @@ definitions:
             role:
                 type: string
                 description: Trusted role.
-                example: skeptic
+                example: guide
                 enum:
                     - guide
                     - skeptic
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
             running:
                 type: boolean
                 description: True when the role has a live hc agent terminal or active external Chorus presence.
@@ -37277,7 +39457,7 @@ definitions:
         example:
             handle: Eum facere non.
             has_terminal: false
-            role: skeptic
+            role: guide
             running: false
             service_key: Et velit maiores soluta iusto.
         required:
@@ -40967,16 +43147,16 @@ definitions:
             next_cursor:
                 type: string
                 description: Cursor for the next page of this same candidate's diff.
-                example: Dolores enim consequatur consequatur pariatur.
+                example: Quae sit commodi earum sit ut reprehenderit.
             text:
                 type: string
                 description: Page of the diff from the starting commit.
-                example: Veritatis necessitatibus.
+                example: Animi quibusdam sed.
         description: One bounded page of changes between the repair's starting and candidate commits.
         example:
             candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            next_cursor: Dolores enim consequatur consequatur pariatur.
-            text: Veritatis necessitatibus.
+            next_cursor: Quae sit commodi earum sit ut reprehenderit.
+            text: Animi quibusdam sed.
         required:
             - candidate_commit
             - text
@@ -41232,6 +43412,98 @@ definitions:
             - dirty
             - main_packages
             - findings
+    RepositoryMigration:
+        title: RepositoryMigration
+        type: object
+        properties:
+            cleanup:
+                $ref: '#/definitions/LegacyCleanup'
+            feature_change_id:
+                type: string
+                description: The original feature whose words and files remain saved.
+                example: Et dolorem.
+            feature_commit:
+                type: string
+                description: Commit recorded after cleanup settles. The owner can start the feature when this commit is checked out on the target branch.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            migration_change_id:
+                type: string
+                description: The separate change that adopts the existing behavior once the Architect frames it.
+                example: Consectetur consectetur sit vel voluptas.
+            migration_commit:
+                type: string
+                description: Commit where the migration landed and from which the owner can start cleanup or skip it.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            starting_commit:
+                type: string
+                description: Commit whose existing behavior the migration must preserve.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            state:
+                type: string
+                description: Outstanding migration work before the saved feature can start.
+                example: cleanup
+                enum:
+                    - waiting_for_baseline
+                    - waiting_for_architect
+                    - retry_architect
+                    - designing
+                    - cleanup
+                    - checkout_changed
+                    - ready
+            target_branch:
+                type: string
+                description: The original local branch the owner selected for migration.
+                example: Id id a.
+        description: A saved decision to migrate existing behavior before designing a specific feature.
+        example:
+            cleanup:
+                approval:
+                    type: available
+                    value: {}
+                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                candidate:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_check:
+                        build_failed_packages:
+                            - Nihil minima maxime.
+                            - Ipsum quia sed qui.
+                            - Qui magni doloremque sint aliquid sed eaque.
+                        failed_packages:
+                            - failed_tests:
+                                - Beatae ratione nesciunt et quis corporis.
+                                - Est expedita quo consequatur distinctio.
+                              package: l
+                            - failed_tests:
+                                - Beatae ratione nesciunt et quis corporis.
+                                - Est expedita quo consequatur distinctio.
+                              package: l
+                        message: 6d7
+                        op_id: eb778733c9c313465bd83e234d9cafb8
+                        state: interrupted
+                    retired_files:
+                        - Alias repellendus recusandae.
+                        - Porro sit beatae.
+                    story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
+                    story_state: failed
+                cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                message: Harum aut nobis cumque expedita non.
+                state: preparing
+                worker_action: resume
+            feature_change_id: Et dolorem.
+            feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            migration_change_id: Consectetur consectetur sit vel voluptas.
+            migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            state: cleanup
+            target_branch: Id id a.
+        required:
+            - feature_change_id
+            - starting_commit
+            - target_branch
+            - state
     RepositoryScope:
         title: RepositoryScope
         type: object
@@ -41270,12 +43542,20 @@ definitions:
                       required:
                         - type
                         - value
-        description: The observed commit and, when the repository has no serving entry point, the owner's service choice for one request.
+            strategy:
+                type: string
+                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
+                example: migrate_first
+                enum:
+                    - adopt_with_request
+                    - migrate_first
+        description: The observed commit, the owner's adoption decision for a Go module outside Golden Path, and the service choice for a module without a serving entry point.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             service:
                 type: new_service
                 value: {}
+            strategy: migrate_first
         required:
             - commit
     RequiredTest:
@@ -58359,6 +60639,7 @@ definitions:
                     value:
                         package_dir: lp
                 state: retry
+                strategy: migrate_first
             outcomes:
                 direction:
                     outcomes:
@@ -58409,16 +60690,16 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
@@ -58431,16 +60712,16 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
@@ -58464,16 +60745,16 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
@@ -58486,16 +60767,16 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
@@ -58509,16 +60790,16 @@ definitions:
                 id: Maiores ut modi.
                 mentions:
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                 model: Ipsum assumenda ratione et ipsum.
                 reply_to: 8299287873643414131
@@ -58549,16 +60830,16 @@ definitions:
                 description: Project handles mentioned with '@handle' in text, in order of first appearance.
                 example:
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
             model:
                 type: string
@@ -58585,6 +60866,7 @@ definitions:
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
                     - service
                     - peer
             sent_at_ms:
@@ -58611,16 +60893,16 @@ definitions:
             id: Maiores ut modi.
             mentions:
                 - handle: hf7
-                  role: service
+                  role: test_writer
                   service_key: Reiciendis vitae sed consequuntur.
                 - handle: hf7
-                  role: service
+                  role: test_writer
                   service_key: Reiciendis vitae sed consequuntur.
                 - handle: hf7
-                  role: service
+                  role: test_writer
                   service_key: Reiciendis vitae sed consequuntur.
                 - handle: hf7
-                  role: service
+                  role: test_writer
                   service_key: Reiciendis vitae sed consequuntur.
             model: Ipsum assumenda ratione et ipsum.
             reply_to: 8299287873643414131
@@ -58685,7 +60967,7 @@ definitions:
             role:
                 type: string
                 description: Project role of the mentioned handle for UI presentation.
-                example: service
+                example: test_writer
                 enum:
                     - you
                     - guide
@@ -58693,6 +60975,7 @@ definitions:
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
                     - service
             service_key:
                 type: string
@@ -58701,7 +60984,7 @@ definitions:
         description: One @handle token in a TeamMessage resolved by the project server to its team role.
         example:
             handle: hf7
-            role: service
+            role: test_writer
             service_key: Reiciendis vitae sed consequuntur.
         required:
             - handle
@@ -58763,13 +61046,14 @@ definitions:
             role:
                 type: string
                 description: Registered role.
-                example: builder
+                example: test_writer
                 enum:
                     - guide
                     - skeptic
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
             service_key:
                 type: string
                 description: Assigned service slice key when a multi-service builder worker is bound to one service.
@@ -58812,7 +61096,7 @@ definitions:
                 model: "9"
                 skip_permissions: true
                 thinking: 7yt
-            role: builder
+            role: test_writer
             service_key: cd
             state: ended
             terminal_managed: false
@@ -58871,38 +61155,16 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                      model: Ipsum assumenda ratione et ipsum.
-                      reply_to: 8299287873643414131
-                      sender: Eos saepe.
-                      sender_role: test_repair
-                      sent_at_ms: 9071424215917823520
-                      seq: 5256674202862748998
-                      target: Rerum vel aspernatur corrupti.
-                      text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
-                      mentions:
-                        - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                        - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                        - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                        - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
@@ -58915,16 +61177,38 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                      model: Ipsum assumenda ratione et ipsum.
+                      reply_to: 8299287873643414131
+                      sender: Eos saepe.
+                      sender_role: test_repair
+                      sent_at_ms: 9071424215917823520
+                      seq: 5256674202862748998
+                      target: Rerum vel aspernatur corrupti.
+                      text: Occaecati ut quia laborum.
+                    - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
@@ -58959,7 +61243,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58981,7 +61265,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -59003,7 +61287,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -59025,7 +61309,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -59064,38 +61348,16 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
-                      service_key: Reiciendis vitae sed consequuntur.
-                  model: Ipsum assumenda ratione et ipsum.
-                  reply_to: 8299287873643414131
-                  sender: Eos saepe.
-                  sender_role: test_repair
-                  sent_at_ms: 9071424215917823520
-                  seq: 5256674202862748998
-                  target: Rerum vel aspernatur corrupti.
-                  text: Occaecati ut quia laborum.
-                - id: Maiores ut modi.
-                  mentions:
-                    - handle: hf7
-                      role: service
-                      service_key: Reiciendis vitae sed consequuntur.
-                    - handle: hf7
-                      role: service
-                      service_key: Reiciendis vitae sed consequuntur.
-                    - handle: hf7
-                      role: service
-                      service_key: Reiciendis vitae sed consequuntur.
-                    - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
@@ -59108,16 +61370,38 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: service
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                  model: Ipsum assumenda ratione et ipsum.
+                  reply_to: 8299287873643414131
+                  sender: Eos saepe.
+                  sender_role: test_repair
+                  sent_at_ms: 9071424215917823520
+                  seq: 5256674202862748998
+                  target: Rerum vel aspernatur corrupti.
+                  text: Occaecati ut quia laborum.
+                - id: Maiores ut modi.
+                  mentions:
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                    - handle: hf7
+                      role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
@@ -59146,7 +61430,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -59168,7 +61452,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -59190,7 +61474,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -59212,7 +61496,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: builder
+                  role: test_writer
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -68904,13 +71188,14 @@ definitions:
             role:
                 type: string
                 description: Registered project role that needs the user's attention.
-                example: guide
+                example: test_writer
                 enum:
                     - guide
                     - skeptic
                     - builder
                     - test_writer
                     - test_repair
+                    - legacy_cleanup
             service_key:
                 type: string
                 description: The agent's assigned service when a Builder is bound to a slice.
@@ -68923,7 +71208,7 @@ definitions:
         example:
             handle: Voluptatem placeat qui dignissimos quia ab impedit.
             kind: question
-            role: guide
+            role: test_writer
             service_key: Expedita dolores fugit vero.
             summary: Debitis eligendi ut dignissimos delectus.
         required:
@@ -69189,6 +71474,7 @@ definitions:
                     value:
                         package_dir: lp
                 state: retry
+                strategy: migrate_first
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
         required:
@@ -69383,6 +71669,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
+                        strategy: migrate_first
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
@@ -69394,6 +71681,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
+                        strategy: migrate_first
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
             initializing_phase:
@@ -69427,6 +71715,8 @@ definitions:
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
+            migration:
+                $ref: '#/definitions/RepositoryMigration'
             open_build:
                 $ref: '#/definitions/WorkspaceOpenBuild'
             preparing_agreements:
@@ -69824,6 +72114,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
+                    strategy: migrate_first
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
                 - action: none
@@ -69835,6 +72126,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
+                    strategy: migrate_first
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
             initializing_phase: Suscipit odit dicta repellendus laborum.
@@ -69860,6 +72152,47 @@ definitions:
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
+            migration:
+                cleanup:
+                    approval:
+                        type: available
+                        value: {}
+                    base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    candidate:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_check:
+                            build_failed_packages:
+                                - Nihil minima maxime.
+                                - Ipsum quia sed qui.
+                                - Qui magni doloremque sint aliquid sed eaque.
+                            failed_packages:
+                                - failed_tests:
+                                    - Beatae ratione nesciunt et quis corporis.
+                                    - Est expedita quo consequatur distinctio.
+                                  package: l
+                                - failed_tests:
+                                    - Beatae ratione nesciunt et quis corporis.
+                                    - Est expedita quo consequatur distinctio.
+                                  package: l
+                            message: 6d7
+                            op_id: eb778733c9c313465bd83e234d9cafb8
+                            state: interrupted
+                        retired_files:
+                            - Alias repellendus recusandae.
+                            - Porro sit beatae.
+                        story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
+                        story_state: failed
+                    cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                    message: Harum aut nobis cumque expedita non.
+                    state: preparing
+                    worker_action: resume
+                feature_change_id: Et dolorem.
+                feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                migration_change_id: Consectetur consectetur sit vel voluptas.
+                migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                state: cleanup
+                target_branch: Id id a.
             open_build:
                 change_id: Velit autem assumenda minima odit omnis sint.
                 checked_slices: 292289553129682250
@@ -69961,38 +72294,16 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                      model: Ipsum assumenda ratione et ipsum.
-                      reply_to: 8299287873643414131
-                      sender: Eos saepe.
-                      sender_role: test_repair
-                      sent_at_ms: 9071424215917823520
-                      seq: 5256674202862748998
-                      target: Rerum vel aspernatur corrupti.
-                      text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
-                      mentions:
-                        - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                        - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                        - handle: hf7
-                          role: service
-                          service_key: Reiciendis vitae sed consequuntur.
-                        - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
@@ -70005,16 +72316,38 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: service
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                      model: Ipsum assumenda ratione et ipsum.
+                      reply_to: 8299287873643414131
+                      sender: Eos saepe.
+                      sender_role: test_repair
+                      sent_at_ms: 9071424215917823520
+                      seq: 5256674202862748998
+                      target: Rerum vel aspernatur corrupti.
+                      text: Occaecati ut quia laborum.
+                    - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
@@ -70043,7 +72376,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -70065,7 +72398,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: builder
+                      role: test_writer
                       service_key: cd
                       state: ended
                       terminal_managed: false

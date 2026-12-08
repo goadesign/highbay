@@ -78,6 +78,9 @@ type (
 		Plan verify.Plan `json:"plan"`
 		// StoryContext is immutable agreement evidence, separate from the run plan.
 		StoryContext StoryContext `json:"story_context"`
+		// ReplaysRunID names the accepted build run checked on another candidate
+		// for a separate repository operation. It never replaces a build run.
+		ReplaysRunID string `json:"replays_run_id,omitempty"`
 	}
 
 	// Result is the terminal outcome of a run, written once by its
@@ -252,6 +255,9 @@ func Start(
 	}
 	if !runIDPattern.MatchString(req.RunID) {
 		return 0, fmt.Errorf("run ID %q is not 32 lowercase hex characters", req.RunID)
+	}
+	if err := checkReplayIdentity(req); err != nil {
+		return 0, err
 	}
 	if req.Timeout < 0 {
 		return 0, fmt.Errorf("run timeout %s must not be negative", req.Timeout)
@@ -751,6 +757,9 @@ func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	if !runIDPattern.MatchString(req.RunID) || req.RunID != wantRunID {
 		return req, fmt.Errorf("decode run request: run_id %q does not match directory %q", req.RunID, wantRunID)
 	}
+	if err := checkReplayIdentity(req); err != nil {
+		return req, fmt.Errorf("decode run request: %w", err)
+	}
 	if strings.TrimSpace(req.Owner) == "" {
 		req.Owner = ""
 		return req, errors.New("decode run request: owner is required")
@@ -765,6 +774,15 @@ func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 		return req, errors.New("decode run request: only written-test runs may carry test-writer coverage evidence")
 	}
 	return req, nil
+}
+
+// checkReplayIdentity requires a replay to name a separate accepted Story run.
+func checkReplayIdentity(req Request) error {
+	if req.ReplaysRunID != "" && (req.ReplaysRunID == req.RunID ||
+		!runIDPattern.MatchString(req.ReplaysRunID) || req.StoryContext.State != StoryRecorded) {
+		return errors.New("a replay must name a separate run and record its accepted Story")
+	}
+	return nil
 }
 
 // writeJSON writes v to dir/name atomically: a temporary file is written,
@@ -877,8 +895,8 @@ func stopOnRequest(pgid int, timeout time.Duration, signals <-chan os.Signal, ex
 	}
 }
 
-// publishedRequests reads every published request.json under root, in one
-// pass, and returns those keep accepts. A missing root returns nil, nil; a
+// publishedRequests reads published build and standalone runs under root in one
+// pass and returns those keep accepts. Replays are read by exact ID. A missing root returns nil, nil; a
 // run directory without request.json is skipped as not yet published; any
 // other unreadable or invalid request.json fails the read.
 func publishedRequests(root string, keep func(Request) bool) ([]Request, error) {
@@ -901,7 +919,7 @@ func publishedRequests(root string, keep func(Request) bool) ([]Request, error) 
 		if err != nil {
 			return nil, err
 		}
-		if keep(req) {
+		if req.ReplaysRunID == "" && keep(req) {
 			reqs = append(reqs, req)
 		}
 	}

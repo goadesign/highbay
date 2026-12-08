@@ -635,8 +635,8 @@ func validatejsonProjectTeamRoleTransport(value *jsonProjectTeamRoleTransport) (
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
 	}
 	if value.Role != nil {
-		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair" || *value.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	return err
@@ -794,8 +794,8 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if value.Role != nil {
-		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair" || *value.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	if value.ServiceKey != nil {
@@ -1009,8 +1009,8 @@ func validateProjectStatusOriginal(value *ProjectStatus) (err error) {
 
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
-	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
@@ -1079,8 +1079,8 @@ func validateProjectTeamOriginal(value *ProjectTeam) (err error) {
 
 // validateProjectTeamRoleOriginal checks the original typed value before JSON conversion.
 func validateProjectTeamRoleOriginal(value *ProjectTeamRole) (err error) {
-	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
 	return err
 }

@@ -255,11 +255,13 @@ func briefMethods() {
 		})
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
+		Error("unprocessable", ErrorResult, "The owner selected migration before this feature can be read for design.")
 		Tool("get_brief", "Read the person's original words and local attachment paths for a change.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
 	Method("record_brief_outcomes", func() {
@@ -273,12 +275,14 @@ func briefMethods() {
 		Result(BriefOutcomes)
 		Error("not_found", ErrorResult, "The Architect has no saved brief with this change ID.")
 		Error("conflict", ErrorResult, "Another outcome report replaced the one named by the request, or the brief already has a proposal.")
+		Error("unprocessable", ErrorResult, "The owner must finish migration and start the saved feature before the Architect can report its outcomes.")
 		Tool("record_brief_outcomes", "Save the scope and outcomes to show on the brief. Pass the current outcomes revision from get_brief, or zero for the first report. Read the brief again after a conflict if a first proposal has not been saved.")
 		HTTP(func() {
 			PUT("/changes/briefs/{change_id}/outcomes")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
 }

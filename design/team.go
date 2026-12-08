@@ -7,7 +7,7 @@ import . "goa.design/goa/v3/dsl"
 // projectAgentRole keeps observed agents and their terminal endpoints on the
 // same role set, including roles whose launch belongs to a separate workflow.
 func projectAgentRole() {
-	Enum("guide", "skeptic", "builder", "test_writer", "test_repair")
+	Enum("guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup")
 }
 
 // ManagedAgentLaunch is the selection used to start one managed terminal.
@@ -76,7 +76,7 @@ var TeamMessageMention = Type("TeamMessageMention", func() {
 	Description("One @handle token in a TeamMessage resolved by the project server to its team role.")
 	Attribute("handle", String, "Exact Chorus handle mentioned after '@' in text.", func() { MinLength(1) })
 	Attribute("role", String, "Project role of the mentioned handle for UI presentation.", func() {
-		Enum("you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service")
+		Enum("you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service")
 	})
 	Attribute("service_key", String, "Assigned service key when the mentioned handle is a service-scoped Builder.")
 	Required("handle", "role")
@@ -90,7 +90,7 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("seq", Int, "Monotonic sequence number within target.", func() { Minimum(1) })
 	Attribute("sender", String, "Chorus handle of the sender.")
 	Attribute("sender_role", String, "Project role of the sender for UI presentation.", func() {
-		Enum("you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer")
+		Enum("you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service", "peer")
 	})
 	Attribute("model", String, "Reported model or participant kind (for example human, service, or model name).")
 	Attribute("text", String, "Markdown message text.")

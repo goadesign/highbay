@@ -13,6 +13,7 @@ import (
 func (c *ControlPlane) resumeFirstUseWork() {
 	c.resumeRepositoryBriefs()
 	c.resumeTestRepair()
+	c.resumeLegacyCleanup()
 }
 
 // resumeTestRepair keeps checked evidence on disk and settles abandoned
@@ -35,7 +36,7 @@ func (c *ControlPlane) resumeTestRepair() {
 			otel.Handle(err)
 			return
 		}
-		c.startTestRepairTask(c.serverCtx, func(ctx context.Context) { c.prepareTestRepair(ctx, repair) })
+		c.startRepositoryWork(c.serverCtx, string(repair.ID), func(ctx context.Context) { c.prepareTestRepair(ctx, repair) })
 	case "checking":
 		repair.State = "interrupted"
 		repair.Message = "The repair check was interrupted. Start the same repair again to resume checking this candidate."

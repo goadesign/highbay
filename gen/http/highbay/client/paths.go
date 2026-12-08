@@ -294,6 +294,46 @@ func RecordBriefOutcomesHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/briefs/%v/outcomes", changeID)
 }
 
+// BeginMigrationChangeHighbayPath returns the URL path to the highbay service begin_migration_change HTTP endpoint.
+func BeginMigrationChangeHighbayPath() string {
+	return "/changes/migration"
+}
+
+// SkipLegacyCleanupHighbayPath returns the URL path to the highbay service skip_legacy_cleanup HTTP endpoint.
+func SkipLegacyCleanupHighbayPath(featureChangeID string) string {
+	return fmt.Sprintf("/workspace/adoption/migrations/%v/skip-cleanup", featureChangeID)
+}
+
+// StartLegacyCleanupHighbayPath returns the URL path to the highbay service start_legacy_cleanup HTTP endpoint.
+func StartLegacyCleanupHighbayPath(featureChangeID string) string {
+	return fmt.Sprintf("/workspace/adoption/migrations/%v/cleanup", featureChangeID)
+}
+
+// ApproveLegacyCleanupHighbayPath returns the URL path to the highbay service approve_legacy_cleanup HTTP endpoint.
+func ApproveLegacyCleanupHighbayPath(cleanupID string) string {
+	return fmt.Sprintf("/workspace/adoption/cleanups/%v/approve", cleanupID)
+}
+
+// DiscardLegacyCleanupHighbayPath returns the URL path to the highbay service discard_legacy_cleanup HTTP endpoint.
+func DiscardLegacyCleanupHighbayPath(cleanupID string) string {
+	return fmt.Sprintf("/workspace/adoption/cleanups/%v/discard", cleanupID)
+}
+
+// GetLegacyCleanupDiffHighbayPath returns the URL path to the highbay service get_legacy_cleanup_diff HTTP endpoint.
+func GetLegacyCleanupDiffHighbayPath(cleanupID string) string {
+	return fmt.Sprintf("/workspace/adoption/cleanups/%v/diff", cleanupID)
+}
+
+// GetLegacyCleanupAssignmentHighbayPath returns the URL path to the highbay service get_legacy_cleanup_assignment HTTP endpoint.
+func GetLegacyCleanupAssignmentHighbayPath() string {
+	return "/workspace/adoption/cleanup-assignment"
+}
+
+// CheckLegacyCleanupHighbayPath returns the URL path to the highbay service check_legacy_cleanup HTTP endpoint.
+func CheckLegacyCleanupHighbayPath() string {
+	return "/workspace/adoption/cleanup-assignment/check"
+}
+
 // StartTestRepairHighbayPath returns the URL path to the highbay service start_test_repair HTTP endpoint.
 func StartTestRepairHighbayPath() string {
 	return "/workspace/adoption/repairs"

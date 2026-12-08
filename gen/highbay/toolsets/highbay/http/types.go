@@ -141,6 +141,51 @@ type (
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
 	}
+	// BeginMigrationChangePayloadTransport is the internal JSON transport type for BeginMigrationChangePayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BeginMigrationChangePayloadTransport struct {
+		// The feature identified in the migration notice.
+		QueuedChangeID *string `json:"queued_change_id"`
+		// Describe the existing behavior this migration must preserve.
+		Brief *string `json:"brief"`
+	}
+	// BeginMigrationChangeResultTransport is the internal JSON transport type for BeginMigrationChangeResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BeginMigrationChangeResultTransport struct {
+		// Server-issued identity to name in propose_change.
+		ChangeID *string `json:"change_id"`
+		// Current setup and next action for a first-use repository.
+		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	}
+	// CheckLegacyCleanupPayloadTransport is the internal JSON transport type for CheckLegacyCleanupPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	CheckLegacyCleanupPayloadTransport struct {
+	}
+	// CheckLegacyCleanupResultTransport is the internal JSON transport type for CheckLegacyCleanupResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	CheckLegacyCleanupResultTransport struct {
+		// Physical folder of the selected Go module in the isolated checkout.
+		Folder *string `json:"folder"`
+		// Private branch assigned to this worker.
+		Branch *string `json:"branch"`
+		// Repository commit from before migration; cleanup can retire only files that
+		// existed here.
+		StartingCommit *RepositoryCommitTransport `json:"starting_commit"`
+		// Verified migration commit used as the cleanup's single parent.
+		MigrationCommit *RepositoryCommitTransport `json:"migration_commit"`
+		// Current progress of the task.
+		State *LegacyCleanupStateTransport `json:"state"`
+		// Worker-facing check results for the latest checked commit.
+		Candidate *LegacyCleanupCandidateTransport `json:"candidate,omitempty"`
+	}
 	// CheckProjectPayloadTransport is the internal JSON transport type for CheckProjectPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -722,6 +767,31 @@ type (
 		// The change owner's current Design updates history, available when the user
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
+	}
+	// GetLegacyCleanupAssignmentPayloadTransport is the internal JSON transport type for GetLegacyCleanupAssignmentPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetLegacyCleanupAssignmentPayloadTransport struct {
+	}
+	// GetLegacyCleanupAssignmentResultTransport is the internal JSON transport type for GetLegacyCleanupAssignmentResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetLegacyCleanupAssignmentResultTransport struct {
+		// Physical folder of the selected Go module in the isolated checkout.
+		Folder *string `json:"folder"`
+		// Private branch assigned to this worker.
+		Branch *string `json:"branch"`
+		// Repository commit from before migration; cleanup can retire only files that
+		// existed here.
+		StartingCommit *RepositoryCommitTransport `json:"starting_commit"`
+		// Verified migration commit used as the cleanup's single parent.
+		MigrationCommit *RepositoryCommitTransport `json:"migration_commit"`
+		// Current progress of the task.
+		State *LegacyCleanupStateTransport `json:"state"`
+		// Worker-facing check results for the latest checked commit.
+		Candidate *LegacyCleanupCandidateTransport `json:"candidate,omitempty"`
 	}
 	// GetLiveTargetPayloadTransport is the internal JSON transport type for GetLiveTargetPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2067,6 +2137,9 @@ type (
 		State *string `json:"state"`
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
+		// Required for an existing Go module outside Golden Path. Omit for a Golden
+		// Path repository.
+		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
 	}
@@ -2878,6 +2951,27 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir *string `json:"package_dir"`
 	}
+	// LegacyCleanupCandidateTransport is the internal JSON transport type for LegacyCleanupCandidateTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	LegacyCleanupCandidateTransport struct {
+		// Cleanup commit whose results are shown.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Module-relative paths this commit deletes.
+		RetiredFiles []string `json:"retired_files"`
+		// Result of running the selected Go module's tests with this cleanup.
+		ModuleCheck *RepairCheckTransport `json:"module_check"`
+		// Verification run of the original migration Story on this cleanup commit.
+		StoryRunID *string `json:"story_run_id,omitempty"`
+		// Outcome of executing the accepted migration verification inputs.
+		StoryState *string `json:"story_state"`
+	}
+	// LegacyCleanupStateTransport is the internal JSON transport type for LegacyCleanupStateTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	LegacyCleanupStateTransport string
 	// LivePromptTransport is the internal JSON transport type for LivePromptTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3148,6 +3242,22 @@ type (
 		// Brief outcome or recovery instruction, when the check has stopped.
 		Message *string `json:"message,omitempty"`
 	}
+	// RepairCheckTransport is the internal JSON transport type for RepairCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepairCheckTransport struct {
+		// Packages that ran and failed.
+		FailedPackages []*TestPackageFailureTransport `json:"failed_packages"`
+		// Test packages that could not build against the checked source.
+		BuildFailedPackages []string `json:"build_failed_packages"`
+		// Identifier to pass to read_check_output.
+		OpID *string `json:"op_id"`
+		// Result of the check or the reason it could not produce a complete verdict.
+		State *string `json:"state"`
+		// Brief outcome or recovery instruction, when the check has stopped.
+		Message *string `json:"message,omitempty"`
+	}
 	// ReportedDesignUpdateObstacleCannotApplyTransport is the internal JSON transport type for ReportedDesignUpdateObstacleCannotApplyTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3240,9 +3350,17 @@ type (
 	RepositoryScopeTransport struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
+		// Required for an existing Go module outside Golden Path. Omit for a Golden
+		// Path repository.
+		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
 	}
+	// RepositoryStrategyTransport is the internal JSON transport type for RepositoryStrategyTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryStrategyTransport string
 	// RequiredTestTransport is the internal JSON transport type for RequiredTestTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4251,6 +4369,16 @@ type (
 		// Plain-language interaction or outcome the writer says exercises these
 		// requirements. The person reads it in Validate and the merged design.
 		Explanation *string `json:"explanation"`
+	}
+	// TestPackageFailureTransport is the internal JSON transport type for TestPackageFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestPackageFailureTransport struct {
+		// Import path named in the Go test result.
+		Package *string `json:"package"`
+		// Failing test names. Empty when Go reports only a package failure.
+		FailedTests []string `json:"failed_tests"`
 	}
 	// TestRepairProgressTransport is the internal JSON transport type for TestRepairProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON

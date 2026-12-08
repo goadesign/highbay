@@ -44,7 +44,11 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		}
 		action := genhighbay.BriefAction("none")
 		if err == nil && c.initPhase.Load() == nil {
-			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption)
+			var migration *genhighbay.RepositoryMigration
+			if overview.Migration != nil && overview.Migration.FeatureChangeID == row.ChangeID {
+				migration = overview.Migration
+			}
+			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption, migration)
 		}
 		row.Action = &action
 	}
@@ -57,6 +61,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
 		TestRepair:     state.testRepair,
+		Migration:      state.migration,
 		Designing:      []*genhighbay.WorkspaceChange{},
 		ReadyProposals: []*genhighbay.WorkspaceProposal{},
 		Merged:         nonNilSlice(state.mergedChanges), Waiting: []*genhighbay.WorkspaceAttention{},

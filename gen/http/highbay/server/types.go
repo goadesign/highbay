@@ -397,6 +397,9 @@ type StartRepositoryBriefRequestBody struct {
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -406,6 +409,9 @@ type StartRepositoryBriefRequestBody struct {
 type StartSavedRepositoryBriefRequestBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -425,6 +431,22 @@ type RecordBriefOutcomesRequestBody struct {
 	PreviousRevision *int64 `form:"previous_revision,omitempty" json:"previous_revision,omitempty" xml:"previous_revision,omitempty"`
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirectionRequestBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
+}
+
+// BeginMigrationChangeRequestBody is the type of the "highbay" service
+// "begin_migration_change" endpoint HTTP request body.
+type BeginMigrationChangeRequestBody struct {
+	// The feature identified in the migration notice.
+	QueuedChangeID *string `form:"queued_change_id,omitempty" json:"queued_change_id,omitempty" xml:"queued_change_id,omitempty"`
+	// Describe the existing behavior this migration must preserve.
+	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
+}
+
+// ApproveLegacyCleanupRequestBody is the type of the "highbay" service
+// "approve_legacy_cleanup" endpoint HTTP request body.
+type ApproveLegacyCleanupRequestBody struct {
+	// Exact cleanup commit the owner inspected.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 }
 
 // StartTestRepairRequestBody is the type of the "highbay" service
@@ -1777,6 +1799,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
@@ -1967,6 +1992,143 @@ type RecordBriefOutcomesResponseBody struct {
 	Revision int64 `form:"revision" json:"revision" xml:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
+}
+
+// BeginMigrationChangeResponseBody is the type of the "highbay" service
+// "begin_migration_change" endpoint HTTP response body.
+type BeginMigrationChangeResponseBody struct {
+	// Server-issued identity to name in propose_change.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Current setup and next action for a first-use repository.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+}
+
+// SkipLegacyCleanupResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body.
+type SkipLegacyCleanupResponseBody struct {
+	// The original feature whose words and files remain saved.
+	FeatureChangeID string `form:"feature_change_id" json:"feature_change_id" xml:"feature_change_id"`
+	// The separate change that adopts the existing behavior once the Architect
+	// frames it.
+	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
+	// Commit whose existing behavior the migration must preserve.
+	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
+	// The original local branch the owner selected for migration.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Commit where the migration landed and from which the owner can start cleanup
+	// or skip it.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Commit recorded after cleanup settles. The owner can start the feature when
+	// this commit is checked out on the target branch.
+	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
+	// The isolated cleanup attempt after the owner starts one.
+	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// Outstanding migration work before the saved feature can start.
+	State string `form:"state" json:"state" xml:"state"`
+}
+
+// StartLegacyCleanupResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body.
+type StartLegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// Current progress of the isolated cleanup.
+	State string `form:"state" json:"state" xml:"state"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// ApproveLegacyCleanupResponseBody is the type of the "highbay" service
+// "approve_legacy_cleanup" endpoint HTTP response body.
+type ApproveLegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// Current progress of the isolated cleanup.
+	State string `form:"state" json:"state" xml:"state"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// DiscardLegacyCleanupResponseBody is the type of the "highbay" service
+// "discard_legacy_cleanup" endpoint HTTP response body.
+type DiscardLegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// Current progress of the isolated cleanup.
+	State string `form:"state" json:"state" xml:"state"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// GetLegacyCleanupDiffResponseBody is the type of the "highbay" service
+// "get_legacy_cleanup_diff" endpoint HTTP response body.
+type GetLegacyCleanupDiffResponseBody struct {
+	// Candidate these diff bytes describe.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Page of the diff from the starting commit.
+	Text string `form:"text" json:"text" xml:"text"`
+	// Cursor for the next page of this same candidate's diff.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetLegacyCleanupAssignmentResponseBody is the type of the "highbay" service
+// "get_legacy_cleanup_assignment" endpoint HTTP response body.
+type GetLegacyCleanupAssignmentResponseBody struct {
+	// Physical folder of the selected Go module in the isolated checkout.
+	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// Private branch assigned to this worker.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Repository commit from before migration; cleanup can retire only files that
+	// existed here.
+	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
+	// Verified migration commit used as the cleanup's single parent.
+	MigrationCommit string `form:"migration_commit" json:"migration_commit" xml:"migration_commit"`
+	// Current progress of the task.
+	State string `form:"state" json:"state" xml:"state"`
+	// Worker-facing check results for the latest checked commit.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+}
+
+// CheckLegacyCleanupResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body.
+type CheckLegacyCleanupResponseBody struct {
+	// Physical folder of the selected Go module in the isolated checkout.
+	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// Private branch assigned to this worker.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Repository commit from before migration; cleanup can retire only files that
+	// existed here.
+	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
+	// Verified migration commit used as the cleanup's single parent.
+	MigrationCommit string `form:"migration_commit" json:"migration_commit" xml:"migration_commit"`
+	// Current progress of the task.
+	State string `form:"state" json:"state" xml:"state"`
+	// Worker-facing check results for the latest checked commit.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 }
 
 // StartTestRepairResponseBody is the type of the "highbay" service
@@ -2336,6 +2498,9 @@ type DeferProposalResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // AddToBuildResponseBody is the type of the "highbay" service "add_to_build"
@@ -2509,6 +2674,9 @@ type SetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // RestoreSetAsideChangeResponseBody is the type of the "highbay" service
@@ -2562,6 +2730,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // RebuildFromScratchResponseBody is the type of the "highbay" service
@@ -6955,6 +7126,24 @@ type GetBriefNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetBriefUnprocessableResponseBody is the type of the "highbay" service
+// "get_brief" endpoint HTTP response body for the "unprocessable" error.
+type GetBriefUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetBriefForbiddenResponseBody is the type of the "highbay" service
 // "get_brief" endpoint HTTP response body for the "forbidden" error.
 type GetBriefForbiddenResponseBody struct {
@@ -7010,10 +7199,552 @@ type RecordBriefOutcomesConflictResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RecordBriefOutcomesUnprocessableResponseBody is the type of the "highbay"
+// service "record_brief_outcomes" endpoint HTTP response body for the
+// "unprocessable" error.
+type RecordBriefOutcomesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // RecordBriefOutcomesForbiddenResponseBody is the type of the "highbay"
 // service "record_brief_outcomes" endpoint HTTP response body for the
 // "forbidden" error.
 type RecordBriefOutcomesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// BeginMigrationChangeNotFoundResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "not_found" error.
+type BeginMigrationChangeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// BeginMigrationChangeConflictResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "conflict" error.
+type BeginMigrationChangeConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// BeginMigrationChangeUnprocessableResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "unprocessable" error.
+type BeginMigrationChangeUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// BeginMigrationChangeForbiddenResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "forbidden" error.
+type BeginMigrationChangeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SkipLegacyCleanupNotFoundResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body for the "not_found" error.
+type SkipLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SkipLegacyCleanupConflictResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body for the "conflict" error.
+type SkipLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SkipLegacyCleanupForbiddenResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body for the "forbidden" error.
+type SkipLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartLegacyCleanupNotFoundResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body for the "not_found" error.
+type StartLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartLegacyCleanupConflictResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body for the "conflict" error.
+type StartLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartLegacyCleanupUnavailableResponseBody is the type of the "highbay"
+// service "start_legacy_cleanup" endpoint HTTP response body for the
+// "unavailable" error.
+type StartLegacyCleanupUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartLegacyCleanupForbiddenResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body for the "forbidden" error.
+type StartLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveLegacyCleanupNotFoundResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "not_found" error.
+type ApproveLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveLegacyCleanupConflictResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "conflict" error.
+type ApproveLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveLegacyCleanupUnprocessableResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "unprocessable" error.
+type ApproveLegacyCleanupUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveLegacyCleanupForbiddenResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "forbidden" error.
+type ApproveLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DiscardLegacyCleanupNotFoundResponseBody is the type of the "highbay"
+// service "discard_legacy_cleanup" endpoint HTTP response body for the
+// "not_found" error.
+type DiscardLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DiscardLegacyCleanupConflictResponseBody is the type of the "highbay"
+// service "discard_legacy_cleanup" endpoint HTTP response body for the
+// "conflict" error.
+type DiscardLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DiscardLegacyCleanupForbiddenResponseBody is the type of the "highbay"
+// service "discard_legacy_cleanup" endpoint HTTP response body for the
+// "forbidden" error.
+type DiscardLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupDiffNotFoundResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "not_found" error.
+type GetLegacyCleanupDiffNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupDiffUnprocessableResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetLegacyCleanupDiffUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupDiffUnavailableResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "unavailable" error.
+type GetLegacyCleanupDiffUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupDiffForbiddenResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "forbidden" error.
+type GetLegacyCleanupDiffForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupAssignmentNotFoundResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_assignment" endpoint HTTP response body for the
+// "not_found" error.
+type GetLegacyCleanupAssignmentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupAssignmentForbiddenResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_assignment" endpoint HTTP response body for the
+// "forbidden" error.
+type GetLegacyCleanupAssignmentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckLegacyCleanupNotFoundResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body for the "not_found" error.
+type CheckLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckLegacyCleanupConflictResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body for the "conflict" error.
+type CheckLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckLegacyCleanupUnprocessableResponseBody is the type of the "highbay"
+// service "check_legacy_cleanup" endpoint HTTP response body for the
+// "unprocessable" error.
+type CheckLegacyCleanupUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckLegacyCleanupForbiddenResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body for the "forbidden" error.
+type CheckLegacyCleanupForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -11371,6 +12102,9 @@ type BriefDeliveryResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -11756,6 +12490,63 @@ type RepairApprovalUnavailableResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
+// RepositoryMigrationResponseBody is used to define fields on response body
+// types.
+type RepositoryMigrationResponseBody struct {
+	// The original feature whose words and files remain saved.
+	FeatureChangeID string `form:"feature_change_id" json:"feature_change_id" xml:"feature_change_id"`
+	// The separate change that adopts the existing behavior once the Architect
+	// frames it.
+	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
+	// Commit whose existing behavior the migration must preserve.
+	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
+	// The original local branch the owner selected for migration.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Commit where the migration landed and from which the owner can start cleanup
+	// or skip it.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Commit recorded after cleanup settles. The owner can start the feature when
+	// this commit is checked out on the target branch.
+	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
+	// The isolated cleanup attempt after the owner starts one.
+	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// Outstanding migration work before the saved feature can start.
+	State string `form:"state" json:"state" xml:"state"`
+}
+
+// LegacyCleanupResponseBody is used to define fields on response body types.
+type LegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// Current progress of the isolated cleanup.
+	State string `form:"state" json:"state" xml:"state"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// LegacyCleanupCandidateResponseBody is used to define fields on response body
+// types.
+type LegacyCleanupCandidateResponseBody struct {
+	// Cleanup commit whose results are shown.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Module-relative paths this commit deletes.
+	RetiredFiles []string `form:"retired_files" json:"retired_files" xml:"retired_files"`
+	// Result of running the selected Go module's tests with this cleanup.
+	ModuleCheck *RepairCheckResponseBody `form:"module_check" json:"module_check" xml:"module_check"`
+	// Verification run of the original migration Story on this cleanup commit.
+	StoryRunID *string `form:"story_run_id,omitempty" json:"story_run_id,omitempty" xml:"story_run_id,omitempty"`
+	// Outcome of executing the accepted migration verification inputs.
+	StoryState string `form:"story_state" json:"story_state" xml:"story_state"`
+}
+
 // ChangeSummaryResponseBody is used to define fields on response body types.
 type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
@@ -11885,6 +12676,9 @@ type ArchitectBriefFileResponseBody struct {
 type RepositoryScopeResponseBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -16748,6 +17542,164 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateWorkResponseBodyKindIdle),
 			string(DesignUpdateWorkResponseBodyKindWaiting),
 			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	}
+	return nil
+}
+
+// LegacyCleanupApprovalResponseBody holds exactly one of its branch values.
+type LegacyCleanupApprovalResponseBody struct {
+	kind        LegacyCleanupApprovalResponseBodyKind
+	available   *RepairApprovalAvailableResponseBody
+	unavailable *RepairApprovalUnavailableResponseBody
+}
+
+// LegacyCleanupApprovalResponseBodyKind records which LegacyCleanupApprovalResponseBody branch is selected.
+type LegacyCleanupApprovalResponseBodyKind string
+
+const (
+	// LegacyCleanupApprovalResponseBodyKindAvailable identifies the available branch.
+	LegacyCleanupApprovalResponseBodyKindAvailable LegacyCleanupApprovalResponseBodyKind = "available"
+	// LegacyCleanupApprovalResponseBodyKindUnavailable identifies the unavailable branch.
+	LegacyCleanupApprovalResponseBodyKindUnavailable LegacyCleanupApprovalResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u LegacyCleanupApprovalResponseBody) Kind() LegacyCleanupApprovalResponseBodyKind {
+	return u.kind
+}
+
+// NewLegacyCleanupApprovalResponseBodyAvailable constructs LegacyCleanupApprovalResponseBody with the available branch set.
+func NewLegacyCleanupApprovalResponseBodyAvailable(v *RepairApprovalAvailableResponseBody) LegacyCleanupApprovalResponseBody {
+	return LegacyCleanupApprovalResponseBody{
+		kind:      LegacyCleanupApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u LegacyCleanupApprovalResponseBody) AsAvailable() (_ *RepairApprovalAvailableResponseBody, ok bool) {
+	if u.kind != LegacyCleanupApprovalResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *LegacyCleanupApprovalResponseBody) SetAvailable(v *RepairApprovalAvailableResponseBody) {
+	*u = LegacyCleanupApprovalResponseBody{
+		kind:      LegacyCleanupApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewLegacyCleanupApprovalResponseBodyUnavailable constructs LegacyCleanupApprovalResponseBody with the unavailable branch set.
+func NewLegacyCleanupApprovalResponseBodyUnavailable(v *RepairApprovalUnavailableResponseBody) LegacyCleanupApprovalResponseBody {
+	return LegacyCleanupApprovalResponseBody{
+		kind:        LegacyCleanupApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u LegacyCleanupApprovalResponseBody) AsUnavailable() (_ *RepairApprovalUnavailableResponseBody, ok bool) {
+	if u.kind != LegacyCleanupApprovalResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *LegacyCleanupApprovalResponseBody) SetUnavailable(v *RepairApprovalUnavailableResponseBody) {
+	*u = LegacyCleanupApprovalResponseBody{
+		kind:        LegacyCleanupApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u LegacyCleanupApprovalResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u LegacyCleanupApprovalResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(LegacyCleanupApprovalResponseBodyKindAvailable),
+			string(LegacyCleanupApprovalResponseBodyKindUnavailable),
+		})
+	case LegacyCleanupApprovalResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "LegacyCleanupApprovalResponseBody")
+		}
+		return u.available, nil
+	case LegacyCleanupApprovalResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "LegacyCleanupApprovalResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(LegacyCleanupApprovalResponseBodyKindAvailable),
+			string(LegacyCleanupApprovalResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u LegacyCleanupApprovalResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *LegacyCleanupApprovalResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "LegacyCleanupApprovalResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(LegacyCleanupApprovalResponseBodyKindAvailable):
+		var v *RepairApprovalAvailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(LegacyCleanupApprovalResponseBodyKindUnavailable):
+		var v *RepairApprovalUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "LegacyCleanupApprovalResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(LegacyCleanupApprovalResponseBodyKindAvailable),
+			string(LegacyCleanupApprovalResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -22231,6 +23183,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.Migration != nil {
+		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
+	}
 	return body
 }
 
@@ -22488,6 +23443,200 @@ func NewRecordBriefOutcomesResponseBody(res *highbay.BriefOutcomes) *RecordBrief
 	}
 	if res.Direction != nil {
 		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionResponseBody(res.Direction)
+	}
+	return body
+}
+
+// NewBeginMigrationChangeResponseBody builds the HTTP response body from the
+// result of the "begin_migration_change" endpoint of the "highbay" service.
+func NewBeginMigrationChangeResponseBody(res *highbay.BegunChange) *BeginMigrationChangeResponseBody {
+	body := &BeginMigrationChangeResponseBody{
+		ChangeID: res.ChangeID,
+	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
+	return body
+}
+
+// NewSkipLegacyCleanupResponseBody builds the HTTP response body from the
+// result of the "skip_legacy_cleanup" endpoint of the "highbay" service.
+func NewSkipLegacyCleanupResponseBody(res *highbay.RepositoryMigration) *SkipLegacyCleanupResponseBody {
+	body := &SkipLegacyCleanupResponseBody{
+		FeatureChangeID:   res.FeatureChangeID,
+		MigrationChangeID: res.MigrationChangeID,
+		StartingCommit:    string(res.StartingCommit),
+		TargetBranch:      res.TargetBranch,
+		State:             res.State,
+	}
+	if res.MigrationCommit != nil {
+		migrationCommit := string(*res.MigrationCommit)
+		body.MigrationCommit = &migrationCommit
+	}
+	if res.FeatureCommit != nil {
+		featureCommit := string(*res.FeatureCommit)
+		body.FeatureCommit = &featureCommit
+	}
+	if res.Cleanup != nil {
+		body.Cleanup = marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(res.Cleanup)
+	}
+	return body
+}
+
+// NewStartLegacyCleanupResponseBody builds the HTTP response body from the
+// result of the "start_legacy_cleanup" endpoint of the "highbay" service.
+func NewStartLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *StartLegacyCleanupResponseBody {
+	body := &StartLegacyCleanupResponseBody{
+		CleanupID:    string(res.CleanupID),
+		State:        string(res.State),
+		BaseCommit:   string(res.BaseCommit),
+		WorkerAction: string(res.WorkerAction),
+		Message:      res.Message,
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
+	}
+	if res.Approval.Kind() != "" {
+		switch string(res.Approval.Kind()) {
+		case "available":
+			actual, _ := res.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			body.Approval = u
+		case "unavailable":
+			actual, _ := res.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			body.Approval = u
+		}
+	}
+	return body
+}
+
+// NewApproveLegacyCleanupResponseBody builds the HTTP response body from the
+// result of the "approve_legacy_cleanup" endpoint of the "highbay" service.
+func NewApproveLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *ApproveLegacyCleanupResponseBody {
+	body := &ApproveLegacyCleanupResponseBody{
+		CleanupID:    string(res.CleanupID),
+		State:        string(res.State),
+		BaseCommit:   string(res.BaseCommit),
+		WorkerAction: string(res.WorkerAction),
+		Message:      res.Message,
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
+	}
+	if res.Approval.Kind() != "" {
+		switch string(res.Approval.Kind()) {
+		case "available":
+			actual, _ := res.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			body.Approval = u
+		case "unavailable":
+			actual, _ := res.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			body.Approval = u
+		}
+	}
+	return body
+}
+
+// NewDiscardLegacyCleanupResponseBody builds the HTTP response body from the
+// result of the "discard_legacy_cleanup" endpoint of the "highbay" service.
+func NewDiscardLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *DiscardLegacyCleanupResponseBody {
+	body := &DiscardLegacyCleanupResponseBody{
+		CleanupID:    string(res.CleanupID),
+		State:        string(res.State),
+		BaseCommit:   string(res.BaseCommit),
+		WorkerAction: string(res.WorkerAction),
+		Message:      res.Message,
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
+	}
+	if res.Approval.Kind() != "" {
+		switch string(res.Approval.Kind()) {
+		case "available":
+			actual, _ := res.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			body.Approval = u
+		case "unavailable":
+			actual, _ := res.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			body.Approval = u
+		}
+	}
+	return body
+}
+
+// NewGetLegacyCleanupDiffResponseBody builds the HTTP response body from the
+// result of the "get_legacy_cleanup_diff" endpoint of the "highbay" service.
+func NewGetLegacyCleanupDiffResponseBody(res *highbay.RepairDiffPage) *GetLegacyCleanupDiffResponseBody {
+	body := &GetLegacyCleanupDiffResponseBody{
+		CandidateCommit: string(res.CandidateCommit),
+		Text:            res.Text,
+		NextCursor:      res.NextCursor,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupAssignmentResponseBody builds the HTTP response body from
+// the result of the "get_legacy_cleanup_assignment" endpoint of the "highbay"
+// service.
+func NewGetLegacyCleanupAssignmentResponseBody(res *highbay.LegacyCleanupAssignment) *GetLegacyCleanupAssignmentResponseBody {
+	body := &GetLegacyCleanupAssignmentResponseBody{
+		Folder:          res.Folder,
+		Branch:          res.Branch,
+		StartingCommit:  string(res.StartingCommit),
+		MigrationCommit: string(res.MigrationCommit),
+		State:           string(res.State),
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
+	}
+	return body
+}
+
+// NewCheckLegacyCleanupResponseBody builds the HTTP response body from the
+// result of the "check_legacy_cleanup" endpoint of the "highbay" service.
+func NewCheckLegacyCleanupResponseBody(res *highbay.LegacyCleanupAssignment) *CheckLegacyCleanupResponseBody {
+	body := &CheckLegacyCleanupResponseBody{
+		Folder:          res.Folder,
+		Branch:          res.Branch,
+		StartingCommit:  string(res.StartingCommit),
+		MigrationCommit: string(res.MigrationCommit),
+		State:           string(res.State),
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
 	}
 	return body
 }
@@ -23138,6 +24287,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.Migration != nil {
+		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
+	}
 	return body
 }
 
@@ -23524,6 +24676,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.Migration != nil {
+		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
+	}
 	return body
 }
 
@@ -23679,6 +24834,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	}
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
+	}
+	if res.Migration != nil {
+		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
 	}
 	return body
 }
@@ -28155,6 +29313,20 @@ func NewGetBriefNotFoundResponseBody(res *goa.ServiceError) *GetBriefNotFoundRes
 	return body
 }
 
+// NewGetBriefUnprocessableResponseBody builds the HTTP response body from the
+// result of the "get_brief" endpoint of the "highbay" service.
+func NewGetBriefUnprocessableResponseBody(res *goa.ServiceError) *GetBriefUnprocessableResponseBody {
+	body := &GetBriefUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetBriefForbiddenResponseBody builds the HTTP response body from the
 // result of the "get_brief" endpoint of the "highbay" service.
 func NewGetBriefForbiddenResponseBody(res *goa.ServiceError) *GetBriefForbiddenResponseBody {
@@ -28199,11 +29371,439 @@ func NewRecordBriefOutcomesConflictResponseBody(res *goa.ServiceError) *RecordBr
 	return body
 }
 
+// NewRecordBriefOutcomesUnprocessableResponseBody builds the HTTP response
+// body from the result of the "record_brief_outcomes" endpoint of the
+// "highbay" service.
+func NewRecordBriefOutcomesUnprocessableResponseBody(res *goa.ServiceError) *RecordBriefOutcomesUnprocessableResponseBody {
+	body := &RecordBriefOutcomesUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewRecordBriefOutcomesForbiddenResponseBody builds the HTTP response body
 // from the result of the "record_brief_outcomes" endpoint of the "highbay"
 // service.
 func NewRecordBriefOutcomesForbiddenResponseBody(res *goa.ServiceError) *RecordBriefOutcomesForbiddenResponseBody {
 	body := &RecordBriefOutcomesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewBeginMigrationChangeNotFoundResponseBody builds the HTTP response body
+// from the result of the "begin_migration_change" endpoint of the "highbay"
+// service.
+func NewBeginMigrationChangeNotFoundResponseBody(res *goa.ServiceError) *BeginMigrationChangeNotFoundResponseBody {
+	body := &BeginMigrationChangeNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewBeginMigrationChangeConflictResponseBody builds the HTTP response body
+// from the result of the "begin_migration_change" endpoint of the "highbay"
+// service.
+func NewBeginMigrationChangeConflictResponseBody(res *goa.ServiceError) *BeginMigrationChangeConflictResponseBody {
+	body := &BeginMigrationChangeConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewBeginMigrationChangeUnprocessableResponseBody builds the HTTP response
+// body from the result of the "begin_migration_change" endpoint of the
+// "highbay" service.
+func NewBeginMigrationChangeUnprocessableResponseBody(res *goa.ServiceError) *BeginMigrationChangeUnprocessableResponseBody {
+	body := &BeginMigrationChangeUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewBeginMigrationChangeForbiddenResponseBody builds the HTTP response body
+// from the result of the "begin_migration_change" endpoint of the "highbay"
+// service.
+func NewBeginMigrationChangeForbiddenResponseBody(res *goa.ServiceError) *BeginMigrationChangeForbiddenResponseBody {
+	body := &BeginMigrationChangeForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSkipLegacyCleanupNotFoundResponseBody builds the HTTP response body from
+// the result of the "skip_legacy_cleanup" endpoint of the "highbay" service.
+func NewSkipLegacyCleanupNotFoundResponseBody(res *goa.ServiceError) *SkipLegacyCleanupNotFoundResponseBody {
+	body := &SkipLegacyCleanupNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSkipLegacyCleanupConflictResponseBody builds the HTTP response body from
+// the result of the "skip_legacy_cleanup" endpoint of the "highbay" service.
+func NewSkipLegacyCleanupConflictResponseBody(res *goa.ServiceError) *SkipLegacyCleanupConflictResponseBody {
+	body := &SkipLegacyCleanupConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSkipLegacyCleanupForbiddenResponseBody builds the HTTP response body from
+// the result of the "skip_legacy_cleanup" endpoint of the "highbay" service.
+func NewSkipLegacyCleanupForbiddenResponseBody(res *goa.ServiceError) *SkipLegacyCleanupForbiddenResponseBody {
+	body := &SkipLegacyCleanupForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartLegacyCleanupNotFoundResponseBody builds the HTTP response body from
+// the result of the "start_legacy_cleanup" endpoint of the "highbay" service.
+func NewStartLegacyCleanupNotFoundResponseBody(res *goa.ServiceError) *StartLegacyCleanupNotFoundResponseBody {
+	body := &StartLegacyCleanupNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartLegacyCleanupConflictResponseBody builds the HTTP response body from
+// the result of the "start_legacy_cleanup" endpoint of the "highbay" service.
+func NewStartLegacyCleanupConflictResponseBody(res *goa.ServiceError) *StartLegacyCleanupConflictResponseBody {
+	body := &StartLegacyCleanupConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartLegacyCleanupUnavailableResponseBody builds the HTTP response body
+// from the result of the "start_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewStartLegacyCleanupUnavailableResponseBody(res *goa.ServiceError) *StartLegacyCleanupUnavailableResponseBody {
+	body := &StartLegacyCleanupUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartLegacyCleanupForbiddenResponseBody builds the HTTP response body
+// from the result of the "start_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewStartLegacyCleanupForbiddenResponseBody(res *goa.ServiceError) *StartLegacyCleanupForbiddenResponseBody {
+	body := &StartLegacyCleanupForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveLegacyCleanupNotFoundResponseBody builds the HTTP response body
+// from the result of the "approve_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewApproveLegacyCleanupNotFoundResponseBody(res *goa.ServiceError) *ApproveLegacyCleanupNotFoundResponseBody {
+	body := &ApproveLegacyCleanupNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveLegacyCleanupConflictResponseBody builds the HTTP response body
+// from the result of the "approve_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewApproveLegacyCleanupConflictResponseBody(res *goa.ServiceError) *ApproveLegacyCleanupConflictResponseBody {
+	body := &ApproveLegacyCleanupConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveLegacyCleanupUnprocessableResponseBody builds the HTTP response
+// body from the result of the "approve_legacy_cleanup" endpoint of the
+// "highbay" service.
+func NewApproveLegacyCleanupUnprocessableResponseBody(res *goa.ServiceError) *ApproveLegacyCleanupUnprocessableResponseBody {
+	body := &ApproveLegacyCleanupUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveLegacyCleanupForbiddenResponseBody builds the HTTP response body
+// from the result of the "approve_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewApproveLegacyCleanupForbiddenResponseBody(res *goa.ServiceError) *ApproveLegacyCleanupForbiddenResponseBody {
+	body := &ApproveLegacyCleanupForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDiscardLegacyCleanupNotFoundResponseBody builds the HTTP response body
+// from the result of the "discard_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewDiscardLegacyCleanupNotFoundResponseBody(res *goa.ServiceError) *DiscardLegacyCleanupNotFoundResponseBody {
+	body := &DiscardLegacyCleanupNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDiscardLegacyCleanupConflictResponseBody builds the HTTP response body
+// from the result of the "discard_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewDiscardLegacyCleanupConflictResponseBody(res *goa.ServiceError) *DiscardLegacyCleanupConflictResponseBody {
+	body := &DiscardLegacyCleanupConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDiscardLegacyCleanupForbiddenResponseBody builds the HTTP response body
+// from the result of the "discard_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewDiscardLegacyCleanupForbiddenResponseBody(res *goa.ServiceError) *DiscardLegacyCleanupForbiddenResponseBody {
+	body := &DiscardLegacyCleanupForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupDiffNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_legacy_cleanup_diff" endpoint of the "highbay"
+// service.
+func NewGetLegacyCleanupDiffNotFoundResponseBody(res *goa.ServiceError) *GetLegacyCleanupDiffNotFoundResponseBody {
+	body := &GetLegacyCleanupDiffNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupDiffUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_legacy_cleanup_diff" endpoint of the
+// "highbay" service.
+func NewGetLegacyCleanupDiffUnprocessableResponseBody(res *goa.ServiceError) *GetLegacyCleanupDiffUnprocessableResponseBody {
+	body := &GetLegacyCleanupDiffUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupDiffUnavailableResponseBody builds the HTTP response body
+// from the result of the "get_legacy_cleanup_diff" endpoint of the "highbay"
+// service.
+func NewGetLegacyCleanupDiffUnavailableResponseBody(res *goa.ServiceError) *GetLegacyCleanupDiffUnavailableResponseBody {
+	body := &GetLegacyCleanupDiffUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupDiffForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_legacy_cleanup_diff" endpoint of the "highbay"
+// service.
+func NewGetLegacyCleanupDiffForbiddenResponseBody(res *goa.ServiceError) *GetLegacyCleanupDiffForbiddenResponseBody {
+	body := &GetLegacyCleanupDiffForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupAssignmentNotFoundResponseBody builds the HTTP response
+// body from the result of the "get_legacy_cleanup_assignment" endpoint of the
+// "highbay" service.
+func NewGetLegacyCleanupAssignmentNotFoundResponseBody(res *goa.ServiceError) *GetLegacyCleanupAssignmentNotFoundResponseBody {
+	body := &GetLegacyCleanupAssignmentNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupAssignmentForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_legacy_cleanup_assignment" endpoint of the
+// "highbay" service.
+func NewGetLegacyCleanupAssignmentForbiddenResponseBody(res *goa.ServiceError) *GetLegacyCleanupAssignmentForbiddenResponseBody {
+	body := &GetLegacyCleanupAssignmentForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckLegacyCleanupNotFoundResponseBody builds the HTTP response body from
+// the result of the "check_legacy_cleanup" endpoint of the "highbay" service.
+func NewCheckLegacyCleanupNotFoundResponseBody(res *goa.ServiceError) *CheckLegacyCleanupNotFoundResponseBody {
+	body := &CheckLegacyCleanupNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckLegacyCleanupConflictResponseBody builds the HTTP response body from
+// the result of the "check_legacy_cleanup" endpoint of the "highbay" service.
+func NewCheckLegacyCleanupConflictResponseBody(res *goa.ServiceError) *CheckLegacyCleanupConflictResponseBody {
+	body := &CheckLegacyCleanupConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckLegacyCleanupUnprocessableResponseBody builds the HTTP response body
+// from the result of the "check_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewCheckLegacyCleanupUnprocessableResponseBody(res *goa.ServiceError) *CheckLegacyCleanupUnprocessableResponseBody {
+	body := &CheckLegacyCleanupUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckLegacyCleanupForbiddenResponseBody builds the HTTP response body
+// from the result of the "check_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewCheckLegacyCleanupForbiddenResponseBody(res *goa.ServiceError) *CheckLegacyCleanupForbiddenResponseBody {
+	body := &CheckLegacyCleanupForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -31354,6 +32954,10 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 		Brief:         *body.Brief,
 		Commit:        highbay.RepositoryCommit(*body.Commit),
 	}
+	if body.Strategy != nil {
+		strategy := highbay.RepositoryStrategy(*body.Strategy)
+		v.Strategy = &strategy
+	}
 	v.Attachments = make([]*highbay.TeamMessageAttachment, len(body.Attachments))
 	for i, val := range body.Attachments {
 		if val == nil {
@@ -31399,6 +33003,10 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 func NewStartSavedRepositoryBriefPayload(body *StartSavedRepositoryBriefRequestBody, changeID string) *highbay.StartSavedRepositoryBriefPayload {
 	v := &highbay.StartSavedRepositoryBriefPayload{
 		Commit: highbay.RepositoryCommit(*body.Commit),
+	}
+	if body.Strategy != nil {
+		strategy := highbay.RepositoryStrategy(*body.Strategy)
+		v.Strategy = &strategy
 	}
 	if body.Service != nil {
 		switch string(body.Service.Kind()) {
@@ -31479,6 +33087,65 @@ func NewRecordBriefOutcomesPayload(body *RecordBriefOutcomesRequestBody, changeI
 	}
 	v.Direction = unmarshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(body.Direction)
 	v.ChangeID = changeID
+
+	return v
+}
+
+// NewBeginMigrationChangePayload builds a highbay service
+// begin_migration_change endpoint payload.
+func NewBeginMigrationChangePayload(body *BeginMigrationChangeRequestBody) *highbay.BeginMigrationChangePayload {
+	v := &highbay.BeginMigrationChangePayload{
+		QueuedChangeID: *body.QueuedChangeID,
+		Brief:          *body.Brief,
+	}
+
+	return v
+}
+
+// NewSkipLegacyCleanupPayload builds a highbay service skip_legacy_cleanup
+// endpoint payload.
+func NewSkipLegacyCleanupPayload(featureChangeID string) *highbay.SkipLegacyCleanupPayload {
+	v := &highbay.SkipLegacyCleanupPayload{}
+	v.FeatureChangeID = featureChangeID
+
+	return v
+}
+
+// NewStartLegacyCleanupPayload builds a highbay service start_legacy_cleanup
+// endpoint payload.
+func NewStartLegacyCleanupPayload(featureChangeID string) *highbay.StartLegacyCleanupPayload {
+	v := &highbay.StartLegacyCleanupPayload{}
+	v.FeatureChangeID = featureChangeID
+
+	return v
+}
+
+// NewApproveLegacyCleanupPayload builds a highbay service
+// approve_legacy_cleanup endpoint payload.
+func NewApproveLegacyCleanupPayload(body *ApproveLegacyCleanupRequestBody, cleanupID string) *highbay.ApproveLegacyCleanupPayload {
+	v := &highbay.ApproveLegacyCleanupPayload{
+		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+	}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+
+	return v
+}
+
+// NewDiscardLegacyCleanupPayload builds a highbay service
+// discard_legacy_cleanup endpoint payload.
+func NewDiscardLegacyCleanupPayload(cleanupID string) *highbay.DiscardLegacyCleanupPayload {
+	v := &highbay.DiscardLegacyCleanupPayload{}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+
+	return v
+}
+
+// NewGetLegacyCleanupDiffPayload builds a highbay service
+// get_legacy_cleanup_diff endpoint payload.
+func NewGetLegacyCleanupDiffPayload(cleanupID string, cursor *string) *highbay.GetLegacyCleanupDiffPayload {
+	v := &highbay.GetLegacyCleanupDiffPayload{}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.Cursor = cursor
 
 	return v
 }
@@ -32711,6 +34378,11 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.Strategy != nil {
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		}
+	}
 	if body.Service != nil {
 
 		if err2 := body.Service.Validate(); err2 != nil {
@@ -32739,6 +34411,11 @@ func ValidateStartSavedRepositoryBriefRequestBody(body *StartSavedRepositoryBrie
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Strategy != nil {
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		}
 	}
 	if body.Service != nil {
 
@@ -32790,6 +34467,38 @@ func ValidateRecordBriefOutcomesRequestBody(body *RecordBriefOutcomesRequestBody
 		if err2 := validateBriefDesignDirectionRequestBody(body.Direction, "body.direction"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return
+}
+
+// ValidateBeginMigrationChangeRequestBody runs the validations defined on
+// BeginMigrationChangeRequestBody
+func ValidateBeginMigrationChangeRequestBody(body *BeginMigrationChangeRequestBody) (err error) {
+	if body.QueuedChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_change_id", "body"))
+	}
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if body.QueuedChangeID != nil {
+		if utf8.RuneCountInString(*body.QueuedChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.queued_change_id", *body.QueuedChangeID, utf8.RuneCountInString(*body.QueuedChangeID), 1, true))
+		}
+	}
+	if body.Brief != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateApproveLegacyCleanupRequestBody runs the validations defined on
+// ApproveLegacyCleanupRequestBody
+func ValidateApproveLegacyCleanupRequestBody(body *ApproveLegacyCleanupRequestBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

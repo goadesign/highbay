@@ -1038,8 +1038,8 @@ func BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRole *string, h
 			return nil, fmt.Errorf("missing required flag --role")
 		}
 		role = *highbayCreateTerminalTicketRole
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair" || role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 		if err != nil {
 			return nil, err
@@ -1086,8 +1086,8 @@ func BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRole *string, highb
 			return nil, fmt.Errorf("missing required flag --role")
 		}
 		role = *highbayAttachRoleTerminalRole
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair" || role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 		if err != nil {
 			return nil, err
@@ -1447,7 +1447,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"strategy\": \"migrate_first\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1475,6 +1475,11 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 			}
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if body.Strategy != nil {
+			if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+			}
+		}
 		if body.Service != nil {
 
 			if err2 := body.Service.Validate(); err2 != nil {
@@ -1500,6 +1505,10 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		SubmissionKey: body.SubmissionKey,
 		Brief:         body.Brief,
 		Commit:        highbay.RepositoryCommit(body.Commit),
+	}
+	if body.Strategy != nil {
+		strategy := highbay.RepositoryStrategy(*body.Strategy)
+		v.Strategy = &strategy
 	}
 	if body.Attachments != nil {
 		v.Attachments = make([]*highbay.TeamMessageAttachment, len(body.Attachments))
@@ -1556,9 +1565,14 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 		}
 		err = json.Unmarshal([]byte(*highbayStartSavedRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"migrate_first\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if body.Strategy != nil {
+			if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+			}
+		}
 		if body.Service != nil {
 
 			if err2 := body.Service.Validate(); err2 != nil {
@@ -1595,6 +1609,10 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 	}
 	v := &highbay.StartSavedRepositoryBriefPayload{
 		Commit: highbay.RepositoryCommit(body.Commit),
+	}
+	if body.Strategy != nil {
+		strategy := highbay.RepositoryStrategy(*body.Strategy)
+		v.Strategy = &strategy
 	}
 	if body.Service != nil {
 		switch string(body.Service.Kind()) {
@@ -1786,6 +1804,173 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 		v.Direction = marshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(body.Direction)
 	}
 	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildBeginMigrationChangePayload builds the payload for the highbay
+// begin_migration_change endpoint from CLI flags.
+func BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBody *string) (*highbay.BeginMigrationChangePayload, error) {
+	var err error
+	var body BeginMigrationChangeRequestBody
+	{
+		if highbayBeginMigrationChangeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayBeginMigrationChangeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brief\": \"\U00033967\",\n      \"queued_change_id\": \"p\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.QueuedChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.queued_change_id", body.QueuedChangeID, utf8.RuneCountInString(body.QueuedChangeID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.BeginMigrationChangePayload{
+		QueuedChangeID: body.QueuedChangeID,
+		Brief:          body.Brief,
+	}
+
+	return v, nil
+}
+
+// BuildSkipLegacyCleanupPayload builds the payload for the highbay
+// skip_legacy_cleanup endpoint from CLI flags.
+func BuildSkipLegacyCleanupPayload(highbaySkipLegacyCleanupFeatureChangeID *string) (*highbay.SkipLegacyCleanupPayload, error) {
+	var err error
+	var featureChangeID string
+	{
+		if highbaySkipLegacyCleanupFeatureChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --feature-change-id")
+		}
+		featureChangeID = *highbaySkipLegacyCleanupFeatureChangeID
+		if utf8.RuneCountInString(featureChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SkipLegacyCleanupPayload{}
+	v.FeatureChangeID = featureChangeID
+
+	return v, nil
+}
+
+// BuildStartLegacyCleanupPayload builds the payload for the highbay
+// start_legacy_cleanup endpoint from CLI flags.
+func BuildStartLegacyCleanupPayload(highbayStartLegacyCleanupFeatureChangeID *string) (*highbay.StartLegacyCleanupPayload, error) {
+	var err error
+	var featureChangeID string
+	{
+		if highbayStartLegacyCleanupFeatureChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --feature-change-id")
+		}
+		featureChangeID = *highbayStartLegacyCleanupFeatureChangeID
+		if utf8.RuneCountInString(featureChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartLegacyCleanupPayload{}
+	v.FeatureChangeID = featureChangeID
+
+	return v, nil
+}
+
+// BuildApproveLegacyCleanupPayload builds the payload for the highbay
+// approve_legacy_cleanup endpoint from CLI flags.
+func BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBody *string, highbayApproveLegacyCleanupCleanupID *string) (*highbay.ApproveLegacyCleanupPayload, error) {
+	var err error
+	var body ApproveLegacyCleanupRequestBody
+	{
+		if highbayApproveLegacyCleanupBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayApproveLegacyCleanupBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cleanupID string
+	{
+		if highbayApproveLegacyCleanupCleanupID == nil {
+			return nil, fmt.Errorf("missing required flag --cleanup-id")
+		}
+		cleanupID = *highbayApproveLegacyCleanupCleanupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ApproveLegacyCleanupPayload{
+		CandidateCommit: highbay.RepositoryCommit(body.CandidateCommit),
+	}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+
+	return v, nil
+}
+
+// BuildDiscardLegacyCleanupPayload builds the payload for the highbay
+// discard_legacy_cleanup endpoint from CLI flags.
+func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string) (*highbay.DiscardLegacyCleanupPayload, error) {
+	var err error
+	var cleanupID string
+	{
+		if highbayDiscardLegacyCleanupCleanupID == nil {
+			return nil, fmt.Errorf("missing required flag --cleanup-id")
+		}
+		cleanupID = *highbayDiscardLegacyCleanupCleanupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.DiscardLegacyCleanupPayload{}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+
+	return v, nil
+}
+
+// BuildGetLegacyCleanupDiffPayload builds the payload for the highbay
+// get_legacy_cleanup_diff endpoint from CLI flags.
+func BuildGetLegacyCleanupDiffPayload(highbayGetLegacyCleanupDiffCleanupID *string, highbayGetLegacyCleanupDiffCursor *string) (*highbay.GetLegacyCleanupDiffPayload, error) {
+	var err error
+	var cleanupID string
+	{
+		if highbayGetLegacyCleanupDiffCleanupID == nil {
+			return nil, fmt.Errorf("missing required flag --cleanup-id")
+		}
+		cleanupID = *highbayGetLegacyCleanupDiffCleanupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayGetLegacyCleanupDiffCursor != nil {
+			cursor = highbayGetLegacyCleanupDiffCursor
+			if utf8.RuneCountInString(*highbayGetLegacyCleanupDiffCursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayGetLegacyCleanupDiffCursor, utf8.RuneCountInString(*highbayGetLegacyCleanupDiffCursor), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.GetLegacyCleanupDiffPayload{}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.Cursor = cursor
 
 	return v, nil
 }

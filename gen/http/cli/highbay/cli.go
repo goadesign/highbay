@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -269,6 +269,30 @@ func ParseEndpoint(
 		highbayRecordBriefOutcomesBodyFlag     = new(cliStringFlag)
 		highbayRecordBriefOutcomesChangeIDFlag = new(cliStringFlag)
 
+		highbayBeginMigrationChangeFlags    = flag.NewFlagSet("begin-migration-change", flag.ExitOnError)
+		highbayBeginMigrationChangeBodyFlag = new(cliStringFlag)
+
+		highbaySkipLegacyCleanupFlags               = flag.NewFlagSet("skip-legacy-cleanup", flag.ExitOnError)
+		highbaySkipLegacyCleanupFeatureChangeIDFlag = new(cliStringFlag)
+
+		highbayStartLegacyCleanupFlags               = flag.NewFlagSet("start-legacy-cleanup", flag.ExitOnError)
+		highbayStartLegacyCleanupFeatureChangeIDFlag = new(cliStringFlag)
+
+		highbayApproveLegacyCleanupFlags         = flag.NewFlagSet("approve-legacy-cleanup", flag.ExitOnError)
+		highbayApproveLegacyCleanupBodyFlag      = new(cliStringFlag)
+		highbayApproveLegacyCleanupCleanupIDFlag = new(cliStringFlag)
+
+		highbayDiscardLegacyCleanupFlags         = flag.NewFlagSet("discard-legacy-cleanup", flag.ExitOnError)
+		highbayDiscardLegacyCleanupCleanupIDFlag = new(cliStringFlag)
+
+		highbayGetLegacyCleanupDiffFlags         = flag.NewFlagSet("get-legacy-cleanup-diff", flag.ExitOnError)
+		highbayGetLegacyCleanupDiffCleanupIDFlag = new(cliStringFlag)
+		highbayGetLegacyCleanupDiffCursorFlag    = new(cliStringFlag)
+
+		highbayGetLegacyCleanupAssignmentFlags = flag.NewFlagSet("get-legacy-cleanup-assignment", flag.ExitOnError)
+
+		highbayCheckLegacyCleanupFlags = flag.NewFlagSet("check-legacy-cleanup", flag.ExitOnError)
+
 		highbayStartTestRepairFlags    = flag.NewFlagSet("start-test-repair", flag.ExitOnError)
 		highbayStartTestRepairBodyFlag = new(cliStringFlag)
 
@@ -475,6 +499,14 @@ func ParseEndpoint(
 	highbayGetBriefFlags.Var(highbayGetBriefChangeIDFlag, "change-id", "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesBodyFlag, "body", "")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesChangeIDFlag, "change-id", "The brief from get_brief.")
+	highbayBeginMigrationChangeFlags.Var(highbayBeginMigrationChangeBodyFlag, "body", "")
+	highbaySkipLegacyCleanupFlags.Var(highbaySkipLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The saved feature waiting for the migration.")
+	highbayStartLegacyCleanupFlags.Var(highbayStartLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The feature waiting for this migration's cleanup.")
+	highbayApproveLegacyCleanupFlags.Var(highbayApproveLegacyCleanupBodyFlag, "body", "")
+	highbayApproveLegacyCleanupFlags.Var(highbayApproveLegacyCleanupCleanupIDFlag, "cleanup-id", "The cleanup being reviewed.")
+	highbayDiscardLegacyCleanupFlags.Var(highbayDiscardLegacyCleanupCleanupIDFlag, "cleanup-id", "The attempt the owner wants to discard.")
+	highbayGetLegacyCleanupDiffFlags.Var(highbayGetLegacyCleanupDiffCleanupIDFlag, "cleanup-id", "The cleanup the owner is reviewing.")
+	highbayGetLegacyCleanupDiffFlags.Var(highbayGetLegacyCleanupDiffCursorFlag, "cursor", "")
 	highbayStartTestRepairFlags.Var(highbayStartTestRepairBodyFlag, "body", "")
 	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairBodyFlag, "body", "")
 	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairRepairIDFlag, "repair-id", "The repair whose candidate the owner reviewed.")
@@ -605,6 +637,14 @@ func ParseEndpoint(
 	highbayBeginChangeFlags.Usage = highbayBeginChangeUsage
 	highbayGetBriefFlags.Usage = highbayGetBriefUsage
 	highbayRecordBriefOutcomesFlags.Usage = highbayRecordBriefOutcomesUsage
+	highbayBeginMigrationChangeFlags.Usage = highbayBeginMigrationChangeUsage
+	highbaySkipLegacyCleanupFlags.Usage = highbaySkipLegacyCleanupUsage
+	highbayStartLegacyCleanupFlags.Usage = highbayStartLegacyCleanupUsage
+	highbayApproveLegacyCleanupFlags.Usage = highbayApproveLegacyCleanupUsage
+	highbayDiscardLegacyCleanupFlags.Usage = highbayDiscardLegacyCleanupUsage
+	highbayGetLegacyCleanupDiffFlags.Usage = highbayGetLegacyCleanupDiffUsage
+	highbayGetLegacyCleanupAssignmentFlags.Usage = highbayGetLegacyCleanupAssignmentUsage
+	highbayCheckLegacyCleanupFlags.Usage = highbayCheckLegacyCleanupUsage
 	highbayStartTestRepairFlags.Usage = highbayStartTestRepairUsage
 	highbayApproveTestRepairFlags.Usage = highbayApproveTestRepairUsage
 	highbayDiscardTestRepairFlags.Usage = highbayDiscardTestRepairUsage
@@ -890,6 +930,30 @@ func ParseEndpoint(
 
 			case "record-brief-outcomes":
 				epf = highbayRecordBriefOutcomesFlags
+
+			case "begin-migration-change":
+				epf = highbayBeginMigrationChangeFlags
+
+			case "skip-legacy-cleanup":
+				epf = highbaySkipLegacyCleanupFlags
+
+			case "start-legacy-cleanup":
+				epf = highbayStartLegacyCleanupFlags
+
+			case "approve-legacy-cleanup":
+				epf = highbayApproveLegacyCleanupFlags
+
+			case "discard-legacy-cleanup":
+				epf = highbayDiscardLegacyCleanupFlags
+
+			case "get-legacy-cleanup-diff":
+				epf = highbayGetLegacyCleanupDiffFlags
+
+			case "get-legacy-cleanup-assignment":
+				epf = highbayGetLegacyCleanupAssignmentFlags
+
+			case "check-legacy-cleanup":
+				epf = highbayCheckLegacyCleanupFlags
 
 			case "start-test-repair":
 				epf = highbayStartTestRepairFlags
@@ -1231,6 +1295,28 @@ func ParseEndpoint(
 			case "record-brief-outcomes":
 				endpoint = c.RecordBriefOutcomes()
 				data, err = highbayc.BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBodyFlag.value, highbayRecordBriefOutcomesChangeIDFlag.value)
+			case "begin-migration-change":
+				endpoint = c.BeginMigrationChange()
+				data, err = highbayc.BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBodyFlag.value)
+			case "skip-legacy-cleanup":
+				endpoint = c.SkipLegacyCleanup()
+				data, err = highbayc.BuildSkipLegacyCleanupPayload(highbaySkipLegacyCleanupFeatureChangeIDFlag.value)
+			case "start-legacy-cleanup":
+				endpoint = c.StartLegacyCleanup()
+				data, err = highbayc.BuildStartLegacyCleanupPayload(highbayStartLegacyCleanupFeatureChangeIDFlag.value)
+			case "approve-legacy-cleanup":
+				endpoint = c.ApproveLegacyCleanup()
+				data, err = highbayc.BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBodyFlag.value, highbayApproveLegacyCleanupCleanupIDFlag.value)
+			case "discard-legacy-cleanup":
+				endpoint = c.DiscardLegacyCleanup()
+				data, err = highbayc.BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupIDFlag.value)
+			case "get-legacy-cleanup-diff":
+				endpoint = c.GetLegacyCleanupDiff()
+				data, err = highbayc.BuildGetLegacyCleanupDiffPayload(highbayGetLegacyCleanupDiffCleanupIDFlag.value, highbayGetLegacyCleanupDiffCursorFlag.value)
+			case "get-legacy-cleanup-assignment":
+				endpoint = c.GetLegacyCleanupAssignment()
+			case "check-legacy-cleanup":
+				endpoint = c.CheckLegacyCleanup()
 			case "start-test-repair":
 				endpoint = c.StartTestRepair()
 				data, err = highbayc.BuildStartTestRepairPayload(highbayStartTestRepairBodyFlag.value)
@@ -1615,6 +1701,14 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.`)
 	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
+	fmt.Fprintln(os.Stderr, `    begin-migration-change: Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.`)
+	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
+	fmt.Fprintln(os.Stderr, `    start-legacy-cleanup: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
+	fmt.Fprintln(os.Stderr, `    approve-legacy-cleanup: Apply the exact cleanup commit to the verified migration's original branch after both required checks pass.`)
+	fmt.Fprintln(os.Stderr, `    discard-legacy-cleanup: Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.`)
+	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-diff: Read one page from the saved diff of the exact checked cleanup candidate.`)
+	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-assignment: Read the isolated module and current results assigned to the authenticated cleanup worker.`)
+	fmt.Fprintln(os.Stderr, `    check-legacy-cleanup: Check a worker's clean commit of retired-file deletions. Highbay runs the selected module tests and the accepted migration Story on that exact commit.`)
 	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for the selected module's failed baseline. Highbay binds the current local branch and commit and prepares a separate worker copy.`)
 	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
 	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
@@ -2342,7 +2436,7 @@ func highbayCreateTerminalTicketUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_repair\" --agent-handle \"G\" --service-key \"ia2\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"legacy_cleanup\" --agent-handle \"G\" --service-key \"ia2\"")
 }
 
 func highbayAttachRoleTerminalUsage() {
@@ -2564,7 +2658,7 @@ func highbayStartRepositoryBriefUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"strategy\": \"migrate_first\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 }
 
 func highbayStartSavedRepositoryBriefUsage() {
@@ -2584,7 +2678,7 @@ func highbayStartSavedRepositoryBriefUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-saved-repository-brief --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      }\n   }' --change-id \"csk\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-saved-repository-brief --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"migrate_first\"\n   }' --change-id \"csk\"")
 }
 
 func highbayRecoverBriefSubmissionUsage() {
@@ -2695,6 +2789,150 @@ func highbayRecordBriefOutcomesUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-brief-outcomes --body '{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }' --change-id \"p\"")
+}
+
+func highbayBeginMigrationChangeUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay begin-migration-change", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay begin-migration-change --body '{\n      \"brief\": \"\U00033967\",\n      \"queued_change_id\": \"p\"\n   }'")
+}
+
+func highbaySkipLegacyCleanupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay skip-legacy-cleanup", os.Args[0])
+	fmt.Fprint(os.Stderr, " -feature-change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -feature-change-id STRING: The saved feature waiting for the migration.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay skip-legacy-cleanup --feature-change-id \"aim\"")
+}
+
+func highbayStartLegacyCleanupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-legacy-cleanup", os.Args[0])
+	fmt.Fprint(os.Stderr, " -feature-change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -feature-change-id STRING: The feature waiting for this migration's cleanup.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-legacy-cleanup --feature-change-id \"hry\"")
+}
+
+func highbayApproveLegacyCleanupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay approve-legacy-cleanup", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -cleanup-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Apply the exact cleanup commit to the verified migration's original branch after both required checks pass.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -cleanup-id STRING: The cleanup being reviewed.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-legacy-cleanup --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }' --cleanup-id \"4dc224631cc453c440334702329f9b6e\"")
+}
+
+func highbayDiscardLegacyCleanupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay discard-legacy-cleanup", os.Args[0])
+	fmt.Fprint(os.Stderr, " -cleanup-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -cleanup-id STRING: The attempt the owner wants to discard.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay discard-legacy-cleanup --cleanup-id \"65b56b7cf8802cdae2dca9fd71ba704c\"")
+}
+
+func highbayGetLegacyCleanupDiffUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-legacy-cleanup-diff", os.Args[0])
+	fmt.Fprint(os.Stderr, " -cleanup-id STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read one page from the saved diff of the exact checked cleanup candidate.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -cleanup-id STRING: The cleanup the owner is reviewing.`)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-legacy-cleanup-diff --cleanup-id \"82395e900e1bbec295c5457c3db44450\" --cursor \"ysh\"")
+}
+
+func highbayGetLegacyCleanupAssignmentUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-legacy-cleanup-assignment", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the isolated module and current results assigned to the authenticated cleanup worker.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-legacy-cleanup-assignment")
+}
+
+func highbayCheckLegacyCleanupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay check-legacy-cleanup", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Check a worker's clean commit of retired-file deletions. Highbay runs the selected module tests and the accepted migration Story on that exact commit.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay check-legacy-cleanup")
 }
 
 func highbayStartTestRepairUsage() {

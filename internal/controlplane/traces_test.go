@@ -865,6 +865,8 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 				return "0123456789abcdef0123456789abcdef"
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
+			case "{repair_id}", "{cleanup_id}":
+				return "0123456789abcdef0123456789abcdef"
 			default:
 				return card.ChangeID
 			}

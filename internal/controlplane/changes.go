@@ -38,6 +38,7 @@ type projectChanges struct {
 	blockingDefect     *genhighbay.WorkspaceProposal
 	team               *genhighbay.TeamSnapshot
 	testRepair         *genhighbay.TestRepair
+	migration          *genhighbay.RepositoryMigration
 	storyRefreshState  string
 	unreadableCards    []unreadableChangeFile
 	unreadableBriefs   []unreadableChangeFile
@@ -408,6 +409,7 @@ func (c *ControlPlane) readProjectChanges(
 	var agreements agreementPlacements
 	var checkable []*genhighbay.BuildTarget
 	var merged []*genhighbay.MergedChange
+	var migration *genhighbay.RepositoryMigration
 	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
 	if c.team.Owner == owner {
 		agreements, err = c.projectAgreements(ctx, records, projectBuild, held, provenance)
@@ -416,6 +418,10 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		checkable = checkableMerges(projectBuild, held)
 		merged = projectMergedChanges(records, projectBuild, held)
+		migration, err = c.repositoryMigrationProgress(ctx, briefs.pending)
+		if err != nil {
+			return nil, err
+		}
 		if target != nil && projectBuild.Current != nil {
 			c.mu.RLock()
 			waitingEnhancement, blockingDefect, err = c.targetWaitingProposals(projectBuild, *projectBuild.Current.newestAcceptedTarget())
@@ -428,6 +434,7 @@ func (c *ControlPlane) readProjectChanges(
 	raw, err := json.Marshal(struct {
 		Adoption           string                                  `json:"adoption,omitempty"`
 		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
+		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
 		Designing          []*genhighbay.DesigningChange           `json:"designing"`
 		Deliveries         map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
 		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
@@ -450,7 +457,7 @@ func (c *ControlPlane) readProjectChanges(
 		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{adoption, testRepair, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
@@ -476,7 +483,7 @@ func (c *ControlPlane) readProjectChanges(
 		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
-		team: team, testRepair: testRepair, storyRefreshState: story.State,
+		team: team, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }

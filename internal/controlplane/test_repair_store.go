@@ -120,3 +120,8 @@ func (repair testRepairRecord) branch() string {
 func (repair testRepairRecord) worktree(cardsDir string) string {
 	return filepath.Join(cardsDir, testRepairFolderPrefix+string(repair.ID))
 }
+
+// checkout binds the repair's saved identity to the shared Git worktree owner.
+func (repair testRepairRecord) checkout(cardsDir string) isolatedWorktree {
+	return isolatedWorktree{Directory: repair.worktree(cardsDir), Repo: repair.Repo, Branch: repair.branch()}
+}

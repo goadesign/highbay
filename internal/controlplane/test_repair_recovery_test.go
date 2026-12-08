@@ -51,7 +51,7 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			worktree := repair.worktree(cp.cards.dir)
 			notes := filepath.Join(worktree, "worker-notes.txt")
 			if tc.state != "preparing" {
-				require.NoError(t, cp.createRepairWorktree(user, repair))
+				require.NoError(t, repair.checkout(cp.cards.dir).create(user, string(repair.Target.Commit)))
 				require.NoError(t, os.WriteFile(notes, []byte("worker notes"), 0o600))
 			}
 			if tc.state == "checking" {

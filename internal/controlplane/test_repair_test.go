@@ -139,7 +139,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, genhighbay.RepairWorkerAction("none"), idle.TestRepair.WorkerAction)
 	fixture := team.Service.(*teamServiceFixture)
 	fixture.mu.Lock()
-	fixture.stoppedRepair = "repair-" + string(started.RepairID[:24])
+	fixture.stoppedRepositoryWorker = "repair-" + string(started.RepairID[:24])
 	fixture.mu.Unlock()
 	stopped, err := cp.GetWorkspace(user)
 	require.NoError(t, err)

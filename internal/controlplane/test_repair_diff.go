@@ -17,17 +17,17 @@ import (
 // testRepairDiffFile survives cleanup with the candidate check's output.
 const testRepairDiffFile = "repair.diff"
 
-// captureTestRepairDiff publishes a complete bounded artifact only after Git
+// captureRepositoryDiff publishes a complete bounded artifact only after Git
 // finishes. An oversized or incomplete diff cannot authorize approval.
-func captureTestRepairDiff(ctx context.Context, repair testRepairRecord, evidenceDir string) error {
+func captureRepositoryDiff(ctx context.Context, repo, base, commit, evidenceDir string) error {
 	path := filepath.Join(evidenceDir, testRepairDiffFile)
 	staging := path + ".tmp"
 	file, err := os.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("create repair diff evidence: %w", err)
 	}
-	cmd := gitread.Command(ctx, repair.Repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-		"--no-renames", string(repair.Target.Commit), string(repair.Candidate.Commit), "--")
+	cmd := gitread.Command(ctx, repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
+		"--no-renames", base, commit, "--")
 	capture := &capWriter{f: file, limit: maxCheckLogBytes}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = capture, stderr
@@ -49,7 +49,12 @@ func captureTestRepairDiff(ctx context.Context, repair testRepairRecord, evidenc
 // openTestRepairDiff opens only the artifact for the saved candidate check.
 // Pending, failed, or removed evidence produces an explicit unavailable result.
 func (c *ControlPlane) openTestRepairDiff(repair testRepairRecord) (*os.File, int64, error) {
-	path := filepath.Join(c.checkWorkDir, repair.Candidate.CandidateCheck.OpID, testRepairDiffFile)
+	return c.openRepositoryDiff(repair.Candidate.CandidateCheck.OpID)
+}
+
+// openRepositoryDiff opens a completed diff from its check evidence directory.
+func (c *ControlPlane) openRepositoryDiff(opID string) (*os.File, int64, error) {
+	path := filepath.Join(c.checkWorkDir, opID, testRepairDiffFile)
 	file, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, 0, genhighbay.MakeUnavailable(errors.New("the complete diff for this candidate is not available; check the candidate again"))

@@ -397,6 +397,9 @@ type StartRepositoryBriefRequestBody struct {
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -406,6 +409,9 @@ type StartRepositoryBriefRequestBody struct {
 type StartSavedRepositoryBriefRequestBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -425,6 +431,22 @@ type RecordBriefOutcomesRequestBody struct {
 	PreviousRevision int64 `form:"previous_revision" json:"previous_revision" xml:"previous_revision"`
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirectionRequestBody `form:"direction" json:"direction" xml:"direction"`
+}
+
+// BeginMigrationChangeRequestBody is the type of the "highbay" service
+// "begin_migration_change" endpoint HTTP request body.
+type BeginMigrationChangeRequestBody struct {
+	// The feature identified in the migration notice.
+	QueuedChangeID string `form:"queued_change_id" json:"queued_change_id" xml:"queued_change_id"`
+	// Describe the existing behavior this migration must preserve.
+	Brief string `form:"brief" json:"brief" xml:"brief"`
+}
+
+// ApproveLegacyCleanupRequestBody is the type of the "highbay" service
+// "approve_legacy_cleanup" endpoint HTTP request body.
+type ApproveLegacyCleanupRequestBody struct {
+	// Exact cleanup commit the owner inspected.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
 }
 
 // StartTestRepairRequestBody is the type of the "highbay" service
@@ -1777,6 +1799,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
@@ -1967,6 +1992,143 @@ type RecordBriefOutcomesResponseBody struct {
 	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
+}
+
+// BeginMigrationChangeResponseBody is the type of the "highbay" service
+// "begin_migration_change" endpoint HTTP response body.
+type BeginMigrationChangeResponseBody struct {
+	// Server-issued identity to name in propose_change.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current setup and next action for a first-use repository.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+}
+
+// SkipLegacyCleanupResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body.
+type SkipLegacyCleanupResponseBody struct {
+	// The original feature whose words and files remain saved.
+	FeatureChangeID *string `form:"feature_change_id,omitempty" json:"feature_change_id,omitempty" xml:"feature_change_id,omitempty"`
+	// The separate change that adopts the existing behavior once the Architect
+	// frames it.
+	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
+	// Commit whose existing behavior the migration must preserve.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+	// The original local branch the owner selected for migration.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit where the migration landed and from which the owner can start cleanup
+	// or skip it.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Commit recorded after cleanup settles. The owner can start the feature when
+	// this commit is checked out on the target branch.
+	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
+	// The isolated cleanup attempt after the owner starts one.
+	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// Outstanding migration work before the saved feature can start.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// StartLegacyCleanupResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body.
+type StartLegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// Current progress of the isolated cleanup.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// ApproveLegacyCleanupResponseBody is the type of the "highbay" service
+// "approve_legacy_cleanup" endpoint HTTP response body.
+type ApproveLegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// Current progress of the isolated cleanup.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// DiscardLegacyCleanupResponseBody is the type of the "highbay" service
+// "discard_legacy_cleanup" endpoint HTTP response body.
+type DiscardLegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// Current progress of the isolated cleanup.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// GetLegacyCleanupDiffResponseBody is the type of the "highbay" service
+// "get_legacy_cleanup_diff" endpoint HTTP response body.
+type GetLegacyCleanupDiffResponseBody struct {
+	// Candidate these diff bytes describe.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Page of the diff from the starting commit.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Cursor for the next page of this same candidate's diff.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetLegacyCleanupAssignmentResponseBody is the type of the "highbay" service
+// "get_legacy_cleanup_assignment" endpoint HTTP response body.
+type GetLegacyCleanupAssignmentResponseBody struct {
+	// Physical folder of the selected Go module in the isolated checkout.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// Private branch assigned to this worker.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Repository commit from before migration; cleanup can retire only files that
+	// existed here.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+	// Verified migration commit used as the cleanup's single parent.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Current progress of the task.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Worker-facing check results for the latest checked commit.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+}
+
+// CheckLegacyCleanupResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body.
+type CheckLegacyCleanupResponseBody struct {
+	// Physical folder of the selected Go module in the isolated checkout.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// Private branch assigned to this worker.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Repository commit from before migration; cleanup can retire only files that
+	// existed here.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+	// Verified migration commit used as the cleanup's single parent.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Current progress of the task.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Worker-facing check results for the latest checked commit.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 }
 
 // StartTestRepairResponseBody is the type of the "highbay" service
@@ -2336,6 +2498,9 @@ type DeferProposalResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // AddToBuildResponseBody is the type of the "highbay" service "add_to_build"
@@ -2509,6 +2674,9 @@ type SetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // RestoreSetAsideChangeResponseBody is the type of the "highbay" service
@@ -2562,6 +2730,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The migration holding a saved feature, including its cleanup decision when
+	// the migration lands.
+	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
 // RebuildFromScratchResponseBody is the type of the "highbay" service
@@ -6955,6 +7126,24 @@ type GetBriefNotFoundResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetBriefUnprocessableResponseBody is the type of the "highbay" service
+// "get_brief" endpoint HTTP response body for the "unprocessable" error.
+type GetBriefUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetBriefForbiddenResponseBody is the type of the "highbay" service
 // "get_brief" endpoint HTTP response body for the "forbidden" error.
 type GetBriefForbiddenResponseBody struct {
@@ -7010,10 +7199,552 @@ type RecordBriefOutcomesConflictResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// RecordBriefOutcomesUnprocessableResponseBody is the type of the "highbay"
+// service "record_brief_outcomes" endpoint HTTP response body for the
+// "unprocessable" error.
+type RecordBriefOutcomesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // RecordBriefOutcomesForbiddenResponseBody is the type of the "highbay"
 // service "record_brief_outcomes" endpoint HTTP response body for the
 // "forbidden" error.
 type RecordBriefOutcomesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// BeginMigrationChangeNotFoundResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "not_found" error.
+type BeginMigrationChangeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// BeginMigrationChangeConflictResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "conflict" error.
+type BeginMigrationChangeConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// BeginMigrationChangeUnprocessableResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "unprocessable" error.
+type BeginMigrationChangeUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// BeginMigrationChangeForbiddenResponseBody is the type of the "highbay"
+// service "begin_migration_change" endpoint HTTP response body for the
+// "forbidden" error.
+type BeginMigrationChangeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SkipLegacyCleanupNotFoundResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body for the "not_found" error.
+type SkipLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SkipLegacyCleanupConflictResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body for the "conflict" error.
+type SkipLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SkipLegacyCleanupForbiddenResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body for the "forbidden" error.
+type SkipLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartLegacyCleanupNotFoundResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body for the "not_found" error.
+type StartLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartLegacyCleanupConflictResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body for the "conflict" error.
+type StartLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartLegacyCleanupUnavailableResponseBody is the type of the "highbay"
+// service "start_legacy_cleanup" endpoint HTTP response body for the
+// "unavailable" error.
+type StartLegacyCleanupUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartLegacyCleanupForbiddenResponseBody is the type of the "highbay" service
+// "start_legacy_cleanup" endpoint HTTP response body for the "forbidden" error.
+type StartLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveLegacyCleanupNotFoundResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "not_found" error.
+type ApproveLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveLegacyCleanupConflictResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "conflict" error.
+type ApproveLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveLegacyCleanupUnprocessableResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "unprocessable" error.
+type ApproveLegacyCleanupUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveLegacyCleanupForbiddenResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "forbidden" error.
+type ApproveLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DiscardLegacyCleanupNotFoundResponseBody is the type of the "highbay"
+// service "discard_legacy_cleanup" endpoint HTTP response body for the
+// "not_found" error.
+type DiscardLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DiscardLegacyCleanupConflictResponseBody is the type of the "highbay"
+// service "discard_legacy_cleanup" endpoint HTTP response body for the
+// "conflict" error.
+type DiscardLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DiscardLegacyCleanupForbiddenResponseBody is the type of the "highbay"
+// service "discard_legacy_cleanup" endpoint HTTP response body for the
+// "forbidden" error.
+type DiscardLegacyCleanupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupDiffNotFoundResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "not_found" error.
+type GetLegacyCleanupDiffNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupDiffUnprocessableResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetLegacyCleanupDiffUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupDiffUnavailableResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "unavailable" error.
+type GetLegacyCleanupDiffUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupDiffForbiddenResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_diff" endpoint HTTP response body for the
+// "forbidden" error.
+type GetLegacyCleanupDiffForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupAssignmentNotFoundResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_assignment" endpoint HTTP response body for the
+// "not_found" error.
+type GetLegacyCleanupAssignmentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupAssignmentForbiddenResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_assignment" endpoint HTTP response body for the
+// "forbidden" error.
+type GetLegacyCleanupAssignmentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckLegacyCleanupNotFoundResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body for the "not_found" error.
+type CheckLegacyCleanupNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckLegacyCleanupConflictResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body for the "conflict" error.
+type CheckLegacyCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckLegacyCleanupUnprocessableResponseBody is the type of the "highbay"
+// service "check_legacy_cleanup" endpoint HTTP response body for the
+// "unprocessable" error.
+type CheckLegacyCleanupUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckLegacyCleanupForbiddenResponseBody is the type of the "highbay" service
+// "check_legacy_cleanup" endpoint HTTP response body for the "forbidden" error.
+type CheckLegacyCleanupForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -11371,6 +12102,9 @@ type BriefDeliveryResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -11756,6 +12490,63 @@ type RepairApprovalUnavailableResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// RepositoryMigrationResponseBody is used to define fields on response body
+// types.
+type RepositoryMigrationResponseBody struct {
+	// The original feature whose words and files remain saved.
+	FeatureChangeID *string `form:"feature_change_id,omitempty" json:"feature_change_id,omitempty" xml:"feature_change_id,omitempty"`
+	// The separate change that adopts the existing behavior once the Architect
+	// frames it.
+	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
+	// Commit whose existing behavior the migration must preserve.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+	// The original local branch the owner selected for migration.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit where the migration landed and from which the owner can start cleanup
+	// or skip it.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Commit recorded after cleanup settles. The owner can start the feature when
+	// this commit is checked out on the target branch.
+	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
+	// The isolated cleanup attempt after the owner starts one.
+	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// Outstanding migration work before the saved feature can start.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// LegacyCleanupResponseBody is used to define fields on response body types.
+type LegacyCleanupResponseBody struct {
+	// The attempt the owner inspects, applies, or discards.
+	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// Current progress of the isolated cleanup.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Verified migration commit from which this cleanup started.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Whether repeating Start can resume or retry this worker now.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
+	// Actionable detail when the current operation cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Latest frozen candidate when the worker has requested checks.
+	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can apply the exact checked cleanup.
+	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// LegacyCleanupCandidateResponseBody is used to define fields on response body
+// types.
+type LegacyCleanupCandidateResponseBody struct {
+	// Cleanup commit whose results are shown.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Module-relative paths this commit deletes.
+	RetiredFiles []string `form:"retired_files,omitempty" json:"retired_files,omitempty" xml:"retired_files,omitempty"`
+	// Result of running the selected Go module's tests with this cleanup.
+	ModuleCheck *RepairCheckResponseBody `form:"module_check,omitempty" json:"module_check,omitempty" xml:"module_check,omitempty"`
+	// Verification run of the original migration Story on this cleanup commit.
+	StoryRunID *string `form:"story_run_id,omitempty" json:"story_run_id,omitempty" xml:"story_run_id,omitempty"`
+	// Outcome of executing the accepted migration verification inputs.
+	StoryState *string `form:"story_state,omitempty" json:"story_state,omitempty" xml:"story_state,omitempty"`
+}
+
 // ChangeSummaryResponseBody is used to define fields on response body types.
 type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
@@ -11885,6 +12676,9 @@ type ArchitectBriefFileResponseBody struct {
 type RepositoryScopeResponseBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -16753,6 +17547,164 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// LegacyCleanupApprovalResponseBody holds exactly one of its branch values.
+type LegacyCleanupApprovalResponseBody struct {
+	kind        LegacyCleanupApprovalResponseBodyKind
+	available   *RepairApprovalAvailableResponseBody
+	unavailable *RepairApprovalUnavailableResponseBody
+}
+
+// LegacyCleanupApprovalResponseBodyKind records which LegacyCleanupApprovalResponseBody branch is selected.
+type LegacyCleanupApprovalResponseBodyKind string
+
+const (
+	// LegacyCleanupApprovalResponseBodyKindAvailable identifies the available branch.
+	LegacyCleanupApprovalResponseBodyKindAvailable LegacyCleanupApprovalResponseBodyKind = "available"
+	// LegacyCleanupApprovalResponseBodyKindUnavailable identifies the unavailable branch.
+	LegacyCleanupApprovalResponseBodyKindUnavailable LegacyCleanupApprovalResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u LegacyCleanupApprovalResponseBody) Kind() LegacyCleanupApprovalResponseBodyKind {
+	return u.kind
+}
+
+// NewLegacyCleanupApprovalResponseBodyAvailable constructs LegacyCleanupApprovalResponseBody with the available branch set.
+func NewLegacyCleanupApprovalResponseBodyAvailable(v *RepairApprovalAvailableResponseBody) LegacyCleanupApprovalResponseBody {
+	return LegacyCleanupApprovalResponseBody{
+		kind:      LegacyCleanupApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u LegacyCleanupApprovalResponseBody) AsAvailable() (_ *RepairApprovalAvailableResponseBody, ok bool) {
+	if u.kind != LegacyCleanupApprovalResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *LegacyCleanupApprovalResponseBody) SetAvailable(v *RepairApprovalAvailableResponseBody) {
+	*u = LegacyCleanupApprovalResponseBody{
+		kind:      LegacyCleanupApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewLegacyCleanupApprovalResponseBodyUnavailable constructs LegacyCleanupApprovalResponseBody with the unavailable branch set.
+func NewLegacyCleanupApprovalResponseBodyUnavailable(v *RepairApprovalUnavailableResponseBody) LegacyCleanupApprovalResponseBody {
+	return LegacyCleanupApprovalResponseBody{
+		kind:        LegacyCleanupApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u LegacyCleanupApprovalResponseBody) AsUnavailable() (_ *RepairApprovalUnavailableResponseBody, ok bool) {
+	if u.kind != LegacyCleanupApprovalResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *LegacyCleanupApprovalResponseBody) SetUnavailable(v *RepairApprovalUnavailableResponseBody) {
+	*u = LegacyCleanupApprovalResponseBody{
+		kind:        LegacyCleanupApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u LegacyCleanupApprovalResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u LegacyCleanupApprovalResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(LegacyCleanupApprovalResponseBodyKindAvailable),
+			string(LegacyCleanupApprovalResponseBodyKindUnavailable),
+		})
+	case LegacyCleanupApprovalResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "LegacyCleanupApprovalResponseBody")
+		}
+		return u.available, nil
+	case LegacyCleanupApprovalResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "LegacyCleanupApprovalResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(LegacyCleanupApprovalResponseBodyKindAvailable),
+			string(LegacyCleanupApprovalResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u LegacyCleanupApprovalResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *LegacyCleanupApprovalResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "LegacyCleanupApprovalResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(LegacyCleanupApprovalResponseBodyKindAvailable):
+		var v *RepairApprovalAvailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(LegacyCleanupApprovalResponseBodyKindUnavailable):
+		var v *RepairApprovalUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "LegacyCleanupApprovalResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(LegacyCleanupApprovalResponseBodyKindAvailable),
+			string(LegacyCleanupApprovalResponseBodyKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // LiveTargetLifecycleResponseBody holds exactly one of its branch values.
 type LiveTargetLifecycleResponseBody struct {
 	kind                LiveTargetLifecycleResponseBodyKind
@@ -20869,6 +21821,10 @@ func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) 
 		Brief:         p.Brief,
 		Commit:        string(p.Commit),
 	}
+	if p.Strategy != nil {
+		strategy := string(*p.Strategy)
+		body.Strategy = &strategy
+	}
 	if p.Attachments != nil {
 		body.Attachments = make([]*TeamMessageAttachmentRequestBody, len(p.Attachments))
 		for i, val := range p.Attachments {
@@ -20921,6 +21877,10 @@ func NewStartSavedRepositoryBriefRequestBody(p *highbay.StartSavedRepositoryBrie
 	body := &StartSavedRepositoryBriefRequestBody{
 		Commit: string(p.Commit),
 	}
+	if p.Strategy != nil {
+		strategy := string(*p.Strategy)
+		body.Strategy = &strategy
+	}
 	if p.Service.Kind() != "" {
 		var serviceValue AdoptionServiceRequestBody
 		switch string(p.Service.Kind()) {
@@ -20965,6 +21925,25 @@ func NewRecordBriefOutcomesRequestBody(p *highbay.RecordBriefOutcomesPayload) *R
 	}
 	if p.Direction != nil {
 		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionRequestBody(p.Direction)
+	}
+	return body
+}
+
+// NewBeginMigrationChangeRequestBody builds the HTTP request body from the
+// payload of the "begin_migration_change" endpoint of the "highbay" service.
+func NewBeginMigrationChangeRequestBody(p *highbay.BeginMigrationChangePayload) *BeginMigrationChangeRequestBody {
+	body := &BeginMigrationChangeRequestBody{
+		QueuedChangeID: p.QueuedChangeID,
+		Brief:          p.Brief,
+	}
+	return body
+}
+
+// NewApproveLegacyCleanupRequestBody builds the HTTP request body from the
+// payload of the "approve_legacy_cleanup" endpoint of the "highbay" service.
+func NewApproveLegacyCleanupRequestBody(p *highbay.ApproveLegacyCleanupPayload) *ApproveLegacyCleanupRequestBody {
+	body := &ApproveLegacyCleanupRequestBody{
+		CandidateCommit: string(p.CandidateCommit),
 	}
 	return body
 }
@@ -25645,6 +26624,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
+	if body.Migration != nil {
+		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
+	}
 
 	return v
 }
@@ -26294,6 +27276,21 @@ func NewGetBriefNotFound(body *GetBriefNotFoundResponseBody) *goa.ServiceError {
 	return v
 }
 
+// NewGetBriefUnprocessable builds a highbay service get_brief endpoint
+// unprocessable error.
+func NewGetBriefUnprocessable(body *GetBriefUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetBriefForbidden builds a highbay service get_brief endpoint forbidden
 // error.
 func NewGetBriefForbidden(body *GetBriefForbiddenResponseBody) *goa.ServiceError {
@@ -26350,9 +27347,641 @@ func NewRecordBriefOutcomesConflict(body *RecordBriefOutcomesConflictResponseBod
 	return v
 }
 
+// NewRecordBriefOutcomesUnprocessable builds a highbay service
+// record_brief_outcomes endpoint unprocessable error.
+func NewRecordBriefOutcomesUnprocessable(body *RecordBriefOutcomesUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewRecordBriefOutcomesForbidden builds a highbay service
 // record_brief_outcomes endpoint forbidden error.
 func NewRecordBriefOutcomesForbidden(body *RecordBriefOutcomesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewBeginMigrationChangeBegunChangeCreated builds a "highbay" service
+// "begin_migration_change" endpoint result from a HTTP "Created" response.
+func NewBeginMigrationChangeBegunChangeCreated(body *BeginMigrationChangeResponseBody) *highbay.BegunChange {
+	v := &highbay.BegunChange{
+		ChangeID: *body.ChangeID,
+	}
+	if body.Adoption != nil {
+		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
+	}
+
+	return v
+}
+
+// NewBeginMigrationChangeNotFound builds a highbay service
+// begin_migration_change endpoint not_found error.
+func NewBeginMigrationChangeNotFound(body *BeginMigrationChangeNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewBeginMigrationChangeConflict builds a highbay service
+// begin_migration_change endpoint conflict error.
+func NewBeginMigrationChangeConflict(body *BeginMigrationChangeConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewBeginMigrationChangeUnprocessable builds a highbay service
+// begin_migration_change endpoint unprocessable error.
+func NewBeginMigrationChangeUnprocessable(body *BeginMigrationChangeUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewBeginMigrationChangeForbidden builds a highbay service
+// begin_migration_change endpoint forbidden error.
+func NewBeginMigrationChangeForbidden(body *BeginMigrationChangeForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSkipLegacyCleanupRepositoryMigrationOK builds a "highbay" service
+// "skip_legacy_cleanup" endpoint result from a HTTP "OK" response.
+func NewSkipLegacyCleanupRepositoryMigrationOK(body *SkipLegacyCleanupResponseBody) *highbay.RepositoryMigration {
+	v := &highbay.RepositoryMigration{
+		FeatureChangeID:   *body.FeatureChangeID,
+		MigrationChangeID: body.MigrationChangeID,
+		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
+		TargetBranch:      *body.TargetBranch,
+		State:             *body.State,
+	}
+	if body.MigrationCommit != nil {
+		migrationCommit := highbay.RepositoryCommit(*body.MigrationCommit)
+		v.MigrationCommit = &migrationCommit
+	}
+	if body.FeatureCommit != nil {
+		featureCommit := highbay.RepositoryCommit(*body.FeatureCommit)
+		v.FeatureCommit = &featureCommit
+	}
+	if body.Cleanup != nil {
+		v.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(body.Cleanup)
+	}
+
+	return v
+}
+
+// NewSkipLegacyCleanupNotFound builds a highbay service skip_legacy_cleanup
+// endpoint not_found error.
+func NewSkipLegacyCleanupNotFound(body *SkipLegacyCleanupNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSkipLegacyCleanupConflict builds a highbay service skip_legacy_cleanup
+// endpoint conflict error.
+func NewSkipLegacyCleanupConflict(body *SkipLegacyCleanupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSkipLegacyCleanupForbidden builds a highbay service skip_legacy_cleanup
+// endpoint forbidden error.
+func NewSkipLegacyCleanupForbidden(body *SkipLegacyCleanupForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartLegacyCleanupLegacyCleanupAccepted builds a "highbay" service
+// "start_legacy_cleanup" endpoint result from a HTTP "Accepted" response.
+func NewStartLegacyCleanupLegacyCleanupAccepted(body *StartLegacyCleanupResponseBody) *highbay.LegacyCleanup {
+	v := &highbay.LegacyCleanup{
+		CleanupID:    highbay.LegacyCleanupID(*body.CleanupID),
+		State:        highbay.LegacyCleanupState(*body.State),
+		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
+		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:      body.Message,
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
+	}
+	switch string(body.Approval.Kind()) {
+	case "available":
+		actual, _ := body.Approval.AsAvailable()
+		var obj *highbay.RepairApprovalAvailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalAvailableResponseBodyToHighbayRepairApprovalAvailable(actual)
+		}
+		u := v.Approval
+		u.SetAvailable((*highbay.RepairApprovalAvailable)(obj))
+		v.Approval = u
+	case "unavailable":
+		actual, _ := body.Approval.AsUnavailable()
+		var obj *highbay.RepairApprovalUnavailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavailable(actual)
+		}
+		u := v.Approval
+		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
+		v.Approval = u
+	}
+
+	return v
+}
+
+// NewStartLegacyCleanupNotFound builds a highbay service start_legacy_cleanup
+// endpoint not_found error.
+func NewStartLegacyCleanupNotFound(body *StartLegacyCleanupNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartLegacyCleanupConflict builds a highbay service start_legacy_cleanup
+// endpoint conflict error.
+func NewStartLegacyCleanupConflict(body *StartLegacyCleanupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartLegacyCleanupUnavailable builds a highbay service
+// start_legacy_cleanup endpoint unavailable error.
+func NewStartLegacyCleanupUnavailable(body *StartLegacyCleanupUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartLegacyCleanupForbidden builds a highbay service start_legacy_cleanup
+// endpoint forbidden error.
+func NewStartLegacyCleanupForbidden(body *StartLegacyCleanupForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveLegacyCleanupLegacyCleanupOK builds a "highbay" service
+// "approve_legacy_cleanup" endpoint result from a HTTP "OK" response.
+func NewApproveLegacyCleanupLegacyCleanupOK(body *ApproveLegacyCleanupResponseBody) *highbay.LegacyCleanup {
+	v := &highbay.LegacyCleanup{
+		CleanupID:    highbay.LegacyCleanupID(*body.CleanupID),
+		State:        highbay.LegacyCleanupState(*body.State),
+		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
+		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:      body.Message,
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
+	}
+	switch string(body.Approval.Kind()) {
+	case "available":
+		actual, _ := body.Approval.AsAvailable()
+		var obj *highbay.RepairApprovalAvailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalAvailableResponseBodyToHighbayRepairApprovalAvailable(actual)
+		}
+		u := v.Approval
+		u.SetAvailable((*highbay.RepairApprovalAvailable)(obj))
+		v.Approval = u
+	case "unavailable":
+		actual, _ := body.Approval.AsUnavailable()
+		var obj *highbay.RepairApprovalUnavailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavailable(actual)
+		}
+		u := v.Approval
+		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
+		v.Approval = u
+	}
+
+	return v
+}
+
+// NewApproveLegacyCleanupNotFound builds a highbay service
+// approve_legacy_cleanup endpoint not_found error.
+func NewApproveLegacyCleanupNotFound(body *ApproveLegacyCleanupNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveLegacyCleanupConflict builds a highbay service
+// approve_legacy_cleanup endpoint conflict error.
+func NewApproveLegacyCleanupConflict(body *ApproveLegacyCleanupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveLegacyCleanupUnprocessable builds a highbay service
+// approve_legacy_cleanup endpoint unprocessable error.
+func NewApproveLegacyCleanupUnprocessable(body *ApproveLegacyCleanupUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveLegacyCleanupForbidden builds a highbay service
+// approve_legacy_cleanup endpoint forbidden error.
+func NewApproveLegacyCleanupForbidden(body *ApproveLegacyCleanupForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDiscardLegacyCleanupLegacyCleanupOK builds a "highbay" service
+// "discard_legacy_cleanup" endpoint result from a HTTP "OK" response.
+func NewDiscardLegacyCleanupLegacyCleanupOK(body *DiscardLegacyCleanupResponseBody) *highbay.LegacyCleanup {
+	v := &highbay.LegacyCleanup{
+		CleanupID:    highbay.LegacyCleanupID(*body.CleanupID),
+		State:        highbay.LegacyCleanupState(*body.State),
+		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
+		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:      body.Message,
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
+	}
+	switch string(body.Approval.Kind()) {
+	case "available":
+		actual, _ := body.Approval.AsAvailable()
+		var obj *highbay.RepairApprovalAvailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalAvailableResponseBodyToHighbayRepairApprovalAvailable(actual)
+		}
+		u := v.Approval
+		u.SetAvailable((*highbay.RepairApprovalAvailable)(obj))
+		v.Approval = u
+	case "unavailable":
+		actual, _ := body.Approval.AsUnavailable()
+		var obj *highbay.RepairApprovalUnavailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavailable(actual)
+		}
+		u := v.Approval
+		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
+		v.Approval = u
+	}
+
+	return v
+}
+
+// NewDiscardLegacyCleanupNotFound builds a highbay service
+// discard_legacy_cleanup endpoint not_found error.
+func NewDiscardLegacyCleanupNotFound(body *DiscardLegacyCleanupNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDiscardLegacyCleanupConflict builds a highbay service
+// discard_legacy_cleanup endpoint conflict error.
+func NewDiscardLegacyCleanupConflict(body *DiscardLegacyCleanupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDiscardLegacyCleanupForbidden builds a highbay service
+// discard_legacy_cleanup endpoint forbidden error.
+func NewDiscardLegacyCleanupForbidden(body *DiscardLegacyCleanupForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupDiffRepairDiffPageOK builds a "highbay" service
+// "get_legacy_cleanup_diff" endpoint result from a HTTP "OK" response.
+func NewGetLegacyCleanupDiffRepairDiffPageOK(body *GetLegacyCleanupDiffResponseBody) *highbay.RepairDiffPage {
+	v := &highbay.RepairDiffPage{
+		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		Text:            *body.Text,
+		NextCursor:      body.NextCursor,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupDiffNotFound builds a highbay service
+// get_legacy_cleanup_diff endpoint not_found error.
+func NewGetLegacyCleanupDiffNotFound(body *GetLegacyCleanupDiffNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupDiffUnprocessable builds a highbay service
+// get_legacy_cleanup_diff endpoint unprocessable error.
+func NewGetLegacyCleanupDiffUnprocessable(body *GetLegacyCleanupDiffUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupDiffUnavailable builds a highbay service
+// get_legacy_cleanup_diff endpoint unavailable error.
+func NewGetLegacyCleanupDiffUnavailable(body *GetLegacyCleanupDiffUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupDiffForbidden builds a highbay service
+// get_legacy_cleanup_diff endpoint forbidden error.
+func NewGetLegacyCleanupDiffForbidden(body *GetLegacyCleanupDiffForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupAssignmentLegacyCleanupAssignmentOK builds a "highbay"
+// service "get_legacy_cleanup_assignment" endpoint result from a HTTP "OK"
+// response.
+func NewGetLegacyCleanupAssignmentLegacyCleanupAssignmentOK(body *GetLegacyCleanupAssignmentResponseBody) *highbay.LegacyCleanupAssignment {
+	v := &highbay.LegacyCleanupAssignment{
+		Folder:          *body.Folder,
+		Branch:          *body.Branch,
+		StartingCommit:  highbay.RepositoryCommit(*body.StartingCommit),
+		MigrationCommit: highbay.RepositoryCommit(*body.MigrationCommit),
+		State:           highbay.LegacyCleanupState(*body.State),
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupAssignmentNotFound builds a highbay service
+// get_legacy_cleanup_assignment endpoint not_found error.
+func NewGetLegacyCleanupAssignmentNotFound(body *GetLegacyCleanupAssignmentNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupAssignmentForbidden builds a highbay service
+// get_legacy_cleanup_assignment endpoint forbidden error.
+func NewGetLegacyCleanupAssignmentForbidden(body *GetLegacyCleanupAssignmentForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckLegacyCleanupLegacyCleanupAssignmentAccepted builds a "highbay"
+// service "check_legacy_cleanup" endpoint result from a HTTP "Accepted"
+// response.
+func NewCheckLegacyCleanupLegacyCleanupAssignmentAccepted(body *CheckLegacyCleanupResponseBody) *highbay.LegacyCleanupAssignment {
+	v := &highbay.LegacyCleanupAssignment{
+		Folder:          *body.Folder,
+		Branch:          *body.Branch,
+		StartingCommit:  highbay.RepositoryCommit(*body.StartingCommit),
+		MigrationCommit: highbay.RepositoryCommit(*body.MigrationCommit),
+		State:           highbay.LegacyCleanupState(*body.State),
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
+	}
+
+	return v
+}
+
+// NewCheckLegacyCleanupNotFound builds a highbay service check_legacy_cleanup
+// endpoint not_found error.
+func NewCheckLegacyCleanupNotFound(body *CheckLegacyCleanupNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckLegacyCleanupConflict builds a highbay service check_legacy_cleanup
+// endpoint conflict error.
+func NewCheckLegacyCleanupConflict(body *CheckLegacyCleanupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckLegacyCleanupUnprocessable builds a highbay service
+// check_legacy_cleanup endpoint unprocessable error.
+func NewCheckLegacyCleanupUnprocessable(body *CheckLegacyCleanupUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckLegacyCleanupForbidden builds a highbay service check_legacy_cleanup
+// endpoint forbidden error.
+func NewCheckLegacyCleanupForbidden(body *CheckLegacyCleanupForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -27761,6 +29390,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
+	if body.Migration != nil {
+		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
+	}
 
 	return v
 }
@@ -28567,6 +30199,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
+	if body.Migration != nil {
+		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
+	}
 
 	return v
 }
@@ -28751,6 +30386,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 	}
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
+	if body.Migration != nil {
+		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
 	}
 
 	return v
@@ -32663,8 +34301,8 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 		}
 	}
 	if body.SenderRole != nil {
-		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer"}))
+		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "legacy_cleanup" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service", "peer"}))
 		}
 	}
 	for _, e := range body.Mentions {
@@ -33104,6 +34742,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Migration != nil {
+		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -33447,6 +35090,323 @@ func ValidateRecordBriefOutcomesResponseBody(body *RecordBriefOutcomesResponseBo
 	}
 	if body.Direction != nil {
 		if err2 := validateBriefDesignDirectionResponseBody(body.Direction, "body.direction"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBeginMigrationChangeResponseBody runs the validations defined on
+// BeginMigrationChangeResponseBody
+func ValidateBeginMigrationChangeResponseBody(body *BeginMigrationChangeResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Adoption != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, "body.adoption"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateSkipLegacyCleanupResponseBody runs the validations defined on
+// SkipLegacyCleanupResponseBody
+func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) (err error) {
+	if body.FeatureChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("feature_change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.FeatureCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.feature_commit", *body.FeatureCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Cleanup != nil {
+		if err2 := validateLegacyCleanupResponseBody(body.Cleanup, "body.cleanup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "designing", "cleanup", "checkout_changed", "ready"}))
+		}
+	}
+	return
+}
+
+// ValidateStartLegacyCleanupResponseBody runs the validations defined on
+// StartLegacyCleanupResponseBody
+func ValidateStartLegacyCleanupResponseBody(body *StartLegacyCleanupResponseBody) (err error) {
+	if body.CleanupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cleanup_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.CleanupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateApproveLegacyCleanupResponseBody runs the validations defined on
+// ApproveLegacyCleanupResponseBody
+func ValidateApproveLegacyCleanupResponseBody(body *ApproveLegacyCleanupResponseBody) (err error) {
+	if body.CleanupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cleanup_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.CleanupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDiscardLegacyCleanupResponseBody runs the validations defined on
+// DiscardLegacyCleanupResponseBody
+func ValidateDiscardLegacyCleanupResponseBody(body *DiscardLegacyCleanupResponseBody) (err error) {
+	if body.CleanupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cleanup_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.CleanupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupDiffResponseBody runs the validations defined on
+// GetLegacyCleanupDiffResponseBody
+func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponseBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupAssignmentResponseBody runs the validations defined
+// on GetLegacyCleanupAssignmentResponseBody
+func ValidateGetLegacyCleanupAssignmentResponseBody(body *GetLegacyCleanupAssignmentResponseBody) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.MigrationCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_commit", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCheckLegacyCleanupResponseBody runs the validations defined on
+// CheckLegacyCleanupResponseBody
+func ValidateCheckLegacyCleanupResponseBody(body *CheckLegacyCleanupResponseBody) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.MigrationCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_commit", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -34186,6 +36146,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Migration != nil {
+		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -34614,6 +36579,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Migration != nil {
+		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -34749,6 +36719,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	if body.TestRepair != nil {
 		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Migration != nil {
+		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -41361,6 +43336,30 @@ func ValidateGetBriefNotFoundResponseBody(body *GetBriefNotFoundResponseBody) (e
 	return
 }
 
+// ValidateGetBriefUnprocessableResponseBody runs the validations defined on
+// GetBriefUnprocessableResponseBody
+func ValidateGetBriefUnprocessableResponseBody(body *GetBriefUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetBriefForbiddenResponseBody runs the validations defined on
 // GetBriefForbiddenResponseBody
 func ValidateGetBriefForbiddenResponseBody(body *GetBriefForbiddenResponseBody) (err error) {
@@ -41433,9 +43432,705 @@ func ValidateRecordBriefOutcomesConflictResponseBody(body *RecordBriefOutcomesCo
 	return
 }
 
+// ValidateRecordBriefOutcomesUnprocessableResponseBody runs the validations
+// defined on RecordBriefOutcomesUnprocessableResponseBody
+func ValidateRecordBriefOutcomesUnprocessableResponseBody(body *RecordBriefOutcomesUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateRecordBriefOutcomesForbiddenResponseBody runs the validations
 // defined on RecordBriefOutcomesForbiddenResponseBody
 func ValidateRecordBriefOutcomesForbiddenResponseBody(body *RecordBriefOutcomesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateBeginMigrationChangeNotFoundResponseBody runs the validations
+// defined on BeginMigrationChangeNotFoundResponseBody
+func ValidateBeginMigrationChangeNotFoundResponseBody(body *BeginMigrationChangeNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateBeginMigrationChangeConflictResponseBody runs the validations
+// defined on BeginMigrationChangeConflictResponseBody
+func ValidateBeginMigrationChangeConflictResponseBody(body *BeginMigrationChangeConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateBeginMigrationChangeUnprocessableResponseBody runs the validations
+// defined on BeginMigrationChangeUnprocessableResponseBody
+func ValidateBeginMigrationChangeUnprocessableResponseBody(body *BeginMigrationChangeUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateBeginMigrationChangeForbiddenResponseBody runs the validations
+// defined on BeginMigrationChangeForbiddenResponseBody
+func ValidateBeginMigrationChangeForbiddenResponseBody(body *BeginMigrationChangeForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSkipLegacyCleanupNotFoundResponseBody runs the validations defined
+// on SkipLegacyCleanupNotFoundResponseBody
+func ValidateSkipLegacyCleanupNotFoundResponseBody(body *SkipLegacyCleanupNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSkipLegacyCleanupConflictResponseBody runs the validations defined
+// on SkipLegacyCleanupConflictResponseBody
+func ValidateSkipLegacyCleanupConflictResponseBody(body *SkipLegacyCleanupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSkipLegacyCleanupForbiddenResponseBody runs the validations defined
+// on SkipLegacyCleanupForbiddenResponseBody
+func ValidateSkipLegacyCleanupForbiddenResponseBody(body *SkipLegacyCleanupForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartLegacyCleanupNotFoundResponseBody runs the validations defined
+// on StartLegacyCleanupNotFoundResponseBody
+func ValidateStartLegacyCleanupNotFoundResponseBody(body *StartLegacyCleanupNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartLegacyCleanupConflictResponseBody runs the validations defined
+// on StartLegacyCleanupConflictResponseBody
+func ValidateStartLegacyCleanupConflictResponseBody(body *StartLegacyCleanupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartLegacyCleanupUnavailableResponseBody runs the validations
+// defined on StartLegacyCleanupUnavailableResponseBody
+func ValidateStartLegacyCleanupUnavailableResponseBody(body *StartLegacyCleanupUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartLegacyCleanupForbiddenResponseBody runs the validations defined
+// on StartLegacyCleanupForbiddenResponseBody
+func ValidateStartLegacyCleanupForbiddenResponseBody(body *StartLegacyCleanupForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveLegacyCleanupNotFoundResponseBody runs the validations
+// defined on ApproveLegacyCleanupNotFoundResponseBody
+func ValidateApproveLegacyCleanupNotFoundResponseBody(body *ApproveLegacyCleanupNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveLegacyCleanupConflictResponseBody runs the validations
+// defined on ApproveLegacyCleanupConflictResponseBody
+func ValidateApproveLegacyCleanupConflictResponseBody(body *ApproveLegacyCleanupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveLegacyCleanupUnprocessableResponseBody runs the validations
+// defined on ApproveLegacyCleanupUnprocessableResponseBody
+func ValidateApproveLegacyCleanupUnprocessableResponseBody(body *ApproveLegacyCleanupUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveLegacyCleanupForbiddenResponseBody runs the validations
+// defined on ApproveLegacyCleanupForbiddenResponseBody
+func ValidateApproveLegacyCleanupForbiddenResponseBody(body *ApproveLegacyCleanupForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDiscardLegacyCleanupNotFoundResponseBody runs the validations
+// defined on DiscardLegacyCleanupNotFoundResponseBody
+func ValidateDiscardLegacyCleanupNotFoundResponseBody(body *DiscardLegacyCleanupNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDiscardLegacyCleanupConflictResponseBody runs the validations
+// defined on DiscardLegacyCleanupConflictResponseBody
+func ValidateDiscardLegacyCleanupConflictResponseBody(body *DiscardLegacyCleanupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDiscardLegacyCleanupForbiddenResponseBody runs the validations
+// defined on DiscardLegacyCleanupForbiddenResponseBody
+func ValidateDiscardLegacyCleanupForbiddenResponseBody(body *DiscardLegacyCleanupForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupDiffNotFoundResponseBody runs the validations
+// defined on GetLegacyCleanupDiffNotFoundResponseBody
+func ValidateGetLegacyCleanupDiffNotFoundResponseBody(body *GetLegacyCleanupDiffNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupDiffUnprocessableResponseBody runs the validations
+// defined on GetLegacyCleanupDiffUnprocessableResponseBody
+func ValidateGetLegacyCleanupDiffUnprocessableResponseBody(body *GetLegacyCleanupDiffUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupDiffUnavailableResponseBody runs the validations
+// defined on GetLegacyCleanupDiffUnavailableResponseBody
+func ValidateGetLegacyCleanupDiffUnavailableResponseBody(body *GetLegacyCleanupDiffUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupDiffForbiddenResponseBody runs the validations
+// defined on GetLegacyCleanupDiffForbiddenResponseBody
+func ValidateGetLegacyCleanupDiffForbiddenResponseBody(body *GetLegacyCleanupDiffForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupAssignmentNotFoundResponseBody runs the validations
+// defined on GetLegacyCleanupAssignmentNotFoundResponseBody
+func ValidateGetLegacyCleanupAssignmentNotFoundResponseBody(body *GetLegacyCleanupAssignmentNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupAssignmentForbiddenResponseBody runs the validations
+// defined on GetLegacyCleanupAssignmentForbiddenResponseBody
+func ValidateGetLegacyCleanupAssignmentForbiddenResponseBody(body *GetLegacyCleanupAssignmentForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckLegacyCleanupNotFoundResponseBody runs the validations defined
+// on CheckLegacyCleanupNotFoundResponseBody
+func ValidateCheckLegacyCleanupNotFoundResponseBody(body *CheckLegacyCleanupNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckLegacyCleanupConflictResponseBody runs the validations defined
+// on CheckLegacyCleanupConflictResponseBody
+func ValidateCheckLegacyCleanupConflictResponseBody(body *CheckLegacyCleanupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckLegacyCleanupUnprocessableResponseBody runs the validations
+// defined on CheckLegacyCleanupUnprocessableResponseBody
+func ValidateCheckLegacyCleanupUnprocessableResponseBody(body *CheckLegacyCleanupUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckLegacyCleanupForbiddenResponseBody runs the validations defined
+// on CheckLegacyCleanupForbiddenResponseBody
+func ValidateCheckLegacyCleanupForbiddenResponseBody(body *CheckLegacyCleanupForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -48982,8 +51677,8 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	if body.ServiceKey != nil {
@@ -49049,8 +51744,8 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	if body.ServiceKey != nil {
@@ -49227,8 +51922,8 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 		}
 	}
 	if body.SenderRole != nil {
-		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer"}))
+		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "legacy_cleanup" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service", "peer"}))
 		}
 	}
 	for _, e := range body.Mentions {
@@ -49279,8 +51974,8 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 		}
 	}
 	if body.SenderRole != nil {
-		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer"}))
+		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "legacy_cleanup" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service", "peer"}))
 		}
 	}
 	for _, e := range body.Mentions {
@@ -49313,8 +52008,8 @@ func ValidateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody
 		}
 	}
 	if body.Role != nil {
-		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "service") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service"}))
+		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup" || *body.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service"}))
 		}
 	}
 	return
@@ -49335,8 +52030,8 @@ func validateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody
 		}
 	}
 	if body.Role != nil {
-		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "service") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service"}))
+		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup" || *body.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service"}))
 		}
 	}
 	return
@@ -49358,8 +52053,8 @@ func ValidateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	return
@@ -49381,8 +52076,8 @@ func validateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody, path
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	return
@@ -49944,6 +52639,11 @@ func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err err
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.Strategy != nil {
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		}
+	}
 	if body.Service != nil {
 
 		if err2 := body.Service.Validate(); err2 != nil {
@@ -49980,6 +52680,11 @@ func validateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody, path str
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Strategy != nil {
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		}
 	}
 	if body.Service != nil {
 
@@ -50504,8 +53209,8 @@ func ValidateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	if body.Kind != nil {
@@ -50532,8 +53237,8 @@ func validateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 	}
 	if body.Kind != nil {
@@ -51660,6 +54365,266 @@ func validateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailab
 	return
 }
 
+// ValidateRepositoryMigrationResponseBody runs the validations defined on
+// RepositoryMigration
+func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBody) (err error) {
+	if body.FeatureChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("feature_change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.FeatureCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.feature_commit", *body.FeatureCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Cleanup != nil {
+		if err2 := validateLegacyCleanupResponseBody(body.Cleanup, "body.cleanup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "designing", "cleanup", "checkout_changed", "ready"}))
+		}
+	}
+	return
+}
+
+// validateRepositoryMigrationResponseBody checks RepositoryMigration and
+// reports errors using the path supplied by its caller
+func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBody, path string) (err error) {
+	if body.FeatureChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("feature_change_id", path))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", path))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.FeatureCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".feature_commit", *body.FeatureCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Cleanup != nil {
+		if err2 := validateLegacyCleanupResponseBody(body.Cleanup, path+".cleanup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "designing", "cleanup", "checkout_changed", "ready"}))
+		}
+	}
+	return
+}
+
+// ValidateLegacyCleanupResponseBody runs the validations defined on
+// LegacyCleanup
+func ValidateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody) (err error) {
+	if body.CleanupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cleanup_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.CleanupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateLegacyCleanupResponseBody checks LegacyCleanup and reports errors
+// using the path supplied by its caller
+func validateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody, path string) (err error) {
+	if body.CleanupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cleanup_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", path))
+	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", path))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
+	}
+	if body.CleanupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateLegacyCleanupCandidateResponseBody(body.Candidate, path+".candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, path+".approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateLegacyCleanupCandidateResponseBody runs the validations defined on
+// LegacyCleanupCandidate
+func ValidateLegacyCleanupCandidateResponseBody(body *LegacyCleanupCandidateResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.RetiredFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retired_files", "body"))
+	}
+	if body.ModuleCheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_check", "body"))
+	}
+	if body.StoryState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story_state", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ModuleCheck != nil {
+		if err2 := validateRepairCheckResponseBody(body.ModuleCheck, "body.module_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StoryRunID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.story_run_id", *body.StoryRunID, "^[0-9a-f]{32}$"))
+	}
+	if body.StoryState != nil {
+		if !(*body.StoryState == "not_started" || *body.StoryState == "running" || *body.StoryState == "passed" || *body.StoryState == "failed" || *body.StoryState == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.story_state", *body.StoryState, []any{"not_started", "running", "passed", "failed", "interrupted"}))
+		}
+	}
+	return
+}
+
+// validateLegacyCleanupCandidateResponseBody checks LegacyCleanupCandidate and
+// reports errors using the path supplied by its caller
+func validateLegacyCleanupCandidateResponseBody(body *LegacyCleanupCandidateResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.RetiredFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retired_files", path))
+	}
+	if body.ModuleCheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_check", path))
+	}
+	if body.StoryState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story_state", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ModuleCheck != nil {
+		if err2 := validateRepairCheckResponseBody(body.ModuleCheck, path+".module_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.StoryRunID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".story_run_id", *body.StoryRunID, "^[0-9a-f]{32}$"))
+	}
+	if body.StoryState != nil {
+		if !(*body.StoryState == "not_started" || *body.StoryState == "running" || *body.StoryState == "passed" || *body.StoryState == "failed" || *body.StoryState == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".story_state", *body.StoryState, []any{"not_started", "running", "passed", "failed", "interrupted"}))
+		}
+	}
+	return
+}
+
 // ValidateChangeSummaryResponseBody runs the validations defined on
 // ChangeSummary
 func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err error) {
@@ -52161,6 +55126,11 @@ func ValidateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody) (err
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.Strategy != nil {
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		}
+	}
 	if body.Service != nil {
 
 		if err2 := body.Service.Validate(); err2 != nil {
@@ -52189,6 +55159,11 @@ func validateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody, path
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Strategy != nil {
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		}
 	}
 	if body.Service != nil {
 

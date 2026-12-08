@@ -158,7 +158,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 	// boundary; it has no credential purpose and never enters this role policy.
 	published = slices.DeleteFunc(published, func(name string) bool { return name == "exchange_browser_link" })
 	assert.ElementsMatch(t, published, slices.Collect(maps.Keys(operationRoles)), "only published operations have a policy")
-	roles := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestRepair, CallerTestWriter, CallerManagement, ""}
+	roles := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestRepair,
+		CallerLegacyCleanup, CallerTestWriter, CallerManagement, ""}
 	common := []CallerKind{CallerUser, CallerGuide, CallerBuilder}
 	designReads := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}
 	runReads := []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}
@@ -172,17 +173,25 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"review_verification": {CallerUser},
 		"submit_brief":        {CallerUser}, "recover_brief_submission": {CallerUser},
 		"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
-		"begin_change": {CallerGuide}, "get_brief": {CallerGuide, CallerSkeptic},
+		"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
+		"get_brief":             {CallerGuide, CallerSkeptic},
 		"record_brief_outcomes": {CallerGuide},
 		"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
 		"stop_live_target": {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "get_story_refresh": designReads,
-		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair},
+		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},
 		"list_changes":      designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
 		"run_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
-		"start_saved_repository_brief": {CallerUser},
-		"start_test_repair":            {CallerUser}, "approve_test_repair": {CallerUser},
+		"start_saved_repository_brief":  {CallerUser},
+		"skip_legacy_cleanup":           {CallerUser},
+		"start_legacy_cleanup":          {CallerUser},
+		"approve_legacy_cleanup":        {CallerUser},
+		"discard_legacy_cleanup":        {CallerUser},
+		"get_legacy_cleanup_diff":       {CallerUser},
+		"get_legacy_cleanup_assignment": {CallerLegacyCleanup},
+		"check_legacy_cleanup":          {CallerLegacyCleanup},
+		"start_test_repair":             {CallerUser}, "approve_test_repair": {CallerUser},
 		"discard_test_repair": {CallerUser}, "get_test_repair_diff": {CallerUser},
 		"get_test_repair_assignment": {CallerTestRepair}, "check_test_repair": {CallerTestRepair},
 		"get_team": {CallerUser}, "start_team_agents": {CallerUser},

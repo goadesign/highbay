@@ -154,7 +154,8 @@ func (s *Server) BindAssignments(assignments controlplane.AssignmentReader) {
 // builder slots deterministically by folder and handle.
 func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 	roles := make([]teamRole, 0, len(agents))
-	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", string(controlplane.CallerTestRepair)} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer",
+		string(controlplane.CallerTestRepair), string(controlplane.CallerLegacyCleanup)} {
 		var group []teamRole
 		for handle, agent := range agents {
 			if agent.Role == role {
@@ -199,6 +200,8 @@ func roleTitle(role string) string {
 		return "Tester"
 	case string(controlplane.CallerTestRepair):
 		return "Test repair"
+	case string(controlplane.CallerLegacyCleanup):
+		return "Legacy cleanup"
 	}
 	panic("unregistered team role")
 }
@@ -225,6 +228,8 @@ func roleInstructions(role string) string {
 	switch role {
 	case string(controlplane.CallerTestRepair):
 		return "Read get_test_repair_assignment now. Read the failed baseline with read_check_output. Work only in the assigned folder. Preserve the behavior the original tests check. If a test or fixture must change, leave the change visible in the repair diff. Commit once directly on the starting commit and call check_test_repair. Read get_test_repair_assignment again for the outcome, and make any needed corrections in the same isolated branch. The person reads the candidate and original test results, reviews the diff, and approves the repair."
+	case string(controlplane.CallerLegacyCleanup):
+		return "Read get_legacy_cleanup_assignment now. In that folder, compare the starting and migration commits to identify files replaced by the verified migration. Delete only those retired files. Preserve the migrated services, design, diagram, generated code, evaluator, and Go module files. Commit once directly on the migration commit and call check_legacy_cleanup. Read the assignment for the selected module and migration Story results. Correct any cleanup findings in the same isolated branch. The person reviews the diff and decides whether to apply it."
 	case "guide":
 		return `Help the person design the behavior they asked for. Read the project channel and reply to the person's latest message there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language.
 
