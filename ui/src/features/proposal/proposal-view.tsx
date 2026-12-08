@@ -1,7 +1,7 @@
 // The proposal shows the evaluated design and keeps each action tied to the revision the person reads.
 import React, { useState } from "react";
 import {
-  Button, DesignDiagram, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Badge, Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, QuestionCard, StageLead, StageRail, WorkspaceLink, WorkspaceStage, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
@@ -50,6 +50,7 @@ export function ProposalView({
   const [checksOpen, setChecksOpen] = useState(false);
   const [answersOpen, setAnswersOpen] = useState(false);
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
+  const [allQuestionsOpen, setAllQuestionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
   const decision = snapshot.decisions.find((item) => item.key === decisionKey);
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
@@ -265,20 +266,22 @@ export function ProposalView({
     );
   }
 
+  const walkLeads = canAgree && readyToWalk && !agreement.prominent;
   const agreementBlock = (
     <ProposalAgreement {...agreement}
       reassurance={canAgree
-        ? "Agrees to the proposal as shown. You can pause the build at any time. Building deploys nothing."
+        ? walkLeads
+          ? "Walk the flows first, or agree and build now. You can pause the build at any time. Building deploys nothing."
+          : "Agrees to the proposal as shown. You can pause the build at any time. Building deploys nothing."
         : undefined}
       walkAction={!readyToWalk ? undefined : (
-        <Button variant={canAgree && !agreement.prominent ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
+        <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
         </Button>
       )}
-      moreActions={onDefer === undefined && !canDecline && (readyToWalk || !hasDesignDoc) ? undefined : <>
+      moreActions={onDefer === undefined && !canDecline ? undefined : <>
         {onDefer === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
-        {!readyToWalk && hasDesignDoc ? <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton> : null}
       </>} />
   );
 
@@ -295,7 +298,7 @@ export function ProposalView({
     {changedDocs.length === 0 ? null : <div className="workspace-actions">
       <span>Changed documents</span>
       {changedDocs.map((change) => <WorkspaceLink key={change.key}
-        address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{change.title}</WorkspaceLink>)}
+        address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{formatChangedDocTitle(change.title)}</WorkspaceLink>)}
     </div>}
   </>;
 
@@ -324,17 +327,39 @@ export function ProposalView({
       <StageLead>
         <h1>{revision.summary}</h1>
         {statusNotices}
+        {unanswered.length > 0 ? (
+          <div className="proposal-turn">
+            <Button variant="primary" disabled={disabled} onClick={() => onDecision(unanswered[0].key)}>
+              {unanswered.length === 1 ? "Answer 1 question" : `Answer ${unanswered.length} questions`} <Icon name="arrow" />
+            </Button>
+            <p className="overview-status">
+              {unanswered.length === 1
+                ? "Agreement opens after you answer this question."
+                : `Agreement opens after you answer these ${unanswered.length} questions.`}
+            </p>
+          </div>
+        ) : null}
         {agreementBlock}
         {unanswered.length > 0 ? (
           <section className="proposal-section">
             <h2>Design questions</h2>
             <Ledger label="Design questions">
-              {unanswered.map((item, index) => (
+              {(allQuestionsOpen || unanswered.length <= 5 ? unanswered : unanswered.slice(0, 5)).map((item, index) => (
                 <LedgerRow key={item.key} index={index + 1}>
-                  <LinkButton variant="text" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
+                  <div className="proposal-question-row">
+                    <LinkButton variant="quiet" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
+                    <Badge variant="accent">Answer</Badge>
+                  </div>
                 </LedgerRow>
               ))}
             </Ledger>
+            {unanswered.length > 5 ? (
+              <div>
+                <Button variant="ghost" onClick={() => setAllQuestionsOpen(!allQuestionsOpen)}>
+                  {allQuestionsOpen ? "Show fewer questions" : `Show all ${unanswered.length} questions`}
+                </Button>
+              </div>
+            ) : null}
           </section>
         ) : null}
         {architectPending.length > 0 ? (
@@ -485,16 +510,18 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
           <div className="walk-section-head">
             <h2>Flows <small>{flows.length}</small></h2>
           </div>
-          <Ledger label="Flows">
+          <div className="overview-lanes" aria-label="Flows">
             {flows.map((item) => (
-              <LedgerRow key={item.key}>
-                <div className="walk-flow-row">
-                  <LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>
-                  {item.description === undefined ? null : <span>{item.description}</span>}
-                </div>
-              </LedgerRow>
+              <FlowStepLane
+                key={item.key}
+                flow={item}
+                snapshot={snapshot}
+                heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>}
+                contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
+                onNavigate={onNavigate}
+              />
             ))}
-          </Ledger>
+          </div>
           {unchanged.length === 0 ? null : <div className="walk-unchanged">
             <Button variant="ghost" aria-controls="proposal-unchanged-flows" aria-expanded={showUnchanged}
               onClick={() => setShowUnchanged(!showUnchanged)}>{showUnchanged ? "Hide unchanged" : "Show unchanged"}</Button>
@@ -525,7 +552,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
             <h2>Architecture</h2>
             <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
           </div>
-          <DesignDiagram scope={snapshot.proposal_view_key !== undefined ? "Proposal scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
+          <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Proposal scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
             address={designAddress} onNavigate={onNavigate}
             diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
             dimUnhighlighted />
@@ -567,4 +594,12 @@ function ProposalFlow({ flow, disabled, onCorrect }: {
       </div>}
     </>
   );
+}
+
+// formatChangedDocTitle turns raw design markdown paths into plain document titles.
+function formatChangedDocTitle(title: string): string {
+  if (!title.startsWith("docs/design/") || !title.endsWith(".md")) return title;
+  const stem = title.slice(title.lastIndexOf("/") + 1, -".md".length).replace(/[-_]+/g, " ").trim();
+  if (stem === "" || stem === "index") return "Design doc";
+  return stem.charAt(0).toUpperCase() + stem.slice(1);
 }

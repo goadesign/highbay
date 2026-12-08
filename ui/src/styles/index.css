@@ -8,4 +8,5 @@
 @import "./overview.css" layer(layouts);
 @import "./walk.css" layer(layouts);
 @import "./delivery.css" layer(layouts);
+@import "./verdict.css" layer(layouts);
 @import "./team.css" layer(layouts);

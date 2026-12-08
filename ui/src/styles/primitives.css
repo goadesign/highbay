@@ -158,7 +158,7 @@
   font-size: 14px;
   font-weight: 550;
   box-shadow: var(--shadow-card);
-  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .ui-button:hover:not(:disabled) {
   background-color: var(--bg-subtle);

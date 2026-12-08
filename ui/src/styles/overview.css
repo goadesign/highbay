@@ -29,6 +29,33 @@
   gap: 10px;
 }
 
+.proposal-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.proposal-question-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.proposal-question-row > .ui-link-button {
+  font-weight: 550;
+  line-height: 1.48;
+}
+.proposal-question-row > .ui-badge {
+  flex: none;
+  margin-block-start: 2px;
+}
+@media (max-width: 420px) {
+  .proposal-question-row > .ui-badge {
+    display: none;
+  }
+}
+
 /* Walk-ready Proposal Header & Split (ported from DDD overview.css + walk.css) */
 .overview-proposal-head {
   display: grid;
@@ -169,17 +196,6 @@
   gap: 6px 14px;
 }
 
-.walk-flow-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-}
-.walk-flow-row > span {
-  color: var(--fg-muted);
-  font-size: 13.5px;
-}
-
 .walk-unchanged {
   display: grid;
   justify-items: start;
@@ -194,16 +210,16 @@
   color: var(--fg-muted);
   font-size: 13px;
 }
-.walk-foot > * + *::before {
+.walk-foot > :not(:last-child)::after {
   content: "·";
   display: inline-block;
-  margin-inline-end: 9px;
+  margin-inline-start: 9px;
   color: var(--fg-faint);
 }
 
 .overview-pane {
   position: sticky;
-  inset-block-start: 18px;
+  inset-block-start: calc(var(--topbar-h) + 16px);
   display: grid;
   gap: 10px;
   min-inline-size: 0;
@@ -354,6 +370,13 @@
   color: var(--fg-muted);
 }
 
+.overview-lane-desc {
+  margin: -3px 0 9px;
+  color: var(--fg-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .inspect-flow-steps {
   display: flex;
   align-items: stretch;
@@ -474,6 +497,11 @@
 .walk-paths .workspace-link {
   padding: 4px 10px;
   border-radius: var(--r-sm);
+}
+.walk-paths .ui-select {
+  min-block-size: 30px;
+  padding: 3px 8px;
+  font-size: 13px;
 }
 
 .inspect-record > section + section {

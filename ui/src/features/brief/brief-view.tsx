@@ -56,7 +56,13 @@ export function BriefView({
   const designMessages = team?.recent_messages.filter((item) =>
     item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you") ?? [];
   const statusText = activity.length > 0
-    ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
+    ? activity.map((role) => {
+        const currentActivity = direction !== undefined && role.role === "guide" &&
+          (role.activity === "Defining outcomes" || role.activity === "Reading brief")
+          ? "Drafting the proposal"
+          : role.activity;
+        return `${ROLE_TITLES[role.role]} · ${currentActivity}`;
+      }).join(" · ")
     : notRunning
       ? direction === undefined ? "The Architect opened the brief" : "The Architect saved these outcomes"
       : direction === undefined ? "Architect is reading the brief" : "Architect is drafting the proposal";
@@ -68,7 +74,9 @@ export function BriefView({
         {read ? <Stage current={direction === undefined ? "Outcomes" : "Flows"} /> : null}
         {direction !== undefined ? (
           <>
-            <p className="stage-subtitle">Correct anything that misses what you meant.</p>
+            <p className="stage-subtitle">
+              The Architect is turning these outcomes into flows and a proposal. Edit any line that misses what you meant.
+            </p>
             <Ledger label="System scope and outcomes">
               <LedgerRow correction={{ label: "Correct system scope", disabled, onClick: () => onCorrect(direction.system_scope) }}>
                 <strong>{direction.system_scope}</strong>

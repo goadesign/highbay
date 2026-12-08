@@ -7,6 +7,7 @@ export { AgentChoiceFields, LaunchChoicesBox } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { Ledger, LedgerRow, QuestionCard, Stage, type QuestionDraft } from "./design-review";
 export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";
+export { FlowStepLane } from "./flow-lane";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";

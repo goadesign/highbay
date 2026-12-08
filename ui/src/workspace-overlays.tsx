@@ -1,0 +1,368 @@
+// Global notices, modal dialogs, and the docked Agents room rendered across /views.
+import React from "react";
+import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
+import { WorkspaceReference } from "./features/project/project-view";
+import { SessionEndedNotice } from "./features/project/session-view";
+import { SupportInfo } from "./features/project/support-info";
+import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
+import { LiveTrialDialog } from "./features/verdict/live-trial-dialog";
+import { ProjectChannel } from "./features/agents/project-channel";
+import { ModelsView } from "./features/agents/models-view";
+import { DesignUpdates } from "./features/inspect/design-updates";
+import { Button, Dock, Icon, ModalDialog, TerminalPane, Textarea, TextInput } from "./ui";
+import { ROLE_TITLES, formatSenderName } from "./domain/roles";
+import type { WorkspaceAddress } from "./domain/journey";
+import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
+import type { AgentsController } from "./workspace-agents-controller";
+import type { CompanionController } from "./workspace-companion-controller";
+import type { AgentsTab, SelectedChangeContent, SessionStatus } from "./workspace-route";
+
+export interface WorkspaceNoticesProps {
+  sessionStatus: SessionStatus;
+  unsavedLines: string[];
+  fileNames: string[];
+  showReconnecting: boolean;
+  pendingLink: string | null;
+  onOpenPendingLink: () => void;
+  onStayOnPage: () => void;
+  updateStatus: UpdateStatusResult | null;
+  updateProgress: UpdateProgress | null;
+  uiBuildChanged: boolean;
+  selectedFileNames: string[];
+  disabled: boolean;
+  onInstallUpdate: () => void;
+  onCheckUpdateRestart: (targetVersion: string) => void;
+  onReloadPage: () => void;
+}
+
+// WorkspaceNotices renders session, reconnect, pending-link, and update banners above the view.
+export function WorkspaceNotices({
+  sessionStatus, unsavedLines, fileNames, showReconnecting, pendingLink, onOpenPendingLink, onStayOnPage,
+  updateStatus, updateProgress, uiBuildChanged, selectedFileNames, disabled,
+  onInstallUpdate, onCheckUpdateRestart, onReloadPage,
+}: WorkspaceNoticesProps) {
+  return (
+    <>
+      {sessionStatus === "ended" ? (
+        <SessionEndedNotice unsavedLines={unsavedLines} fileNames={fileNames} />
+      ) : null}
+      {showReconnecting ? (
+        <div className="recovery-banner recovery-stack" role="status">
+          <strong>Reconnecting to the Highbay server…</strong>
+          <p>Actions are paused until the page catches up.</p>
+        </div>
+      ) : null}
+      {pendingLink !== null ? (
+        <section id="highbay-pending-link" className="recovery-notice recovery-stack">
+          <p>You opened a new Highbay link while unsent text is on this page.</p>
+          <div className="workspace-actions">
+            <Button id="highbay-open-pending-link" variant="secondary" onClick={onOpenPendingLink}>
+              Open link and discard unsent text
+            </Button>
+            <Button variant="ghost" onClick={onStayOnPage}>Stay on this page</Button>
+          </div>
+        </section>
+      ) : null}
+      <UpdateBanner
+        available={updateStatus}
+        progress={updateProgress}
+        uiBuildChanged={uiBuildChanged}
+        selectedFileNames={selectedFileNames}
+        disabled={disabled}
+        onInstall={onInstallUpdate}
+        onCheckRestart={onCheckUpdateRestart}
+        onReload={onReloadPage}
+      />
+    </>
+  );
+}
+
+export interface WorkspaceOverlaysProps {
+  address: WorkspaceAddress;
+  disabled: boolean;
+  buildBusy: boolean;
+  buildToPause: PausableBuild | undefined;
+  onClosePauseBuild: () => void;
+  verdictSetAside: SetAsideSelection | undefined;
+  onCloseVerdictSetAside: () => void;
+  trialChecking: boolean;
+  card: ChangeCard | undefined;
+  selected: SelectedChangeContent | null;
+  mergedDesign: StudioSnapshot | null;
+  session: BrowserSession;
+  workspace: WorkspaceOverview;
+  changes: { change_id: string; summary: string }[];
+  buildStatus: string | undefined;
+  serviceTitles: ReadonlyMap<string, string>;
+  singleServiceKey: string | undefined;
+  agents: AgentsController;
+  companion: CompanionController;
+  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
+  onRender: () => void;
+}
+
+// WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
+export function WorkspaceOverlays({
+  address, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
+  trialChecking, card, selected, mergedDesign, session, workspace, changes, buildStatus,
+  serviceTitles, singleServiceKey, agents, companion, onNavigate, onRender,
+}: WorkspaceOverlaysProps) {
+  const { team } = workspace;
+  const agentsState = agents.state;
+  const companionState = companion.state;
+  const openTrial = companionState.liveTrial;
+  const designNote = companionState.designNote;
+  const changeUpdates = card?.design_updates;
+  const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
+  const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
+    ? address.proposal : undefined;
+  const selectedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
+  const terminalRole = team.roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
+  const terminals = team.roles.filter((item) => item.has_terminal || item.state === "ended" || item.state === "error");
+  const referenceSnapshot = address.kind === "project-design"
+    ? mergedDesign ?? undefined
+    : selected?.earlierDesign ?? selected?.design?.snapshot;
+
+  return (
+    <>
+      <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
+      {verdictSetAside === undefined ? null : (
+        <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
+      )}
+      {openTrial === undefined ? null : (
+        <LiveTrialDialog
+          key={openTrial.subject.candidate_commit}
+          selection={openTrial.subject}
+          fromBuild={openTrial.fromBuild}
+          checking={trialChecking}
+          live={companionState.trialLive}
+          nextModel={companionState.trialModel}
+          recentMessages={team.recent_messages}
+          error={companionState.trialError}
+          notice={companionState.trialNotice}
+          pending={companionState.trialPending || disabled}
+          onClose={companion.closeLiveTrial}
+          onOpenChannel={() => { companion.closeLiveTrial(); agents.openChannel(); }}
+          onAsk={(text, service) => companion.updateLiveTrial("send_team_message", {
+            to: "builder", text, context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
+          }, "Request sent to the Builder.")}
+          onStop={(candidate_commit) => void companion.updateLiveTrial("stop_live_target", { candidate_commit })}
+          onConfigure={(model) => void companion.updateLiveTrial("configure_model", model, "Model saved for the next start.")}
+        />
+      )}
+      <ModalDialog
+        id="highbay-workspace-editable-file"
+        open={companionState.editablePath?.path !== undefined}
+        title="Editable file"
+        onClose={() => { companionState.editablePath = null; onRender(); }}
+      >
+        <TextInput
+          aria-label="Editable file path"
+          value={companionState.editablePath?.path ?? ""}
+          readOnly
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      </ModalDialog>
+      {card === undefined || changeUpdates === undefined || latestRevision === undefined ? null : (
+        <DesignUpdates
+          key={card.change_id}
+          changeID={card.change_id}
+          revision={latestRevision}
+          updates={changeUpdates}
+          open={companionState.openDesignUpdates === card.change_id || selectedUpdate !== undefined}
+          selected={selectedUpdate}
+          disabled={disabled || companionState.designUpdatePending}
+          error={companionState.designUpdateError}
+          onClose={() => {
+            companionState.openDesignUpdates = null;
+            if (addressedDocument?.design?.kind === "document" && selectedUpdate !== undefined) {
+              onNavigate({
+                kind: "change",
+                id: card.change_id,
+                proposal: { revision: addressedDocument.revision, design: { ...addressedDocument.design, update: undefined } },
+              }, selected);
+            } else onRender();
+          }}
+          onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
+          onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
+            change_id: card.change_id, update_id: updateID,
+          })}
+          onResolve={(updateID, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
+            change_id: card.change_id, update_id: updateID, resolution,
+          })}
+          onUndo={(id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id)}
+          onRestore={(revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)}
+        />
+      )}
+      <ModalDialog
+        id="workspace-design-note"
+        open={designNote !== null && designNote.context.kind !== "walk"}
+        title={designNote?.context.kind === "document" ? "Ask the Architect" : "Tell the Architect what should change"}
+        dismissible={!companionState.sendingDesignNote}
+        onClose={companion.closeDesignNote}
+        footer={
+          <Button
+            variant="primary"
+            type="submit"
+            form="workspace-design-note-form"
+            disabled={disabled || companionState.sendingDesignNote || (designNote?.words.trim() ?? "") === ""}
+          >
+            {companionState.sendingDesignNote ? "Sending…" : designNote?.context.kind === "document" ? "Send question" : "Send correction"}
+          </Button>
+        }
+      >
+        {designNote === null ? null : (
+          <>
+            <blockquote>{designNote.subject}</blockquote>
+            <form
+              id="workspace-design-note-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void companion.sendDesignNote();
+              }}
+            >
+              <Textarea
+                aria-label={designNote.context.kind === "document" ? "Question" : "Correction"}
+                value={designNote.words}
+                rows={4}
+                maxLength={3000}
+                readOnly={companionState.sendingDesignNote}
+                onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
+              />
+            </form>
+            {designNote.error === null ? null : <p role="alert" className="workspace-error">{designNote.error}</p>}
+          </>
+        )}
+      </ModalDialog>
+      <ModalDialog
+        id="workspace-reference"
+        open={companionState.referenceOpen}
+        title="How Highbay designs your system"
+        onClose={() => { companionState.referenceOpen = false; onRender(); }}
+        footer={
+          <Button variant="ghost" onClick={() => { companionState.referenceOpen = false; companion.openSupport(); }}>
+            Support info <Icon name="arrow" />
+          </Button>
+        }
+      >
+        <WorkspaceReference snapshot={referenceSnapshot} />
+      </ModalDialog>
+      <SupportInfo
+        open={companionState.supportOpen}
+        session={session}
+        workspace={workspace}
+        changes={changes}
+        buildStatus={buildStatus}
+        traces={companionState.traces}
+        refreshing={companionState.supportRefreshing}
+        refreshed={companionState.supportRefreshed}
+        error={companionState.supportError}
+        disabled={disabled}
+        onClose={() => { companionState.supportOpen = false; onRender(); }}
+        onRefresh={() => void companion.readSupport(true)}
+      />
+      {agentsState.open ? (
+        <Dock<AgentsTab>
+          label="Agents"
+          value={agentsState.tab}
+          onClose={agents.close}
+          onChange={agents.selectTab}
+          tabs={[
+            {
+              id: "channel",
+              label: "Project channel",
+              content: (
+                <ProjectChannel
+                  conversation={agentsState.conversation}
+                  team={team}
+                  serviceTitles={serviceTitles}
+                  singleServiceKey={singleServiceKey}
+                  onTerminal={agents.openTerminal}
+                  words={agentsState.channelWords}
+                  files={agentsState.channelFiles}
+                  busy={agentsState.sendingMessage}
+                  disabled={disabled || agentsState.channelReadError !== null}
+                  message={agentsState.channelError}
+                  readError={agentsState.channelReadError}
+                  onRefresh={agents.forceChannelRefresh}
+                  replyTo={agentsState.channelReply}
+                  onReply={agents.setChannelReply}
+                  recipient={agentsState.channelRecipient}
+                  onFiles={agents.setChannelFiles}
+                  onWords={agents.setChannelWords}
+                  onSend={() => void agents.sendChannelMessage()}
+                />
+              ),
+            },
+            {
+              id: "terminals",
+              label: "Terminals",
+              content:
+                agentsState.tab !== "terminals" ? null : terminalRole === null ? (
+                  terminals.length === 0 ? (
+                    <p>Start an agent in Models to open its terminal.</p>
+                  ) : (
+                    <ul className="terminal-roster">
+                      {terminals.map((item) => (
+                        <li key={item.handle}>
+                          <Button variant="ghost" onClick={() => agents.openTerminal(item)}>
+                            {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : (
+                  <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
+                    <div className="workspace-terminal-actions">
+                      {agentsState.terminalError === null ? null : <p role="alert">{agentsState.terminalError}</p>}
+                      <Button id="highbay-terminal-close" variant="ghost" onClick={agents.closeTerminal}>
+                        Close terminal
+                      </Button>
+                    </div>
+                    <TerminalPane
+                      key={terminalRole.handle}
+                      role={terminalRole.role}
+                      roleState={terminalRole}
+                      changes={changes}
+                      autoFocus={agentsState.terminalAutoFocus}
+                      restartSeq={agentsState.terminalRevision}
+                      disabled={disabled}
+                      restarting={agentsState.restartRole}
+                      showPaneLabel
+                      labelledByTab={false}
+                      onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
+                      onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
+                      onRestart={() => void agents.restartTerminal(terminalRole)}
+                      onFocusEscape={() => document.getElementById("highbay-terminal-close")?.focus()}
+                    />
+                  </section>
+                ),
+            },
+            {
+              id: "models",
+              label: "Models",
+              content: (
+                <ModelsView
+                  team={team}
+                  options={agentsState.options}
+                  draft={agentsState.modelDraft}
+                  discoveryError={agentsState.optionsError}
+                  actionError={agentsState.teamActionError}
+                  refreshing={agentsState.refreshingOptions}
+                  working={disabled || agentsState.teamActionPending || agentsState.restartRole}
+                  onRefresh={() => void agents.refreshOptions()}
+                  onChoice={agents.setModelDraftChoice}
+                  onSave={agents.saveModelChoice}
+                  onStart={agents.startModelRole}
+                  onRestart={(role, choice) => void agents.restartTerminal(role, choice)}
+                  onLimit={agents.setParallelBuilderLimit}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : null}
+    </>
+  );
+}

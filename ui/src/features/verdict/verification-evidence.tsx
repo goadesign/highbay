@@ -2,7 +2,7 @@
 import React from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
-import { Button, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
+import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { scenarioOutcome, verificationFlows, verificationHeading, verificationTime } from "./verification-model";
 
 interface VerificationEvidenceProps {
@@ -55,8 +55,14 @@ export function VerificationEvidenceView({
             </option>)}
           </Select>
         </label>}
-        {currentResult === undefined || currentResult.runID === result.run_id ? null :
-          <p>Earlier check · <WorkspaceLink address={currentResult} onNavigate={onNavigate}>Open current result</WorkspaceLink></p>}
+        {currentResult === undefined || currentResult.runID === result.run_id ? null : (
+          <p className="verdict-current-banner">
+            <span>Earlier check</span>
+            <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
+              Open current result <Icon name="arrow" />
+            </WorkspaceLink>
+          </p>
+        )}
         <h2>{verificationHeading(result)}</h2>
         <p className="overview-status">Check accepted {verificationTime(result.accepted_at)}</p>
         {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}

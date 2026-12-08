@@ -112,21 +112,24 @@ interface LaunchChoicesBoxProps {
 export function LaunchChoicesBox({
   roles, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
+  if (roles.length === 0) return null;
   const effects = new Set<string>();
   for (const role of roles) {
     const effect = installedClient(agents, choices[role])?.yolo_effect;
     if (effect !== undefined) effects.add(effect);
   }
+  const summaries = roles.flatMap((role) => {
+    const choice = choices[role];
+    return choice === undefined ? [] : [{
+      role,
+      text: `${role === "builder" ? "Builders" : ROLE_TITLES[role]} · ${describeChoice(choice, agents)}`,
+    }];
+  });
   return (
     <div className="model-launch">
-      {roles.map((role) => {
-        const choice = choices[role];
-        return choice === undefined ? null : (
-          <span className="model-launch-summary" key={role}>
-            {role === "builder" ? "Builders" : ROLE_TITLES[role]} · {describeChoice(choice, agents)}
-          </span>
-        );
-      })}
+      {summaries.length > 0 ? summaries.map(({ role, text }) => (
+        <span className="model-launch-summary" key={role}>{text}</span>
+      )) : <span className="model-launch-summary">Coding agents</span>}
       <Popover label="Change">
         {roles.map((role) => <AgentChoiceFields key={role} role={role} choice={choices[role]} agents={agents}
           onChange={(choice) => onChoice(role, choice)} />)}

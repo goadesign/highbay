@@ -195,9 +195,11 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
           {current.verdict === undefined ? null : <WorkspaceLink variant="accent" address={current.verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
         </div>
       </div>
-      {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
-      <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
-        onSetAside={busy ? undefined : setChangeToSetAside} />
+      <div className="project-build-card">
+        {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
+        <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
+          onSetAside={busy ? undefined : setChangeToSetAside} />
+      </div>
     </section>}
     {groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : (
       <section key={title} className="project-band" aria-label={title}>

@@ -67,6 +67,7 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
 }
 
 interface ProjectHomeProps {
+  projectName: string;
   workspace: WorkspaceOverview;
   composer: React.ReactNode;
   build: React.ReactNode;
@@ -90,7 +91,7 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
 ];
 
 // ProjectHome shows bands only when they contain real work.
-export function ProjectHome({ workspace, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
+export function ProjectHome({ projectName, workspace, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
   if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
     workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
     return (
@@ -104,10 +105,18 @@ export function ProjectHome({ workspace, composer, build, setAside, mergeChecks,
   }
   return (
     <WorkspaceStage layout="project" view="project">
-      {workspace.merged.length === 0 ? null : <nav className="project-design-bar" aria-label="Merged design">
-        {mergedDesign.map(({ label, view }) => <WorkspaceLink key={view.kind} address={{ kind: "project-design", design: view }}
-          onNavigate={onNavigate}>{label}</WorkspaceLink>)}
-      </nav>}
+      <header className="project-head">
+        <h1>{projectName}</h1>
+        {workspace.merged.length === 0 ? null : (
+          <nav className="project-design-bar" aria-label="Merged design">
+            {mergedDesign.map(({ label, view }) => (
+              <WorkspaceLink key={view.kind} address={{ kind: "project-design", design: view }} onNavigate={onNavigate}>
+                {label}
+              </WorkspaceLink>
+            ))}
+          </nav>
+        )}
+      </header>
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>

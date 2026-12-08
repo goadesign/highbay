@@ -22,6 +22,8 @@ interface VerdictViewProps {
   branchCommit?: string;
   nextProposal?: WorkspaceAddress;
   buildAddress?: WorkspaceAddress;
+  repairing?: boolean;
+  activity?: React.ReactNode;
   previous?: PreviousVerifiedResult;
   composer: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -34,8 +36,8 @@ interface VerdictViewProps {
 
 // VerdictView renders outcomes and uses the owner's observed approval to label its commit action.
 export function VerdictView({
-  address, result, currentNotice, merged, branch, branchCommit, nextProposal, buildAddress, previous, composer,
-  onNavigate, onMerge, onTry, onSetAside, pending, error,
+  address, result, currentNotice, merged, branch, branchCommit, nextProposal, buildAddress, repairing = false,
+  activity, previous, composer, onNavigate, onMerge, onTry, onSetAside, pending, error,
 }: VerdictViewProps) {
   const [startingChange, setStartingChange] = useState(false);
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
@@ -88,18 +90,25 @@ export function VerdictView({
           {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : onMerge === undefined ? null : <p>Your approval is saved.</p>}
           <WorkspaceLink variant="quiet" address={approvalRecord} onNavigate={onNavigate}>Verification and approval record</WorkspaceLink>
         </> : <>
-          {checksSummary === null ? <VerificationGroups result={result} onNavigate={onNavigate} preview /> : <>
-            <p className="stage-subtitle">Highbay ran the existing checks agreed for this build.</p>
-            {checksSummary}
-          </>}
-          <WorkspaceLink variant="quiet" address={evidence} onNavigate={onNavigate}>See verification evidence</WorkspaceLink>
+          <div className="verdict-results-card">
+            {checksSummary === null ? <VerificationGroups result={result} onNavigate={onNavigate} preview /> : <>
+              <p className="stage-subtitle">Highbay ran the existing checks agreed for this build.</p>
+              {checksSummary}
+            </>}
+            <div className="verdict-evidence-foot">
+              <WorkspaceLink variant="accent" address={evidence} onNavigate={onNavigate}>
+                See verification evidence <Icon name="chevron" />
+              </WorkspaceLink>
+            </div>
+          </div>
+          {activity}
           {result.state.type === "completed" || checksOnly ? (
             <section className="verification-record">
               <h2 className="stage-eyebrow">What is still uncertain</h2>
               <Ledger label="What is still uncertain">
                 {result.state.type === "completed" ? (
                   <LedgerRow icon="info">
-                    <strong>Environment · {result.state.value.environment}</strong>
+                    <strong>{formatVerificationEnvironment(result.state.value.environment)}</strong>
                   </LedgerRow>
                 ) : null}
                 {checksOnly ? (
@@ -150,7 +159,9 @@ export function VerdictView({
               </Button>}
               {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try it first</Button>}
               {buildAddress === undefined || onMerge !== undefined ? null :
-                <WorkspaceLink variant="quiet" address={buildAddress} onNavigate={onNavigate}>Open current build</WorkspaceLink>}
+                <WorkspaceLink variant="accent" address={buildAddress} onNavigate={onNavigate}>
+                  Open current build <Icon name="arrow" />
+                </WorkspaceLink>}
             </div>
             {onMerge !== undefined && !approvalSaved ? (
               <p className="verdict-reassurance">Not ready to approve? The result stays here. Nothing happens until you do.</p>
@@ -158,8 +169,15 @@ export function VerdictView({
           </div>}
       </>}
     </StageLead>
-    <StageRail title={agreements.length === 1 ? "What you agreed to" : "Included in this result"}>
-      <div className="verification-agreements">
+    <StageRail title={repairing ? "What happens next" : agreements.length === 1 ? "What you agreed to" : "Included in this result"}>
+      {repairing ? (
+        <ul className="verdict-next-steps" aria-label="What happens next">
+          <li>Builders repair the failing services.</li>
+          <li>Highbay re-runs verification.</li>
+          <li>This failed result stays on record for comparison.</li>
+        </ul>
+      ) : null}
+      <div className="verification-agreements" data-separated={repairing || undefined}>
         <ul>{agreements.map((agreement) => <li key={JSON.stringify([agreement.change_id, agreement.request_revision])}>
           <WorkspaceLink address={agreementAddress(agreement)} onNavigate={onNavigate}>{agreement.summary}</WorkspaceLink>
           {onSetAside === undefined ? null : <Button variant="ghost" disabled={pending}
@@ -187,4 +205,19 @@ export function VerdictView({
       </>}
     </ModalDialog>
   </WorkspaceStage>;
+}
+
+// formatVerificationEnvironment translates internal suite tokens into plain user-facing descriptions.
+function formatVerificationEnvironment(environment: string): string {
+  const trimmed = environment.trim();
+  switch (trimmed) {
+    case "sim":
+    case "simulation":
+    case "test":
+      return "Verified against simulated dependencies";
+    case "scripted-model":
+      return "Verified with simulated model responses";
+    default:
+      return `Environment · ${trimmed}`;
+  }
 }
