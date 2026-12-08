@@ -658,8 +658,9 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 	require.ErrorAs(t, err, &refused, "the management credential may not read a run")
 	assert.Equal(t, "forbidden", refused.Name)
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
-		assert.Equal(t, &genhighbay.VerificationRunSummary{RunID: run.RunID, State: "passed", InputsCurrent: true},
-			latest, "the %s sees the run passed, for the revision and tests selected now", who)
+		assert.Equal(t, &genhighbay.VerificationRunSummary{
+			RunID: run.RunID, State: "passed", InputsCurrent: true, AcceptedAt: run.AcceptedAt,
+		}, latest, "the %s sees the run passed, for the revision and tests selected now", who)
 	}
 	j.passed = run
 
@@ -688,6 +689,9 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 	require.True(t, ok)
 	want := &genhighbay.PromotionApproval{
 		ApprovedBy:      j.state.Record.Owner,
+		TargetID:        j.passed.TargetID,
+		RunID:           j.passed.RunID,
+		Agreements:      j.passed.Agreements,
 		ReportDigest:    completed.Report.ReportDigest,
 		CandidateCommit: j.passed.CandidateCommit,
 		SuiteID:         completed.SuiteID,
@@ -748,7 +752,9 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, completed.Report.Passed, "the earlier run still reads passed")
 	assert.Equal(t, j.testsCommit, earlier.SuiteCommit, "it ran the earlier tests")
-	notCurrent := &genhighbay.VerificationRunSummary{RunID: j.passed.RunID, State: "passed", InputsCurrent: false}
+	notCurrent := &genhighbay.VerificationRunSummary{
+		RunID: j.passed.RunID, State: "passed", InputsCurrent: false, AcceptedAt: earlier.AcceptedAt,
+	}
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
 		assert.Equal(t, notCurrent, latest, "the %s sees the earlier run passed, for tests no longer selected", who)
 	}

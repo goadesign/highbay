@@ -186,6 +186,8 @@ func (j *wholeJourney) approvePayload(t *testing.T) *genhighbay.ApproveMergePayl
 		RequestRevision: j.confirmed,
 		CandidateCommit: j.passed.CandidateCommit,
 		ReportDigest:    completed.Report.ReportDigest,
+		TargetID:        j.passed.TargetID,
+		RunID:           j.passed.RunID,
 	}
 }
 

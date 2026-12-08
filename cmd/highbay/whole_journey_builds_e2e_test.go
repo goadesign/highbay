@@ -167,8 +167,9 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	assert.NotEqual(t, earlier.RunID, run.RunID, "verifying again starts a new run")
 	ctx = stepContext(t, journeyQuickWait)
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
-		assert.Equal(t, &genhighbay.VerificationRunSummary{RunID: run.RunID, State: "passed", InputsCurrent: true},
-			latest, "the %s sees the new run passed, for the tests selected now", who)
+		assert.Equal(t, &genhighbay.VerificationRunSummary{
+			RunID: run.RunID, State: "passed", InputsCurrent: true, AcceptedAt: run.AcceptedAt,
+		}, latest, "the %s sees the new run passed, for the tests selected now", who)
 	}
 	j.passed, j.testsCommit = run, later.Commit
 	j.assertPassedTaking(t, ctx)
@@ -220,7 +221,8 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	require.True(t, ok)
 	_, err = j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
 		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: passed.CandidateCommit,
-		ReportDigest: completed.Report.ReportDigest, TargetBranch: target,
+		ReportDigest: completed.Report.ReportDigest, TargetID: j.passed.TargetID, RunID: j.passed.RunID,
+		TargetBranch: target, ExpectedHeadCommit: journeyBranchTip(t, j.dir, target),
 	})
 	require.NoError(t, err)
 	j.merged = strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", "HEAD"))
@@ -235,29 +237,46 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 
 	ctx := stepContext(t, journeyQuickWait)
 	for who, build := range j.buildReads(t, ctx, j.changeID) {
-		assert.Equal(t, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}), build.Taking,
-			"the %s reads the build merged from the user's own git", who)
+		assert.Equal(t, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{
+			TargetID: j.passed.TargetID, RunID: j.passed.RunID,
+		}), build.Taking, "the %s reads the build merged from the user's own git", who)
 		assert.Equal(t, j.startedAt, build.StartedAt)
 	}
-	assert.Empty(t, j.builderWork(t, ctx), "a merged build leaves the builder no work")
-	assert.Empty(t, j.testWriterWork(t, ctx), "a merged build leaves the test writer no work")
+	for _, work := range j.builderWork(t, ctx) {
+		assert.NotEqual(t, j.changeID, work.ChangeID, "a merged build leaves the builder no work for build 1")
+	}
+	for _, work := range j.testWriterWork(t, ctx) {
+		assert.NotEqual(t, j.changeID, work.ChangeID, "a merged build leaves the test writer no work for build 1")
+	}
 }
 
 // buildSecondChange has the guide bring the merged project folder into its
-// draft with update_draft, which finds nothing to bring because the merged
-// design came from that draft, and the user build the second change at the
-// revision agreed before the merge. It is build 2, based on the project's
-// branch as the merge left it. The start moves neither working copy; each
-// joins build 2's branch at that base when its worker reads the assignment,
-// with nothing committed on build 1's branches; and the builder's next commit
-// has the new base as its parent.
+// draft with update_draft—reconciling the merged Review and verification record
+// appended to docs/design/shop.md while keeping the second change's flow—and
+// verifies build 2, based on the project's branch as the merge left it. The
+// start moves neither working copy; each joins build 2's branch at that base
+// when its worker reads the assignment, with nothing committed on build 1's
+// branches; and the builder's next commit has the new base as its parent.
 func (j *wholeJourney) buildSecondChange(t *testing.T) {
 	updated, err := genhighbay.DecodeDraftUpdateResult(
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "update_draft", []byte(`{}`)))
 	require.NoError(t, err)
+	assert.Equal(t, j.draftFolder, updated.DraftFolder)
+	assert.Empty(t, updated.Taken)
+	assert.Empty(t, updated.Merged)
+	require.Len(t, updated.ToCorrect, 1,
+		"merging build 1 appended the generated review record at the end of docs/design/shop.md")
+	assert.Equal(t, "docs/design/shop.md", updated.ToCorrect[0].Path)
+	mergedDoc := journeyFile(t, filepath.Join(j.dir, "docs/design/shop.md"))
+	assert.Contains(t, mergedDoc, "## Review and verification")
+	require.NoError(t, os.WriteFile(filepath.Join(j.draftFolder, "docs/design/shop.md"),
+		[]byte(mergedDoc+"\n"+journeyMuffinProposal.summary+"\n"), 0o644))
+	reconciled, err := genhighbay.DecodeDraftUpdateResult(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "update_draft", []byte(`{}`)))
+	require.NoError(t, err)
 	assert.Equal(t, &genhighbay.DraftUpdateResult{
 		DraftFolder: j.draftFolder, Taken: []string{}, Merged: []string{}, ToCorrect: []*genhighbay.DraftCorrection{},
-	}, updated, "the merged design came from the draft, so the project folder brings nothing")
+	}, reconciled, "reconciling docs/design/shop.md clears ToCorrect without disturbing the story draft")
 	assert.Contains(t, journeyFile(t, filepath.Join(j.draftFolder, journeyStoryPath)), journeyMuffinFlow,
 		"the draft keeps the second change's flow")
 

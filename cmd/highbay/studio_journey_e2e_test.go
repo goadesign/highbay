@@ -325,9 +325,12 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 
 	merged, err := j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
 		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: candidate,
-		ReportDigest: completed.Report.ReportDigest, TargetBranch: "main",
+		ReportDigest: completed.Report.ReportDigest, TargetID: review.TargetID, RunID: run.RunID,
+		TargetBranch: "main", ExpectedHeadCommit: journeyBranchTip(t, j.dir, "main"),
 	})
 	require.NoError(t, err)
+	assert.Equal(t, review.TargetID, merged.TargetID)
+	assert.Equal(t, run.RunID, merged.RunID)
 	require.Equal(t, merged.HeadCommit, journeyBranchTip(t, j.dir, "main"))
 	for _, service := range studioJourneyServices {
 		assert.Equal(t, studioJourneyImplementation(service),
