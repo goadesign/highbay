@@ -189,10 +189,6 @@ function resolveTypeDisplay(value: StudioContractValue, resolver: TypeResolver):
   if (value.type_key !== undefined) {
     const found = resolver.types.find((item) => item.type_key === value.type_key);
     if (found !== undefined) return found.name;
-    if (value.type === "named") {
-      const tail = value.type_key.split(".").at(-1);
-      if (tail !== undefined && tail !== "") return tail;
-    }
   }
   return value.type;
 }

@@ -417,7 +417,7 @@ func TestViewsPageDesignDocsAndContractsDetails(t *testing.T) {
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions = nil
 
-	summaryTypeKey := "intake.IncidentSummary"
+	summaryTypeKey := "intake.summary_v1"
 	topicTypeKey := "incident_events.OpenedPayload"
 	jobTypeKey := "diag_jobs.DiffPayload"
 
@@ -486,14 +486,24 @@ func TestViewsPageDesignDocsAndContractsDetails(t *testing.T) {
 		Subscribes:  []*genhighbay.StudioFlowStreamEvent{{StreamKey: "incident_events", Topic: "incident.opened"}},
 		Dispatches:  []*genhighbay.StudioFlowPoolJob{},
 		Processes:   []*genhighbay.StudioFlowPoolJob{{PoolKey: "diag_jobs", JobType: "diff_deploy"}},
-		Clients: []*genhighbay.StudioClientPackage{{
-			CallerService: "commander",
-			PackageName:   "intakecli",
-			TargetKey:     "intake_edge",
-			Kind:          "http",
-			Operations:    []string{"Ingest"},
-			DocSymbol:     "commander.intakecli",
-		}},
+		Clients: []*genhighbay.StudioClientPackage{
+			{
+				CallerService: "commander",
+				PackageName:   "intakecli",
+				TargetKey:     "intake_edge",
+				Kind:          "http",
+				Operations:    []string{"Ingest"},
+				DocSymbol:     "commander.intakecli",
+			},
+			{
+				CallerService: "commander",
+				PackageName:   "pager",
+				TargetKey:     "external_pager",
+				Kind:          "http",
+				Operations:    []string{"Notify"},
+				DocSymbol:     "commander.pager",
+			},
+		},
 	}
 	evaluation.ServiceContracts = []*genhighbay.StudioServiceContract{intake, commander}
 	evaluation.PulseStreams = []*genhighbay.StudioPulseStream{{
@@ -523,7 +533,7 @@ func TestViewsPageDesignDocsAndContractsDetails(t *testing.T) {
 			"",
 			"Wrapped overview line",
 			"continues cleanly with @service:intake, @method:intake.Timeline, @method:intake.Ingest,",
-			"@event:incident_events.incident.opened, and @client:commander.intakecli.",
+			"@event:incident_events.incident.opened, @client:commander.intakecli, and @client:commander.pager.",
 			"",
 			"<!-- highbay:generated assumptions -->",
 			"## Assumptions",
@@ -571,6 +581,8 @@ expect(ingestChip.search.includes("service=intake") && !ingestChip.search.includ
 expect(eventChip.search.includes("service=stream%3Aincident_events") && eventChip.search.includes("exposure=incident.opened"),
   "dotted @event chip lost its stream/topic address: " + eventChip.search);
 expect(clientChip.search.includes("service=intake"), "renamed container_key @client chip did not resolve to intake: " + clientChip.search);
+expect(!byText("commander.pager"), "unresolved external @client chip must stay unlinked instead of linking to the caller service");
+expect(page.text("article").includes("commander.pager"), "unresolved external @client chip must still display its label");
 
 // 4. Contracts view resolves "named" type -> IncidentSummary and preserves method context when opening the type panel.
 const contractsSearch = "?" + new URLSearchParams({

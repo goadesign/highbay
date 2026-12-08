@@ -770,9 +770,9 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
           <dl className="ct-clients">
             {service.clients.map((client) => {
               // Match Model container_key first, then service_key so renamed containers still resolve.
-              const target = snapshot.service_contracts.find(
-                (item) => item.container_key === client.target_key || item.service_key === client.target_key,
-              );
+              const target =
+                snapshot.service_contracts.find((item) => item.container_key === client.target_key) ??
+                snapshot.service_contracts.find((item) => item.service_key === client.target_key);
               return (
                 <div key={client.doc_symbol}>
                   <dt>

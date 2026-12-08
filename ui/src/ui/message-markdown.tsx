@@ -16,13 +16,14 @@ export interface MarkdownOptions {
 type TableAlignment = "left" | "center" | "right" | undefined;
 
 interface ListItemNode {
-  lines: string[];
-  children: ListNode[];
+  rawLines: string[];
+  loose: boolean;
 }
 
 interface ListNode {
   ordered: boolean;
   start: number;
+  loose: boolean;
   items: ListItemNode[];
 }
 
@@ -35,7 +36,7 @@ interface InlineContext {
 const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
 const ATX_HEADING_RE = /^ {0,3}(#{1,6})\s+(\S.*?)(?:\s+#+)?\s*$/;
 const HR_RE = /^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
-const LIST_ITEM_RE = /^([ \t]*)([-*+]|(\d{1,9})[.)])\s+(.*)$/;
+const LIST_ITEM_RE = /^([ \t]*)([-*+]|(\d{1,9})[.)])([ \t]+)(.*)$/;
 const LINK_DEF_RE = /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/;
 
 function lineIndent(line: string): number {
@@ -46,6 +47,28 @@ function lineIndent(line: string): number {
     else break;
   }
   return indent;
+}
+
+// stripIndentColumns removes up to maxCols leading columns (handling spaces and tabs).
+function stripIndentColumns(line: string, maxCols: number): string {
+  let col = 0;
+  let i = 0;
+  while (i < line.length && col < maxCols) {
+    if (line[i] === " ") {
+      col += 1;
+      i++;
+    } else if (line[i] === "\t") {
+      const step = 4 - (col % 4);
+      if (col + step > maxCols) {
+        return " ".repeat(col + step - maxCols) + line.slice(i + 1);
+      }
+      col += step;
+      i++;
+    } else {
+      break;
+    }
+  }
+  return line.slice(i);
 }
 
 function splitGfmTableRow(line: string): string[] {
@@ -222,7 +245,9 @@ function collectLinkDefinitions(lines: readonly string[]): {
   return { refs, defLines };
 }
 
-// parseList builds a nested list tree preserving ordered start numbers and continuation lines.
+// parseList collects a CommonMark list (tight or loose) with multi-block list
+// items (continuation paragraphs, nested lists, blockquotes, and fenced code
+// blocks indented inside an item) while stripping each item's content indent.
 function parseList(
   lines: readonly string[],
   startIndex: number,
@@ -233,12 +258,12 @@ function parseList(
   const ordered = firstMatch?.[3] !== undefined;
   const start = ordered && firstMatch?.[3] !== undefined ? Number(firstMatch[3]) : 1;
   const items: ListItemNode[] = [];
+  let listLoose = false;
   let index = startIndex;
 
   while (index < lines.length) {
     const line = lines[index];
     if (line.trim() === "") {
-      // Allow loose lists only if the next non-blank line continues the same list at baseIndent.
       let look = index + 1;
       while (look < lines.length && lines[look].trim() === "") look++;
       const nextItem = look < lines.length ? LIST_ITEM_RE.exec(lines[look]) : null;
@@ -247,6 +272,7 @@ function parseList(
         lineIndent(nextItem[1]) === baseIndent &&
         (nextItem[3] !== undefined) === ordered
       ) {
+        listLoose = true;
         index = look;
         continue;
       }
@@ -256,45 +282,67 @@ function parseList(
     if (match === null) break;
     const indent = lineIndent(match[1]);
     const itemOrdered = match[3] !== undefined;
-    if (indent < baseIndent || (indent === baseIndent && itemOrdered !== ordered)) break;
-    if (indent > baseIndent) {
-      if (items.length === 0) break;
-      const nested = parseList(lines, index, indent, stripComments);
-      items[items.length - 1].children.push(nested.list);
-      index = nested.nextIndex;
-      continue;
-    }
+    if (indent !== baseIndent || itemOrdered !== ordered) break;
 
-    const item: ListItemNode = { lines: [match[4]], children: [] };
+    const afterMarkerCols = lineIndent(match[4]);
+    const contentIndent = indent + match[2].length + (afterMarkerCols >= 5 ? 1 : afterMarkerCols);
+    const firstBody = afterMarkerCols >= 5 ? " ".repeat(afterMarkerCols - 1) + match[5] : match[5];
+    const rawLines: string[] = [firstBody];
+    let itemLoose = false;
+    let openFence: string | null = opensFence(firstBody)?.fence ?? null;
     index++;
+
     while (index < lines.length) {
       const nextLine = lines[index];
-      if (nextLine.trim() === "") break;
-      const subMatch = LIST_ITEM_RE.exec(nextLine);
-      if (subMatch !== null) {
-        const subIndent = lineIndent(subMatch[1]);
-        if (subIndent > baseIndent) {
-          const nested = parseList(lines, index, subIndent, stripComments);
-          item.children.push(nested.list);
-          index = nested.nextIndex;
+      if (openFence !== null) {
+        const stripped = stripIndentColumns(nextLine, contentIndent);
+        rawLines.push(stripped);
+        if (closesFence(stripped, openFence)) openFence = null;
+        index++;
+        continue;
+      }
+      if (nextLine.trim() === "") {
+        let look = index + 1;
+        while (look < lines.length && lines[look].trim() === "") look++;
+        if (look < lines.length && lineIndent(lines[look]) >= contentIndent) {
+          itemLoose = true;
+          rawLines.push("");
+          index = look;
           continue;
         }
         break;
       }
-      if (isMarkdownBlockStart(lines, index, stripComments) && lineIndent(nextLine) <= baseIndent) {
-        break;
-      }
-      if (lineIndent(nextLine) > baseIndent || !isMarkdownBlockStart(lines, index, stripComments)) {
-        item.lines.push(nextLine.trim());
+      const nextIndent = lineIndent(nextLine);
+      if (nextIndent >= contentIndent) {
+        const stripped = stripIndentColumns(nextLine, contentIndent);
+        rawLines.push(stripped);
+        const opened = opensFence(stripped);
+        if (opened !== null) openFence = opened.fence;
         index++;
         continue;
       }
-      break;
+      const siblingOrNested = LIST_ITEM_RE.exec(nextLine);
+      if (siblingOrNested !== null) {
+        if (nextIndent > baseIndent) {
+          rawLines.push(stripIndentColumns(nextLine, Math.min(nextIndent, contentIndent)));
+          index++;
+          continue;
+        }
+        break;
+      }
+      if (nextIndent <= baseIndent && isMarkdownBlockStart(lines, index, stripComments)) {
+        break;
+      }
+      // Lazy continuation line inside an open tight paragraph.
+      rawLines.push(nextLine.trimStart());
+      index++;
     }
-    items.push(item);
+
+    if (itemLoose) listLoose = true;
+    items.push({ rawLines, loose: itemLoose });
   }
 
-  return { list: { ordered, start, items }, nextIndex: index };
+  return { list: { ordered, start, loose: listLoose, items }, nextIndex: index };
 }
 
 function renderLinesContent(
@@ -338,16 +386,26 @@ function renderListNode(
   node: ListNode,
   key: string,
   softBreak: "space" | "br",
+  stripComments: boolean,
   ctx: InlineContext,
 ): React.ReactNode {
-  const children = node.items.map((item, idx) => (
-    <li key={String(idx)}>
-      {renderLinesContent(item.lines, softBreak, ctx)}
-      {item.children.map((child, childIdx) =>
-        renderListNode(child, `${key}-${idx}-${childIdx}`, softBreak, ctx),
-      )}
-    </li>
-  ));
+  const children = node.items.map((item, idx) => {
+    const firstIsPlain = item.rawLines.length > 0 && !isMarkdownBlockStart(item.rawLines, 0, stripComments);
+    const hasNestedBlock = item.loose || item.rawLines.some((l, i) =>
+      i > 0 && (l.trim() === "" || isMarkdownBlockStart(item.rawLines, i, stripComments)),
+    );
+    if (!node.loose && firstIsPlain && !hasNestedBlock) {
+      return <li key={String(idx)}>{renderLinesContent(item.rawLines, softBreak, ctx)}</li>;
+    }
+    // Render multi-block items recursively without top-level paragraph editing hooks.
+    const nested = renderBlocks(item.rawLines, new Set<number>(), {
+      softBreak,
+      stripComments,
+      ctx,
+      wrapLooseParagraphs: node.loose || item.loose,
+    });
+    return <li key={String(idx)}>{nested}</li>;
+  });
   if (node.ordered) {
     return (
       <ol key={key} start={node.start !== 1 ? node.start : undefined}>
@@ -358,16 +416,23 @@ function renderListNode(
   return <ul key={key}>{children}</ul>;
 }
 
-// renderMessageMarkdown renders safe React elements for CommonMark / GFM blocks
-// without injecting raw HTML.
-export function renderMessageMarkdown(text: string, options?: MarkdownOptions): React.ReactNode {
-  const normalized = text.replace(/\r\n/g, "\n");
+interface RenderBlocksConfig {
+  softBreak: "space" | "br";
+  stripComments: boolean;
+  ctx: InlineContext;
+  heading?: MarkdownOptions["heading"];
+  paragraph?: MarkdownOptions["paragraph"];
+  wrapLooseParagraphs: boolean;
+}
+
+// renderBlocks converts normalized Markdown lines into safe React block elements.
+function renderBlocks(
+  lines: readonly string[],
+  defLines: ReadonlySet<number>,
+  cfg: RenderBlocksConfig,
+): React.ReactNode[] {
+  const { softBreak, stripComments, ctx } = cfg;
   const blocks: React.ReactNode[] = [];
-  const lines = normalized.split("\n");
-  const softBreak = options?.softBreak ?? "br";
-  const stripComments = options?.stripHtmlComments === true;
-  const { refs, defLines } = collectLinkDefinitions(lines);
-  const ctx: InlineContext = { link: options?.link, symbol: options?.symbol, refs };
   let index = 0;
 
   while (index < lines.length) {
@@ -385,12 +450,35 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
       continue;
     }
 
+    // 4-space indented code block at block start (CommonMark §4.4).
+    if (lineIndent(line) >= 4) {
+      const codeLines: string[] = [];
+      while (index < lines.length) {
+        if (lines[index].trim() === "") {
+          let look = index + 1;
+          while (look < lines.length && lines[look].trim() === "") look++;
+          if (look < lines.length && lineIndent(lines[look]) >= 4) {
+            for (let b = index; b < look; b++) codeLines.push("");
+            index = look;
+            continue;
+          }
+          break;
+        }
+        if (lineIndent(lines[index]) < 4) break;
+        codeLines.push(stripIndentColumns(lines[index], 4));
+        index++;
+      }
+      blocks.push(<MarkdownCodeBlock key={"ind-" + index} language="" code={codeLines.join("\n")} />);
+      continue;
+    }
+
     const fence = opensFence(line);
     if (fence !== null) {
+      const fenceIndent = lineIndent(line);
       const codeLines: string[] = [];
       index++;
       while (index < lines.length && !closesFence(lines[index], fence.fence)) {
-        codeLines.push(lines[index]);
+        codeLines.push(fenceIndent > 0 ? stripIndentColumns(lines[index], fenceIndent) : lines[index]);
         index++;
       }
       if (index < lines.length) index++;
@@ -412,12 +500,12 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
       const headingText = headingMatch[2];
       const content = renderInline(headingText, ctx);
       blocks.push(
-        options?.heading === undefined ? (
+        cfg.heading === undefined ? (
           <p key={key} className="message-heading">
             <strong>{content}</strong>
           </p>
         ) : (
-          options.heading(headingText, headingMatch[1].length, key, content)
+          cfg.heading(headingText, headingMatch[1].length, key, content)
         ),
       );
       index++;
@@ -498,7 +586,7 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
     const listMatch = LIST_ITEM_RE.exec(line);
     if (listMatch !== null) {
       const parsed = parseList(lines, index, lineIndent(listMatch[1]), stripComments);
-      blocks.push(renderListNode(parsed.list, "list-" + index, softBreak, ctx));
+      blocks.push(renderListNode(parsed.list, "list-" + index, softBreak, stripComments, ctx));
       index = parsed.nextIndex;
       continue;
     }
@@ -511,12 +599,12 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
         const headingText = line.trim();
         const content = renderInline(headingText, ctx);
         blocks.push(
-          options?.heading === undefined ? (
+          cfg.heading === undefined ? (
             <p key={key} className="message-heading">
               <strong>{content}</strong>
             </p>
           ) : (
-            options.heading(headingText, setextLevel, key, content)
+            cfg.heading(headingText, setextLevel, key, content)
           ),
         );
         index += 2;
@@ -537,13 +625,36 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
     const key = "p-" + index;
     const content = renderLinesContent(paragraphLines, softBreak, ctx);
     blocks.push(
-      options?.paragraph === undefined ? (
+      cfg.paragraph !== undefined ? (
+        cfg.paragraph(firstLine, index, key, content)
+      ) : cfg.wrapLooseParagraphs ? (
         <p key={key}>{content}</p>
       ) : (
-        options.paragraph(firstLine, index, key, content)
+        <React.Fragment key={key}>{content}</React.Fragment>
       ),
     );
   }
+
+  return blocks;
+}
+
+// renderMessageMarkdown renders safe React elements for CommonMark / GFM blocks
+// without injecting raw HTML.
+export function renderMessageMarkdown(text: string, options?: MarkdownOptions): React.ReactNode {
+  const normalized = text.replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  const softBreak = options?.softBreak ?? "br";
+  const stripComments = options?.stripHtmlComments === true;
+  const { refs, defLines } = collectLinkDefinitions(lines);
+  const ctx: InlineContext = { link: options?.link, symbol: options?.symbol, refs };
+  const blocks = renderBlocks(lines, defLines, {
+    softBreak,
+    stripComments,
+    ctx,
+    heading: options?.heading,
+    paragraph: options?.paragraph,
+    wrapLooseParagraphs: true,
+  });
 
   return blocks.length > 0 ? blocks : text.trim() === "" ? null : <p>{text}</p>;
 }
@@ -676,6 +787,22 @@ function renderInline(line: string, ctx: InlineContext, depth = 0): React.ReactN
         const target = symMatch[2];
         nodes.push(ctx.symbol(kind, target, nextKey("sym")));
         i += symMatch[0].length;
+        continue;
+      }
+    }
+
+    // Autolinks <https://...> / <http://...>
+    if (ch === "<") {
+      const autoMatch = /^<(https?:\/\/[^\s<>]+)>/.exec(line.slice(i));
+      if (autoMatch !== null) {
+        const url = autoMatch[1];
+        flushPlain();
+        nodes.push(
+          <a key={nextKey("a")} href={url} target="_blank" rel="noopener noreferrer">
+            {url}
+          </a>,
+        );
+        i += autoMatch[0].length;
         continue;
       }
     }

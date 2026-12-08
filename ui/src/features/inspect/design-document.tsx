@@ -470,13 +470,16 @@ function resolveDesignSymbol(
       for (const service of snapshot.service_contracts) {
         const client = service.clients.find((item) => item.doc_symbol === target);
         if (client !== undefined) {
-          const destService = snapshot.service_contracts.find(
-            (item) => item.container_key === client.target_key || item.service_key === client.target_key,
-          );
+          const destService =
+            snapshot.service_contracts.find((item) => item.container_key === client.target_key) ??
+            snapshot.service_contracts.find((item) => item.service_key === client.target_key);
+          if (destService === undefined) {
+            return { label: target, mono: true };
+          }
           return {
             label: target,
             mono: true,
-            target: address({ kind: "contracts", serviceKey: destService?.service_key ?? service.service_key }),
+            target: address({ kind: "contracts", serviceKey: destService.service_key }),
           };
         }
       }
@@ -513,6 +516,11 @@ function documentReferences(snapshot: StudioSnapshot, from: string): DocumentRef
   for (const stream of snapshot.pulse_streams) {
     for (const topic of Object.keys(stream.topics)) {
       add(`${stream.key}.${topic}`, "event", `@event:${stream.key}.${topic}`);
+    }
+  }
+  for (const pool of snapshot.pulse_pools) {
+    for (const job of Object.keys(pool.jobs)) {
+      add(`${pool.key}.${job}`, "job", `@event:${pool.key}.${job}`);
     }
   }
   for (const file of docs.files) {

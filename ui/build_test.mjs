@@ -512,4 +512,48 @@ test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, sym
     React.createElement("div", null, renderMessageMarkdown("Line one\nLine two", { softBreak: "br" })),
   );
   assert.ok(chatHtml.includes("Line one<br/>Line two"), "channel chat softBreak: br must keep line breaks");
+
+  // Multi-block list items (continuation paragraphs & indented code fences after blank lines),
+  // 4-space indented code blocks, dedented fenced blocks, and <https://...> autolinks.
+  const listParagraphs = [];
+  const complexList = [
+    "1. first",
+    "",
+    "   more about first",
+    "2. second",
+    "",
+    "- step",
+    "",
+    "  ```sh",
+    "  go test",
+    "  ```",
+    "- next",
+    "",
+    "Visit <https://goa.design/highbay/>.",
+    "",
+    "    indentedCode()",
+    "",
+    "  ```go",
+    "  return nil",
+    "  ```",
+  ].join("\n");
+  const complexHtml = renderToStaticMarkup(
+    React.createElement("div", null, renderMessageMarkdown(complexList, {
+      softBreak: "space",
+      stripHtmlComments: true,
+      paragraph: (first, past, key, content) => {
+        listParagraphs.push([first, past]);
+        return React.createElement("p", { key }, content);
+      },
+    })),
+  );
+  assert.equal((complexHtml.match(/<ol>/g) ?? []).length, 1, "loose numbered list with continuation paragraph must remain one <ol>");
+  assert.ok(complexHtml.includes("<li><p>first</p><p>more about first</p></li><li><p>second</p></li>"),
+    "continuation paragraph after blank line must stay inside first <li>: " + complexHtml);
+  assert.equal((complexHtml.match(/<ul>/g) ?? []).length, 1, "bullet list with fenced code block must remain one <ul>");
+  assert.ok(complexHtml.includes("<code>go test</code>"), "indented code fence inside list item must strip item indent: " + complexHtml);
+  assert.ok(complexHtml.includes("<code>indentedCode()</code>"), "4-space indented code block must render as code: " + complexHtml);
+  assert.ok(complexHtml.includes("<code>return nil</code>"), "top-level indented code fence must strip fence indent");
+  assert.ok(complexHtml.includes('<a href="https://goa.design/highbay/"'), "<https://...> autolink must render as anchor");
+  assert.deepEqual(listParagraphs, [[12, 13]], "only the top-level prose paragraph must be offered for editing");
 });
