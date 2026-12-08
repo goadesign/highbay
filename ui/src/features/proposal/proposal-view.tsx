@@ -336,7 +336,7 @@ export function ProposalView({
         {unanswered.length > 0 ? (
           <div className="proposal-turn">
             <Button variant="primary" disabled={disabled} onClick={() => onDecision(unanswered[0].key)}>
-              {unanswered.length === 1 ? "Answer 1 question" : `Answer ${unanswered.length} questions`} <Icon name="arrow" />
+              Answer
             </Button>
             <p className="overview-status">Agreement waits until you decide.</p>
           </div>
