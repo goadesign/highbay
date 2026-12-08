@@ -155,32 +155,27 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 			cp.assignmentWait, cp.assignmentPoll = time.Minute, time.Minute
 			first, err := cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{})
 			require.NoError(t, err)
-			done := make(chan *genhighbay.BuilderAssignmentWait, 1)
-			failed := make(chan error, 1)
-			go func() {
-				got, err := cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{SinceVersion: &first.Version})
-				if err != nil {
-					failed <- err
-					return
-				}
-				done <- got
-			}()
-			// The wait has read the list once and now waits out its minute.
-			time.Sleep(200 * time.Millisecond)
-			if signal == "the host begins to stop" {
-				stop()
-			} else {
-				cp.cancelServer()
-			}
-			select {
-			case got := <-done:
-				assert.Equal(t, first.Version, got.Version)
-				assert.Len(t, got.Assignments, 1)
-			case err := <-failed:
-				require.NoError(t, err)
-			case <-time.After(10 * time.Second):
-				t.Fatal("the wait outlived the stop")
-			}
+
+			// Signal the stop after the first read reaches the waiter. Bound the
+			// call below its ordinary wait so ignoring the stop fails the test.
+			ctx, cancel := context.WithTimeout(agreedBuilder, 10*time.Second)
+			defer cancel()
+			list, version, changed, err := waitForAssignments(
+				ctx, cp, &first.Version, cp.ListBuilderAssignments,
+				func(list *genhighbay.BuilderAssignmentList) ([]byte, error) {
+					raw, err := genhighbay.EncodeBuilderAssignmentList(list)
+					if signal == "the host begins to stop" {
+						stop()
+					} else {
+						cp.cancelServer()
+					}
+					return raw, err
+				},
+			)
+			require.NoError(t, err)
+			assert.Equal(t, first.Version, version)
+			assert.False(t, changed)
+			assert.Len(t, list.Assignments, 1)
 		})
 	}
 }
