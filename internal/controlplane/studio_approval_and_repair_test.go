@@ -587,8 +587,13 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 
+	// Order the synthetic runs after the fixture's first accepted run, regardless
+	// of how long that run took to prepare.
+	lastAcceptedAt := f.req.AcceptedAt
 	writeRun := func(req verifyrun.Request, rep verify.Report) {
 		t.Helper()
+		lastAcceptedAt = lastAcceptedAt.Add(time.Second)
+		req.AcceptedAt = lastAcceptedAt
 		if req.StoryContext.State == verifyrun.StoryRecorded {
 			req.StoryContext.Agreements = f.req.StoryContext.Agreements
 		}
@@ -670,7 +675,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 			f.target.report = rep
 			req := f.req
 			req.RunID = verifyrun.NewRunID()
-			req.AcceptedAt = build.StartedAt.Add(time.Second)
 			req.StoryContext = tc.ctx
 			writeRun(req, rep)
 
@@ -698,7 +702,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	f.target.report = currentReport
 	currentReq := f.req
 	currentReq.RunID = verifyrun.NewRunID()
-	currentReq.AcceptedAt = build.StartedAt.Add(2 * time.Second)
 	currentReq.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: build.AttemptID, BaseGeneration: &gen1,
@@ -768,7 +771,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	gen2 := 2
 	g2Req := f.req
 	g2Req.RunID = verifyrun.NewRunID()
-	g2Req.AcceptedAt = build.StartedAt.Add(3 * time.Second)
 	g2Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: build.AttemptID, BaseGeneration: &gen2,
@@ -831,7 +833,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	gen3 := 3
 	g3Req := f.req
 	g3Req.RunID = verifyrun.NewRunID()
-	g3Req.AcceptedAt = build.StartedAt.Add(4 * time.Second)
 	g3Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: build.AttemptID, BaseGeneration: &gen3,
@@ -878,7 +879,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	gen4 := 4
 	g4Req := f.req
 	g4Req.RunID = verifyrun.NewRunID()
-	g4Req.AcceptedAt = build.StartedAt.Add(5 * time.Second)
 	g4Req.StoryContext = verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: build.AttemptID, BaseGeneration: &gen4,
