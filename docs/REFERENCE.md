@@ -90,9 +90,9 @@ or link validation error exits nonzero without printing a link.
 
 The Architect can call [`open_views`](#open_views) to open a new session for the
 user. Use [`highbay status`](#highbay-status) to read the project's current stage and
-roles without opening a session, [`highbay stop`](#highbay-and-highbay-stop) to stop
-only this folder's project server, and [`highbay down`](#highbay-down) to shut down
-all running Highbay project servers along with shared Chorus and Herdr Core.
+roles without opening a session. Use [`highbay stop`](#highbay-and-highbay-stop)
+to stop this folder's server and its managed agents. Use [`highbay down`](#highbay-down)
+to shut down all local Highbay projects and their shared services.
 The [team API](#team-supervision) exposes installed agent options and accepts
 explicit launch choices.
 
@@ -153,8 +153,8 @@ Stops all running Highbay project servers on this machine in order, ends and
 removes Highbay-managed local agent and server terminals (preserving terminals
 on remote machines added with `hc machine add` and user-attached sessions), and
 stops the shared Chorus and Herdr Core background services started by
-[`highbay up`](#highbay-up). To stop only the current folder's project server
-while leaving other projects and shared services running, use
+[`highbay up`](#highbay-up). To stop the current folder's project server and its
+managed agents while leaving other projects and shared services running, use
 [`highbay stop`](#highbay-and-highbay-stop).
 
 If another non-Highbay Chorus swarm has online agents or local live terminals
@@ -170,6 +170,10 @@ terminal is restored as a shell on that start, Herdr Core stays running unless
 `-force` is passed). If any project's state folder cannot be read or its server
 fails to stop, `highbay down` finishes stopping the remaining discoverable
 projects, leaves shared Chorus and Herdr Core running, and exits non-zero.
+If a project starts again before terminal cleanup, the command reports the
+restart and leaves that project and shared services running.
+If terminal cleanup fails, the command reports the failure and leaves the
+shared services running so you can retry.
 
 | Option | Effect |
 | --- | --- |
@@ -446,20 +450,25 @@ terminal or background process. The error identifies the launch so you can
 read its output. A taken port leaves the saved port and credentials
 in place.
 
-**`highbay stop`.** Asks the server to shut down in order and waits until it has
-released the project, then prints `Highbay stopped.`, or `Highbay is stopped.`
-when no server was running. Before its listener closes, the server revokes its
-management credential and withdraws its running record. Agent terminals
-belong to Herdr Core and can continue after the server stops. Run
-[`highbay down`](#highbay-down) to stop all Highbay servers along with
-Highbay-started local terminals. Interrupt, termination and hangup signals
-cause the same server shutdown. A killed server is recovered by the next
-`highbay`.
+**`highbay stop`.** Shuts down this folder's project server in order, then
+ends and removes local terminals Highbay launched for this project.
+It also cleans up those terminals after the server has already stopped.
+The command reports whether the server was running, how many agents it ended,
+and the current change when available. It connects to Herdr Core for terminal
+cleanup and can start Core if it is stopped.
+User-attached terminals, other projects, and shared services keep running.
+
+Interrupt, termination and hangup signals shut down the server and leave its
+agent terminals available to reconnect. An in-place update also keeps those
+terminals. A killed server is recovered by the next `highbay`. Use
+[`highbay down`](#highbay-down) to stop all local Highbay projects.
 
 **Credentials and browser access.** Each server creates a management
 credential in memory and publishes it in its private running record after
 binding its port; `highbay` and `highbay stop` read it there for each request,
 use the literal local address without a proxy, and refuse redirects.
+The server revokes the credential and removes its running record before
+closing its listener.
 Management can check identity and status, read team metadata, attach an Architect,
 stop the server, mint a browser link and hand over the shell's model provider
 settings. Application decisions use the browser session. Agent credentials

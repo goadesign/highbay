@@ -1,0 +1,194 @@
+// This file stops one project server and its Highbay-managed local agents.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
+	"github.com/goadesign/highbay/internal/project"
+)
+
+// stop ends this project's server and the local agents Highbay launched for it.
+func (runtime projectRuntime) stop(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("stop", flag.ContinueOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("stop takes no arguments")
+	}
+	state, err := runtime.discover()
+	if err != nil {
+		return err
+	}
+	if state.Record.ID == "" {
+		return errors.New("this folder has no Highbay project")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), projectStopTimeout)
+	defer cancel()
+	return runtime.stopProject(ctx, state, stdout)
+}
+
+// stopProject holds the start lock from the server check through agent cleanup.
+func (runtime projectRuntime) stopProject(ctx context.Context, state *project.State, stdout io.Writer) (err error) {
+	lock, err := state.StartLock(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
+	client, err := runningProjectClient(ctx, state)
+	if err != nil {
+		return err
+	}
+	var changeTitle string
+	if client != nil {
+		// Older servers may not report the current change.
+		statusCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		status, err := client.Status(statusCtx)
+		cancel()
+		if err == nil {
+			changeTitle = status.ChangeTitle
+		}
+		if err := stopProjectServer(ctx, state, client); err != nil {
+			return err
+		}
+	}
+	ended, err := runtime.stopProjectAgents(ctx, state)
+	if err != nil {
+		return fmt.Errorf("finish stopping the project's managed agents: %w", err)
+	}
+
+	var report strings.Builder
+	if client == nil {
+		report.WriteString("Highbay is stopped.")
+	} else {
+		report.WriteString("Highbay stopped.")
+	}
+	switch ended {
+	case 0:
+	case 1:
+		report.WriteString(" Ended 1 agent.")
+	default:
+		fmt.Fprintf(&report, " Ended %d agents.", ended)
+	}
+	if changeTitle != "" {
+		fmt.Fprintf(&report, "\nCurrent change %q.", changeTitle)
+	}
+	_, err = fmt.Fprintln(stdout, report.String())
+	return err
+}
+
+// stopState stops state's running project server in order under its start lock,
+// returning true when a running server was stopped and false when none was running.
+func (runtime projectRuntime) stopState(ctx context.Context, state *project.State) (stopped bool, err error) {
+	lock, err := state.StartLock(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
+	client, err := runningProjectClient(ctx, state)
+	if err != nil || client == nil {
+		return false, err
+	}
+	err = stopProjectServer(ctx, state, client)
+	return err == nil, err
+}
+
+// runningProjectClient verifies the writer's identity before a management call.
+// It returns nil when no process holds the project store.
+func runningProjectClient(ctx context.Context, state *project.State) (*genproject.Client, error) {
+	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
+	if err != nil || !inUse {
+		return nil, err
+	}
+	client := projectClient(state)
+	if _, err := confirmProject(ctx, state, client); err != nil {
+		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
+	}
+	return client, nil
+}
+
+// stopProjectServer waits for the authenticated server to release the card store.
+// The caller holds the start lock so a normal launch cannot replace this server.
+func stopProjectServer(ctx context.Context, state *project.State, client *genproject.Client) error {
+	if err := client.Stop(ctx); err != nil {
+		return err
+	}
+	for {
+		held, err := controlplane.CardStoreInUse(state.CardsDir())
+		if err != nil {
+			return err
+		}
+		if !held {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("server has not finished stopping: %w", ctx.Err())
+		case <-time.After(25 * time.Millisecond):
+		}
+	}
+}
+
+// dialHerdrForProjectStop connects to the same local Core that down uses.
+// An installation without hc cannot have agents to end through this command.
+func dialHerdrForProjectStop(ctx context.Context) (herdrDownClient, error) {
+	program, installed, err := findInstalledCompanion("hc")
+	if err != nil || !installed {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
+	defer cancel()
+	client, err := dialHerdrCore(ctx, program, os.Environ())
+	if err != nil {
+		return nil, fmt.Errorf("connect to Herdr Core: %w", err)
+	}
+	return client, nil
+}
+
+// stopProjectAgents ends only the project's Highbay-launched local agents.
+// The caller holds the project's start lock until the command returns.
+func (runtime projectRuntime) stopProjectAgents(ctx context.Context, state *project.State) (ended int, err error) {
+	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
+		client, err := runtime.stopHerdr(ctx)
+		if err != nil || client == nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, client.Close()) }()
+		listCtx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
+		terminals, err := client.List(listCtx, hc.ListRequest{All: true})
+		cancel()
+		if err != nil {
+			return fmt.Errorf("list Highbay terminals in Herdr Core: %w", err)
+		}
+		for _, term := range terminals {
+			if !isLocalHerdrTerminal(term.Address) || managedAgentProject(term) != state.Record.ID {
+				continue
+			}
+			stopped, err := removeHighbayTerminal(ctx, client, term)
+			if stopped {
+				ended++
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return ended, err
+	}
+	if !idle {
+		return ended, errors.New("project restarted during shutdown")
+	}
+	return ended, nil
+}

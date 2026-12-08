@@ -300,10 +300,9 @@ limitations that leaks were only self-reported.
 
 **When an attempt or the session ends**, do two things:
 
-- Run `highbay stop` in the attempt's project. It stops that project's
-  server; the agents' terminals keep running in Herdr Core, because they
-  belong to the user's Herdr session. Record each terminal this attempt
-  started, with its role and folder, as a leftover. For any other process
+- Run `highbay stop` in the attempt's project to stop its server and end
+  the agents Highbay launched for it. Check the result. Record any terminal
+  from the attempt that remains, with its role and folder. For any other process
   the participant reported, such as a Temporal dev server or a Redis server,
   check that its PID still matches the command and folder from this attempt
   before stopping it. Leave other projects and shared companion services

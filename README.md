@@ -281,7 +281,7 @@ Run `highbay update` (or click **Update & Restart** in the workspace banner when
 ### Existing repositories & server commands
 
 - **New folder vs. existing Goa repository:** In an empty folder, `highbay` prompts for your goal and has the Architect scaffold a starter system and initial commit ([`init_project`](docs/REFERENCE.md#init_project)). In an existing repository, Highbay expects Highbay's Goa layout with at least one commit and either an `eval/` test module or a custom evaluator registered with `highbay verification set` (which skips starting a Tester; see [what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds)).
-- **Managing project servers:** Run `highbay` in a project folder to open or reopen the workspace (`npx @goadesign/highbay` if installed via npm), `highbay --print-link` for a single-use JSON session URL, `highbay status` to inspect current stage and roles, `highbay stop` to stop this folder's project server, and `highbay down` to stop all Highbay project servers plus shared Chorus and Herdr Core. See [Terminal and browser automation](docs/REFERENCE.md#terminal-and-browser-automation).
+- **Managing project servers:** Run `highbay` in a project folder to open or reopen the workspace (`npx @goadesign/highbay` if installed via npm), `highbay --print-link` for a single-use JSON session URL, and `highbay status` to inspect the current stage and roles. Use `highbay stop` to stop this folder's project server and the agents Highbay launched for it. Use `highbay down` to shut down all local Highbay projects and their shared services. See [Terminal and browser automation](docs/REFERENCE.md#terminal-and-browser-automation).
 
 ---
 
