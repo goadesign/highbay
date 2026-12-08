@@ -56,7 +56,7 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 	delivery.Strategy = p.Strategy
 	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery)
 	if err == nil && changed {
-		if delivery.Migration != nil {
+		if delivery.Migration != nil && !briefNeedsMigration(brief) {
 			c.checkOps.Go(func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
 		} else {
 			c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
@@ -83,6 +83,14 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	if !found || brief.Owner != c.team.Owner {
 		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
+	migrationPending := briefNeedsMigration(brief)
+	restart := migrationPending && (brief.Delivery.Migration.Cleanup == nil || !brief.Delivery.Migration.Cleanup.settled())
+	if restart {
+		if delivery.Strategy != nil {
+			return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("this request already has a migration strategy; omit strategy when restarting it"))
+		}
+		delivery.Strategy = brief.Delivery.Strategy
+	}
 	if brief.Delivery != nil {
 		if reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
 			return brief, false, nil
@@ -93,11 +101,16 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	} else if proposed {
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
 	}
-	if briefNeedsMigration(brief) {
+	switch {
+	case restart:
+		if err := c.prepareMigrationRestart(ctx, brief, delivery); err != nil {
+			return briefRecord{}, false, err
+		}
+	case migrationPending:
 		if err := c.prepareMigratedFeature(ctx, brief, delivery); err != nil {
 			return briefRecord{}, false, err
 		}
-	} else {
+	default:
 		adoption, err := c.repositoryBriefAdoption(ctx, delivery)
 		if err != nil {
 			return briefRecord{}, false, err
@@ -193,7 +206,7 @@ func (c *ControlPlane) briefNextAction(
 			switch migration.State {
 			case "retry_architect":
 				return "retry"
-			case "ready":
+			case "ready", "restart":
 				return "start"
 			}
 		}

@@ -502,10 +502,11 @@ type Service interface {
 	// submission key with the same words, files, commit, and service returns the
 	// saved brief.
 	StartRepositoryBrief(context.Context, *StartRepositoryBriefPayload) (res *SubmittedBrief, err error)
-	// Start design for an existing saved request, or start the same request again
-	// on a newer commit before the first proposal. Highbay saves the scope with
-	// that request, retains its words and files, and notifies the Architect after
-	// the selected commit passes its baseline.
+	// Start design for a saved request or choose a newer commit before its first
+	// proposal. Highbay retains the words and files. To restart a saved migration
+	// before the Architect opens its separate request, pass the current commit
+	// with a passing baseline and omit strategy. Highbay keeps the original
+	// migrate-first choice and notifies the Architect only about the migration.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Find the brief the browser saved with this draft key. After a lost reply the
 	// browser can reopen the accepted change without uploading its files again.
@@ -13239,8 +13240,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
 		}
 	}
 	return err
@@ -23894,8 +23895,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "ready") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "designing", "cleanup", "checkout_changed", "ready"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "ready") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
 	}
 	return err
 }

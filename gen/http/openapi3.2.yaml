@@ -42484,7 +42484,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: Start design for an existing saved request, or start the same request again on a newer commit before the first proposal. Highbay saves the scope with that request, retains its words and files, and notifies the Architect after the selected commit passes its baseline.
+            description: Start design for a saved request or choose a newer commit before its first proposal. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -43290,7 +43290,7 @@ paths:
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: cleanup
+                                state: restart
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -65190,6 +65190,7 @@ components:
                         - waiting_for_baseline
                         - waiting_for_architect
                         - retry_architect
+                        - restart
                         - designing
                         - cleanup
                         - checkout_changed

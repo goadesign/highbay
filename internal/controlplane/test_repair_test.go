@@ -89,7 +89,17 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
 	_, err := cp.StartTestRepair(user, request)
 	require.ErrorContains(t, err, "run the current commit's baseline")
-	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: base})
+	submission := &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "e2f7a2f7-42e9-4e4c-b4c2-ff6e5c3d7ebb",
+		Commit:        base,
+		Strategy:      new(genhighbay.RepositoryStrategy("migrate_first")),
+		Brief:         "Add exports once the service has moved.",
+		Service:       genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: "scope.txt", MediaType: "text/plain", Data: []byte("Keep the existing export formats.")},
+		},
+	}
+	feature, err := cp.StartRepositoryBrief(user, submission)
 	require.NoError(t, err)
 	cp.checkOps.Wait()
 	cp.mu.RLock()
@@ -287,6 +297,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NotNil(t, workspace.Adoption)
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
 	assert.Equal(t, merged.Candidate.CandidateCheck.OpID, workspace.Adoption.Baseline.OpID)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "restart", workspace.Migration.State)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 
 	// Recreate the saved records from the window after Git changed and
 	// before the server wrote the new baseline and repair completion.
@@ -310,4 +323,50 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, genhighbay.TestRepairState("merged"), reopened.TestRepair.State)
 	assert.Equal(t, workspace.Adoption.Baseline, reopened.Adoption.Baseline)
 	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+
+	restart := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit, Service: submission.Service,
+	}
+	adoptionTestGit(t, repo, "switch", "-c", "same-tip")
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	require.ErrorContains(t, err, "check out the migration branch")
+	adoptionTestGit(t, repo, "switch", "main")
+	restarted, err := cp.StartSavedRepositoryBrief(user, restart)
+	require.NoError(t, err)
+	assert.Equal(t, feature.ChangeID, restarted.ChangeID)
+	assert.Equal(t, feature.Brief, restarted.Brief)
+	assert.Equal(t, feature.Attachments, restarted.Attachments)
+	assert.Equal(t, approval.CandidateCommit, restarted.Delivery.Commit)
+	assert.Equal(t, submission.Strategy, restarted.Delivery.Strategy)
+	cp.checkOps.Wait()
+	replayed, err := cp.StartRepositoryBrief(user, submission)
+	require.NoError(t, err)
+	assert.Equal(t, restarted.ChangeID, replayed.ChangeID)
+	assert.Equal(t, restarted.Delivery.Commit, replayed.Delivery.Commit)
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	require.NoError(t, err)
+	cp.checkOps.Wait()
+	migrationWakes := 0
+	for _, call := range fixture.calls {
+		if call == "wake-migration" {
+			migrationWakes++
+		}
+	}
+	assert.Equal(t, 1, migrationWakes)
+	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
+
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
+	migration, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		Brief: "Move the existing service without changing its behavior.",
+	})
+	require.NoError(t, err)
+	opened, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: migration.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, approval.CandidateCommit, opened.RepositoryScope.Commit)
+	staleRestart := *restart
+	staleRestart.Commit = base
+	_, err = cp.StartSavedRepositoryBrief(user, &staleRestart)
+	require.ErrorContains(t, err, "the separate migration has already started")
 }

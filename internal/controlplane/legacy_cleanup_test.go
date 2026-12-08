@@ -234,6 +234,33 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, &approval.CandidateCommit, settled.FeatureCommit)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	adoptionTestGit(t, repo, "switch", "main")
+	adoptionTestGit(t, repo, "rm", "--", "design/design.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Remove the top-level Goa design")
+	newer := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: newer,
+	})
+	require.ErrorContains(t, err, "the commit where migration and cleanup finished")
+
+	// Exercise the layout gate even when the requested commit matches the
+	// saved settlement. An accepted Story can pass on a non-Golden-Path tree.
+	offPath := *feature.Delivery.Migration
+	offPath.Cleanup = &legacyCleanupRecord{State: "skipped", Commit: newer}
+	offPathFeature := feature
+	delivery := *feature.Delivery
+	delivery.Migration = &offPath
+	offPathFeature.Delivery = &delivery
+	insp, err := repoclass.Inspect(user, repo)
+	require.NoError(t, err)
+	require.Equal(t, repoclass.ClassGoaOffPath, insp.Class)
+	err = cp.prepareMigratedFeature(user, offPathFeature, queuedRepositoryDelivery(newer, genhighbay.AdoptionService{}))
+	require.ErrorContains(t, err, "verified Golden Path repository")
+
+	// Keep the newer test commit on a separate ref and reopen the verified tip.
+	adoptionTestGit(t, repo, "branch", "later-work", string(newer))
+	adoptionTestGit(t, repo, "switch", "different-branch")
+	adoptionTestGit(t, repo, "update-ref", "refs/heads/main", string(approval.CandidateCommit), string(newer))
+	adoptionTestGit(t, repo, "switch", "main")
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit, Service: service,

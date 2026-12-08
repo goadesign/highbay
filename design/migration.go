@@ -17,7 +17,7 @@ var RepositoryMigration = Type("RepositoryMigration", func() {
 	Attribute("feature_commit", RepositoryCommit, "Commit recorded after cleanup settles. The owner can start the feature when this commit is checked out on the target branch.")
 	Attribute("cleanup", LegacyCleanup, "The isolated cleanup attempt after the owner starts one.")
 	Attribute("state", String, "Outstanding migration work before the saved feature can start.", func() {
-		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "designing", "cleanup", "checkout_changed", "ready")
+		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready")
 	})
 	Required("feature_change_id", "starting_commit", "target_branch", "state")
 })

@@ -152,6 +152,64 @@ func (c *ControlPlane) migrationStartingPoint(
 	return adoption, nil
 }
 
+// prepareMigrationRestart records a new passing baseline for the same saved
+// migration, before an Architect has opened its separate Change Card.
+func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature briefRecord, delivery *briefDelivery) error {
+	migration := feature.Delivery.Migration
+	if _, found, err := c.cards.loadBrief(migrationChangeID(feature)); err != nil {
+		return err
+	} else if found || migration.Cleanup != nil {
+		return genhighbay.MakeConflict(errors.New("the separate migration has already started on its saved commit"))
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	insp, err := c.migrationRestartPoint(ctx, *migration, saved)
+	if err != nil {
+		return err
+	}
+	if delivery.Commit != saved.BaselineTarget.Commit {
+		return genhighbay.MakeConflict(errors.New("restart the migration on the current commit that passed its baseline"))
+	}
+	if err := validateRepositoryService(insp, delivery.Service); err != nil {
+		return err
+	}
+	restarted := *migration
+	restarted.Target, restarted.Notice = saved.BaselineTarget, "queued"
+	delivery.Migration = &restarted
+	return nil
+}
+
+// migrationRestartPoint admits the exact passing baseline of a newer commit in
+// the original module and branch. The caller holds the workspace and card locks.
+func (c *ControlPlane) migrationRestartPoint(
+	ctx context.Context, migration repositoryMigration, saved savedAdoption,
+) (repoclass.Inspection, error) {
+	target := saved.BaselineTarget
+	if saved.Baseline == nil || saved.Baseline.State != "passed" || target.Commit == migration.Target.Commit ||
+		migration.Notice == "sending" || c.serverCtx.Err() != nil {
+		return repoclass.Inspection{}, migrationHoldsFeature()
+	}
+	if err := c.requirePendingAdoption(); err != nil {
+		return repoclass.Inspection{}, err
+	}
+	insp, observed, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return repoclass.Inspection{}, err
+	}
+	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
+		target.Module != migration.Target.Module ||
+		(target.Class != repoclass.ClassGo && target.Class != repoclass.ClassGoaOffPath) ||
+		workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline).Next != "send_request" {
+		return repoclass.Inspection{}, migrationHoldsFeature()
+	}
+	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
+		return repoclass.Inspection{}, err
+	}
+	return insp, nil
+}
+
 // deliverMigrationNotice sends the Architect a separate request after the
 // original baseline passes. The caller holds the workspace lock.
 func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID string, explicit bool) error {
@@ -246,11 +304,20 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	if err != nil {
 		return nil, err
 	}
-	if saved.Baseline != nil && saved.BaselineTarget == migration.Target && saved.Baseline.State == "passed" {
-		result.State = "waiting_for_architect"
-		if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {
-			result.State = "retry_architect"
+	if saved.Baseline == nil || saved.Baseline.State != "passed" {
+		return result, nil
+	}
+	if saved.BaselineTarget != migration.Target {
+		if _, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil {
+			result.State = "restart"
+		} else if !expectedRequestRefusal(err) {
+			return nil, err
 		}
+		return result, nil
+	}
+	result.State = "waiting_for_architect"
+	if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {
+		result.State = "retry_architect"
 	}
 	return result, nil
 }
