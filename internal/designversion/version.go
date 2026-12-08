@@ -66,6 +66,12 @@ func AuthoredText(path, src string) (string, error) {
 // canonical gofmt form from Canonical); for Markdown files it omits validated
 // Highbay generated blocks so server-generated review and assumption blocks do
 // not create a distinct authored version.
+//
+// Version remains total so callers such as update_draft recovery can hash
+// unvalidated conflict text. If Markdown markers are malformed, hashing the
+// LF-normalized raw text is safe because the malformed marker bytes stay in the
+// input and cannot match any valid stripped authored document, while Canonical
+// and AuthoredText reject malformed markers at every validated boundary.
 func Version(path, text string) string {
 	hashed := text
 	if strings.HasSuffix(path, ".md") {

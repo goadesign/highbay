@@ -384,7 +384,30 @@ func (c *ControlPlane) checkCandidateDesign(
 	if !found {
 		return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s shares no history with the project's current commit %s: ask the user to Drop the current build on the views page; ask the guide to call update_draft, refresh_story and revise_change from the current project, adopt the revision, then start a new build, read its assignment and make the change again", candidate, project))
 	}
-	return checkDesignBase(work, workspace, base, &saved.MadeFrom)
+	if err := checkDesignBase(work, workspace, base, &saved.MadeFrom); err != nil {
+		return err
+	}
+	baseDesign, err := committedDesignAt(work, workspace, repo, prefix, base)
+	if err != nil {
+		return err
+	}
+	var changedGenerated []string
+	for _, file := range designPaths(nil, expected, actual) {
+		if !strings.HasSuffix(file, ".md") {
+			continue
+		}
+		carried, carryErr := designversion.CarryGeneratedMarkdown(expected[file], baseDesign[file])
+		if carryErr != nil {
+			return carryErr
+		}
+		if !generatedBlocksMatch(carried, actual[file]) {
+			changedGenerated = append(changedGenerated, file)
+		}
+	}
+	if len(changedGenerated) > 0 {
+		return candidateDesignRefusal(candidate, changedGenerated)
+	}
+	return nil
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's

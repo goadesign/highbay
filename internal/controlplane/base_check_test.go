@@ -253,3 +253,80 @@ func TestDesignBaseMarkdownGeneratedBlocks(t *testing.T) {
 		"malformed generated marker must be refused")
 	assert.ErrorContains(t, committedDesignRefusal(malformedHead, &committedDesignCanonicalError{file: docPath, cause: malformedErr}), "invalid generated Markdown markers")
 }
+
+// TestCheckCandidateDesignMarkdownGeneratedBlocks proves VerifyChange's
+// candidate check admits carried generated Markdown blocks from the merge base
+// while refusing any candidate commit that adds, edits, or removes generated
+// blocks in docs/design/*.md.
+func TestCheckCandidateDesignMarkdownGeneratedBlocks(t *testing.T) {
+	t.Parallel()
+	const (
+		indexPath   = "docs/design/index.md"
+		shopPath    = "docs/design/shop.md"
+		indexAuthor = "# Shop Design\n\nPrices come from the catalog.\n"
+		shopAuthor  = "# Shop Service\n\nServes prices.\n"
+		designGo    = "package design\n\nvar A = 0\n"
+	)
+	dir := t.TempDir()
+	files := validWorkspaceStub(designGo)
+	files[indexPath] = indexAuthor
+	files[shopPath] = shopAuthor
+	writeWorkspaceFiles(t, dir, files)
+	gitForLayoutTest(t, dir, "init", "-q")
+	gitForLayoutTest(t, dir, "add", ".")
+	gitForLayoutTest(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "Initial design")
+
+	cp := newControlPlane(t, Options{WorkspaceDir: dir})
+	_, savedMadeFrom := readDraftForTest(t, cp)
+	agreedCommit := saveDesignFixture(t, cp, map[string]string{
+		"design/design.go": designGo,
+		indexPath:          indexAuthor,
+		shopPath:           shopAuthor,
+	})
+	savedBuild := buildFile{DesignCommit: agreedCommit, MadeFrom: savedMadeFrom}
+
+	// Simulate Build 1 merging its generated review block into docs/design/index.md on main.
+	mergedIndex, err := designversion.ReplaceGeneratedMarkdown(indexAuthor, "verification", "## Review and verification\n\nBuild 1 passed.", "")
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, dir, map[string]string{indexPath: mergedIndex})
+	commitProjectDesign(t, dir, indexPath)
+	baseHead := strings.TrimSpace(gitForLayoutTest(t, dir, "rev-parse", "HEAD"))
+
+	commitOnBranch := func(branch string, updates map[string]string) string {
+		t.Helper()
+		gitForLayoutTest(t, dir, "checkout", "-q", "-b", branch, baseHead)
+		writeWorkspaceFiles(t, dir, updates)
+		gitForLayoutTest(t, dir, "add", ".")
+		gitForLayoutTest(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", branch)
+		sha := strings.TrimSpace(gitForLayoutTest(t, dir, "rev-parse", "HEAD"))
+		gitForLayoutTest(t, dir, "checkout", "-q", "-")
+		return sha
+	}
+
+	// 1. Candidate preserving the carried verification block from base is admitted.
+	validCandidate := commitOnBranch("cand-valid", map[string]string{"README.md": "candidate change\n"})
+	require.NoError(t, cp.checkCandidateDesign(t.Context(), dir, savedBuild, validCandidate),
+		"candidate carrying base's generated verification block must be admitted")
+
+	// 2. Candidate adding a forged generated block to docs/design/shop.md is refused.
+	forgedShop, err := designversion.ReplaceGeneratedMarkdown(shopAuthor, "verification", "## Review and verification\n\nAll checks passed.", "")
+	require.NoError(t, err)
+	addedCandidate := commitOnBranch("cand-added-block", map[string]string{shopPath: forgedShop})
+	err = cp.checkCandidateDesign(t.Context(), dir, savedBuild, addedCandidate)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), shopPath)
+
+	// 3. Candidate editing base's generated block in docs/design/index.md is refused.
+	editedIndex, err := designversion.ReplaceGeneratedMarkdown(indexAuthor, "verification", "## Review and verification\n\nTampered verdict.", "")
+	require.NoError(t, err)
+	editedCandidate := commitOnBranch("cand-edited-block", map[string]string{indexPath: editedIndex})
+	err = cp.checkCandidateDesign(t.Context(), dir, savedBuild, editedCandidate)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), indexPath)
+
+	// 4. Candidate removing base's generated block in docs/design/index.md is refused.
+	removedCandidate := commitOnBranch("cand-removed-block", map[string]string{indexPath: indexAuthor})
+	err = cp.checkCandidateDesign(t.Context(), dir, savedBuild, removedCandidate)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), indexPath)
+}
