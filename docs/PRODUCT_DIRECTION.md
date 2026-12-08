@@ -18,8 +18,8 @@ exists. The Architect turns that brief into flows, services, contracts, and
 a design document. The Architect checks what is already present in the
 project and shows the person what the design will depend on.
 
-The workspace guides the person through **Brief**, **Proposal**, **Build**,
-and **Verdict**. Each step shows the current change and the next action that
+The workspace guides the person through **Discover**, **Design**, **Build**,
+and **Validate**. Each step shows the current change and the next action that
 can affect it. An engineer who wants more detail can walk through a flow or
 open its architecture, contracts, and design document. A person can follow
 the whole journey by reading the proposed behavior and verification result.

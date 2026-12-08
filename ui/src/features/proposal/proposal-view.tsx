@@ -62,9 +62,13 @@ export function ProposalView({
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
   const [requestOpen, setRequestOpen] = useState(false);
-  const submittedRequest = <Button variant="ghost" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
-    Read your request
-  </Button>;
+  const submittedRequest = (
+    <div className="workspace-actions">
+      <Button variant="ghost" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
+        Read your request
+      </Button>
+    </div>
+  );
   const decision = snapshot.decisions.find((item) => item.key === decisionKey);
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
   const flow = snapshot.flows.find((item) => item.key === (decision?.flow_key ?? flowKey));
@@ -285,7 +289,7 @@ export function ProposalView({
           {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
           {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
             <div className="workspace-actions">
-              {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>}
+              {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current design</Button>}
               {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
             </div>
           )}
@@ -307,7 +311,7 @@ export function ProposalView({
           ) : (
             <>
               <p>This question is no longer in the proposal.</p>
-              <Button variant="secondary" onClick={() => onDecision(undefined)}>Back to proposal</Button>
+              <Button variant="secondary" onClick={() => onDecision(undefined)}>Back to design</Button>
             </>
           )}
         </StageLead>
@@ -354,7 +358,7 @@ export function ProposalView({
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
       <div className="workspace-actions">
-        {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>}
+        {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current design</Button>}
         {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
       </div>
     )}
@@ -463,7 +467,7 @@ export function ProposalView({
           </section>
         ) : null}
         {metadataItems.length > 0 ? (
-          <nav className="walk-foot" aria-label="Proposal details">{metadataItems}</nav>
+          <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
         ) : null}
         {snapshot.flows.length > 0 ? (
           <section className="proposal-section">
@@ -643,7 +647,7 @@ function ProposalPreview({
         </section>
         {activity}
         {metadata.length === 0 ? null : (
-          <nav className="walk-foot" aria-label="Proposal details">{metadata}</nav>
+          <nav className="walk-foot" aria-label="Design details">{metadata}</nav>
         )}
         {boundary === undefined ? null : (
           <section className="proposal-section">
@@ -659,7 +663,7 @@ function ProposalPreview({
             <h2>Architecture</h2>
             <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
           </div>
-          <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Proposal scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
+          <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
             address={designAddress} onNavigate={onNavigate}
             diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
             dimUnhighlighted />

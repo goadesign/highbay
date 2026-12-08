@@ -39,7 +39,7 @@ You can add up to five files, each up to 5 MiB. Select **Start designing**.
 
 Highbay saves your words and files and adds the change to **Designing**. It
 then contacts the Architect and starts one when needed. The change immediately
-shows the design stage, live team activity (`Architect is reading your request`),
+shows the **Discover** stage, live team activity (`Architect is reading your request`),
 and a link to the **Architect terminal** alongside **Project channel**. If the
 project channel or Architect is unavailable, the page offers **Send to Architect**
 on the same saved request. A reopened tab can recover a request whose save reply
@@ -192,7 +192,7 @@ after setup, **Start the agents** starts the missing workers for that target.
 
 ## Trying prompt wording on a live target
 
-Open **Try it first** on a verdict to see whether that candidate is running.
+Open **Try it first** in **Validate** to see whether that candidate is running.
 The panel shows its services, environment, prompts, and the model chosen when
 it started. If a different candidate is running, ask a Builder to start or
 try the one you selected. Choose a service to send the request to its Builder.
@@ -217,7 +217,7 @@ the browser or add another agreement. It still belongs to the target it checked.
 
 ## Approving and merging
 
-**Approve and merge** records approval of the passed run shown on the verdict,
+**Approve and merge** records approval of the passed run shown in **Validate**,
 then integrates its agreements into the project branch. A waiting enhancement
 can follow this result. If a confirmed defect has a waiting fix, resolve or
 explicitly set aside the fix before approving.

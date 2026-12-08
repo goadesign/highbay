@@ -175,7 +175,7 @@ const verdict = await until(() => page.$('.workspace-waiting a[href="' + address
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
 expect(page.text("main h1") === "1 test passed", "the verdict did not show the verification result");
-expect(page.text('.workspace-journey [aria-current="step"]') === "Verdict", "the workspace did not mark the verdict stage");
+expect(page.text('.workspace-journey [aria-current="step"]') === "Validate", "the workspace did not mark the Validate stage");
 await control(origin, "act", { key: "file-late-review" });
 await until(() => review()?.textContent.includes(input.want), "the open verdict did not show the submitted review");
 expect(!review().textContent.includes(pending), "the old pending message remained");

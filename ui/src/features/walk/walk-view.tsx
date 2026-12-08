@@ -41,7 +41,7 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
   return (
     <WorkspaceStage layout="walk" view="walk">
       <nav className="walk-bar" aria-label="Walk the design">
-        <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>‹ The proposal</WorkspaceLink>
+        <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>‹ Design</WorkspaceLink>
         {flowIndex >= 0 ? <p className="walk-where">Flow {flowIndex + 1} of {flows.length}</p> : null}
         <div className="walk-step-pills">
           {flows.length > 1 ? flows.map((item, ordinal) => (

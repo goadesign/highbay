@@ -80,7 +80,7 @@ interface ProjectHomeProps {
 const changeStates: Record<WorkspaceChange["state"], string> = {
   brief_saved: "Starting the Architect",
   reading: "Being drafted",
-  proposal: "Proposal",
+  proposal: "Design",
 };
 
 const mergedDesign: { label: string; view: DesignPosition }[] = [
@@ -125,7 +125,7 @@ export function ProjectHome({ projectName, workspace, composer, build, setAside,
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
           const rowState = change.state !== "proposal"
             ? changeStates[change.state]
-            : hasQuestion ? "Question open" : isReady ? "Review proposal" : "Proposal";
+            : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
           return <ProjectChangeRow key={change.change_id} change={change} state={rowState} onNavigate={onNavigate} />;
         })}</ul>
       </section>}
@@ -227,7 +227,7 @@ export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onO
                 }} onNavigate={onNavigate}>
                 <Badge variant={request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success"}>
                   {request.type === "design_update" ? "Design update" :
-                    request.type === "question" ? "Question" : request.type === "verdict" ? "Verdict" : "Proposal"}
+                    request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design"}
                 </Badge>
                 <strong>{request.value.summary}</strong>
                 <span className="workspace-request-detail">
