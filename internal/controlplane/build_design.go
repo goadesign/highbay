@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designversion"
 	"golang.org/x/sys/unix"
 )
 
@@ -58,8 +59,18 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if text, found := current[name]; found && text == design[name] {
-			continue
+		desired := design[name]
+		if existing, found := current[name]; found {
+			if strings.HasSuffix(name, ".md") {
+				carried, carryErr := designversion.CarryGeneratedMarkdown(desired, existing)
+				if carryErr != nil {
+					return fmt.Errorf("preserve generated sections in %s: %w", name, carryErr)
+				}
+				desired = carried
+			}
+			if existing == desired {
+				continue
+			}
 		}
 		parent, err := openBuildDesignParent(base, path.Dir(name))
 		if err != nil {
@@ -69,7 +80,7 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 		if readErr != nil {
 			return errors.Join(readErr, unix.Close(parent))
 		}
-		_, writeErr := writeAtomic(parent, path.Base(name), []byte(design[name]), !exists)
+		_, writeErr := writeAtomic(parent, path.Base(name), []byte(desired), !exists)
 		if err := errors.Join(writeErr, unix.Close(parent)); err != nil {
 			return fmt.Errorf("write agreed design file %s: %w", name, err)
 		}

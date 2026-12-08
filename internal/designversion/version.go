@@ -1,17 +1,20 @@
-// Package designversion owns the versions of a design file, one of the Go
-// files under a module's design/ folder that the guide drafts and the builder
-// builds from. A version is a file's text in gofmt form (Canonical), named by
-// the SHA-256 of that text (Digest), so texts that gofmt prints alike are one
-// version: a change of layout, of import order within a group or of line
-// endings makes no new version, while a formatter that changes more than
-// gofmt does, such as goimports regrouping imports, does.
+// Package designversion owns the versions of a design file: Go files under
+// design/ and Markdown specifications under docs/design/. A Go file's canonical
+// text is its gofmt form; a Markdown file's canonical text is LF-normalized
+// UTF-8 with strictly validated Highbay generated-block markers.
+//
+// A file's version name (Version) is the lowercase hexadecimal SHA-256 of its
+// authored text: gofmt output for Go files, and authored Markdown with valid
+// Highbay generated blocks omitted for docs/design/*.md. Two Markdown texts
+// that differ only in valid Highbay generated blocks share the same version
+// name, while any edit to authored prose or any malformed generated marker
+// produces a refusal or distinct version.
 //
 // Around that form the package reads the guide's draft as a refresh
 // evaluates it (ReadDraft), merges a design change made outside Highbay into
-// the draft's text of one file (MergeFile), and finds the modules a builder's
-// go.mod lacks to build a design as it was evaluated (Requirements,
-// MissingModules). It keeps no state and writes no file but MergeFile's
-// temporary ones.
+// the draft's text of one file (MergeFile), manages Highbay generated blocks
+// in docs/design/*.md, and finds the modules a builder's go.mod lacks to build
+// a design as it was evaluated (Requirements, MissingModules).
 package designversion
 
 import (
@@ -27,22 +30,52 @@ import (
 
 // Canonical returns src, the text of the authored design file at path, in its
 // canonical form: gofmt output for Go source files, or LF-normalized UTF-8 for
-// Markdown specifications under docs/design/. A Go file that cannot parse as a
-// whole source file starting with its package clause is refused with the
-// parser's scanner.ErrorList naming path, line, and column.
+// Markdown specifications under docs/design/ with all Highbay generated-block
+// markers validated. A Go file that cannot parse as a whole source file
+// starting with its package clause is refused with the parser's
+// scanner.ErrorList naming path, line, and column; a Markdown file with
+// malformed, unclosed, nested, or duplicate generated markers is refused.
 func Canonical(path, src string) (string, error) {
 	if strings.HasSuffix(path, ".md") {
-		return strings.ReplaceAll(src, "\r\n", "\n"), nil
+		normalized := strings.ReplaceAll(src, "\r\n", "\n")
+		if _, err := ParseGeneratedBlocks(normalized); err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
+		}
+		return normalized, nil
 	}
 	_, text, err := parseCanonical(token.NewFileSet(), path, src)
 	return text, err
 }
 
-// Digest returns the name of a version: the lowercase hexadecimal SHA-256 of
-// text, a design file's text in gofmt form, so two versions share a name only
-// when their texts are equal.
-func Digest(text string) string {
-	sum := sha256.Sum256([]byte(text))
+// AuthoredText returns the authored design text of path that Version hashes:
+// gofmt output for Go files, and authored Markdown with validated Highbay
+// generated blocks omitted for Markdown files.
+func AuthoredText(path, src string) (string, error) {
+	if strings.HasSuffix(path, ".md") {
+		authored, err := StripGeneratedMarkdown(src)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
+		}
+		return authored, nil
+	}
+	return Canonical(path, src)
+}
+
+// Version returns the version name of path at text: the lowercase hexadecimal
+// SHA-256 of its authored form. For Go files this hashes text directly (expecting
+// canonical gofmt form from Canonical); for Markdown files it omits validated
+// Highbay generated blocks so server-generated review and assumption blocks do
+// not create a distinct authored version.
+func Version(path, text string) string {
+	hashed := text
+	if strings.HasSuffix(path, ".md") {
+		if authored, err := StripGeneratedMarkdown(text); err == nil {
+			hashed = authored
+		} else {
+			hashed = strings.ReplaceAll(text, "\r\n", "\n")
+		}
+	}
+	sum := sha256.Sum256([]byte(hashed))
 	return hex.EncodeToString(sum[:])
 }
 

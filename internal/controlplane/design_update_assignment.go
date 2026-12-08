@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
@@ -201,7 +200,7 @@ func (c *ControlPlane) prepareDesignDocument(
 	if err != nil {
 		return false, nil, err
 	}
-	if update.Item.Source == "outside_file" && !slices.Equal(generatedMarkdownBlocks(base), generatedMarkdownBlocks(edit.Markdown)) {
+	if update.Item.Source == "outside_file" && !generatedBlocksMatch(base, edit.Markdown) {
 		return false, nil, nil
 	}
 	current, exists := files[edit.Path]

@@ -59,13 +59,13 @@ func TestAdoptionKeepsOnlyItsOwnSnapshotHistory(t *testing.T) {
 	assert.Equal(t, selected.architecture, saved.architecture)
 	assert.Equal(t, initial.Start, saved.madeFrom.Start)
 	assert.Equal(t, []madeFromVersion{
-		{Version: designversion.Digest(a), Entered: 1}, {Version: designversion.Digest(b), Entered: 3},
+		{Version: designversion.Version(file, a), Entered: 1}, {Version: designversion.Version(file, b), Entered: 3},
 	}, saved.madeFrom.Entries[file])
 	live, _, err := cp.cards.loadMadeFrom()
 	require.NoError(t, err)
 	assert.Equal(t, []madeFromVersion{
-		{Version: designversion.Digest(a), Entered: 1}, {Version: designversion.Digest(c), Entered: 2},
-		{Version: designversion.Digest(b), Entered: 3},
+		{Version: designversion.Version(file, a), Entered: 1}, {Version: designversion.Version(file, c), Entered: 2},
+		{Version: designversion.Version(file, b), Entered: 3},
 	}, live.Entries[file])
 	again, err := cp.adoptStoryRefresh(Principal{ID: "alice@example.com"}, opID)
 	require.NoError(t, err)

@@ -195,7 +195,7 @@ func TestDesignVersionStorage(t *testing.T) {
 	text := "package design\n\ntype Value string\n"
 	version, err := store.saveDesignVersion(text)
 	require.NoError(t, err)
-	assert.Equal(t, designversion.Digest(text), version)
+	assert.Equal(t, designversion.Version("design/version.go", text), version)
 	again, err := store.saveDesignVersion(text)
 	require.NoError(t, err)
 	assert.Equal(t, version, again)

@@ -92,7 +92,7 @@ func TestDraftFirstUsePublishesCanonicalFilesAndProvenance(t *testing.T) {
 	assert.Equal(t, "# highbay draft 1\n*\n", string(marker))
 	_, err = os.Stat(filepath.Join(none.DraftFolder, "leftover"))
 	assert.ErrorIs(t, err, os.ErrNotExist)
-	version := designversion.Digest(snapshot["design/design.go"])
+	version := designversion.Version("design/design.go", snapshot["design/design.go"])
 	assert.Equal(t, []madeFromVersion{{Version: version, Entered: 1}}, madeFrom.Entries["design/design.go"])
 	text, present, err := cp.cards.loadDesignVersion(version)
 	require.NoError(t, err)
@@ -340,8 +340,8 @@ func TestDraftInitialCommittedAndUncommittedVersionsEnterTogether(t *testing.T) 
 	_, list := readDraftForTest(t, cp)
 	assert.Equal(t, head, list.Start.ProjectCommit)
 	assert.Equal(t, []madeFromVersion{
-		{Version: designversion.Digest("package design\n\nvar A = 0\n"), Entered: 1},
-		{Version: designversion.Digest("package design\n\nvar A = 1\n"), Entered: 1},
+		{Version: designversion.Version("design/design.go", "package design\n\nvar A = 0\n"), Entered: 1},
+		{Version: designversion.Version("design/design.go", "package design\n\nvar A = 1\n"), Entered: 1},
 	}, list.Entries["design/design.go"])
 	assert.Equal(t, "M design/design.go", strings.TrimSpace(gitForLayoutTest(t, project, "status", "--porcelain", "--untracked-files=all")))
 }
@@ -490,9 +490,9 @@ func TestMissingDraftRestoresTheLatestEligibleRevision(t *testing.T) {
 			require.NoError(t, err)
 			assert.Greater(t, restored.Write, list.Write)
 			assert.Nil(t, restored.Pending)
-			at, found := enteredVersion(expected.madeFrom.Entries["design/design.go"], designversion.Digest(want))
+			at, found := enteredVersion(expected.madeFrom.Entries["design/design.go"], designversion.Version("design/design.go", want))
 			require.True(t, found)
-			assert.Equal(t, madeFromTake{Version: designversion.Digest(want), Entered: at}, restored.Taken["design/design.go"])
+			assert.Equal(t, madeFromTake{Version: designversion.Version("design/design.go", want), Entered: at}, restored.Taken["design/design.go"])
 			assert.Equal(t, card.RequestRevision, record.card.RequestRevision)
 		})
 	}
@@ -545,7 +545,7 @@ func TestOlderDraftMarkerRemakesFromProject(t *testing.T) {
 	got, provenance := readDraftForTest(t, cp)
 	assert.Equal(t, "package design\n\nvar A = 3\n", got["design/design.go"])
 	expectedStart := list.Start
-	expectedStart.FolderVersions = map[string]string{"design/design.go": designversion.Digest(got["design/design.go"])}
+	expectedStart.FolderVersions = map[string]string{"design/design.go": designversion.Version("design/design.go", got["design/design.go"])}
 	assert.Equal(t, expectedStart, provenance.Start, "the new generation captures its original folder on first materialization")
 	marker, err := os.ReadFile(filepath.Join(project, draftFolderName, ".gitignore"))
 	require.NoError(t, err)
@@ -583,8 +583,8 @@ func TestMissingDraftAfterDropStillCapturesTheNewStartCommit(t *testing.T) {
 	assert.Equal(t, head, provenance.Start.ProjectCommit)
 	assert.Equal(t, list.Start.Write, provenance.Start.Write)
 	assert.Equal(t, []madeFromVersion{
-		{Version: designversion.Digest("package design\n\nvar A = 0\n"), Entered: list.Write + 1},
-		{Version: designversion.Digest("package design\n\nvar A = 3\n"), Entered: list.Write + 1},
+		{Version: designversion.Version("design/design.go", "package design\n\nvar A = 0\n"), Entered: list.Write + 1},
+		{Version: designversion.Version("design/design.go", "package design\n\nvar A = 3\n"), Entered: list.Write + 1},
 	}, provenance.Entries["design/design.go"])
 }
 
@@ -654,7 +654,7 @@ func TestDroppedUnmarkedDraftPublicationRecoversAtEveryStop(t *testing.T) {
 					list.Entries = map[string][]madeFromVersion{}
 					// A real list save at this boundary has already captured
 					// the complete original folder for the new generation.
-					list.Start.FolderVersions = map[string]string{"design/design.go": designversion.Digest(next["design/design.go"])}
+					list.Start.FolderVersions = map[string]string{"design/design.go": designversion.Version("design/design.go", next["design/design.go"])}
 					version, err := cp.enterDraftVersion(&list, "design/design.go", draftDesignFiles(next))
 					require.NoError(t, err)
 					list.Taken = map[string]madeFromTake{
@@ -673,7 +673,7 @@ func TestDroppedUnmarkedDraftPublicationRecoversAtEveryStop(t *testing.T) {
 			got, provenance := readDraftForTest(t, reopened)
 			assert.Equal(t, next, got)
 			expectedStart := list.Start
-			expectedStart.FolderVersions = map[string]string{"design/design.go": designversion.Digest(next["design/design.go"])}
+			expectedStart.FolderVersions = map[string]string{"design/design.go": designversion.Version("design/design.go", next["design/design.go"])}
 			assert.Equal(t, expectedStart, provenance.Start)
 			assert.NotEmpty(t, provenance.Entries)
 			marker, err := os.ReadFile(filepath.Join(project, draftFolderName, ".gitignore"))

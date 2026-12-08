@@ -19,6 +19,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -363,22 +364,17 @@ func (c *ControlPlane) checkCandidateDesign(
 	}
 	actual, err := committedDesignAt(work, workspace, repo, prefix, candidate)
 	if err != nil {
-		// Parser faults describe candidate content, not private input storage.
-		// Preserve Git/read faults for the entry's safe response and raw span.
+		// Parser and generated-block faults describe candidate content, not
+		// private input storage. Preserve Git/read faults for the entry's safe
+		// response and raw span.
 		var syntax scanner.ErrorList
 		var source *committedDesignCanonicalError
-		if errors.As(err, &syntax) && errors.As(err, &source) {
+		if errors.As(err, &source) && (errors.As(err, &syntax) || errors.Is(err, designversion.ErrInvalidGeneratedMarkdown)) {
 			return candidateDesignRefusal(candidate, []string{source.file})
 		}
 		return err
 	}
-	var changed []string
-	for _, file := range designPaths(nil, expected, actual) {
-		if expected[file] != actual[file] {
-			changed = append(changed, file)
-		}
-	}
-	if len(changed) > 0 {
+	if changed := changedAuthoredDesignPaths(expected, actual); len(changed) > 0 {
 		return candidateDesignRefusal(candidate, changed)
 	}
 	base, found, err := mergeBaseCommit(work, repo, candidate, project)

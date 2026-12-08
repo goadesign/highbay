@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designversion"
 )
 
 // savedDesignUpdate holds one accepted input and its current outcome. The
@@ -211,7 +212,7 @@ func (c *ControlPlane) addDesignUpdate(
 		if err != nil {
 			return nil, false, err
 		}
-		if item.Source == "document" && !slices.Equal(generatedMarkdownBlocks(base), generatedMarkdownBlocks(edit.Markdown)) {
+		if item.Source == "document" && !generatedBlocksMatch(base, edit.Markdown) {
 			return nil, false, genhighbay.MakeUnprocessable(errors.New("generated sections are read-only in the document editor"))
 		}
 	case genhighbay.DesignUpdateEditKindRestore:
@@ -634,22 +635,10 @@ func validDesignDocumentPath(path string) bool {
 	return fs.ValidPath(path) && strings.HasSuffix(path, ".md") && validProvenancePath(path)
 }
 
-// generatedMarkdownBlocks returns generated sections verbatim in source order.
-// It also retains an unmatched marker so removing a closing marker changes the result.
-func generatedMarkdownBlocks(markdown string) []string {
-	const start = "<!-- highbay:generated "
-	const end = "<!-- /highbay:generated -->"
-	var blocks []string
-	for {
-		_, block, found := strings.Cut(markdown, start)
-		if !found {
-			return blocks
-		}
-		content, remaining, closed := strings.Cut(block, end)
-		if !closed {
-			return append(blocks, start+block)
-		}
-		blocks = append(blocks, start+content+end)
-		markdown = remaining
-	}
+// generatedBlocksMatch reports whether both Markdown texts have valid
+// Highbay generated markers with identical raw block contents in order.
+func generatedBlocksMatch(a, b string) bool {
+	blocksA, errA := designversion.GeneratedBlockRaws(a)
+	blocksB, errB := designversion.GeneratedBlockRaws(b)
+	return errA == nil && errB == nil && slices.Equal(blocksA, blocksB)
 }

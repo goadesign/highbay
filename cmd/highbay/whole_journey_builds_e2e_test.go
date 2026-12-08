@@ -267,24 +267,25 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	}
 }
 
-// buildSecondChange has the guide bring the merged project folder into its
-// draft with update_draft—taking the merged Review and verification record
-// appended to docs/design/index.md while keeping the second change's flow—and
-// verifies build 2, based on the project's branch as the merge left it. The
-// start moves neither working copy; each joins build 2's branch at that base
-// when its worker reads the assignment, with nothing committed on build 1's
-// branches; and the builder's next commit has the new base as its parent.
+// buildSecondChange has the guide run update_draft against the merged project
+// folder—confirming Highbay's generated review record in docs/design/index.md
+// does not count as an outside authored change—and verifies build 2 starts
+// automatically from the merged branch while retaining build 1's Review and
+// verification record. The start moves neither working copy; each joins build
+// 2's branch at that base when its worker reads the assignment, with nothing
+// committed on build 1's branches; and the builder's next commit has the new
+// base as its parent.
 func (j *wholeJourney) buildSecondChange(t *testing.T) {
 	updated, err := genhighbay.DecodeDraftUpdateResult(
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "update_draft", []byte(`{}`)))
 	require.NoError(t, err)
 	assert.Equal(t, j.draftFolder, updated.DraftFolder)
-	assert.Equal(t, []string{"docs/design/index.md"}, updated.Taken,
-		"merging build 1 appended the generated review record to docs/design/index.md, which the draft did not edit")
+	assert.Empty(t, updated.Taken)
 	assert.Empty(t, updated.Merged)
 	assert.Empty(t, updated.ToCorrect)
-	assert.Contains(t, journeyFile(t, filepath.Join(j.draftFolder, "docs/design/index.md")),
-		"## Review and verification")
+	assert.Contains(t, journeyFile(t, filepath.Join(j.dir, "docs/design/index.md")),
+		"## Review and verification",
+		"merging build 1 appended the generated review record to the project's docs/design/index.md")
 	assert.Contains(t, journeyFile(t, filepath.Join(j.draftFolder, journeyStoryPath)), journeyMuffinFlow,
 		"the draft keeps the second change's flow")
 
@@ -305,6 +306,8 @@ func (j *wholeJourney) buildSecondChange(t *testing.T) {
 	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(2, 0)),
 		strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", commit+"^")))
 	assert.Contains(t, runTestGit(t, j.dir, "show", commit+":"+journeyStoryPath), journeyMuffinFlow)
+	assert.Contains(t, runTestGit(t, j.dir, "show", commit+":docs/design/index.md"), "## Review and verification",
+		"build 2 preserves build 1's merged Review and verification record")
 	assert.Equal(t, commit, journeyBranchTip(t, j.dir, testwriter.SliceBranch(2, "shop")))
 	j.leftBehind = commit
 }

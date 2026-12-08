@@ -102,7 +102,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 		canonical, err := designversion.Canonical(file, text)
 		require.NoError(t, err)
 		folder[file] = canonical
-		original[file] = designversion.Digest(canonical)
+		original[file] = designversion.Version(file, canonical)
 	}
 	// A consumer fixture includes the actual initial committed/live versions,
 	// then its authored design. It does not claim those came from refresh.
@@ -124,7 +124,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 		canonical, err := designversion.Canonical(path, source)
 		require.NoError(t, err)
 		files[path], snapshot[path] = canonical, canonical
-		version := designversion.Digest(canonical)
+		version := designversion.Version(path, canonical)
 		if _, found := enteredVersion(entries[path], version); !found {
 			entries[path] = append(entries[path], madeFromVersion{Version: version, Entered: 1})
 		}

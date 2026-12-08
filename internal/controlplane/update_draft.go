@@ -224,7 +224,7 @@ func (c *ControlPlane) planDraftUpdates(
 				addDraftCorrection(result, correctInProject, file, err.Error())
 				continue
 			}
-			outside, outsideVersion = canonical, designversion.Digest(canonical)
+			outside, outsideVersion = canonical, designversion.Version(file, canonical)
 		}
 		if outsideVersion == history.base(file, list) || history.current(file, outsideVersion, list.Entries[file]) {
 			continue
@@ -277,7 +277,19 @@ func (c *ControlPlane) mergeDraftFile(
 			return nil, "One side removed this file while the other changed it; correct the draft to keep the intended design.", nil
 		}
 		var conflict bool
-		text, conflict, err = designversion.MergeFile(ctx, draft[file], base, outside)
+		mergeDraft, mergeOutside := draft[file], outside
+		if strings.HasSuffix(file, ".md") {
+			authoredDraft, authErr := designversion.AuthoredText(file, draft[file])
+			if authErr != nil {
+				return nil, authErr.Error(), nil
+			}
+			authoredOutside, authErr := designversion.AuthoredText(file, outside)
+			if authErr != nil {
+				return nil, "", authErr
+			}
+			mergeDraft, mergeOutside = authoredDraft, authoredOutside
+		}
+		text, conflict, err = designversion.MergeFile(ctx, mergeDraft, base, mergeOutside)
 		if err != nil {
 			return nil, "", err
 		}
@@ -285,17 +297,32 @@ func (c *ControlPlane) mergeDraftFile(
 		if conflict {
 			kind, problem = "correct", "The draft and project folder changed the same lines; resolve the conflict markers in this draft file."
 		} else {
-			canonical, parseErr := designversion.Canonical(file, text)
-			if parseErr != nil {
-				kind, problem = "correct", parseErr.Error()
-			} else {
-				text = canonical
+			if strings.HasSuffix(file, ".md") {
+				carried, carryErr := designversion.CarryGeneratedMarkdown(text, draft[file])
+				if carryErr != nil {
+					kind, problem = "correct", carryErr.Error()
+				} else {
+					carried, carryErr = designversion.CarryGeneratedMarkdown(carried, outside)
+					if carryErr != nil {
+						kind, problem = "correct", carryErr.Error()
+					} else {
+						text = carried
+					}
+				}
+			}
+			if problem == "" {
+				canonical, parseErr := designversion.Canonical(file, text)
+				if parseErr != nil {
+					kind, problem = "correct", parseErr.Error()
+				} else {
+					text = canonical
+				}
 			}
 		}
 	}
 	version := absentDesignVersion
 	if text != "" {
-		version = designversion.Digest(text)
+		version = designversion.Version(file, text)
 	}
 	return &draftFileUpdate{pending: pendingDraftWrite{File: file, OutsideVersion: outsideVersion, Before: before, Result: version, ProjectCommit: commit}, outside: outside, text: text, write: true, kind: kind}, problem, nil
 }
@@ -468,6 +495,10 @@ func committedDesignRefusal(commit string, err error) error {
 		return genhighbay.MakeUnprocessable(fmt.Errorf(
 			"%s in the project's commit %s cannot be parsed as Go: %w; %s", source.file, commit, err, next,
 		))
+	case errors.Is(err, designversion.ErrInvalidGeneratedMarkdown) && errors.As(err, &source):
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"%s in the project's commit %s has invalid generated Markdown markers: %w; %s", source.file, commit, err, next,
+		))
 	case errors.Is(err, errCommittedDesignNotRegular):
 		return genhighbay.MakeUnprocessable(fmt.Errorf("the project's commit %s: %w; %s", commit, err, next))
 	default:
@@ -517,7 +548,7 @@ func updateFileVersion(files map[string]string, file string) string {
 	if canonical, err := designversion.Canonical(file, text); err == nil {
 		text = canonical
 	}
-	return designversion.Digest(text)
+	return designversion.Version(file, text)
 }
 
 // setUpdateText mirrors one prepared file replacement in the local plan only.

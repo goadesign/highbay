@@ -351,8 +351,9 @@ func (s *cardStore) saveDesignVersion(text string) (version string, retErr error
 	return s.saveDesignVersionForPath("design/version.go", text)
 }
 
-// saveDesignVersionForPath durably writes canonical authored text (Go or Markdown)
-// for file before a provenance list names its digest.
+// saveDesignVersionForPath durably writes canonical authored text (Go or
+// generated-block-stripped Markdown) for file before a provenance list names
+// its version digest.
 func (s *cardStore) saveDesignVersionForPath(file, text string) (version string, retErr error) {
 	if s.lock == nil {
 		return "", errCardsClosed
@@ -367,7 +368,11 @@ func (s *cardStore) saveDesignVersionForPath(file, text string) (version string,
 		}
 		return "", errors.New("design version text is not in canonical gofmt form")
 	}
-	version = designversion.Digest(text)
+	stored, err := designversion.AuthoredText(file, text)
+	if err != nil {
+		return "", err
+	}
+	version = designversion.Version(file, stored)
 	dir, err := s.openDesignVersions(true)
 	if err != nil {
 		return "", fmt.Errorf("open design versions: %w", err)
@@ -382,7 +387,7 @@ func (s *cardStore) saveDesignVersionForPath(file, text string) (version string,
 	if err != nil {
 		return "", fmt.Errorf("stage design version: %w", err)
 	}
-	_, writeErr := f.WriteString(text)
+	_, writeErr := f.WriteString(stored)
 	if writeErr == nil {
 		writeErr = f.Sync()
 	}
@@ -461,11 +466,11 @@ func readDesignVersionFile(dir *os.File, file, version string) (string, error) {
 		return "", fmt.Errorf("read design version %s: %w", version, err)
 	}
 	text := string(data)
-	canonical, err := designversion.Canonical(file, text)
+	authored, err := designversion.AuthoredText(file, text)
 	if err != nil {
 		return "", err
 	}
-	if canonical != text || designversion.Digest(text) != version {
+	if authored != text || designversion.Version(file, text) != version {
 		return "", errors.New("design version text does not match its canonical digest")
 	}
 	return text, nil
