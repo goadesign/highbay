@@ -25,7 +25,7 @@ import { type DesignPosition, type VerdictAddress, type WorkspaceAddress, worksp
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
 import type {
-  BuildAgreement, BuildTarget, ChangeBuild, ChangeRevision,
+  BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -53,7 +53,6 @@ export interface WorkspaceStageBodyProps {
   disabled: boolean;
   buildBusy: boolean;
   showBuild: boolean;
-  acceptedBuildTarget: BuildTarget | null;
   heading: string | undefined;
   buildTitle: string;
   buildAddress: WorkspaceAddress;
@@ -133,7 +132,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    projectName, address, workspace, disconnected, disabled, buildBusy, showBuild, acceptedBuildTarget,
+    projectName, address, workspace, disconnected, disabled, buildBusy, showBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -249,7 +248,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   if (showBuild) {
     if (targetProgress === undefined || openBuild === undefined || heading === undefined) {
-      const pendingAgreements = acceptedBuildTarget?.agreements ?? (openBuild === undefined ? [] : [openBuild]);
+      const pendingAgreements = openBuild === undefined ? [] : [openBuild];
       if (pendingAgreements.length > 0) {
         return (
           <BuildView

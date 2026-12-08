@@ -344,16 +344,11 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
     { change_id: "chg-2", request_revision: "r2" },
   ])), { kind: "build" });
 
-  // Immediately after add_to_build returns acceptedTarget (before get_workspace catches up),
-  // ?change=chg-1 already resolves as Build rather than bouncing through Brief.
-  const acceptedTarget = {
-    id: "t-1",
-    project_commit: "abc",
-    agreements: [{ change_id: "chg-1", request_revision: "r1" }],
-  };
-  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1" }, undefined, acceptedTarget), true);
-  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, undefined, acceptedTarget), false);
-  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1" }, { change_id: "chg-1", request_revision: "r1" }, null), true);
+  // When open_build is present before target_progress finishes preparing,
+  // ?change=chg-1 already resolves as Build rather than falling back to Brief.
+  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1" }, { change_id: "chg-1", request_revision: "r1" }), true);
+  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { change_id: "chg-1", request_revision: "r1" }), false);
+  assert.equal(showsOpenBuild({ kind: "change", id: "chg-2" }, { change_id: "chg-1", request_revision: "r1" }), false);
 
   // Brief -> Proposal at the same ?change=chg-1 URL changes the scroll key, while ticks inside one flow walk do not.
   const briefKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Brief", false);

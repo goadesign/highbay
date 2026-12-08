@@ -11,6 +11,7 @@ interface DesignUpdatesProps {
   changeID: string;
   revision: string;
   updates: SavedDesignUpdates;
+  questions?: ReadonlyMap<string, string>;
   open: boolean;
   selected?: string;
   disabled: boolean;
@@ -119,9 +120,28 @@ function UpdateAttention({ attention, id, controls }: {
   controls: DesignUpdatesProps;
 }) {
   switch (attention.kind) {
-    case "opened_question":
-      return <WorkspaceLink address={{ kind: "change", id: controls.changeID,
-        proposal: { revision: controls.revision, decision: attention.question_id } }} onNavigate={controls.onNavigate}>Question opened — Answer →</WorkspaceLink>;
+    case "opened_question": {
+      const prompt = controls.questions?.get(attention.question_id);
+      const link = (
+        <WorkspaceLink
+          address={{
+            kind: "change",
+            id: controls.changeID,
+            proposal: { revision: controls.revision, decision: attention.question_id },
+          }}
+          onNavigate={controls.onNavigate}
+        >
+          Answer →
+        </WorkspaceLink>
+      );
+      return (
+        <p>
+          <strong>{prompt === undefined ? "Question opened" : "Question opened:"}</strong>{" "}
+          {prompt === undefined ? null : <>{prompt} </>}
+          {link}
+        </p>
+      );
+    }
     case "cannot_apply":
       return renderMessageMarkdown(attention.reason);
     case "conflict":

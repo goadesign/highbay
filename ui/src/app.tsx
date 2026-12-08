@@ -12,7 +12,7 @@ import { activeCrewFaces } from "./domain/roles";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import type {
-  BuildAgreement, BuildTarget, ChangeBuild, ChangeRevision,
+  BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import { createAgentsController } from "./workspace-agents-controller";
@@ -46,9 +46,6 @@ export function bootstrapViewsPage() {
   let address = addressFromURL(window.location.search);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
-  let acceptedBuildTarget: BuildTarget | null = null;
-  let acceptedBuildEpoch = 0;
-  let refreshEpoch = 0;
   let buildDetails: ChangeBuild["build"] | null = null;
   let buildDesign: { targetID: string; snapshot: StudioSnapshot } | null = null;
   let testFindings: TestFindings | null = null;
@@ -84,7 +81,6 @@ export function bootstrapViewsPage() {
     hasExistingWorkspace: () => workspace !== null,
     setReconnecting: (value) => { reconnecting = value; },
     onSessionChanged: () => {
-      acceptedBuildTarget = null;
       buildStartFailure = undefined;
       verdictRead = null;
       companion.resetSession();
@@ -172,7 +168,6 @@ export function bootstrapViewsPage() {
     refreshRequest?.abort();
     const controller = new AbortController();
     refreshRequest = controller;
-    const startedAtEpoch = ++refreshEpoch;
     const current = address;
     const repository = current.kind === "project-design" ? request("get_studio_snapshot", {}, controller.signal) : null;
     const [overview, latestDesign] = await Promise.all([request("get_workspace", {}, controller.signal), repository]);
@@ -197,8 +192,7 @@ export function bootstrapViewsPage() {
     }
 
     const openBuild = latest.open_build;
-    const activeTarget = startedAtEpoch >= acceptedBuildEpoch ? null : acceptedBuildTarget;
-    const showsBuild = showsOpenBuild(current, openBuild, activeTarget);
+    const showsBuild = showsOpenBuild(current, openBuild);
     if (showsBuild && openBuild !== undefined) {
       const targetID = openBuild.target_progress?.target.id;
       const [read, design] = await Promise.all([
@@ -276,7 +270,6 @@ export function bootstrapViewsPage() {
           const pendingVerdict = verdictAt(current, card, latest.waiting);
           if (pendingVerdict !== undefined) {
             workspace = latest;
-            if (startedAtEpoch >= acceptedBuildEpoch) acceptedBuildTarget = null;
             navigate({ kind: "verdict", id: pendingVerdict.change_id, runID: pendingVerdict.run_id });
             return false;
           }
@@ -305,7 +298,6 @@ export function bootstrapViewsPage() {
       }
     }
     workspace = latest;
-    if (startedAtEpoch >= acceptedBuildEpoch) acceptedBuildTarget = null;
     reconnecting = false;
     readError = null;
     documentDrafts.resume();
@@ -351,7 +343,7 @@ export function bootstrapViewsPage() {
     render();
   }
 
-  // updateBuild transitions immediately on accepted targets so /views never bounces through Brief.
+  // updateBuild refreshes workspace state before navigating to the active build target.
   async function updateBuild(action: BuildOperation, before = address) {
     if (buildPending || !canAct()) return;
     buildPending = true;
@@ -365,8 +357,6 @@ export function bootstrapViewsPage() {
     const add = action.operation === "add_to_build" ? action.payload : undefined;
     const acceptedTarget = updated.ok && "target" in updated.result ? updated.result.target : undefined;
     if (owner === sessionCtrl.state.session && acceptedTarget !== undefined) {
-      acceptedBuildTarget = acceptedTarget;
-      acceptedBuildEpoch = refreshEpoch + 1;
       buildStartFailure = undefined;
     }
     const refreshed = updated.ok || updated.status === 409 || (add !== undefined && updated.kind !== "session")
@@ -384,7 +374,6 @@ export function bootstrapViewsPage() {
     const startRefused = add?.base.kind === "no_open_build" && (refreshed || rejectedBeforeAdmission) &&
       workspace?.open_build === undefined && !updated.ok && updated.body !== undefined;
     if (startRefused) {
-      acceptedBuildTarget = null;
       buildStartFailure = { request: add, reason: updated.message };
       const saved = add.agreements[add.agreements.length - 1];
       if (address === before) navigate({ kind: "change", id: saved.change_id, proposal: { revision: saved.request_revision } });
@@ -452,8 +441,10 @@ export function bootstrapViewsPage() {
       if (addTo !== undefined) {
         await updateBuild({ operation: "add_to_build", payload: { agreements, base: addTo } }, before);
       }
-      if (address === before && !showsOpenBuild(address, workspace?.open_build, acceptedBuildTarget)) {
-        const members = (workspace?.open_build?.target_progress?.target ?? acceptedBuildTarget)?.agreements;
+      if (address === before && !showsOpenBuild(address, workspace?.open_build)) {
+        const openBuild = workspace?.open_build;
+        const members = openBuild?.target_progress?.target.agreements ??
+          (openBuild === undefined ? undefined : [openBuild]);
         if (members !== undefined && (addTo === undefined || buildError === undefined)) {
           navigate(addressForBuildTarget(members));
         } else {
@@ -593,7 +584,7 @@ export function bootstrapViewsPage() {
     const { team, waiting, unreadable } = workspace;
     const openBuild = workspace.open_build;
     const targetProgress = openBuild?.target_progress;
-    const target = targetProgress?.target ?? acceptedBuildTarget ?? undefined;
+    const target = targetProgress?.target;
     const agreementTitles = new Map(workspace.agreement_summaries.map((item) => [agreementKey(item), item.summary]));
     const activeTitles = (target?.agreements ?? []).flatMap((item) => {
       const summary = agreementTitles.get(agreementKey(item));
@@ -607,10 +598,10 @@ export function bootstrapViewsPage() {
       : target === undefined && openBuild !== undefined ? openBuild : undefined;
     const current = address.kind === "change" || address.kind === "verdict" ? address.id
       : address.kind === "build" && singleBuildAgreement !== undefined ? singleBuildAgreement.change_id : null;
-    const showBuild = showsOpenBuild(address, openBuild, acceptedBuildTarget);
+    const showBuild = showsOpenBuild(address, openBuild);
     const viewedRevision = address.kind === "change" ? address.proposal?.revision : undefined;
     const refusedAgreement = buildStartFailure?.request.agreements.at(-1);
-    const refusedStart = openBuild === undefined && acceptedBuildTarget === null &&
+    const refusedStart = openBuild === undefined &&
       address.kind === "change" && address.proposal?.walk === undefined &&
       address.proposal?.design === undefined && address.proposal?.decision === undefined &&
       refusedAgreement !== undefined && refusedAgreement.change_id === current &&
@@ -695,8 +686,7 @@ export function bootstrapViewsPage() {
     const knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [];
     const serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title]));
     const singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : undefined;
-    const building = (targetProgress !== undefined && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped") ||
-      acceptedBuildTarget !== null;
+    const building = targetProgress !== undefined && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
     const agreedSubject = showBuild || address.kind === "verdict" ||
       (address.kind === "change" && card?.status === "confirmed" &&
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
@@ -763,7 +753,6 @@ export function bootstrapViewsPage() {
           disabled={disabled}
           buildBusy={buildBusy}
           showBuild={showBuild}
-          acceptedBuildTarget={acceptedBuildTarget}
           heading={heading}
           buildTitle={buildTitle}
           buildAddress={buildAddress}

@@ -2,7 +2,7 @@
 import type { QuestionDraft } from "./ui";
 import { workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type {
-  BuildAgreement, BuildTarget, BuildVerificationList, ChangeCard, DesignUpdate,
+  BuildAgreement, BuildVerificationList, ChangeCard, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief,
   VerificationReviewResult, WorkspaceOverview,
 } from "./types";
@@ -189,11 +189,10 @@ export function addressForBuildTarget(agreements: readonly BuildAgreement[]): Wo
 export function showsOpenBuild(
   address: WorkspaceAddress,
   openBuild: WorkspaceOverview["open_build"],
-  acceptedTarget: BuildTarget | null = null,
 ): boolean {
   if (address.kind === "build") return true;
   if (address.kind !== "change" || address.proposal !== undefined) return false;
-  const target = openBuild?.target_progress?.target ?? acceptedTarget ?? undefined;
+  const target = openBuild?.target_progress?.target;
   if (target !== undefined) {
     return target.agreements.some((item) => item.change_id === address.id);
   }

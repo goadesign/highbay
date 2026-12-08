@@ -163,37 +163,52 @@ export function WorkspaceOverlays({
           onFocus={(event) => event.currentTarget.select()}
         />
       </ModalDialog>
-      {card === undefined || changeUpdates === undefined || latestRevision === undefined ? null : (
-        <DesignUpdates
-          key={card.change_id}
-          changeID={card.change_id}
-          revision={latestRevision}
-          updates={changeUpdates}
-          open={companionState.openDesignUpdates === card.change_id || selectedUpdate !== undefined}
-          selected={selectedUpdate}
-          disabled={disabled || companionState.designUpdatePending}
-          error={companionState.designUpdateError}
-          onClose={() => {
-            companionState.openDesignUpdates = null;
-            if (addressedDocument?.design?.kind === "document" && selectedUpdate !== undefined) {
-              onNavigate({
-                kind: "change",
-                id: card.change_id,
-                proposal: { revision: addressedDocument.revision, design: { ...addressedDocument.design, update: undefined } },
-              }, selected);
-            } else onRender();
-          }}
-          onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
-          onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
-            change_id: card.change_id, update_id: updateID,
-          })}
-          onResolve={(updateID, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
-            change_id: card.change_id, update_id: updateID, resolution,
-          })}
-          onUndo={(id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id)}
-          onRestore={(revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)}
-        />
-      )}
+      {card === undefined || changeUpdates === undefined || latestRevision === undefined ? null : (() => {
+        const questions = new Map<string, string>();
+        for (const ambiguity of card.proposed_revision?.ambiguities ?? card.ambiguities ?? []) {
+          questions.set(ambiguity.id, ambiguity.question);
+        }
+        for (const decision of (selected?.design?.snapshot ?? selected?.earlierDesign)?.decisions ?? []) {
+          questions.set(decision.key, decision.prompt);
+        }
+        for (const { request } of workspace.waiting) {
+          if (request.type === "question" && request.value.change_id === card.change_id) {
+            questions.set(request.value.decision_key, request.value.prompt);
+          }
+        }
+        return (
+          <DesignUpdates
+            key={card.change_id}
+            changeID={card.change_id}
+            revision={latestRevision}
+            updates={changeUpdates}
+            questions={questions}
+            open={companionState.openDesignUpdates === card.change_id || selectedUpdate !== undefined}
+            selected={selectedUpdate}
+            disabled={disabled || companionState.designUpdatePending}
+            error={companionState.designUpdateError}
+            onClose={() => {
+              companionState.openDesignUpdates = null;
+              if (addressedDocument?.design?.kind === "document" && selectedUpdate !== undefined) {
+                onNavigate({
+                  kind: "change",
+                  id: card.change_id,
+                  proposal: { revision: addressedDocument.revision, design: { ...addressedDocument.design, update: undefined } },
+                }, selected);
+              } else onRender();
+            }}
+            onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
+            onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
+              change_id: card.change_id, update_id: updateID,
+            })}
+            onResolve={(updateID, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
+              change_id: card.change_id, update_id: updateID, resolution,
+            })}
+            onUndo={(id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id)}
+            onRestore={(revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)}
+          />
+        );
+      })()}
       <ModalDialog
         id="workspace-design-note"
         open={designNote !== null && designNote.context.kind !== "walk"}

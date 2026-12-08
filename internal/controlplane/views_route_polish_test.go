@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -10,18 +11,49 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// preparingBuildPageFixture simulates the window between admitting an open build
+// and publishing its target progress, where workspace reads expose OpenBuild
+// with TargetProgress == nil.
+type preparingBuildPageFixture struct {
+	*buildProposalPageFixture
+	preparing bool
+}
+
+// GetWorkspace clears TargetProgress and AgreementSummaries while the build is
+// still preparing so /views must resolve the canonical ?change=<id> URL from
+// OpenBuild alone without falling back to BriefView.
+func (f *preparingBuildPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := f.buildProposalPageFixture.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	preparing := f.preparing
+	f.mu.Unlock()
+	if preparing && workspace.OpenBuild != nil {
+		copyBuild := *workspace.OpenBuild
+		copyBuild.TargetProgress = nil
+		workspace.OpenBuild = &copyBuild
+		workspace.AgreementSummaries = nil
+	}
+	return workspace, nil
+}
+
 // TestViewsPageAgreeAndBuildNeverBouncesThroughBrief verifies that clicking
-// Agree and build transitions directly to BuildView on its canonical ?change=<id>
-// address without rendering an intermediate BriefView frame while workspace
-// reads catch up.
+// Agree and build transitions directly to BuildView ("Preparing the build") on
+// its canonical ?change=<id> address — and that opening ?change=<id> directly
+// while TargetProgress is still nil renders BuildView — without falling through
+// to BriefView or bouncing back to ProposalView.
 func TestViewsPageAgreeAndBuildNeverBouncesThroughBrief(t *testing.T) {
 	t.Parallel()
-	fixture := newBuildProposalPageFixture(t, false)
+	fixture := &preparingBuildPageFixture{
+		buildProposalPageFixture: newBuildProposalPageFixture(t, false),
+		preparing:                true,
+	}
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change":   fixture.latest.ChangeID,
 		"revision": fixture.latest.RequestRevision,
-		"title":    fixture.latest.Summary,
 	}, `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
 const page = await openPage(origin, { link: input.link, search });
@@ -35,12 +67,19 @@ const observer = new page.win.MutationObserver(() => {
 });
 observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-view"] });
 agree.click();
-await until(() => page.$('main[data-view="build"]') && page.win.location.search === "?change=" + input.change,
-  "Agree and build did not open BuildView on its canonical ?change=<id> URL");
+await until(() => page.$('main[data-view="build"]') &&
+  page.text("main h1") === "Preparing the build" &&
+  page.win.location.search === "?change=" + input.change,
+  "Agree and build did not open Preparing the build on its canonical ?change=<id> URL");
 observer.disconnect();
 expect(seenViews.every((view) => view === "walk" || view === "build"),
   "Agree and build rendered an intermediate stage instead of transitioning directly to BuildView: " + seenViews.join(" -> "));
 page.close();
+
+const direct = await openPage(origin, { link: input.link + "-direct", search: "?change=" + input.change });
+await until(() => direct.$('main[data-view="build"]') && direct.text("main h1") === "Preparing the build",
+  "direct ?change=<id> open while TargetProgress is nil fell through instead of rendering BuildView");
+direct.close();
 `)
 }
 

@@ -182,9 +182,15 @@ export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onO
     : unreadable.length === 1 ? "One change could not be read."
       : unreadable.length > 1 ? `${unreadable.length} changes could not be read.`
         : disconnected ? "Last checked, nothing needed you." : "Nothing needs you.";
+  const unreadableSubject = unreadable.length === 1
+    ? unreadable[0]?.summary ?? "this change"
+    : "these changes";
   return (
     <WorkspaceStage layout="project" view="needs-you">
       <h1>{heading}</h1>
+      {count === 0 && unreadable.length > 0 ? (
+        <p className="stage-subtitle">Nothing else needs you; {unreadableSubject} may have waiting items.</p>
+      ) : null}
       {count > 0 ? (
         <ul className="workspace-rows workspace-waiting">
           {waiting.map(({ request }) => request.type === "agent" ? (
@@ -268,7 +274,7 @@ function UnreadableChanges({ changes, onNavigate, onRetry }: {
     <section className="project-band" aria-label="Unreadable changes">
       <ul className="workspace-rows">
         {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
-          ? <li className="workspace-unreadable" key={index}>Nothing else needs you; an unreadable change may have waiting items.</li>
+          ? <li className="workspace-unreadable" key={index}>Could not read this change right now.</li>
           : <ProjectChangeRow key={change.change_id}
               change={{ change_id: change.change_id, summary: change.summary }}
               state="Could not read this change right now." onNavigate={onNavigate} />)}
