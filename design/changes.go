@@ -62,8 +62,9 @@ var ChangeListVersion = Type("ChangeListVersion", func() {
 // changeListMethods exposes the card store owner's project list and its
 // waiting read. The waiting read is HTTP-only: only the views page uses it.
 func changeListMethods() {
+	adoptionMethods()
 	Method("get_workspace", func() {
-		Description("Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.")
+		Description("Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.")
 		Result(WorkspaceOverview)
 		Error("forbidden")
 		HTTP(func() {
@@ -84,7 +85,7 @@ func changeListMethods() {
 	})
 
 	Method("wait_for_changes", func() {
-		Description("Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.")
+		Description("Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.")
 		Payload(func() {
 			Attribute("since", String, "version of the change list the caller last read.", func() {
 				MinLength(1)

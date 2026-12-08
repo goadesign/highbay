@@ -4593,6 +4593,226 @@ func EncodeApproveAndMergeError(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
+// EncodeConfigureWorkspaceAdoptionResponse returns an encoder for responses
+// returned by the highbay configure_workspace_adoption endpoint.
+func EncodeConfigureWorkspaceAdoptionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.WorkspaceAdoption)
+		enc := encoder(ctx, w)
+		body := NewConfigureWorkspaceAdoptionResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeConfigureWorkspaceAdoptionRequest returns a decoder for requests sent
+// to the highbay configure_workspace_adoption endpoint.
+func DecodeConfigureWorkspaceAdoptionRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.AdoptionChoice, error) {
+	return func(r *http.Request) (*highbay.AdoptionChoice, error) {
+		var payload *highbay.AdoptionChoice
+		var (
+			body ConfigureWorkspaceAdoptionRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateConfigureWorkspaceAdoptionRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewConfigureWorkspaceAdoptionAdoptionChoice(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeConfigureWorkspaceAdoptionError returns an encoder for errors returned
+// by the configure_workspace_adoption highbay endpoint.
+func EncodeConfigureWorkspaceAdoptionError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfigureWorkspaceAdoptionConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfigureWorkspaceAdoptionUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfigureWorkspaceAdoptionForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeRunBaselineCheckResponse returns an encoder for responses returned by
+// the highbay run_baseline_check endpoint.
+func EncodeRunBaselineCheckResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BaselineCheck)
+		enc := encoder(ctx, w)
+		body := NewRunBaselineCheckResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeRunBaselineCheckRequest returns a decoder for requests sent to the
+// highbay run_baseline_check endpoint.
+func DecodeRunBaselineCheckRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RunBaselineCheckPayload, error) {
+	return func(r *http.Request) (*highbay.RunBaselineCheckPayload, error) {
+		var payload *highbay.RunBaselineCheckPayload
+		var (
+			body RunBaselineCheckRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRunBaselineCheckRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRunBaselineCheckPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeRunBaselineCheckError returns an encoder for errors returned by the
+// run_baseline_check highbay endpoint.
+func EncodeRunBaselineCheckError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunBaselineCheckConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunBaselineCheckUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "not_implemented":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunBaselineCheckNotImplementedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotImplemented)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunBaselineCheckUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunBaselineCheckForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetWorkspaceResponse returns an encoder for responses returned by the
 // highbay get_workspace endpoint.
 func EncodeGetWorkspaceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -11430,6 +11650,144 @@ func marshalHighbayInstalledAgentModelToInstalledAgentModelResponseBody(v *highb
 	return res
 }
 
+// unmarshalExistingServiceRequestBodyToHighbayExistingService builds a value
+// of type *highbay.ExistingService from a value of type
+// *ExistingServiceRequestBody.
+func unmarshalExistingServiceRequestBodyToHighbayExistingService(v *ExistingServiceRequestBody) *highbay.ExistingService {
+	res := &highbay.ExistingService{
+		PackageDir: *v.PackageDir,
+	}
+
+	return res
+}
+
+// unmarshalNewServiceRequestBodyToHighbayNewService builds a value of type
+// *highbay.NewService from a value of type *NewServiceRequestBody.
+func unmarshalNewServiceRequestBodyToHighbayNewService(v *NewServiceRequestBody) *highbay.NewService {
+	res := &highbay.NewService{}
+
+	return res
+}
+
+// marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody builds
+// a value of type *RepositoryInspectionResponseBody from a value of type
+// *highbay.RepositoryInspection.
+func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *highbay.RepositoryInspection) *RepositoryInspectionResponseBody {
+	res := &RepositoryInspectionResponseBody{
+		Class:      v.Class,
+		Directory:  v.Directory,
+		Source:     v.Source,
+		Dirty:      v.Dirty,
+		ModulePath: v.ModulePath,
+	}
+	if v.Commit != nil {
+		commit := string(*v.Commit)
+		res.Commit = &commit
+	}
+	if v.MainPackages != nil {
+		res.MainPackages = make([]string, len(v.MainPackages))
+		for i, val := range v.MainPackages {
+			res.MainPackages[i] = val
+		}
+	} else {
+		res.MainPackages = []string{}
+	}
+	if v.Findings != nil {
+		res.Findings = make([]*RepositoryFindingResponseBody, len(v.Findings))
+		for i, val := range v.Findings {
+			if val == nil {
+				res.Findings[i] = nil
+				continue
+			}
+			res.Findings[i] = marshalHighbayRepositoryFindingToRepositoryFindingResponseBody(val)
+		}
+	} else {
+		res.Findings = []*RepositoryFindingResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayRepositoryFindingToRepositoryFindingResponseBody builds a
+// value of type *RepositoryFindingResponseBody from a value of type
+// *highbay.RepositoryFinding.
+func marshalHighbayRepositoryFindingToRepositoryFindingResponseBody(v *highbay.RepositoryFinding) *RepositoryFindingResponseBody {
+	res := &RepositoryFindingResponseBody{
+		Code:     v.Code,
+		Severity: v.Severity,
+		Title:    v.Title,
+		Detail:   v.Detail,
+	}
+
+	return res
+}
+
+// marshalHighbayAdoptionChoiceToAdoptionChoiceResponseBody builds a value of
+// type *AdoptionChoiceResponseBody from a value of type
+// *highbay.AdoptionChoice.
+func marshalHighbayAdoptionChoiceToAdoptionChoiceResponseBody(v *highbay.AdoptionChoice) *AdoptionChoiceResponseBody {
+	res := &AdoptionChoiceResponseBody{
+		Commit: string(v.Commit),
+	}
+	if v.Service.Kind() != "" {
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *ExistingServiceResponseBody
+			if actual != nil {
+				obj = marshalHighbayExistingServiceToExistingServiceResponseBody(actual)
+			}
+			u := res.Service
+			u.SetExisting((*ExistingServiceResponseBody)(obj))
+			res.Service = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *NewServiceResponseBody
+			if actual != nil {
+				obj = marshalHighbayNewServiceToNewServiceResponseBody(actual)
+			}
+			u := res.Service
+			u.SetNewService((*NewServiceResponseBody)(obj))
+			res.Service = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayExistingServiceToExistingServiceResponseBody builds a value of
+// type *ExistingServiceResponseBody from a value of type
+// *highbay.ExistingService.
+func marshalHighbayExistingServiceToExistingServiceResponseBody(v *highbay.ExistingService) *ExistingServiceResponseBody {
+	res := &ExistingServiceResponseBody{
+		PackageDir: v.PackageDir,
+	}
+
+	return res
+}
+
+// marshalHighbayNewServiceToNewServiceResponseBody builds a value of type
+// *NewServiceResponseBody from a value of type *highbay.NewService.
+func marshalHighbayNewServiceToNewServiceResponseBody(v *highbay.NewService) *NewServiceResponseBody {
+	res := &NewServiceResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBaselineCheckToBaselineCheckResponseBody builds a value of
+// type *BaselineCheckResponseBody from a value of type *highbay.BaselineCheck.
+func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineCheck) *BaselineCheckResponseBody {
+	res := &BaselineCheckResponseBody{
+		OpID:       v.OpID,
+		Commit:     string(v.Commit),
+		ModulePath: v.ModulePath,
+		State:      v.State,
+		Message:    v.Message,
+	}
+
+	return res
+}
+
 // marshalHighbayTeamSnapshotToTeamSnapshotResponseBody builds a value of type
 // *TeamSnapshotResponseBody from a value of type *highbay.TeamSnapshot.
 func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapshot) *TeamSnapshotResponseBody {
@@ -11872,6 +12230,26 @@ func marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v 
 		State:         v.State,
 		InputsCurrent: v.InputsCurrent,
 		AcceptedAt:    v.AcceptedAt,
+	}
+
+	return res
+}
+
+// marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody builds a
+// value of type *WorkspaceAdoptionResponseBody from a value of type
+// *highbay.WorkspaceAdoption.
+func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.WorkspaceAdoption) *WorkspaceAdoptionResponseBody {
+	res := &WorkspaceAdoptionResponseBody{
+		Next: v.Next,
+	}
+	if v.Repository != nil {
+		res.Repository = marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v.Repository)
+	}
+	if v.Choice != nil {
+		res.Choice = marshalHighbayAdoptionChoiceToAdoptionChoiceResponseBody(v.Choice)
+	}
+	if v.Baseline != nil {
+		res.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.Baseline)
 	}
 
 	return res

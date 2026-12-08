@@ -281,11 +281,18 @@ func (c *ControlPlane) readProjectChanges(
 	// held above, makes this look at the phase and those reads one step.
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
+	var adoption string
 	var (
 		story      storyEvaluationVersion
 		draftState *string
 	)
 	if initializing == nil {
+		if len(records) == 0 && len(unreadable) == 0 {
+			adoption, err = c.adoptionVersion(ctx)
+			if err != nil {
+				return nil, err
+			}
+		}
 		_, err = c.resolvePromotion(ctx)
 		if err != nil {
 			span.RecordError(err)
@@ -407,6 +414,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 	}
 	raw, err := json.Marshal(struct {
+		Adoption           string                                  `json:"adoption,omitempty"`
 		Designing          []*genhighbay.DesigningChange           `json:"designing"`
 		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
 		Changes            []*genhighbay.ChangeSummary             `json:"changes"`
@@ -428,7 +436,7 @@ func (c *ControlPlane) readProjectChanges(
 		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{adoption, designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

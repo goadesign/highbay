@@ -126,6 +126,8 @@ type (
 	BeginChangeResult = struct {
 		// Server-issued identity to name in propose_change.
 		ChangeID string
+		// Current setup and next action for a first-use repository.
+		Adoption *WorkspaceAdoption
 	}
 	// CheckProjectPayload defines the JSON payload for the highbay.check_project tool.
 	CheckProjectPayload = struct {
@@ -448,6 +450,9 @@ type (
 		Brief string
 		// The local files submitted with the brief, in attachment order.
 		Attachments []*ArchitectBriefFile
+		// Current repository facts and the permitted next step during first-use
+		// repository setup.
+		Adoption *WorkspaceAdoption
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomes
 	}
@@ -1650,6 +1655,13 @@ type (
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind string
 	}
+	// AdoptionChoice is a nested type used by the generated JSON contract.
+	AdoptionChoice = struct {
+		// Commit returned by get_workspace when the owner made this choice.
+		Commit RepositoryCommit
+		// Adopt an existing process or add a new service.
+		Service AdoptionService
+	}
 	// AgentPolicy is a nested type used by the generated JSON contract.
 	AgentPolicy = struct {
 		// Scoped agent container identifier.
@@ -1711,6 +1723,19 @@ type (
 		Name string
 		// Absolute path to the saved file.
 		Path string
+	}
+	// BaselineCheck is a nested type used by the generated JSON contract.
+	BaselineCheck = struct {
+		// Server-issued operation ID. Use it to open the check's recorded output.
+		OpID string
+		// Exact commit of the files used by the test runner.
+		Commit RepositoryCommit
+		// Import path of the selected Go module at that commit.
+		ModulePath string
+		// Progress or outcome of the selected module's check.
+		State string
+		// Result or recovery instructions after the operation ends.
+		Message *string
 	}
 	// BriefDesignDirection is a nested type used by the generated JSON contract.
 	BriefDesignDirection = struct {
@@ -2335,6 +2360,11 @@ type (
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFinding
 	}
+	// ExistingService is a nested type used by the generated JSON contract.
+	ExistingService = struct {
+		// Module-relative directory of the main package from the repository inspection.
+		PackageDir string
+	}
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
 		// Service key owning this prompt in a multi-service live target.
@@ -2405,6 +2435,9 @@ type (
 	}
 	// ModelNone is a nested type used by the generated JSON contract.
 	ModelNone = struct {
+	}
+	// NewService is a nested type used by the generated JSON contract.
+	NewService = struct {
 	}
 	// OpenBuildSummary is a nested type used by the generated JSON contract.
 	OpenBuildSummary = struct {
@@ -2571,6 +2604,39 @@ type (
 		Outcome SkepticRecheckOutcome
 		// What the Skeptic checked and what still fails, if anything.
 		Observation string
+	}
+	// RepositoryCommit is a nested type used by the generated JSON contract.
+	RepositoryCommit = string
+	// RepositoryFinding is a nested type used by the generated JSON contract.
+	RepositoryFinding = struct {
+		// Stable name of the observed condition.
+		Code string
+		// Effect of the finding on adoption.
+		Severity string
+		// Short name of the condition.
+		Title string
+		// Observed evidence and what the owner can do.
+		Detail string
+	}
+	// RepositoryInspection is a nested type used by the generated JSON contract.
+	RepositoryInspection = struct {
+		// Kind of workspace Highbay observed.
+		Class string
+		// Physical workspace directory the server inspected.
+		Directory string
+		// Tree from which the observed class was determined.
+		Source string
+		// Commit inspected when the repository has a committed HEAD.
+		Commit *RepositoryCommit
+		// Whether the workspace has uncommitted files or changes.
+		Dirty bool
+		// Go module import path when the observed workspace has a readable go.mod.
+		ModulePath *string
+		// Directories of main packages in this module that the owner can select,
+		// relative to the module.
+		MainPackages []string
+		// Observed findings that affect the next step, in inspection order.
+		Findings []*RepositoryFinding
 	}
 	// RequiredTest is a nested type used by the generated JSON contract.
 	RequiredTest = struct {
@@ -3705,5 +3771,16 @@ type (
 		Checks []*VerificationCheck
 		// The repair scenario's environment error; empty for holdouts.
 		Error *string
+	}
+	// WorkspaceAdoption is a nested type used by the generated JSON contract.
+	WorkspaceAdoption = struct {
+		// Facts about the currently bound workspace.
+		Repository *RepositoryInspection
+		// Last saved adoption choice, which can describe an earlier commit.
+		Choice *AdoptionChoice
+		// Latest baseline attempt, which can describe an earlier commit.
+		Baseline *BaselineCheck
+		// What the owner can do from the current workspace and saved evidence.
+		Next string
 	}
 )

@@ -1,0 +1,407 @@
+// This file owns first-use repository decisions and their effects on whether
+// the Architect can start working on a saved feature request.
+package controlplane
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
+	"golang.org/x/sys/unix"
+)
+
+type (
+	// WorkspaceObservation reports established design evidence or a repository
+	// inspection whose findings determine the first-use setup step.
+	WorkspaceObservation struct {
+		Established bool
+		Inspection  repoclass.Inspection
+	}
+
+	// ObserveWorkspace supplies repository facts for the bound physical root.
+	ObserveWorkspace func(context.Context, string) (WorkspaceObservation, error)
+
+	// adoptionTarget is the immutable module a choice or check applies to.
+	adoptionTarget struct {
+		Directory string                      `json:"directory"`
+		Device    uint64                      `json:"device"`
+		Inode     uint64                      `json:"inode"`
+		Class     repoclass.Class             `json:"class"`
+		Commit    genhighbay.RepositoryCommit `json:"commit"`
+		Module    string                      `json:"module"`
+	}
+
+	// savedAdoption keeps only the last choice and baseline for this project.
+	savedAdoption struct {
+		Choice         *genhighbay.AdoptionChoice `json:"choice,omitempty"`
+		ChoiceTarget   adoptionTarget             `json:"choice_target"`
+		Baseline       *genhighbay.BaselineCheck  `json:"baseline,omitempty"`
+		BaselineTarget adoptionTarget             `json:"baseline_target"`
+	}
+)
+
+const (
+	// adoptionFile belongs to the project card store, outside the Git tree.
+	adoptionFile = "workspace-adoption.json"
+	// adoptionStaging holds the next complete state until it is synced.
+	adoptionStaging = "workspace-adoption.json.tmp"
+)
+
+// ConfigureWorkspaceAdoption saves the owner-approved service choice for the
+// inspected commit. Choosing an existing main package names its actual
+// directory from that inspection.
+func (c *ControlPlane) ConfigureWorkspaceAdoption(
+	ctx context.Context, p *genhighbay.AdoptionChoice,
+) (*genhighbay.WorkspaceAdoption, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateAdoptionCommit(insp, target, p.Commit); err != nil {
+		return nil, err
+	}
+	if service, ok := p.Service.AsExisting(); ok && !slices.Contains(adoptionPackages(insp), service.PackageDir) {
+		return nil, genhighbay.MakeUnprocessable(errors.New("select a main package from the current repository inspection"))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.requirePendingAdoption(); err != nil {
+		return nil, err
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	if err := c.requireCurrentAdoption(ctx, target); err != nil {
+		return nil, err
+	}
+	saved.Choice, saved.ChoiceTarget = p, target
+	if err := c.cards.saveAdoption(saved); err != nil {
+		return nil, err
+	}
+	return workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline), nil
+}
+
+// requireAdoptionOwner admits project-owner browser requests to mutate setup.
+func (c *ControlPlane) requireAdoptionOwner(ctx context.Context) error {
+	p, ok := PrincipalFromContext(ctx)
+	if !ok || p.ID != c.team.Owner || p.Kind != CallerUser {
+		return genhighbay.MakeForbidden(errors.New("only the project owner can configure repository adoption"))
+	}
+	return nil
+}
+
+// inspectAdoption confirms the bound directory identity and reads its current
+// repository. The caller holds workspaceMu through the inspection.
+func (c *ControlPlane) inspectAdoption(ctx context.Context) (repoclass.Inspection, adoptionTarget, error) {
+	dir, dev, ino := c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno
+	_, root, err := openModuleRootWithIdentity(dir, dev, ino)
+	if err != nil {
+		return repoclass.Inspection{}, adoptionTarget{}, err
+	}
+	observation, err := c.observeWorkspace(ctx, dir)
+	if err := errors.Join(err, root.Close()); err != nil {
+		return repoclass.Inspection{}, adoptionTarget{}, err
+	}
+	if observation.Established {
+		return repoclass.Inspection{}, adoptionTarget{}, nil
+	}
+	insp := observation.Inspection
+	if insp.Directory != dir {
+		return repoclass.Inspection{}, adoptionTarget{}, errors.New("repository inspection returned a different workspace")
+	}
+	target := adoptionTarget{
+		Directory: dir, Device: dev, Inode: ino, Class: insp.Class,
+		Commit: genhighbay.RepositoryCommit(insp.Git.HeadCommit),
+	}
+	if insp.Module != nil {
+		target.Module = insp.Module.Path
+	}
+	return insp, target, nil
+}
+
+// ObserveLocalWorkspace reads the actual repository through the project
+// inspector. The card store supplies established design evidence separately.
+func ObserveLocalWorkspace(ctx context.Context, dir string) (WorkspaceObservation, error) {
+	insp, err := repoclass.Inspect(ctx, dir)
+	return WorkspaceObservation{Inspection: insp}, err
+}
+
+// validateAdoptionCommit refuses operations without an exact observed Go module.
+func validateAdoptionCommit(
+	insp repoclass.Inspection, target adoptionTarget, expected genhighbay.RepositoryCommit,
+) error {
+	if target.Commit != expected {
+		return genhighbay.MakeConflict(errors.New("the workspace commit changed; reopen Discover first"))
+	}
+	if !insp.Class.IsGo() || !insp.ScanComplete || target.Commit == "" {
+		return genhighbay.MakeUnprocessable(errors.New("Discover needs a committed Go module before adoption can continue"))
+	}
+	return nil
+}
+
+// requireCurrentAdoption rechecks the workspace before publishing a choice or
+// accepting a check. An external commit after this check leaves stale evidence,
+// whose target cannot authorize any later wake on the new commit.
+func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adoptionTarget) error {
+	_, root, err := openModuleRootWithIdentity(target.Directory, target.Device, target.Inode)
+	if err != nil {
+		return err
+	}
+	_, _, commit, err := currentProjectCommit(ctx, target.Directory)
+	if err := errors.Join(err, root.Close()); err != nil {
+		return err
+	}
+	if genhighbay.RepositoryCommit(commit) != target.Commit {
+		return genhighbay.MakeConflict(errors.New("the workspace commit changed; reopen Discover first"))
+	}
+	return nil
+}
+
+// workspaceHasDesign checks for a published starter or a saved evaluated
+// design. Callers hold the workspace and card locks.
+func (c *ControlPlane) workspaceHasDesign() (bool, error) {
+	_, initialized, err := c.readWorkspaceRecord()
+	if err != nil || initialized {
+		return initialized, err
+	}
+	return c.cards.hasWorkspaceCardsWithFiles()
+}
+
+// requirePendingAdoption keeps first-use mutations out of established projects.
+// Callers hold both the workspace and card locks.
+func (c *ControlPlane) requirePendingAdoption() error {
+	established, err := c.workspaceHasDesign()
+	if err != nil {
+		return err
+	}
+	if established {
+		return genhighbay.MakeUnprocessable(errors.New("this workspace already has a Highbay design"))
+	}
+	return nil
+}
+
+// readWorkspaceAdoption returns the first-use view. A completed starter or
+// a saved evaluated design means this is ordinary project work.
+func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.RLock()
+	established, err := c.workspaceHasDesign()
+	c.mu.RUnlock()
+	if err != nil || established {
+		return nil, err
+	}
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if insp.Class == "" {
+		return nil, nil
+	}
+	c.mu.RLock()
+	saved, err := c.cards.loadAdoption()
+	active := c.activeAdoptionBaseline
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	return workspaceAdoption(insp, target, saved, active), nil
+}
+
+// adoptionVersion covers first-use facts the browser has to refresh. The
+// waiting read observes Git and private state without reclassifying sources.
+func (c *ControlPlane) adoptionVersion(ctx context.Context) (string, error) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.RLock()
+	_, initialized, err := c.readWorkspaceRecord()
+	if err != nil || initialized {
+		c.mu.RUnlock()
+		return "", err
+	}
+	saved, err := c.cards.loadAdoption()
+	active := c.activeAdoptionBaseline
+	c.mu.RUnlock()
+	if err != nil {
+		return "", err
+	}
+	dir, dev, ino := c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno
+	ref, prefix, commit, err := currentProjectCommit(ctx, dir)
+	if err != nil {
+		return "", err
+	}
+	var status []byte
+	if commit != "" {
+		status, err = runGitRead(ctx, ref, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal")
+	} else {
+		var tree string
+		tree, err = repoclass.WorkingTreeVersion(ctx, dir)
+		status = []byte(tree)
+	}
+	if err != nil {
+		return "", err
+	}
+	raw, err := json.Marshal(struct {
+		Directory            string
+		Device, Inode        uint64
+		Root, Prefix, Commit string
+		Status               []byte
+		Saved                savedAdoption
+		Active               string
+	}{dir, dev, ino, ref, prefix, commit, status, saved, active})
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// workspaceAdoption projects current facts beside the last decisions and
+// observations. No old choice or check can make a different target ready.
+func workspaceAdoption(
+	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
+) *genhighbay.WorkspaceAdoption {
+	repo := &genhighbay.RepositoryInspection{
+		Class: string(insp.Class), Directory: insp.Directory, Source: string(insp.Source),
+		Dirty: insp.Git.Dirty, MainPackages: adoptionPackages(insp),
+		Findings: make([]*genhighbay.RepositoryFinding, 0, len(insp.Findings)),
+	}
+	if target.Commit != "" {
+		repo.Commit = &target.Commit
+	}
+	if target.Module != "" {
+		repo.ModulePath = &target.Module
+	}
+	for _, f := range insp.Findings {
+		repo.Findings = append(repo.Findings, &genhighbay.RepositoryFinding{
+			Code: string(f.Code), Severity: string(f.Severity), Title: f.Title, Detail: f.Detail,
+		})
+	}
+	baseline := saved.Baseline
+	if baseline != nil && baseline.State == "running" && baseline.OpID != active {
+		interrupted := *baseline
+		interrupted.State = "interrupted"
+		interrupted.Message = new("The server stopped during this baseline check. Start it again to test the same commit.")
+		baseline = &interrupted
+	}
+	readiness := "resolve_findings"
+	switch {
+	case insp.Git.Dirty, !insp.ScanComplete:
+	case slices.ContainsFunc(insp.Findings, func(f repoclass.ReadinessFinding) bool {
+		return f.Severity == repoclass.SeverityBlocker
+	}):
+	case insp.Class == repoclass.ClassNew:
+		readiness = "write_request"
+	case !insp.Class.IsGo() || target.Commit == "":
+	case insp.HasFinding(repoclass.FindingNoServingEntrypoint) && (saved.Choice == nil || saved.ChoiceTarget != target):
+		readiness = "choose_service"
+	case baseline == nil || saved.BaselineTarget != target:
+		readiness = "run_baseline"
+	default:
+		switch baseline.State {
+		case "running":
+			readiness = "wait_for_baseline"
+		case "passed":
+			readiness = "send_request"
+		case "tests_failed":
+			readiness = "fix_tests"
+		default:
+			readiness = "run_baseline"
+		}
+	}
+	return &genhighbay.WorkspaceAdoption{
+		Repository: repo, Choice: saved.Choice, Baseline: baseline, Next: readiness,
+	}
+}
+
+// requireAdoptionReady holds design work until the currently bound repository
+// is ready. Saving or reading the user's words remains available during setup.
+func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
+	state, err := c.readWorkspaceAdoption(ctx)
+	if err != nil {
+		return err
+	}
+	if adoptionReady(state) {
+		return nil
+	}
+	return adoptionNotReady()
+}
+
+// adoptionNotReady tells callers where the project owner can finish setup.
+func adoptionNotReady() error {
+	return genhighbay.MakeUnprocessable(errors.New("finish repository setup in Discover before sending this request to the Architect"))
+}
+
+// adoptionReady reports whether an attached or managed Architect can take a
+// requested feature through design in this workspace.
+func adoptionReady(state *genhighbay.WorkspaceAdoption) bool {
+	return state == nil || state.Next == "write_request" || state.Next == "send_request"
+}
+
+// adoptionPackages gives the module root the same name in selection and
+// projection. A blank root directory would not be a valid selection.
+func adoptionPackages(insp repoclass.Inspection) []string {
+	packages := make([]string, 0, len(insp.Backend.MainPackages))
+	for _, name := range insp.Backend.MainPackages {
+		if name == "" {
+			name = "."
+		}
+		packages = append(packages, name)
+	}
+	return packages
+}
+
+// loadAdoption reads one current state while the caller holds the card lock.
+func (s *cardStore) loadAdoption() (savedAdoption, error) {
+	raw, err := readCardRegularFileNoFollow(filepath.Join(s.dir, adoptionFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return savedAdoption{}, nil
+	}
+	if err != nil {
+		return savedAdoption{}, fmt.Errorf("read workspace adoption: %w", err)
+	}
+	var saved savedAdoption
+	if err := decodeStrictObject(raw, &saved); err != nil {
+		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %w", err)
+	}
+	return saved, nil
+}
+
+// saveAdoption atomically replaces the private state under the card write lock.
+func (s *cardStore) saveAdoption(saved savedAdoption) error {
+	raw, err := json.Marshal(saved)
+	if err != nil {
+		return err
+	}
+	staging := filepath.Join(s.dir, adoptionStaging)
+	f, err := openRegularStaging(unix.AT_FDCWD, staging)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(raw)
+	if err == nil {
+		err = f.Sync()
+	}
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(staging, filepath.Join(s.dir, adoptionFile)); err != nil {
+		return err
+	}
+	return syncDir(s.dir)
+}

@@ -63,6 +63,8 @@ type Server struct {
 	OpenViews                   http.Handler
 	MergeChange                 http.Handler
 	ApproveAndMerge             http.Handler
+	ConfigureWorkspaceAdoption  http.Handler
+	RunBaselineCheck            http.Handler
 	GetWorkspace                http.Handler
 	ListChanges                 http.Handler
 	WaitForChanges              http.Handler
@@ -189,6 +191,8 @@ func New(
 			{"OpenViews", "POST", "/views/open"},
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
+			{"ConfigureWorkspaceAdoption", "PUT", "/workspace/adoption"},
+			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
 			{"ListChanges", "GET", "/changes"},
 			{"WaitForChanges", "GET", "/change-updates"},
@@ -282,6 +286,8 @@ func New(
 		OpenViews:                   NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
 		MergeChange:                 NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
 		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
+		ConfigureWorkspaceAdoption:  NewConfigureWorkspaceAdoptionHandler(e.ConfigureWorkspaceAdoption, mux, decoder, encoder, errhandler, formatter),
+		RunBaselineCheck:            NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
 		ListChanges:                 NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
 		WaitForChanges:              NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
@@ -382,6 +388,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.OpenViews = m(s.OpenViews)
 	s.MergeChange = m(s.MergeChange)
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
+	s.ConfigureWorkspaceAdoption = m(s.ConfigureWorkspaceAdoption)
+	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.GetWorkspace = m(s.GetWorkspace)
 	s.ListChanges = m(s.ListChanges)
 	s.WaitForChanges = m(s.WaitForChanges)
@@ -481,6 +489,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountOpenViewsHandler(mux, h.OpenViews)
 	MountMergeChangeHandler(mux, h.MergeChange)
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
+	MountConfigureWorkspaceAdoptionHandler(mux, h.ConfigureWorkspaceAdoption)
+	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
 	MountListChangesHandler(mux, h.ListChanges)
 	MountWaitForChangesHandler(mux, h.WaitForChanges)
@@ -2776,6 +2786,113 @@ func NewApproveAndMergeHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "approve_and_merge")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountConfigureWorkspaceAdoptionHandler configures the mux to serve the
+// "highbay" service "configure_workspace_adoption" endpoint.
+func MountConfigureWorkspaceAdoptionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PUT", "/workspace/adoption", f)
+}
+
+// NewConfigureWorkspaceAdoptionHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "configure_workspace_adoption"
+// endpoint.
+func NewConfigureWorkspaceAdoptionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeConfigureWorkspaceAdoptionRequest(mux, decoder)
+		encodeResponse = EncodeConfigureWorkspaceAdoptionResponse(encoder)
+		encodeError    = EncodeConfigureWorkspaceAdoptionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "configure_workspace_adoption")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRunBaselineCheckHandler configures the mux to serve the "highbay"
+// service "run_baseline_check" endpoint.
+func MountRunBaselineCheckHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/baseline", f)
+}
+
+// NewRunBaselineCheckHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "run_baseline_check" endpoint.
+func NewRunBaselineCheckHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRunBaselineCheckRequest(mux, decoder)
+		encodeResponse = EncodeRunBaselineCheckResponse(encoder)
+		encodeError    = EncodeRunBaselineCheckError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "run_baseline_check")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

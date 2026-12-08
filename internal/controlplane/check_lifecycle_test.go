@@ -349,7 +349,7 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	// restart; the same persisted build and builder assignment remain usable.
 	require.NoError(t, clients.cp.Close())
 	assert.DirExists(t, moduleCache)
-	reopened, err := New(Options{
+	reopened, err := newControlPlaneFixture(Options{
 		Team:     testTeamBinding(),
 		CardsDir: clients.cp.cards.dir, WorkspaceDir: project, CheckModuleCacheDir: moduleCache,
 		Checker: clients.cp.checker, CheckHelper: testCheckHelper(t), CheckTimeout: 30 * time.Second,

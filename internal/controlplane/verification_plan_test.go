@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -338,7 +339,7 @@ func TestStarterPlanRefusesUnusableRepositories(t *testing.T) {
 				gitForLayoutTest(t, src, "clone", "-q", "--filter=blob:none", "--no-checkout", "file://"+src, clone)
 				t.Cleanup(func() {
 					missing := exec.Command("git", "-C", clone, "--no-lazy-fetch", "cat-file", "-e", head+":go.mod")
-					missing.Env = append(cleanGitEnv(), "GIT_CONFIG_GLOBAL=/dev/null")
+					missing.Env = append(gitread.Environment(), "GIT_CONFIG_GLOBAL=/dev/null")
 					assert.Error(t, missing.Run(), "the plan must not have fetched the missing object")
 				})
 				return clone, head

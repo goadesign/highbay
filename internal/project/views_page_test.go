@@ -685,7 +685,7 @@ func (vp *viewsProject) restart() error {
 		opts.WorkspaceDir = vp.state.Record.Directory
 	}
 	opts.Team = &controlplane.TeamBinding{Owner: vp.state.Record.Owner, Service: server}
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	if err != nil {
 		return fmt.Errorf("start the control plane: %w", err)
 	}

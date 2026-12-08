@@ -375,7 +375,7 @@ func startStdioProjectServer(t *testing.T, state *project.State) *project.Server
 	t.Helper()
 	management, err := project.NewServer(state, func() {}, fixtureTeamDependencies(state))
 	require.NoError(t, err)
-	cp, err := controlplane.New(fixtureProjectOptions(state, management))
+	cp, err := newControlPlaneFixture(fixtureProjectOptions(state, management))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	api := httptest.NewUnstartedServer(management.Handler(controlplane.NewHTTPHandler(cp, management.Authenticate)))

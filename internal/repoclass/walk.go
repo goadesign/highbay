@@ -4,6 +4,8 @@ package repoclass
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -27,6 +29,8 @@ type (
 		// GitObjectID is set when the entry came from git ls-tree; empty for
 		// working-tree entries.
 		GitObjectID string
+		// Modified records the working-tree file's modification time.
+		Modified int64
 	}
 
 	// walkSnapshot holds bounded file entries read from a directory tree.
@@ -112,8 +116,9 @@ func walkWorkingTree(ctx context.Context, physDir string, limits Limits) (walkSn
 					return nil
 				}
 				snap.Entries = append(snap.Entries, fileEntry{
-					RelPath: relPath,
-					Symlink: true,
+					RelPath:  relPath,
+					Symlink:  true,
+					Modified: info.ModTime().UnixNano(),
 				})
 				continue
 			}
@@ -144,8 +149,9 @@ func walkWorkingTree(ctx context.Context, physDir string, limits Limits) (walkSn
 				return nil
 			}
 			snap.Entries = append(snap.Entries, fileEntry{
-				RelPath: relPath,
-				Regular: mode.IsRegular(),
+				RelPath:  relPath,
+				Regular:  mode.IsRegular(),
+				Modified: info.ModTime().UnixNano(),
 			})
 		}
 		return nil
@@ -154,6 +160,21 @@ func walkWorkingTree(ctx context.Context, physDir string, limits Limits) (walkSn
 		return walkSnapshot{}, err
 	}
 	return snap, nil
+}
+
+// WorkingTreeVersion describes a folder without committed Git history by the
+// file metadata the classification walk observes. It never opens source files.
+func WorkingTreeVersion(ctx context.Context, dir string) (string, error) {
+	snapshot, err := walkWorkingTree(ctx, dir, DefaultLimits())
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.New()
+	fmt.Fprintf(hash, "%t %q\n", snapshot.ScanComplete, snapshot.IncompleteAt)
+	for _, entry := range snapshot.Entries {
+		fmt.Fprintf(hash, "%q %t %t %d\n", entry.RelPath, entry.Regular, entry.Symlink, entry.Modified)
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 // readBoundedRegularFile reads relPath inside root using os.Root so symlinks

@@ -29,7 +29,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	})
 
 	opts := buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), CardsDir: dir, Verification: cfg})
-	first, err := New(opts)
+	first, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	proposed := saveProposedCardFixture(t, first, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)
 	proposed = attachBuildSnapshot(t, first, proposed.ChangeID)
@@ -95,11 +95,11 @@ func TestCardsDirectoryIsHeldByOneControlPlane(t *testing.T) {
 	opts := Options{CardsDir: dir, WorkspaceDir: realTempDir(t), Team: testTeamBinding()}
 	newControlPlane(t, opts)
 	opts.Team = testTeamBinding()
-	_, err := New(opts)
+	_, err := newControlPlaneFixture(opts)
 	assert.ErrorContains(t, err, "is in use by another process")
 
 	opts.CardsDir = ""
-	_, err = New(opts)
+	_, err = newControlPlaneFixture(opts)
 	assert.ErrorContains(t, err, "cards directory is required")
 }
 
@@ -253,7 +253,7 @@ func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		Artifacts: map[string]string{"orders": "d1"},
 	}
 	target := &promotionTargetStub{artifacts: spec.Artifacts, loading: make(chan struct{}), release: make(chan struct{})}
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), CardsDir: dir, Verification: verificationConfig(t), PromotionTarget: target}))
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), CardsDir: dir, Verification: verificationConfig(t), PromotionTarget: target}))
 	require.NoError(t, err)
 	card := saveStoredCardBuildFixture(t, cp, nil)
 	commit := commitBuilderCandidateFixture(t, cp, card)

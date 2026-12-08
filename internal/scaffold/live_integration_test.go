@@ -107,6 +107,9 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			}
 			cp, err := controlplane.New(controlplane.Options{BuildCacheDir: buildCache,
 				CardsDir: cardsDir, WorkspaceDir: dir,
+				ObserveWorkspace: func(context.Context, string) (controlplane.WorkspaceObservation, error) {
+					return controlplane.WorkspaceObservation{Established: true}, nil
+				},
 				Team: &controlplane.TeamBinding{Owner: "alice@example.com", Service: team},
 				Verification: &controlplane.VerificationConfig{
 					RunsDir: runsDir,

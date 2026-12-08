@@ -382,7 +382,7 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	require.NoError(t, cp.Close())
-	reopened, err := New(Options{CardsDir: filepath.Dir(root), WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
+	reopened, err := newControlPlaneFixture(Options{CardsDir: filepath.Dir(root), WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, reopened.liveTargetState().Kind(), "an ended notice is not durable history")

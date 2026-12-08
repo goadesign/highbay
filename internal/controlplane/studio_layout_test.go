@@ -36,7 +36,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		cacheDir = t.TempDir()
 	}
 	team := &teamServiceFixture{}
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		CardsDir:      cardsDir,
 		WorkspaceDir:  repoDir,
 		BuildCacheDir: cacheDir,
@@ -288,7 +288,7 @@ func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
 	productionBuildGit(t, repoDir, "add", "go.mod")
 	productionBuildGit(t, repoDir, "commit", "-m", "Initial module")
 
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		CardsDir:     filepath.Join(t.TempDir(), "cards"),
 		WorkspaceDir: repoDir,
 		Team:         &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
@@ -894,7 +894,7 @@ func TestSaveDiagramLayoutPreservesAutoRoutePoints(t *testing.T) {
 	productionBuildGit(t, repoDir, "add", "go.mod")
 	productionBuildGit(t, repoDir, "commit", "-m", "Initial module")
 
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		CardsDir:     filepath.Join(t.TempDir(), "cards"),
 		WorkspaceDir: repoDir,
 		Team:         &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},

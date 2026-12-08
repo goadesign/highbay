@@ -138,6 +138,8 @@ type (
 	BeginChangeResultTransport struct {
 		// Server-issued identity to name in propose_change.
 		ChangeID *string `json:"change_id"`
+		// Current setup and next action for a first-use repository.
+		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
 	}
 	// CheckProjectPayloadTransport is the internal JSON transport type for CheckProjectPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -508,6 +510,9 @@ type (
 		Brief *string `json:"brief"`
 		// The local files submitted with the brief, in attachment order.
 		Attachments []*ArchitectBriefFileTransport `json:"attachments"`
+		// Current repository facts and the permitted next step during first-use
+		// repository setup.
+		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
 	}
@@ -1917,6 +1922,16 @@ type (
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind *string `json:"verification_kind"`
 	}
+	// AdoptionChoiceTransport is the internal JSON transport type for AdoptionChoiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AdoptionChoiceTransport struct {
+		// Commit returned by get_workspace when the owner made this choice.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Adopt an existing process or add a new service.
+		Service *AdoptionService `json:"service"`
+	}
 	// AgentPolicyTransport is the internal JSON transport type for AgentPolicyTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1993,6 +2008,22 @@ type (
 		Name *string `json:"name"`
 		// Absolute path to the saved file.
 		Path *string `json:"path"`
+	}
+	// BaselineCheckTransport is the internal JSON transport type for BaselineCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BaselineCheckTransport struct {
+		// Server-issued operation ID. Use it to open the check's recorded output.
+		OpID *string `json:"op_id"`
+		// Exact commit of the files used by the test runner.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Import path of the selected Go module at that commit.
+		ModulePath *string `json:"module_path"`
+		// Progress or outcome of the selected module's check.
+		State *string `json:"state"`
+		// Result or recovery instructions after the operation ends.
+		Message *string `json:"message,omitempty"`
 	}
 	// BriefDesignDirectionTransport is the internal JSON transport type for BriefDesignDirectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2791,6 +2822,14 @@ type (
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFindingTransport `json:"late_findings"`
 	}
+	// ExistingServiceTransport is the internal JSON transport type for ExistingServiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ExistingServiceTransport struct {
+		// Module-relative directory of the main package from the repository inspection.
+		PackageDir *string `json:"package_dir"`
+	}
 	// LivePromptTransport is the internal JSON transport type for LivePromptTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2891,6 +2930,12 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ModelNoneTransport struct {
+	}
+	// NewServiceTransport is the internal JSON transport type for NewServiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	NewServiceTransport struct {
 	}
 	// OpenBuildSummaryTransport is the internal JSON transport type for OpenBuildSummaryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3087,6 +3132,48 @@ type (
 		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
 		// What the Skeptic checked and what still fails, if anything.
 		Observation *string `json:"observation"`
+	}
+	// RepositoryCommitTransport is the internal JSON transport type for RepositoryCommitTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryCommitTransport string
+	// RepositoryFindingTransport is the internal JSON transport type for RepositoryFindingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryFindingTransport struct {
+		// Stable name of the observed condition.
+		Code *string `json:"code"`
+		// Effect of the finding on adoption.
+		Severity *string `json:"severity"`
+		// Short name of the condition.
+		Title *string `json:"title"`
+		// Observed evidence and what the owner can do.
+		Detail *string `json:"detail"`
+	}
+	// RepositoryInspectionTransport is the internal JSON transport type for RepositoryInspectionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryInspectionTransport struct {
+		// Kind of workspace Highbay observed.
+		Class *string `json:"class"`
+		// Physical workspace directory the server inspected.
+		Directory *string `json:"directory"`
+		// Tree from which the observed class was determined.
+		Source *string `json:"source"`
+		// Commit inspected when the repository has a committed HEAD.
+		Commit *RepositoryCommitTransport `json:"commit,omitempty"`
+		// Whether the workspace has uncommitted files or changes.
+		Dirty *bool `json:"dirty"`
+		// Go module import path when the observed workspace has a readable go.mod.
+		ModulePath *string `json:"module_path,omitempty"`
+		// Directories of main packages in this module that the owner can select,
+		// relative to the module.
+		MainPackages []string `json:"main_packages"`
+		// Observed findings that affect the next step, in inspection order.
+		Findings []*RepositoryFindingTransport `json:"findings"`
 	}
 	// RequiredTestTransport is the internal JSON transport type for RequiredTestTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4470,5 +4557,19 @@ type (
 		Checks []*VerificationCheckTransport `json:"checks,omitempty"`
 		// The repair scenario's environment error; empty for holdouts.
 		Error *string `json:"error,omitempty"`
+	}
+	// WorkspaceAdoptionTransport is the internal JSON transport type for WorkspaceAdoptionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkspaceAdoptionTransport struct {
+		// Facts about the currently bound workspace.
+		Repository *RepositoryInspectionTransport `json:"repository"`
+		// Last saved adoption choice, which can describe an earlier commit.
+		Choice *AdoptionChoiceTransport `json:"choice,omitempty"`
+		// Latest baseline attempt, which can describe an earlier commit.
+		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
+		// What the owner can do from the current workspace and saved evidence.
+		Next *string `json:"next"`
 	}
 )

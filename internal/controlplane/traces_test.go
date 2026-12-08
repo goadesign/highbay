@@ -63,7 +63,7 @@ func TestCloseKeepsTracingUntilCheckRequestEnds(t *testing.T) {
 		release:          release,
 	}
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exported))
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		Team:     testTeamBinding(),
 		CardsDir: cardsDir, WorkspaceDir: newShopModule(t, nil),
 		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
@@ -331,14 +331,14 @@ func TestTraceToolReadsSavedHistoryAfterRestart(t *testing.T) {
 	tp := sdktrace.NewTracerProvider()
 	t.Cleanup(func() { assert.NoError(t, tp.Shutdown(context.Background())) })
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: testTeamBinding(), TracerProvider: tp}
-	first, err := New(opts)
+	first, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, first.Close()) })
 	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "test-user", Kind: CallerUser})
 	_, span := first.tracer("highbay/controlplane").Start(ctx, "saved-before-restart")
 	span.End()
 	require.NoError(t, first.Close())
-	second, err := New(opts)
+	second, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, second.Close()) })
 	adapter := genmcphighbay.NewMCPAdapter(genhighbay.NewEndpoints(second), nil)

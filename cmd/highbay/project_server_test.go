@@ -43,7 +43,7 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		cp, err = controlplane.New(fixtureProjectOptions(state, management))
+		cp, err = newControlPlaneFixture(fixtureProjectOptions(state, management))
 		if err != nil {
 			return "", err
 		}
@@ -256,7 +256,7 @@ func TestPromotionSettingsSurviveRestart(t *testing.T) {
 		require.NotNil(t, config.promotionTarget)
 		opts := fixtureProjectOptions(state, &workflowTeamFixture{})
 		opts.PromotionTarget = config.promotionTarget
-		cp, err := controlplane.New(opts)
+		cp, err := newControlPlaneFixture(opts)
 		require.NoError(t, err)
 		artifacts, err := config.promotionTarget.CurrentArtifacts(t.Context(), commit)
 		require.NoError(t, err)

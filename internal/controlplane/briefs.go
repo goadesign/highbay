@@ -93,6 +93,10 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
+	adoption, err := c.readWorkspaceAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	// The authenticated session and exact normalized request narrow the replay check
@@ -118,7 +122,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 			if proposed {
 				continue
 			}
-			return &genhighbay.BegunChange{ChangeID: changeID}, nil
+			return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
 		}
 		brief := briefRecord{
 			ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
@@ -127,7 +131,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 		if err := c.cards.saveBrief(brief, nil); err != nil {
 			return nil, err
 		}
-		return &genhighbay.BegunChange{ChangeID: changeID}, nil
+		return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
 	}
 }
 
@@ -139,6 +143,14 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || (principal.Kind != CallerGuide && principal.Kind != CallerSkeptic) {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect or Skeptic session is required"))
+	}
+	var adoption *genhighbay.WorkspaceAdoption
+	if principal.Kind == CallerGuide && principal.ID == c.team.Owner {
+		var err error
+		adoption, err = c.readWorkspaceAdoption(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -152,7 +164,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	var outcomes *genhighbay.BriefOutcomes
 	if principal.Kind == CallerGuide {
 		outcomes = brief.Outcomes
-		if brief.ArchitectReadAt == nil {
+		if brief.ArchitectReadAt == nil && adoptionReady(adoption) {
 			readAt := time.Now().UTC()
 			brief.ArchitectReadAt = &readAt
 			if err := c.cards.replaceBriefManifest(brief); err != nil {
@@ -168,7 +180,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 		})
 	}
 	return &genhighbay.ArchitectBrief{
-		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
+		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes, Adoption: adoption,
 	}, nil
 }
 
@@ -324,10 +336,17 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error
 	if err != nil {
 		return err
 	}
+	adoption, err := c.readWorkspaceAdoption(ctx)
+	if err != nil {
+		return err
+	}
+	if !adoptionReady(adoption) {
+		return adoptionNotReady()
+	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
 		trace.WithAttributes(attribute.String("highbay.change_id", changeID)))
 	defer span.End()
-	if err := team.WakeArchitect(ctx, changeID); err != nil {
+	if err := team.WakeArchitect(ctx, changeID, adoption); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
 			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))

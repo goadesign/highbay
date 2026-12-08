@@ -88,7 +88,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	opts.HighbayVersion = starterHighbayVersion
 	team := &workflowTeamFixture{}
 	opts.Team = &controlplane.TeamBinding{Owner: "operator@example.com", Service: team}
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	registerCheckModuleCacheCleanup(t, opts.CheckModuleCacheDir)
 	// Registered after the temporary directories, so it runs before they

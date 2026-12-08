@@ -10,7 +10,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -206,7 +205,11 @@ func (c *ControlPlane) InitProject(
 		}
 	}()
 
-	if err := checkWorkspaceUninitialized(initCtx, workspaceFD, c.initialWorkspaceRoot, targetBase); err != nil {
+	existing, err := inspectExistingStarter(initCtx, c.initialWorkspaceRoot, targetBase, workspaceFD, c.initialWorkspaceDev)
+	if err == nil && existing == nil {
+		err = checkWorkspaceUninitialized(initCtx, workspaceFD, c.initialWorkspaceRoot, targetBase)
+	}
+	if err != nil {
 		if isConflictError(err) {
 			recordInitRefused(span, "already_initialized")
 			return nil, err
@@ -388,6 +391,18 @@ func (c *ControlPlane) InitProject(
 				removeOwnedStagingDir(stageParentFD, stageFD, stageParentDir, stageName, stageDev, stageIno),
 			),
 		)
+	}
+	if existing != nil {
+		stageClosed = true
+		commit, err := c.publishExistingStarter(initCtx, workspaceFD, stageParentFD, stageFD,
+			stageParentDir, stageName, stageDev, stageIno, liveVolID, wsToken, initialCommit, *existing)
+		if isConflictError(err) {
+			return nil, err
+		}
+		if err != nil {
+			return nil, failInitFault(span, "publish starter into the existing repository failed", err)
+		}
+		return c.initializedProject(principal.ID, span, targetPath, modulePath, builtService, commit), nil
 	}
 	if err := writeWorkspaceGitID(stageFD, stageDev, wsToken); err != nil {
 		stageClosed = true
@@ -667,73 +682,6 @@ func openVerifiedDirFD(dir string, expectedDev, expectedIno uint64, expectedVolI
 		)
 	}
 	return fd, liveVolID, nil
-}
-
-// checkWorkspaceUninitialized rejects an existing project or a collision
-// with the selected destination before preparing the starter.
-func checkWorkspaceUninitialized(ctx context.Context, workspaceFD int, workspaceDir, targetBase string) error {
-	if targetBase == "." {
-		if err := checkInPlaceWorkspaceNames(workspaceFD, workspaceDir, nil, false); err != nil {
-			return err
-		}
-	} else {
-		for _, marker := range projectMarkerNames {
-			var st unix.Stat_t
-			if err := unix.Fstatat(workspaceFD, marker, &st, unix.AT_SYMLINK_NOFOLLOW); err == nil {
-				return genhighbay.MakeConflict(fmt.Errorf(
-					"workspace %s already contains %q; init_project requires an uninitialized workspace",
-					workspaceDir,
-					marker,
-				))
-			} else if !errors.Is(err, unix.ENOENT) {
-				return fmt.Errorf("check workspace %s for %q: %w", workspaceDir, marker, err)
-			}
-		}
-		var st unix.Stat_t
-		if err := unix.Fstatat(workspaceFD, targetBase, &st, unix.AT_SYMLINK_NOFOLLOW); err == nil {
-			return genhighbay.MakeConflict(fmt.Errorf(
-				"target directory %q already exists in workspace %s",
-				targetBase,
-				workspaceDir,
-			))
-		} else if !errors.Is(err, unix.ENOENT) {
-			return fmt.Errorf("check target directory %q in %s: %w", targetBase, workspaceDir, err)
-		}
-	}
-	if hasCommittedGitHEAD(ctx, workspaceDir) {
-		return genhighbay.MakeConflict(fmt.Errorf(
-			"workspace %s is already inside a Git repository with a committed HEAD",
-			workspaceDir,
-		))
-	}
-	return nil
-}
-
-// hasCommittedGitHEAD reports whether dir is inside a Git repository that
-// already has a verifiable `HEAD^{commit}`.
-func hasCommittedGitHEAD(ctx context.Context, dir string) bool {
-	gitCtx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(
-		gitCtx,
-		"git",
-		"-C",
-		dir,
-		"--no-optional-locks",
-		"--no-replace-objects",
-		"--no-lazy-fetch",
-		"rev-parse",
-		"--verify",
-		"HEAD^{commit}",
-	)
-	var env []string
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") {
-			env = append(env, kv)
-		}
-	}
-	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=C")
-	return cmd.Run() == nil
 }
 
 // hasVerificationRuns reports whether runsDir already contains any `<32-hex>`

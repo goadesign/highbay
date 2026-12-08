@@ -31,7 +31,7 @@ func TestWakeArchitect(t *testing.T) {
 				observeChorus(t, server, fakes)
 			}
 
-			require.NoError(t, server.WakeArchitect(userContext(server.state), "change-1"))
+			require.NoError(t, server.WakeArchitect(userContext(server.state), "change-1", nil))
 			assert.Len(t, fakes.core.runs, test.starts)
 			posts := fakes.chorus.posted()
 			require.Len(t, posts, 1)

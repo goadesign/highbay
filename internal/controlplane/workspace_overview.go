@@ -30,7 +30,15 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		span.RecordError(fmt.Errorf("could not read %d saved changes", count))
 		span.SetStatus(codes.Error, "read saved changes")
 	}
-	return c.workspaceOverview(ctx, state), nil
+	overview := c.workspaceOverview(ctx, state)
+	if state.list.InitializingPhase == nil && len(state.records) == 0 && len(state.unreadableCards) == 0 {
+		c.initGate.RLock()
+		defer c.initGate.RUnlock()
+		if c.initPhase.Load() == nil {
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+		}
+	}
+	return overview, err
 }
 
 // workspaceOverview groups the owner's saved changes and exact agreements.

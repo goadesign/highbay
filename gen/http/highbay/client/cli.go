@@ -1305,6 +1305,96 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 	return v, nil
 }
 
+// BuildConfigureWorkspaceAdoptionPayload builds the payload for the highbay
+// configure_workspace_adoption endpoint from CLI flags.
+func BuildConfigureWorkspaceAdoptionPayload(highbayConfigureWorkspaceAdoptionBody *string) (*highbay.AdoptionChoice, error) {
+	var err error
+	var body ConfigureWorkspaceAdoptionRequestBody
+	{
+		if highbayConfigureWorkspaceAdoptionBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayConfigureWorkspaceAdoptionBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      }\n   }'")
+		}
+		if body.Service.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := validateExistingServiceRequestBody(actual, "body.service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.AdoptionChoice{
+		Commit: highbay.RepositoryCommit(body.Commit),
+	}
+	if body.Service.Kind() != "" {
+		switch string(body.Service.Kind()) {
+		case "existing":
+			actual, _ := body.Service.AsExisting()
+			var obj *highbay.ExistingService
+			if actual != nil {
+				obj = marshalExistingServiceRequestBodyToHighbayExistingService(actual)
+			}
+			u := v.Service
+			u.SetExisting((*highbay.ExistingService)(obj))
+			v.Service = u
+		case "new_service":
+			actual, _ := body.Service.AsNewService()
+			var obj *highbay.NewService
+			if actual != nil {
+				obj = marshalNewServiceRequestBodyToHighbayNewService(actual)
+			}
+			u := v.Service
+			u.SetNewService((*highbay.NewService)(obj))
+			v.Service = u
+		}
+	}
+
+	return v, nil
+}
+
+// BuildRunBaselineCheckPayload builds the payload for the highbay
+// run_baseline_check endpoint from CLI flags.
+func BuildRunBaselineCheckPayload(highbayRunBaselineCheckBody *string) (*highbay.RunBaselineCheckPayload, error) {
+	var err error
+	var body RunBaselineCheckRequestBody
+	{
+		if highbayRunBaselineCheckBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRunBaselineCheckBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RunBaselineCheckPayload{
+		Commit: highbay.RepositoryCommit(body.Commit),
+	}
+
+	return v, nil
+}
+
 // BuildWaitForChangesPayload builds the payload for the highbay
 // wait_for_changes endpoint from CLI flags.
 func BuildWaitForChangesPayload(highbayWaitForChangesSince *string) (*highbay.WaitForChangesPayload, error) {

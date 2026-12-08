@@ -94,21 +94,23 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("change_id", String, "Server-issued identity of the change the person described.")
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
+	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")
 })
 
 // BegunChange identifies the new change the Architect opened from the user's chat request.
 var BegunChange = Type("BegunChange", func() {
-	Description("The saved change the Architect can now design.")
+	Description("The saved change and the current repository setup required before design can start.")
 	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
+	Attribute("adoption", WorkspaceAdoption, "Current setup and next action for a first-use repository.")
 	Required("change_id")
 })
 
 // briefMethods declares the browser and Architect inputs to the same change-start operation.
 func briefMethods() {
 	Method("submit_brief", func() {
-		Description("Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.")
+		Description("Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.")
 		Payload(func() {
 			Attribute("submission_key", String, "Browser-generated UUID kept with this draft until the save is confirmed.", func() { Format(FormatUUID) })
 			Attribute("brief", String, "The person's words describing the change.", func() { Pattern(nonBlank) })
@@ -173,13 +175,13 @@ func briefMethods() {
 		})
 	})
 	Method("begin_change", func() {
-		Description("Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.")
+		Description("Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.")
 		Payload(func() {
 			Attribute("brief", String, "The person's exact words asking for a new change in this session.", func() { Pattern(nonBlank) })
 			Required("brief")
 		})
 		Result(BegunChange)
-		Tool("begin_change", "Save the user's request for a new change made in this coding session. Pass the user's own words. Use the returned change_id in propose_change. For a change already saved in the browser, use get_brief instead.")
+		Tool("begin_change", "Save the user's request for a new change made in this coding session. Pass the user's own words. Return the saved change_id and, during repository setup, the current adoption state.")
 		HTTP(func() {
 			POST("/changes/begin")
 			Response(StatusCreated)

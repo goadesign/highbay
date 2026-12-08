@@ -49,7 +49,7 @@ func startSharedServerSession(t *testing.T, principal string) *sharedServerSessi
 	require.NoError(t, err)
 	opts.TracerProvider = provider
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	server := httptest.NewServer(controlplane.NewHTTPHandler(cp, workflowAuthenticator(map[string]controlplane.Principal{"test-token": {ID: principal}})))
 	session := &sharedServerSession{t: t, server: server, cp: cp}
@@ -176,7 +176,8 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Len(t, rawResources, 2)
 	// User decisions and management hand-over stay HTTP-only, including the
 	// new installed-client discovery, notice preference and merge operations.
-	httpOnly := []string{"get_workspace", "wait_for_changes", "drop_build", "get_model_connection",
+	httpOnly := []string{"get_workspace", "wait_for_changes", "configure_workspace_adoption",
+		"run_baseline_check", "drop_build", "get_model_connection",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge",
 		"list_target_verifications", "verify_build_target",

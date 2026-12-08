@@ -1194,7 +1194,7 @@ paths:
             tags:
                 - highbay
             summary: wait_for_changes highbay
-            description: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.
+            description: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.
             operationId: highbay#wait_for_changes
             parameters:
                 - name: since
@@ -2995,7 +2995,7 @@ paths:
             tags:
                 - highbay
             summary: begin_change highbay
-            description: Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.
+            description: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.
             operationId: highbay#begin_change
             parameters:
                 - name: begin_change_request_body
@@ -3066,7 +3066,7 @@ paths:
             tags:
                 - highbay
             summary: submit_brief highbay
-            description: Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.
+            description: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.
             operationId: highbay#submit_brief
             parameters:
                 - name: submit_brief_request_body
@@ -6024,6 +6024,155 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/adoption:
+        put:
+            tags:
+                - highbay
+            summary: configure_workspace_adoption highbay
+            description: Save the project owner's choice for the exact observed commit. Highbay checks that a selected main package exists in the bound module at that commit.
+            operationId: highbay#configure_workspace_adoption
+            parameters:
+                - name: configure_workspace_adoption_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/AdoptionChoice2'
+                    required:
+                        - commit
+                        - service
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/WorkspaceAdoption'
+                        required:
+                            - repository
+                            - next
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfigureWorkspaceAdoptionForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The workspace commit changed. Read the workspace again before choosing.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfigureWorkspaceAdoptionConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The selected repository or service cannot be adopted. The message explains how to proceed.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfigureWorkspaceAdoptionUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/baseline:
+        post:
+            tags:
+                - highbay
+            summary: run_baseline_check highbay
+            description: Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.
+            operationId: highbay#run_baseline_check
+            parameters:
+                - name: run_baseline_check_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRunBaselineCheckRequestBody'
+                    required:
+                        - commit
+            responses:
+                "202":
+                    description: Accepted response.
+                    schema:
+                        $ref: '#/definitions/BaselineCheck'
+                        required:
+                            - op_id
+                            - commit
+                            - module_path
+                            - state
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRunBaselineCheckForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The workspace commit changed, or a different baseline check is running.'
+                    schema:
+                        $ref: '#/definitions/HighbayRunBaselineCheckConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The selected module is not ready for a baseline check. The message states what to resolve.'
+                    schema:
+                        $ref: '#/definitions/HighbayRunBaselineCheckUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    schema:
+                        $ref: '#/definitions/HighbayRunBaselineCheckNotImplementedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_implemented
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayRunBaselineCheckUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/check:
         post:
             tags:
@@ -6118,7 +6267,7 @@ paths:
             tags:
                 - highbay
             summary: read_check_output highbay
-            description: Return one page of at most 16 KiB of the full output a check_project or update_dependencies operation captured, with a cursor for the next page and the count of bytes not captured.
+            description: Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.
             operationId: highbay#read_check_output
             parameters:
                 - name: read_check_output_request_body
@@ -6406,7 +6555,7 @@ paths:
             tags:
                 - highbay
             summary: init_project highbay
-            description: Initialize a new Highbay starter project directory inside the server's bound workspace, generating the candidate Go module, Goa and Goa-AI code, and the eval/ verification harness, creating the initial Git commit, and switching the server's active workspace to that project. The project is blank (a service with no methods and one test that the program starts) unless worked_example is true, which creates Highbay's price-answering worked example instead. When the request includes a progressToken, the tool sends MCP progress updates as starter generation/tests, initial commit creation, and publication start.
+            description: Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.
             operationId: highbay#init_project
             parameters:
                 - name: init_project_request_body
@@ -6479,7 +6628,7 @@ paths:
             tags:
                 - highbay
             summary: get_workspace highbay
-            description: Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
+            description: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
             operationId: highbay#get_workspace
             responses:
                 "200":
@@ -6642,6 +6791,103 @@ definitions:
             - input_summary
             - expected_outcome
             - verification_kind
+    AdoptionChoice:
+        title: AdoptionChoice
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit returned by get_workspace when the owner made this choice.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: existing
+                    value:
+                        package_dir: lp
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
+        description: The owner's choice of what to adopt from one observed commit.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            service:
+                type: existing
+                value:
+                    package_dir: lp
+        required:
+            - commit
+            - service
+    AdoptionChoice2:
+        title: AdoptionChoice2
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit returned by get_workspace when the owner made this choice.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: existing
+                    value:
+                        package_dir: lp
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            service:
+                type: existing
+                value:
+                    package_dir: lp
+        required:
+            - commit
+            - service
     AgentPolicy:
         title: AgentPolicy
         type: object
@@ -6960,6 +7206,8 @@ definitions:
         title: ArchitectBrief
         type: object
         properties:
+            adoption:
+                $ref: '#/definitions/WorkspaceAdoption'
             attachments:
                 type: array
                 items:
@@ -6986,6 +7234,43 @@ definitions:
                 $ref: '#/definitions/BriefOutcomes'
         description: The submitted words and files for one change, available to its project's Architect and Skeptic.
         example:
+            adoption:
+                baseline:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: Provident ullam consequatur quos non ullam.
+                    module_path: A suscipit dolores minus.
+                    op_id: Perferendis iste suscipit error et magni tenetur.
+                    state: interrupted
+                choice:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
+                next: send_request
+                repository:
+                    class: not_go
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    directory: Illum officia modi.
+                    dirty: true
+                    findings:
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                    main_packages:
+                        - Ex ea molestiae.
+                        - Ducimus non quis.
+                    module_path: Aut eos porro magni ullam suscipit.
+                    source: committed_tree
             attachments:
                 - name: Iure illo rerum non rerum molestiae et.
                   path: Sit incidunt ipsa.
@@ -7378,16 +7663,98 @@ definitions:
             - agent_policies
             - tools
             - banner
+    BaselineCheck:
+        title: BaselineCheck
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Exact commit of the files used by the test runner.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            message:
+                type: string
+                description: Result or recovery instructions after the operation ends.
+                example: Provident ullam consequatur quos non ullam.
+            module_path:
+                type: string
+                description: Import path of the selected Go module at that commit.
+                example: A suscipit dolores minus.
+            op_id:
+                type: string
+                description: Server-issued operation ID. Use it to open the check's recorded output.
+                example: Perferendis iste suscipit error et magni tenetur.
+            state:
+                type: string
+                description: Progress or outcome of the selected module's check.
+                example: interrupted
+                enum:
+                    - running
+                    - passed
+                    - tests_failed
+                    - setup_failed
+                    - interrupted
+        description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            message: Provident ullam consequatur quos non ullam.
+            module_path: A suscipit dolores minus.
+            op_id: Perferendis iste suscipit error et magni tenetur.
+            state: interrupted
+        required:
+            - op_id
+            - commit
+            - module_path
+            - state
     BegunChange:
         title: BegunChange
         type: object
         properties:
+            adoption:
+                $ref: '#/definitions/WorkspaceAdoption'
             change_id:
                 type: string
                 description: Server-issued identity to name in propose_change.
                 example: Est ducimus qui ipsum distinctio illo corporis.
-        description: The saved change the Architect can now design.
+        description: The saved change and the current repository setup required before design can start.
         example:
+            adoption:
+                baseline:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: Provident ullam consequatur quos non ullam.
+                    module_path: A suscipit dolores minus.
+                    op_id: Perferendis iste suscipit error et magni tenetur.
+                    state: interrupted
+                choice:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
+                next: send_request
+                repository:
+                    class: not_go
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    directory: Illum officia modi.
+                    dirty: true
+                    findings:
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                    main_packages:
+                        - Ex ea molestiae.
+                        - Ducimus non quis.
+                    module_path: Aut eos porro magni ullam suscipit.
+                    source: committed_tree
             change_id: Est ducimus qui ipsum distinctio illo corporis.
         required:
             - change_id
@@ -16176,6 +16543,21 @@ definitions:
         required:
             - editable_path
             - base
+    ExistingService:
+        title: ExistingService
+        type: object
+        properties:
+            package_dir:
+                type: string
+                description: Module-relative directory of the main package from the repository inspection.
+                example: lp
+                minLength: 1
+                maxLength: 4096
+        description: An existing process the owner wants Highbay to adopt.
+        example:
+            package_dir: lp
+        required:
+            - package_dir
     GenerateCodePayload:
         title: GenerateCodePayload
         type: object
@@ -18897,6 +19279,135 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfigureWorkspaceAdoptionConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfigureWorkspaceAdoptionForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfigureWorkspaceAdoptionUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
         required:
             - name
             - id
@@ -26862,6 +27373,234 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRunBaselineCheckConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRunBaselineCheckForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRunBaselineCheckNotImplementedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRunBaselineCheckRequestBody:
+        title: HighbayRunBaselineCheckRequestBody
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Current commit returned by get_workspace.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - commit
+    HighbayRunBaselineCheckUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRunBaselineCheckUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRunChecksAgainConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -32480,6 +33219,11 @@ definitions:
         required:
             - held
             - connection
+    NewService:
+        title: NewService
+        type: object
+        description: Add a service alongside the existing code, without selecting an existing main package.
+        example: {}
     OpenBuildRefusal:
         title: OpenBuildRefusal
         type: object
@@ -37953,6 +38697,159 @@ definitions:
             - finding_id
             - outcome
             - observation
+    RepositoryFinding:
+        title: RepositoryFinding
+        type: object
+        properties:
+            code:
+                type: string
+                description: Stable name of the observed condition.
+                example: unreadable_go_file
+                enum:
+                    - no_git_head
+                    - uncommitted_changes
+                    - uncommitted_go_mod
+                    - go_work_present
+                    - local_replace
+                    - nested_go_modules
+                    - no_serving_entrypoint
+                    - legacy_goa
+                    - custom_protoc_cmd
+                    - third_party_goa_plugin
+                    - unmarked_gen_files
+                    - non_highbay_eval_dir
+                    - unadopted_go_services
+                    - missing_golden_path_assets
+                    - custom_service_wiring
+                    - existing_git_head_on_new
+                    - unreadable_go_mod
+                    - missing_go_mod
+                    - unreadable_go_file
+                    - scan_incomplete
+            detail:
+                type: string
+                description: Observed evidence and what the owner can do.
+                example: Dolores dolorem nesciunt dicta.
+            severity:
+                type: string
+                description: Effect of the finding on adoption.
+                example: info
+                enum:
+                    - blocker
+                    - warning
+                    - info
+            title:
+                type: string
+                description: Short name of the condition.
+                example: Labore sed voluptatum et.
+        description: A finding from inspection of the selected repository.
+        example:
+            code: unreadable_go_file
+            detail: Dolores dolorem nesciunt dicta.
+            severity: info
+            title: Labore sed voluptatum et.
+        required:
+            - code
+            - severity
+            - title
+            - detail
+    RepositoryInspection:
+        title: RepositoryInspection
+        type: object
+        properties:
+            class:
+                type: string
+                description: Kind of workspace Highbay observed.
+                example: not_go
+                enum:
+                    - new
+                    - not_go
+                    - scan_incomplete
+                    - go
+                    - goa_off_path
+                    - goa_golden_path
+            commit:
+                type: string
+                description: Commit inspected when the repository has a committed HEAD.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            directory:
+                type: string
+                description: Physical workspace directory the server inspected.
+                example: Illum officia modi.
+            dirty:
+                type: boolean
+                description: Whether the workspace has uncommitted files or changes.
+                example: true
+            findings:
+                type: array
+                items:
+                    $ref: '#/definitions/RepositoryFinding'
+                description: Observed findings that affect the next step, in inspection order.
+                example:
+                    - code: unreadable_go_file
+                      detail: Dolores dolorem nesciunt dicta.
+                      severity: info
+                      title: Labore sed voluptatum et.
+                    - code: unreadable_go_file
+                      detail: Dolores dolorem nesciunt dicta.
+                      severity: info
+                      title: Labore sed voluptatum et.
+                    - code: unreadable_go_file
+                      detail: Dolores dolorem nesciunt dicta.
+                      severity: info
+                      title: Labore sed voluptatum et.
+            main_packages:
+                type: array
+                items:
+                    type: string
+                    example: Ex ea molestiae.
+                description: Directories of main packages in this module that the owner can select, relative to the module.
+                example:
+                    - Ex ea molestiae.
+                    - Ducimus non quis.
+            module_path:
+                type: string
+                description: Go module import path when the observed workspace has a readable go.mod.
+                example: Aut eos porro magni ullam suscipit.
+            source:
+                type: string
+                description: Tree from which the observed class was determined.
+                example: committed_tree
+                enum:
+                    - committed_tree
+                    - working_tree
+        description: Repository facts Highbay read from the workspace before making any adoption decision.
+        example:
+            class: not_go
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            directory: Illum officia modi.
+            dirty: true
+            findings:
+                - code: unreadable_go_file
+                  detail: Dolores dolorem nesciunt dicta.
+                  severity: info
+                  title: Labore sed voluptatum et.
+                - code: unreadable_go_file
+                  detail: Dolores dolorem nesciunt dicta.
+                  severity: info
+                  title: Labore sed voluptatum et.
+                - code: unreadable_go_file
+                  detail: Dolores dolorem nesciunt dicta.
+                  severity: info
+                  title: Labore sed voluptatum et.
+            main_packages:
+                - Ex ea molestiae.
+                - Ducimus non quis.
+            module_path: Aut eos porro magni ullam suscipit.
+            source: committed_tree
+        required:
+            - class
+            - directory
+            - source
+            - dirty
+            - main_packages
+            - findings
     RequiredTest:
         title: RequiredTest
         type: object
@@ -65232,6 +66129,69 @@ definitions:
         required:
             - request_revision
             - candidate_commit
+    WorkspaceAdoption:
+        title: WorkspaceAdoption
+        type: object
+        properties:
+            baseline:
+                $ref: '#/definitions/BaselineCheck'
+            choice:
+                $ref: '#/definitions/AdoptionChoice'
+            next:
+                type: string
+                description: What the owner can do from the current workspace and saved evidence.
+                example: run_baseline
+                enum:
+                    - write_request
+                    - resolve_findings
+                    - choose_service
+                    - run_baseline
+                    - wait_for_baseline
+                    - fix_tests
+                    - send_request
+            repository:
+                $ref: '#/definitions/RepositoryInspection'
+        description: The repository inspection, owner choice, and baseline evidence before the project's first design.
+        example:
+            baseline:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                message: Provident ullam consequatur quos non ullam.
+                module_path: A suscipit dolores minus.
+                op_id: Perferendis iste suscipit error et magni tenetur.
+                state: interrupted
+            choice:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
+            next: run_baseline
+            repository:
+                class: not_go
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                directory: Illum officia modi.
+                dirty: true
+                findings:
+                    - code: unreadable_go_file
+                      detail: Dolores dolorem nesciunt dicta.
+                      severity: info
+                      title: Labore sed voluptatum et.
+                    - code: unreadable_go_file
+                      detail: Dolores dolorem nesciunt dicta.
+                      severity: info
+                      title: Labore sed voluptatum et.
+                    - code: unreadable_go_file
+                      detail: Dolores dolorem nesciunt dicta.
+                      severity: info
+                      title: Labore sed voluptatum et.
+                main_packages:
+                    - Ex ea molestiae.
+                    - Ducimus non quis.
+                module_path: Aut eos porro magni ullam suscipit.
+                source: committed_tree
+        required:
+            - repository
+            - next
     WorkspaceAgentRequest:
         title: WorkspaceAgentRequest
         type: object
@@ -65653,6 +66613,8 @@ definitions:
         title: WorkspaceOverview
         type: object
         properties:
+            adoption:
+                $ref: '#/definitions/WorkspaceAdoption'
             agreement_summaries:
                 type: array
                 items:
@@ -66061,6 +67023,43 @@ definitions:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
         description: The project owner's readable changes, team, open build, and requests for attention at one read.
         example:
+            adoption:
+                baseline:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: Provident ullam consequatur quos non ullam.
+                    module_path: A suscipit dolores minus.
+                    op_id: Perferendis iste suscipit error et magni tenetur.
+                    state: interrupted
+                choice:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
+                next: send_request
+                repository:
+                    class: not_go
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    directory: Illum officia modi.
+                    dirty: true
+                    findings:
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                        - code: unreadable_go_file
+                          detail: Dolores dolorem nesciunt dicta.
+                          severity: info
+                          title: Labore sed voluptatum et.
+                    main_packages:
+                        - Ex ea molestiae.
+                        - Ducimus non quis.
+                    module_path: Aut eos porro magni ullam suscipit.
+                    source: committed_tree
             agreement_summaries:
                 - change_id: d
                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd

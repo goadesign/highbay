@@ -1,0 +1,195 @@
+// This file runs owner-authorized baseline tests on an immutable commit copy.
+// It uses the same supervised check process and output store as Builder checks.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
+)
+
+// baselineOutcome is the check helper's final verdict and bounded details.
+type baselineOutcome struct {
+	State   string `json:"state"`
+	Message string `json:"message"`
+}
+
+// RunBaselineCheck accepts testing of the currently selected Go module and
+// commit. The server owns completion, including saving the final outcome.
+func (c *ControlPlane) RunBaselineCheck(
+	ctx context.Context, p *genhighbay.RunBaselineCheckPayload,
+) (*genhighbay.BaselineCheck, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	if c.checker == nil || c.checkWorkDir == "" {
+		return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
+	}
+	if c.serverCtx.Err() != nil {
+		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateAdoptionCommit(insp, target, p.Commit); err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.requirePendingAdoption(); err != nil {
+		return nil, err
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	if saved.BaselineTarget == target && (state.Next == "wait_for_baseline" ||
+		state.Next == "send_request" || state.Next == "fix_tests") {
+		return state.Baseline, nil
+	}
+	if state.Next != "run_baseline" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
+	}
+	if c.activeAdoptionBaseline != "" {
+		return nil, genhighbay.MakeConflict(errors.New("another baseline check is still running; wait for it to finish"))
+	}
+	if err := c.requireCurrentAdoption(ctx, target); err != nil {
+		return nil, err
+	}
+	result := genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
+	}
+	saved.Baseline, saved.BaselineTarget = &result, target
+	if err := c.cards.saveAdoption(saved); err != nil {
+		return nil, err
+	}
+	c.activeAdoptionBaseline = result.OpID
+	c.checkOps.Add(1)
+	go c.finishBaselineCheck(context.WithoutCancel(ctx), result, insp.GitRoot, insp.ModulePrefix)
+	return &result, nil
+}
+
+// finishBaselineCheck owns the running check and records its result under the
+// accepted operation ID, even when the browser or current branch changes.
+func (c *ControlPlane) finishBaselineCheck(
+	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
+) {
+	defer c.checkOps.Done()
+	ctx, cancel := c.checkDeadline(ctx)
+	defer cancel()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.run_baseline_check",
+		trace.WithAttributes(attribute.String("highbay.check.op_id", accepted.OpID)))
+	outcome, err := c.runBaselineHelper(ctx, accepted, repo, prefix)
+	endCheckSpan(span, err)
+	if err != nil {
+		outcome = &baselineOutcome{State: "setup_failed", Message: err.Error()}
+		if c.serverCtx.Err() != nil {
+			outcome.State = "interrupted"
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	defer func() { c.activeAdoptionBaseline = "" }()
+	saved, readErr := c.cards.loadAdoption()
+	if readErr != nil {
+		otel.Handle(readErr)
+		return
+	}
+	if saved.Baseline == nil || saved.Baseline.OpID != accepted.OpID {
+		otel.Handle(errors.New("baseline operation lost its saved identity"))
+		return
+	}
+	accepted.State, accepted.Message = outcome.State, &outcome.Message
+	saved.Baseline = &accepted
+	if err := c.cards.saveAdoption(saved); err != nil {
+		otel.Handle(err)
+	}
+}
+
+// runBaselineHelper opens a detached snapshot rooted at the selected module.
+// The helper owns all container and operation cleanup after it starts.
+func (c *ControlPlane) runBaselineHelper(
+	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
+) (_ *baselineOutcome, retErr error) {
+	op := &checkOperation{id: accepted.OpID, grantFD: -1, workspaceFD: -1}
+	op.dir = filepath.Join(c.checkWorkDir, op.id)
+	lock, err := lockNewOperationDir(op.dir)
+	if err != nil {
+		return nil, err
+	}
+	snapshot := op.path("committed-module")
+	if err := os.Mkdir(snapshot, 0o700); err != nil {
+		return nil, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+	}
+	if err := exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot); err != nil {
+		return nil, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+	}
+	if err := op.openExportedSliceTree(snapshot, ""); err != nil {
+		return nil, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
+	}
+	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
+	spec := checkHelperSpec{
+		Tool: checkToolBaseline, OpID: op.id, Dir: op.dir,
+		GrantRoot: op.grantRoot, WorkspaceRel: op.workspaceRel,
+		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
+		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir,
+		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
+	}
+	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
+	result, err := c.startCheckHelper(ctx, spec, lock, op)
+	return result.Baseline, err
+}
+
+// checkBaseline prepares dependencies with a network connection, then runs the
+// selected module's packages offline. GOWORK=off is set by the shared runner.
+func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, error) {
+	if err := op.start(ctx); err != nil {
+		return nil, err
+	}
+	if !slices.Contains(op.copy.modules, ".") {
+		return nil, op.finish(errors.New("the selected committed snapshot has no root Go module"))
+	}
+	setup, ok, err := op.runGo(ctx, ".", "download", "bridge", true, op.goProxyEnv, "mod", "download", "all")
+	if err != nil {
+		return nil, op.finish(err)
+	}
+	if !ok {
+		return op.baselineResult("setup_failed", &setup)
+	}
+	failure, ok, err := op.runGo(ctx, ".", "test", "none", false, []string{"GOPROXY=off"},
+		"test", "-count=1", "./...")
+	if err != nil {
+		return nil, op.finish(err)
+	}
+	if !ok {
+		return op.baselineResult("tests_failed", &failure)
+	}
+	return op.baselineResult("passed", nil)
+}
+
+// baselineResult finishes the check and describes only the selected module.
+func (op *checkOperation) baselineResult(state string, failure *moduleOutcome) (*baselineOutcome, error) {
+	if err := op.finish(nil); err != nil {
+		return nil, err
+	}
+	if failure == nil {
+		return &baselineOutcome{State: state, Message: "The selected Go module passed go test ./... with GOWORK=off."}, nil
+	}
+	head := "Go tests failed in the selected module."
+	if state == "setup_failed" {
+		head = "Highbay could not prepare the selected Go module's dependencies."
+	}
+	return &baselineOutcome{State: state, Message: op.boundedMessage(head, "", "", failure)}, nil
+}

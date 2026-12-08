@@ -379,7 +379,7 @@ func startRecordingProjectServer(t *testing.T, state *project.State) (*controlpl
 	t.Helper()
 	management, err := project.NewServer(state, func() {}, fixtureTeamDependencies(state))
 	require.NoError(t, err)
-	cp, err := controlplane.New(fixtureProjectOptions(state, management))
+	cp, err := newControlPlaneFixture(fixtureProjectOptions(state, management))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	var bodies []string

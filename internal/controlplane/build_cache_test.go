@@ -24,10 +24,10 @@ func TestNewRequiresBuildCacheForExecution(t *testing.T) {
 			} else {
 				opts.WrittenTestRuns = &WrittenTestRuns{}
 			}
-			_, err := New(opts)
+			_, err := newControlPlaneFixture(opts)
 			assert.ErrorContains(t, err, "require BuildCacheDir")
 			opts.BuildCacheDir = filepath.Join(opts.WorkspaceDir, "cache")
-			_, err = New(opts)
+			_, err = newControlPlaneFixture(opts)
 			assert.ErrorContains(t, err, "build cache directory")
 			assert.ErrorContains(t, err, "must be outside workspace")
 		})

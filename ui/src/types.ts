@@ -19,6 +19,11 @@ export interface AddToBuildRequestBody {
   base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
 }
 
+export interface AdoptionChoice {
+  commit: string;
+  service: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
+}
+
 export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
@@ -76,6 +81,14 @@ export interface ArchitectureElementRef {
 }
 
 export type AttachRoleTerminalStreamingBody = TerminalClientFrame;
+
+export interface BaselineCheck {
+  commit: string;
+  message?: string;
+  module_path: string;
+  op_id: string;
+  state: "running" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
+}
 
 export interface BranchCommit {
   branch: string;
@@ -243,6 +256,13 @@ export interface ChangeRevisionRef {
   request_revision: string;
 }
 
+export interface CheckOutputPage {
+  captured_bytes: number;
+  dropped_bytes: number;
+  next_cursor?: string;
+  text: string;
+}
+
 export interface ConfigureModelPayload {
   gateway_addr?: string;
   model_name?: string;
@@ -316,6 +336,10 @@ export interface EditableDesignDocument {
 
 export interface ExchangeBrowserLinkRequestBody {
   link: string;
+}
+
+export interface ExistingService {
+  package_dir: string;
 }
 
 export interface ExportAgreedDesignViewRequestBody {
@@ -425,6 +449,8 @@ export interface ModelConnection {
   connection: ({ "kind": "none" } | { "kind": "direct"; "model_name": string; "provider": "anthropic" | "openai" } | { "gateway_addr": string; "kind": "gateway" });
 }
 
+export type NewService = Record<string, never>;
+
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
@@ -462,6 +488,29 @@ export interface ProposedRevision {
   summary: string;
 }
 
+export interface ReadCheckOutputPayload {
+  cursor?: string;
+  op_id: string;
+}
+
+export interface RepositoryFinding {
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "nested_go_modules" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "custom_service_wiring" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
+  detail: string;
+  severity: "blocker" | "warning" | "info";
+  title: string;
+}
+
+export interface RepositoryInspection {
+  class: "new" | "not_go" | "scan_incomplete" | "go" | "goa_off_path" | "goa_golden_path";
+  commit?: string;
+  directory: string;
+  dirty: boolean;
+  findings: RepositoryFinding[];
+  main_packages: string[];
+  module_path?: string;
+  source: "committed_tree" | "working_tree";
+}
+
 export interface RequiredTest {
   example_ids?: string[];
   flow_key: string;
@@ -487,6 +536,10 @@ export interface RoleAgentChoice {
   program: string;
   thinking?: string;
   yolo: boolean;
+}
+
+export interface RunBaselineCheckRequestBody {
+  commit: string;
 }
 
 export interface SaveDiagramLayoutPayload {
@@ -1281,6 +1334,13 @@ export interface VerifiedBuildTarget {
   target: BuildTarget;
 }
 
+export interface WorkspaceAdoption {
+  baseline?: BaselineCheck;
+  choice?: AdoptionChoice;
+  next: "write_request" | "resolve_findings" | "choose_service" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
+  repository: RepositoryInspection;
+}
+
 export interface WorkspaceAgentRequest {
   handle: string;
   kind: "auth" | "permission" | "question";
@@ -1316,6 +1376,7 @@ export interface WorkspaceOpenBuild {
 }
 
 export interface WorkspaceOverview {
+  adoption?: WorkspaceAdoption;
   agreement_summaries: AgreedChangeSummary[];
   checkable_merges: BuildTarget[];
   designing: WorkspaceChange[];
@@ -1375,6 +1436,12 @@ export type GetUpdateStatusRequest = Record<string, never>;
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
 export type GetWorkspaceRequest = Record<string, never>;
+
+export type ConfigureWorkspaceAdoptionRequest = AdoptionChoice;
+
+export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
+
+export type ReadCheckOutputRequest = ReadCheckOutputPayload;
 
 export interface WaitForChangesRequest {
   "since": string;
@@ -1538,6 +1605,9 @@ export interface Operations {
   get_update_status: { request: GetUpdateStatusRequest; result: UpdateStatusResult; failure: ServerError };
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
+  configure_workspace_adoption: { request: ConfigureWorkspaceAdoptionRequest; result: WorkspaceAdoption; failure: ServerError };
+  run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
@@ -1654,6 +1724,18 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
 
 function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
   return { path: "/workspace/overview", body: undefined };
+}
+
+function encodeConfigureWorkspaceAdoption(request: ConfigureWorkspaceAdoptionRequest): EncodedRequest {
+  return { path: "/workspace/adoption", body: JSON.stringify(request) };
+}
+
+function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
+  return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
+}
+
+function encodeReadCheckOutput(request: ReadCheckOutputRequest): EncodedRequest {
+  return { path: "/workspace/check/output", body: JSON.stringify(request) };
 }
 
 function encodeWaitForChanges(request: WaitForChangesRequest): EncodedRequest {
@@ -1943,6 +2025,18 @@ function decodeGetWorkspaceFailure(_status: number, value: unknown): value is Op
   return isServerError(value);
 }
 
+function decodeConfigureWorkspaceAdoptionFailure(_status: number, value: unknown): value is Operations["configure_workspace_adoption"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeRunBaselineCheckFailure(_status: number, value: unknown): value is Operations["run_baseline_check"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeReadCheckOutputFailure(_status: number, value: unknown): value is Operations["read_check_output"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeWaitForChangesFailure(_status: number, value: unknown): value is Operations["wait_for_changes"]["failure"] {
   return isServerError(value);
 }
@@ -2158,6 +2252,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus, decode: isUpdateStatusResult, decodeFailure: decodeGetUpdateStatusFailure },
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
+  configure_workspace_adoption: { method: "PUT", success: 200, encode: encodeConfigureWorkspaceAdoption, decode: isWorkspaceAdoption, decodeFailure: decodeConfigureWorkspaceAdoptionFailure },
+  run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+  read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
@@ -2313,6 +2410,62 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "target_id": {
                 "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AdoptionChoice": {
+    "type": "object",
+    "required": [
+      "commit",
+      "service"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "existing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ExistingService"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_service"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NewService"
               }
             },
             "additionalProperties": false
@@ -2560,6 +2713,40 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "AttachRoleTerminalStreamingBody": {
     "$ref": "#/$defs/TerminalClientFrame"
+  },
+  "BaselineCheck": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "module_path",
+      "state"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "module_path": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "tests_failed",
+          "setup_failed",
+          "interrupted"
+        ]
+      }
+    },
+    "additionalProperties": false
   },
   "BranchCommit": {
     "type": "object",
@@ -3525,6 +3712,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "CheckOutputPage": {
+    "type": "object",
+    "required": [
+      "text",
+      "captured_bytes",
+      "dropped_bytes"
+    ],
+    "properties": {
+      "captured_bytes": {
+        "type": "integer"
+      },
+      "dropped_bytes": {
+        "type": "integer"
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ConfigureModelPayload": {
     "type": "object",
     "properties": {
@@ -4122,6 +4332,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "link": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ExistingService": {
+    "type": "object",
+    "required": [
+      "package_dir"
+    ],
+    "properties": {
+      "package_dir": {
         "type": "string"
       }
     },
@@ -4751,6 +4973,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "NewService": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "OpenDesignDocumentRequestBody": {
     "type": "object",
     "required": [
@@ -4961,6 +5187,128 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ReadCheckOutputPayload": {
+    "type": "object",
+    "required": [
+      "op_id"
+    ],
+    "properties": {
+      "cursor": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryFinding": {
+    "type": "object",
+    "required": [
+      "code",
+      "severity",
+      "title",
+      "detail"
+    ],
+    "properties": {
+      "code": {
+        "type": "string",
+        "enum": [
+          "no_git_head",
+          "uncommitted_changes",
+          "uncommitted_go_mod",
+          "go_work_present",
+          "local_replace",
+          "nested_go_modules",
+          "no_serving_entrypoint",
+          "legacy_goa",
+          "custom_protoc_cmd",
+          "third_party_goa_plugin",
+          "unmarked_gen_files",
+          "non_highbay_eval_dir",
+          "unadopted_go_services",
+          "missing_golden_path_assets",
+          "custom_service_wiring",
+          "existing_git_head_on_new",
+          "unreadable_go_mod",
+          "missing_go_mod",
+          "unreadable_go_file",
+          "scan_incomplete"
+        ]
+      },
+      "detail": {
+        "type": "string"
+      },
+      "severity": {
+        "type": "string",
+        "enum": [
+          "blocker",
+          "warning",
+          "info"
+        ]
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryInspection": {
+    "type": "object",
+    "required": [
+      "class",
+      "directory",
+      "source",
+      "dirty",
+      "main_packages",
+      "findings"
+    ],
+    "properties": {
+      "class": {
+        "type": "string",
+        "enum": [
+          "new",
+          "not_go",
+          "scan_incomplete",
+          "go",
+          "goa_off_path",
+          "goa_golden_path"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "directory": {
+        "type": "string"
+      },
+      "dirty": {
+        "type": "boolean"
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RepositoryFinding"
+        }
+      },
+      "main_packages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "module_path": {
+        "type": "string"
+      },
+      "source": {
+        "type": "string",
+        "enum": [
+          "committed_tree",
+          "working_tree"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RequiredTest": {
     "type": "object",
     "required": [
@@ -5063,6 +5411,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "yolo": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RunBaselineCheckRequestBody": {
+    "type": "object",
+    "required": [
+      "commit"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -9240,6 +9600,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkspaceAdoption": {
+    "type": "object",
+    "required": [
+      "repository",
+      "next"
+    ],
+    "properties": {
+      "baseline": {
+        "$ref": "#/$defs/BaselineCheck"
+      },
+      "choice": {
+        "$ref": "#/$defs/AdoptionChoice"
+      },
+      "next": {
+        "type": "string",
+        "enum": [
+          "write_request",
+          "resolve_findings",
+          "choose_service",
+          "run_baseline",
+          "wait_for_baseline",
+          "fix_tests",
+          "send_request"
+        ]
+      },
+      "repository": {
+        "$ref": "#/$defs/RepositoryInspection"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceAgentRequest": {
     "type": "object",
     "required": [
@@ -9486,6 +9877,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "unreadable"
     ],
     "properties": {
+      "adoption": {
+        "$ref": "#/$defs/WorkspaceAdoption"
+      },
       "agreement_summaries": {
         "type": "array",
         "items": {
@@ -9773,6 +10167,11 @@ export function isApplyUpdateResult(value: unknown): value is ApplyUpdateResult 
   return matchesSchema(value, { $ref: "#/$defs/ApplyUpdateResult" });
 }
 
+// isBaselineCheck validates a parsed answer against the generated BaselineCheck schema.
+export function isBaselineCheck(value: unknown): value is BaselineCheck {
+  return matchesSchema(value, { $ref: "#/$defs/BaselineCheck" });
+}
+
 // isBriefSubmissionRecord validates a parsed answer against the generated BriefSubmissionRecord schema.
 export function isBriefSubmissionRecord(value: unknown): value is BriefSubmissionRecord {
   return matchesSchema(value, { $ref: "#/$defs/BriefSubmissionRecord" });
@@ -9811,6 +10210,11 @@ export function isChangeCard(value: unknown): value is ChangeCard {
 // isChangeListVersion validates a parsed answer against the generated ChangeListVersion schema.
 export function isChangeListVersion(value: unknown): value is ChangeListVersion {
   return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
+}
+
+// isCheckOutputPage validates a parsed answer against the generated CheckOutputPage schema.
+export function isCheckOutputPage(value: unknown): value is CheckOutputPage {
+  return matchesSchema(value, { $ref: "#/$defs/CheckOutputPage" });
 }
 
 // isDesignTextOrigin validates a parsed answer against the generated DesignTextOrigin schema.
@@ -9931,6 +10335,11 @@ export function isVerificationReviewResult(value: unknown): value is Verificatio
 // isVerificationRun validates a parsed answer against the generated VerificationRun schema.
 export function isVerificationRun(value: unknown): value is VerificationRun {
   return matchesSchema(value, { $ref: "#/$defs/VerificationRun" });
+}
+
+// isWorkspaceAdoption validates a parsed answer against the generated WorkspaceAdoption schema.
+export function isWorkspaceAdoption(value: unknown): value is WorkspaceAdoption {
+  return matchesSchema(value, { $ref: "#/$defs/WorkspaceAdoption" });
 }
 
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.

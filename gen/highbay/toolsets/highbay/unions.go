@@ -238,6 +238,164 @@ func (u *AcceptedTestSnapshot) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// AdoptionService holds exactly one of its branch values.
+type AdoptionService struct {
+	kind       AdoptionServiceKind
+	existing   *ExistingService
+	newService *NewService
+}
+
+// AdoptionServiceKind records which AdoptionService branch is selected.
+type AdoptionServiceKind string
+
+const (
+	// AdoptionServiceKindExisting identifies the existing branch.
+	AdoptionServiceKindExisting AdoptionServiceKind = "existing"
+	// AdoptionServiceKindNewService identifies the new_service branch.
+	AdoptionServiceKindNewService AdoptionServiceKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u AdoptionService) Kind() AdoptionServiceKind {
+	return u.kind
+}
+
+// NewAdoptionServiceExisting constructs AdoptionService with the existing branch set.
+func NewAdoptionServiceExisting(v *ExistingService) AdoptionService {
+	return AdoptionService{
+		kind:     AdoptionServiceKindExisting,
+		existing: v,
+	}
+}
+
+// AsExisting returns the value when the existing branch is selected.
+func (u AdoptionService) AsExisting() (_ *ExistingService, ok bool) {
+	if u.kind != AdoptionServiceKindExisting {
+		return
+	}
+	return u.existing, true
+}
+
+// SetExisting selects the existing branch and stores v.
+func (u *AdoptionService) SetExisting(v *ExistingService) {
+	*u = AdoptionService{
+		kind:     AdoptionServiceKindExisting,
+		existing: v,
+	}
+}
+
+// NewAdoptionServiceNewService constructs AdoptionService with the new_service branch set.
+func NewAdoptionServiceNewService(v *NewService) AdoptionService {
+	return AdoptionService{
+		kind:       AdoptionServiceKindNewService,
+		newService: v,
+	}
+}
+
+// AsNewService returns the value when the new_service branch is selected.
+func (u AdoptionService) AsNewService() (_ *NewService, ok bool) {
+	if u.kind != AdoptionServiceKindNewService {
+		return
+	}
+	return u.newService, true
+}
+
+// SetNewService selects the new_service branch and stores v.
+func (u *AdoptionService) SetNewService(v *NewService) {
+	*u = AdoptionService{
+		kind:       AdoptionServiceKindNewService,
+		newService: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AdoptionService) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AdoptionService) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AdoptionServiceKindExisting),
+			string(AdoptionServiceKindNewService),
+		})
+	case AdoptionServiceKindExisting:
+		if u.existing == nil {
+			return nil, goa.MissingFieldError("value", "AdoptionService")
+		}
+		return u.existing, nil
+	case AdoptionServiceKindNewService:
+		if u.newService == nil {
+			return nil, goa.MissingFieldError("value", "AdoptionService")
+		}
+		return u.newService, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AdoptionServiceKindExisting),
+			string(AdoptionServiceKindNewService),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AdoptionService) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AdoptionService) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AdoptionService")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AdoptionServiceKindExisting):
+		var v *ExistingService
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetExisting(v)
+	case string(AdoptionServiceKindNewService):
+		var v *NewService
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNewService(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AdoptionService")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AdoptionServiceKindExisting),
+			string(AdoptionServiceKindNewService),
+		})
+	}
+	return nil
+}
+
 // BuildDisposition holds exactly one of its branch values.
 type BuildDisposition struct {
 	kind     BuildDispositionKind

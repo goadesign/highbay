@@ -64,7 +64,7 @@ func TestNewRejectsAliasedWorkspaceStorage(t *testing.T) {
 							opts.BuildCacheDir = t.TempDir()
 							opts.Verification = &VerificationConfig{Plan: verify.Plan{ReportDir: store}}
 						}
-						cp, err := New(opts)
+						cp, err := newControlPlaneFixture(opts)
 						if cp != nil {
 							require.NoError(t, cp.Close())
 						}

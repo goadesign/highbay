@@ -665,7 +665,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	require.NoError(t, saveOpenErr)
 	require.NoError(t, cp.Close())
 
-	reopened, err := New(Options{
+	reopened, err := newControlPlaneFixture(Options{
 		CardsDir:      cardsDir,
 		WorkspaceDir:  repo,
 		Team:          &TeamBinding{Owner: studioOwner, Service: team},
@@ -1216,7 +1216,7 @@ func newStudioBuildHarness(
 	for _, set := range configure {
 		set(&opts)
 	}
-	cp, err := New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	return repo, tracker, cp

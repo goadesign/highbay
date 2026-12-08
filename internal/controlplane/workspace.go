@@ -69,6 +69,9 @@ type (
 		TxIno uint64 `json:"tx_ino,omitempty"`
 		// Entries records each generated root entry in publication order.
 		Entries []workspaceEntry `json:"entries,omitempty"`
+		// ExistingStarter holds a pending fast-forward into a documentation-only
+		// repository. Finalized records use the same identity marker as other starters.
+		ExistingStarter *existingStarter `json:"existing_starter,omitempty"`
 	}
 )
 
@@ -368,7 +371,7 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			return errors.New("workspace.json is missing non-zero dev/ino identity")
 		}
 		if wf.WSDev != 0 || wf.WSIno != 0 || wf.StageDev != 0 || wf.StageIno != 0 ||
-			wf.TxIno != 0 || len(wf.Entries) != 0 {
+			wf.TxIno != 0 || len(wf.Entries) != 0 || wf.ExistingStarter != nil {
 			return errors.New("child workspace.json has in-place publication fields")
 		}
 	}

@@ -109,7 +109,7 @@ func TestStoryRefreshPreconditionsAndExpectedAbsence(t *testing.T) {
 		writeWorkspaceFiles(t, wsDir, map[string]string{
 			"go.mod": "module example.com/orders\n\ngo 1.24\n",
 		})
-		cp1, err := New(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
+		cp1, err := newControlPlaneFixture(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
 		require.NoError(t, err)
 		started, err := cp1.RefreshStory(alice)
 		require.NoError(t, err)
@@ -131,7 +131,7 @@ func TestStoryRefreshPreconditionsAndExpectedAbsence(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, evalEntries, "Close removes the designeval build workspace")
 
-		cp2, err := New(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
+		cp2, err := newControlPlaneFixture(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, cp2.Close()) })
 		afterRestart, err := cp2.GetStoryRefresh(alice)
@@ -274,7 +274,7 @@ func TestStoryRefreshCloseCancelsWaitsAndWritesNothingAfterwards(t *testing.T) {
 	startedFile := filepath.Join(markerDir, "started")
 	installFakeGo(t, "#!/bin/sh\n: > "+startedFile+"\nexec sleep 600\n")
 
-	cp, err := New(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
+	cp, err := newControlPlaneFixture(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
 	require.NoError(t, err)
 
 	res, err := cp.RefreshStory(alice)

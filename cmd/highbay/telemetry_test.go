@@ -76,7 +76,7 @@ func TestStandaloneTelemetryKeepsFullOTLPAndSafeDiagnostics(t *testing.T) {
 		defer cancel()
 		assert.NoError(t, tp.Shutdown(ctx))
 	})
-	cp, err := controlplane.New(controlplane.Options{
+	cp, err := newControlPlaneFixture(controlplane.Options{
 		CardsDir:       cardsDir,
 		WorkspaceDir:   t.TempDir(),
 		TracerProvider: tp,

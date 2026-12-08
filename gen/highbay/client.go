@@ -59,6 +59,8 @@ type Client struct {
 	OpenViewsEndpoint                   goa.Endpoint
 	MergeChangeEndpoint                 goa.Endpoint
 	ApproveAndMergeEndpoint             goa.Endpoint
+	ConfigureWorkspaceAdoptionEndpoint  goa.Endpoint
+	RunBaselineCheckEndpoint            goa.Endpoint
 	GetWorkspaceEndpoint                goa.Endpoint
 	ListChangesEndpoint                 goa.Endpoint
 	WaitForChangesEndpoint              goa.Endpoint
@@ -110,7 +112,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, configureWorkspaceAdoption, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -156,6 +158,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		OpenViewsEndpoint:                   openViews,
 		MergeChangeEndpoint:                 mergeChange,
 		ApproveAndMergeEndpoint:             approveAndMerge,
+		ConfigureWorkspaceAdoptionEndpoint:  configureWorkspaceAdoption,
+		RunBaselineCheckEndpoint:            runBaselineCheck,
 		GetWorkspaceEndpoint:                getWorkspace,
 		ListChangesEndpoint:                 listChanges,
 		WaitForChangesEndpoint:              waitForChanges,
@@ -913,6 +917,40 @@ func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload)
 		return
 	}
 	return ires.(*MergedBranch), nil
+}
+
+// ConfigureWorkspaceAdoption calls the "configure_workspace_adoption" endpoint
+// of the "highbay" service.
+// ConfigureWorkspaceAdoption may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The workspace commit changed. Read the workspace again before choosing.
+//   - "unprocessable" (type *goa.ServiceError): The selected repository or service cannot be adopted. The message explains how to proceed.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ConfigureWorkspaceAdoption(ctx context.Context, p *AdoptionChoice) (res *WorkspaceAdoption, err error) {
+	var ires any
+	ires, err = c.ConfigureWorkspaceAdoptionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*WorkspaceAdoption), nil
+}
+
+// RunBaselineCheck calls the "run_baseline_check" endpoint of the "highbay"
+// service.
+// RunBaselineCheck may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The workspace commit changed, or a different baseline check is running.
+//   - "unprocessable" (type *goa.ServiceError): The selected module is not ready for a baseline check. The message states what to resolve.
+//   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RunBaselineCheck(ctx context.Context, p *RunBaselineCheckPayload) (res *BaselineCheck, err error) {
+	var ires any
+	ires, err = c.RunBaselineCheckEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BaselineCheck), nil
 }
 
 // GetWorkspace calls the "get_workspace" endpoint of the "highbay" service.

@@ -437,7 +437,7 @@ func (d *originDialer) DialContext(ctx context.Context, target string, header ht
 func TestTerminalOverTheProjectServer(t *testing.T) {
 	server, fakes := teamServer(t)
 	state := server.state
-	cp, err := controlplane.New(controlplane.Options{
+	cp, err := newControlPlaneFixture(controlplane.Options{
 		CardsDir:     state.CardsDir(),
 		WorkspaceDir: state.Record.Directory,
 		Team:         &controlplane.TeamBinding{Owner: state.Record.Owner, Service: server},

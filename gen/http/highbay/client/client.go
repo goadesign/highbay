@@ -192,6 +192,14 @@ type Client struct {
 	// approve_and_merge endpoint.
 	ApproveAndMergeDoer goahttp.Doer
 
+	// ConfigureWorkspaceAdoption Doer is the HTTP client used to make requests to
+	// the configure_workspace_adoption endpoint.
+	ConfigureWorkspaceAdoptionDoer goahttp.Doer
+
+	// RunBaselineCheck Doer is the HTTP client used to make requests to the
+	// run_baseline_check endpoint.
+	RunBaselineCheckDoer goahttp.Doer
+
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
@@ -455,6 +463,8 @@ func NewClient(
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
+		ConfigureWorkspaceAdoptionDoer:  doer,
+		RunBaselineCheckDoer:            doer,
 		GetWorkspaceDoer:                doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
@@ -1491,6 +1501,54 @@ func (c *Client) ApproveAndMerge() goa.Endpoint {
 		resp, err := c.ApproveAndMergeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "approve_and_merge", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ConfigureWorkspaceAdoption returns an endpoint that makes HTTP requests to
+// the highbay service configure_workspace_adoption server.
+func (c *Client) ConfigureWorkspaceAdoption() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeConfigureWorkspaceAdoptionRequest(c.encoder)
+		decodeResponse = DecodeConfigureWorkspaceAdoptionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildConfigureWorkspaceAdoptionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ConfigureWorkspaceAdoptionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "configure_workspace_adoption", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RunBaselineCheck returns an endpoint that makes HTTP requests to the highbay
+// service run_baseline_check server.
+func (c *Client) RunBaselineCheck() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRunBaselineCheckRequest(c.encoder)
+		decodeResponse = DecodeRunBaselineCheckResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRunBaselineCheckRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RunBaselineCheckDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "run_baseline_check", err)
 		}
 		return decodeResponse(resp)
 	}

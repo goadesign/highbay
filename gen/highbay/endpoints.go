@@ -59,6 +59,8 @@ type Endpoints struct {
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
+	ConfigureWorkspaceAdoption  goa.Endpoint
+	RunBaselineCheck            goa.Endpoint
 	GetWorkspace                goa.Endpoint
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
@@ -166,6 +168,8 @@ func NewEndpoints(s Service) *Endpoints {
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
+		ConfigureWorkspaceAdoption:  NewConfigureWorkspaceAdoptionEndpoint(s),
+		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
 		GetWorkspace:                NewGetWorkspaceEndpoint(s),
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
@@ -263,6 +267,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
+	e.ConfigureWorkspaceAdoption = m(e.ConfigureWorkspaceAdoption)
+	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.GetWorkspace = m(e.GetWorkspace)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
@@ -693,6 +699,24 @@ func NewApproveAndMergeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ApproveAndMergePayload)
 		return s.ApproveAndMerge(ctx, p)
+	}
+}
+
+// NewConfigureWorkspaceAdoptionEndpoint returns an endpoint function that
+// calls the method "configure_workspace_adoption" of service "highbay".
+func NewConfigureWorkspaceAdoptionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AdoptionChoice)
+		return s.ConfigureWorkspaceAdoption(ctx, p)
+	}
+}
+
+// NewRunBaselineCheckEndpoint returns an endpoint function that calls the
+// method "run_baseline_check" of service "highbay".
+func NewRunBaselineCheckEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RunBaselineCheckPayload)
+		return s.RunBaselineCheck(ctx, p)
 	}
 }
 

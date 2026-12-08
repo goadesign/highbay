@@ -137,6 +137,9 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
+	if err := c.requireAdoptionReady(ctx); err != nil {
+		return nil, err
+	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	files, madeFrom, err := c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
 	if err != nil {

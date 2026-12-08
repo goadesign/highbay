@@ -602,6 +602,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 	return controlplane.Options{
 		CardsDir:               ws.cardsDir,
 		WorkspaceDir:           ws.workspaceDir,
+		ObserveWorkspace:       controlplane.ObserveLocalWorkspace,
 		InitStageDir:           ws.initStageDir,
 		HighbayVersion:         highbayBuildVersion(),
 		Verification:           ws.verification,

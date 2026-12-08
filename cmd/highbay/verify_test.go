@@ -420,7 +420,7 @@ func projectDispatchRuntime(t *testing.T) projectRuntime {
 		if err != nil {
 			return "", err
 		}
-		cp, err := controlplane.New(fixtureProjectOptions(state, management))
+		cp, err := newControlPlaneFixture(fixtureProjectOptions(state, management))
 		if err != nil {
 			return "", err
 		}

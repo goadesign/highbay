@@ -104,6 +104,8 @@ type (
 	checkHelperResult struct {
 		// Check is check_project's result.
 		Check *genhighbay.CheckProjectResult `json:"check,omitempty"`
+		// Baseline is the terminal result of the owner's module check.
+		Baseline *baselineOutcome `json:"baseline,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
 		// StudioManifests holds a changed root manifest pair from private scratch.
@@ -152,6 +154,7 @@ const (
 	// check helper runs.
 	checkToolProject      = "check_project"
 	checkToolDependencies = "update_dependencies"
+	checkToolBaseline     = "run_baseline_check"
 	// checkHelperDirFD, checkHelperGrantFD and checkHelperWorkspaceFD are
 	// the descriptors a check helper inherits: the locked operation
 	// directory, the live grant and the workspace.
@@ -217,6 +220,8 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 		result.Check, err = op.checkProject(ctx)
 	case checkToolDependencies:
 		result, err = op.updateDependencies(ctx)
+	case checkToolBaseline:
+		result.Baseline, err = op.checkBaseline(ctx)
 	}
 	if err != nil {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
@@ -330,6 +335,16 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	var r checkHelperResult
 	if err := decodeStrictObject(raw, &r); err != nil {
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", err)
+	}
+	if r.Baseline != nil {
+		switch r.Baseline.State {
+		case "passed", "setup_failed", "tests_failed":
+			if tool == checkToolBaseline && r.Check == nil && r.Update == nil &&
+				r.StudioManifests == nil && r.Error == nil && r.Baseline.Message != "" {
+				return r, nil
+			}
+		}
+		return checkHelperResult{}, errors.New("the check helper did not return a valid baseline result")
 	}
 	switch {
 	case r.Error != nil && r.Check == nil && r.Update == nil && r.StudioManifests == nil && r.Error.Message != "":
@@ -608,8 +623,8 @@ func (c *ControlPlane) startCheckHelper(ctx context.Context, spec checkHelperSpe
 // validate checks the spec's structure before the helper acts on it.
 func (s checkHelperSpec) validate() error {
 	switch {
-	case s.Tool != checkToolProject && s.Tool != checkToolDependencies:
-		return fmt.Errorf("check helper tool %q is not %s or %s", s.Tool, checkToolProject, checkToolDependencies)
+	case s.Tool != checkToolProject && s.Tool != checkToolDependencies && s.Tool != checkToolBaseline:
+		return fmt.Errorf("unknown check helper tool %q", s.Tool)
 	case !opIDPattern.MatchString(s.OpID) || !filepath.IsAbs(s.Dir) || filepath.Base(s.Dir) != s.OpID:
 		return fmt.Errorf("check helper operation %q does not name its directory %q", s.OpID, s.Dir)
 	case !filepath.IsAbs(s.GrantRoot):

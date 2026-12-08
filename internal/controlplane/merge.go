@@ -17,6 +17,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/verify"
@@ -914,7 +915,7 @@ func checkCleanGitWorktree(ctx context.Context, repo, dirtyPrompt string, inProg
 func mergeHooksPath(ctx context.Context, repo string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", "-C", repo, "--no-optional-locks", "rev-parse",
 		"--path-format=absolute", "--git-common-dir", "--git-path", "hooks")
-	_, cmd.Env = modelsettings.Split(cleanGitEnv())
+	_, cmd.Env = modelsettings.Split(gitread.Environment())
 	cmd.WaitDelay = time.Second
 	stdout := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout = stdout
@@ -976,7 +977,7 @@ func mergeWorktreePath(repo, commonDir, path string) (bool, error) {
 func runMergeGit(ctx context.Context, repo, hooks, branch string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", repo, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch",
 		"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + hooks, "-c", "core.attributesFile=" + os.DevNull}, args...)...)
-	_, env := modelsettings.Split(cleanGitEnv())
+	_, env := modelsettings.Split(gitread.Environment())
 	cmd.Env = append(env, "GIT_ATTR_NOSYSTEM=1", "GIT_ATTR_SOURCE=HEAD")
 	if branch != "" {
 		cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=branch."+branch+".mergeOptions", "GIT_CONFIG_VALUE_0=")

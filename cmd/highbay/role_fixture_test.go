@@ -145,7 +145,7 @@ func TestWorkflowAuthorizationUsesGeneratedMCPRequests(t *testing.T) {
 
 // TestGeneratedMCPClientRetainsCallerRole reaches the real policy wrapper without invoking a compiler.
 func TestGeneratedMCPClientRetainsCallerRole(t *testing.T) {
-	cp, err := controlplane.New(controlplane.Options{
+	cp, err := newControlPlaneFixture(controlplane.Options{
 		CardsDir:     t.TempDir(),
 		WorkspaceDir: t.TempDir(),
 		Team:         fixtureWorkflowTeam("owner"),

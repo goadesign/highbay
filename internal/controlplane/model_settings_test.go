@@ -998,7 +998,7 @@ func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
 		},
 	} {
 		t.Run("refused/"+refused.name, func(t *testing.T) {
-			_, err := New(Options{
+			_, err := newControlPlaneFixture(Options{
 				CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: testTeamBinding(),
 				BuildCacheDir: testmodule.CompilerCache(t), Model: refused.state,
 			})

@@ -356,6 +356,22 @@ type ApproveAndMergeRequestBody struct {
 	ExpectedHeadCommit *string `form:"expected_head_commit,omitempty" json:"expected_head_commit,omitempty" xml:"expected_head_commit,omitempty"`
 }
 
+// ConfigureWorkspaceAdoptionRequestBody is the type of the "highbay" service
+// "configure_workspace_adoption" endpoint HTTP request body.
+type ConfigureWorkspaceAdoptionRequestBody struct {
+	// Commit returned by get_workspace when the owner made this choice.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Adopt an existing process or add a new service.
+	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// RunBaselineCheckRequestBody is the type of the "highbay" service
+// "run_baseline_check" endpoint HTTP request body.
+type RunBaselineCheckRequestBody struct {
+	// Current commit returned by get_workspace.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+}
+
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
 // endpoint HTTP request body.
 type SubmitBriefRequestBody struct {
@@ -1660,6 +1676,34 @@ type ApproveAndMergeResponseBody struct {
 	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
 }
 
+// ConfigureWorkspaceAdoptionResponseBody is the type of the "highbay" service
+// "configure_workspace_adoption" endpoint HTTP response body.
+type ConfigureWorkspaceAdoptionResponseBody struct {
+	// Facts about the currently bound workspace.
+	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
+	// Last saved adoption choice, which can describe an earlier commit.
+	Choice *AdoptionChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Latest baseline attempt, which can describe an earlier commit.
+	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// What the owner can do from the current workspace and saved evidence.
+	Next string `form:"next" json:"next" xml:"next"`
+}
+
+// RunBaselineCheckResponseBody is the type of the "highbay" service
+// "run_baseline_check" endpoint HTTP response body.
+type RunBaselineCheckResponseBody struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State string `form:"state" json:"state" xml:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetWorkspaceResponseBody is the type of the "highbay" service
 // "get_workspace" endpoint HTTP response body.
 type GetWorkspaceResponseBody struct {
@@ -1705,6 +1749,10 @@ type GetWorkspaceResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
+	// Repository setup before the first design. Absent once the project is
+	// initialized or has established design work, and while initialization is
+	// active.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 }
 
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
@@ -1806,6 +1854,8 @@ type ReadSubmittedBriefResponseBody struct {
 type BeginChangeResponseBody struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Current setup and next action for a first-use repository.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 }
 
 // GetBriefResponseBody is the type of the "highbay" service "get_brief"
@@ -1817,6 +1867,9 @@ type GetBriefResponseBody struct {
 	Brief string `form:"brief" json:"brief" xml:"brief"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*ArchitectBriefFileResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
+	// Current repository facts and the permitted next step during first-use
+	// repository setup.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
@@ -2087,6 +2140,10 @@ type DeferProposalResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
+	// Repository setup before the first design. Absent once the project is
+	// initialized or has established design work, and while initialization is
+	// active.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 }
 
 // AddToBuildResponseBody is the type of the "highbay" service "add_to_build"
@@ -2254,6 +2311,10 @@ type SetAsideChangeResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
+	// Repository setup before the first design. Absent once the project is
+	// initialized or has established design work, and while initialization is
+	// active.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 }
 
 // RestoreSetAsideChangeResponseBody is the type of the "highbay" service
@@ -2301,6 +2362,10 @@ type RestoreSetAsideChangeResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
+	// Repository setup before the first design. Absent once the project is
+	// initialized or has established design work, and while initialization is
+	// active.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 }
 
 // RebuildFromScratchResponseBody is the type of the "highbay" service
@@ -6066,6 +6131,155 @@ type ApproveAndMergeNotImplementedResponseBody struct {
 // ApproveAndMergeForbiddenResponseBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP response body for the "forbidden" error.
 type ApproveAndMergeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfigureWorkspaceAdoptionConflictResponseBody is the type of the "highbay"
+// service "configure_workspace_adoption" endpoint HTTP response body for the
+// "conflict" error.
+type ConfigureWorkspaceAdoptionConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfigureWorkspaceAdoptionUnprocessableResponseBody is the type of the
+// "highbay" service "configure_workspace_adoption" endpoint HTTP response body
+// for the "unprocessable" error.
+type ConfigureWorkspaceAdoptionUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfigureWorkspaceAdoptionForbiddenResponseBody is the type of the "highbay"
+// service "configure_workspace_adoption" endpoint HTTP response body for the
+// "forbidden" error.
+type ConfigureWorkspaceAdoptionForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RunBaselineCheckConflictResponseBody is the type of the "highbay" service
+// "run_baseline_check" endpoint HTTP response body for the "conflict" error.
+type RunBaselineCheckConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RunBaselineCheckUnprocessableResponseBody is the type of the "highbay"
+// service "run_baseline_check" endpoint HTTP response body for the
+// "unprocessable" error.
+type RunBaselineCheckUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RunBaselineCheckNotImplementedResponseBody is the type of the "highbay"
+// service "run_baseline_check" endpoint HTTP response body for the
+// "not_implemented" error.
+type RunBaselineCheckNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RunBaselineCheckUnavailableResponseBody is the type of the "highbay" service
+// "run_baseline_check" endpoint HTTP response body for the "unavailable" error.
+type RunBaselineCheckUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
+// "run_baseline_check" endpoint HTTP response body for the "forbidden" error.
+type RunBaselineCheckForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -10322,6 +10536,73 @@ type InstalledAgentModelResponseBody struct {
 	DefaultEffort *string `form:"default_effort,omitempty" json:"default_effort,omitempty" xml:"default_effort,omitempty"`
 }
 
+// RepositoryInspectionResponseBody is used to define fields on response body
+// types.
+type RepositoryInspectionResponseBody struct {
+	// Kind of workspace Highbay observed.
+	Class string `form:"class" json:"class" xml:"class"`
+	// Physical workspace directory the server inspected.
+	Directory string `form:"directory" json:"directory" xml:"directory"`
+	// Tree from which the observed class was determined.
+	Source string `form:"source" json:"source" xml:"source"`
+	// Commit inspected when the repository has a committed HEAD.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether the workspace has uncommitted files or changes.
+	Dirty bool `form:"dirty" json:"dirty" xml:"dirty"`
+	// Go module import path when the observed workspace has a readable go.mod.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module.
+	MainPackages []string `form:"main_packages" json:"main_packages" xml:"main_packages"`
+	// Observed findings that affect the next step, in inspection order.
+	Findings []*RepositoryFindingResponseBody `form:"findings" json:"findings" xml:"findings"`
+}
+
+// RepositoryFindingResponseBody is used to define fields on response body
+// types.
+type RepositoryFindingResponseBody struct {
+	// Stable name of the observed condition.
+	Code string `form:"code" json:"code" xml:"code"`
+	// Effect of the finding on adoption.
+	Severity string `form:"severity" json:"severity" xml:"severity"`
+	// Short name of the condition.
+	Title string `form:"title" json:"title" xml:"title"`
+	// Observed evidence and what the owner can do.
+	Detail string `form:"detail" json:"detail" xml:"detail"`
+}
+
+// AdoptionChoiceResponseBody is used to define fields on response body types.
+type AdoptionChoiceResponseBody struct {
+	// Commit returned by get_workspace when the owner made this choice.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Adopt an existing process or add a new service.
+	Service AdoptionServiceResponseBody `form:"service" json:"service" xml:"service"`
+}
+
+// ExistingServiceResponseBody is used to define fields on response body types.
+type ExistingServiceResponseBody struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir string `form:"package_dir" json:"package_dir" xml:"package_dir"`
+}
+
+// NewServiceResponseBody is used to define fields on response body types.
+type NewServiceResponseBody struct {
+}
+
+// BaselineCheckResponseBody is used to define fields on response body types.
+type BaselineCheckResponseBody struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State string `form:"state" json:"state" xml:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // TeamSnapshotResponseBody is used to define fields on response body types.
 type TeamSnapshotResponseBody struct {
 	// Stable Chorus swarm name for this project.
@@ -10588,6 +10869,19 @@ type VerificationRunSummaryResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+}
+
+// WorkspaceAdoptionResponseBody is used to define fields on response body
+// types.
+type WorkspaceAdoptionResponseBody struct {
+	// Facts about the currently bound workspace.
+	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
+	// Last saved adoption choice, which can describe an earlier commit.
+	Choice *AdoptionChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Latest baseline attempt, which can describe an earlier commit.
+	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// What the owner can do from the current workspace and saved evidence.
+	Next string `form:"next" json:"next" xml:"next"`
 }
 
 // ChangeSummaryResponseBody is used to define fields on response body types.
@@ -12098,6 +12392,16 @@ type TerminalCreditFrameStreamingBody struct {
 	Bytes *int `form:"bytes,omitempty" json:"bytes,omitempty" xml:"bytes,omitempty"`
 }
 
+// ExistingServiceRequestBody is used to define fields on request body types.
+type ExistingServiceRequestBody struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir *string `form:"package_dir,omitempty" json:"package_dir,omitempty" xml:"package_dir,omitempty"`
+}
+
+// NewServiceRequestBody is used to define fields on request body types.
+type NewServiceRequestBody struct {
+}
+
 // BriefDesignDirectionRequestBody is used to define fields on request body
 // types.
 type BriefDesignDirectionRequestBody struct {
@@ -12634,6 +12938,322 @@ func (u *ActiveBuildStateRequestBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(ActiveBuildStateRequestBodyKindNoOpenBuild),
 			string(ActiveBuildStateRequestBodyKindCurrentTarget),
+		})
+	}
+	return nil
+}
+
+// AdoptionServiceRequestBody holds exactly one of its branch values.
+type AdoptionServiceRequestBody struct {
+	kind       AdoptionServiceRequestBodyKind
+	existing   *ExistingServiceRequestBody
+	newService *NewServiceRequestBody
+}
+
+// AdoptionServiceRequestBodyKind records which AdoptionServiceRequestBody branch is selected.
+type AdoptionServiceRequestBodyKind string
+
+const (
+	// AdoptionServiceRequestBodyKindExisting identifies the existing branch.
+	AdoptionServiceRequestBodyKindExisting AdoptionServiceRequestBodyKind = "existing"
+	// AdoptionServiceRequestBodyKindNewService identifies the new_service branch.
+	AdoptionServiceRequestBodyKindNewService AdoptionServiceRequestBodyKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u AdoptionServiceRequestBody) Kind() AdoptionServiceRequestBodyKind {
+	return u.kind
+}
+
+// NewAdoptionServiceRequestBodyExisting constructs AdoptionServiceRequestBody with the existing branch set.
+func NewAdoptionServiceRequestBodyExisting(v *ExistingServiceRequestBody) AdoptionServiceRequestBody {
+	return AdoptionServiceRequestBody{
+		kind:     AdoptionServiceRequestBodyKindExisting,
+		existing: v,
+	}
+}
+
+// AsExisting returns the value when the existing branch is selected.
+func (u AdoptionServiceRequestBody) AsExisting() (_ *ExistingServiceRequestBody, ok bool) {
+	if u.kind != AdoptionServiceRequestBodyKindExisting {
+		return
+	}
+	return u.existing, true
+}
+
+// SetExisting selects the existing branch and stores v.
+func (u *AdoptionServiceRequestBody) SetExisting(v *ExistingServiceRequestBody) {
+	*u = AdoptionServiceRequestBody{
+		kind:     AdoptionServiceRequestBodyKindExisting,
+		existing: v,
+	}
+}
+
+// NewAdoptionServiceRequestBodyNewService constructs AdoptionServiceRequestBody with the new_service branch set.
+func NewAdoptionServiceRequestBodyNewService(v *NewServiceRequestBody) AdoptionServiceRequestBody {
+	return AdoptionServiceRequestBody{
+		kind:       AdoptionServiceRequestBodyKindNewService,
+		newService: v,
+	}
+}
+
+// AsNewService returns the value when the new_service branch is selected.
+func (u AdoptionServiceRequestBody) AsNewService() (_ *NewServiceRequestBody, ok bool) {
+	if u.kind != AdoptionServiceRequestBodyKindNewService {
+		return
+	}
+	return u.newService, true
+}
+
+// SetNewService selects the new_service branch and stores v.
+func (u *AdoptionServiceRequestBody) SetNewService(v *NewServiceRequestBody) {
+	*u = AdoptionServiceRequestBody{
+		kind:       AdoptionServiceRequestBodyKindNewService,
+		newService: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AdoptionServiceRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AdoptionServiceRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AdoptionServiceRequestBodyKindExisting),
+			string(AdoptionServiceRequestBodyKindNewService),
+		})
+	case AdoptionServiceRequestBodyKindExisting:
+		if u.existing == nil {
+			return nil, goa.MissingFieldError("value", "AdoptionServiceRequestBody")
+		}
+		return u.existing, nil
+	case AdoptionServiceRequestBodyKindNewService:
+		if u.newService == nil {
+			return nil, goa.MissingFieldError("value", "AdoptionServiceRequestBody")
+		}
+		return u.newService, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AdoptionServiceRequestBodyKindExisting),
+			string(AdoptionServiceRequestBodyKindNewService),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AdoptionServiceRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AdoptionServiceRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AdoptionServiceRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AdoptionServiceRequestBodyKindExisting):
+		var v *ExistingServiceRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetExisting(v)
+	case string(AdoptionServiceRequestBodyKindNewService):
+		var v *NewServiceRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNewService(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AdoptionServiceRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AdoptionServiceRequestBodyKindExisting),
+			string(AdoptionServiceRequestBodyKindNewService),
+		})
+	}
+	return nil
+}
+
+// AdoptionServiceResponseBody holds exactly one of its branch values.
+type AdoptionServiceResponseBody struct {
+	kind       AdoptionServiceResponseBodyKind
+	existing   *ExistingServiceResponseBody
+	newService *NewServiceResponseBody
+}
+
+// AdoptionServiceResponseBodyKind records which AdoptionServiceResponseBody branch is selected.
+type AdoptionServiceResponseBodyKind string
+
+const (
+	// AdoptionServiceResponseBodyKindExisting identifies the existing branch.
+	AdoptionServiceResponseBodyKindExisting AdoptionServiceResponseBodyKind = "existing"
+	// AdoptionServiceResponseBodyKindNewService identifies the new_service branch.
+	AdoptionServiceResponseBodyKindNewService AdoptionServiceResponseBodyKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u AdoptionServiceResponseBody) Kind() AdoptionServiceResponseBodyKind {
+	return u.kind
+}
+
+// NewAdoptionServiceResponseBodyExisting constructs AdoptionServiceResponseBody with the existing branch set.
+func NewAdoptionServiceResponseBodyExisting(v *ExistingServiceResponseBody) AdoptionServiceResponseBody {
+	return AdoptionServiceResponseBody{
+		kind:     AdoptionServiceResponseBodyKindExisting,
+		existing: v,
+	}
+}
+
+// AsExisting returns the value when the existing branch is selected.
+func (u AdoptionServiceResponseBody) AsExisting() (_ *ExistingServiceResponseBody, ok bool) {
+	if u.kind != AdoptionServiceResponseBodyKindExisting {
+		return
+	}
+	return u.existing, true
+}
+
+// SetExisting selects the existing branch and stores v.
+func (u *AdoptionServiceResponseBody) SetExisting(v *ExistingServiceResponseBody) {
+	*u = AdoptionServiceResponseBody{
+		kind:     AdoptionServiceResponseBodyKindExisting,
+		existing: v,
+	}
+}
+
+// NewAdoptionServiceResponseBodyNewService constructs AdoptionServiceResponseBody with the new_service branch set.
+func NewAdoptionServiceResponseBodyNewService(v *NewServiceResponseBody) AdoptionServiceResponseBody {
+	return AdoptionServiceResponseBody{
+		kind:       AdoptionServiceResponseBodyKindNewService,
+		newService: v,
+	}
+}
+
+// AsNewService returns the value when the new_service branch is selected.
+func (u AdoptionServiceResponseBody) AsNewService() (_ *NewServiceResponseBody, ok bool) {
+	if u.kind != AdoptionServiceResponseBodyKindNewService {
+		return
+	}
+	return u.newService, true
+}
+
+// SetNewService selects the new_service branch and stores v.
+func (u *AdoptionServiceResponseBody) SetNewService(v *NewServiceResponseBody) {
+	*u = AdoptionServiceResponseBody{
+		kind:       AdoptionServiceResponseBodyKindNewService,
+		newService: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AdoptionServiceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AdoptionServiceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AdoptionServiceResponseBodyKindExisting),
+			string(AdoptionServiceResponseBodyKindNewService),
+		})
+	case AdoptionServiceResponseBodyKindExisting:
+		if u.existing == nil {
+			return nil, goa.MissingFieldError("value", "AdoptionServiceResponseBody")
+		}
+		return u.existing, nil
+	case AdoptionServiceResponseBodyKindNewService:
+		if u.newService == nil {
+			return nil, goa.MissingFieldError("value", "AdoptionServiceResponseBody")
+		}
+		return u.newService, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AdoptionServiceResponseBodyKindExisting),
+			string(AdoptionServiceResponseBodyKindNewService),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AdoptionServiceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AdoptionServiceResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AdoptionServiceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AdoptionServiceResponseBodyKindExisting):
+		var v *ExistingServiceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetExisting(v)
+	case string(AdoptionServiceResponseBodyKindNewService):
+		var v *NewServiceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNewService(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AdoptionServiceResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AdoptionServiceResponseBodyKindExisting),
+			string(AdoptionServiceResponseBodyKindNewService),
 		})
 	}
 	return nil
@@ -20374,6 +20994,38 @@ func NewApproveAndMergeResponseBody(res *highbay.MergedBranch) *ApproveAndMergeR
 	return body
 }
 
+// NewConfigureWorkspaceAdoptionResponseBody builds the HTTP response body from
+// the result of the "configure_workspace_adoption" endpoint of the "highbay"
+// service.
+func NewConfigureWorkspaceAdoptionResponseBody(res *highbay.WorkspaceAdoption) *ConfigureWorkspaceAdoptionResponseBody {
+	body := &ConfigureWorkspaceAdoptionResponseBody{
+		Next: res.Next,
+	}
+	if res.Repository != nil {
+		body.Repository = marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(res.Repository)
+	}
+	if res.Choice != nil {
+		body.Choice = marshalHighbayAdoptionChoiceToAdoptionChoiceResponseBody(res.Choice)
+	}
+	if res.Baseline != nil {
+		body.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(res.Baseline)
+	}
+	return body
+}
+
+// NewRunBaselineCheckResponseBody builds the HTTP response body from the
+// result of the "run_baseline_check" endpoint of the "highbay" service.
+func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineCheckResponseBody {
+	body := &RunBaselineCheckResponseBody{
+		OpID:       res.OpID,
+		Commit:     string(res.Commit),
+		ModulePath: res.ModulePath,
+		State:      res.State,
+		Message:    res.Message,
+	}
+	return body
+}
+
 // NewGetWorkspaceResponseBody builds the HTTP response body from the result of
 // the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
@@ -20521,6 +21173,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayWorkspaceOpenBuildToWorkspaceOpenBuildResponseBody(res.OpenBuild)
 	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
 	return body
 }
 
@@ -20662,6 +21317,9 @@ func NewBeginChangeResponseBody(res *highbay.BegunChange) *BeginChangeResponseBo
 	body := &BeginChangeResponseBody{
 		ChangeID: res.ChangeID,
 	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
 	return body
 }
 
@@ -20683,6 +21341,9 @@ func NewGetBriefResponseBody(res *highbay.ArchitectBrief) *GetBriefResponseBody 
 		}
 	} else {
 		body.Attachments = []*ArchitectBriefFileResponseBody{}
+	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
 	}
 	if res.Outcomes != nil {
 		body.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(res.Outcomes)
@@ -21178,6 +21839,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayWorkspaceOpenBuildToWorkspaceOpenBuildResponseBody(res.OpenBuild)
 	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
 	return body
 }
 
@@ -21558,6 +22222,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayWorkspaceOpenBuildToWorkspaceOpenBuildResponseBody(res.OpenBuild)
 	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
 	return body
 }
 
@@ -21707,6 +22374,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	}
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayWorkspaceOpenBuildToWorkspaceOpenBuildResponseBody(res.OpenBuild)
+	}
+	if res.Adoption != nil {
+		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
 	}
 	return body
 }
@@ -25700,6 +26370,124 @@ func NewApproveAndMergeForbiddenResponseBody(res *goa.ServiceError) *ApproveAndM
 	return body
 }
 
+// NewConfigureWorkspaceAdoptionConflictResponseBody builds the HTTP response
+// body from the result of the "configure_workspace_adoption" endpoint of the
+// "highbay" service.
+func NewConfigureWorkspaceAdoptionConflictResponseBody(res *goa.ServiceError) *ConfigureWorkspaceAdoptionConflictResponseBody {
+	body := &ConfigureWorkspaceAdoptionConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfigureWorkspaceAdoptionUnprocessableResponseBody builds the HTTP
+// response body from the result of the "configure_workspace_adoption" endpoint
+// of the "highbay" service.
+func NewConfigureWorkspaceAdoptionUnprocessableResponseBody(res *goa.ServiceError) *ConfigureWorkspaceAdoptionUnprocessableResponseBody {
+	body := &ConfigureWorkspaceAdoptionUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfigureWorkspaceAdoptionForbiddenResponseBody builds the HTTP response
+// body from the result of the "configure_workspace_adoption" endpoint of the
+// "highbay" service.
+func NewConfigureWorkspaceAdoptionForbiddenResponseBody(res *goa.ServiceError) *ConfigureWorkspaceAdoptionForbiddenResponseBody {
+	body := &ConfigureWorkspaceAdoptionForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRunBaselineCheckConflictResponseBody builds the HTTP response body from
+// the result of the "run_baseline_check" endpoint of the "highbay" service.
+func NewRunBaselineCheckConflictResponseBody(res *goa.ServiceError) *RunBaselineCheckConflictResponseBody {
+	body := &RunBaselineCheckConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRunBaselineCheckUnprocessableResponseBody builds the HTTP response body
+// from the result of the "run_baseline_check" endpoint of the "highbay"
+// service.
+func NewRunBaselineCheckUnprocessableResponseBody(res *goa.ServiceError) *RunBaselineCheckUnprocessableResponseBody {
+	body := &RunBaselineCheckUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRunBaselineCheckNotImplementedResponseBody builds the HTTP response body
+// from the result of the "run_baseline_check" endpoint of the "highbay"
+// service.
+func NewRunBaselineCheckNotImplementedResponseBody(res *goa.ServiceError) *RunBaselineCheckNotImplementedResponseBody {
+	body := &RunBaselineCheckNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRunBaselineCheckUnavailableResponseBody builds the HTTP response body
+// from the result of the "run_baseline_check" endpoint of the "highbay"
+// service.
+func NewRunBaselineCheckUnavailableResponseBody(res *goa.ServiceError) *RunBaselineCheckUnavailableResponseBody {
+	body := &RunBaselineCheckUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRunBaselineCheckForbiddenResponseBody builds the HTTP response body from
+// the result of the "run_baseline_check" endpoint of the "highbay" service.
+func NewRunBaselineCheckForbiddenResponseBody(res *goa.ServiceError) *RunBaselineCheckForbiddenResponseBody {
+	body := &RunBaselineCheckForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetWorkspaceForbiddenResponseBody builds the HTTP response body from the
 // result of the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceForbiddenResponseBody(res *goa.ServiceError) *GetWorkspaceForbiddenResponseBody {
@@ -28749,6 +29537,46 @@ func NewApproveAndMergePayload(body *ApproveAndMergeRequestBody, changeID string
 	return v
 }
 
+// NewConfigureWorkspaceAdoptionAdoptionChoice builds a highbay service
+// configure_workspace_adoption endpoint payload.
+func NewConfigureWorkspaceAdoptionAdoptionChoice(body *ConfigureWorkspaceAdoptionRequestBody) *highbay.AdoptionChoice {
+	v := &highbay.AdoptionChoice{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+	}
+	switch string(body.Service.Kind()) {
+	case "existing":
+		actual, _ := body.Service.AsExisting()
+		var obj *highbay.ExistingService
+		if actual != nil {
+			obj = unmarshalExistingServiceRequestBodyToHighbayExistingService(actual)
+		}
+		u := v.Service
+		u.SetExisting((*highbay.ExistingService)(obj))
+		v.Service = u
+	case "new_service":
+		actual, _ := body.Service.AsNewService()
+		var obj *highbay.NewService
+		if actual != nil {
+			obj = unmarshalNewServiceRequestBodyToHighbayNewService(actual)
+		}
+		u := v.Service
+		u.SetNewService((*highbay.NewService)(obj))
+		v.Service = u
+	}
+
+	return v
+}
+
+// NewRunBaselineCheckPayload builds a highbay service run_baseline_check
+// endpoint payload.
+func NewRunBaselineCheckPayload(body *RunBaselineCheckRequestBody) *highbay.RunBaselineCheckPayload {
+	v := &highbay.RunBaselineCheckPayload{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+	}
+
+	return v
+}
+
 // NewWaitForChangesPayload builds a highbay service wait_for_changes endpoint
 // payload.
 func NewWaitForChangesPayload(since string) *highbay.WaitForChangesPayload {
@@ -29925,6 +30753,50 @@ func ValidateApproveAndMergeRequestBody(body *ApproveAndMergeRequestBody) (err e
 	}
 	if body.ExpectedHeadCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateConfigureWorkspaceAdoptionRequestBody runs the validations defined
+// on ConfigureWorkspaceAdoptionRequestBody
+func ValidateConfigureWorkspaceAdoptionRequestBody(body *ConfigureWorkspaceAdoptionRequestBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Service == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := validateExistingServiceRequestBody(actual, "body.service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateRunBaselineCheckRequestBody runs the validations defined on
+// RunBaselineCheckRequestBody
+func ValidateRunBaselineCheckRequestBody(body *RunBaselineCheckRequestBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -31549,6 +32421,40 @@ func validateTerminalCreditFrameStreamingBody(body *TerminalCreditFrameStreaming
 		}
 		if *body.Bytes > 1.6777216e+07 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bytes", *body.Bytes, 1.6777216e+07, false))
+		}
+	}
+	return
+}
+
+// ValidateExistingServiceRequestBody runs the validations defined on
+// ExistingService
+func ValidateExistingServiceRequestBody(body *ExistingServiceRequestBody) (err error) {
+	if body.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if body.PackageDir != nil {
+		if utf8.RuneCountInString(*body.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
+		}
+	}
+	return
+}
+
+// validateExistingServiceRequestBody checks ExistingService and reports errors
+// using the path supplied by its caller
+func validateExistingServiceRequestBody(body *ExistingServiceRequestBody, path string) (err error) {
+	if body.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", path))
+	}
+	if body.PackageDir != nil {
+		if utf8.RuneCountInString(*body.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
 		}
 	}
 	return
