@@ -54,10 +54,18 @@ func exportBaselineModule(ctx context.Context, repo, prefix, commit, dest string
 	reader := bufio.NewReader(out)
 	for _, file := range files {
 		if err := writeBaselineFile(reader, file, root); err != nil {
-			return errors.Join(fmt.Errorf("export baseline file %q: %w", file.name, err), out.Close(), cmd.Wait())
+			closeErr := out.Close()
+			waitErr := cmd.Wait()
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return errors.Join(fmt.Errorf("export baseline file %q: %w", file.name, ctxErr), closeErr)
+			}
+			return errors.Join(fmt.Errorf("export baseline file %q: %w", file.name, err), closeErr, waitErr)
 		}
 	}
 	if err := cmd.Wait(); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("read committed baseline files: %w", ctxErr)
+		}
 		return fmt.Errorf("read committed baseline files: %w: %s", err, stderr.buf.String())
 	}
 	return nil
@@ -75,6 +83,9 @@ func listBaselineFiles(ctx context.Context, repo, prefix, commit string) ([]base
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = out, stderr
 	if err := cmd.Run(); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, fmt.Errorf("list committed baseline files: %w", ctxErr)
+		}
 		return nil, fmt.Errorf("list committed baseline files: %w: %s", err, stderr.buf.String())
 	}
 	if out.overflow {

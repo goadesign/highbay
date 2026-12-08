@@ -228,6 +228,13 @@ func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error)
 		return nil, fmt.Errorf("git %s printed more output than a layout read allows", args[0])
 	}
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			subcmd := "git"
+			if len(args) > 0 {
+				subcmd = "git " + args[0]
+			}
+			return nil, fmt.Errorf("%s: %w", subcmd, ctxErr)
+		}
 		if msg := strings.TrimSpace(stderr.buf.String()); msg != "" {
 			return nil, fmt.Errorf("%s: %w", msg, err)
 		}

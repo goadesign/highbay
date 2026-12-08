@@ -304,6 +304,9 @@ func readGitBlobs(
 	}
 
 	waitErr := cmd.Wait()
+	if gitCtx.Err() != nil {
+		return nil, nil, fmt.Errorf("git cat-file --batch: %w", gitCtx.Err())
+	}
 	if parseErr != nil {
 		return nil, nil, parseErr
 	}
