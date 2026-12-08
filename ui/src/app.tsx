@@ -69,7 +69,9 @@ export function bootstrapViewsPage() {
   let agreeingChangeID: string | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
-  let refreshRequest: AbortController | null = null;
+  // Keep the active read and its cancellation together so callers can wait
+  // for a newer read of the same page when their own read is interrupted.
+  let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
   let followRequest: AbortController | null = null;
   let buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null = null;
 
@@ -81,6 +83,8 @@ export function bootstrapViewsPage() {
     hasExistingWorkspace: () => workspace !== null,
     setReconnecting: (value) => { reconnecting = value; },
     onSessionChanged: () => {
+      refreshRequest?.controller.abort();
+      refreshRequest = null;
       buildStartFailure = undefined;
       verdictRead = null;
       companion.resetSession();
@@ -165,10 +169,23 @@ export function bootstrapViewsPage() {
 
   async function refresh(): Promise<boolean> {
     if (!sessionCtrl.isActive()) return false;
-    refreshRequest?.abort();
-    const controller = new AbortController();
-    refreshRequest = controller;
+    const session = sessionCtrl.state.session;
     const current = address;
+    refreshRequest?.controller.abort();
+    const controller = new AbortController();
+    let read = { address: current, controller, result: refreshOnce(current, controller) };
+    refreshRequest = read;
+    let updated = await read.result;
+    while (!updated && read.controller.signal.aborted && sessionCtrl.state.session === session &&
+      sessionCtrl.isActive() && address === current && refreshRequest?.address === current && refreshRequest !== read) {
+      read = refreshRequest;
+      updated = await read.result;
+    }
+    return updated && sessionCtrl.state.session === session && sessionCtrl.isActive() && address === current;
+  }
+
+  // Refresh one address from the workspace and the reads its view requires.
+  async function refreshOnce(current: WorkspaceAddress, controller: AbortController): Promise<boolean> {
     const repository = current.kind === "project-design" ? request("get_studio_snapshot", {}, controller.signal) : null;
     const [overview, latestDesign] = await Promise.all([request("get_workspace", {}, controller.signal), repository]);
     if (controller.signal.aborted) return false;
@@ -297,6 +314,7 @@ export function bootstrapViewsPage() {
         }
       }
     }
+    if (controller.signal.aborted) return false;
     workspace = latest;
     reconnecting = false;
     readError = null;
@@ -361,7 +379,7 @@ export function bootstrapViewsPage() {
     }
     const refreshed = updated.ok || updated.status === 409 || (add !== undefined && updated.kind !== "session")
       ? await refresh() : false;
-    if (owner !== sessionCtrl.state.session) {
+    if (owner !== sessionCtrl.state.session || !sessionCtrl.isActive()) {
       buildPending = false;
       render();
       return;
@@ -440,6 +458,7 @@ export function bootstrapViewsPage() {
       const agreement = agreements[agreements.length - 1];
       if (addTo !== undefined) {
         await updateBuild({ operation: "add_to_build", payload: { agreements, base: addTo } }, before);
+        if (sessionCtrl.state.session !== owner || !sessionCtrl.isActive()) return;
       }
       if (address === before && !showsOpenBuild(address, workspace?.open_build)) {
         const openBuild = workspace?.open_build;
@@ -506,7 +525,7 @@ export function bootstrapViewsPage() {
             continue;
           }
           if (result.kind === "aborted" || result.kind === "session") break;
-          refreshRequest?.abort();
+          refreshRequest?.controller.abort();
           reconnecting = true;
           readError = result.message;
           render();

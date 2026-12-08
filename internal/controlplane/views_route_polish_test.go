@@ -41,9 +41,9 @@ func (f *preparingBuildPageFixture) GetWorkspace(ctx context.Context) (*genhighb
 
 // TestViewsPageAgreeAndBuildNeverBouncesThroughBrief verifies that clicking
 // Agree and build transitions directly to BuildView ("Preparing the build") on
-// its canonical ?change=<id> address — and that opening ?change=<id> directly
-// while TargetProgress is still nil renders BuildView — without falling through
-// to BriefView or bouncing back to ProposalView.
+// its canonical ?change=<id> address, even when a background read and then
+// opening the Agents dock replace its workspace refresh. Opening ?change=<id>
+// directly while TargetProgress is still nil also renders BuildView.
 func TestViewsPageAgreeAndBuildNeverBouncesThroughBrief(t *testing.T) {
 	t.Parallel()
 	fixture := &preparingBuildPageFixture{
@@ -56,9 +56,16 @@ func TestViewsPageAgreeAndBuildNeverBouncesThroughBrief(t *testing.T) {
 		"revision": fixture.latest.RequestRevision,
 	}, `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
+const wait = { key: "GET /change-updates" };
+const overview = { key: "GET /workspace/overview" };
+await control(origin, "hold", wait);
 const page = await openPage(origin, { link: input.link, search });
 const agree = await until(() => page.$$("main button").find((btn) => btn.textContent.trim() === "Agree and build" && !btn.disabled),
   "Agree and build did not enable on scope view");
+await control(origin, "wait-held", wait);
+const workspaceReads = () => page.sent("GET", "/workspace/overview");
+const firstRead = workspaceReads().length;
+await control(origin, "hold", overview);
 const seenViews = [page.$("main")?.dataset.view ?? "loading"];
 const host = page.$("#highbay-workspace-view");
 const observer = new page.win.MutationObserver(() => {
@@ -67,6 +74,15 @@ const observer = new page.win.MutationObserver(() => {
 });
 observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-view"] });
 agree.click();
+await control(origin, "wait-held", overview);
+const afterWrite = workspaceReads()[firstRead];
+await control(origin, "release", wait);
+const afterChange = await until(() => afterWrite.aborted && workspaceReads()[firstRead + 1],
+  "background refresh did not supersede the read after agreeing");
+page.$(".workspace-crew").click();
+await until(() => afterChange.aborted && workspaceReads()[firstRead + 2],
+  "opening Agents did not supersede the held background read");
+await control(origin, "release", overview);
 await until(() => page.$('main[data-view="build"]') &&
   page.text("main h1") === "Preparing the build" &&
   page.win.location.search === "?change=" + input.change,
