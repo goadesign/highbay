@@ -3237,7 +3237,7 @@ including extra declared tests, without a second compilation or listing.
 An unknown scenario produces a finding to correct the report statement.
 
 Write the explanation as the interaction or outcome the person would see.
-Highbay shows it on the verdict and saves it in the merged design document.
+Highbay shows it in Validate and saves it in the merged design document.
 Statements are the Tester's account; Highbay does not judge them. Missing
 statements on older saved reports read as **Not stated**. The assignment keeps
 the latest submitted statements for correction after findings or a check that

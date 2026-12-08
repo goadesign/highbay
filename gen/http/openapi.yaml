@@ -56118,7 +56118,7 @@ definitions:
                     - s
             explanation:
                 type: string
-                description: Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.
+                description: Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.
                 example: mn
                 minLength: 1
             question_ids:

@@ -10914,7 +10914,7 @@ type TestCoverageStatementResponseBody struct {
 	// only answers.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
 	// Plain-language interaction or outcome the writer says exercises these
-	// requirements. The person reads it in the verdict and the merged design.
+	// requirements. The person reads it in Validate and the merged design.
 	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
 }
 
@@ -12135,7 +12135,7 @@ type TestCoverageStatementRequestBody struct {
 	// only answers.
 	ExampleIds []string `form:"example_ids" json:"example_ids" xml:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
-	// requirements. The person reads it in the verdict and the merged design.
+	// requirements. The person reads it in Validate and the merged design.
 	Explanation string `form:"explanation" json:"explanation" xml:"explanation"`
 }
 

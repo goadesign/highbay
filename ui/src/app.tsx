@@ -643,12 +643,13 @@ export function bootstrapViewsPage() {
     }
     lastScrollKey = nextScrollKey;
 
+    const card = selected?.card;
     const subjectRevision = viewedRevision ?? (showBuild ? singleBuildAgreement?.request_revision : undefined);
     const subject = (subjectRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
       item.change_id === current && item.request_revision === subjectRevision)?.summary) ??
       changes.find((change) => change.change_id === current)?.summary ??
-      unreadable.find((change) => change.change_id === current)?.summary;
-    const card = selected?.card;
+      unreadable.find((change) => change.change_id === current)?.summary ??
+      (current === null ? undefined : selected?.design?.revision.summary ?? card?.summary);
     const changeUpdates = card?.design_updates;
     const pendingUpdates = changeUpdates?.pending_count ?? 0;
     const historyButton = card === undefined || changeUpdates === undefined ? undefined : (

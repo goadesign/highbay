@@ -59,8 +59,9 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
       <header className="inspect-header">
-        <WorkspaceLink variant="quiet" address={back} onNavigate={onNavigate}>
-          {subject === undefined ? "‹ Project" : historical ? "‹ Current design" : "‹ Design"}
+        <WorkspaceLink variant="quiet" address={back} title={subject?.title} onNavigate={onNavigate}>
+          {subject === undefined ? "‹ Project"
+            : `${historical ? "‹ Current design" : "‹ Design"} · ${subject.title}`}
         </WorkspaceLink>
         <div className="inspect-heading">
           <h1>{subject === undefined ? "The system as merged" : "Inspect the design"}</h1>

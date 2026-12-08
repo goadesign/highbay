@@ -7224,7 +7224,7 @@ type GetBuildResultTestCoverageStatementTransport struct {
 	// only answers.
 	ExampleIds []*GetBuildResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
-	// requirements. The person reads it in the verdict and the merged design.
+	// requirements. The person reads it in Validate and the merged design.
 	Explanation *string `json:"explanation"`
 }
 
@@ -13660,7 +13660,7 @@ type GetTestWriterAssignmentResultTestCoverageStatementTransport struct {
 	// only answers.
 	ExampleIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
-	// requirements. The person reads it in the verdict and the merged design.
+	// requirements. The person reads it in Validate and the merged design.
 	Explanation *string `json:"explanation"`
 }
 
@@ -19490,7 +19490,7 @@ type ReportTestsFinishedPayloadTestCoverageStatementTransport struct {
 	// only answers.
 	ExampleIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
-	// requirements. The person reads it in the verdict and the merged design.
+	// requirements. The person reads it in Validate and the merged design.
 	Explanation *string `json:"explanation"`
 }
 
@@ -20775,7 +20775,7 @@ type ReviewVerificationResultTestCoverageStatementTransport struct {
 	// only answers.
 	ExampleIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
-	// requirements. The person reads it in the verdict and the merged design.
+	// requirements. The person reads it in Validate and the merged design.
 	Explanation *string `json:"explanation"`
 }
 
