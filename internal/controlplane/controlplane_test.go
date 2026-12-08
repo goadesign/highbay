@@ -666,6 +666,7 @@ var _ = Service("orders", func() {
 		"start_live_target", "stop_live_target", "get_live_target", "open_views",
 		"verify_change", "get_verification", "review_verification", "list_verifications",
 		"check_project", "update_dependencies", "read_check_output",
+		"get_test_repair_assignment", "check_test_repair",
 		"list_traces", "refresh_story", "get_story_refresh", "update_draft", "list_changes", "decline_revision",
 		"get_build", "list_builder_assignments", "get_builder_assignment",
 		"list_test_writer_assignments", "get_test_writer_assignment", "report_tests_finished",
