@@ -38,11 +38,12 @@ export function ProposalAgreement({
   </>;
   const ready = state === "ready";
   const reviewing = state === "skeptic_running";
-  const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? "primary" : "ghost"} disabled={disabled} onClick={onHold}>
+  const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
+    disabled={disabled} onClick={onHold}>
     Agree for after this build
   </Button>;
   const preferHold = holdFirst && hold !== null;
-  const agree = ready ? <Button variant={prominent && !preferHold ? "primary" : "secondary"}
+  const agree = ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>
     {updating ? "Agree and update build" : "Agree and build"}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>

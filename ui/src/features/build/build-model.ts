@@ -6,7 +6,7 @@ const sliceStatus: Record<BuilderSliceProgress["state"], string> = {
   queued: "Next",
   active: "Being built",
   checked: "Checked",
-  needs_changes: "Being repaired",
+  needs_changes: "Changes needed after check",
 };
 
 const updateStatus: Record<NonNullable<BuilderSliceProgress["update_state"]>, string> = {

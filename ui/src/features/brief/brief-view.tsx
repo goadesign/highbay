@@ -14,6 +14,7 @@ import type { DesignNoteDraft } from "../../workspace-route";
 interface BriefViewProps {
   brief: SubmittedBrief;
   team: TeamSnapshot | null;
+  messages: readonly TeamMessage[];
   disabled: boolean;
   sending: boolean;
   message: string | null;
@@ -35,6 +36,7 @@ interface BriefViewProps {
 export function BriefView({
   brief,
   team,
+  messages,
   disabled,
   sending,
   message,
@@ -62,8 +64,8 @@ export function BriefView({
     (role.active_change_id === brief.change_id ||
       (role.role === "guide" && role.active_change_id === undefined)) &&
     role.activity !== undefined).slice(0, 3) ?? [];
-  const designMessages = team?.recent_messages.filter((item) =>
-    item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you") ?? [];
+  const designMessages = messages.filter((item) =>
+    item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you");
 
   const heading = direction !== undefined
     ? "What the proposal will cover"

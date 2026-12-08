@@ -3,22 +3,27 @@ import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
 import type { StudioChange, StudioFlow, StudioSnapshot, TraceTick } from "../types";
 
 // startFlow opens a flow at its first authored case, or at its main path.
-export function startFlow(flow: StudioFlow): WalkPosition {
+export function startFlow(flow: StudioFlow): Extract<WalkPosition, { kind: "flow" }> {
   const example = flow.examples[0];
   return { kind: "flow", flowKey: flow.key, path: example === undefined ? undefined : { kind: "example", key: example.key } };
 }
 
-// designPath reads a flow's main path or an exact authored case or branch.
+// designPath reads a flow's main trace or an exact authored case or branch.
+// A link without a path uses the first authored case when the main trace is absent.
 export function designPath(flow: StudioFlow, ticks: TraceTick[], selection?: WalkPath) {
-  const example = selection?.kind === "example" ? flow.examples.find((item) => item.key === selection.key) : undefined;
-  const branch = selection?.kind === "branch" ? flow.branches.find((item) => item.label === selection.key) : undefined;
-  if (selection !== undefined && example === undefined && branch === undefined) return undefined;
+  const flowTicks = ticks.filter((tick) => tick.flow_key === flow.key);
+  const main = flowTicks.filter((tick) => tick.branch_label === undefined && tick.example_key === undefined);
+  const path = selection ?? (main.length === 0 ? startFlow(flow).path : undefined);
+  const example = path?.kind === "example" ? flow.examples.find((item) => item.key === path.key) : undefined;
+  const branch = path?.kind === "branch" ? flow.branches.find((item) => item.label === path.key) : undefined;
+  if (path !== undefined && example === undefined && branch === undefined) return undefined;
   const selectedBranch = example?.branch_label ?? branch?.label;
   return {
     example,
     branch: selectedBranch,
+    hasMainTrace: main.length > 0,
     viewKey: example !== undefined ? example.diagram_view_key : branch !== undefined ? branch.diagram_view_key : flow.diagram_view_key,
-    ticks: ticks.filter((tick) => tick.flow_key === flow.key && tick.branch_label === selectedBranch && tick.example_key === example?.key),
+    ticks: path === undefined ? main : flowTicks.filter((tick) => tick.branch_label === selectedBranch && tick.example_key === example?.key),
   };
 }
 

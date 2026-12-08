@@ -71,7 +71,7 @@ export function VerdictView({
       {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
       {merged !== undefined ? <>
         <div className="surface-card">
-          <p>Merged into <code>{merged.branch}</code> · commit <code>{merged.head_commit.slice(0, 8)}</code>. Merging deploys nothing.</p>
+          <p>Commit <code>{merged.head_commit.slice(0, 8)}</code></p>
           {checksSummary ?? (result.state.type === "completed" ?
             <p className="overview-status">{verificationHeading(result)} · {result.state.value.environment}</p> : null)}
         </div>
@@ -162,9 +162,6 @@ export function VerdictView({
                   Open current build <Icon name="arrow" />
                 </WorkspaceLink>}
             </div>
-            {onMerge !== undefined && !approvalSaved ? (
-              <p className="verdict-reassurance">Not ready to approve? The result stays here. Nothing happens until you do.</p>
-            ) : null}
           </div>}
       </>}
     </StageLead>

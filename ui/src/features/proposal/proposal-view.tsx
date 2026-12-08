@@ -61,6 +61,10 @@ export function ProposalView({
   const [answersOpen, setAnswersOpen] = useState(false);
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
+  const [requestOpen, setRequestOpen] = useState(false);
+  const submittedRequest = <Button variant="ghost" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
+    Read your request
+  </Button>;
   const decision = snapshot.decisions.find((item) => item.key === decisionKey);
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
   const flow = snapshot.flows.find((item) => item.key === (decision?.flow_key ?? flowKey));
@@ -186,6 +190,10 @@ export function ProposalView({
   }
 
   const modals = <>
+    <ModalDialog id="workspace-submitted-request" variant="sheet" open={requestOpen}
+      title="Your request" onClose={() => setRequestOpen(false)}>
+      {original}
+    </ModalDialog>
     <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
       title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
       onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
@@ -311,7 +319,7 @@ export function ProposalView({
               <WorkspaceLink variant="quiet" address={designAddress({ kind: "overview", flowKey: questionFlow.key })}
                 onNavigate={onNavigate}>Read the whole flow <Icon name="arrow" /></WorkspaceLink>
             </>
-          ) : original}
+          ) : submittedRequest}
         </StageRail>
         {modals}
       </WorkspaceStage>
@@ -382,7 +390,7 @@ export function ProposalView({
           metadata={metadataItems}
           activity={activity}
           boundary={boundary}
-          original={original}
+          original={submittedRequest}
         />
         {modals}
       </WorkspaceStage>
@@ -500,8 +508,8 @@ export function ProposalView({
           </section>
         )}
       </StageLead>
-      <StageRail title="Your request" label="Submitted request">
-        {original}
+      <StageRail label="Submitted request">
+        {submittedRequest}
       </StageRail>
       {modals}
     </WorkspaceStage>

@@ -69,12 +69,6 @@
   padding-block-start: var(--s1);
 }
 
-.verdict-reassurance {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
 .verdict-stamp {
   margin-block-start: var(--s2);
   padding-block-start: var(--s3);
@@ -133,30 +127,28 @@
   color: var(--muted);
   font-size: 13px;
 }
-.verification-group ul,
+.evidence-cases,
 .verification-agreements ul {
   margin: var(--s2) 0 0;
   padding: 0;
   list-style: none;
 }
-.verification-group li {
+.evidence-cases li {
   display: grid;
-  grid-template-columns: 7ch minmax(0, 1fr);
-  align-items: baseline;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: start;
   gap: var(--s3);
   padding-block: var(--s2);
 }
-.verification-group li + li {
+.evidence-cases li + li {
   border-block-start: 1px solid var(--border);
 }
-.verification-group li > span {
+.evidence-cases li > svg {
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
 }
-.verification-group li[data-outcome="passed"] > span { color: var(--success); }
-.verification-group li[data-outcome="failed"] > span { color: var(--danger); }
-.verification-group li small {
+.evidence-cases li[data-outcome="passed"] > svg { color: var(--success); }
+.evidence-cases li[data-outcome="failed"] > svg { color: var(--danger); }
+.evidence-cases li small {
   display: block;
   margin-block-start: 2px;
   color: var(--faint);

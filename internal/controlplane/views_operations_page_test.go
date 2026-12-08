@@ -142,8 +142,9 @@ await control(origin, "act", { key: "updated-bundle" });
 page.setHidden(false);
 const reload = await until(() => page.$("#highbay-update-reload"), "the new page build did not offer Reload");
 const attachment = "example.txt";
+const otherAttachment = "details.txt";
 const picker = page.$('[data-brief-form] input[type="file"]');
-Object.defineProperty(picker, "files", { value: [new page.win.File(["example"], attachment)] });
+Object.defineProperty(picker, "files", { value: [new page.win.File(["example"], attachment), new page.win.File(["details"], otherAttachment)] });
 picker.dispatchEvent(new page.win.Event("change", { bubbles: true }));
 await until(() => page.text(".brief-files").includes(attachment), "the file was not selected");
 reload.click();
@@ -160,6 +161,15 @@ const reopened = await openPage(origin, { storage: page.win.localStorage });
 const restored = await until(() => reopened.$('textarea[name="brief"]'), "the brief did not reopen");
 expect(restored.value === words && reopened.text(".brief-file-message").includes(attachment), "reload lost draft text or the file to reattach");
 expect(!reopened.$(".brief-files"), "reload still claimed the file bytes were attached");
+const reopenedPicker = reopened.$('[data-brief-form] input[type="file"]');
+Object.defineProperty(reopenedPicker, "files", { value: [new reopened.win.File(["example"], attachment)] });
+reopenedPicker.dispatchEvent(new reopened.win.Event("change", { bubbles: true }));
+await until(() => reopened.text(".brief-files").includes(attachment), "the selected file was not reattached");
+expect(reopened.text(".brief-file-message").includes(otherAttachment) &&
+  !reopened.text(".brief-file-message").includes(attachment), "partial reattachment lost the remaining file or still marked the recovered file missing");
+reopened.$$(".brief-file-message button").find((entry) => entry.textContent === "Remove missing files").click();
+await until(() => !reopened.$(".brief-file-message"), "removing the missing file did not clear the notice");
+expect(reopened.text(".brief-files").includes(attachment), "removing the missing file also discarded the recovered attachment");
 reopened.close();
 page.close();
 `)

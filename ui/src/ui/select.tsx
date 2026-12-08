@@ -3,6 +3,7 @@
 import React from "react";
 import { Select as Primitive } from "radix-ui";
 import { useDialogPortalContainer } from "./dialog";
+import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
 
 const EMPTY_VALUE = "__highbay_empty__";
@@ -40,11 +41,18 @@ export function Select({
   id, value, options, onValueChange, disabled, size = "default", ...aria
 }: SelectProps) {
   const portalContainer = useDialogPortalContainer();
+  const active = React.useContext(DockTabActive);
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (!active) setOpen(false);
+  }, [active]);
   const selected = options.find((option) => option.value === value) ?? options[0];
   return (
     <Primitive.Root
       value={encodeValue(value)}
-      disabled={disabled}
+      disabled={disabled || !active}
+      open={active && open}
+      onOpenChange={setOpen}
       onValueChange={(next) => onValueChange(decodeValue(next))}
     >
       <Primitive.Trigger
@@ -68,6 +76,7 @@ export function Select({
           position="popper"
           sideOffset={5}
           collisionPadding={12}
+          onCloseAutoFocus={(event) => { if (!active) event.preventDefault(); }}
         >
           <Primitive.Viewport className="ui-select-viewport">
             {options.map((option) => (

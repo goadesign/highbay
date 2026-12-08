@@ -25,6 +25,14 @@ interface ChannelDraft {
   readonly replyTo: number | undefined;
 }
 
+// ChannelReadingPosition restores the displayed window when the dock unmounts.
+export interface ChannelReadingPosition {
+  firstVisibleID: string | null;
+  seenID?: string;
+  scrollTop: number;
+  following: boolean;
+}
+
 export interface AgentsControllerHost {
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
@@ -37,6 +45,7 @@ export interface AgentsControllerHost {
 const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
 
 export function createAgentsController(host: AgentsControllerHost) {
+  const channelReading: ChannelReadingPosition = { firstVisibleID: null, following: true, scrollTop: 0 };
   const state = {
     open: false,
     tab: "channel" as AgentsTab,
@@ -49,6 +58,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     teamActionPending: false,
     teamActionError: null as string | null,
     conversation: null as TeamConversation | null,
+    channelReading,
     readConversationVersion: undefined as string | undefined,
     channelDraft: restoreChannelDraft(),
     channelFiles: [] as File[],
@@ -66,8 +76,13 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function resetSession() {
     state.conversation = null;
+    state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0 };
     state.readConversationVersion = undefined;
     state.channelReadError = null;
+  }
+
+  function rememberChannelReading(position: ChannelReadingPosition) {
+    state.channelReading = position;
   }
 
   function discardDrafts() {
@@ -139,6 +154,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.open = false;
     const opener = state.opener;
     state.opener = null;
+    state.terminal = null;
     state.terminalAutoFocus = false;
     host.render();
     window.requestAnimationFrame(() => {
@@ -358,6 +374,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   return {
     state,
     resetSession,
+    rememberChannelReading,
     discardDrafts,
     hasUnsavedDraft,
     unansweredForYou,

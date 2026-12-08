@@ -1,8 +1,9 @@
 // FlowStepLane renders DDD's horizontal event-storming flow lane (◇ trigger → steps → ● outcome)
 // with owning service contract badges, assumption markers, open decision links, and optional inline correction.
 import React from "react";
+import { designPath } from "../domain/design-path";
 import type { WorkspaceAddress } from "../domain/journey";
-import type { StudioFlow, StudioSnapshot } from "../types";
+import type { StudioFlow, StudioFlowStep, StudioSnapshot } from "../types";
 import { Icon } from "./icon";
 import { Button } from "./primitives";
 import { WorkspaceLink } from "./workspace-bar";
@@ -30,6 +31,72 @@ export function FlowStepLane({
   const questions = snapshot.decisions.filter(
     (decision) => decision.flow_key === flow.key && !answered.has(decision.key),
   );
+  const stepsByKey = new Map(flow.steps.map((step) => [step.key, step]));
+  const path = designPath(flow, snapshot.trace_ticks);
+  const trace = path?.ticks ?? [];
+  // Early drafts still show their authored main steps while evaluation is unavailable.
+  const groups = trace.length === 0
+    ? flow.steps.filter((step) => step.branch_label === undefined).map((step) => [step])
+    : trace.map((tick) => tick.steps.flatMap((cue) => {
+      const step = stepsByKey.get(cue.step_key);
+      return step === undefined ? [] : [step];
+    })).filter((steps) => steps.length > 0);
+
+  // Use actual step links so declared dependencies survive joins and parallel work.
+  function renderStep(step: StudioFlowStep) {
+    const area = snapshot.areas.find((item) => item.key === step.area_key);
+    const service = area?.container_key === undefined
+      ? undefined
+      : snapshot.service_contracts.find((item) => item.container_key === area.container_key);
+    const stepQuestions = questions.filter((item) => item.step_key === step.key);
+    const unique = snapshot.flows.filter((item) => item.steps.some((entry) => entry.key === step.key)).length === 1;
+    const issues = snapshot.skeptic_findings.filter((item) =>
+      item.kind === "defect" &&
+      !item.stale_target &&
+      item.rechecks.at(-1)?.outcome !== "passed" &&
+      (item.target_key === `${flow.key}/${step.key}` ||
+        item.target_key === `${flow.key}.${step.key}` ||
+        (unique && item.target_key === step.key)),
+    );
+    return (
+      <li key={step.key} className="overview-step"
+        data-start={step.kind === "trigger" || undefined}
+        data-end={step.is_outcome || undefined}
+        data-assumed={step.assumptions.length > 0 || undefined}
+        data-ask={stepQuestions.length > 0 || undefined}>
+        <strong>{step.summary || step.key}</strong>
+        <div className="overview-step-meta">
+          {service === undefined ? null : (
+            <span className="overview-tag">
+              <WorkspaceLink address={contractAddress(service.service_key)} onNavigate={onNavigate}>
+                {service.title}
+              </WorkspaceLink>
+            </span>
+          )}
+          {step.branch_label === undefined ? null : <span className="overview-issue">{step.branch_label}</span>}
+          {step.after.length < 2 ? null : (
+            <span className="overview-issue">After {new Intl.ListFormat("en").format(
+              step.after.map((key) => stepsByKey.get(key)?.summary || key),
+            )}</span>
+          )}
+          {step.assumptions.length === 0 ? null : (
+            <span className="overview-issue" title={step.assumptions.join(" · ")}>Assumed</span>
+          )}
+          {stepQuestions.map((question) =>
+            questionAddress === undefined ? (
+              <span key={question.key} className="overview-issue">{question.prompt}</span>
+            ) : (
+              <WorkspaceLink key={question.key} address={questionAddress(question.key)} onNavigate={onNavigate}>
+                {question.prompt}
+              </WorkspaceLink>
+            ),
+          )}
+          {issues.map((issue) => <span key={issue.id} className="overview-issue">{issue.title}</span>)}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <article className="overview-lane">
       <div className="overview-lane-head">
@@ -53,60 +120,21 @@ export function FlowStepLane({
         )}
       </div>
       {flow.description === undefined ? null : <p className="overview-lane-desc">{flow.description}</p>}
+      {path?.example === undefined || trace.length === 0 ? null : <p className="flow-lane-case">{path.example.title}</p>}
       <ol className="inspect-flow-steps">
-        {flow.steps.map((step, index) => {
-          const area = snapshot.areas.find((item) => item.key === step.area_key);
-          const service = area?.container_key === undefined
-            ? undefined
-            : snapshot.service_contracts.find((item) => item.container_key === area.container_key);
-          const stepQuestions = questions.filter((item) => item.step_key === step.key);
-          const unique = snapshot.flows.filter((item) => item.steps.some((entry) => entry.key === step.key)).length === 1;
-          const issues = snapshot.skeptic_findings.filter((item) =>
-            item.kind === "defect" &&
-            !item.stale_target &&
-            item.rechecks.at(-1)?.outcome !== "passed" &&
-            (item.target_key === `${flow.key}/${step.key}` ||
-              item.target_key === `${flow.key}.${step.key}` ||
-              (unique && item.target_key === step.key)),
-          );
-          const isStart = index === 0 || step.kind === "trigger";
-          const isEnd = step.is_outcome || index === flow.steps.length - 1;
-          return (
-            <li key={step.key} className="overview-step-item">
-              <div
-                className="overview-step"
-                data-start={isStart || undefined}
-                data-end={isEnd || undefined}
-                data-assumed={step.assumptions.length > 0 || undefined}
-                data-ask={stepQuestions.length > 0 || undefined}
-              >
-                <strong>{step.summary || step.key}</strong>
-                <div className="overview-step-meta">
-                  {service === undefined ? null : (
-                    <span className="overview-tag">
-                      <WorkspaceLink address={contractAddress(service.service_key)} onNavigate={onNavigate}>
-                        {service.title}
-                      </WorkspaceLink>
-                    </span>
-                  )}
-                  {step.branch_label === undefined ? null : <span className="overview-issue">{step.branch_label}</span>}
-                  {step.assumptions.length === 0 ? null : (
-                    <span className="overview-issue" title={step.assumptions.join(" · ")}>Assumed</span>
-                  )}
-                  {stepQuestions.map((question) =>
-                    questionAddress === undefined ? (
-                      <span key={question.key} className="overview-issue">{question.prompt}</span>
-                    ) : (
-                      <WorkspaceLink key={question.key} address={questionAddress(question.key)} onNavigate={onNavigate}>
-                        {question.prompt}
-                      </WorkspaceLink>
-                    ),
-                  )}
-                  {issues.map((issue) => <span key={issue.id} className="overview-issue">{issue.title}</span>)}
-                </div>
-              </div>
-            </li>
-          );
+        {groups.map((steps, index) => {
+          const previous = groups[index - 1];
+          const directlyAfter = previous?.length === 1 && steps.length === 1 &&
+            steps[0].after.length === 1 && steps[0].after[0] === previous[0].key;
+          return <li key={steps[0].key} className="flow-lane-tick">
+            {directlyAfter ? <span className="overview-next" aria-hidden="true"><Icon name="chevron" /></span> : null}
+            <div className="flow-lane-group">
+              {steps.length > 1 ? <small>In parallel</small> : null}
+              <ul className="inspect-flow-steps" aria-label={steps.length > 1 ? "Steps that run in parallel" : undefined}>
+                {steps.map(renderStep)}
+              </ul>
+            </div>
+          </li>;
         })}
       </ol>
       {request === undefined ? null : <div className="row-request-slot">{request}</div>}

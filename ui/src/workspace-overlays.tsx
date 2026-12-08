@@ -294,6 +294,7 @@ export function WorkspaceOverlays({
               label: "Project channel",
               content: (
                 <ProjectChannel
+                  active={agentsState.tab === "channel"}
                   conversation={agentsState.conversation}
                   team={team}
                   serviceTitles={serviceTitles}
@@ -302,6 +303,8 @@ export function WorkspaceOverlays({
                   words={agentsState.channelDraft.words}
                   files={agentsState.channelFiles}
                   focusSeq={agentsState.focusComposerSeq}
+                  readingPosition={agentsState.channelReading}
+                  onRememberReading={agents.rememberChannelReading}
                   busy={agentsState.sendingMessage}
                   disabled={disabled || agentsState.channelReadError !== null}
                   message={agentsState.channelError}
@@ -321,7 +324,7 @@ export function WorkspaceOverlays({
               id: "terminals",
               label: "Terminals",
               content:
-                agentsState.tab !== "terminals" ? null : terminalRole === null ? (
+                terminalRole === null ? (
                   terminals.length === 0 ? (
                     <p>Start an agent in Models to open its terminal.</p>
                   ) : (

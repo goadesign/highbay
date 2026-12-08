@@ -144,7 +144,8 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   // A second use of the same link is refused and reported without erasing the active tab's stored session.
   const reused = await openPage(origin, { link: input.first, storage: page.win.localStorage });
   await until(() => reused.$("#highbay-link-used"), "a used link was not reported");
-  expect(reused.text("#highbay-link-used").includes("already used"), "the used link was not reported plainly");
+  expect(reused.text("#highbay-signed-out-title") === "This sign-in link was already used or expired.",
+    "the rejected link did not name both possible causes");
   expectRecovery(reused, "#highbay-signed-out");
   expect(reused.win.location.hash === "", "a refused link stayed in the address");
   expect(reused.win.localStorage.getItem("highbay.session") !== null, "a refused link erased an active stored session");
@@ -502,6 +503,15 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => builderTickets().length === 1 && builderTickets()[0].status === 201,
     "the server did not issue a terminal ticket for the selected Builder");
   expect(visibleTab.sent("POST", "/team/roles/guide/terminal-ticket").length === 0, "opening the Builder requested the Architect");
+  const builderPane = visibleTab.$(".workspace-terminal");
+  const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent === name);
+  dockTab("Project channel").focus();
+  await until(() => dockTab("Project channel").getAttribute("aria-selected") === "true", "the channel tab did not open");
+  expect(builderPane.isConnected && builderPane.closest("[role=tabpanel]").hidden, "tab switching unmounted the selected terminal");
+  dockTab("Terminals").focus();
+  await until(() => dockTab("Terminals").getAttribute("aria-selected") === "true", "the terminal tab did not reopen");
+  expect(visibleTab.$(".workspace-terminal") === builderPane && builderTickets().length === 1,
+    "reopening the terminal tab created a new connection");
   visibleTab.$("#highbay-terminal-close").click();
   await until(() => !visibleTab.$(".workspace-terminal"), "closing the terminal did not return to the channel");
 

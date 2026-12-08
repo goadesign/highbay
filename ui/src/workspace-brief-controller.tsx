@@ -156,6 +156,7 @@ export function createBriefController(host: BriefControllerHost) {
         launchOptions={agentsState.options !== null && launch.agents.length > 0 ? (
           <LaunchChoicesBox
             roles={launch.roles}
+            runningArchitect={agentIsRunning(guide)}
             choices={launch.choices}
             agents={launch.agents}
             skipPermissions={state.draft.skipPermissions}
@@ -179,7 +180,10 @@ export function createBriefController(host: BriefControllerHost) {
         ) : null}
         message={state.draftMessage}
         onWords={(words) => saveDraft({ ...state.draft, words })}
-        onFiles={(next) => { state.files = next; saveDraft({ ...state.draft, fileNames: next.map((file) => file.name) }); }}
+        onFiles={(next, missingNames) => {
+          state.files = next;
+          saveDraft({ ...state.draft, fileNames: [...next.map((file) => file.name), ...missingNames] });
+        }}
         onSubmit={() => void submitDraft()}
       />
     );

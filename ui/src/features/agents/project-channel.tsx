@@ -8,6 +8,7 @@ import {
 } from "../../domain/conversation";
 import { ROLE_TITLES, SENDER_TITLES, formatRelativeTime, formatSenderName } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
+import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 
 interface MentionCandidate {
   key: string;
@@ -19,6 +20,7 @@ interface MentionCandidate {
 }
 
 interface ProjectChannelProps {
+  active: boolean;
   conversation: TeamConversation | null;
   team: TeamSnapshot | null;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -27,6 +29,8 @@ interface ProjectChannelProps {
   files: File[];
   recipient: ChannelRecipientTarget;
   focusSeq: number;
+  readingPosition: ChannelReadingPosition;
+  onRememberReading: (position: ChannelReadingPosition) => void;
   busy: boolean;
   disabled: boolean;
   message: string | null;
@@ -44,22 +48,24 @@ interface ProjectChannelProps {
 // ProjectChannel keeps channel context attached to messages, supports @mention
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
-  conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq, busy, disabled,
+  active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq, readingPosition, onRememberReading, busy, disabled,
   message, readError, replyTo, onReply, onRecipient, onRefresh, onTerminal, onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const mentionListID = useId();
   const roles = team?.roles ?? [];
   const allMessages = conversation?.messages.filter((item) => item.sender_role !== "service") ?? [];
-  const [firstVisibleID, setFirstVisibleID] = useState<string | null>(null);
-  const [seenID, setSeenID] = useState<string | undefined>();
+  const [firstVisibleID, setFirstVisibleID] = useState(readingPosition.firstVisibleID);
+  const [seenID, setSeenID] = useState(readingPosition.seenID);
+  const [following, setFollowing] = useState(readingPosition.following);
   const [fileError, setFileError] = useState<string | null>(null);
   const [caret, setCaret] = useState(words.length);
   const [activeMention, setActiveMention] = useState(0);
   const [dismissedMentionAt, setDismissedMentionAt] = useState<number>();
   const picker = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const focusedSeq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
+  const remembered = useRef(readingPosition);
   const earlierHeight = useRef<number | null>(null);
   const start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) :
     Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID));
@@ -74,24 +80,33 @@ export function ProjectChannel({
   const isApple = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   useEffect(() => {
-    if (focusSeq > 0) {
-      composer.current?.focus();
+    if (active && focusSeq > focusedSeq.current) {
+      composer.current?.focus({ preventScroll: true });
+      focusedSeq.current = focusSeq;
     }
-  }, [focusSeq]);
+  }, [focusSeq, active]);
+
+  useLayoutEffect(() => {
+    return () => onRememberReading(remembered.current);
+  }, [onRememberReading]);
 
   useLayoutEffect(() => {
     const pane = scroller.current;
-    if (pane === null) return;
+    if (active && pane !== null && !remembered.current.following) pane.scrollTop = remembered.current.scrollTop;
+  }, [active]);
+
+  useLayoutEffect(() => {
+    const pane = scroller.current;
+    if (!active || pane === null) return;
     if (earlierHeight.current !== null) {
       pane.scrollTop += pane.scrollHeight - earlierHeight.current;
       earlierHeight.current = null;
-      return;
-    }
-    if (following.current) {
+    } else if (following) {
       pane.scrollTop = pane.scrollHeight;
       setSeenID(latest);
     }
-  }, [latest, start]);
+    remembered.current = { firstVisibleID, seenID: following ? latest : seenID, scrollTop: pane.scrollTop, following };
+  }, [active, firstVisibleID, following, latest, seenID, start]);
 
   // Build recipient picker options and @mention autocomplete candidates from live team state.
   const recipientOptions: SelectOption[] = [
@@ -170,14 +185,14 @@ export function ProjectChannel({
   }
 
   function showEarlier() {
-    following.current = false;
+    setFollowing(false);
     earlierHeight.current = scroller.current?.scrollHeight ?? null;
     setFirstVisibleID(allMessages[Math.max(0, start - 20)].id);
   }
 
   function showReplyTarget(target: TeamMessage) {
     const index = allMessages.findIndex((item) => item.id === target.id);
-    following.current = false;
+    setFollowing(false);
     if (index < start) setFirstVisibleID(target.id);
     window.requestAnimationFrame(() => {
       document.getElementById("channel-message-" + target.id)?.scrollIntoView({ block: "nearest" });
@@ -204,16 +219,16 @@ export function ProjectChannel({
             })}
           </ul>
         )}
-        {unseen > 0 ? (
+        {!following ? (
           <div className="channel-jump">
             <Button variant="secondary" onClick={() => {
               const pane = scroller.current;
               if (pane !== null) pane.scrollTop = pane.scrollHeight;
-              following.current = true;
+              setFollowing(true);
               setSeenID(latest);
               setFirstVisibleID(null);
             }}>
-              {unseen} new {unseen === 1 ? "message" : "messages"}
+              Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
             </Button>
           </div>
         ) : null}
@@ -226,8 +241,10 @@ export function ProjectChannel({
       <div className="workspace-transcript" ref={scroller} tabIndex={0} aria-label="Channel messages"
         onScroll={(event) => {
           const pane = event.currentTarget;
-          following.current = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 24;
-          if (following.current) setSeenID(latest);
+          const atLatest = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 24;
+          remembered.current.scrollTop = pane.scrollTop;
+          setFollowing(atLatest);
+          if (atLatest) setSeenID(latest);
           else if (firstVisibleID === null) setFirstVisibleID(allMessages[start]?.id ?? null);
         }}>
         {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}

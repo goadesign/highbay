@@ -49,6 +49,7 @@ export interface WorkspaceStageBodyProps {
   projectName: string;
   address: WorkspaceAddress;
   workspace: WorkspaceOverview;
+  bannerMessageID?: string;
   disconnected: boolean;
   disabled: boolean;
   buildBusy: boolean;
@@ -132,7 +133,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    projectName, address, workspace, disconnected, disabled, buildBusy, showBuild,
+    projectName, address, workspace, bannerMessageID, disconnected, disabled, buildBusy, showBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -155,9 +156,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const assembledCommit = targetProgress?.assembled_commit;
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
+  const activityMessages = team.recent_messages.filter((item) => item.id !== bannerMessageID);
   const channelActivity = (
     <BuildChannelActivity
-      messages={team.recent_messages}
+      messages={activityMessages}
       roles={team.roles}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
@@ -763,7 +765,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           exportAgreed={exportAgreed}
           flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
           snapshot={design.snapshot}
-          agreement={<ProposalAgreement {...agreement} />}
+          agreement={(closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           disabled={proposalDisabled}
           note={inlineNote === null ? sentNote === null ? undefined : (
             <SentWalkCorrection words={sentNote.words} onOpenChannel={agents.openChannel} />
@@ -864,6 +866,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         key={changeID}
         brief={selected.brief}
         team={team}
+        messages={activityMessages}
         disabled={disabled || subjectError !== null}
         sending={waking}
         message={wakeMessage}

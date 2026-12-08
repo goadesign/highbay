@@ -22,7 +22,8 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
           <div><dt>Outcome</dt><dd>A goal from your request. Every complete path through a flow leads to one.
             {outcome === undefined ? null : <em className="reference-example">In this project: “{outcome.summary}”</em>}
           </dd></div>
-          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, plus named branches when conditions differ.
+          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, with named branches when conditions differ.
+            Steps can run in parallel. A later step waits for each of its prerequisites.
             {step === undefined ? null : <em className="reference-example">In this project: “{step.summary}”</em>}
           </dd></div>
           <div><dt>Walk the design</dt><dd>Rehearse each flow and its cases beside the diagram before agreeing.</dd></div>
@@ -124,7 +125,7 @@ export function ProjectHome({ projectName, workspace, composer, build, setAside,
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
           const rowState = change.state !== "proposal"
             ? changeStates[change.state]
-            : hasQuestion ? "Question open" : isReady ? "Ready to agree" : "Proposal";
+            : hasQuestion ? "Question open" : isReady ? "Review proposal" : "Proposal";
           return <ProjectChangeRow key={change.change_id} change={change} state={rowState} onNavigate={onNavigate} />;
         })}</ul>
       </section>}
@@ -146,6 +147,7 @@ export function ProjectHome({ projectName, workspace, composer, build, setAside,
   );
 }
 
+// ProjectChangeRow opens the current change or its exact merged verdict.
 function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
   state?: string;

@@ -714,7 +714,7 @@ export function bootstrapViewsPage() {
       ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}` : "Building";
     const disconnected = sessionStatus === "ended" || reconnecting;
     const unansweredYouMessage = agents.unansweredForYou(team);
-    const showYouCallout = unansweredYouMessage !== undefined &&
+    const showYouCallout = address.kind !== "needs-you" && unansweredYouMessage !== undefined &&
       (!agents.state.open || agents.state.tab !== "channel");
 
     viewRoot.render(
@@ -783,6 +783,7 @@ export function bootstrapViewsPage() {
           projectName={session.project_name}
           address={address}
           workspace={workspace}
+          bannerMessageID={showYouCallout ? unansweredYouMessage.id : undefined}
           disconnected={disconnected}
           disabled={disabled}
           buildBusy={buildBusy}

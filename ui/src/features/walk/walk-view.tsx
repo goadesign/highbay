@@ -14,7 +14,7 @@ interface WalkViewProps {
   position: WalkPosition;
   flows: StudioFlow[];
   snapshot: StudioSnapshot;
-  agreement: React.ReactNode;
+  agreement: (closing: boolean) => React.ReactNode;
   note?: React.ReactNode;
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
@@ -35,8 +35,8 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
   const boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
   const index = snapshot.design_docs.markdown_files["docs/design/index.md"];
   const hasScope = boundary !== undefined || index !== undefined;
-  const next = flowIndex + 1 < flows.length ? startFlow(flows[flowIndex + 1]) : hasScope ? scope : undefined;
-  const nextFlow = flowIndex + 1 < flows.length ? flows[flowIndex + 1] : undefined;
+  const nextFlow = flow === undefined ? undefined : flows[flowIndex + 1];
+  const next = flow === undefined ? undefined : nextFlow !== undefined ? startFlow(nextFlow) : hasScope ? scope : undefined;
   const prevFlow = previousIndex >= 0 ? flows[previousIndex] : undefined;
   return (
     <WorkspaceStage layout="walk" view="walk">
@@ -51,9 +51,11 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
           {hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope"}
             onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
         </div>
-        {index === undefined ? null : <WorkspaceLink variant="quiet" address={{ kind: "change", id: changeID, proposal: { revision, design: { kind: "document" } } }}
-          onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
-        <div className="walk-agreement">{agreement}</div>
+        <div className="walk-bar-end">
+          {index === undefined ? null : <WorkspaceLink variant="quiet" address={designAddress({ kind: "document" })}
+            onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
+          {agreement(position.kind === "scope" || (flow !== undefined && next === undefined))}
+        </div>
       </nav>
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
       {position.kind === "scope" ? (
@@ -119,13 +121,12 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
   const activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick);
   const highlighted = path === undefined ? undefined : highlightedPath(flow, activeTick === undefined ? path.ticks : [activeTick]);
   const standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label));
-  const mainPath = flow.examples.length > 0 && flow.examples.every((example) => example.branch_label !== undefined);
   const subject = [flow.title, path?.example?.title ?? path?.branch].filter(Boolean).join(" · ");
   const caseOptions = [
-    ...(mainPath || flow.examples.length === 0 ? [{
+    ...(path?.hasMainTrace || flow.examples.length === 0 ? [{
       key: "__main__",
       label: "Main path",
-      selected: position.path === undefined,
+      selected: position.path === undefined && path?.example === undefined,
       onSelect: () => choose(undefined),
     }] : []),
     ...flow.examples.map((example) => ({
@@ -159,7 +160,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
             <p><strong>Should happen:</strong> {path.example.expect}</p>
           </div>
         )}
-        {path === undefined ? null : (
+        {path === undefined ? null : path.ticks.length === 0 ? <p>This path has no evaluated steps yet.</p> : (
           <ol className="walk-steps" role="list" aria-label="Flow steps">
             {path.ticks.map((tick, index) => (
               <li key={tick.tick_index} className="walk-tick" data-active={activeTick === tick || undefined}>
@@ -192,24 +193,23 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
         {navigation}
       </section>
       <section className="walk-architecture" aria-label="Architecture" id="walk-diagram" tabIndex={-1}>
-        {viewKey === undefined ? null : <>
-          <div className="walk-pane-head">
-            <h2>{sequence ? flow.title : "Architecture · Services"}</h2>
-            {architecture === undefined || !sequenceAvailable ? null : (
-              <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">
-                <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Diagram</Button>
-                <Button variant="ghost" aria-pressed={sequence} onClick={() => onPosition({ ...position, sequence: true })}>Sequence</Button>
-              </div>
-            )}
-            <a className="walk-pane-link" href="#walk-steps">↑ Back to steps</a>
-          </div>
+        {viewKey === undefined ? null : (
           <div className="walk-diagram-body">
-            <DesignDiagram scope={sequence ? flow.title : "Whole system"} snapshot={snapshot} viewKey={viewKey}
+            <DesignDiagram scope={sequence ? flow.title : "Architecture · Services"} snapshot={snapshot} viewKey={viewKey}
               address={designAddress} onNavigate={onNavigate} exportAgreed={exportAgreed}
+              headerControls={<>
+                {architecture === undefined || !sequenceAvailable ? null : (
+                  <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">
+                    <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Diagram</Button>
+                    <Button variant="ghost" aria-pressed={sequence} onClick={() => onPosition({ ...position, sequence: true })}>Sequence</Button>
+                  </div>
+                )}
+                <a className="walk-pane-link" href="#walk-steps">↑ Back to steps</a>
+              </>}
               arrangement={{ saved: snapshot.layout_json }}
               presentation={sequence ? "sequence" : undefined} highlightedKeys={sequence ? undefined : highlighted} dimUnhighlighted />
           </div>
-        </>}
+        )}
       </section>
     </div>
   );
