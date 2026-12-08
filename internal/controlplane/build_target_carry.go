@@ -132,6 +132,10 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			return err
 		}
 	}
+	roles, existingSuite, err := c.studioBuildRoles(ctx, source, next.Services, next.Agreements, repo, prefix, next.BaseCommit)
+	if err != nil {
+		return err
+	}
 	c.mu.RLock()
 	_, err = c.pendingTargetBuild(next.ID)
 	if err == nil {
@@ -207,6 +211,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 
 	step = "prepare_workers"
 	updated := transitionBuild(saved, next, revision, generation, carry)
+	updated.Roles = roles
 	if next.CandidateCommit != "" && !updated.TestWriterOnly && !allSlicesCheckedAt(updated) {
 		next.CandidateCommit = ""
 		if err := c.saveGeneratedTarget(next); err != nil {
@@ -232,7 +237,10 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	if err := c.prepareTransitionRoles(ctx, team, saved, updated, next, workspace, prefix); err != nil {
 		return err
 	}
-	return c.publishTargetRecord(ctx, repo, next, updated)
+	target := publishedBuildTarget{
+		buildTarget: next.buildTarget, BaseCommit: next.BaseCommit, UsesExistingSuite: existingSuite,
+	}
+	return c.publishTargetRecord(ctx, repo, next, target, updated)
 }
 
 // holdTargetCopies reserves the worker copies in the same order as build
@@ -359,11 +367,6 @@ func transitionBuild(
 	updated.TestWriter, updated.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
 	updated.LastRepairedRunID = ""
 	updated.TestWriterOnly = len(next.Services) == 0
-	if updated.TestWriterOnly {
-		updated.Roles = buildRolesTestWriterOnly
-	} else if updated.Roles == buildRolesTestWriterOnly {
-		updated.Roles = buildRolesBuilderAndTestWriter
-	}
 	return updated
 }
 
@@ -430,7 +433,7 @@ func (c *ControlPlane) prepareTransitionRoles(
 // publishTargetRecord installs the target and its assignments together. An
 // owner may have paused the build or accepted another successor meanwhile.
 func (c *ControlPlane) publishTargetRecord(
-	ctx context.Context, repo string, next buildTargetTransition, updated buildFile,
+	ctx context.Context, repo string, next buildTargetTransition, published publishedBuildTarget, updated buildFile,
 ) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -459,7 +462,7 @@ func (c *ControlPlane) publishTargetRecord(
 	}
 	updated.Paused = saved.Paused
 	updated.PendingTargets = saved.PendingTargets[1:]
-	updated.Targets = append(saved.Targets, publishedBuildTarget{buildTarget: next.buildTarget, BaseCommit: next.BaseCommit})
+	updated.Targets = append(saved.Targets, published)
 	updated.TargetSetup = buildTargetSetup{State: "preparing"}
 	if len(updated.PendingTargets) == 0 {
 		updated.TargetSetup.State = "ready"

@@ -534,7 +534,11 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	}
 	applyCommittedBaseGeneration(&latest, prevGen, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted)
 	if pending.Target != nil {
-		latest.Targets = append(latest.Targets, publishedBuildTarget{buildTarget: *pending.Target, BaseCommit: nextBaseCommit})
+		published := publishedBuildTarget{
+			buildTarget: *pending.Target, BaseCommit: nextBaseCommit,
+			UsesExistingSuite: latest.existingSuiteCommit() != "",
+		}
+		latest.Targets = append(latest.Targets, published)
 		latest.TestWriter, latest.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
 		latest.TargetSetup = buildTargetSetup{State: "preparing"}
 		if len(latest.PendingTargets) == 0 {

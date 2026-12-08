@@ -210,7 +210,7 @@ func (c *ControlPlane) approvalEntry(principal Principal, p *genhighbay.ApproveM
 		return err
 	}
 	if _, written := c.verifier.(writtenTestVerification); written && build.newestAcceptedTarget() != nil &&
-		build.newestAcceptedTarget().ID == string(p.TargetID) && build.TestWriter.State != testsAccepted {
+		build.newestAcceptedTarget().ID == string(p.TargetID) && build.writtenSuiteCommit() == "" {
 		return refuseApprovalTestsNotAccepted(build.TestWriter)
 	}
 	return nil

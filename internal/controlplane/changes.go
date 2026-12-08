@@ -593,8 +593,8 @@ func (c *ControlPlane) verificationInputsCurrent(
 			plan.SuiteModule == selected.SuiteModule && plan.SuiteCommand == selected.SuiteCommand
 	case writtenTestVerification:
 		return found && build.ChangeID == record.card.ChangeID && c.usableBuild(build) &&
-			build.RequestRevision == revision && plan.Tests == verify.TestsWritten && build.TestWriter.State == testsAccepted &&
-			plan.SuiteCommit == build.TestWriter.Commit
+			build.RequestRevision == revision && plan.Tests == verify.TestsWritten &&
+			plan.SuiteCommit != "" && plan.SuiteCommit == build.writtenSuiteCommit()
 	default:
 		return false
 	}

@@ -436,12 +436,22 @@ func (w WorkingCopy) readOperation() (string, error) {
 // paths in byte order, each formatted via CleanName, and the total count of
 // uncommitted or untracked paths in w.
 func (w WorkingCopy) readUncommitted(ctx context.Context) ([]string, int, error) {
+	paths, err := w.uncommittedPaths(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	shown := make([]string, 0, min(len(paths), maxWorkFiles))
+	for _, p := range paths[:min(len(paths), maxWorkFiles)] {
+		shown = append(shown, CleanName(p))
+	}
+	return shown, len(paths), nil
+}
+
+// uncommittedPaths returns every changed path with its original spelling.
+func (w WorkingCopy) uncommittedPaths(ctx context.Context) ([]string, error) {
 	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
 	if err != nil {
-		return nil, 0, fmt.Errorf("read the working copy's status: %w", err)
-	}
-	if out == "" {
-		return []string{}, 0, nil
+		return nil, fmt.Errorf("read the working copy's status: %w", err)
 	}
 	var paths []string
 	for _, entry := range strings.Split(out, "\x00") {
@@ -450,12 +460,7 @@ func (w WorkingCopy) readUncommitted(ctx context.Context) ([]string, int, error)
 		}
 	}
 	slices.Sort(paths)
-	paths = slices.Compact(paths)
-	shown := make([]string, 0, min(len(paths), maxWorkFiles))
-	for _, p := range paths[:min(len(paths), maxWorkFiles)] {
-		shown = append(shown, CleanName(p))
-	}
-	return shown, len(paths), nil
+	return slices.Compact(paths), nil
 }
 
 // recoverStoppedSwitch detects whether an earlier Join on w stopped inside

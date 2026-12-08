@@ -53,6 +53,14 @@ func TestRoleActivity(t *testing.T) {
 	second(false, "")
 	assert.Equal(t, new("Implementing the new build"), observed.roleState(now, builder, "").Activity,
 		"a later refusal restores the last accepted step, not a refused overlapping request")
+	endWait := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", controlplane.WaitingForBuilderAssignment, &replacement)
+	waiting := observed.roleState(now, builder, "")
+	assert.Equal(t, "waiting", waiting.State, "the Builder has a waiting assignment request open")
+	assert.Nil(t, waiting.Activity)
+	endWait(false, "")
+	resumed := observed.roleState(now, builder, "")
+	assert.Equal(t, "working", resumed.State)
+	assert.Equal(t, new("Implementing the new build"), resumed.Activity)
 	terminal.State = hc.StateFinished
 	observed.replaceTerminals([]hc.Terminal{terminal})
 	state = observed.roleState(now, builder, "/bin/zsh")

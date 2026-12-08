@@ -413,6 +413,10 @@ func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
 			return
 		}
 	}
+	if step.pending && step.step == controlplane.WaitingForBuilderAssignment && state.State == "working" {
+		state.State = "waiting"
+		return
+	}
 	state.Activity = &step.step
 	if step.changeID != "" {
 		state.ActiveChangeID = &step.changeID

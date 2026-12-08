@@ -554,3 +554,24 @@ func (b buildFile) testsBaseCommit() string {
 	}
 	return b.Base
 }
+
+// existingSuiteCommit returns the committed suite selected for the current
+// published target, if that target needed no new written tests.
+func (b buildFile) existingSuiteCommit() string {
+	if count := len(b.Targets); count > 0 && b.Targets[count-1].UsesExistingSuite {
+		return b.Targets[count-1].BaseCommit
+	}
+	return ""
+}
+
+// writtenSuiteCommit returns the exact project test suite chosen for the
+// published target. An empty commit means the Tester still owes a report.
+func (b buildFile) writtenSuiteCommit() string {
+	if commit := b.existingSuiteCommit(); commit != "" {
+		return commit
+	}
+	if b.TestWriter.State == testsAccepted {
+		return b.TestWriter.Commit
+	}
+	return ""
+}

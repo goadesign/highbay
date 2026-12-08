@@ -178,7 +178,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		return nil, err
 	}
 	if owned.file.Roles != buildRolesBuilderAndTestWriter && owned.file.Roles != buildRolesTestWriterOnly {
-		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
+		return nil, genhighbay.MakeNotFound(errors.New("this build does not assign a test writer"))
 	}
 	if !hasAgreedTerms(owned.file) {
 		return nil, fmt.Errorf("the build of change %q holds none of the agreed answers, examples and preserved behaviors; "+
@@ -216,7 +216,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	}
 	if owned.file.Roles != buildRolesBuilderAndTestWriter && owned.file.Roles != buildRolesTestWriterOnly {
 		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
-			"this build has no test-writer assignment because it was started with stored verification settings",
+			"this build does not assign a test writer",
 		)), "read assignment")
 	}
 	if !hasAgreedTerms(owned.file) {
@@ -302,7 +302,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	if held.file.Roles != buildRolesBuilderAndTestWriter && held.file.Roles != buildRolesTestWriterOnly {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
-			"this build has no test-writer assignment because it was started with stored verification settings",
+			"this build does not assign a test writer",
 		)), "read assignment")
 	}
 	if !hasAgreedTerms(held.file) {
@@ -412,7 +412,7 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	saved := held.file
 	if saved.Roles != buildRolesBuilderAndTestWriter && saved.Roles != buildRolesTestWriterOnly {
-		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
+		return nil, genhighbay.MakeNotFound(errors.New("this build does not assign a test writer"))
 	}
 	if held.storedEvaluator {
 		return nil, genhighbay.MakeConflict(errors.New("no test writer is used: this project has stored verification settings"))
@@ -485,7 +485,7 @@ func (c *ControlPlane) ReportTestsFinished(
 		)), "check assignment read")
 	}
 	if held.file.Roles != buildRolesBuilderAndTestWriter && held.file.Roles != buildRolesTestWriterOnly {
-		return nil, genhighbay.MakeNotFound(errors.New("this build has no test-writer assignment because it was started with stored verification settings"))
+		return nil, genhighbay.MakeNotFound(errors.New("this build does not assign a test writer"))
 	}
 	if held.storedEvaluator {
 		return nil, genhighbay.MakeConflict(errors.New("no test writer is used: this project has stored verification settings"))

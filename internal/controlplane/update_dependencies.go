@@ -108,6 +108,12 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 				return checkHelperResult{}, op.finish(err)
 			} else if !ok {
 				failures = append(failures, f)
+				continue
+			}
+			if f, ok, err := op.resolveStudioHostDeps(ctx, "resolve", false, listArgs); err != nil {
+				return checkHelperResult{}, op.finish(err)
+			} else if !ok {
+				failures = append(failures, f)
 			}
 			continue
 		}

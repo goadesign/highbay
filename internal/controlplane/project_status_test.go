@@ -124,6 +124,26 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	}
 }
 
+// TestProjectStatusAfterBuildCloses checks that archiving the successful target
+// leaves its agreement merged in the management service.
+func TestProjectStatusAfterBuildCloses(t *testing.T) {
+	t.Parallel()
+	const owner = "alice@example.com"
+	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}})
+	card := buildableChange(t, cp, "refunds")
+	build := numberedTargetFixture(t, cp, card, 1)
+	state := projectBuilds{Current: &build}
+	target := build.newestAcceptedTarget()
+	state.finishCurrentBuild(&buildMerge{TargetID: target.ID, RunID: strings.Repeat("a", 32)})
+	saveProjectTargetFixture(t, cp, state)
+
+	status, err := cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, card.ChangeID, status.ChangeID)
+	assert.Equal(t, "merged", status.Stage)
+	assert.Empty(t, status.Attention)
+}
+
 // saveStatusProposal writes an unconfirmed card under the indicated owner so
 // the callback's selection can be tested without invoking the guide flow.
 func saveStatusProposal(t *testing.T, cp *ControlPlane, owner, id string) *genhighbay.ChangeCard {
