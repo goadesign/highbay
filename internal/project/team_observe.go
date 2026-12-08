@@ -351,7 +351,7 @@ func readManagedLaunch(labels map[string]string) *genhighbay.ManagedAgentLaunch 
 // without waiting for the team supervisor to observe the new build.
 func (o *teamObservation) recordRoleActivity(
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
-) func(bool, string) {
+) func(bool, string, string) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
 	previous := o.activity[key]
@@ -370,7 +370,7 @@ func (o *teamObservation) recordRoleActivity(
 	}
 	o.activity[key] = step
 	o.mu.Unlock()
-	return func(accepted bool, savedChangeID string) {
+	return func(accepted bool, savedChangeID, completedActivity string) {
 		o.mu.Lock()
 		defer o.mu.Unlock()
 		if o.activity[key] != step {
@@ -379,6 +379,9 @@ func (o *teamObservation) recordRoleActivity(
 		if accepted {
 			next := *step
 			next.pending, next.previous = false, nil
+			if completedActivity != "" {
+				next.step = completedActivity
+			}
 			if savedChangeID != "" {
 				next.changeID = savedChangeID
 			}

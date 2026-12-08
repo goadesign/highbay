@@ -79,6 +79,47 @@ func TestOperationActivity(t *testing.T) {
 	assert.Equal(t, new("Preparing the proposal"), team.Roles[0].Activity)
 }
 
+// TestRecordBriefOutcomesMovesArchitectActivityToDrafting checks which
+// activity the user sees during the save, after it and on the next tool call.
+func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
+	t.Parallel()
+	const owner, id = "owner", "refund-outcomes"
+	cards, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "guide"}}}}
+	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: team}}
+	saveBriefFixture(t, cp, owner, id, "Track refund requests.")
+	recorder := sdktrace.NewTracerProvider().Tracer("test")
+	readActivity := func(ctx context.Context, want string) {
+		t.Helper()
+		snapshot, err := team.ReadTeam(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, new(want), snapshot.Roles[0].Activity)
+	}
+	record := authorizeOperation("record_brief_outcomes", func(ctx context.Context, req any) (any, error) {
+		readActivity(ctx, "Defining outcomes")
+		return cp.RecordBriefOutcomes(ctx, req.(*genhighbay.RecordBriefOutcomesPayload))
+	}, recorder, cp.beginOperationActivity)
+	guide := asCaller(owner, CallerGuide)
+	_, err = record(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: id, Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track refund requests.",
+			Outcomes:    []string{"See the status of a refund request."},
+		},
+	})
+	require.NoError(t, err)
+	readActivity(guide, "Drafting the proposal")
+
+	update := authorizeOperation("update_draft", func(ctx context.Context, _ any) (any, error) {
+		readActivity(ctx, "Updating the design draft")
+		return nil, nil
+	}, recorder, cp.beginOperationActivity)
+	_, err = update(guide, nil)
+	require.NoError(t, err)
+	readActivity(guide, "Updating the design draft")
+}
+
 // TestWorkerActivityUsesCurrentBuild starts an unscoped work step before
 // there are any assignment observations or prior activity for the worker.
 func TestWorkerActivityUsesCurrentBuild(t *testing.T) {

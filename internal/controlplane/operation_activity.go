@@ -58,13 +58,18 @@ func (c *ControlPlane) beginOperationActivity(
 		return nil
 	}
 	return func(result any, accepted bool) {
-		var savedChangeID string
-		if accepted && name == "propose_change" {
-			savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
+		var savedChangeID, completedActivity string
+		if accepted {
+			switch name {
+			case "propose_change":
+				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
+			case "record_brief_outcomes":
+				completedActivity = "Drafting the proposal"
+			}
 		}
 		// The wait ends when the call returns. Restore the Builder's previous
 		// work step even if the wait returned a successful response.
-		finish(accepted && step != WaitingForBuilderAssignment, savedChangeID)
+		finish(accepted && step != WaitingForBuilderAssignment, savedChangeID, completedActivity)
 	}
 }
 
