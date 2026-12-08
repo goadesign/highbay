@@ -608,7 +608,7 @@ button.workspace-link:disabled {
 
 .reference-example { display: block; margin-block-start: var(--s1); }
 .support-facts, .support-operations { display: grid; gap: var(--s2); }
-.support-facts > div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr); gap: var(--s2); }
+.support-facts > div { display: grid; grid-template-columns: minmax(8.5rem, 1fr) minmax(0, 3fr); gap: var(--s2); }
 .support-facts dt, .support-operations strong { font-weight: 650; }
 .support-facts dd { margin: 0; overflow-wrap: anywhere; }
 .support-operations { padding: 0; list-style: none; }

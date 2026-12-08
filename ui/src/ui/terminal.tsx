@@ -313,7 +313,7 @@ export function TerminalPane({
 
       if (typeof ResizeObserver !== "undefined") {
         resizeObserver = new ResizeObserver(() => {
-          if (!disposed && fitAddon !== null) {
+          if (!disposed && fitAddon !== null && host.clientWidth > 0 && host.clientHeight > 0) {
             try {
               fitAddon.fit();
               if (followLiveRef.current && term !== null) {
@@ -397,7 +397,7 @@ export function TerminalPane({
         }
         setStatus("connected");
         // Re-fit once connected so the PTY matches the live rendered box.
-        if (fitAddon !== null) {
+        if (fitAddon !== null && host.clientWidth > 0 && host.clientHeight > 0) {
           try {
             fitAddon.fit();
           } catch {

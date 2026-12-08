@@ -153,6 +153,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.open = false;
     const opener = state.opener;
     state.opener = null;
+    state.terminal = null;
     state.terminalAutoFocus = false;
     host.render();
     window.requestAnimationFrame(() => {

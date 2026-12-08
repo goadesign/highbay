@@ -901,6 +901,15 @@ await until(() => lines[0].querySelector(".live-team-expanded") &&
   lines[0].textContent.includes("The responder sees the approval step."),
   "expanding LiveTeamCard row did not reveal full Markdown");
 
+const request = await until(() => page.$$("main button").find((button) => button.textContent.trim() === "Read your request"),
+  "the Proposal did not offer its submitted request");
+request.click();
+const requestSheet = await until(() => page.$("#workspace-submitted-request[open]"), "the submitted request sheet did not open");
+expect(requestSheet.textContent.includes("Require responder confirmation before production rollback."),
+  "the sheet did not show the original request");
+requestSheet.querySelector('button[aria-label="Close Your request"]').click();
+await until(() => !requestSheet.open, "closing the submitted request did not return to the proposal");
+
 // Inline row-request correction on a Proposal flow lane (no #workspace-design-note modal).
 const flowPen = await until(() => page.$('.overview-lane button[aria-label="Correct ' + input.flowTitle + '"]'),
   "the Proposal flow lane did not expose its correction pen");

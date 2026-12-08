@@ -17,6 +17,7 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   scope: string;
   viewKey: string;
   embedded?: boolean;
+  headerControls?: React.ReactNode;
   snapshot: Pick<StudioSnapshot, "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision">;
   exportAgreed?: AgreedDiagramExport;
   address: (position: DesignPosition) => WorkspaceAddress;
@@ -32,7 +33,9 @@ export function DesignDiagram(props: DesignDiagramProps) {
     {...props} />;
 }
 
-function FittedDiagram({ scope, embedded = false, snapshot, address, onNavigate, selection, arrangement, exportAgreed, ...props }: DesignDiagramProps) {
+function FittedDiagram({
+  scope, embedded = false, headerControls, snapshot, address, onNavigate, selection, arrangement, exportAgreed, ...props
+}: DesignDiagramProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const viewer = useRef<ModelViewerHandle | null>(null);
   const [mode, setMode] = useState<"fit" | "compact" | "details">(
@@ -119,6 +122,7 @@ function FittedDiagram({ scope, embedded = false, snapshot, address, onNavigate,
         <>
           <figcaption>{scope}</figcaption>
           <div className="workspace-actions">
+            {headerControls}
             {mode === "fit" || sequence || arrangement?.editing ? null : (
               <Button variant="ghost" aria-pressed={mode === "details"} onClick={() => {
                 setReady(false);

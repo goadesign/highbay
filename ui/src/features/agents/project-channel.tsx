@@ -18,6 +18,7 @@ interface MentionCandidate {
 }
 
 interface ProjectChannelProps {
+  active: boolean;
   conversation: TeamConversation | null;
   team: TeamSnapshot | null;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -66,7 +67,7 @@ function decodeRecipient(encoded: string): ChannelRecipientTarget {
 // ProjectChannel keeps channel context attached to messages, supports @mention
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
-  conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq, readingPosition, onRememberReading, busy, disabled,
+  active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq, readingPosition, onRememberReading, busy, disabled,
   message, readError, replyTo, onReply, onRecipient, onRefresh, onTerminal, onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const mentionListID = useId();
@@ -81,6 +82,7 @@ export function ProjectChannel({
   const [dismissedMentionAt, setDismissedMentionAt] = useState<number>();
   const picker = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const focusedSeq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const remembered = useRef(readingPosition);
   const earlierHeight = useRef<number | null>(null);
@@ -97,21 +99,24 @@ export function ProjectChannel({
   const isApple = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   useEffect(() => {
-    if (focusSeq > 0) {
-      composer.current?.focus();
+    if (active && focusSeq > focusedSeq.current) {
+      composer.current?.focus({ preventScroll: true });
+      focusedSeq.current = focusSeq;
     }
-  }, [focusSeq]);
+  }, [focusSeq, active]);
 
   useLayoutEffect(() => {
-    const pane = scroller.current;
-    if (pane === null) return;
-    if (!remembered.current.following) pane.scrollTop = remembered.current.scrollTop;
     return () => onRememberReading(remembered.current);
   }, [onRememberReading]);
 
   useLayoutEffect(() => {
     const pane = scroller.current;
-    if (pane === null) return;
+    if (active && pane !== null && !remembered.current.following) pane.scrollTop = remembered.current.scrollTop;
+  }, [active]);
+
+  useLayoutEffect(() => {
+    const pane = scroller.current;
+    if (!active || pane === null) return;
     if (earlierHeight.current !== null) {
       pane.scrollTop += pane.scrollHeight - earlierHeight.current;
       earlierHeight.current = null;
@@ -120,7 +125,7 @@ export function ProjectChannel({
       setSeenID(latest);
     }
     remembered.current = { firstVisibleID, seenID: following ? latest : seenID, scrollTop: pane.scrollTop, following };
-  }, [firstVisibleID, following, latest, seenID, start]);
+  }, [active, firstVisibleID, following, latest, seenID, start]);
 
   // Build recipient picker options and @mention autocomplete candidates from live team state.
   const recipientOptions: SelectOption[] = [

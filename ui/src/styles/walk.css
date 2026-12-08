@@ -49,8 +49,17 @@
   font-weight: 650;
 }
 
-.walk-agreement {
+.walk-bar-end,
+.walk-bar-end .proposal-agreement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.walk-bar-end {
   margin-inline-start: auto;
+  justify-content: end;
 }
 
 .walk-status {
@@ -246,16 +255,6 @@
   padding: var(--s6);
 }
 
-.walk-pane-head {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  min-block-size: 48px;
-  padding: 8px 18px;
-  border-block-end: 1px solid var(--border);
-}
 .walk-view-toggle {
   display: inline-flex;
   padding: 2px;
@@ -278,6 +277,20 @@
   flex: 1;
   padding: var(--s4);
 }
+
+.walk-diagram-body .ui-design-diagram {
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  align-items: center;
+}
+
+.walk-diagram-body .ui-design-diagram > .workspace-actions {
+  justify-content: end;
+}
+
+.walk-diagram-body .ui-design-diagram > :not(figcaption, .workspace-actions) {
+  grid-column: 1 / -1;
+}
+
 .walk-diagram-body .ui-design-diagram-stage {
   block-size: clamp(320px, 66dvh, 720px);
 }
@@ -316,6 +329,12 @@
   }
   .walk-nav-item small {
     display: none;
+  }
+  .walk-diagram-body .ui-design-diagram {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .walk-diagram-body .ui-design-diagram > .workspace-actions {
+    justify-content: start;
   }
 }
 .flow-lane-tick {

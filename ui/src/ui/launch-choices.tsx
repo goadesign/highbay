@@ -15,6 +15,7 @@ import {
 import { ROLE_TITLES, type AgentRole } from "../domain/roles";
 import type { InstalledAgentOption, RoleAgentChoice } from "../types";
 import { useDialogPortalContainer } from "./dialog";
+import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
 import { Popover } from "./popover";
 import { Button, Checkbox, TextInput } from "./primitives";
@@ -67,6 +68,7 @@ export function AgentChoiceFields({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const customInputRef = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const active = React.useContext(DockTabActive);
   const [editingCustomClient, setEditingCustomClient] = useState<InstalledAgentOption | null>(null);
   const [customDraft, setCustomDraft] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -88,6 +90,10 @@ export function AgentChoiceFields({
       customInputRef.current?.focus();
     }
   }, [editingCustomClient]);
+
+  useEffect(() => {
+    if (!active) setMenuOpen(false);
+  }, [active]);
 
   const groups = agents.map((client) => {
     const entries: PickerEntry[] = [];
@@ -212,10 +218,10 @@ export function AgentChoiceFields({
       <div className="model-action-fields">
         <div className="model-picker">
           <RadixPopover.Root
-            open={menuOpen}
+            open={active && menuOpen}
             onOpenChange={(nextOpen) => {
-              if (disabled || agents.length === 0) return;
               if (nextOpen) {
+                if (!active || disabled || agents.length === 0) return;
                 const currentIdx = flatEntries.findIndex((item) => item.key === selectedKey);
                 setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
               }
@@ -226,10 +232,10 @@ export function AgentChoiceFields({
               ref={triggerRef}
               type="button"
               className="ui-select"
-              disabled={disabled || agents.length === 0}
+              disabled={!active || disabled || agents.length === 0}
               aria-label={`${title} model, ${triggerText}`}
               aria-haspopup="listbox"
-              aria-controls={menuOpen ? listID : undefined}
+              aria-controls={active && menuOpen ? listID : undefined}
               aria-describedby={isStaleCatalogChoice ? staleNoteID : undefined}
             >
               <span className="ui-select-value">{triggerText}</span>
@@ -241,6 +247,7 @@ export function AgentChoiceFields({
                 align="start"
                 sideOffset={5}
                 collisionPadding={12}
+                onCloseAutoFocus={(event) => { if (!active) event.preventDefault(); }}
                 onKeyDown={(event) => {
                   if (flatEntries.length === 0) return;
                   if (event.key === "ArrowDown") {

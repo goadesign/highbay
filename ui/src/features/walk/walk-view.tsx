@@ -51,9 +51,11 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
           {hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope"}
             onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
         </div>
-        {index === undefined ? null : <WorkspaceLink variant="quiet" address={{ kind: "change", id: changeID, proposal: { revision, design: { kind: "document" } } }}
-          onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
-        <div className="walk-agreement">{agreement(position.kind === "scope" || (flow !== undefined && next === undefined))}</div>
+        <div className="walk-bar-end">
+          {index === undefined ? null : <WorkspaceLink variant="quiet" address={designAddress({ kind: "document" })}
+            onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
+          {agreement(position.kind === "scope" || (flow !== undefined && next === undefined))}
+        </div>
       </nav>
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
       {position.kind === "scope" ? (
@@ -191,23 +193,23 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
         {navigation}
       </section>
       <section className="walk-architecture" aria-label="Architecture" id="walk-diagram" tabIndex={-1}>
-        {viewKey === undefined ? null : <>
-          <div className="walk-pane-head">
-            {architecture === undefined || !sequenceAvailable ? null : (
-              <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">
-                <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Diagram</Button>
-                <Button variant="ghost" aria-pressed={sequence} onClick={() => onPosition({ ...position, sequence: true })}>Sequence</Button>
-              </div>
-            )}
-            <a className="walk-pane-link" href="#walk-steps">↑ Back to steps</a>
-          </div>
+        {viewKey === undefined ? null : (
           <div className="walk-diagram-body">
             <DesignDiagram scope={sequence ? flow.title : "Architecture · Services"} snapshot={snapshot} viewKey={viewKey}
               address={designAddress} onNavigate={onNavigate} exportAgreed={exportAgreed}
+              headerControls={<>
+                {architecture === undefined || !sequenceAvailable ? null : (
+                  <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">
+                    <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Diagram</Button>
+                    <Button variant="ghost" aria-pressed={sequence} onClick={() => onPosition({ ...position, sequence: true })}>Sequence</Button>
+                  </div>
+                )}
+                <a className="walk-pane-link" href="#walk-steps">↑ Back to steps</a>
+              </>}
               arrangement={{ saved: snapshot.layout_json }}
               presentation={sequence ? "sequence" : undefined} highlightedKeys={sequence ? undefined : highlighted} dimUnhighlighted />
           </div>
-        </>}
+        )}
       </section>
     </div>
   );

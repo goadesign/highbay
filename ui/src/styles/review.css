@@ -684,13 +684,3 @@ main:where([data-layout="walk"], [data-layout="inspect"]) > .agent-you-callout {
   line-height: 1.45;
   color: var(--muted);
 }
-.proposal-request summary {
-  width: fit-content;
-  color: var(--accent);
-  font-weight: 550;
-  cursor: pointer;
-}
-
-.proposal-request[open] summary {
-  margin-block-end: var(--s2);
-}

@@ -4,6 +4,9 @@ import React, { useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { Icon } from "./icon";
 
+// DockTabActive tells portaled controls whether their anchor is visible.
+export const DockTabActive = React.createContext(true);
+
 interface DockTab<T extends string> {
   id: T;
   label: string;
@@ -72,7 +75,9 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
           </button>
         </header>
         {tabs.map((tab) => (
-          <Tabs.Content className="ui-dock-content" key={tab.id} value={tab.id}>{tab.content}</Tabs.Content>
+          <Tabs.Content className="ui-dock-content" key={tab.id} value={tab.id} forceMount hidden={tab.id !== value}>
+            <DockTabActive.Provider value={tab.id === value}>{tab.content}</DockTabActive.Provider>
+          </Tabs.Content>
         ))}
       </Tabs.Root>
     </aside>

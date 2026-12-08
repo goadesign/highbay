@@ -61,10 +61,10 @@ export function ProposalView({
   const [answersOpen, setAnswersOpen] = useState(false);
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
-  const submittedRequest = <details className="proposal-request">
-    <summary>Your request</summary>
-    {original}
-  </details>;
+  const [requestOpen, setRequestOpen] = useState(false);
+  const submittedRequest = <Button variant="ghost" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
+    Read your request
+  </Button>;
   const decision = snapshot.decisions.find((item) => item.key === decisionKey);
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
   const flow = snapshot.flows.find((item) => item.key === (decision?.flow_key ?? flowKey));
@@ -190,6 +190,10 @@ export function ProposalView({
   }
 
   const modals = <>
+    <ModalDialog id="workspace-submitted-request" variant="sheet" open={requestOpen}
+      title="Your request" onClose={() => setRequestOpen(false)}>
+      {original}
+    </ModalDialog>
     <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
       title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
       onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
