@@ -1,9 +1,10 @@
-// Design updates shows the saved edits and offers the actions their current state permits.
+// Design updates shows the saved edits and offers the actions their current state permits
+// using DDD's clean request-card layout (doc--updates.html).
 import React, { useEffect, useState } from "react";
 import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { Badge, Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
+import { Badge, Button, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
 
@@ -41,23 +42,31 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     status.state === "applying" || status.state === "needs_attention");
   const history = props.updates.items.filter(({ status }) => status.state === "applied" ||
     status.state === "not_applied" || status.state === "cancelled").reverse();
-  return <ModalDialog id="highbay-workspace-design-updates" variant="sheet" open={props.open} title="Design updates"
-    onClose={props.onClose}>
-    {props.error === null ? null : <p role="alert">{props.error}</p>}
-    {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
-      <p>This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p>No design updates yet.</p> : null}
-    {current.length === 0 ? null : <p>Pending updates must finish before you can agree.</p>}
-    {current.length === 0 ? null : <section className="document-update-history">
-      <h3>Pending ({current.length})</h3>
-      <Ledger label="Current updates">
-        {current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
-      </Ledger>
-    </section>}
-    {history.length === 0 ? null : <section className="document-update-history">
-      <h3>Earlier</h3>
-      <Ledger label="Update history">{history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}</Ledger>
-    </section>}
-  </ModalDialog>;
+  return (
+    <ModalDialog id="highbay-workspace-design-updates" variant="sheet" open={props.open} title="Design updates"
+      onClose={props.onClose}>
+      {props.error === null ? null : <p role="alert">{props.error}</p>}
+      {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
+        <p>This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p>No design updates yet.</p> : null}
+      {current.length === 0 ? null : <p>Pending updates must finish before you can agree.</p>}
+      {current.length === 0 ? null : (
+        <section className="document-update-history">
+          <h3>Pending ({current.length})</h3>
+          <div className="request-list" role="region" aria-label="Current updates">
+            {current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
+          </div>
+        </section>
+      )}
+      {history.length === 0 ? null : (
+        <section className="document-update-history">
+          <h3>Earlier</h3>
+          <div className="request-list" role="region" aria-label="Update history">
+            {history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
+          </div>
+        </section>
+      )}
+    </ModalDialog>
+  );
 }
 
 /** UpdateRow keeps the original input with the disposition the server recorded. */
@@ -70,46 +79,63 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID, proposal: { revision, design: { kind: "document", file: path } },
   });
-  return <LedgerRow>
-    <div className="workspace-actions" id={"design-update-" + id} tabIndex={id === controls.selected ? -1 : undefined}>
-      <strong>{title}</strong>
-      <Badge variant={status.state === "needs_attention" ? "warning" : "outline"}>{STATUS[status.state]}</Badge>
-    </div>
-    <div className="document-update-meta">
-      <time dateTime={item.accepted_at}>{new Date(item.accepted_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
-      {source === "outside_file" ? <span>Changed on disk</span> : null}
-      {input.kind !== "document_edit" ? null : (
-        <LinkButton variant="text" aria-expanded={readText} onClick={() => setReadText(!readText)}>
-          {readText ? "Hide saved text" : "Read saved text"}
-        </LinkButton>
-      )}
-    </div>
-    {input.kind === "answer" ? <blockquote>{input.answer}</blockquote> : null}
-    {input.kind !== "document_edit" || !readText ? null : <pre tabIndex={0}><code>{input.markdown}</code></pre>}
-    {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} id={id} controls={controls} /> : null}
-    {canCancel ? (
-      <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
-    ) : null}
-    {status.state === "applied" ? <>
-      <p><strong>Applied · {status.changes.length === 0 ? "Wording only" : "Updated design"}</strong></p>
-      {status.reworded ? <p>Reworded by Architect</p> : null}
-      {status.changes.length === 0 ? null : <div className="document-update-result">
-        <strong>Also updated:</strong>
-        {status.changes.map((change) => <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])}
-          address={{ kind: "change", id: controls.changeID, proposal: {
-            revision: status.request_revision, design: designChangePosition(change),
-          } }} onNavigate={controls.onNavigate}>{change.title}</WorkspaceLink>)}
-      </div>}
-      <div className="workspace-actions">
-        <WorkspaceLink address={address(status.request_revision)} onNavigate={controls.onNavigate}>Open this version</WorkspaceLink>
-        <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>
-        {status.request_revision === controls.revision ? null : (
-          <Button variant="ghost" disabled={controls.disabled}
-            onClick={() => controls.onRestore(status.request_revision)}>Restore this version</Button>
+  return (
+    <div className="request-card">
+      {status.state === "needs_attention" ? <span className="conflict-label">Needs you</span> : null}
+      <div className="request-card-head" id={"design-update-" + id} tabIndex={id === controls.selected ? -1 : undefined}>
+        <strong>{title}</strong>
+        {status.state === "needs_attention" ? null : <Badge variant="outline">{STATUS[status.state]}</Badge>}
+      </div>
+      <div className="document-update-meta">
+        <time dateTime={item.accepted_at}>{new Date(item.accepted_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
+        {source === "outside_file" ? <span>Changed on disk</span> : null}
+        {input.kind !== "document_edit" ? null : (
+          <LinkButton variant="text" aria-expanded={readText} onClick={() => setReadText(!readText)}>
+            {readText ? "Hide saved text" : "Read saved text"}
+          </LinkButton>
         )}
       </div>
-    </> : null}
-  </LedgerRow>;
+      {input.kind === "answer" ? <blockquote className="request-answer-quote">{input.answer}</blockquote> : null}
+      {input.kind !== "document_edit" || !readText ? null : <pre tabIndex={0}><code>{input.markdown}</code></pre>}
+      {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} id={id} controls={controls} /> : null}
+      {canCancel ? (
+        <div className="request-actions">
+          <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
+        </div>
+      ) : null}
+      {status.state === "applied" ? (
+        <>
+          <div className="document-update-meta">
+            <span>Applied · {status.changes.length === 0 ? "Wording only" : "Updated design"}</span>
+            {status.reworded ? <span>Reworded by Architect</span> : null}
+          </div>
+          {status.changes.length === 0 ? null : (
+            <div className="document-update-result">
+              <strong>Also updated:</strong>
+              {status.changes.map((change) => (
+                <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])}
+                  address={{
+                    kind: "change", id: controls.changeID, proposal: {
+                      revision: status.request_revision, design: designChangePosition(change),
+                    },
+                  }} onNavigate={controls.onNavigate}>{change.title}</WorkspaceLink>
+              ))}
+            </div>
+          )}
+          <div className="request-actions">
+            <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>
+            <WorkspaceLink address={address(status.request_revision)} onNavigate={controls.onNavigate}>Open this version</WorkspaceLink>
+            {status.request_revision === controls.revision ? null : (
+              <span className="request-action-end">
+                <Button variant="ghost" disabled={controls.disabled}
+                  onClick={() => controls.onRestore(status.request_revision)}>Restore this version</Button>
+              </span>
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 /** UpdateAttention shows the saved question or the two edits and their shared base. */
@@ -136,20 +162,20 @@ function UpdateAttention({ attention, id, controls }: {
         </p>
       );
     case "cannot_apply":
-      return renderMessageMarkdown(attention.reason);
+      return renderMessageMarkdown(attention.reason, { softBreak: "space" });
     case "conflict":
-      return <section className="document-update-conflict">
-        <p>Conflicting edits on the same lines.</p>
-        <h4>Original text</h4><pre><code>{attention.base_text}</code></pre>
-        <div className="inspect-comparison">
-          <div><h4>Your edit</h4><pre><code>{attention.user_text}</code></pre></div>
-          <div><h4>Architect’s version</h4><pre><code>{attention.architect_text}</code></pre></div>
-        </div>
-        <div className="workspace-actions">
-          <Button variant="secondary" disabled={controls.disabled} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</Button>
-          <Button variant="ghost" disabled={controls.disabled}
-            onClick={() => controls.onResolve(id, "keep_architect_version")}>Keep Architect’s version</Button>
-        </div>
-      </section>;
+      return (
+        <section className="request-comparison">
+          <p>Conflicting edits on the same lines.</p>
+          <p><strong>Original</strong> · {attention.base_text}</p>
+          <p><strong>Your edit</strong> · {attention.user_text}</p>
+          <p><strong>Architect</strong> · {attention.architect_text}</p>
+          <div className="request-actions">
+            <Button variant="secondary" disabled={controls.disabled} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</Button>
+            <Button variant="ghost" disabled={controls.disabled}
+              onClick={() => controls.onResolve(id, "keep_architect_version")}>Keep Architect’s version</Button>
+          </div>
+        </section>
+      );
   }
 }

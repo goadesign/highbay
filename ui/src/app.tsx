@@ -553,7 +553,7 @@ export function bootstrapViewsPage() {
     notices.render(
       <WorkspaceNotices
         sessionStatus={sessionStatus}
-        unsavedLines={[briefState.draft.words, agents.state.channelWords, companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
+        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
         showReconnecting={readError !== null && workspace !== null && sessionStatus === "active"}
         pendingLink={sessionState.pendingLink}

@@ -300,7 +300,7 @@ export function WorkspaceOverlays({
                   serviceTitles={serviceTitles}
                   singleServiceKey={singleServiceKey}
                   onTerminal={agents.openTerminal}
-                  words={agentsState.channelWords}
+                  words={agentsState.channelDraft.words}
                   files={agentsState.channelFiles}
                   focusSeq={agentsState.focusComposerSeq}
                   readingPosition={agentsState.channelReading}
@@ -310,9 +310,9 @@ export function WorkspaceOverlays({
                   message={agentsState.channelError}
                   readError={agentsState.channelReadError}
                   onRefresh={agents.forceChannelRefresh}
-                  replyTo={agentsState.channelReply}
+                  replyTo={agentsState.channelDraft.replyTo}
                   onReply={agents.setChannelReply}
-                  recipient={agentsState.channelRecipient}
+                  recipient={agentsState.channelDraft.recipient}
                   onRecipient={agents.setChannelRecipient}
                   onFiles={agents.setChannelFiles}
                   onWords={agents.setChannelWords}

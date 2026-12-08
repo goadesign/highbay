@@ -3,10 +3,12 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, FileInput, LinkButton, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
-import { channelMessageContent, rewriteTeamMentions } from "../../domain/conversation";
+import {
+  channelMessageContent, decodeRecipient, encodeRecipient, rewriteTeamMentions, type ChannelRecipientTarget,
+} from "../../domain/conversation";
 import { ROLE_TITLES, SENDER_TITLES, formatRelativeTime, formatSenderName } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
-import type { ChannelReadingPosition, ChannelRecipientTarget } from "../../workspace-agents-controller";
+import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 
 interface MentionCandidate {
   key: string;
@@ -38,30 +40,9 @@ interface ProjectChannelProps {
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState) => void;
-  onWords: (words: string) => void;
+  onWords: (words: string, recipient?: ChannelRecipientTarget) => void;
   onFiles: (files: File[]) => void;
   onSend: () => void;
-}
-
-function encodeRecipient(target: ChannelRecipientTarget): string {
-  if (target.to === "builder") {
-    return target.serviceKey === undefined ? "builder" : `builder:${target.serviceKey}`;
-  }
-  if (target.to === "team") {
-    return target.broadcast ? "all" : "team";
-  }
-  return target.to;
-}
-
-function decodeRecipient(encoded: string): ChannelRecipientTarget {
-  if (encoded === "all") return { to: "team", broadcast: true };
-  if (encoded === "team") return { to: "team" };
-  if (encoded === "guide") return { to: "guide" };
-  if (encoded === "skeptic") return { to: "skeptic" };
-  if (encoded === "test_writer") return { to: "test_writer" };
-  if (encoded === "builder") return { to: "builder" };
-  if (encoded.startsWith("builder:")) return { to: "builder", serviceKey: encoded.slice("builder:".length) };
-  return { to: "team" };
 }
 
 // ProjectChannel keeps channel context attached to messages, supports @mention
@@ -193,10 +174,7 @@ export function ProjectChannel({
     const spacer = after.startsWith(" ") ? "" : " ";
     const nextWords = `${before}${candidate.insert}${spacer}${after}`;
     const nextCaret = before.length + candidate.insert.length + spacer.length;
-    if (mentionAt === 0 && replyTo === undefined) {
-      onRecipient(candidate.recipient);
-    }
-    onWords(nextWords);
+    onWords(nextWords, mentionAt === 0 && replyTo === undefined ? candidate.recipient : undefined);
     setCaret(nextCaret);
     setActiveMention(0);
     setDismissedMentionAt(undefined);
@@ -310,7 +288,6 @@ export function ProjectChannel({
                     <span className="channel-reply-action">
                       <Button variant="ghost" disabled={busy} onClick={() => {
                         onReply(entry.seq);
-                        onRecipient({ to: "team" });
                         composer.current?.focus();
                       }} aria-label={`Reply to ${sender}`}>Reply</Button>
                     </span>
@@ -325,7 +302,7 @@ export function ProjectChannel({
         {replyTo === undefined ? null : (
           <div className="channel-reply-draft">
             <span>Replying to {reply === undefined ? "an earlier message" : SENDER_TITLES[reply.sender_role]}</span>
-            <Button variant="ghost" onClick={() => { onReply(undefined); onRecipient({ to: "team" }); }} disabled={busy}>Cancel reply</Button>
+            <Button variant="ghost" onClick={() => onReply(undefined)} disabled={busy}>Cancel reply</Button>
           </div>
         )}
         <div className="channel-compose-wrap">
@@ -362,7 +339,10 @@ export function ProjectChannel({
                 value={encodeRecipient(recipient)}
                 options={recipientOptions}
                 disabled={busy || disabled}
-                onValueChange={(next) => onRecipient(decodeRecipient(next))}
+                onValueChange={(next) => {
+                  const target = decodeRecipient(next);
+                  if (target !== undefined) onRecipient(target);
+                }}
               />
             </div>
             <Textarea

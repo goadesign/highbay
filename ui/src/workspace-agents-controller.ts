@@ -1,7 +1,9 @@
 // Docked Agents room controller: Project channel draft/messages, @You attention,
 // role terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
-import { latestUnansweredMessageForYou } from "./domain/conversation";
+import {
+  decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, type ChannelRecipientTarget,
+} from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
 import type { AgentRole } from "./domain/roles";
 import type {
@@ -9,16 +11,19 @@ import type {
   TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot,
 } from "./types";
 import {
-  channelDraftKey, channelReplyKey, dismissedYouMessageKey, saveStoredValue, storedValue,
+  channelDraftKey, channelRecipientKey, channelReplyKey, dismissedYouMessageKey, saveStoredValue, storedValue,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
 
-export type ChannelRecipientTarget =
-  | { to: "guide" }
-  | { to: "skeptic" }
-  | { to: "builder"; serviceKey?: string }
-  | { to: "test_writer" }
-  | { to: "team"; broadcast?: boolean };
+// ChannelDraft keeps the text and routing of one unsent channel message together.
+interface ChannelDraft {
+  // words is the message text the person has not sent.
+  readonly words: string;
+  // recipient is the selection to restore with that text.
+  readonly recipient: ChannelRecipientTarget;
+  // replyTo names the parent only when the draft replies within the channel.
+  readonly replyTo: number | undefined;
+}
 
 // ChannelReadingPosition restores the displayed window when the dock unmounts.
 export interface ChannelReadingPosition {
@@ -36,8 +41,10 @@ export interface AgentsControllerHost {
   isSessionActive: () => boolean;
 }
 
+// A new composer lets the server choose the addressee.
+const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
+
 export function createAgentsController(host: AgentsControllerHost) {
-  const restoredReply = Number(storedValue(channelReplyKey));
   const channelReading: ChannelReadingPosition = { firstVisibleID: null, following: true, scrollTop: 0 };
   const state = {
     open: false,
@@ -53,10 +60,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     conversation: null as TeamConversation | null,
     channelReading,
     readConversationVersion: undefined as string | undefined,
-    channelWords: storedValue(channelDraftKey) ?? "",
-    channelReply: Number.isSafeInteger(restoredReply) && restoredReply > 0 ? restoredReply : undefined,
+    channelDraft: restoreChannelDraft(),
     channelFiles: [] as File[],
-    channelRecipient: { to: "team" } as ChannelRecipientTarget,
     dismissedYouID: storedValue(dismissedYouMessageKey),
     focusComposerSeq: 0,
     sendingMessage: false,
@@ -81,15 +86,12 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function discardDrafts() {
-    state.channelWords = "";
+    updateChannelDraft(emptyChannelDraft);
     state.channelFiles = [];
-    state.channelReply = undefined;
-    saveStoredValue(channelDraftKey, null);
-    saveStoredValue(channelReplyKey, null);
   }
 
   function hasUnsavedDraft(): boolean {
-    return state.channelWords.length > 0 || state.channelFiles.length > 0;
+    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0;
   }
 
   function unansweredForYou(team: TeamSnapshot | undefined): TeamMessage | undefined {
@@ -138,13 +140,12 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function replyToMessage(message: TeamMessage, roles: readonly TeamRoleState[]) {
-    if (!message.target.startsWith("@")) {
-      state.channelRecipient = { to: "team" };
-      state.channelReply = message.seq;
-      saveStoredValue(channelReplyKey, String(message.seq));
-    } else {
-      state.channelRecipient = recipientForMessage(message, roles);
-    }
+    const channelMessage = !message.target.startsWith("@");
+    updateChannelDraft({
+      ...state.channelDraft,
+      recipient: channelMessage ? emptyChannelDraft.recipient : recipientForMessage(message, roles),
+      replyTo: channelMessage ? message.seq : undefined,
+    });
     state.focusComposerSeq++;
     reveal("channel");
   }
@@ -175,11 +176,11 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function askArchitect(prefill?: { changeID: string | null; error: string }) {
-    if (prefill !== undefined && state.channelWords.trim() === "") {
-      state.channelWords = "Please check why Highbay could not read change " + prefill.changeID + ". " + prefill.error;
-      saveStoredValue(channelDraftKey, state.channelWords);
+    let words = state.channelDraft.words;
+    if (prefill !== undefined && words.trim() === "") {
+      words = "Please check why Highbay could not read change " + prefill.changeID + ". " + prefill.error;
     }
-    state.channelRecipient = { to: "guide" };
+    updateChannelDraft({ ...state.channelDraft, words, recipient: { to: "guide" } });
     state.focusComposerSeq++;
     openChannel();
   }
@@ -218,9 +219,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  function setChannelWords(words: string) {
-    state.channelWords = words;
-    saveStoredValue(channelDraftKey, words === "" ? null : words);
+  function setChannelWords(words: string, recipient?: ChannelRecipientTarget) {
+    updateChannelDraft({ ...state.channelDraft, words, recipient: recipient ?? state.channelDraft.recipient });
     host.render();
   }
 
@@ -230,14 +230,22 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function setChannelReply(seq: number | undefined) {
-    state.channelReply = seq;
-    saveStoredValue(channelReplyKey, seq === undefined ? null : String(seq));
+    updateChannelDraft({ ...state.channelDraft, replyTo: seq, recipient: emptyChannelDraft.recipient });
     host.render();
   }
 
   function setChannelRecipient(recipient: ChannelRecipientTarget) {
-    state.channelRecipient = recipient;
+    updateChannelDraft({ ...state.channelDraft, recipient });
     host.render();
+  }
+
+  // Save the same selection and text that the composer will send after reopening.
+  function updateChannelDraft(draft: ChannelDraft) {
+    state.channelDraft = draft;
+    saveStoredValue(channelDraftKey, draft.words === "" ? null : draft.words);
+    saveStoredValue(channelReplyKey, draft.replyTo === undefined ? null : String(draft.replyTo));
+    const recipient = encodeRecipient(draft.recipient);
+    saveStoredValue(channelRecipientKey, recipient === "team" ? null : recipient);
   }
 
   function forceChannelRefresh() {
@@ -246,38 +254,35 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function sendChannelMessage() {
+    const draft = state.channelDraft;
+    const files = state.channelFiles;
     if (state.sendingMessage || !host.canAct() ||
-      (state.channelWords.trim() === "" && state.channelFiles.length === 0)) return;
+      (draft.words.trim() === "" && files.length === 0)) return;
     state.sendingMessage = true;
     state.channelError = null;
     host.render();
     try {
-      const attachments = await encodeAttachments(state.channelFiles);
-      const recipient = state.channelRecipient;
-      let to: Operations["send_team_message"]["request"]["to"] = "team";
-      let serviceKey: string | undefined;
-      let text = state.channelWords;
-      if (recipient.to === "team") {
-        to = "team";
-        if (recipient.broadcast && !/(?:^|\s)@all\b/i.test(text)) {
-          text = text.trim() === "" ? "@all" : `@all ${text}`;
-        }
-      } else if (recipient.to === "builder") {
-        to = "builder";
-        serviceKey = recipient.serviceKey;
-      } else {
-        to = recipient.to;
+      const attachments = await encodeAttachments(files);
+      const recipient = draft.recipient;
+      let text = draft.words;
+      if (recipient.to === "team" && recipient.broadcast && !/(?:^|\s)@all\b/i.test(text)) {
+        text = text.trim() === "" ? "@all" : `@all ${text}`;
       }
       const result = await host.request("send_team_message", {
-        to,
-        service_key: serviceKey,
+        to: recipient.to,
+        service_key: recipient.to === "builder" ? recipient.serviceKey : undefined,
         text,
         attachments,
-        reply_to: state.channelReply,
+        reply_to: draft.replyTo,
       });
       if (result.ok) {
-        state.channelRecipient = { to: "team" };
-        discardDrafts();
+        // Sending clears the submitted content even if the person chose a new reply.
+        const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
+        if (state.channelDraft === draft) discardDrafts();
+        else if (state.channelDraft.words === draft.words) {
+          updateChannelDraft({ ...state.channelDraft, words: "" });
+        }
+        state.channelFiles = remainingFiles;
         void host.refresh();
       } else state.channelError = result.message;
     } catch {
@@ -401,3 +406,13 @@ export function createAgentsController(host: AgentsControllerHost) {
 }
 
 export type AgentsController = ReturnType<typeof createAgentsController>;
+
+// restoreChannelDraft reopens the saved text with its recipient and channel parent.
+function restoreChannelDraft(): ChannelDraft {
+  const seq = Number(storedValue(channelReplyKey));
+  return {
+    words: storedValue(channelDraftKey) ?? "",
+    recipient: decodeRecipient(storedValue(channelRecipientKey)) ?? emptyChannelDraft.recipient,
+    replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
+  };
+}
