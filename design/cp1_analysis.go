@@ -85,7 +85,7 @@ var CP1Analysis = Type("CP1Analysis", func() {
 		"Keep Highbay runner flags and repository file paths out of Change Card fields. " +
 		"Follow highbay://golden-path for which choices to ask the person, what to record as assumptions, and what the team resolves. " +
 		"Highbay checks the structure and cross-field rules.")
-	Attribute("summary", String, "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.", func() {
+	Attribute("summary", String, "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for and the options the draft already implements.", func() {
 		Pattern(nonBlank)
 		MaxLength(280)
 	})
@@ -107,7 +107,7 @@ var CP1RevisionAnalysis = Type("CP1RevisionAnalysis", func() {
 		"A question in pending_answers must keep the person's exact answer in options and as draft_option. A question in draft_answers must still accept that answer if you keep it. " +
 		"Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. " +
 		"Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.")
-	Attribute("summary", String, "Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.", func() {
+	Attribute("summary", String, "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.", func() {
 		Pattern(nonBlank)
 		MaxLength(280)
 	})

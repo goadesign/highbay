@@ -19930,7 +19930,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.",
+		Description: "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for and the options the draft already implements.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
@@ -25057,7 +25057,7 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.",
+		Description: "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
@@ -39758,7 +39758,7 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.",
+				typed[key], "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for and the options the draft already implements.",
 			); err != nil {
 				return err
 			}
@@ -42788,7 +42788,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.",
+				typed[key], "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.",
 			); err != nil {
 				return err
 			}

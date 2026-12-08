@@ -1986,8 +1986,9 @@ type (
 	}
 	// CP1Analysis is a nested type used by the generated JSON contract.
 	CP1Analysis = struct {
-		// Describe what changes for the user in one or two short sentences. Ground the
-		// summary in what they asked for and the options the draft already implements.
+		// Write a short proposal headline about what changes for the person, following
+		// highbay://golden-path. Ground it in what they asked for and the options the
+		// draft already implements.
 		Summary string
 		// For a project without a system design, include the open choices only the
 		// person can make under highbay://golden-path. In a system design, define each
@@ -2051,9 +2052,9 @@ type (
 	}
 	// CP1RevisionAnalysis is a nested type used by the generated JSON contract.
 	CP1RevisionAnalysis = struct {
-		// Describe what changes for the user in one or two short sentences. Ground the
-		// revised summary in what they asked for or confirmed and the options the
-		// draft already implements.
+		// Write a short proposal headline about what changes for the person, following
+		// highbay://golden-path. Ground it in what they asked for or confirmed and the
+		// options the draft already implements.
 		Summary string
 		// For a project without a system design, keep and update the person's open
 		// choices under highbay://golden-path. In a system design, define each open

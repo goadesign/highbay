@@ -1443,8 +1443,9 @@ type C4Edge struct {
 // assumptions, and what the team resolves. Highbay checks the structure and
 // cross-field rules.
 type CP1Analysis struct {
-	// Describe what changes for the user in one or two short sentences. Ground the
-	// summary in what they asked for and the options the draft already implements.
+	// Write a short proposal headline about what changes for the person, following
+	// highbay://golden-path. Ground it in what they asked for and the options the
+	// draft already implements.
 	Summary string
 	// For a project without a system design, include the open choices only the
 	// person can make under highbay://golden-path. In a system design, define each
@@ -1526,9 +1527,9 @@ type CP1AnalysisExample struct {
 // changes to the decisions, examples and preserved behaviors they affect.
 // Highbay checks the structure and how every prior example is accounted for.
 type CP1RevisionAnalysis struct {
-	// Describe what changes for the user in one or two short sentences. Ground the
-	// revised summary in what they asked for or confirmed and the options the
-	// draft already implements.
+	// Write a short proposal headline about what changes for the person, following
+	// highbay://golden-path. Ground it in what they asked for or confirmed and the
+	// options the draft already implements.
 	Summary string
 	// For a project without a system design, keep and update the person's open
 	// choices under highbay://golden-path. In a system design, define each open
@@ -7831,8 +7832,9 @@ func validatejsonCP1AnalysisExampleTransport(value *jsonCP1AnalysisExampleTransp
 
 // jsonCP1AnalysisTransport stores JSON fields until they have been validated.
 type jsonCP1AnalysisTransport struct {
-	// Describe what changes for the user in one or two short sentences. Ground the
-	// summary in what they asked for and the options the draft already implements.
+	// Write a short proposal headline about what changes for the person, following
+	// highbay://golden-path. Ground it in what they asked for and the options the
+	// draft already implements.
 	Summary *string `json:"summary"`
 	// For a project without a system design, include the open choices only the
 	// person can make under highbay://golden-path. In a system design, define each
@@ -7967,9 +7969,9 @@ func validatejsonCP1RevisionAnalysisExampleTransport(value *jsonCP1RevisionAnaly
 
 // jsonCP1RevisionAnalysisTransport stores JSON fields until they have been validated.
 type jsonCP1RevisionAnalysisTransport struct {
-	// Describe what changes for the user in one or two short sentences. Ground the
-	// revised summary in what they asked for or confirmed and the options the
-	// draft already implements.
+	// Write a short proposal headline about what changes for the person, following
+	// highbay://golden-path. Ground it in what they asked for or confirmed and the
+	// options the draft already implements.
 	Summary *string `json:"summary"`
 	// For a project without a system design, keep and update the person's open
 	// choices under highbay://golden-path. In a system design, define each open
@@ -73390,7 +73392,7 @@ func validateCP1AnalysisJSONValue(path string, value any, description string) er
 		case "summary":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.",
+				typed[key], "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for and the options the draft already implements.",
 			); err != nil {
 				return err
 			}
@@ -73673,7 +73675,7 @@ func validateCP1RevisionAnalysisJSONValue(path string, value any, description st
 		case "summary":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.",
+				typed[key], "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.",
 			); err != nil {
 				return err
 			}

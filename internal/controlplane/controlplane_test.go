@@ -454,11 +454,11 @@ func TestChangeAuthoringToolSchemasUsePlainLanguage(t *testing.T) {
 
 	expected := map[string][]string{
 		"propose_change": {
-			"one or two short sentences", "define each open choice as a Decision",
+			"short proposal headline", "define each open choice as a Decision",
 			"Keep Highbay runner flags and repository file paths out of Change Card fields.",
 		},
 		"revise_change": {
-			"one or two short sentences", "define each open choice as a Decision",
+			"short proposal headline", "define each open choice as a Decision",
 			"Keep Highbay runner flags and repository file paths out of Change Card fields.",
 		},
 		"submit_design_review": {"title that names the consequence", "what it means for the user"},

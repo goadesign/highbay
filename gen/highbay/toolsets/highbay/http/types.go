@@ -2391,8 +2391,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	CP1AnalysisTransport struct {
-		// Describe what changes for the user in one or two short sentences. Ground the
-		// summary in what they asked for and the options the draft already implements.
+		// Write a short proposal headline about what changes for the person, following
+		// highbay://golden-path. Ground it in what they asked for and the options the
+		// draft already implements.
 		Summary *string `json:"summary"`
 		// For a project without a system design, include the open choices only the
 		// person can make under highbay://golden-path. In a system design, define each
@@ -2438,9 +2439,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	CP1RevisionAnalysisTransport struct {
-		// Describe what changes for the user in one or two short sentences. Ground the
-		// revised summary in what they asked for or confirmed and the options the
-		// draft already implements.
+		// Write a short proposal headline about what changes for the person, following
+		// highbay://golden-path. Ground it in what they asked for or confirmed and the
+		// options the draft already implements.
 		Summary *string `json:"summary"`
 		// For a project without a system design, keep and update the person's open
 		// choices under highbay://golden-path. In a system design, define each open
