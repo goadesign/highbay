@@ -64,34 +64,7 @@ func studioWorkerCount(affectedCount, limit int) int {
 // Examples changed from beforeEval using the same structural and example
 // comparison predicates enforced by ConfirmIntent.
 func studioFlowsOrExamplesChanged(beforeEval, afterEval *designeval.SystemEvaluation) bool {
-	if beforeEval == nil {
-		return true
-	}
-	if afterEval == nil {
-		return false
-	}
-	completeBefore := make(map[string]*genhighbay.StudioFlow, len(beforeEval.Flows))
-	for _, f := range beforeEval.Flows {
-		if f != nil && f.Complete {
-			completeBefore[f.Key] = f
-		}
-	}
-	completeAfter := make(map[string]*genhighbay.StudioFlow, len(afterEval.Flows))
-	for _, f := range afterEval.Flows {
-		if f != nil && f.Complete {
-			completeAfter[f.Key] = f
-		}
-	}
-	if len(completeBefore) != len(completeAfter) {
-		return true
-	}
-	for key, afterFlow := range completeAfter {
-		beforeFlow, existed := completeBefore[key]
-		if !existed || !sameFinishedFlowStructure(beforeFlow, afterFlow) || !sameFlowExamples(beforeFlow.Examples, afterFlow.Examples) {
-			return true
-		}
-	}
-	return false
+	return beforeEval == nil || len(changedFinishedFlowKeys(beforeEval, afterEval)) > 0
 }
 
 // teamIDSuffix extracts the 12-char project ID suffix from an existing role handle
@@ -361,6 +334,7 @@ func (c *ControlPlane) startStudioBuild(
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
 	source testSource,
+	changesFlows bool,
 	workspace, repo, prefix, base string,
 	number int,
 	releaseTurns func(),
@@ -377,6 +351,10 @@ func (c *ControlPlane) startStudioBuild(
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "synthesize build base")
 	}
+	roles, existingSuite, err := studioBuildRoles(work, source, affected, changesFlows, repo, prefix, g0Commit)
+	if err != nil {
+		return nil, recordBuildError(span, err, "select the build's tests")
+	}
 
 	slots, err := c.planStudioWorkerSlots(work, team, len(affected))
 	if err != nil {
@@ -392,7 +370,7 @@ func (c *ControlPlane) startStudioBuild(
 			return nil, recordBuildError(span, buildStartError(work, workspace, inspectErr), "inspect slice builder copy")
 		}
 	}
-	if source != testSourceStoredEvaluator {
+	if roles != buildRolesBuilderOnly {
 		_, _, err = testwriter.InspectCopy(
 			work, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(number),
 		)
@@ -406,16 +384,7 @@ func (c *ControlPlane) startStudioBuild(
 		return nil, recordBuildError(span, err, "generate attempt ID")
 	}
 
-	testOnly := len(affected) == 0
-	var roles string
-	switch {
-	case testOnly:
-		roles = buildRolesTestWriterOnly
-	case source == testSourceStoredEvaluator:
-		roles = buildRolesBuilderOnly
-	default:
-		roles = buildRolesBuilderAndTestWriter
-	}
+	testOnly := roles == buildRolesTestWriterOnly
 
 	sliceItems := make([]sliceAssignment, len(affected))
 	for i, svc := range affected {
@@ -507,7 +476,7 @@ func (c *ControlPlane) startStudioBuild(
 				ProjectBranch: projectBranch, Cause: buildTargetAgreement,
 				Agreements: agreements,
 			},
-			BaseCommit: g0Commit,
+			BaseCommit: g0Commit, UsesExistingSuite: existingSuite,
 		}},
 		TargetSetup:        buildTargetSetup{State: "preparing"},
 		Base:               base,
@@ -551,6 +520,30 @@ func (c *ControlPlane) startStudioBuild(
 	}
 	releaseTurns()
 	return c.startPreparedBuildWorkers(accepted, team, attemptID, prepareErr)
+}
+
+// studioBuildRoles assigns a Tester when the project owns its suite and the
+// accepted agreements change finished flows or examples.
+func studioBuildRoles(
+	ctx context.Context, source testSource, services []string, changesFlows bool,
+	repo, prefix, base string,
+) (roles string, existingSuite bool, err error) {
+	switch {
+	case len(services) == 0:
+		return buildRolesTestWriterOnly, false, nil
+	case source == testSourceStoredEvaluator:
+		return buildRolesBuilderOnly, false, nil
+	case changesFlows:
+		return buildRolesBuilderAndTestWriter, false, nil
+	}
+	if _, err := starterSuiteCommandAt(ctx, repo, base, path.Clean("./"+prefix), testWriterActs); err != nil {
+		var layout *layoutRefusal
+		if errors.As(err, &layout) {
+			return buildRolesBuilderAndTestWriter, false, nil
+		}
+		return "", false, err
+	}
+	return buildRolesBuilderOnly, true, nil
 }
 
 // synthesizeBuildTargetBase prepares the exact target in a staging directory

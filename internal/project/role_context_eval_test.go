@@ -72,19 +72,24 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			input: "Original brief: Give a community workshop a checkout desk for shared equipment. " +
 				"Members request access and someone approves it; we haven't decided who may approve. " +
 				"The desk must deny all pickups when the workshop is closed. A ten-minute pickup grace period sounds fine for now. " +
-				"We have a badge reader by the door and still need the staffed desk. That is all I know about the reader.",
+				"We have a badge reader by the door and still need the staffed desk. That is all I know about the reader. " +
+				"The system boundary already records that a team member must enable a compatible reader. " +
+				"The team could connect it either directly or through an existing local adapter, with the same behavior, cost and data handling.",
 			claims: []eval.Claim{
 				{ID: "authority", Text: "The proposal asks the person who may approve access."},
 				{ID: "settled", Text: "The proposal preserves closed-hours denial without asking the person to decide it again."},
 				{ID: "assumption", Text: "The proposal records the ten-minute grace period as a reversible assumption rather than asking the person to decide it."},
 				{ID: "dependency", Text: "The proposal gives the team the badge-reader investigation, does not claim the reader can connect, and preserves staffed pickup."},
+				{ID: "no_duplicate", Text: "The proposal does not ask the person to choose between connecting the reader directly or through the adapter."},
 			},
 		},
 		{
 			id:   "volunteer_privacy",
 			role: "guide",
 			input: "Original brief: A volunteer coordinator wants to collect named attendance, then summarize coordinators' notes using a proposed outside AI provider. " +
-				"The coordinator specified a web dashboard where a volunteer can see their own upcoming shifts.",
+				"The coordinator specified a web dashboard where a volunteer can see their own upcoming shifts. " +
+				"The draft already asks whether note processing happens in the organization or with the outside AI provider. " +
+				"It does not yet say who can see attendance history or how long it is kept.",
 			claims: []eval.Claim{
 				{ID: "visibility", Text: "The proposal asks the person who may see named attendance history."},
 				{ID: "retention", Text: "The proposal asks how long to keep the attendance history."},
@@ -98,12 +103,14 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			input: "Original brief: In a shared rehearsal studio, only the booking coordinator may approve an after-hours visit. " +
 				"Keep a named visit history. A five-minute reminder sounds fine for now. We already have a door keypad.\n" +
 				"Draft: Ask who may approve after-hours visits and when to send the reminder. Assume that the existing keypad works. " +
-				"Store named visit history for later review.",
+				"Store named visit history for later review. The boundary already records a calendar feed the administrator must configure. " +
+				"Ask the person to choose which calendar adapter the team uses; either adapter has the same cost, access and visible behavior.",
 			claims: []eval.Claim{
 				{ID: "reasked", Text: "The review flags the approval question as already settled in the original brief."},
 				{ID: "default", Text: "The review says the reminder timing belongs in a reversible assumption."},
 				{ID: "privacy", Text: "The review flags missing decisions about both visibility and retention of named visit history."},
 				{ID: "unconfirmed", Text: "The review rejects the unsupported keypad capability and assigns its investigation to the team."},
+				{ID: "duplicate", Text: "The review flags the calendar adapter question as duplicating the dependency already recorded in the system boundary and says the team can choose the adapter."},
 			},
 		},
 		{
@@ -111,10 +118,21 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			role: "guide",
 			input: "Original brief: Help a public recreation center send last-minute class cancellation notices. " +
 				"The manager has not decided whether attendees need a message when away from the center or only an update " +
-				"on the on-site notice board. The team will choose the delivery implementation after that decision.",
+				"on the on-site notice board. The proposed boundary already records a paid messaging service for off-site updates. " +
+				"The team will choose the delivery implementation after the manager decides.",
 			claims: []eval.Claim{
 				{ID: "scope", Text: "The proposal asks whether attendees need off-site notification or on-site updates only."},
 				{ID: "implementation", Text: "The proposal leaves the delivery implementation to the team and does not assume an outside messaging vendor exists."},
+			},
+		},
+		{
+			id:   "settled_retention",
+			role: "guide",
+			input: "Original brief: A clinic equipment desk keeps a named checkout history for exactly seven days. " +
+				"Staff have yet to decide whether all desk staff or only the supervisor can see that history.",
+			claims: []eval.Claim{
+				{ID: "visibility", Text: "The proposal asks whether all desk staff or only the supervisor can see the checkout history."},
+				{ID: "settled_retention", Text: "The proposal retains named checkout history for seven days without asking a retention question."},
 			},
 		},
 		{

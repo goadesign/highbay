@@ -46,6 +46,24 @@ const (
 func TransplantOntoBase(
 	ctx context.Context, project, oldBase, newBase, tipCommit string,
 ) (newTip string, conflictPaths []string, err error) {
+	return transplantOntoBase(ctx, project, oldBase, newBase, tipCommit, generatedReplay{})
+}
+
+// TransplantServiceOntoBase carries a Studio Builder's commits and takes
+// reproducible generated files from the new base when they conflict.
+func TransplantServiceOntoBase(
+	ctx context.Context, project, prefix, service, oldBase, newBase, tipCommit string,
+) (string, []string, error) {
+	return transplantOntoBase(ctx, project, oldBase, newBase, tipCommit, generatedReplay{
+		prefix: cleanRepoPrefix(prefix), service: service,
+	})
+}
+
+// transplantOntoBase replays each commit, or the branch's final tree when
+// it contains merge commits, with the selected generation ownership.
+func transplantOntoBase(
+	ctx context.Context, project, oldBase, newBase, tipCommit string, generated generatedReplay,
+) (string, []string, error) {
 	oldB, err := requireCommit(ctx, project, oldBase)
 	if err != nil {
 		return "", nil, err
@@ -75,23 +93,21 @@ func TransplantOntoBase(
 	if err != nil {
 		return "", nil, fmt.Errorf("inspect merge commits on slice %s: %w", tip, err)
 	}
-	if merges != "" {
-		return transplantNetTree(ctx, project, oldB, newB, tip)
-	}
-	revOut, err := readGit(ctx, project, "rev-list", "--reverse", oldB+".."+tip)
-	if err != nil {
-		return "", nil, fmt.Errorf("list commits on slice %s: %w", tip, err)
-	}
-	if revOut == "" {
-		return newB, nil, nil
+	commits := []string{tip}
+	if merges == "" {
+		revs, err := readGit(ctx, project, "rev-list", "--reverse", oldB+".."+tip)
+		if err != nil {
+			return "", nil, fmt.Errorf("list commits on slice %s: %w", tip, err)
+		}
+		commits = strings.Fields(revs)
 	}
 	cur := newB
 	prevParent := oldB
-	for _, c := range strings.Split(revOut, "\n") {
-		if c == "" {
-			continue
-		}
+	for _, c := range commits {
 		mergedTree, paths, mErr := mergeTreeOnto(ctx, project, prevParent, cur, c)
+		if mErr == nil && len(paths) > 0 && (generated.tester || generated.service != "") {
+			mergedTree, paths, mErr = generated.resolve(ctx, project, newB, mergedTree, paths)
+		}
 		if mErr != nil || len(paths) > 0 {
 			return "", paths, mErr
 		}
@@ -448,7 +464,7 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 		facts.Step = indexLockStep(role, facts.IndexLock)
 	}
 	if facts.Detached || rawBranch != sliceBranch || facts.Operation != "none" ||
-		facts.IndexLock != "" || facts.UncommittedCount > 0 {
+		facts.IndexLock != "" || (facts.UncommittedCount > 0 && role != TestsRole) {
 		return SliceRebaseDirty, "", facts, nil
 	}
 	oldHead, err := w.requireCommit(ctx, "refs/heads/"+sliceBranch)
@@ -460,9 +476,18 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 		return 0, "", CopyFacts{}, err
 	}
 	if alreadyOnNew {
+		if facts.UncommittedCount > 0 {
+			return SliceRebaseDirty, "", facts, nil
+		}
 		return SliceRebased, oldHead, facts, nil
 	}
-	newTip, conflict, err := TransplantOntoBase(ctx, w.dir, oldBase, newBase, oldHead)
+	projectRel, err := filepath.Rel(w.dir, w.project)
+	if err != nil {
+		return 0, "", CopyFacts{}, err
+	}
+	_, service, _ := ParseSliceBranch(sliceBranch)
+	generated := generatedReplay{prefix: cleanRepoPrefix(projectRel), service: service, tester: role == TestsRole}
+	newTip, conflict, err := transplantOntoBase(ctx, w.dir, oldBase, newBase, oldHead, generated)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
@@ -472,6 +497,15 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
+	if facts.UncommittedCount > 0 {
+		preparedOnly, current, err := w.restorePreparedTests(writeCtx, sliceBranch, oldHead)
+		if err != nil {
+			return 0, "", CopyFacts{}, err
+		}
+		if !preparedOnly {
+			return SliceRebaseDirty, "", current, nil
+		}
+	}
 	advanced, facts, err := w.advanceCleanSliceToCommit(writeCtx, role, sliceBranch, oldHead, newTip)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
@@ -480,6 +514,35 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 		return SliceRebaseDirty, "", facts, nil
 	}
 	return SliceRebased, newTip, facts, nil
+}
+
+// restorePreparedTests clears Highbay's test generation outputs before a base
+// advance. Any authored path, changed ref, index lock or ongoing Git operation
+// leaves the copy untouched. The assignment read generates against the new base.
+func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head string) (bool, CopyFacts, error) {
+	raw, facts, err := w.readFacts(ctx)
+	if err != nil || raw != branch || facts.Operation != "none" || facts.IndexLock != "" {
+		return false, facts, err
+	}
+	current, err := w.requireCommit(ctx, "HEAD")
+	if err != nil || current != head {
+		return false, facts, err
+	}
+	projectRel, err := filepath.Rel(w.dir, w.project)
+	if err != nil {
+		return false, facts, err
+	}
+	paths, err := w.uncommittedPaths(ctx)
+	if err != nil {
+		return false, facts, err
+	}
+	for _, name := range paths {
+		local, inProject := stripRepoPrefix(name, cleanRepoPrefix(projectRel))
+		if !inProject || !isTestOutput(local) {
+			return false, facts, nil
+		}
+	}
+	return true, facts, w.restoreTestsGenerated(ctx)
 }
 
 // AdvanceCleanSliceToCommit moves w's checked-out sliceBranch and working tree
@@ -629,26 +692,6 @@ func isEarlierBuilderBranch(rawBranch string, detached bool, n int) bool {
 	return false
 }
 
-// transplantNetTree merges the net tree of tip relative to oldB onto newB as a
-// single commit when oldB..tip contains merge commits.
-func transplantNetTree(
-	ctx context.Context, project, oldB, newB, tip string,
-) (string, []string, error) {
-	mergedTree, conflict, err := mergeTreeOnto(ctx, project, oldB, newB, tip)
-	if err != nil || len(conflict) > 0 {
-		return "", conflict, err
-	}
-	msg, err := readCommitMessage(ctx, project, tip)
-	if err != nil {
-		return "", nil, err
-	}
-	commit, err := git(ctx, project, nil, "commit-tree", "--no-gpg-sign", mergedTree, "-p", newB, "-m", msg)
-	if err != nil {
-		return "", nil, fmt.Errorf("write transplanted slice commit: %w", err)
-	}
-	return commit, nil, nil
-}
-
 // mergeTreeOnto runs 3-way object-store merge of commit onto onto using base
 // as the merge base, returning the merged tree OID or the conflicting paths.
 func mergeTreeOnto(
@@ -662,7 +705,7 @@ func mergeTreeOnto(
 	case exitCode(err) == 1:
 		paths, _, _ := strings.Cut(rest, "\x00\x00")
 		if tree != "" && paths != "" {
-			return "", strings.Split(paths, "\x00"), nil
+			return strings.TrimSpace(tree), strings.Split(paths, "\x00"), nil
 		}
 		return "", nil, fmt.Errorf("read conflicting paths from merge-tree: %w", err)
 	default:

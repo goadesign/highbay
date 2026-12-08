@@ -90,7 +90,7 @@ func TestPlaybookKeepsProductWritingPlain(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
-	assert.Contains(t, md, "Keep `summary` to one or two short sentences")
+	assert.Contains(t, md, "Write `summary` as one short sentence")
 	assert.Contains(t, md, "Use bullets for separate points in design docs and chat.")
 	assert.Contains(t, md, "Draft the design for each change from what the user provided before asking for design decisions.")
 	assert.Contains(t, md, "only when the user's request is about their API or CLI")

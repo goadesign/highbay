@@ -930,8 +930,15 @@ func buildMergedProjectFiles(
 	if err != nil {
 		return "", "", err
 	}
-	commit, err := runMergeGit(ctx, repo, hooks, branch,
-		"commit-tree", tree, "-p", parentCommit, "-m", "Record build review and verification")
+	sign, err := runGitRead(ctx, repo, "config", "--type=bool", "--default=false", "--get", "commit.gpgsign")
+	if err != nil {
+		return "", "", err
+	}
+	args := []string{"commit-tree", tree, "-p", parentCommit, "-m", "Record build review and verification"}
+	if strings.TrimSpace(string(sign)) == "true" {
+		args = append(args, "-S")
+	}
+	commit, err := runMergeGit(ctx, repo, hooks, branch, args...)
 	if err != nil {
 		return "", "", err
 	}

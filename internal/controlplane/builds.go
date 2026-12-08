@@ -428,15 +428,15 @@ func (c *ControlPlane) builderBranchHead(ctx context.Context, saved buildFile) (
 }
 
 // testWriterProgress converts the test writer's saved assignment and the
-// build's report number. A project that verifies with its stored evaluator
-// uses no test writer, so its build reads not_used whatever was saved.
+// build's report number. A build that uses an existing suite or a configured
+// evaluator reads not_used.
 // decodeBuild accepted only the five saved states below, each with exactly
 // its fields.
 func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 	saved := held.file.TestWriter
 	var tests genhighbay.WrittenTestProgress
 	switch {
-	case held.storedEvaluator:
+	case held.storedEvaluator || held.file.existingSuiteCommit() != "":
 		tests = genhighbay.NewWrittenTestProgressNotUsed(&genhighbay.TestsNotUsed{})
 	case saved.State == testsAssigned:
 		tests = genhighbay.NewWrittenTestProgressAssigned(&genhighbay.TestsAssigned{})
@@ -461,11 +461,11 @@ func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 
 // writtenTests renders, for the builder, where the test writer's tests for
 // held stand: not used, not yet accepted, or accepted at a commit. It reads
-// the same saved state and stored-evaluator answer as testWriterProgress.
+// the same test selection and saved report as testWriterProgress.
 func writtenTests(held heldBuild) genhighbay.AcceptedTestSnapshot {
 	saved := held.file.TestWriter
 	switch {
-	case held.storedEvaluator:
+	case held.storedEvaluator || held.file.existingSuiteCommit() != "":
 		return genhighbay.NewAcceptedTestSnapshotNotUsed(&genhighbay.TestsNotUsed{})
 	case saved.State == testsAccepted:
 		return genhighbay.NewAcceptedTestSnapshotAccepted(acceptedTests(saved))
@@ -604,14 +604,24 @@ func (c *ControlPlane) ownedBuilds(owner string) ([]heldBuild, error) {
 }
 
 // usableBuild is the single predicate for every build read and consumer. A build
-// started without a writer remains usable only while stored verification
-// settings still supply its tests. A writer build retains its saved copy,
+// started without a writer uses its existing project suite or the configured
+// evaluator. A writer build retains its saved copy,
 // snapshots and unread work even when its revision is no longer in force.
 // Callers pass a build validated by the project record owner.
 func (c *ControlPlane) usableBuild(saved buildFile) bool {
-	return saved.Roles == buildRolesBuilderAndTestWriter ||
-		saved.Roles == buildRolesBuilderOnly && c.storedEvaluator() ||
-		saved.Roles == buildRolesTestWriterOnly && !c.storedEvaluator()
+	switch saved.Roles {
+	case buildRolesBuilderAndTestWriter:
+		return true
+	case buildRolesBuilderOnly:
+		if saved.existingSuiteCommit() != "" {
+			return !c.storedEvaluator()
+		}
+		return c.storedEvaluator()
+	case buildRolesTestWriterOnly:
+		return !c.storedEvaluator()
+	default:
+		return false
+	}
 }
 
 // newestPassedBuild reads every run of this change and returns the newest pass
@@ -724,6 +734,9 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 	tests := genhighbay.NewMergeableTestSuiteEvaluator(&genhighbay.OperatorEvaluatorTests{})
 	if run.Request.Plan.Tests == verify.TestsWritten {
 		branch := testwriter.TestsRole.Branch(held.file.Number)
+		if held.file.existingSuiteCommit() != "" {
+			branch = testwriter.BaseBranch(held.file.Number, held.file.BaseGeneration)
+		}
 		tests = genhighbay.NewMergeableTestSuiteWrittenTests(&genhighbay.BuildPassedTests{
 			Commit: run.Request.Plan.SuiteCommit, Branch: branch,
 		})

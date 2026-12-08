@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -137,6 +138,20 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 				Generation: 1,
 				GoMod:      manifest + "// Resolved dependencies\n",
 			}
+			if caseName == "already published slice" {
+				productionBuildGit(t, repo, "switch", "-c", "project", base)
+				saved.Roles = buildRolesBuilderOnly
+				saved.RequestRevision = strings.Repeat("a", 64)
+				target := buildTarget{
+					ID: strings.Repeat("b", 32), DesignCommit: saved.DesignCommit, ProjectCommit: base, ProjectBranch: "project",
+					Agreements: []buildAgreement{{ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision}},
+					Cause:      buildTargetAgreement,
+				}
+				saved.Targets = []publishedBuildTarget{{buildTarget: target, BaseCommit: base, UsesExistingSuite: true}}
+				saved.TargetSetup = buildTargetSetup{State: "preparing"}
+				target.ID, target.Cause = strings.Repeat("c", 32), buildTargetDependencies
+				saved.PendingBaseGen.Target = &target
+			}
 			cards, err := openCardStore(realTempDir(t))
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, cards.close()) })
@@ -144,6 +159,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			cp := &ControlPlane{
 				cards: cards, activeWorkspaceDir: repo, checkWorkDir: realTempDir(t),
 				checker: candidate.NewContainerRunner(), checkHelper: testCheckHelper(t), checkTimeout: 30 * time.Second,
+				serverCtx: t.Context(),
 			}
 
 			var previousRef string
@@ -181,6 +197,11 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			require.True(t, found)
 			assert.Nil(t, recovered.PendingBaseGen)
 			assert.Equal(t, 1, recovered.BaseGeneration)
+			if saved.PendingBaseGen.Target != nil {
+				assert.Equal(t, saved.PendingBaseGen.Target.ID, recovered.newestAcceptedTarget().ID)
+				assert.Equal(t, recovered.CurrentBaseCommit(), recovered.writtenSuiteCommit())
+				assert.Equal(t, buildRolesBuilderOnly, recovered.Roles)
+			}
 			actual := productionBuildGit(t, repo, "rev-parse", ref)
 			if previousRef != "" {
 				assert.Equal(t, previousRef, actual)

@@ -271,7 +271,9 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	prevBaseCommit, nextBaseCommit string,
 	sl sliceAssignment,
 ) transplantedSliceOutcome {
-	newCommit, conflict, err := testwriter.TransplantOntoBase(ctx, repo, prevBaseCommit, nextBaseCommit, sl.SliceCommit)
+	newCommit, conflict, err := testwriter.TransplantServiceOntoBase(
+		ctx, repo, prefix, sl.ServiceKey, prevBaseCommit, nextBaseCommit, sl.SliceCommit,
+	)
 	if err != nil || len(conflict) > 0 {
 		msg := "Transplant onto updated base_generation conflicted; rebase and re-run check_project."
 		if err != nil {

@@ -32,6 +32,9 @@ type (
 	publishedBuildTarget struct {
 		buildTarget
 		BaseCommit string `json:"base_commit"`
+		// UsesExistingSuite selects the project suite at BaseCommit when
+		// the agreed changes need no newly written tests.
+		UsesExistingSuite bool `json:"uses_existing_suite,omitempty"`
 	}
 
 	// buildTargetTransition records the next accepted target before Git writes.

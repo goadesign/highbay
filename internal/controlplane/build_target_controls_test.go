@@ -156,6 +156,58 @@ func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 	assert.Equal(t, run.RunID, history.Runs[0].RunID)
 }
 
+// TestApproveAndMergeExistingSuite binds approval and merge to the committed
+// project suite selected by a specification-only build without a Tester.
+func TestApproveAndMergeExistingSuite(t *testing.T) {
+	t.Parallel()
+	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: layout.workspace, RunsDir: realTempDir(t), BuildCacheDir: realTempDir(t),
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
+	})
+	user := asCaller("alice@example.com", CallerUser)
+	card := buildableChange(t, cp, "keep-existing-suite")
+	build := numberedTargetFixture(t, cp, card, 1)
+	build.Roles = buildRolesBuilderOnly
+	build.Targets[0].UsesExistingSuite = true
+	repo := filepath.Dir(filepath.Dir(layout.workspace))
+	candidate := commitStudioMutation(t, repo, build.Base, testwriter.BuilderRole.Branch(1), map[string]string{
+		"services/shop/updated.txt": "Apply the updated specification.\n",
+	})
+	tree := productionBuildGit(t, repo, "rev-parse", candidate+"^{tree}")
+	build.AssembledCommit = candidate
+	build.Slices[0].State = "checked"
+	build.Slices[0].SliceCommit = candidate
+	build.Slices[0].TreeDigest = tree
+	build.Slices[0].ProofDigest = computeSliceProofDigest(build.AttemptID, 0, "shop", candidate, tree, "fixture")
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+
+	request := func(suiteCommit string) *genhighbay.ApproveAndMergePayload {
+		report := passingReport(t, card.RequestRevision, candidate, reportSpec{
+			SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
+			Artifacts: map[string]string{"shop": "d1"},
+		})
+		run := writeTargetVerificationFixture(t, cp, build, report)
+		return &genhighbay.ApproveAndMergePayload{
+			ChangeID: run.ChangeID, RequestRevision: run.Plan.RequestRevision,
+			CandidateCommit: candidate, ReportDigest: report.Digest, TargetBranch: "project",
+			TargetID: genhighbay.BuildTargetID(run.StoryContext.TargetID), RunID: run.RunID, ExpectedHeadCommit: build.Base,
+		}
+	}
+	_, err := cp.ApproveAndMerge(user, request(layout.tests))
+	assertRefusalSays(t, err, "unprocessable", "The saved verification ran a different suite")
+	require.Equal(t, build.Base, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
+
+	selected := request(build.Base)
+	landing, err := cp.ApproveAndMerge(user, selected)
+	require.NoError(t, err)
+	assert.Equal(t, selected.RunID, landing.RunID)
+	assert.Equal(t, landing.HeadCommit, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
+	assert.FileExists(t, filepath.Join(layout.workspace, "updated.txt"))
+	assertNoBuildSaved(t, cp, card.ChangeID)
+}
+
 // TestRunChecksAgain recognizes exact prior merges and keeps the original
 // merge when the current checkout starts a new checks-only build.
 func TestRunChecksAgain(t *testing.T) {

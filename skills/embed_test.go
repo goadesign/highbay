@@ -37,7 +37,7 @@ func TestSkillKeepsProductWritingPlain(t *testing.T) {
 	t.Parallel()
 
 	md := string(HighbaySkillMD)
-	assert.Contains(t, md, "Keep `summary` to one or two short sentences")
+	assert.Contains(t, md, "Use `summary` for the short proposal headline")
 	assert.Contains(t, md, "Use bullets for separate points in design docs and chat.")
 	assert.Contains(t, md, "Read `highbay://golden-path` before drafting.")
 	assert.Contains(t, md, "terms such as Story, pin, Change Card, and request revision out of")

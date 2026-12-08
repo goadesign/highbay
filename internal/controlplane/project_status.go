@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -21,13 +22,16 @@ import (
 // before invoking the callback. For a passed build it also checks whether
 // the current branch contains the verified commits. All reads are side-effect-free.
 func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectStatus, error) {
-	record, build, err := c.projectStatusCard()
+	record, build, merged, err := c.projectStatusCard()
 	if err != nil {
 		return nil, err
 	}
-	stage, attention, err := c.projectChangeStage(ctx, record, build)
-	if err != nil {
-		return nil, err
+	stage, attention := "merged", ""
+	if !merged {
+		stage, attention, err = c.projectChangeStage(ctx, record, build)
+		if err != nil {
+			return nil, err
+		}
 	}
 	team, err := c.team.Service.ReadTeam(ctx)
 	if err != nil {
@@ -74,34 +78,37 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 // projectStatusCard reads the usable open build and its card under the same
 // lock. Without an owned open build, it selects the owner's most recently
 // saved card, breaking saved-time ties by ascending change ID as ListChanges
-// does. A project without owned cards has no selected record.
-func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, error) {
+// does. The saved merge receipt can show the selected agreement was merged
+// after its build closed. A project without owned cards has no selected record.
+func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	build, found, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return storedChangeCard{}, nil, err
+		return storedChangeCard{}, nil, false, err
 	}
-	active, err := c.activeBuildFound(build, found)
-	if err != nil {
-		return storedChangeCard{}, nil, err
-	}
-	if active {
-		record, found, err := c.cards.load(build.ChangeID)
+	if build := state.Current; build != nil {
+		active, err := c.activeBuildFound(*build, true)
 		if err != nil {
-			return storedChangeCard{}, nil, err
+			return storedChangeCard{}, nil, false, err
 		}
-		if !found {
-			return storedChangeCard{}, nil, fmt.Errorf("open build names missing change %q", build.ChangeID)
-		}
-		if record.owner == c.team.Owner && c.usableBuild(build) {
-			return record, &build, nil
+		if active {
+			record, found, err := c.cards.load(build.ChangeID)
+			if err != nil {
+				return storedChangeCard{}, nil, false, err
+			}
+			if !found {
+				return storedChangeCard{}, nil, false, fmt.Errorf("open build names missing change %q", build.ChangeID)
+			}
+			if record.owner == c.team.Owner && c.usableBuild(*build) {
+				return record, build, false, nil
+			}
 		}
 	}
 
 	records, err := c.cards.all()
 	if err != nil {
-		return storedChangeCard{}, nil, err
+		return storedChangeCard{}, nil, false, err
 	}
 	var latest storedChangeCard
 	for _, record := range records {
@@ -113,7 +120,15 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, error)
 			latest = record
 		}
 	}
-	return latest, nil, nil
+	if latest.card != nil && latest.proposed == nil {
+		agreement := buildAgreement{ChangeID: latest.card.ChangeID, RequestRevision: latest.agreedRevision()}
+		for _, finished := range slices.Backward(state.Finished) {
+			if target := finished.mergedTarget(); target != nil && slices.Contains(target.Agreements, agreement) {
+				return latest, nil, true, nil
+			}
+		}
+	}
+	return latest, nil, false, nil
 }
 
 // projectChangeStage follows the agreed revision of the selected card. An

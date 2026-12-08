@@ -979,6 +979,25 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		assert.Equal(t, res, second)
 	})
 
+	t.Run("rolls back when the required design record signature fails", func(t *testing.T) {
+		f := newMergeFixture(t, "evaluator", "")
+		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+			ChangeID:       &f.payload.ChangeID,
+			ViewKey:        "containers",
+			ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
+		})
+		require.NoError(t, err)
+		productionBuildGit(t, f.repo, "config", "commit.gpgsign", "true")
+		productionBuildGit(t, f.repo, "config", "gpg.format", "openpgp")
+		productionBuildGit(t, f.repo, "config", "gpg.program", filepath.Join(t.TempDir(), "missing-signer"))
+
+		_, err = f.cp.MergeChange(f.ctx, &f.payload)
+		require.ErrorContains(t, err, "git commit-tree failed")
+		assert.ErrorContains(t, err, "missing-signer")
+		assert.Equal(t, f.payload.ExpectedHeadCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+		assert.NoFileExists(t, filepath.Join(f.repo, "diagram", "layout.json"))
+	})
+
 	t.Run("refuses and preserves untracked diagram/layout.json without overwriting", func(t *testing.T) {
 		f := newMergeFixture(t, "evaluator", "")
 		f.branch = "studio-layout-untracked"

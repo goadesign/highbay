@@ -82,9 +82,9 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `price`, `override_prompt`, `helper` agent, `prices_cookie`) when the
   project was created with it and the user then asks for their own product:
   replace it silently in `.highbay-draft`.
-- Keep `summary` to one or two short sentences about what changes for the
-  user. Ground it in what they stated or confirmed. It may describe the
-  option the draft already implements for each open choice.
+- Use `summary` for the short proposal headline. Follow the headline
+  guidance in `highbay://golden-path` and ground the headline in what the
+  person stated or confirmed and what the draft already implements.
 - Use everyday product language in design docs, flow titles and descriptions,
   questions, options, findings, and Chorus replies.
   Use one idea per sentence. Use bullets for separate points in design docs and chat.

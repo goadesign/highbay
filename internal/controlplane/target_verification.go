@@ -161,26 +161,14 @@ func targetVerificationBuild(builds projectBuilds, targetID string) (int, time.T
 func (c *ControlPlane) acceptedVerificationStory(
 	build buildFile, target *buildTarget, coverage *verifyrun.TestCoverageSnapshot,
 ) (verifyrun.StoryContext, error) {
+	agreements, err := c.acceptedAgreementEvidence(target.Agreements)
+	if err != nil {
+		return verifyrun.StoryContext{}, err
+	}
 	story := verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
-		TestCoverage: coverage,
-		Agreements:   make([]verifyrun.AgreementEvidence, 0, len(target.Agreements)),
-	}
-	var previous *designeval.SystemEvaluation
-	for index, agreement := range target.Agreements {
-		revision, err := c.agreementRevision(agreement)
-		if err != nil {
-			return verifyrun.StoryContext{}, err
-		}
-		if index == 0 {
-			previous = revision.baselineEval
-		}
-		story.Agreements = append(story.Agreements, verifyrun.AgreementEvidence{
-			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision,
-			Summary: revision.card.Summary, FlowKeys: changedFinishedFlowKeys(previous, revision.systemEval),
-		})
-		previous = revision.systemEval
+		TestCoverage: coverage, Agreements: agreements,
 	}
 	for _, slice := range build.Slices {
 		if slice.State == "checked" && slice.BaseGeneration == build.BaseGeneration {
@@ -188,6 +176,45 @@ func (c *ControlPlane) acceptedVerificationStory(
 		}
 	}
 	return story, nil
+}
+
+// acceptedAgreementEvidence compares the first agreement to the project
+// baseline and each later agreement to the preceding revision.
+// The caller holds the card lock.
+func (c *ControlPlane) acceptedAgreementEvidence(agreements []buildAgreement) ([]verifyrun.AgreementEvidence, error) {
+	evidence := make([]verifyrun.AgreementEvidence, 0, len(agreements))
+	var previous *designeval.SystemEvaluation
+	for index, agreement := range agreements {
+		revision, err := c.agreementRevision(agreement)
+		if err != nil {
+			return nil, err
+		}
+		if index == 0 {
+			previous = revision.baselineEval
+		}
+		evidence = append(evidence, verifyrun.AgreementEvidence{
+			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision,
+			Summary: revision.card.Summary, FlowKeys: changedFinishedFlowKeys(previous, revision.systemEval),
+		})
+		previous = revision.systemEval
+	}
+	return evidence, nil
+}
+
+// agreementsChangeFinishedFlows derives whether a target needs tests for a
+// new or changed flow from the same evidence verification records.
+// The caller holds the card lock to read the admitted revisions together.
+func (c *ControlPlane) agreementsChangeFinishedFlows(agreements []buildAgreement) (bool, error) {
+	evidence, err := c.acceptedAgreementEvidence(agreements)
+	if err != nil {
+		return false, err
+	}
+	for _, agreement := range evidence {
+		if len(agreement.FlowKeys) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // changedFinishedFlowKeys uses the agreement checks' structural and example

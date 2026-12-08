@@ -28,6 +28,7 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/verify/candidate"
 )
 
 type (
@@ -865,12 +866,26 @@ func (op *checkOperation) preflightStudioSliceRoot(
 	return moduleOutcome{}, true, nil
 }
 
-// checkStudioImportGuard verifies Studio import boundaries, client signatures,
-// and external client mocks on modRoot inside the check helper's private copy
-// (the exact working-tree or immutable exported commit snapshot that go test
-// runs against). Preflight has already verified base go.mod equality and
-// validated symbolic links via importguard.CheckSymlinks, and this check never
-// writes to modRoot.
+// checkStudioSliceInputs validates the modules needed on the verifier's host,
+// then checks the agreed package boundaries in the same read-only snapshot.
+func (op *checkOperation) checkStudioSliceInputs(ctx context.Context, modRoot string, targets []string) (moduleOutcome, bool, error) {
+	args := append([]string{"list", "-mod=readonly", "-deps", "-test", `-f={{""}}`}, targets...)
+	if f, ok, err := op.resolveStudioHostDeps(ctx, "download", true, args); err != nil || !ok {
+		return f, ok, err
+	}
+	return op.checkStudioImportGuard(ctx, modRoot)
+}
+
+// resolveStudioHostDeps checks or resolves imports using the same Go target as
+// candidate verification. Both operations keep their existing module mode.
+func (op *checkOperation) resolveStudioHostDeps(ctx context.Context, step string, readOnly bool, args []string) (moduleOutcome, bool, error) {
+	env := append(slices.Clone(op.goProxyEnv), candidate.HostBuildTargetEnv()...)
+	return op.runGo(ctx, ".", step, "bridge", readOnly, env, args...)
+}
+
+// checkStudioImportGuard checks import boundaries, client signatures and
+// external mocks on the private snapshot. Preflight already checked that the
+// snapshot uses the base go.mod and that its symbolic links stay within it.
 func (op *checkOperation) checkStudioImportGuard(
 	ctx context.Context, modRoot string,
 ) (moduleOutcome, bool, error) {

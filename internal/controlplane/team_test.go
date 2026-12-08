@@ -423,7 +423,7 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 }
 
 // RecordRoleActivity updates the fixture's role snapshot after a work step.
-func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activity string, _ *BuildIdentity) func(bool, string) {
+func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activity string, _ *BuildIdentity) func(bool, string, string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, state := range f.snapshot.Roles {
@@ -437,13 +437,16 @@ func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activi
 			next.Activity = &activity
 			roles[i] = &next
 			f.snapshot.Roles = roles
-			return func(accepted bool, savedChangeID string) {
+			return func(accepted bool, savedChangeID, completedActivity string) {
 				f.mu.Lock()
 				defer f.mu.Unlock()
 				if i < len(f.snapshot.Roles) && f.snapshot.Roles[i] == &next {
 					roles := slices.Clone(f.snapshot.Roles)
 					if accepted {
 						saved := next
+						if completedActivity != "" {
+							saved.Activity = &completedActivity
+						}
 						if savedChangeID != "" {
 							saved.ActiveChangeID = &savedChangeID
 						}

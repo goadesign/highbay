@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -703,10 +704,20 @@ func (b resolvedBuild) goRun(
 	return run(cmd)
 }
 
+// HostBuildTargetEnv identifies the Go target candidate verification builds.
+// A check running in a container uses these values to resolve the same imports.
+func HostBuildTargetEnv() []string {
+	return []string{
+		"GOOS=" + runtime.GOOS,
+		"GOARCH=" + runtime.GOARCH,
+		"CGO_ENABLED=0",
+	}
+}
+
 // buildEnv fixes the offline module build environment.
 func (b resolvedBuild) buildEnv() []string {
 	spec := b.spec
-	return []string{
+	return append([]string{
 		"PATH=" + filepath.Join(spec.GOROOT, "bin") + ":/usr/bin:/bin",
 		"TMPDIR=" + spec.WorkDir,
 		"GOROOT=" + spec.GOROOT,
@@ -717,8 +728,7 @@ func (b resolvedBuild) buildEnv() []string {
 		"GOFLAGS=-mod=readonly",
 		"GOPROXY=off",
 		"GONOSUMDB=*",
-		"CGO_ENABLED=0",
-	}
+	}, HostBuildTargetEnv()...)
 }
 
 // checkInside returns an error unless the resolved moduleDir is sourceDir or

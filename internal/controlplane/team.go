@@ -42,10 +42,11 @@ type (
 		// identifies the specific registered handle so parallel Builder slots track
 		// independent activity. build identifies the worker's current build and is
 		// nil for the Architect and Skeptic. The returned callback commits the step
-		// or restores the previous accepted one if it is still current.
+		// with any completed label or restores the previous accepted step if
+		// the operation is still current.
 		RecordRoleActivity(
 			role, callerID, changeID, activity string, build *BuildIdentity,
-		) (finish func(accepted bool, savedChangeID string))
+		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,

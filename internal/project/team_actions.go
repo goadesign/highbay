@@ -109,7 +109,7 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 // still report liveness.
 func (s *Server) RecordRoleActivity(
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
-) func(bool, string) {
+) func(bool, string, string) {
 	return s.team.observed.recordRoleActivity(role, callerID, changeID, activity, build)
 }
 

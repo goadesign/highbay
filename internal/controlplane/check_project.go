@@ -434,7 +434,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckPr
 			// Run read-only Studio import boundary and external mock checks on the
 			// untouched copied snapshot after download and before go test runs.
 			if op.sliceServiceKey != "" && mod == "." {
-				if f, ok, err := op.checkStudioImportGuard(ctx, modRoot); err != nil {
+				if f, ok, err := op.checkStudioSliceInputs(ctx, modRoot, targets); err != nil {
 					return nil, op.finish(err)
 				} else if !ok {
 					failures = append(failures, f)

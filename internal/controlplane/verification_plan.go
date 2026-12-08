@@ -257,7 +257,7 @@ func (c *ControlPlane) verificationPlan(
 		return VerificationConfig{}, nil, err
 	}
 	var coverage *verifyrun.TestCoverageSnapshot
-	if selection.source == verify.TestsWritten {
+	if selection.source == verify.TestsWritten && selection.build.existingSuiteCommit() == "" {
 		coverage = testCoverageSnapshot(selection.build)
 	}
 	return cfg, coverage, nil
@@ -518,8 +518,8 @@ func (c *ControlPlane) verificationPlanForTests(
 //   - With the stored evaluator, it returns the stored plan's SuiteCommit and
 //     verify.TestsEvaluator, and needs no build.
 //   - With written-test runs, the change's build (read through ownedBuild, so
-//     an unusable build is no build) must be at revision and its tests must be
-//     accepted; it returns that accepted commit and verify.TestsWritten, or
+//     an unusable build is no build) must be at revision with its existing suite
+//     or accepted tests. It returns the selected commit and verify.TestsWritten, or
 //     refuses with no_build, or returns testsNotAccepted. verificationPlan
 //     and ApproveMerge word that refusal for their readers; ApproveMerge's
 //     second check under the lock and the saved approval's read only test
@@ -546,10 +546,11 @@ func (c *ControlPlane) testsChoice(
 		if build.RequestRevision != revision {
 			return testSelection{}, refuseNoBuild(changeID, revision, build, true)
 		}
-		if build.TestWriter.State != testsAccepted {
+		commit := build.writtenSuiteCommit()
+		if commit == "" {
 			return testSelection{}, testsNotAccepted{saved: build.TestWriter}
 		}
-		return testSelection{commit: build.TestWriter.Commit, source: verify.TestsWritten, build: build}, nil
+		return testSelection{commit: commit, source: verify.TestsWritten, build: build}, nil
 	default:
 		return testSelection{}, genhighbay.MakeNotImplemented(errVerificationUnavailable)
 	}
@@ -629,12 +630,8 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 			return verify.Plan{}, err
 		}
 	}
-	tests, err := starterLayoutAt(ctx, repoRoot, testsCommit, candidateModule, testModule, testsActor)
+	entry, err := starterSuiteCommandAt(ctx, repoRoot, testsCommit, candidateModule, testsActor)
 	if err != nil {
-		return verify.Plan{}, err
-	}
-	entry := tests.GeneratedSuiteCommand()
-	if err := requireLayoutTree(ctx, repoRoot, testsCommit, path.Join(testModule, entry), testsActor); err != nil {
 		return verify.Plan{}, err
 	}
 	if testsCommit != candidateCommit {
@@ -675,6 +672,21 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 		SuiteCommand:    entry,
 		Tests:           verify.TestsWritten,
 	}, nil
+}
+
+// starterSuiteCommandAt finds the project suite's committed generated
+// command. Both Build setup and verification use the same layout check.
+func starterSuiteCommandAt(ctx context.Context, repo, commit, serviceModule string, testsActor layoutActor) (string, error) {
+	testModule := path.Join(serviceModule, scaffold.SuiteDir)
+	layout, err := starterLayoutAt(ctx, repo, commit, serviceModule, testModule, testsActor)
+	if err != nil {
+		return "", err
+	}
+	entry := layout.GeneratedSuiteCommand()
+	if err := requireLayoutTree(ctx, repo, commit, path.Join(testModule, entry), testsActor); err != nil {
+		return "", err
+	}
+	return entry, nil
 }
 
 // starterLayoutAt reads the service module's and the test module's go.mod at

@@ -70,7 +70,7 @@ func (c *ControlPlane) approvalTarget(
 			(!build.TestWriterOnly && !allSlicesCheckedAt(*build))))) {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run did not check the current assembled candidate. Verify the current candidate before approving."))
 	}
-	if err := c.checkApprovalTestBinding(*build, target.ID == newest.ID, req.Plan); err != nil {
+	if err := c.checkApprovalTestBinding(*build, target, target.ID == newest.ID, req.Plan); err != nil {
 		return publishedBuildTarget{}, err
 	}
 	_, blocking, err := c.targetWaitingProposals(state, target.buildTarget)
@@ -89,7 +89,7 @@ func (c *ControlPlane) approvalTarget(
 // checkApprovalTestBinding compares the run with the evaluator settings or
 // the written tests accepted for its target. An eligible earlier target keeps
 // the written-test commit recorded before that target changed.
-func (c *ControlPlane) checkApprovalTestBinding(build buildFile, current bool, plan verify.Plan) error {
+func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishedBuildTarget, current bool, plan verify.Plan) error {
 	switch verifier := c.verifier.(type) {
 	case storedVerification:
 		selected := verifier.cfg.Plan
@@ -106,6 +106,12 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, current bool, p
 	case writtenTestVerification:
 		if plan.Tests != verify.TestsWritten {
 			return genhighbay.MakeUnprocessable(errors.New("The saved verification did not run the written tests. Verify again with the tests accepted for this target."))
+		}
+		if target.UsesExistingSuite {
+			if plan.SuiteCommit != target.BaseCommit || plan.BaseCommit != target.BaseCommit {
+				return genhighbay.MakeUnprocessable(errors.New("The saved verification ran a different suite. Verify again with the committed tests for this target."))
+			}
+			return nil
 		}
 		if current {
 			if build.TestWriter.State != testsAccepted {

@@ -3,6 +3,10 @@ package controlplane
 
 import genhighbay "github.com/goadesign/highbay/gen/highbay"
 
+// WaitingForBuilderAssignment is the in-flight activity for a Builder waiting
+// for changes to a version of its assignment list.
+const WaitingForBuilderAssignment = "Waiting for an assignment"
+
 // operationActivity records a work step before the endpoint starts it and
 // returns its completion callback. Polling and browsing have no step.
 type operationActivity func(Principal, string, any) func(result any, accepted bool)
@@ -54,11 +58,18 @@ func (c *ControlPlane) beginOperationActivity(
 		return nil
 	}
 	return func(result any, accepted bool) {
-		var savedChangeID string
-		if accepted && name == "propose_change" {
-			savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
+		var savedChangeID, completedActivity string
+		if accepted {
+			switch name {
+			case "propose_change":
+				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
+			case "record_brief_outcomes":
+				completedActivity = "Drafting the proposal"
+			}
 		}
-		finish(accepted, savedChangeID)
+		// The wait ends when the call returns. Restore the Builder's previous
+		// work step even if the wait returned a successful response.
+		finish(accepted && step != WaitingForBuilderAssignment, savedChangeID, completedActivity)
 	}
 }
 
@@ -82,6 +93,10 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return req.(*genhighbay.ReviseChangePayload).ChangeID, "Revising the proposal"
 	case "get_builder_assignment":
 		return req.(*genhighbay.GetBuilderAssignmentPayload).ChangeID, "Implementing the change"
+	case "wait_for_builder_assignment":
+		if version := req.(*genhighbay.WaitForBuilderAssignmentPayload).SinceVersion; version != nil && *version != "" {
+			return "", WaitingForBuilderAssignment
+		}
 	case "generate_code":
 		return "", "Generating code"
 	case "check_project":
@@ -98,7 +113,6 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests"
 	case "submit_design_review":
 		return req.(*genhighbay.SubmitDesignReviewPayload).ChangeID, "Submitting design review"
-	default:
-		return "", ""
 	}
+	return "", ""
 }
