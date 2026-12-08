@@ -1,9 +1,9 @@
 // Launch choices stay separate from each managed terminal's observed options.
 import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "../types";
-import type { AgentRole } from "./roles";
+import type { ConfigurableAgentRole } from "./roles";
 
 // AgentChoices holds an optional launch preference for each eligible role.
-export type AgentChoices = Partial<Record<AgentRole, RoleAgentChoice>>;
+export type AgentChoices = Partial<Record<ConfigurableAgentRole, RoleAgentChoice>>;
 
 // CLIENT_NAMES maps every supported coding-agent client key to its product name.
 export const CLIENT_NAMES: Readonly<Record<RoleAgentChoice["client"], string>> = {
@@ -19,7 +19,7 @@ const KNOWN_CLIENTS: readonly RoleAgentChoice["client"][] = [
 ];
 
 // ROLE_DUTIES describes each role's responsibility in the Models view.
-export const ROLE_DUTIES: Readonly<Record<AgentRole, string>> = {
+export const ROLE_DUTIES: Readonly<Record<ConfigurableAgentRole, string>> = {
   guide: "Designs flows and architecture",
   skeptic: "Reviews proposals for gaps",
   builder: "Implement services",
@@ -79,7 +79,7 @@ export function uninstalledClientTitles(agents: readonly InstalledAgentOption[])
 
 // choicesForLaunch applies the user's permission decision to the eligible clients.
 export function choicesForLaunch(
-  roles: readonly AgentRole[], choices: AgentChoices, agents: readonly InstalledAgentOption[], skip: boolean,
+  roles: readonly ConfigurableAgentRole[], choices: AgentChoices, agents: readonly InstalledAgentOption[], skip: boolean,
 ): AgentChoices {
   const launch: AgentChoices = {};
   for (const role of roles) {

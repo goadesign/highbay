@@ -70,10 +70,19 @@ observed repository class, module path, commit, and any readiness findings:
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default
   directly to adding a new service).
-- **Failing baseline or newer commit:** If baseline tests fail, select **View
-  test output** to inspect the recorded logs, commit a fix, and select **Start
-  designing** on the open request for the new commit without re-entering your
-  words or files.
+- **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
+  select **View test output** to inspect the recorded logs. You can fix the
+  tests yourself, commit, and select **Start designing** on the open request for
+  the new commit without re-entering your words or files, or select **Have
+  Highbay fix tests first** to start a dedicated repair worker in an isolated
+  branch and worktree without touching your checkout. When the repair worker
+  checks a candidate commit, Highbay runs the candidate's own tests and then
+  runs the starting commit's unmodified tests and fixtures against the candidate
+  production code. Discover shows the diff, both test results, and any changed
+  tests, fixtures, or module manifests separately so you can review and approve
+  a fast-forward merge onto your local branch (requiring explicit confirmation
+  whenever tests or fixtures changed or original tests did not pass) or discard
+  the repair without changing your branch.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline

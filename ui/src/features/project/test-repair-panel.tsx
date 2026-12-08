@@ -1,0 +1,425 @@
+// Isolated baseline test repair status, candidate review evidence, owner
+// approval gate, and paged candidate diff sheet for Discover.
+import React, { useId } from "react";
+import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
+import type { RepairCheck, RepairFileChange, TestRepair } from "../../types";
+import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
+import {
+  canDiscardTestRepair, partitionRepairFiles,
+  repairCheckSummary, repairConfirmationKey, repairConfirmationLabel,
+  repairFileChangeLabel, repairStatusSummary, requiresDeliberateRepairConfirmation,
+  type RepairDiffState,
+} from "../../domain/test-repair";
+
+export interface RepairAttentionTerminal {
+  detail: string;
+  onOpen: () => void;
+}
+
+export interface TestRepairPanelProps {
+  repair: TestRepair;
+  disabled: boolean;
+  pending: "start" | "approve" | "discard" | null;
+  error: string | null;
+  confirmedKey: string | null;
+  placement?: "above" | "below";
+  attentionTerminal?: RepairAttentionTerminal;
+  onResume: (baseCommit: string) => void;
+  onApprove: (repairID: string, candidateCommit: string) => void;
+  onDiscard: (repairID: string) => void;
+  onConfirmChange: (key: string, checked: boolean) => void;
+  onOpenDiff: (repairID: string) => void;
+  onOpenOutput: (opID: string, title: string) => void;
+  onRefresh: () => void;
+}
+
+function fileChangeBadgeVariant(change: RepairFileChange["change"]): AdoptionBadgeVariant {
+  switch (change) {
+    case "added":
+      return "success";
+    case "modified":
+      return "warning";
+    case "deleted":
+      return "destructive";
+  }
+}
+
+function RepairFileList({ files }: { files: readonly RepairFileChange[] }) {
+  return (
+    <ul className="repair-file-list">
+      {files.map((file) => (
+        <li key={`${file.change}:${file.path}`} className="repair-file-row">
+          <code>{file.path}</code>
+          <Badge variant={fileChangeBadgeVariant(file.change)}>{repairFileChangeLabel(file.change)}</Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RepairCheckCard({
+  heading,
+  kind,
+  check,
+  baseCommit,
+  outputButtonLabel,
+  outputTitle,
+  disabled,
+  onOpenOutput,
+}: {
+  heading: string;
+  kind: "candidate" | "original";
+  check: RepairCheck;
+  baseCommit: string;
+  outputButtonLabel: string;
+  outputTitle: string;
+  disabled: boolean;
+  onOpenOutput: (opID: string, title: string) => void;
+}) {
+  const summary = repairCheckSummary(check, kind, baseCommit);
+  const canViewOutput = check.state !== "running" && check.op_id !== "";
+  const buildFailedLabel = kind === "original"
+    ? "does not build against the fix"
+    : "did not build";
+  return (
+    <div className="repair-check" data-kind={kind} data-state={check.state}>
+      <div className="repair-check-head">
+        <h3>{heading}</h3>
+        <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+      </div>
+      <p className="repair-copy">{summary.detail}</p>
+      {check.build_failed_packages.length > 0 ? (
+        <ul className="repair-failure-list">
+          {check.build_failed_packages.map((pkg) => (
+            <li key={`build:${pkg}`}>
+              <code>{pkg}</code> — {buildFailedLabel}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {check.failed_packages.length > 0 ? (
+        <ul className="repair-failure-list">
+          {check.failed_packages.map((entry) => (
+            <li key={`fail:${entry.package}`}>
+              <code>{entry.package}</code>
+              {entry.failed_tests.length > 0
+                ? `: ${entry.failed_tests.join(", ")}`
+                : " — package failed"}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {canViewOutput ? (
+        <div className="repair-check-actions">
+          <LinkButton
+            variant="text"
+            disabled={disabled}
+            onClick={() => onOpenOutput(check.op_id, outputTitle)}
+          >
+            {outputButtonLabel}
+          </LinkButton>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// TestRepairPanel displays the live progress, changed-file breakdown, dual test
+// verdicts, and server-gated owner approval controls for one baseline repair.
+export function TestRepairPanel({
+  repair,
+  disabled,
+  pending,
+  error,
+  confirmedKey,
+  placement = "above",
+  attentionTerminal,
+  onResume,
+  onApprove,
+  onDiscard,
+  onConfirmChange,
+  onOpenDiff,
+  onOpenOutput,
+  onRefresh,
+}: TestRepairPanelProps) {
+  const headingID = useId();
+  const confirmID = useId();
+  const status = repairStatusSummary(repair);
+  const baseShort = shortCommit(repair.base_commit);
+  const candidate = repair.candidate;
+  const candidateShort = shortCommit(candidate?.commit);
+  const partitioned = candidate === undefined ? null : partitionRepairFiles(candidate.changed_files);
+  const hasModifiedOrDeletedTests = partitioned !== null &&
+    partitioned.tests.some((file) => file.change !== "added");
+  const confirmKey = repairConfirmationKey(repair);
+  const needsConfirmation = candidate !== undefined && requiresDeliberateRepairConfirmation(candidate);
+  const confirmed = confirmKey !== null && confirmedKey === confirmKey;
+  const canApproveNow = repair.state === "ready_for_approval" &&
+    repair.approval.type === "available" &&
+    candidate !== undefined;
+  const showUnavailableReason = repair.state === "ready_for_approval" &&
+    repair.approval.type === "unavailable";
+  const showResume = repair.worker_action !== "none";
+  const showDiscard = canDiscardTestRepair(repair);
+  const busy = disabled || pending !== null;
+  const canOpenDiff = candidate !== undefined && candidate.candidate_check.state !== "running";
+  const showTopResume = !canApproveNow && showResume;
+  const showTopDiscard = !canApproveNow && showDiscard;
+  const showTopActions = showTopResume || canOpenDiff || showTopDiscard;
+  const totalChangedFiles = candidate?.changed_files.length ?? 0;
+
+  return (
+    <section
+      className="repair-card"
+      data-placement={placement === "below" ? "below" : undefined}
+      data-state={repair.state}
+      aria-labelledby={headingID}
+    >
+      <header className="adoption-head">
+        <div className="adoption-title">
+          <h2 id={headingID}>Baseline test repair</h2>
+          <div className="adoption-meta">
+            <span>Branch <code>{repair.target_branch}</code></span>
+            {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
+            {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+            {totalChangedFiles > 0 ? (
+              <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
+            ) : null}
+          </div>
+        </div>
+        <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+      </header>
+
+      <p className="repair-copy">{status.detail}</p>
+
+      {showUnavailableReason && repair.approval.type === "unavailable" ? (
+        <Alert variant="warning">
+          <div className="repair-alert-row">
+            <span>{repair.approval.value.reason}</span>
+            <Button variant="secondary" disabled={busy} onClick={onRefresh}>
+              Check again
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {attentionTerminal === undefined ? null : (
+        <Alert variant="warning">
+          <div className="repair-alert-row">
+            <span>{attentionTerminal.detail}</span>
+            <Button variant="secondary" disabled={disabled} onClick={attentionTerminal.onOpen}>
+              Open Test repair terminal
+            </Button>
+          </div>
+        </Alert>
+      )}
+
+      {showTopActions ? (
+        <div className="adoption-actions">
+          {showTopResume ? (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => onResume(repair.base_commit)}
+            >
+              {pending === "start"
+                ? "Starting…"
+                : repair.worker_action === "retry"
+                  ? "Retry repair"
+                  : "Resume repair"}
+            </Button>
+          ) : null}
+          {canOpenDiff ? (
+            <Button
+              variant="secondary"
+              disabled={disabled}
+              onClick={() => onOpenDiff(repair.repair_id)}
+            >
+              View diff
+            </Button>
+          ) : null}
+          {showTopDiscard ? (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onDiscard(repair.repair_id)}
+            >
+              {pending === "discard" ? "Discarding…" : "Discard repair"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!canApproveNow && error !== null ? (
+        <p className="workspace-error" role="alert">{error}</p>
+      ) : null}
+
+      {candidate !== undefined ? (
+        <div className="repair-evidence">
+          <div className="repair-checks">
+            <RepairCheckCard
+              heading="Candidate tests"
+              kind="candidate"
+              check={candidate.candidate_check}
+              baseCommit={repair.base_commit}
+              outputButtonLabel="View candidate test output"
+              outputTitle="Candidate test output"
+              disabled={disabled}
+              onOpenOutput={onOpenOutput}
+            />
+            {candidate.original_test_proof === undefined ? null : (
+              <RepairCheckCard
+                heading="Original tests"
+                kind="original"
+                check={candidate.original_test_proof}
+                baseCommit={repair.base_commit}
+                outputButtonLabel="View original test output"
+                outputTitle="Original test output"
+                disabled={disabled}
+                onOpenOutput={onOpenOutput}
+              />
+            )}
+          </div>
+
+          {partitioned !== null && partitioned.tests.length > 0 ? (
+            <div
+              className="repair-file-group"
+              data-tone={hasModifiedOrDeletedTests ? "warning" : "note"}
+            >
+              <h3>Changed tests and fixtures</h3>
+              <p className="repair-copy">
+                {hasModifiedOrDeletedTests
+                  ? "This fix changed or removed existing tests or fixtures. Review the diff and original test results before approving."
+                  : "This fix added new tests or fixtures without modifying existing ones."}
+              </p>
+              <RepairFileList files={partitioned.tests} />
+            </div>
+          ) : null}
+
+          {partitioned !== null && partitioned.manifests.length > 0 ? (
+            <div className="repair-file-group" data-tone="note">
+              <h3>Module dependencies changed</h3>
+              <p className="repair-copy">
+                Module manifest files changed in this fix. Inspect the diff to confirm dependency updates are expected.
+              </p>
+              <RepairFileList files={partitioned.manifests} />
+            </div>
+          ) : null}
+
+          {partitioned !== null && partitioned.production.length > 0 ? (
+            <div className="repair-file-group">
+              <h3>Changed production files</h3>
+              <RepairFileList files={partitioned.production} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {canApproveNow && needsConfirmation && confirmKey !== null ? (
+        <label className="repair-confirm" htmlFor={confirmID}>
+          <Checkbox
+            id={confirmID}
+            checked={confirmed}
+            disabled={busy}
+            onChange={(event) => onConfirmChange(confirmKey, event.currentTarget.checked)}
+          />
+          <span>{repairConfirmationLabel(candidate)}</span>
+        </label>
+      ) : null}
+
+      {canApproveNow && error !== null ? (
+        <p className="workspace-error" role="alert">{error}</p>
+      ) : null}
+
+      {canApproveNow ? (
+        <div className="adoption-actions">
+          <Button
+            variant="primary"
+            disabled={busy || (needsConfirmation && !confirmed)}
+            onClick={() => onApprove(repair.repair_id, candidate.commit)}
+          >
+            {pending === "approve" ? "Merging fix…" : "Approve and merge fix"}
+          </Button>
+          {showDiscard ? (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onDiscard(repair.repair_id)}
+            >
+              {pending === "discard" ? "Discarding…" : "Discard repair"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export interface RepairDiffDialogProps {
+  diff: RepairDiffState;
+  latestCandidateCommit: string | undefined;
+  disabled: boolean;
+  onClose: () => void;
+  onLoadMore: () => void;
+  onReload: () => void;
+}
+
+// RepairDiffDialog displays bounded pages of one candidate commit's saved diff,
+// guarding against cross-candidate pagination when a newer candidate arrives.
+export function RepairDiffDialog({
+  diff,
+  latestCandidateCommit,
+  disabled,
+  onClose,
+  onLoadMore,
+  onReload,
+}: RepairDiffDialogProps) {
+  const commitShort = shortCommit(diff.candidateCommit ?? undefined);
+  const candidateMoved = latestCandidateCommit !== undefined &&
+    diff.candidateCommit !== null &&
+    latestCandidateCommit !== diff.candidateCommit;
+  const stale = diff.staleCandidate || candidateMoved;
+
+  return (
+    <ModalDialog
+      id="workspace-repair-diff"
+      open={diff.open}
+      title="Repair diff"
+      variant="sheet"
+      onClose={onClose}
+    >
+      {commitShort === undefined ? null : (
+        <p className="adoption-output-meta">
+          Candidate commit <code>{commitShort}</code>
+        </p>
+      )}
+      {stale ? (
+        <Alert variant="warning">
+          <div className="repair-alert-row">
+            <span>A newer candidate commit was checked. Reload to inspect the current diff.</span>
+            <Button variant="secondary" disabled={disabled || diff.loading} onClick={onReload}>
+              Reload current diff
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+      {diff.error !== null && !stale ? (
+        <p className="workspace-error" role="alert">{diff.error}</p>
+      ) : null}
+      {diff.loading && diff.text === "" ? (
+        <p role="status">Loading repair diff…</p>
+      ) : diff.text !== "" ? (
+        <pre className="adoption-output-pre">{diff.text}</pre>
+      ) : diff.error === null ? (
+        <p className="adoption-baseline-copy">No diff lines were returned for this candidate.</p>
+      ) : null}
+      {!stale && diff.nextCursor !== undefined ? (
+        <div className="adoption-actions">
+          <Button variant="secondary" disabled={disabled || diff.loading} onClick={onLoadMore}>
+            {diff.loading ? "Loading…" : "Load more diff"}
+          </Button>
+        </div>
+      ) : null}
+    </ModalDialog>
+  );
+}

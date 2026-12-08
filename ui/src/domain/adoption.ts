@@ -1,7 +1,8 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BriefDelivery, RepositoryFinding, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
+  BriefDelivery, RepositoryFinding, RepositoryInspection, TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
+import { repairRowLabel } from "./test-repair";
 
 export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
 
@@ -17,6 +18,7 @@ export interface BaselineSummary {
 
 export interface BaselineOutputState {
   open: boolean;
+  title: string;
   opID: string | null;
   loading: boolean;
   text: string;
@@ -202,7 +204,7 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: baseline.message ??
-          `Baseline tests failed on commit ${checkedShort}. Fix the failing tests, commit your changes, and run the baseline check again.`,
+          `Baseline tests failed on commit ${checkedShort}. Have Highbay fix them on an isolated branch for your review, or fix them yourself, commit, and check again.`,
         stale: false,
       };
     case "setup_failed":
@@ -231,6 +233,7 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
 export function deliveryRowLabel(
   change: Pick<WorkspaceChange, "state" | "delivery" | "action">,
   adoption: WorkspaceAdoption | undefined,
+  testRepair?: TestRepair,
 ): string | undefined {
   if (change.state === "proposal") return undefined;
   const currentCommit = adoption?.repository.commit;
@@ -245,10 +248,13 @@ export function deliveryRowLabel(
   if (change.delivery === undefined) return "Starting the Architect";
   if (change.action === "retry") return "Needs retry";
   switch (change.delivery.state) {
-    case "queued":
+    case "queued": {
+      const repairLabel = repairRowLabel(testRepair);
+      if (repairLabel !== undefined) return repairLabel;
       if (adoption?.next === "fix_tests") return "Fix baseline tests";
       if (adoption?.next === "resolve_findings") return "Action needed";
       return "Waiting for baseline";
+    }
     case "sending":
       return "Sending to Architect";
     case "sent":

@@ -43,17 +43,18 @@ export function ModalDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDialogElement>();
   const pressedOutsideRef = useRef(false);
+  const notifiedCloseRef = useRef(true);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    pressedOutsideRef.current = false;
     const dialog = dialogRef.current;
     if (dialog === null) {
       return;
     }
     if (open) {
       if (!dialog.open) {
+        pressedOutsideRef.current = false;
         if (typeof dialog.showModal === "function") {
           try {
             dialog.showModal();
@@ -63,31 +64,46 @@ export function ModalDialog({
         } else {
           dialog.setAttribute("open", "");
         }
+        notifiedCloseRef.current = false;
       }
-    } else if (dialog.open) {
-      if (typeof dialog.close === "function") {
-        dialog.close();
-      } else {
-        dialog.removeAttribute("open");
+    } else {
+      pressedOutsideRef.current = false;
+      notifiedCloseRef.current = true;
+      if (dialog.open) {
+        if (typeof dialog.close === "function") {
+          dialog.close();
+        } else {
+          dialog.removeAttribute("open");
+        }
       }
     }
-  }, [open]);
+  });
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) {
       return;
     }
-    const handleClose = () => {
-      // A close event may arrive after the same dialog has been opened again.
-      if (dialog.open) return;
-      dialog.returnValue = "";
+    const notifyClose = () => {
+      if (notifiedCloseRef.current) return;
+      notifiedCloseRef.current = true;
       onCloseRef.current();
+    };
+    const handleClose = () => {
+      dialog.returnValue = "";
+      // A queued close event from an earlier Escape or dialog.close() may
+      // arrive after the dialog was already dismissed or reopened.
+      if (dialog.open) return;
+      notifyClose();
     };
     const handleCancel = (event: Event) => {
       if (!dismissible || dialog.querySelector("[data-radix-popper-content-wrapper]") !== null) {
         event.preventDefault();
+        return;
       }
+      // Notify React synchronously on Escape so reopening the same dialog
+      // immediately afterward cannot be wiped out by the queued close event.
+      notifyClose();
     };
     dialog.addEventListener("close", handleClose);
     dialog.addEventListener("cancel", handleCancel);

@@ -115,6 +115,10 @@
   background: var(--success-soft);
   color: var(--success);
 }
+.role-avatar[data-role="test_repair"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
 
 /* Shared Primitives */
 

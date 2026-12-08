@@ -9,7 +9,7 @@ import {
   installedClient,
   type AgentChoices,
 } from "../../domain/launch-choices";
-import { ROLE_TITLES, formatSenderName, type AgentRole } from "../../domain/roles";
+import { ROLE_TITLES, formatSenderName, type ConfigurableAgentRole } from "../../domain/roles";
 import { AgentChoiceFields, Button } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
@@ -24,14 +24,14 @@ interface ModelsViewProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onRefresh: () => void;
-  onChoice: (role: AgentRole, choice: RoleAgentChoice) => void;
-  onSave: (role: AgentRole, choice: RoleAgentChoice) => void;
-  onStart: (role: AgentRole, service?: string, choice?: RoleAgentChoice) => void;
+  onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
+  onSave: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
+  onStart: (role: ConfigurableAgentRole, service?: string, choice?: RoleAgentChoice) => void;
   onRestart: (role: TeamRoleState, choice?: RoleAgentChoice) => void;
   onLimit: (limit: number) => void;
 }
 
-function roleStatusSummary(role: AgentRole, instances: readonly TeamRoleState[]): {
+function roleStatusSummary(role: ConfigurableAgentRole, instances: readonly TeamRoleState[]): {
   label: string;
   running: boolean;
 } {
@@ -73,12 +73,12 @@ export function ModelsView({
   onLimit,
 }: ModelsViewProps) {
   const agents = options?.agents ?? [];
-  const groups: { title: string; roles: readonly AgentRole[] }[] = [
+  const groups: { title: string; roles: readonly ConfigurableAgentRole[] }[] = [
     { title: "Design and independent review", roles: ["guide", "skeptic"] },
     { title: "Build and independent verification", roles: options?.build_roles ?? ["builder", "test_writer"] },
   ];
 
-  function resolveChoice(role: AgentRole): RoleAgentChoice | undefined {
+  function resolveChoice(role: ConfigurableAgentRole): RoleAgentChoice | undefined {
     return draft[role] ?? team.saved_choices[role] ?? options?.suggested_choices[role];
   }
 
@@ -176,7 +176,7 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => onStart(item.role, item.service_key, selected)}
+                                  onClick={() => onStart(role, item.service_key, selected)}
                                 >
                                   Start {label}
                                 </Button>

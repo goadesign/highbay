@@ -15,12 +15,16 @@ interface AdoptionPanelProps {
   disabled: boolean;
   startingBaseline: boolean;
   baselineError: string | null;
+  canStartRepair?: boolean;
+  startingRepair?: boolean;
+  repairError?: string | null;
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
   requestSaved?: boolean;
   placement?: "above" | "below";
   onRunBaseline: (commit: string) => void;
-  onOpenOutput: (opID: string) => void;
+  onStartRepair?: (commit: string) => void;
+  onOpenOutput: (opID: string, title?: string) => void;
   onRefresh: () => void;
 }
 
@@ -31,11 +35,15 @@ export function AdoptionPanel({
   disabled,
   startingBaseline,
   baselineError,
+  canStartRepair = false,
+  startingRepair = false,
+  repairError = null,
   primaryBaselineAction = false,
   hideServiceNotice = false,
   requestSaved = false,
   placement = "above",
   onRunBaseline,
+  onStartRepair,
   onOpenOutput,
   onRefresh,
 }: AdoptionPanelProps) {
@@ -101,7 +109,17 @@ export function AdoptionPanel({
           </div>
           <p className="adoption-baseline-copy">{summary.detail}</p>
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
+          {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           <div className="adoption-actions">
+            {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
+              <Button
+                variant="primary"
+                disabled={disabled || startingRepair}
+                onClick={() => onStartRepair(currentCommit)}
+              >
+                {startingRepair ? "Starting repair…" : "Have Highbay fix tests first"}
+              </Button>
+            ) : null}
             {canRunBaseline && currentCommit !== undefined ? (
               <Button
                 variant={primaryBaselineAction ? "primary" : "secondary"}
@@ -115,7 +133,7 @@ export function AdoptionPanel({
               <Button
                 variant={next === "fix_tests" ? "secondary" : "ghost"}
                 disabled={disabled}
-                onClick={() => onOpenOutput(baseline.op_id)}
+                onClick={() => onOpenOutput(baseline.op_id, "Baseline check output")}
               >
                 {baseline.state === "tests_failed" ? "View test output" : "View check output"}
               </Button>
@@ -230,7 +248,7 @@ export function BaselineOutputDialog({ output, disabled, onClose, onLoadMore }: 
     <ModalDialog
       id="workspace-baseline-output"
       open={output.open}
-      title="Baseline check output"
+      title={output.title}
       variant="sheet"
       onClose={onClose}
     >

@@ -127,7 +127,7 @@ interface TerminalPaneProps {
   labelledByTab: boolean;
   onConsumeAutoFocus: () => void;
   onCreateTicket: (role: AgentRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
-  onRestart: (role: AgentRole) => void;
+  onRestart?: (role: AgentRole) => void;
   onFocusEscape: () => void;
 }
 
@@ -518,6 +518,7 @@ export function TerminalPane({
       roleState.state === "error";
     const shouldOfferManualStart =
       canStart &&
+      onRestart !== undefined &&
       (role === "guide" ||
         roleState?.state === "error" ||
         roleState?.assignment === "unread" ||
@@ -540,13 +541,15 @@ export function TerminalPane({
             ? `Status is currently unavailable for ${ROLE_TITLES[role]}.`
             : !canStart
             ? `${ROLE_TITLES[role]} is connected from your editor session.`
+            : role === "test_repair"
+            ? "Test repair starts from Discover when baseline tests fail."
             : role === "guide"
             ? "Architect has no terminal yet."
             : shouldOfferManualStart
             ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`
             : `${ROLE_TITLES[role]} starts automatically when a build needs it.`}
         </p>
-        {shouldOfferManualStart ? (
+        {shouldOfferManualStart && onRestart !== undefined ? (
           <Button
             variant="secondary"
             disabled={disabled || restarting}

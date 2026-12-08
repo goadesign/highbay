@@ -7,14 +7,16 @@ import {
 } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
+import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { BriefSourceRead, SubmittedBrief, TeamMessage, TeamRoleState, TeamSnapshot, WorkspaceAdoption } from "../../types";
+import type { BriefSourceRead, SubmittedBrief, TeamMessage, TeamRoleState, TeamSnapshot, TestRepair, WorkspaceAdoption } from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
   adoption?: WorkspaceAdoption;
+  testRepair?: TestRepair;
   adoptionPanel?: React.ReactNode;
   savedServiceSelector?: React.ReactNode;
   team: TeamSnapshot | null;
@@ -43,6 +45,7 @@ interface BriefViewProps {
 export function BriefView({
   brief,
   adoption,
+  testRepair,
   adoptionPanel,
   savedServiceSelector,
   team,
@@ -68,7 +71,7 @@ export function BriefView({
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const delivery = brief.delivery;
-  const adoptionPending = adoption !== undefined && !isUnblockedNewWorkspace(adoption);
+  const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = adoption?.repository.commit;
   const currentCommitShort = shortCommit(currentCommit);
   const staleDelivery = delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
@@ -76,6 +79,7 @@ export function BriefView({
   const waitingOnAdoption = adoptionPending && (
     canStartSaved ||
     (!read && (
+      isActiveTestRepair(testRepair) ||
       delivery === undefined ||
       delivery.state === "queued" ||
       delivery.state === "retry" ||
@@ -113,23 +117,25 @@ export function BriefView({
             ? "Request sent to the Architect"
             : delivery?.state === "retry" && !staleDelivery
               ? "Could not confirm delivery to the Architect"
-              : waitingOnAdoption && adoption !== undefined
-                ? adoption.next === "wait_for_baseline"
-                  ? "Checking baseline tests before starting"
-                  : adoption.next === "fix_tests"
-                    ? "Fix failing baseline tests before starting"
-                    : adoption.next === "run_baseline"
-                      ? "Run baseline tests before starting"
-                      : adoption.next === "resolve_findings"
-                        ? "Resolve repository blockers before starting"
-                        : "Sending your request to the Architect…"
-                : offline
-                  ? "Project channel is offline"
-                  : !running
-                    ? "Waiting to start the Architect"
-                    : architect?.state === "starting"
-                      ? "Starting the Architect…"
-                      : "Architect is reading your request";
+              : waitingOnAdoption && isActiveTestRepair(testRepair)
+                ? repairHeadingForBrief(testRepair)
+                : waitingOnAdoption && adoption !== undefined
+                  ? adoption.next === "wait_for_baseline"
+                    ? "Checking baseline tests before starting"
+                    : adoption.next === "fix_tests"
+                      ? "Fix failing baseline tests before starting"
+                      : adoption.next === "run_baseline"
+                        ? "Run baseline tests before starting"
+                        : adoption.next === "resolve_findings"
+                          ? "Resolve repository blockers before starting"
+                          : "Sending your request to the Architect…"
+                  : offline
+                    ? "Project channel is offline"
+                    : !running
+                      ? "Waiting to start the Architect"
+                      : architect?.state === "starting"
+                        ? "Starting the Architect…"
+                        : "Architect is reading your request";
 
   const statusText = activity.length > 0
     ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")

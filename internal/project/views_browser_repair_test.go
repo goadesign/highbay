@@ -1,0 +1,243 @@
+//go:build browser && (darwin || linux)
+
+// This file verifies the isolated baseline test repair journey in real Chromium:
+// failed baseline -> start repair -> real isolated worker commit & check ->
+// review candidate tests, original tests, changed tests/fixtures, and paged
+// diff sheet -> deliberate owner confirmation -> fast-forward merge onto main.
+package project
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/verify/candidate"
+)
+
+// checkTestRepairInBrowser drives Discover from a failing baseline check
+// through isolated worker repair, diff and dual-output inspection, deliberate
+// confirmation gating, and exact fast-forward approval onto the project branch.
+func checkTestRepairInBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
+	require.NoError(t, err)
+
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/orders\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/orders"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "internal/calc/testdata"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/orders/main.go"), []byte("package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":0\", nil) }\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc.go"), []byte("package calc\nfunc Total(a, b int) int { return a - b }\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc_test.go"), []byte("package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/testdata/case.json"), []byte("{\"expected\":5}\n"), 0o600))
+	runBrowserGit(t, repo, "init", "--initial-branch=main")
+	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
+	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
+	runBrowserGit(t, repo, "add", "go.mod", "cmd/orders/main.go", "internal/calc/calc.go", "internal/calc/calc_test.go", "internal/calc/testdata/case.json")
+	runBrowserGit(t, repo, "commit", "-m", "Initial Go module with failing test")
+
+	helperDir := t.TempDir()
+	helperScript := filepath.Join(helperDir, "repair_helper.cjs")
+	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const readline = require("node:readline");
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.once("line", (line) => {
+  rl.close();
+  const spec = JSON.parse(line);
+  let output = "";
+  let result = null;
+  if (spec.tool === "run_baseline_check") {
+    output = "--- FAIL: TestTotal (0.00s)\n    calc_test.go:3: wrong\nFAIL\texample.com/orders/internal/calc\n";
+    result = { baseline: { state: "tests_failed", message: "Go tests failed in the selected module." } };
+  } else if (spec.tool === "check_test_repair") {
+    output = "ok  \texample.com/orders/internal/calc\t0.01s\n";
+    result = { repair: { OpID: spec.op_id, State: "passed", FailedPackages: [], BuildFailedPackages: [] } };
+  } else if (spec.tool === "check_original_repair_tests") {
+    output = "--- FAIL: TestOriginalContract (0.00s)\nFAIL\texample.com/orders/internal/legacy [build failed]\n";
+    result = {
+      repair: {
+        OpID: spec.op_id,
+        State: "build_failed",
+        FailedPackages: [{ Package: "example.com/orders/internal/calc", FailedTests: ["TestOriginalContract"] }],
+        BuildFailedPackages: ["example.com/orders/internal/legacy"],
+      },
+    };
+  } else {
+    result = { error: { message: "unexpected check tool: " + spec.tool } };
+  }
+  const raw = Buffer.from(output, "utf8");
+  fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
+  fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  process.stdin.destroy();
+  process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
+});
+`), 0o600))
+
+	vp := startViewsProject(t, controlplane.Options{
+		WorkspaceDir:     repo,
+		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
+		Checker:          candidate.NewContainerRunner(),
+		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript) },
+		CheckTimeout:     time.Minute,
+	})
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/worker-submit-repair" {
+			// Locate the real CallerTestRepair credential registered by StartTestRepairWorker.
+			vp.state.mu.Lock()
+			var handle string
+			for h, rec := range vp.state.Record.Agents {
+				if rec.Role == string(controlplane.CallerTestRepair) {
+					handle = h
+					break
+				}
+			}
+			vp.state.mu.Unlock()
+			if handle == "" {
+				http.Error(w, "no active test_repair agent registered", http.StatusConflict)
+				return
+			}
+			tokenBytes, err := os.ReadFile(vp.state.AgentFile(handle))
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			token := strings.TrimSpace(string(tokenBytes))
+			assignReq, err := http.NewRequestWithContext(r.Context(), http.MethodGet, vp.state.Origin()+"/workspace/adoption/repair-assignment", nil)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			assignReq.Header.Set("Authorization", "Bearer "+token)
+			assignResp, err := http.DefaultClient.Do(assignReq)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			body, err := io.ReadAll(assignResp.Body)
+			if closeErr := assignResp.Body.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil || assignResp.StatusCode != http.StatusOK {
+				http.Error(w, "assignment failed: "+string(body), http.StatusInternalServerError)
+				return
+			}
+			var assignment struct {
+				Folder string `json:"folder"`
+			}
+			if err := json.Unmarshal(body, &assignment); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			// Edit production code, test, fixture, and manifest inside the isolated worktree.
+			edits := map[string]string{
+				"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n",
+				"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
+				"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
+				"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
+			}
+			for rel, content := range edits {
+				if err := os.WriteFile(filepath.Join(assignment.Folder, rel), []byte(content), 0o600); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
+			gitAdd := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "add", "go.mod", "internal/calc/calc.go", "internal/calc/calc_test.go", "internal/calc/testdata/case.json")
+			if out, err := gitAdd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			gitCommit := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "commit", "-m", "Fix baseline calculation and update test fixture")
+			if out, err := gitCommit.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			revParse := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "rev-parse", "HEAD")
+			commitOut, err := revParse.CombinedOutput()
+			if err != nil {
+				http.Error(w, string(commitOut), http.StatusInternalServerError)
+				return
+			}
+			candidateCommit := strings.TrimSpace(string(commitOut))
+			checkReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, vp.state.Origin()+"/workspace/adoption/repair-assignment/check", nil)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			checkReq.Header.Set("Authorization", "Bearer "+token)
+			checkResp, err := http.DefaultClient.Do(checkReq)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			checkBody, err := io.ReadAll(checkResp.Body)
+			if closeErr := checkResp.Body.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil || checkResp.StatusCode != http.StatusAccepted {
+				http.Error(w, "check failed: "+string(checkBody), http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(w).Encode(map[string]string{"candidate_commit": candidateCommit}); err != nil {
+				t.Errorf("encode candidate commit: %v", err)
+			}
+			return
+		}
+		upstream.ServeHTTP(w, r)
+	})
+	vp.handler.Store(&routed)
+
+	link, err := vp.link()
+	require.NoError(t, err)
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools:         browser.devtools,
+		Origin:           vp.state.Origin(),
+		Link:             link,
+		TestRepair:       true,
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NotNil(t, facts.TestRepair)
+	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Have Highbay fix tests first after baseline failure")
+	assert.True(t, facts.TestRepair.WorkingShown, "starting repair did not show the active Fixing tests state")
+	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
+	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")
+	assert.True(t, facts.TestRepair.OriginalOutputOpened, "View original test output did not open the original test output sheet")
+	assert.True(t, facts.TestRepair.DiffOpened, "View diff did not open the candidate repair diff sheet")
+	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
+	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
+	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")
+	for _, r := range facts.TestRepair.Responsive {
+		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
+	}
+	require.NotEmpty(t, facts.TestRepair.CandidateCommit)
+	headCmd := exec.CommandContext(t.Context(), "git", "-C", repo, "rev-parse", "HEAD")
+	headOut, err := headCmd.CombinedOutput()
+	require.NoError(t, err, string(headOut))
+	assert.Equal(t, facts.TestRepair.CandidateCommit, strings.TrimSpace(string(headOut)),
+		"approving the repair must fast-forward the real local branch to the exact checked candidate commit")
+	statusCmd := exec.CommandContext(t.Context(), "git", "-C", repo, "status", "--porcelain")
+	statusOut, err := statusCmd.CombinedOutput()
+	require.NoError(t, err, string(statusOut))
+	assert.Empty(t, strings.TrimSpace(string(statusOut)), "project worktree must stay clean after repair merge")
+	browser.stopAndCheck(t)
+}

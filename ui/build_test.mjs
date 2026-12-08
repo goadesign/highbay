@@ -1047,7 +1047,30 @@ test("Discover views derive manual actions strictly from server brief.action and
     onStartSavedBrief: noop,
     onSendBrief: noop,
     composer: null,
-    adoption: { state: { startingBaseline: false, baselineError: null, output: { open: false, opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null } }, runBaseline: noop, openOutput: noop, closeOutput: noop, loadMoreOutput: noop, resetSession: noop },
+    adoption: {
+      state: {
+        startingBaseline: false,
+        baselineError: null,
+        repairPending: null,
+        repairError: null,
+        confirmedRepairKey: null,
+        output: { open: false, title: "Baseline check output", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
+        diff: { open: false, repairID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+      },
+      runBaseline: noop,
+      openOutput: noop,
+      closeOutput: noop,
+      loadMoreOutput: noop,
+      startTestRepair: noop,
+      approveTestRepair: noop,
+      discardTestRepair: noop,
+      setRepairConfirmed: noop,
+      openRepairDiff: noop,
+      loadMoreRepairDiff: noop,
+      reloadRepairDiff: noop,
+      closeRepairDiff: noop,
+      resetSession: noop,
+    },
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
@@ -1080,4 +1103,560 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.ok(unscopedBlockedHtml.includes("No serving entry point found"),
     "WorkspaceStageBody must keep the no-entrypoint notice visible when no service picker or saved service is present");
+});
+
+test("baseline test repair helpers, controller pagination, and review UI enforce exact-candidate approval and separate proof sections", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      require: (id) => {
+        if (id === "react") return React;
+        if (id === "react/jsx-runtime") return jsxRuntime;
+        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+        return uiRequire(id);
+      },
+    });
+    return module.exports;
+  };
+  const {
+    canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
+    repairConfirmationKey, repairHeadingForBrief, repairRowLabel,
+    requiresDeliberateRepairConfirmation,
+  } = bundleModule("src/domain/test-repair.ts");
+  const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
+  const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
+  const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
+  const { TestRepairPanel, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+
+  const repairID = "11111111111111111111111111111111";
+  const baseCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const candCommitA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const candCommitB = "cccccccccccccccccccccccccccccccccccccccc";
+  const candOp = "22222222222222222222222222222222";
+  const origOp = "33333333333333333333333333333333";
+  const failedAdoption = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: baseCommit,
+      dirty: false,
+      module_path: "example.com/orders",
+      main_packages: ["cmd/orders"],
+      findings: [],
+    },
+    baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: baseCommit, module_path: "example.com/orders", state: "tests_failed" },
+    next: "fix_tests",
+  };
+  const pureProdCandidate = {
+    commit: candCommitA,
+    changed_files: [{ path: "internal/orders/price.go", change: "modified", category: "production" }],
+    candidate_check: { op_id: candOp, state: "passed", failed_packages: [], build_failed_packages: [] },
+    original_test_proof: { op_id: origOp, state: "passed", failed_packages: [], build_failed_packages: [] },
+  };
+  const editedTestsCandidate = {
+    commit: candCommitA,
+    changed_files: [
+      { path: "internal/orders/price.go", change: "modified", category: "production" },
+      { path: "internal/orders/price_test.go", change: "modified", category: "test" },
+      { path: "internal/orders/testdata/case.json", change: "deleted", category: "test" },
+      { path: "go.mod", change: "modified", category: "manifest" },
+    ],
+    candidate_check: { op_id: candOp, state: "passed", failed_packages: [], build_failed_packages: [] },
+    original_test_proof: {
+      op_id: origOp,
+      state: "build_failed",
+      failed_packages: [{ package: "example.com/orders/internal/orders", failed_tests: ["TestDiscount"] }],
+      build_failed_packages: ["example.com/orders/internal/billing"],
+    },
+  };
+  const readyRepair = {
+    repair_id: repairID,
+    base_commit: baseCommit,
+    target_branch: "main",
+    state: "ready_for_approval",
+    worker_action: "none",
+    candidate: editedTestsCandidate,
+    approval: { type: "available", value: {} },
+  };
+
+  // Domain helper invariants.
+  assert.equal(isActiveTestRepair(undefined), false);
+  assert.equal(isActiveTestRepair({ ...readyRepair, state: "merged" }), false);
+  assert.equal(isActiveTestRepair({ ...readyRepair, state: "discarded" }), false);
+  assert.equal(isActiveTestRepair(readyRepair), true);
+  assert.equal(canStartTestRepair(failedAdoption, undefined), true);
+  assert.equal(canStartTestRepair(failedAdoption, readyRepair), false);
+  assert.equal(canStartTestRepair(failedAdoption, { ...readyRepair, state: "discarded" }), true);
+
+  const grouped = partitionRepairFiles(editedTestsCandidate.changed_files);
+  assert.equal(grouped.production.length, 1);
+  assert.equal(grouped.tests.length, 2);
+  assert.equal(grouped.manifests.length, 1);
+  assert.equal(requiresDeliberateRepairConfirmation(pureProdCandidate), false);
+  assert.equal(requiresDeliberateRepairConfirmation(editedTestsCandidate), true);
+  assert.notEqual(
+    repairConfirmationKey(readyRepair),
+    repairConfirmationKey({ ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } }),
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "none", delivery: { commit: baseCommit, state: "queued" } },
+      failedAdoption,
+      readyRepair,
+    ),
+    "Review test fix",
+  );
+
+  // AdoptionPanel exposes Have Highbay fix tests first only when canStartRepair is true.
+  const canStartHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: failedAdoption,
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    canStartRepair: true,
+    onRunBaseline: () => {},
+    onStartRepair: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(canStartHtml.includes("Have Highbay fix tests first"));
+  const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: failedAdoption,
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    canStartRepair: false,
+    onRunBaseline: () => {},
+    onStartRepair: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(activeRepairAdoptionHtml.includes("Have Highbay fix tests first"), false);
+
+  // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
+  // Module dependencies changed distinct, labels build failures clearly, and
+  // gates Approve on explicit confirmation bound to the exact candidate commit.
+  const unconfirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: readyRepair,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(unconfirmedHtml.includes("Candidate tests"));
+  assert.ok(unconfirmedHtml.includes("Original tests"));
+  assert.ok(unconfirmedHtml.includes("Changed tests and fixtures"));
+  assert.ok(unconfirmedHtml.includes("Module dependencies changed"));
+  assert.ok(unconfirmedHtml.includes("Changed production files"));
+  assert.ok(unconfirmedHtml.includes("does not build against the fix"));
+  assert.ok(unconfirmedHtml.includes("TestDiscount"));
+  assert.ok(unconfirmedHtml.includes("View candidate test output"));
+  assert.ok(unconfirmedHtml.includes("View original test output"));
+  assert.ok(unconfirmedHtml.includes("View diff"));
+  assert.ok(
+    unconfirmedHtml.indexOf("View diff") < unconfirmedHtml.indexOf("Candidate tests"),
+    "View diff must appear immediately after the review status, before the evidence blocks",
+  );
+  assert.ok(
+    unconfirmedHtml.indexOf("Changed production files") < unconfirmedHtml.indexOf("Approve and merge fix"),
+    "Approve and merge fix must stay below the reviewed evidence",
+  );
+  assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
+    "Approve must stay disabled until the owner checks deliberate confirmation");
+
+  const confirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: readyRepair,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: repairConfirmationKey(readyRepair),
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(confirmedHtml, /<button(?![^>]*disabled)[^>]*>Approve and merge fix<\/button>/,
+    "Approve must enable once the exact candidate commit confirmation is checked");
+
+  // Switching to a newer candidate commit invalidates the old confirmation key.
+  const movedCandidateHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: { ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: repairConfirmationKey(readyRepair),
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(movedCandidateHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
+    "a newer candidate commit must invalidate confirmation from an earlier commit");
+
+  // Pure production fix with passing original tests needs no checkbox friction.
+  const pureProdHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: { ...readyRepair, candidate: pureProdCandidate },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(pureProdHtml.includes("Changed tests and fixtures"), false);
+  assert.equal(pureProdHtml.includes('type="checkbox"'), false);
+  assert.match(pureProdHtml, /<button(?![^>]*disabled)[^>]*>Approve and merge fix<\/button>/);
+
+  // Production-only edits whose original tests failed or failed to build still
+  // require deliberate confirmation before Approve enables.
+  const divergedProdOnlyCandidate = {
+    ...pureProdCandidate,
+    original_test_proof: {
+      op_id: "0123456789abcdef0123456789abcde4",
+      state: "failed",
+      failed_packages: [{ package: "example.com/app/internal/pricing", failed_tests: ["TestDiscount"] }],
+      build_failed_packages: [],
+    },
+  };
+  const divergedProdOnlyRepair = { ...readyRepair, candidate: divergedProdOnlyCandidate };
+  assert.equal(requiresDeliberateRepairConfirmation(divergedProdOnlyCandidate), true);
+  assert.equal(
+    requiresDeliberateRepairConfirmation({
+      ...divergedProdOnlyCandidate,
+      original_test_proof: {
+        ...divergedProdOnlyCandidate.original_test_proof,
+        state: "build_failed",
+        failed_packages: [],
+        build_failed_packages: ["example.com/app/internal/pricing"],
+      },
+    }),
+    true,
+  );
+  const divergedProdOnlyUnconfirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: divergedProdOnlyRepair,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(divergedProdOnlyUnconfirmedHtml.includes("Changed tests and fixtures"), false);
+  assert.ok(divergedProdOnlyUnconfirmedHtml.includes('type="checkbox"'),
+    "a diverged original proof with no test-file changes must still require deliberate confirmation");
+  assert.ok(divergedProdOnlyUnconfirmedHtml.includes("I reviewed the diff and why the original tests did not pass."));
+  assert.match(divergedProdOnlyUnconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
+    "Approve must stay disabled until the owner acknowledges why original tests did not pass");
+  const divergedProdOnlyConfirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: divergedProdOnlyRepair,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: repairConfirmationKey(divergedProdOnlyRepair),
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(divergedProdOnlyConfirmedHtml, /<button(?![^>]*disabled)[^>]*>Approve and merge fix<\/button>/);
+
+  // Moved branch / unavailable approval omits Approve, shows the server's exact
+  // reason, and keeps evidence + Discard available.
+  const unavailableReason = "the project branch moved since this repair started; the checked repair is still available to inspect";
+  const unavailableHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: { ...readyRepair, approval: { type: "unavailable", value: { reason: unavailableReason } } },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: repairConfirmationKey(readyRepair),
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(unavailableHtml.includes("Approve and merge fix"), false,
+    "unavailable approval must never render an Approve button");
+  assert.ok(unavailableHtml.includes(unavailableReason));
+  assert.ok(
+    unavailableHtml.indexOf(unavailableReason) < unavailableHtml.indexOf("Candidate tests"),
+    "the specific unavailable-approval reason must appear with the status before the evidence blocks",
+  );
+  assert.ok(
+    unavailableHtml.indexOf("View diff") < unavailableHtml.indexOf("Candidate tests"),
+    "View diff must appear before retained evidence when approval is unavailable",
+  );
+  assert.ok(
+    unavailableHtml.indexOf("Discard repair") < unavailableHtml.indexOf("Candidate tests"),
+    "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
+  );
+
+  // Interrupted repair with retained candidate evidence puts Resume, View diff,
+  // and Discard alongside the status before the retained evidence when the
+  // server reports worker_action: "resume".
+  const interruptedWithCandidateHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: {
+      ...readyRepair,
+      state: "interrupted",
+      worker_action: "resume",
+      approval: { type: "unavailable", value: { reason: "repair interrupted" } },
+    },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(
+    interruptedWithCandidateHtml.indexOf("Resume repair") < interruptedWithCandidateHtml.indexOf("Candidate tests"),
+    "Resume repair must appear alongside the interrupted status before retained evidence",
+  );
+  assert.ok(
+    interruptedWithCandidateHtml.indexOf("View diff") < interruptedWithCandidateHtml.indexOf("Candidate tests"),
+    "View diff must appear alongside Resume repair before retained evidence",
+  );
+  assert.ok(
+    interruptedWithCandidateHtml.indexOf("Discard repair") < interruptedWithCandidateHtml.indexOf("Candidate tests"),
+    "Discard repair must appear alongside Resume repair before retained evidence",
+  );
+
+  // Server-owned worker_action drives Resume/Retry directly, including an ended
+  // worker while state is still "working", and hides Resume when worker_action is "none".
+  const endedWorkingRepair = {
+    ...readyRepair,
+    state: "working",
+    worker_action: "resume",
+    candidate: undefined,
+    approval: { type: "unavailable", value: { reason: "repair still in progress" } },
+  };
+  assert.equal(repairHeadingForBrief(endedWorkingRepair), "Baseline test repair needs attention");
+  assert.equal(repairRowLabel(endedWorkingRepair), "Test fix needs attention");
+  const endedWorkingHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: endedWorkingRepair,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(endedWorkingHtml.includes("Worker stopped"));
+  assert.ok(endedWorkingHtml.includes("Resume repair"));
+  assert.equal(endedWorkingHtml.includes("Fixing tests"), false);
+
+  const runningWorkingRepair = { ...endedWorkingRepair, worker_action: "none" };
+  assert.equal(repairHeadingForBrief(runningWorkingRepair), "Fixing failing baseline tests before starting");
+  assert.equal(repairRowLabel(runningWorkingRepair), "Fixing baseline tests");
+  const runningWorkingHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: runningWorkingRepair,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(runningWorkingHtml.includes("Fixing tests"));
+  assert.equal(runningWorkingHtml.includes("Resume repair"), false);
+
+  const setupFailedRetryHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: { ...endedWorkingRepair, state: "setup_failed", worker_action: "retry" },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(setupFailedRetryHtml.includes("Retry repair"));
+
+  const blockedInterruptedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: { ...endedWorkingRepair, state: "interrupted", worker_action: "none" },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(blockedInterruptedHtml.includes("Resume repair"), false);
+  assert.equal(blockedInterruptedHtml.includes("Retry repair"), false);
+
+  // Controller diff pagination appends same-candidate pages and refuses cross-candidate
+  // cursors without concatenating diffs from two different candidates.
+  const calls = [];
+  let refreshes = 0;
+  let responses = [
+    { ok: true, result: { candidate_commit: candCommitA, text: "diff page 1\n", next_cursor: "cur-1" } },
+    { ok: true, result: { candidate_commit: candCommitA, text: "diff page 2\n", next_cursor: "cur-2" } },
+    { ok: false, status: 422, kind: "server", message: "open the current candidate's diff again" },
+  ];
+  const controller = createAdoptionController({
+    request: async (op, payload) => {
+      calls.push({ op, payload });
+      return responses.shift();
+    },
+    refresh: async () => { refreshes += 1; return true; },
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  controller.openRepairDiff(repairID);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.diff.text, "diff page 1\n");
+  assert.equal(controller.state.diff.candidateCommit, candCommitA);
+
+  controller.loadMoreRepairDiff();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.diff.text, "diff page 1\ndiff page 2\n");
+  assert.equal(controller.state.diff.staleCandidate, false);
+
+  controller.loadMoreRepairDiff();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.diff.text, "diff page 1\ndiff page 2\n", "422 stale cursor must never corrupt diff text");
+  assert.equal(controller.state.diff.staleCandidate, true);
+  assert.equal(controller.state.diff.nextCursor, undefined);
+  assert.equal(refreshes, 1);
+
+  // RepairDiffDialog hides Load more diff and offers Reload current diff when stale.
+  const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
+    diff: {
+      open: true,
+      repairID,
+      candidateCommit: candCommitA,
+      loading: false,
+      text: "diff page 1\n",
+      nextCursor: "cur-1",
+      error: null,
+      staleCandidate: false,
+    },
+    latestCandidateCommit: candCommitB,
+    disabled: false,
+    onClose: () => {},
+    onLoadMore: () => {},
+    onReload: () => {},
+  }));
+  assert.ok(staleDiffHtml.includes("Reload current diff"));
+  assert.equal(staleDiffHtml.includes("Load more diff"), false);
+
+  // Discover links to the Test repair terminal only when the worker needs attention.
+  assert.equal(unconfirmedHtml.includes("Open Test repair terminal"), false,
+    "quiet running/review repair cards must not add an extra terminal button");
+  const attentionHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair: { ...readyRepair, state: "working", worker_action: "none", candidate: undefined },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    attentionTerminal: { detail: "Test repair worker: Sign-in needed.", onOpen: () => {} },
+    onResume: () => {},
+    onApprove: () => {},
+    onDiscard: () => {},
+    onConfirmChange: () => {},
+    onOpenDiff: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(attentionHtml.includes("Open Test repair terminal"));
+  assert.ok(attentionHtml.includes("Sign-in needed"));
+
+  // Browser terminal ticket mint always forwards exact agent_handle from TeamRoleState.
+  const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+  const ticketCalls = [];
+  const agentsCtrl = createAgentsController({
+    request: async (op, payload) => {
+      ticketCalls.push({ op, payload });
+      return { ok: true, result: { ticket: "ticket-1234567890abcdef", expires_at: "2026-12-08T23:00:00Z" } };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  const minted = await agentsCtrl.createTerminalTicket(
+    {
+      role: "test_repair",
+      handle: "repair-111111111111111111111111",
+      state: "working",
+      attention: "none",
+      assignment: "unread",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+    new AbortController().signal,
+  );
+  assert.equal(minted.ok, true);
+  assert.equal(ticketCalls.length, 1);
+  assert.equal(ticketCalls[0].op, "create_terminal_ticket");
+  assert.equal(ticketCalls[0].payload.role, "test_repair");
+  assert.equal(ticketCalls[0].payload.agent_handle, "repair-111111111111111111111111");
+  assert.equal(ticketCalls[0].payload.service_key, undefined);
 });
