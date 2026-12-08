@@ -302,6 +302,8 @@ export function WorkspaceOverlays({
                   words={agentsState.channelWords}
                   files={agentsState.channelFiles}
                   focusSeq={agentsState.focusComposerSeq}
+                  readingPosition={agentsState.channelReading}
+                  onRememberReading={agents.rememberChannelReading}
                   busy={agentsState.sendingMessage}
                   disabled={disabled || agentsState.channelReadError !== null}
                   message={agentsState.channelError}

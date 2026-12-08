@@ -165,8 +165,8 @@ export function LiveTeamCard({
   // Newest-first ordering so the latest agent update is always right at the top.
   const visible = messages
     .filter((item) => item.sender_role !== "service")
-    .slice(-5)
-    .reverse();
+    .reverse()
+    .filter((item, index) => index < 5 || expandedIDs.has(item.id));
   if (visible.length === 0 && heartbeat === undefined) return null;
   const agents = new Map(roles.map((role) => [role.handle, role]));
 

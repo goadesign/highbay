@@ -691,6 +691,7 @@ button.workspace-link:disabled {
   .workspace-nav { gap: 2px; }
   .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) { padding: 0 5px; font-size: 12.5px; }
   .workspace-crew { padding: 0 6px; font-size: 12.5px; }
+  .workspace-run-stop { font-size: 0; gap: 0; }
 }
 
 @media (pointer: coarse) {

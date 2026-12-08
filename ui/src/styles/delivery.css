@@ -49,7 +49,7 @@
 .brief-field-actions {
   display: flex;
   justify-content: start;
-  padding: 4px 10px 8px;
+  margin-block-start: var(--s2);
 }
 
 .brief-submit,
@@ -157,7 +157,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: var(--s2) var(--s4);
 }
 
 .project-band {

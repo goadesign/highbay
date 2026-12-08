@@ -144,7 +144,8 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   // A second use of the same link is refused and reported without erasing the active tab's stored session.
   const reused = await openPage(origin, { link: input.first, storage: page.win.localStorage });
   await until(() => reused.$("#highbay-link-used"), "a used link was not reported");
-  expect(reused.text("#highbay-link-used").includes("already used"), "the used link was not reported plainly");
+  expect(reused.text("#highbay-signed-out-title") === "This sign-in link was already used or expired.",
+    "the rejected link did not name both possible causes");
   expectRecovery(reused, "#highbay-signed-out");
   expect(reused.win.location.hash === "", "a refused link stayed in the address");
   expect(reused.win.localStorage.getItem("highbay.session") !== null, "a refused link erased an active stored session");

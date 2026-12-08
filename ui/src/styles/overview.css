@@ -395,19 +395,6 @@
   list-style: none;
 }
 
-.overview-step-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-inline-size: 100%;
-}
-.overview-step-item + .overview-step-item::before {
-  content: "→";
-  color: var(--faint);
-  font-size: 12px;
-  flex: none;
-}
-
 .overview-step {
   position: relative;
   inline-size: 168px;

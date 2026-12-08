@@ -368,25 +368,36 @@ agents.click();
 const messages = () => page.$$(".workspace-messages > li");
 await until(() => messages().length === 20, "opening a long channel did not start with the latest messages");
 expect(messages()[0].textContent.includes("221") && messages().at(-1).textContent.includes("240"), "the latest message window is wrong");
-const transcript = page.$(".workspace-transcript");
-Object.defineProperty(transcript, "scrollHeight", { get: () => messages().length * 40 });
-Object.defineProperty(transcript, "clientHeight", { value: 200 });
+let transcript = page.$(".workspace-transcript");
+function measureTranscript(pane) {
+  Object.defineProperty(pane, "scrollHeight", { get: () => messages().length * 40 });
+  Object.defineProperty(pane, "clientHeight", { value: 200 });
+}
+measureTranscript(transcript);
 await until(() => page.$(".workspace-transcript button"), "the channel omitted earlier messages");
 page.$(".workspace-transcript button").click();
 await until(() => messages().length === 40, "the earlier messages did not open");
 transcript.scrollTop = 160;
 transcript.dispatchEvent(new page.win.Event("scroll"));
+page.$('button[aria-label="Close Agents"]').click();
+await until(() => !page.$("#highbay-agents"), "the Agents dock did not close");
+agents.click();
+await until(() => page.$(".workspace-transcript"), "the Project channel did not reopen");
+transcript = page.$(".workspace-transcript");
+measureTranscript(transcript);
+expect(transcript.scrollTop === 160 && messages()[0].textContent.includes("201"), "reopening the dock lost the reader's place");
+expect(page.$(".channel-jump button"), "the channel did not offer a way back to the latest message");
 const conversationReads = () => page.sent("GET", "/team/conversation").length;
 const originalReadCount = conversationReads();
 await control(origin, "act", { key: "role-started" });
 await until(() => page.$('.workspace-channel-agents button[title="Open Skeptic terminal"]'), "the updated agent did not appear");
 expect(conversationReads() === originalReadCount, "the unrelated workspace change reread the conversation");
 await control(origin, "act", { key: "new-message" });
-await until(() => page.$$(".workspace-channel button").some((button) => button.textContent === "1 new message"),
+await until(() => page.$(".channel-jump button")?.textContent === "Jump to latest · 1 new",
   "the channel did not show a new-message control while reading earlier messages");
 expect(conversationReads() === originalReadCount + 1, "the new conversation version did not fetch the transcript once");
 expect(transcript.scrollTop === 160 && messages()[0].textContent.includes("201"), "the new reply displaced the reader");
-page.$$(".workspace-channel button").find((button) => button.textContent === "1 new message").click();
+page.$(".channel-jump button").click();
 await until(() => messages().length === 20 && messages().at(-1).textContent.includes("ready for review"),
   "jumping to the latest message did not restore the short message window");
 const latest = messages().at(-1);
@@ -810,7 +821,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Sender:     "guide-1",
 			SenderRole: "guide",
 			Target:     fixtureTeamChannel,
-			Text:       "Drafted **checkout rollback** flows and C4 boundaries.",
+			Text:       "Drafted **checkout rollback** flows and C4 boundaries.\n\nThe responder sees the approval step.",
 			Mentions:   []*genhighbay.TeamMessageMention{},
 			SentAtMs:   1_700_000_001_000,
 		},
@@ -874,19 +885,20 @@ expect(callout.textContent.includes("Skeptic") && callout.textContent.includes("
 expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
   "the Agents bar button did not show its attention indicator");
 
-// LiveTeamCard orders newest-first (Skeptic seq 3 at index 0, Architect seq 2 at index 1) and formats **bold**.
+// LiveTeamCard keeps the other messages newest-first and formats **bold**.
 const lines = page.$$(".live-team-line");
-expect(lines.length === 3, "expected 3 live team activity rows, got " + lines.length);
-expect(lines[0].textContent.includes("Skeptic") && lines[1].textContent.includes("Architect"),
+expect(lines.length === 2 && !page.text(".live-team-card").includes("Sev-1 canary"),
+  "the activity card duplicated the question in the stage banner");
+expect(lines[0].textContent.includes("Architect") && lines[1].textContent.includes("Builder"),
   "LiveTeamCard was not ordered newest-first");
 expect(!lines[0].textContent.includes("**") && !lines[1].textContent.includes("**") &&
-  lines[1].querySelector("strong")?.textContent !== undefined,
+  lines[0].querySelector("strong")?.textContent !== undefined,
   "LiveTeamCard leaked raw Markdown ** asterisks");
 const expand = lines[0].querySelector(".live-team-toggle");
 expect(expand !== null && expand.getAttribute("aria-expanded") === "false", "multi-line row had no expand toggle");
 expand.click();
 await until(() => lines[0].querySelector(".live-team-expanded") &&
-  lines[0].textContent.includes("Option B: auto-rollback canaries under 5 minutes."),
+  lines[0].textContent.includes("The responder sees the approval step."),
   "expanding LiveTeamCard row did not reveal full Markdown");
 
 // Inline row-request correction on a Proposal flow lane (no #workspace-design-note modal).

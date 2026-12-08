@@ -14,7 +14,7 @@ interface BriefComposerProps {
   architect: string | undefined;
   launchOptions: React.ReactNode;
   onWords: (words: string) => void;
-  onFiles: (files: File[]) => void;
+  onFiles: (files: File[], missingNames: string[]) => void;
   onSubmit: () => void;
 }
 
@@ -27,14 +27,14 @@ export function BriefComposer({
   const [fileError, setFileError] = useState<string | null>(null);
   const pending = draft.attempted;
   const disallowEditing = saving || pending;
-  const filesNeedReattaching = files.length < draft.fileNames.length;
-  const canSubmit = !disabled && !saving && (pending || draft.words.trim() !== "");
+  const missingNames = namesNotAttached(draft.fileNames, files);
+  const canSubmit = !disabled && !saving && (pending || draft.words.trim() !== "" && missingNames.length === 0);
 
   function addFiles(picked: File[]) {
     if (disallowEditing) return;
     const error = attachmentError(files, picked);
     setFileError(error);
-    if (error === null) onFiles([...files, ...picked]);
+    if (error === null) onFiles([...files, ...picked], namesNotAttached(missingNames, picked));
   }
 
   return (
@@ -67,10 +67,10 @@ export function BriefComposer({
             }
           }}
         />
-        {filesNeedReattaching && !pending ? (
+        {missingNames.length > 0 && !pending ? (
           <div className="brief-file-message">
-            <p role="status">Attach these files again to include them: {draft.fileNames.join(", ")}.</p>
-            <Button type="button" variant="ghost" onClick={() => onFiles([])}>Remove missing files</Button>
+            <p role="status">Attach these files again to include them: {missingNames.join(", ")}.</p>
+            <Button type="button" variant="ghost" disabled={disallowEditing} onClick={() => onFiles(files, [])}>Remove missing files</Button>
           </div>
         ) : null}
         {files.length > 0 ? (
@@ -80,22 +80,22 @@ export function BriefComposer({
                 <span>{file.name} <small>{formatBytes(file.size)}</small></span>
                 <Button type="button" variant="ghost" disabled={disallowEditing}
                   aria-label={`Remove ${file.name}`}
-                  onClick={() => onFiles(files.filter((_, current) => index !== current))}>
+                  onClick={() => onFiles(files.filter((_, current) => index !== current), missingNames)}>
                   Remove
                 </Button>
               </li>
             ))}
           </ul>
         ) : null}
-        <div className="brief-field-actions">
-          <FileInput ref={input} hidden multiple onChange={(event) => {
-            addFiles(Array.from(event.currentTarget.files ?? []));
-            event.currentTarget.value = "";
-          }} />
-          <Button variant="ghost" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
-            Attach files
-          </Button>
-        </div>
+      </div>
+      <div className="brief-field-actions">
+        <FileInput ref={input} hidden multiple onChange={(event) => {
+          addFiles(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }} />
+        <Button variant="ghost" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
+          Attach files
+        </Button>
       </div>
       {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
       {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
@@ -108,4 +108,14 @@ export function BriefComposer({
       {pending ? null : launchOptions}
     </form>
   );
+}
+
+// namesNotAttached counts each recovered file against one saved name.
+function namesNotAttached(names: readonly string[], files: readonly File[]): string[] {
+  const missing = [...names];
+  for (const file of files) {
+    const index = missing.indexOf(file.name);
+    if (index !== -1) missing.splice(index, 1);
+  }
+  return missing;
 }

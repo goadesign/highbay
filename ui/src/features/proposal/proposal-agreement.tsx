@@ -38,7 +38,7 @@ export function ProposalAgreement({
   </>;
   const ready = state === "ready";
   const reviewing = state === "skeptic_running";
-  const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? "primary" : "ghost"} disabled={disabled} onClick={onHold}>
+  const hold = !ready || onHold === undefined ? null : <Button variant={prominent && holdFirst ? "primary" : "ghost"} disabled={disabled} onClick={onHold}>
     Agree for after this build
   </Button>;
   const preferHold = holdFirst && hold !== null;

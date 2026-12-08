@@ -124,14 +124,15 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
       </WorkspaceLink>}</h3>
       {result.agreements.length < 2 || group.changes.length === 0 ? null :
         <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
-      <ul>
+      <ul className="evidence-cases">
         {group.scenarios.map(({ scenario, explanation }) => {
           const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
           const reason = scenario.error ?? problems[0];
           const resultText = reason !== undefined ? reason : scenario.outcome === "passed" ? explanation
             : explanation === undefined ? undefined : `Test covers: ${explanation}`;
           return <li key={scenario.id} data-outcome={scenario.outcome}>
-            <span>{scenarioOutcome(scenario)}</span>
+            <Icon name={scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "warn" : "info"} />
+            <span className="highbay-visually-hidden">{scenarioOutcome(scenario)}</span>
             <div>
               <p>{resultText ?? <code>{scenario.id}</code>}</p>
               {preview || resultText === undefined ? null : <small>{scenario.id}</small>}

@@ -7,7 +7,7 @@ export type SignedOutReason = "no-link" | "link-used" | "link-failed";
 
 // SignedOutView gives the person the same routes to reopen the project from any browser.
 export function SignedOutView({ reason, message }: { reason: SignedOutReason; message: string }) {
-  const heading = reason === "link-used" ? "This sign-in link was already used."
+  const heading = reason === "link-used" ? "This sign-in link was already used or expired."
     : reason === "link-failed" ? "Highbay could not open this link." : "Open this project in Highbay";
   return (
     <>
@@ -19,7 +19,7 @@ export function SignedOutView({ reason, message }: { reason: SignedOutReason; me
           <h1 id="highbay-signed-out-title">{heading}</h1>
           {reason === "link-used" ? (
             <p id="highbay-link-used" className="recovery-notice" role="alert">
-              This link was already used or expired. Each Highbay link opens a browser session once, or expires after two minutes.
+              Each Highbay link opens a browser session once, or expires after two minutes.
               If this project is already open in this browser, open <code>/views</code> without <code>#link=</code>.
             </p>
           ) : null}

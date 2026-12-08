@@ -61,6 +61,10 @@ export function ProposalView({
   const [answersOpen, setAnswersOpen] = useState(false);
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
+  const submittedRequest = <details className="proposal-request">
+    <summary>Your request</summary>
+    {original}
+  </details>;
   const decision = snapshot.decisions.find((item) => item.key === decisionKey);
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
   const flow = snapshot.flows.find((item) => item.key === (decision?.flow_key ?? flowKey));
@@ -311,7 +315,7 @@ export function ProposalView({
               <WorkspaceLink variant="quiet" address={designAddress({ kind: "overview", flowKey: questionFlow.key })}
                 onNavigate={onNavigate}>Read the whole flow <Icon name="arrow" /></WorkspaceLink>
             </>
-          ) : original}
+          ) : submittedRequest}
         </StageRail>
         {modals}
       </WorkspaceStage>
@@ -382,7 +386,7 @@ export function ProposalView({
           metadata={metadataItems}
           activity={activity}
           boundary={boundary}
-          original={original}
+          original={submittedRequest}
         />
         {modals}
       </WorkspaceStage>
@@ -500,8 +504,8 @@ export function ProposalView({
           </section>
         )}
       </StageLead>
-      <StageRail title="Your request" label="Submitted request">
-        {original}
+      <StageRail label="Submitted request">
+        {submittedRequest}
       </StageRail>
       {modals}
     </WorkspaceStage>

@@ -268,13 +268,13 @@
   grid-column: 1 / -1;
   width: 100%;
   margin: 0 0 var(--s5);
-  padding: 12px 16px;
+  padding: var(--s2) var(--s3);
   border: 1px solid var(--accent-border);
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow), inset 3px 0 0 var(--accent);
   display: grid;
-  gap: 8px;
+  gap: var(--s1);
 }
 
 main:where([data-layout="split"], [data-layout="project"]) > .agent-you-callout {
@@ -683,4 +683,14 @@ main:where([data-layout="walk"], [data-layout="inspect"]) > .agent-you-callout {
   font-size: 13px;
   line-height: 1.45;
   color: var(--muted);
+}
+.proposal-request summary {
+  width: fit-content;
+  color: var(--accent);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.proposal-request[open] summary {
+  margin-block-end: var(--s2);
 }

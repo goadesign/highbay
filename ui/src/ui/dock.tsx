@@ -72,8 +72,7 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
           </button>
         </header>
         {tabs.map((tab) => (
-          <Tabs.Content className="ui-dock-content" key={tab.id} value={tab.id}
-            forceMount hidden={tab.id !== value}>{tab.content}</Tabs.Content>
+          <Tabs.Content className="ui-dock-content" key={tab.id} value={tab.id}>{tab.content}</Tabs.Content>
         ))}
       </Tabs.Root>
     </aside>

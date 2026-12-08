@@ -169,7 +169,7 @@ export function BuildChannelActivity({
       singleServiceKey={singleServiceKey}
       heartbeatActive={working !== undefined}
       heartbeat={working === undefined ? undefined : <span>{working}</span>}
-      actionLabel="Project channel"
+      actionLabel="Open Project channel"
       onOpenChannel={onOpenChannel}
       onOpenTerminal={onOpenTerminal}
       onReplyMessage={onReplyMessage}

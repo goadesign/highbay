@@ -438,6 +438,7 @@ export function AgentChoiceFields({
 
 interface LaunchChoicesBoxProps {
   roles: readonly AgentRole[];
+  runningArchitect?: boolean;
   choices: AgentChoices;
   agents: readonly InstalledAgentOption[];
   skipPermissions: boolean;
@@ -451,7 +452,7 @@ interface LaunchChoicesBoxProps {
 // LaunchChoicesBox discloses what a start will launch and the effect of its
 // permission setting. It only changes the draft; the page submits the choices.
 export function LaunchChoicesBox({
-  roles, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
+  roles, runningArchitect, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
   if (roles.length === 0) return null;
   const effects: string[] = [];
@@ -464,14 +465,14 @@ export function LaunchChoicesBox({
     }
   }
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
-  const groupPrefix = isDesignGroup ? "Design team:" : roles.length === 1 && roles[0] === "builder" ? "Build agent:" : "Build team:";
+  const groupPrefix = isDesignGroup ? "Design agents:" : roles.length === 1 && roles[0] === "builder" ? "Build agent:" : "Build team:";
   const summaries = roles.flatMap((role) => {
     const choice = choices[role];
-    return choice === undefined ? [] : [{
-      role,
-      text: `${role === "builder" ? roles.length === 1 ? "Builder" : "Builders" : ROLE_TITLES[role]} (${describeClientAndModel(choice, agents)})`,
-    }];
+    return choice === undefined ? [] : [
+      `${role === "builder" ? roles.length === 1 ? "Builder" : "Builders" : ROLE_TITLES[role]} (${describeClientAndModel(choice, agents)})`,
+    ];
   });
+  if (runningArchitect && !roles.includes("guide")) summaries.unshift("Architect (running)");
   let permissionSummary = "";
   if (effects.length > 0) {
     permissionSummary = skipPermissions ? ", skipping permission prompts" : ", asking for permissions";
@@ -482,7 +483,7 @@ export function LaunchChoicesBox({
     <div className="model-launch">
       <span className="model-launch-summary">
         {summaries.length > 0
-          ? `${groupPrefix} ${summaries.map((item) => item.text).join(" and ")}${permissionSummary}`
+          ? `${groupPrefix} ${summaries.join(" and ")}${permissionSummary}`
           : groupPrefix.slice(0, -1)}
       </span>
       <span className="model-launch-sep" aria-hidden="true">·</span>
