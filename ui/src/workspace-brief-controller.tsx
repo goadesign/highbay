@@ -9,7 +9,7 @@ import {
   resolveServiceSelection, shortCommit, type AdoptionService,
 } from "./domain/adoption";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
-import type { AgentRole } from "./domain/roles";
+import type { ConfigurableAgentRole } from "./domain/roles";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -84,7 +84,7 @@ export function createBriefController(host: BriefControllerHost) {
 
   function launchPlan() {
     const guide = host.getTeam()?.roles.find((role) => role.role === "guide");
-    const roles: AgentRole[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
+    const roles: ConfigurableAgentRole[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
     const choices: AgentChoices = {
       guide: state.draft.architectChoice ?? host.agents.state.options?.suggested_choices.guide,
       skeptic: state.draft.skepticChoice ?? host.agents.state.options?.suggested_choices.skeptic,

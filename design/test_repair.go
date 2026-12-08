@@ -1,0 +1,243 @@
+// This file declares first-use baseline repair and its isolated worker tools.
+package design
+
+import (
+	. "goa.design/goa-ai/dsl"
+	. "goa.design/goa/v3/dsl"
+)
+
+// TestRepairID identifies one owner's attempt to fix a failing baseline.
+var TestRepairID = Type("TestRepairID", String, func() {
+	Description("Server-issued identifier for one baseline test repair.")
+	Pattern("^[0-9a-f]{32}$")
+})
+
+// TestRepairState reports progress through one isolated repair.
+var TestRepairState = Type("TestRepairState", String, func() {
+	Description("The repair is preparing its working copy, waiting for worker edits, checking, ready for approval, interrupted, merging, or settled.")
+	Enum("preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed")
+})
+
+// RepairWorkerAction identifies what the owner can do to start the same worker again.
+var RepairWorkerAction = Type("RepairWorkerAction", String, func() {
+	Description("Resume an interrupted or ended repair worker, retry failed preparation, or wait when neither action is available.")
+	Enum("none", "resume", "retry")
+})
+
+// RepairFileChange describes the path an owner can inspect in the candidate diff.
+var RepairFileChange = Type("RepairFileChange", func() {
+	Description("A changed path in the selected module, relative to its root at the starting commit.")
+	Attribute("path", String, "Module-relative path of the changed file.", func() { MinLength(1) })
+	Attribute("change", String, "How this path differs from the starting commit.", func() {
+		Enum("added", "modified", "deleted")
+	})
+	Attribute("category", String, "Whether the changed path is production, a Go test or fixture, or a dependency manifest.", func() {
+		Enum("production", "test", "manifest")
+	})
+	Required("path", "change", "category")
+})
+
+// RepairCheckStatus tells the worker whether the repository check completed.
+var RepairCheckStatus = Type("RepairCheckStatus", func() {
+	Description("State and output identity for one test run against a fixed repair candidate.")
+	Attribute("op_id", String, "Identifier to pass to read_check_output.", func() { Pattern("^[0-9a-f]{32}$") })
+	Attribute("state", String, "Result of the check or the reason it could not produce a complete verdict.", func() {
+		Enum("running", "passed", "failed", "build_failed", "setup_failed", "interrupted")
+	})
+	Attribute("message", String, "Brief outcome or recovery instruction, when the check has stopped.", func() { MaxLength(2000) })
+	Required("op_id", "state")
+})
+
+// TestPackageFailure identifies a package that failed when its test binary ran.
+var TestPackageFailure = Type("TestPackageFailure", func() {
+	Description("A package whose test binary ran and failed, and the failing tests, examples, or subtests reported by Go.")
+	Attribute("package", String, "Import path named in the Go test result.", func() { MinLength(1) })
+	Attribute("failed_tests", ArrayOf(String), "Failing test names. Empty when Go reports only a package failure.")
+	Required("package", "failed_tests")
+})
+
+// RepairCheck exposes the package-level evidence the owner sees before approval.
+var RepairCheck = Type("RepairCheck", func() {
+	Description("A repair check with the failing tests and packages reported by Go.")
+	Extend(RepairCheckStatus)
+	Attribute("failed_packages", ArrayOf(TestPackageFailure), "Packages that ran and failed.")
+	Attribute("build_failed_packages", ArrayOf(String), "Test packages that could not build against the checked source.")
+	Required("failed_packages", "build_failed_packages")
+})
+
+// RepairCandidate binds the reviewed diff and both test results to one commit.
+var RepairCandidate = Type("RepairCandidate", func() {
+	Description("One exact candidate commit, its changes, and the test evidence Highbay has collected for it.")
+	Attribute("commit", RepositoryCommit, "Candidate commit the owner approves after reading the diff.")
+	Attribute("changed_files", ArrayOf(RepairFileChange), "All changed paths, including added or removed tests, fixtures, and manifests.")
+	Attribute("candidate_check", RepairCheck, "Go test results using the candidate's own tests.")
+	Attribute("original_test_proof", RepairCheck, "Results using the starting commit's original tests and fixtures. Absent until candidate tests pass.")
+	Required("commit", "changed_files", "candidate_check")
+})
+
+// RepairApprovalAvailable means the exact checked commit is ready to approve.
+var RepairApprovalAvailable = Type("RepairApprovalAvailable", func() {
+	Description("Highbay can apply this candidate to the original local branch if the owner approves it now.")
+})
+
+// RepairApprovalUnavailable explains why a stored repair cannot be approved now.
+var RepairApprovalUnavailable = Type("RepairApprovalUnavailable", func() {
+	Description("The current checkout or repair evidence prevents approval.")
+	Attribute("reason", String, "What the owner can do before approving or starting a different repair.")
+	Required("reason")
+})
+
+// TestRepair is the owner's saved repair and its current ability to land.
+var TestRepair = Type("TestRepair", func() {
+	Description("One isolated attempt to fix the selected module's failing baseline tests.")
+	Attribute("repair_id", TestRepairID, "Identifier for reading the diff, approving, or discarding this repair.")
+	Attribute("base_commit", RepositoryCommit, "Starting commit with the failed baseline.")
+	Attribute("target_branch", String, "Local branch checked out when the owner started the repair.")
+	Attribute("state", TestRepairState, "Progress of the isolated repair.")
+	Attribute("worker_action", RepairWorkerAction, "Action available now for this repair using Start test repair with its starting commit.")
+	Attribute("message", String, "Current detail or recovery instruction when Highbay cannot continue.")
+	Attribute("candidate", RepairCandidate, "The latest candidate and its test evidence, once checked.")
+	OneOf("approval", "Whether the owner can approve the checked candidate now.", func() {
+		TypeName("RepairApproval")
+		Attribute("available", RepairApprovalAvailable)
+		Attribute("unavailable", RepairApprovalUnavailable)
+	})
+	Required("repair_id", "base_commit", "target_branch", "state", "worker_action", "approval")
+})
+
+// RepairDiffPage contains one page of the exact candidate diff being reviewed.
+var RepairDiffPage = Type("RepairDiffPage", func() {
+	Description("One bounded page of changes between the repair's starting and candidate commits.")
+	Attribute("candidate_commit", RepositoryCommit, "Candidate these diff bytes describe.")
+	Attribute("text", String, "Page of the diff from the starting commit.")
+	Attribute("next_cursor", String, "Cursor for the next page of this same candidate's diff.")
+	Required("candidate_commit", "text")
+})
+
+// TestRepairProgress gives the repair worker bounded check status and output IDs.
+var TestRepairProgress = Type("TestRepairProgress", func() {
+	Description("The durable state of this worker's repair and the latest checks it can read.")
+	Attribute("state", TestRepairState, "Progress of this worker's repair.")
+	Attribute("candidate_commit", RepositoryCommit, "Commit the latest check tested, if any.")
+	Attribute("candidate_check", RepairCheckStatus, "Status of the candidate's test run.")
+	Attribute("original_test_proof", RepairCheckStatus, "Status of the original test run against the candidate.")
+	Required("state")
+})
+
+// TestRepairAssignment tells this worker which copy and failing baseline it owns.
+var TestRepairAssignment = Type("TestRepairAssignment", func() {
+	Description("The isolated working copy, failed baseline, and check progress of the repair assigned to this worker.")
+	Attribute("folder", String, "Absolute module folder of this repair's isolated worktree.")
+	Attribute("branch", String, "Local repair branch where the worker commits its changes.")
+	Attribute("baseline", BaselineCheck, "Failed starting-commit baseline. Its operation ID opens the captured Go output.")
+	Attribute("progress", TestRepairProgress, "The latest check status for this worker.")
+	Required("folder", "branch", "baseline", "progress")
+})
+
+// testRepairMethods declares the owner's explicit transitions and the worker's
+// access to its own attempt.
+func testRepairMethods() {
+	Method("start_test_repair", func() {
+		Description("Start an isolated repair for the selected module's failed baseline. Highbay binds the current local branch and commit and prepares a separate worker copy.")
+		Payload(func() {
+			Attribute("commit", RepositoryCommit, "Current commit whose saved baseline failed.")
+			Required("commit")
+		})
+		Result(TestRepair)
+		Error("conflict", ErrorResult, "The repository changed or an attempt is already active.")
+		Error("unprocessable", ErrorResult, "The current repository has no failed baseline that can be repaired.")
+		Error("unavailable", ErrorResult, "The server cannot start a repair while shutting down.")
+		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
+		HTTP(func() {
+			POST("/workspace/adoption/repairs")
+			Response(StatusAccepted)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+			Response("not_implemented", StatusNotImplemented)
+		})
+	})
+	Method("approve_test_repair", func() {
+		Description("Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.")
+		Payload(func() {
+			Attribute("repair_id", TestRepairID, "The repair whose candidate the owner reviewed.")
+			Attribute("candidate_commit", RepositoryCommit, "Exact checked commit reviewed with its diff and test evidence.")
+			Required("repair_id", "candidate_commit")
+		})
+		Result(TestRepair)
+		Error("not_found", ErrorResult, "The requested repair does not exist.")
+		Error("conflict", ErrorResult, "The checked candidate or the starting branch changed.")
+		Error("unprocessable", ErrorResult, "The repair does not have complete passing candidate evidence or the project's worktree is dirty.")
+		Error("unavailable", ErrorResult, "The complete diff is unavailable or the project server is stopping.")
+		HTTP(func() {
+			POST("/workspace/adoption/repairs/{repair_id}/approve")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("discard_test_repair", func() {
+		Description("Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.")
+		Payload(func() {
+			Attribute("repair_id", TestRepairID, "The owner's attempt to discard.")
+			Required("repair_id")
+		})
+		Result(TestRepair)
+		Error("not_found", ErrorResult, "The requested repair does not exist.")
+		Error("conflict", ErrorResult, "The repair is being applied to the project branch or has already merged.")
+		HTTP(func() {
+			POST("/workspace/adoption/repairs/{repair_id}/discard")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+	Method("get_test_repair_diff", func() {
+		Description("Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.")
+		Payload(func() {
+			Attribute("repair_id", TestRepairID, "The repair to inspect.")
+			Attribute("cursor", String, "Next cursor from an earlier page. Omit for the first page.", func() { MaxLength(512) })
+			Required("repair_id")
+		})
+		Result(RepairDiffPage)
+		Error("not_found", ErrorResult, "The repair has no candidate diff.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to an earlier candidate. Open the diff again.")
+		Error("unavailable", ErrorResult, "The candidate's complete diff is still being recorded or needs to be checked again.")
+		HTTP(func() {
+			GET("/workspace/adoption/repairs/{repair_id}/diff")
+			Param("cursor")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("get_test_repair_assignment", func() {
+		Description("Read the working copy and failed baseline assigned to the authenticated repair worker. Waits for an active repair check to finish or for the caller to cancel.")
+		Result(TestRepairAssignment)
+		Error("not_found", ErrorResult, "This credential has no active test repair.")
+		Tool("get_test_repair_assignment", "Read the isolated folder, branch, and failed baseline for your repair. Use the baseline operation ID with read_check_output before editing.")
+		HTTP(func() {
+			GET("/workspace/adoption/repair-assignment")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+		})
+	})
+	Method("check_test_repair", func() {
+		Description("Check the clean commit in the authenticated repair worker's copy. Highbay tests that candidate and, when it passes, tests it again with the starting commit's unmodified tests and fixtures.")
+		Result(TestRepairProgress)
+		Error("not_found", ErrorResult, "This credential has no active test repair.")
+		Error("conflict", ErrorResult, "The repair cannot accept a new check now.")
+		Error("unprocessable", ErrorResult, "The worker copy is dirty, the candidate has the wrong history, or files outside the selected module changed.")
+		Tool("check_test_repair", "Check your clean repair commit. Make one commit directly on the starting commit and change only the assigned module. Read check progress using get_test_repair_assignment.")
+		HTTP(func() {
+			POST("/workspace/adoption/repair-assignment/check")
+			Response(StatusAccepted)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+}

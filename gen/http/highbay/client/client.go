@@ -244,6 +244,30 @@ type Client struct {
 	// record_brief_outcomes endpoint.
 	RecordBriefOutcomesDoer goahttp.Doer
 
+	// StartTestRepair Doer is the HTTP client used to make requests to the
+	// start_test_repair endpoint.
+	StartTestRepairDoer goahttp.Doer
+
+	// ApproveTestRepair Doer is the HTTP client used to make requests to the
+	// approve_test_repair endpoint.
+	ApproveTestRepairDoer goahttp.Doer
+
+	// DiscardTestRepair Doer is the HTTP client used to make requests to the
+	// discard_test_repair endpoint.
+	DiscardTestRepairDoer goahttp.Doer
+
+	// GetTestRepairDiff Doer is the HTTP client used to make requests to the
+	// get_test_repair_diff endpoint.
+	GetTestRepairDiffDoer goahttp.Doer
+
+	// GetTestRepairAssignment Doer is the HTTP client used to make requests to the
+	// get_test_repair_assignment endpoint.
+	GetTestRepairAssignmentDoer goahttp.Doer
+
+	// CheckTestRepair Doer is the HTTP client used to make requests to the
+	// check_test_repair endpoint.
+	CheckTestRepairDoer goahttp.Doer
+
 	// DropBuild Doer is the HTTP client used to make requests to the drop_build
 	// endpoint.
 	DropBuildDoer goahttp.Doer
@@ -480,6 +504,12 @@ func NewClient(
 		BeginChangeDoer:                 doer,
 		GetBriefDoer:                    doer,
 		RecordBriefOutcomesDoer:         doer,
+		StartTestRepairDoer:             doer,
+		ApproveTestRepairDoer:           doer,
+		DiscardTestRepairDoer:           doer,
+		GetTestRepairDiffDoer:           doer,
+		GetTestRepairAssignmentDoer:     doer,
+		CheckTestRepairDoer:             doer,
 		DropBuildDoer:                   doer,
 		GetBuildDoer:                    doer,
 		GetTestFindingsDoer:             doer,
@@ -1788,6 +1818,135 @@ func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 		resp, err := c.RecordBriefOutcomesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "record_brief_outcomes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartTestRepair returns an endpoint that makes HTTP requests to the highbay
+// service start_test_repair server.
+func (c *Client) StartTestRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartTestRepairRequest(c.encoder)
+		decodeResponse = DecodeStartTestRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartTestRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartTestRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_test_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ApproveTestRepair returns an endpoint that makes HTTP requests to the
+// highbay service approve_test_repair server.
+func (c *Client) ApproveTestRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeApproveTestRepairRequest(c.encoder)
+		decodeResponse = DecodeApproveTestRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildApproveTestRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ApproveTestRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "approve_test_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// DiscardTestRepair returns an endpoint that makes HTTP requests to the
+// highbay service discard_test_repair server.
+func (c *Client) DiscardTestRepair() goa.Endpoint {
+	var (
+		decodeResponse = DecodeDiscardTestRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildDiscardTestRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.DiscardTestRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "discard_test_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetTestRepairDiff returns an endpoint that makes HTTP requests to the
+// highbay service get_test_repair_diff server.
+func (c *Client) GetTestRepairDiff() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetTestRepairDiffRequest(c.encoder)
+		decodeResponse = DecodeGetTestRepairDiffResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetTestRepairDiffRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetTestRepairDiffDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_diff", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetTestRepairAssignment returns an endpoint that makes HTTP requests to the
+// highbay service get_test_repair_assignment server.
+func (c *Client) GetTestRepairAssignment() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetTestRepairAssignmentResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetTestRepairAssignmentRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetTestRepairAssignmentDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_assignment", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CheckTestRepair returns an endpoint that makes HTTP requests to the highbay
+// service check_test_repair server.
+func (c *Client) CheckTestRepair() goa.Endpoint {
+	var (
+		decodeResponse = DecodeCheckTestRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCheckTestRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CheckTestRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "check_test_repair", err)
 		}
 		return decodeResponse(resp)
 	}

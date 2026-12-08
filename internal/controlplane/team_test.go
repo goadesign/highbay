@@ -59,6 +59,8 @@ type teamServiceFixture struct {
 	restartErr error
 	// wakeErr is returned when a saved brief cannot reach the Architect.
 	wakeErr error
+	// stoppedRepair identifies the repair worker whose terminal ended.
+	stoppedRepair string
 	// saveChoicesErr is returned before an explicit preference takes effect.
 	saveChoicesErr error
 	// validateChoices allows a test to hold the installed-client probe open.
@@ -169,6 +171,32 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 	return f.wakeErr
 }
 
+// StartTestRepairWorker records the distinct handle and folder used by the repair.
+func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)
+	if f.stoppedRepair == handle {
+		f.stoppedRepair = ""
+	}
+	return nil
+}
+
+// TestRepairWorkerNeedsResume reports the stopped worker without opening a terminal.
+func (f *teamServiceFixture) TestRepairWorkerNeedsResume(handle string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stoppedRepair == handle
+}
+
+// StopTestRepairWorker records revocation of this repair worker.
+func (f *teamServiceFixture) StopTestRepairWorker(_ context.Context, handle string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "stop-repair:"+handle)
+	return nil
+}
+
 // StartRole records the selected role without emulating process ownership.
 func (f *teamServiceFixture) StartRole(_ context.Context, p *genhighbay.StartTeamRolePayload) error {
 	f.mu.Lock()
@@ -277,25 +305,23 @@ func (f *teamServiceFixture) RestartBuilderSlice(_ context.Context, serviceKey s
 	return f.restartErr
 }
 
-// CreateTerminalTicket records the role and returns the fixture's ticket.
-func (f *teamServiceFixture) CreateTerminalTicket(_ context.Context, role string) (*genhighbay.TerminalTicketResult, error) {
+// CreateTerminalTicket records the selected agent and any scoped service.
+func (f *teamServiceFixture) CreateTerminalTicket(
+	_ context.Context, p *genhighbay.CreateTerminalTicketPayload,
+) (*genhighbay.TerminalTicketResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "ticket:"+role)
-	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
-}
-
-// CreateBuilderSliceTerminalTicket records the service slice and returns the
-// fixture's ticket, or refuses when no builder role owns serviceKey.
-func (f *teamServiceFixture) CreateBuilderSliceTerminalTicket(_ context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
-		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == serviceKey
-	}) {
-		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+	if p.ServiceKey == nil {
+		f.calls = append(f.calls, "ticket:"+p.Role)
+	} else {
+		if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+			return state.Role == "builder" && state.Handle == p.AgentHandle &&
+				state.ServiceKey != nil && *state.ServiceKey == *p.ServiceKey
+		}) {
+			return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+		}
+		f.calls = append(f.calls, "ticket:builder/"+*p.ServiceKey)
 	}
-	f.calls = append(f.calls, "ticket:builder/"+serviceKey)
 	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
 }
 
@@ -537,7 +563,7 @@ func TestTeamUserTransport(t *testing.T) {
 		{"POST", "/team/messages", `{"to":"builder","text":"Please rerun the checks."}`},
 		{"POST", "/team/agents", `{}`},
 		{"POST", "/team/roles/builder/restart", `{}`},
-		{"POST", "/team/roles/builder/terminal-ticket", ""},
+		{"POST", "/team/roles/builder/terminal-ticket?agent_handle=builder-fixture", ""},
 		{"GET", "/team/agent-options", ""},
 		{"POST", "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 	}

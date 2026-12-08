@@ -206,6 +206,8 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 	parts := strings.Split(filepath.ToSlash(dir), "/")
 	for i := len(parts) - 1; i >= 0; i-- {
 		switch {
+		case controlplane.IsTestRepairFolder(parts[i]):
+			return controlplane.CallerTestRepair, parts[i]
 		case testwriter.IsBuilderFolder(parts[i]):
 			return controlplane.CallerBuilder, parts[i]
 		case parts[i] == testwriter.TestsRole.Folder:
@@ -349,7 +351,7 @@ func bindStdioWorker(
 	switch {
 	case len(holding) == 1:
 		handle = holding[0]
-	case len(holding) == 0 && len(registered) == 1:
+	case len(holding) == 0 && len(registered) == 1 && role != controlplane.CallerTestRepair:
 		rootCopy, err := stdioWithin(filepath.Join(state.Record.Directory, folder), dir)
 		if err != nil {
 			return nil, err

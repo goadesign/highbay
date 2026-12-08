@@ -34,9 +34,10 @@ type (
 	terminalTicket struct {
 		// role is the role whose terminal may be attached.
 		role string
-		// handle is the specific registered worker handle when multiple
-		// Builder slots share role == "builder".
+		// handle is the registered agent the owner selected.
 		handle string
+		// terminal is the addressed herdr-core terminal when the ticket was minted.
+		terminal string
 		// serviceKey is the scoped service slice key when minted for a
 		// service-slice builder, or "" otherwise.
 		serviceKey string
@@ -56,61 +57,29 @@ const (
 	terminalHistory = 200
 )
 
-// CreateTerminalTicket mints a ticket for the caller's session to attach to
-// role's terminal once within terminalTicketLifetime. It returns
-// terminal_unavailable when the role has no live terminal or when multiple
-// service-scoped builders require service_key.
-func (s *Server) CreateTerminalTicket(ctx context.Context, role string) (*genhighbay.TerminalTicketResult, error) {
+// CreateTerminalTicket mints a single-use ticket for the registered agent and
+// terminal selected by the caller. A service slice must still belong to that agent.
+func (s *Server) CreateTerminalTicket(
+	ctx context.Context, p *genhighbay.CreateTerminalTicketPayload,
+) (*genhighbay.TerminalTicketResult, error) {
 	principal, ok := controlplane.PrincipalFromContext(ctx)
 	if !ok {
 		return nil, genhighbay.MakeForbidden(errors.New("caller may not access this project team"))
 	}
-	_, roles := s.currentTeam()
-	target := teamRole{Role: role}
-	if role == "builder" {
-		if countRole(roles, "builder") > 1 {
-			return nil, terminalUnavailable()
-		}
-		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == "builder" }); at >= 0 {
-			target = roles[at]
-		}
+	grant := terminalTicket{role: p.Role, handle: p.AgentHandle, caller: principal.CallerID}
+	if p.ServiceKey != nil {
+		grant.serviceKey = *p.ServiceKey
 	}
-	if _, err := s.liveWorkerTerminal(ctx, target); err != nil {
+	terminal, err := s.resolveTicketTerminal(ctx, grant)
+	if err != nil {
 		return nil, err
 	}
+	grant.terminal = terminal.Address
 	ticket, err := randomCredential()
 	if err != nil {
 		return nil, err
 	}
-	expires := s.team.tickets.add(ticket, terminalTicket{role: role, caller: principal.CallerID}, s.now())
-	return &genhighbay.TerminalTicketResult{Ticket: ticket, ExpiresAt: expires.UTC().Format(time.RFC3339Nano)}, nil
-}
-
-// CreateBuilderSliceTerminalTicket mints a single-use ticket scoped to the
-// Builder worker currently assigned to serviceKey.
-func (s *Server) CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error) {
-	principal, ok := controlplane.PrincipalFromContext(ctx)
-	if !ok {
-		return nil, genhighbay.MakeForbidden(errors.New("caller may not access this project team"))
-	}
-	_, roles := s.currentTeam()
-	target, found := s.resolveBuilderForService(ctx, roles, serviceKey)
-	if !found {
-		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
-	}
-	if _, err := s.liveWorkerTerminal(ctx, target); err != nil {
-		return nil, err
-	}
-	ticket, err := randomCredential()
-	if err != nil {
-		return nil, err
-	}
-	expires := s.team.tickets.add(ticket, terminalTicket{
-		role:       "builder",
-		handle:     target.Handle,
-		serviceKey: serviceKey,
-		caller:     principal.CallerID,
-	}, s.now())
+	expires := s.team.tickets.add(ticket, grant, s.now())
 	return &genhighbay.TerminalTicketResult{Ticket: ticket, ExpiresAt: expires.UTC().Format(time.RFC3339Nano)}, nil
 }
 
@@ -144,25 +113,12 @@ func (s *Server) AttachTerminal(
 	if !ok {
 		return genhighbay.MakeUnprocessable(errors.New("the terminal ticket is used, expired or for another role; open the terminal again"))
 	}
-	_, roles := s.currentTeam()
-	target := teamRole{Role: p.Role, Handle: grant.handle, ServiceKey: serviceKey}
-	if serviceKey != "" {
-		resolved, found := s.resolveBuilderForService(ctx, roles, serviceKey)
-		if !found || grant.handle == "" || resolved.Handle != grant.handle {
-			return terminalUnavailable()
-		}
-		target = resolved
-	} else if p.Role == "builder" && target.Handle == "" {
-		if countRole(roles, "builder") > 1 {
-			return terminalUnavailable()
-		}
-		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == "builder" }); at >= 0 {
-			target = roles[at]
-		}
-	}
-	terminal, err := s.liveWorkerTerminal(ctx, target)
+	terminal, err := s.resolveTicketTerminal(ctx, grant)
 	if err != nil {
 		return err
+	}
+	if terminal.Address != grant.terminal {
+		return terminalUnavailable()
 	}
 	observe := p.Observe || terminal.Labels[labelManaged] != "true"
 	span.SetAttributes(attribute.Bool("terminal.observe", observe))
@@ -292,9 +248,34 @@ func terminalUnavailable() error {
 	return genhighbay.MakeTerminalUnavailable(errors.New("that role has no live terminal to open; start the role, then open its terminal again"))
 }
 
-// liveWorkerTerminal asks herdr-core for role's live terminal, matching
-// labeled Builder terminals by exact chorus.handle. It returns
-// terminal_unavailable when there is none or the core cannot be asked.
+// resolveTicketTerminal keeps ticket minting and attachment on the same
+// registered handle and, for a parallel Builder, the same active service.
+func (s *Server) resolveTicketTerminal(ctx context.Context, grant terminalTicket) (hc.Terminal, error) {
+	_, roles := s.currentTeam()
+	if grant.serviceKey != "" {
+		if grant.role != "builder" {
+			return hc.Terminal{}, terminalUnavailable()
+		}
+		role, found := s.resolveBuilderForService(ctx, roles, grant.serviceKey)
+		if !found || role.Handle != grant.handle {
+			return hc.Terminal{}, terminalUnavailable()
+		}
+		return s.liveWorkerTerminal(ctx, role)
+	}
+	if grant.role == "builder" && countRole(roles, "builder") > 1 {
+		return hc.Terminal{}, terminalUnavailable()
+	}
+	at := slices.IndexFunc(roles, func(role teamRole) bool {
+		return role.Role == grant.role && role.Handle == grant.handle
+	})
+	if at < 0 {
+		return hc.Terminal{}, terminalUnavailable()
+	}
+	return s.liveWorkerTerminal(ctx, roles[at])
+}
+
+// liveWorkerTerminal asks herdr-core for the role's live terminal. It matches
+// repair and labeled Builder terminals by their exact Chorus handles.
 func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Terminal, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {

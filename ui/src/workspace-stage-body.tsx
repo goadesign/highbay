@@ -6,7 +6,8 @@ import {
   AgreedBuildDesign, BuildChannelActivity, BuildStartRefused, BuildTestFindings, BuildView,
   ProjectBuildBand, ProjectSetAside, type SetAsideSelection,
 } from "./features/build/build-view";
-import { AdoptionPanel, ServiceChoiceSection } from "./features/project/adoption-panel";
+import { ServiceChoiceSection } from "./features/project/adoption-panel";
+import { WorkspaceAdoptionCards, type AdoptionCardsOptions } from "./workspace-adoption-cards";
 import { NeedsYou, ProjectHome } from "./features/project/project-view";
 import { VerdictView } from "./features/verdict/verdict-view";
 import { VerificationEvidenceView } from "./features/verdict/verification-evidence";
@@ -24,7 +25,8 @@ import {
   canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
   needsServiceChoice, resolveServiceSelection, type AdoptionService,
 } from "./domain/adoption";
-import type { AgentRole } from "./domain/roles";
+import { isActiveTestRepair } from "./domain/test-repair";
+import { describeRoleAttention, type ConfigurableAgentRole } from "./domain/roles";
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
@@ -105,7 +107,7 @@ export interface WorkspaceStageBodyProps {
   buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null;
   onChangeBuildLaunchChoice: (
     draft: { revision: string; choices: AgentChoices; skipPermissions: boolean },
-    role: AgentRole,
+    role: ConfigurableAgentRole,
     choice: RoleAgentChoice,
   ) => void;
   onChangeBuildLaunchPermissions: (
@@ -161,28 +163,34 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   const { team, waiting } = workspace;
   const workspaceAdoption = workspace.adoption;
+  const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
+  const repairRole = team.roles.find((role) => role.role === "test_repair" && role.has_terminal);
+  const repairAttentionTerminal = repairRole !== undefined &&
+    (repairRole.state === "needs_you" || repairRole.state === "error" ||
+      (repairRole.attention !== "none" && repairRole.attention !== "unknown"))
+    ? {
+        detail: repairRole.state === "error"
+          ? "The Test repair worker stopped with an error. Open its terminal to inspect."
+          : `Test repair worker: ${describeRoleAttention(repairRole.attention)}.`,
+        onOpen: () => agents.openTerminal(repairRole),
+      }
+    : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
-  const adoptionLeadsHome = workspaceAdoption !== undefined &&
-    (workspaceAdoption.next === "resolve_findings" || workspaceAdoption.next === "fix_tests");
-  const renderAdoptionPanel = (
-    primaryBaselineAction: boolean,
-    options?: { hideServiceNotice?: boolean; requestSaved?: boolean; placement?: "above" | "below" },
-  ) =>
-    showAdoptionPanel ? (
-      <AdoptionPanel
-        adoption={workspaceAdoption}
+  const adoptionLeadsHome = activeRepair !== undefined || (workspaceAdoption !== undefined &&
+    (workspaceAdoption.next === "resolve_findings" || workspaceAdoption.next === "fix_tests"));
+  const renderAdoptionPanel = (primaryBaselineAction: boolean, options?: AdoptionCardsOptions) =>
+    !showAdoptionPanel && activeRepair === undefined ? undefined : (
+      <WorkspaceAdoptionCards
+        workspaceAdoption={workspaceAdoption}
+        testRepair={workspace.test_repair}
+        adoption={adoption}
         disabled={disabled}
-        startingBaseline={adoption.state.startingBaseline}
-        baselineError={adoption.state.baselineError}
         primaryBaselineAction={primaryBaselineAction}
-        hideServiceNotice={options?.hideServiceNotice}
-        requestSaved={options?.requestSaved}
-        placement={options?.placement}
-        onRunBaseline={(commit) => void adoption.runBaseline(commit)}
-        onOpenOutput={(opID) => adoption.openOutput(opID)}
+        options={options}
+        attentionTerminal={repairAttentionTerminal}
         onRefresh={onRefresh}
       />
-    ) : undefined;
+    );
   const agentsState = agents.state;
   const companionState = companion.state;
   const openBuild = workspace.open_build;
@@ -920,6 +928,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         key={changeID}
         brief={briefRecord}
         adoption={workspaceAdoption}
+        testRepair={workspace.test_repair}
         adoptionPanel={renderAdoptionPanel(!canStartSaved, {
           hideServiceNotice: showSavedService || briefRecord.delivery?.service !== undefined,
           requestSaved: true,

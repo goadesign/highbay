@@ -252,12 +252,9 @@ func (f *workflowTeamFixture) RestartBuilderSlice(context.Context, string, *genh
 }
 
 // CreateTerminalTicket refuses: this fixture has no terminals.
-func (f *workflowTeamFixture) CreateTerminalTicket(context.Context, string) (*genhighbay.TerminalTicketResult, error) {
-	return nil, errors.New("the test host has no terminals")
-}
-
-// CreateBuilderSliceTerminalTicket refuses: this fixture has no terminals.
-func (f *workflowTeamFixture) CreateBuilderSliceTerminalTicket(context.Context, string) (*genhighbay.TerminalTicketResult, error) {
+func (f *workflowTeamFixture) CreateTerminalTicket(
+	context.Context, *genhighbay.CreateTerminalTicketPayload,
+) (*genhighbay.TerminalTicketResult, error) {
 	return nil, errors.New("the test host has no terminals")
 }
 
@@ -279,6 +276,17 @@ func (f *workflowTeamFixture) StartAgents(
 func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error {
 	return errors.New("the test host does not launch agents")
 }
+
+// StartTestRepairWorker refuses because this fixture has no agents to start.
+func (f *workflowTeamFixture) StartTestRepairWorker(context.Context, string, string) error {
+	return errors.New("the test host does not launch agents")
+}
+
+// TestRepairWorkerNeedsResume reports no observed worker in this fixture.
+func (f *workflowTeamFixture) TestRepairWorkerNeedsResume(string) bool { return false }
+
+// StopTestRepairWorker completes immediately because the fixture owns no agents.
+func (f *workflowTeamFixture) StopTestRepairWorker(context.Context, string) error { return nil }
 
 // AssignmentNotified reports no delivery on this fixture's unstarted team.
 func (f *workflowTeamFixture) AssignmentNotified(controlplane.AssignmentGeneration) bool {

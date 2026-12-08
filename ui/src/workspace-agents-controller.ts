@@ -5,7 +5,7 @@ import {
   decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, type ChannelRecipientTarget,
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
-import type { AgentRole } from "./domain/roles";
+import { isConfigurableAgentRole, type ConfigurableAgentRole } from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot,
@@ -313,19 +313,25 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function createTerminalTicket(role: TeamRoleState, signal: AbortSignal) {
-    const out = await host.request("create_terminal_ticket", { role: role.role, service_key: role.service_key }, signal);
+    const out = await host.request(
+      "create_terminal_ticket",
+      { role: role.role, agent_handle: role.handle, service_key: role.service_key },
+      signal,
+    );
     return out.ok ? { ok: true as const, ticket: out.result.ticket } : { ok: false as const, message: out.message };
   }
 
   async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
+    if (!isConfigurableAgentRole(role.role)) return;
+    const roleKind = role.role;
     state.restartRole = true;
     state.terminalError = null;
     host.render();
-    const out = await host.request("restart_team_role", { role: role.role, service_key: role.service_key, choice });
+    const out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key, choice });
     state.restartRole = false;
     if (out.ok) {
       state.terminalRevision++;
-      if (state.modelDraft[role.role] === choice) delete state.modelDraft[role.role];
+      if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
     } else if (state.tab === "models") state.teamActionError = out.message;
     else state.terminalError = out.message;
     host.render();
@@ -348,19 +354,19 @@ export function createAgentsController(host: AgentsControllerHost) {
     return result.ok;
   }
 
-  function setModelDraftChoice(role: AgentRole, choice: RoleAgentChoice) {
+  function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
     state.modelDraft = { ...state.modelDraft, [role]: choice };
     host.render();
   }
 
-  async function saveModelChoice(role: AgentRole, choice: RoleAgentChoice) {
+  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
     if (await applyAgentChange("set_team_agent_choice", { role, choice }) && state.modelDraft[role] === choice) {
       delete state.modelDraft[role];
       host.render();
     }
   }
 
-  async function startModelRole(role: AgentRole, serviceKey?: string, choice?: RoleAgentChoice) {
+  async function startModelRole(role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice) {
     if (await applyAgentChange("start_team_role", { role, service_key: serviceKey, choice }) && state.modelDraft[role] === choice) {
       delete state.modelDraft[role];
       host.render();

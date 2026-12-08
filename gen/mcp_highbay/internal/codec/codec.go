@@ -2096,6 +2096,104 @@ func ValidateCheckProjectResultTransport(value *CheckProjectResultTransport) (er
 	return err
 }
 
+// CheckTestRepairResultRepairCheckStatusTransport stores JSON fields until they have been validated.
+type CheckTestRepairResultRepairCheckStatusTransport struct {
+	// Identifier to pass to read_check_output.
+	OpID *string `json:"op_id"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State *string `json:"state"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateCheckTestRepairResultRepairCheckStatusTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckTestRepairResultRepairCheckStatusTransport(value *CheckTestRepairResultRepairCheckStatusTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "build_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 2000, false))
+		}
+	}
+	return err
+}
+
+// CheckTestRepairResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type CheckTestRepairResultRepositoryCommitTransport string
+
+// ValidateCheckTestRepairResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckTestRepairResultRepositoryCommitTransport(value CheckTestRepairResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// CheckTestRepairResultTestRepairStateTransport stores JSON fields until they have been validated.
+type CheckTestRepairResultTestRepairStateTransport string
+
+// ValidateCheckTestRepairResultTestRepairStateTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckTestRepairResultTestRepairStateTransport(value CheckTestRepairResultTestRepairStateTransport) (err error) {
+	if !(string(value) == "preparing" || string(value) == "working" || string(value) == "checking" || string(value) == "ready_for_approval" || string(value) == "interrupted" || string(value) == "merging" || string(value) == "merged" || string(value) == "discarding" || string(value) == "discarded" || string(value) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+	}
+	return err
+}
+
+// CheckTestRepairResultTransport stores JSON fields until they have been validated.
+type CheckTestRepairResultTransport struct {
+	// Progress of this worker's repair.
+	State *CheckTestRepairResultTestRepairStateTransport `json:"state"`
+	// Commit the latest check tested, if any.
+	CandidateCommit *CheckTestRepairResultRepositoryCommitTransport `json:"candidate_commit,omitempty"`
+	// Status of the candidate's test run.
+	CandidateCheck *CheckTestRepairResultRepairCheckStatusTransport `json:"candidate_check,omitempty"`
+	// Status of the original test run against the candidate.
+	OriginalTestProof *CheckTestRepairResultRepairCheckStatusTransport `json:"original_test_proof,omitempty"`
+}
+
+// ValidateCheckTestRepairResultTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckTestRepairResultTransport(value *CheckTestRepairResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.State != nil {
+		if !(string(*value.State) == "preparing" || string(*value.State) == "working" || string(*value.State) == "checking" || string(*value.State) == "ready_for_approval" || string(*value.State) == "interrupted" || string(*value.State) == "merging" || string(*value.State) == "merged" || string(*value.State) == "discarding" || string(*value.State) == "discarded" || string(*value.State) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", string(*value.State), []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if value.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", string(*value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CandidateCheck != nil {
+		if err2 := ValidateCheckTestRepairResultRepairCheckStatusTransport(value.CandidateCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.OriginalTestProof != nil {
+		if err2 := ValidateCheckTestRepairResultRepairCheckStatusTransport(value.OriginalTestProof); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // ConfigureModelPayloadTransport stores JSON fields until they have been validated.
 type ConfigureModelPayloadTransport struct {
 	// Direct model provider name when configuring a direct provider; must be
@@ -13735,6 +13833,189 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 			if err2 := ValidateGetStudioSnapshotResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultBaselineCheckTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultBaselineCheckTransport struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID *string `json:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit *GetTestRepairAssignmentResultRepositoryCommitTransport `json:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath *string `json:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State *string `json:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateGetTestRepairAssignmentResultBaselineCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value *GetTestRepairAssignmentResultBaselineCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultRepairCheckStatusTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultRepairCheckStatusTransport struct {
+	// Identifier to pass to read_check_output.
+	OpID *string `json:"op_id"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State *string `json:"state"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateGetTestRepairAssignmentResultRepairCheckStatusTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultRepairCheckStatusTransport(value *GetTestRepairAssignmentResultRepairCheckStatusTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "build_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 2000, false))
+		}
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultRepositoryCommitTransport string
+
+// ValidateGetTestRepairAssignmentResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultRepositoryCommitTransport(value GetTestRepairAssignmentResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// GetTestRepairAssignmentResultTestRepairProgressTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultTestRepairProgressTransport struct {
+	// Progress of this worker's repair.
+	State *GetTestRepairAssignmentResultTestRepairStateTransport `json:"state"`
+	// Commit the latest check tested, if any.
+	CandidateCommit *GetTestRepairAssignmentResultRepositoryCommitTransport `json:"candidate_commit,omitempty"`
+	// Status of the candidate's test run.
+	CandidateCheck *GetTestRepairAssignmentResultRepairCheckStatusTransport `json:"candidate_check,omitempty"`
+	// Status of the original test run against the candidate.
+	OriginalTestProof *GetTestRepairAssignmentResultRepairCheckStatusTransport `json:"original_test_proof,omitempty"`
+}
+
+// ValidateGetTestRepairAssignmentResultTestRepairProgressTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultTestRepairProgressTransport(value *GetTestRepairAssignmentResultTestRepairProgressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.State != nil {
+		if !(string(*value.State) == "preparing" || string(*value.State) == "working" || string(*value.State) == "checking" || string(*value.State) == "ready_for_approval" || string(*value.State) == "interrupted" || string(*value.State) == "merging" || string(*value.State) == "merged" || string(*value.State) == "discarding" || string(*value.State) == "discarded" || string(*value.State) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", string(*value.State), []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if value.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", string(*value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CandidateCheck != nil {
+		if err2 := ValidateGetTestRepairAssignmentResultRepairCheckStatusTransport(value.CandidateCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.OriginalTestProof != nil {
+		if err2 := ValidateGetTestRepairAssignmentResultRepairCheckStatusTransport(value.OriginalTestProof); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultTestRepairStateTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultTestRepairStateTransport string
+
+// ValidateGetTestRepairAssignmentResultTestRepairStateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultTestRepairStateTransport(value GetTestRepairAssignmentResultTestRepairStateTransport) (err error) {
+	if !(string(value) == "preparing" || string(value) == "working" || string(value) == "checking" || string(value) == "ready_for_approval" || string(value) == "interrupted" || string(value) == "merging" || string(value) == "merged" || string(value) == "discarding" || string(value) == "discarded" || string(value) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultTransport struct {
+	// Absolute module folder of this repair's isolated worktree.
+	Folder *string `json:"folder"`
+	// Local repair branch where the worker commits its changes.
+	Branch *string `json:"branch"`
+	// Failed starting-commit baseline. Its operation ID opens the captured Go
+	// output.
+	Baseline *GetTestRepairAssignmentResultBaselineCheckTransport `json:"baseline"`
+	// The latest check status for this worker.
+	Progress *GetTestRepairAssignmentResultTestRepairProgressTransport `json:"progress"`
+}
+
+// ValidateGetTestRepairAssignmentResultTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultTransport(value *GetTestRepairAssignmentResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Baseline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("baseline", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Baseline != nil {
+		if err2 := ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Progress != nil {
+		if err2 := ValidateGetTestRepairAssignmentResultTestRepairProgressTransport(value.Progress); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -34886,6 +35167,34 @@ func EncodeCheckProjectResult(in *highbay.CheckProjectResult) ([]byte, error) {
 	return data, nil
 }
 
+// EncodeCheckTestRepairResult turns a service value into JSON using the field names in the Goa design.
+func EncodeCheckTestRepairResult(in *highbay.TestRepairProgress) ([]byte, error) {
+	var body *CheckTestRepairResultTransport
+	{
+		body = &CheckTestRepairResultTransport{}
+		state := CheckTestRepairResultTestRepairStateTransport(in.State)
+		body.State = &state
+		if in.CandidateCommit != nil {
+			candidateCommit := CheckTestRepairResultRepositoryCommitTransport(*in.CandidateCommit)
+			body.CandidateCommit = &candidateCommit
+		}
+		if in.CandidateCheck != nil {
+			body.CandidateCheck = encodeRepairCheckStatusToCheckTestRepairResultRepairCheckStatusTransport(in.CandidateCheck)
+		}
+		if in.OriginalTestProof != nil {
+			body.OriginalTestProof = encodeRepairCheckStatusToCheckTestRepairResultRepairCheckStatusTransport2(in.OriginalTestProof)
+		}
+	}
+	if err := ValidateCheckTestRepairResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CheckTestRepairResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CheckTestRepairResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeConfigureModelPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeConfigureModelPayload(data []byte) (out *highbay.ConfigureModelPayload, err error) {
 	var body *ConfigureModelPayloadTransport
@@ -36033,6 +36342,27 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode GetStudioSnapshotResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// EncodeGetTestRepairAssignmentResult turns a service value into JSON using the field names in the Goa design.
+func EncodeGetTestRepairAssignmentResult(in *highbay.TestRepairAssignment) ([]byte, error) {
+	var body *GetTestRepairAssignmentResultTransport
+	{
+		body = &GetTestRepairAssignmentResultTransport{
+			Folder: &in.Folder,
+			Branch: &in.Branch,
+		}
+		body.Baseline = encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(in.Baseline)
+		body.Progress = encodeTestRepairProgressToGetTestRepairAssignmentResultTestRepairProgressTransport(in.Progress)
+	}
+	if err := ValidateGetTestRepairAssignmentResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GetTestRepairAssignmentResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GetTestRepairAssignmentResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -38826,6 +39156,19 @@ func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.Baseli
 		Message:    v.Message,
 	}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(v *highbay.BaselineCheck) *GetTestRepairAssignmentResultBaselineCheckTransport {
+	res := &GetTestRepairAssignmentResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := GetTestRepairAssignmentResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
 
 	return res
@@ -43275,6 +43618,46 @@ func encodeRecordedTestCoverageToReviewVerificationResultRecordedTestCoverageTra
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToReviewVerificationResultTestCoverageStatementTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepairCheckStatusToCheckTestRepairResultRepairCheckStatusTransport(v *highbay.RepairCheckStatus) *CheckTestRepairResultRepairCheckStatusTransport {
+	res := &CheckTestRepairResultRepairCheckStatusTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
+
+func encodeRepairCheckStatusToCheckTestRepairResultRepairCheckStatusTransport2(v *highbay.RepairCheckStatus) *CheckTestRepairResultRepairCheckStatusTransport {
+	res := &CheckTestRepairResultRepairCheckStatusTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
+
+func encodeRepairCheckStatusToGetTestRepairAssignmentResultRepairCheckStatusTransport(v *highbay.RepairCheckStatus) *GetTestRepairAssignmentResultRepairCheckStatusTransport {
+	res := &GetTestRepairAssignmentResultRepairCheckStatusTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
+
+func encodeRepairCheckStatusToGetTestRepairAssignmentResultRepairCheckStatusTransport2(v *highbay.RepairCheckStatus) *GetTestRepairAssignmentResultRepairCheckStatusTransport {
+	res := &GetTestRepairAssignmentResultRepairCheckStatusTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
 	}
 
 	return res
@@ -48849,6 +49232,24 @@ func encodeTestCoverageStatementToReviewVerificationResultTestCoverageStatementT
 		var transformed ReviewVerificationResultTestCoverageReferenceTransport
 		transformed = ReviewVerificationResultTestCoverageReferenceTransport(val)
 		res.ExampleIds[i] = &transformed
+	}
+
+	return res
+}
+
+func encodeTestRepairProgressToGetTestRepairAssignmentResultTestRepairProgressTransport(v *highbay.TestRepairProgress) *GetTestRepairAssignmentResultTestRepairProgressTransport {
+	res := &GetTestRepairAssignmentResultTestRepairProgressTransport{}
+	state := GetTestRepairAssignmentResultTestRepairStateTransport(v.State)
+	res.State = &state
+	if v.CandidateCommit != nil {
+		candidateCommit := GetTestRepairAssignmentResultRepositoryCommitTransport(*v.CandidateCommit)
+		res.CandidateCommit = &candidateCommit
+	}
+	if v.CandidateCheck != nil {
+		res.CandidateCheck = encodeRepairCheckStatusToGetTestRepairAssignmentResultRepairCheckStatusTransport(v.CandidateCheck)
+	}
+	if v.OriginalTestProof != nil {
+		res.OriginalTestProof = encodeRepairCheckStatusToGetTestRepairAssignmentResultRepairCheckStatusTransport2(v.OriginalTestProof)
 	}
 
 	return res

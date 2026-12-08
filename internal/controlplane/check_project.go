@@ -97,6 +97,8 @@ type (
 		engine *candidate.Engine
 		// out captures every container's output.
 		out *capWriter
+		// inspectOutput observes the active test command before the raw log cap.
+		inspectOutput io.Writer
 		// owner is the recovery record kept in dir/owner.json.
 		owner checkOwner
 		// containers counts containers created so far, for unique names.
@@ -559,7 +561,7 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 		WorkDir:   filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(mod))),
 		Mounts: []candidate.Mount{
 			{Source: op.path("src"), Target: op.grantRoot, ReadOnly: srcReadOnly},
-			{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test"},
+			{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test" || step == "inventory"},
 			{Source: work, Target: containerWork},
 		},
 		Env:  env,
@@ -615,7 +617,11 @@ func (op *checkOperation) runContainer(ctx context.Context, spec candidate.Conta
 		return -1, err
 	}
 	runCtx, span := checkTracer(ctx).Start(ctx, "highbay.check.container.run")
-	code, err := op.engine.Start(runCtx, spec.Name, op.out)
+	var output io.Writer = op.out
+	if op.inspectOutput != nil {
+		output = io.MultiWriter(output, op.inspectOutput)
+	}
+	code, err := op.engine.Start(runCtx, spec.Name, output)
 	span.SetAttributes(attribute.Int("highbay.check.exit_code", code))
 	endCheckSpan(span, err)
 	return code, err
@@ -777,7 +783,7 @@ func removeOperationScratch(dir string) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if e.Name() == outputFile || e.Name() == outputMetaFile || e.Name() == ownerFile {
+		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile}, e.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

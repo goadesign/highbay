@@ -114,8 +114,9 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	assert.Equal(t, "role_not_running", svcErr.GoaErrorName())
 
 	_, err = cp.CreateTerminalTicket(user, &genhighbay.CreateTerminalTicketPayload{
-		Role:       "builder",
-		ServiceKey: &svcKey,
+		Role:        "builder",
+		AgentHandle: "builder-fixture",
+		ServiceKey:  &svcKey,
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "terminal_unavailable", svcErr.GoaErrorName())

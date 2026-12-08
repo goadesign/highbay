@@ -979,6 +979,12 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
+| [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
+| [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
+| [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
+| [`get_test_repair_assignment`](#get_test_repair_assignment) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
+| [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
 | [`start_saved_repository_brief`](#start_saved_repository_brief) | ✓ |  | | | | | HTTP |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
@@ -1167,6 +1173,71 @@ check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
 
+#### `start_test_repair`
+
+`POST /workspace/adoption/repairs`, the browser user. Input is the current
+committed `commit` whose saved baseline check failed (`tests_failed`). Binds the
+current local branch and commit, prepares an isolated worktree and repair branch
+under private project state, registers a dedicated `test_repair` worker
+credential scoped to that attempt, and starts the repair worker. Returns
+`TestRepair` (`202 Accepted`) with `repair_id`, `base_commit`, `target_branch`,
+`state`, `worker_action` (`none`, `resume`, or `retry`), optional `message`,
+optional `candidate`, and server-computed `approval` (`available` or
+`unavailable` with `reason`). Repeating `start_test_repair` for the same
+`commit` resumes an interrupted, ended-worker, or setup-failed repair without
+losing checked evidence. Returns `conflict` (`409`),
+`unprocessable` (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
+
+#### `approve_test_repair`
+
+`POST /workspace/adoption/repairs/{repair_id}/approve`, the browser user. Input
+is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
+candidate passed its own tests, completed the starting commit's unmodified
+original-test proof, has a complete saved diff, and that the local branch is
+still clean at `base_commit`, then stops the repair worker, fast-forwards the
+original branch (`--ff-only`) to `candidate_commit`, records the passing
+baseline for `candidate_commit`, and removes the isolated worktree and repair
+branch. Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict`
+(`409`), `unprocessable` (`422`), or `unavailable` (`503`).
+
+#### `discard_test_repair`
+
+`POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
+the repair worker, cancels any in-flight check, and removes the isolated
+worktree and repair branch without modifying the project branch or any saved
+request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
+(`409`) when the repair is merging or already merged.
+
+#### `get_test_repair_diff`
+
+`GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
+Returns one bounded `RepairDiffPage` (`candidate_commit`, `text`, optional
+`next_cursor`) of the saved diff between `base_commit` and `candidate_commit`.
+Each cursor binds `repair_id` and `candidate_commit` so a page from a replaced
+candidate is refused with `unprocessable` (`422`). Returns `not_found` (`404`)
+when no candidate diff exists or `unavailable` (`503`) if the complete diff is
+not yet recorded.
+
+#### `get_test_repair_assignment`
+
+`GET /workspace/adoption/repair-assignment`, the authenticated `test_repair`
+worker (MCP tool and HTTP). Returns `TestRepairAssignment` with the isolated
+module `folder`, repair `branch`, failed starting `baseline` (whose `op_id` can
+be read with [`read_check_output`](#read_check_output)), and current check
+`progress`. Waits while a repair preparation or check is running. Returns
+`not_found` (`404`) when the credential has no active repair.
+
+#### `check_test_repair`
+
+`POST /workspace/adoption/repair-assignment/check`, the authenticated
+`test_repair` worker (MCP tool and HTTP). Validates that the isolated worktree
+is clean with one commit directly on `base_commit` touching only the selected
+module, captures the full diff, runs candidate tests (`go test -count=1 -json
+./...`), and when they pass runs the starting commit's unmodified `*_test.go`
+and `testdata/**` files against the candidate production code. Returns
+`TestRepairProgress` (`202 Accepted`), or `not_found` (`404`), `conflict`
+(`409`), or `unprocessable` (`422`).
+
 #### `start_repository_brief`
 
 `POST /workspace/adoption/briefs`, the browser user. Accepts the same brief
@@ -1315,7 +1386,12 @@ published starter or a saved evaluated design, `adoption` reports the observed
 repository classification (`new`, `not_go`, `scan_incomplete`, `go`,
 `goa_off_path`, or `goa_golden_path`), readiness findings, latest baseline check,
 and the next available setup step (`next`), and each saved brief in `designing`
-includes its `delivery` and server-computed `action`. The open build
+includes its `delivery` and server-computed `action`. When the owner has a saved
+baseline repair record, `test_repair` reports its `TestRepair` state,
+server-computed `worker_action` (`none`, `resume`, or `retry`), candidate
+evidence (`changed_files`, `candidate_check`, and `original_test_proof`), and
+live `approval` gate (`available` or `unavailable` with `reason`), even if the
+branch moved after the repair started. The open build
 identifies its exact revision and start time and gives checked and total service
 slice counts when it has slices. The workspace shows setup progress and the
 checked-out target branch when available.
@@ -3455,8 +3531,11 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 ### Terminal stream
 
 `POST /team/roles/{role}/terminal-ticket` issues a single-use ticket for
-the role's terminal (`guide`, `skeptic`, `builder` or `test_writer`, with
-`service_key` to choose one of several Builders), valid for up to 30 seconds. Use the ticket in the
+the selected registered agent's terminal (`guide`, `skeptic`, `builder`,
+`test_writer`, or `test_repair`, requiring `agent_handle` from the observed team
+roster and optional `service_key` for a Builder slice), valid for up to 30
+seconds. Binding `agent_handle` prevents an older ticket from attaching to a
+replacement agent or repair attempt. Use the ticket in the
 query when upgrading `GET /team/roles/{role}/terminal` to a WebSocket.
 Optional `cols` and `rows` set the initial size. Use `observe=true` for a
 server-enforced read-only attachment that ignores client input, resize,
@@ -3673,8 +3752,14 @@ status. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
 established project and [`start_repository_brief`](#start_repository_brief) in
 an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
-**Check baseline tests** uses [`run_baseline_check`](#run_baseline_check) and
-**View test output** reads pages via [`read_check_output`](#read_check_output).
+**Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
+**View test output** / **View candidate test output** / **View original test
+output** read pages via [`read_check_output`](#read_check_output), **Have
+Highbay fix tests first** starts an isolated repair via
+[`start_test_repair`](#start_test_repair), **View diff** reads commit-bound diff
+pages via [`get_test_repair_diff`](#get_test_repair_diff), and **Approve and
+merge fix** / **Discard repair** use [`approve_test_repair`](#approve_test_repair)
+and [`discard_test_repair`](#discard_test_repair).
 The workspace keeps the submission key with the draft until it knows the
 brief was saved. After a lost reply it can recover the brief with
 [`recover_brief_submission`](#recover_brief_submission).

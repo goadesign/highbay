@@ -3291,21 +3291,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -3313,21 +3313,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -3335,21 +3335,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -3373,7 +3373,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -3395,7 +3395,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -3419,6 +3419,63 @@ paths:
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
+                                test_repair:
+                                    approval:
+                                        type: unavailable
+                                        value:
+                                            reason: Quo aut quis qui sit tenetur.
+                                    base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    candidate:
+                                        candidate_check:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                        changed_files:
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        original_test_proof:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                    message: Nemo delectus qui aliquid labore.
+                                    repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    state: ready_for_approval
+                                    target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -3919,21 +3976,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -3941,21 +3998,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -3963,21 +4020,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -4001,7 +4058,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -4023,7 +4080,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -4047,6 +4104,63 @@ paths:
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
+                                test_repair:
+                                    approval:
+                                        type: unavailable
+                                        value:
+                                            reason: Quo aut quis qui sit tenetur.
+                                    base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    candidate:
+                                        candidate_check:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                        changed_files:
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        original_test_proof:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                    message: Nemo delectus qui aliquid labore.
+                                    repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    state: ready_for_approval
+                                    target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -13741,21 +13855,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -13763,21 +13877,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -13785,21 +13899,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -13823,7 +13937,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -13845,7 +13959,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -13869,6 +13983,63 @@ paths:
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
+                                test_repair:
+                                    approval:
+                                        type: unavailable
+                                        value:
+                                            reason: Quo aut quis qui sit tenetur.
+                                    base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    candidate:
+                                        candidate_check:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                        changed_files:
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        original_test_proof:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                    message: Nemo delectus qui aliquid labore.
+                                    repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    state: ready_for_approval
+                                    target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -36383,7 +36554,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -36405,7 +36576,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -36427,7 +36598,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -36449,7 +36620,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -36535,22 +36706,22 @@ paths:
                                 roles:
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                 step: r
@@ -40151,21 +40322,21 @@ paths:
                                     - id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
-                                      sender_role: guide
+                                      sender_role: test_repair
                                       sent_at_ms: 9071424215917823520
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
@@ -40173,21 +40344,21 @@ paths:
                                     - id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
-                                      sender_role: guide
+                                      sender_role: test_repair
                                       sent_at_ms: 9071424215917823520
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
@@ -40195,21 +40366,21 @@ paths:
                                     - id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
-                                      sender_role: guide
+                                      sender_role: test_repair
                                       sent_at_ms: 9071424215917823520
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
@@ -40233,7 +40404,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -40255,7 +40426,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -40277,7 +40448,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -40299,7 +40470,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
-                                      role: skeptic
+                                      role: builder
                                       service_key: cd
                                       state: ended
                                       terminal_managed: false
@@ -40492,17 +40663,17 @@ paths:
                                 roles:
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                     - handle: Eum facere non.
                                       has_terminal: false
-                                      role: builder
+                                      role: skeptic
                                       running: false
                                       service_key: Et velit maiores soluta iusto.
                                 step: 6t
@@ -40567,21 +40738,21 @@ paths:
                                     - id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
-                                      sender_role: guide
+                                      sender_role: test_repair
                                       sent_at_ms: 9071424215917823520
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
@@ -40589,21 +40760,21 @@ paths:
                                     - id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
-                                      sender_role: guide
+                                      sender_role: test_repair
                                       sent_at_ms: 9071424215917823520
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
@@ -40612,21 +40783,21 @@ paths:
                                     id: Maiores ut modi.
                                     mentions:
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                         - handle: hf7
-                                          role: test_writer
+                                          role: service
                                           service_key: Reiciendis vitae sed consequuntur.
                                     model: Ipsum assumenda ratione et ipsum.
                                     reply_to: 8299287873643414131
                                     sender: Eos saepe.
-                                    sender_role: guide
+                                    sender_role: test_repair
                                     sent_at_ms: 9071424215917823520
                                     seq: 5256674202862748998
                                     target: Rerum vel aspernatur corrupti.
@@ -40698,21 +40869,21 @@ paths:
                                 id: Architecto odit et iure veritatis sequi.
                                 mentions:
                                     - handle: hf7
-                                      role: test_writer
+                                      role: service
                                       service_key: Reiciendis vitae sed consequuntur.
                                     - handle: hf7
-                                      role: test_writer
+                                      role: service
                                       service_key: Reiciendis vitae sed consequuntur.
                                     - handle: hf7
-                                      role: test_writer
+                                      role: service
                                       service_key: Reiciendis vitae sed consequuntur.
                                     - handle: hf7
-                                      role: test_writer
+                                      role: service
                                       service_key: Reiciendis vitae sed consequuntur.
                                 model: Quos non.
                                 reply_to: 343874678268020017
                                 sender: Sed eaque illo aut incidunt aut.
-                                sender_role: service
+                                sender_role: peer
                                 sent_at_ms: 264886823249520242
                                 seq: 7143529827399983651
                                 target: Ut molestiae dicta.
@@ -41226,6 +41397,7 @@ paths:
                         - skeptic
                         - builder
                         - test_writer
+                        - test_repair
                     example: test_writer
                     type: string
             responses:
@@ -41328,9 +41500,20 @@ paths:
             tags:
                 - highbay
             summary: create_terminal_ticket highbay
-            description: Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.
+            description: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.
             operationId: highbay#create_terminal_ticket
             parameters:
+                - name: agent_handle
+                  in: query
+                  description: Exact handle from the selected team entry. A stale handle cannot open a replacement agent's terminal.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact handle from the selected team entry. A stale handle cannot open a replacement agent's terminal.
+                    example: G
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+                  example: G
                 - name: service_key
                   in: query
                   description: Optional service slice key when opening a specific multi-service builder worker's terminal.
@@ -41348,13 +41531,14 @@ paths:
                   schema:
                     type: string
                     description: Registered role whose terminal is opening.
-                    example: test_writer
+                    example: test_repair
                     enum:
                         - guide
                         - skeptic
                         - builder
                         - test_writer
-                  example: test_writer
+                        - test_repair
+                  example: test_repair
             responses:
                 "201":
                     description: Created response.
@@ -42183,6 +42367,655 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/repair-assignment:
+        get:
+            tags:
+                - highbay
+            summary: get_test_repair_assignment highbay
+            description: Read the working copy and failed baseline assigned to the authenticated repair worker. Waits for an active repair check to finish or for the caller to cancel.
+            operationId: highbay#get_test_repair_assignment
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestRepairAssignment'
+                            example:
+                                baseline:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    message: Provident ullam consequatur quos non ullam.
+                                    module_path: A suscipit dolores minus.
+                                    op_id: Perferendis iste suscipit error et magni tenetur.
+                                    state: interrupted
+                                branch: Nihil soluta enim veritatis illo laborum nihil.
+                                folder: Aut sint harum dolores voluptas assumenda facilis.
+                                progress:
+                                    candidate_check:
+                                        message: yja
+                                        op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                                        state: setup_failed
+                                    candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    original_test_proof:
+                                        message: yja
+                                        op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                                        state: setup_failed
+                                    state: ready_for_approval
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: This credential has no active test repair.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repair-assignment/check:
+        post:
+            tags:
+                - highbay
+            summary: check_test_repair highbay
+            description: Check the clean commit in the authenticated repair worker's copy. Highbay tests that candidate and, when it passes, tests it again with the starting commit's unmodified tests and fixtures.
+            operationId: highbay#check_test_repair
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestRepairProgress'
+                            example:
+                                candidate_check:
+                                    message: yja
+                                    op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                                    state: setup_failed
+                                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                original_test_proof:
+                                    message: yja
+                                    op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                                    state: setup_failed
+                                state: ready_for_approval
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: This credential has no active test repair.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The repair cannot accept a new check now.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The worker copy is dirty, the candidate has the wrong history, or files outside the selected module changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repairs:
+        post:
+            tags:
+                - highbay
+            summary: start_test_repair highbay
+            description: Start an isolated repair for the selected module's failed baseline. Highbay binds the current local branch and commit and prepares a separate worker copy.
+            operationId: highbay#start_test_repair
+            requestBody:
+                description: Request body for start_test_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RunBaselineCheckRequestBody'
+                        example:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestRepair'
+                            example:
+                                approval:
+                                    type: available
+                                    value: {}
+                                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                candidate:
+                                    candidate_check:
+                                        build_failed_packages:
+                                            - Nihil minima maxime.
+                                            - Ipsum quia sed qui.
+                                            - Qui magni doloremque sint aliquid sed eaque.
+                                        failed_packages:
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                        message: 6d7
+                                        op_id: eb778733c9c313465bd83e234d9cafb8
+                                        state: interrupted
+                                    changed_files:
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    original_test_proof:
+                                        build_failed_packages:
+                                            - Nihil minima maxime.
+                                            - Ipsum quia sed qui.
+                                            - Qui magni doloremque sint aliquid sed eaque.
+                                        failed_packages:
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                        message: 6d7
+                                        op_id: eb778733c9c313465bd83e234d9cafb8
+                                        state: interrupted
+                                message: Velit distinctio rerum iure velit quidem.
+                                repair_id: 7704542efcce2b9fb23190347d0a500a
+                                state: ready_for_approval
+                                target_branch: Odit qui quis sequi consectetur.
+                                worker_action: resume
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The repository changed or an attempt is already active.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The current repository has no failed baseline that can be repaired.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The server cannot start a repair while shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repairs/{repair_id}/approve:
+        post:
+            tags:
+                - highbay
+            summary: approve_test_repair highbay
+            description: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.
+            operationId: highbay#approve_test_repair
+            parameters:
+                - name: repair_id
+                  in: path
+                  description: The repair whose candidate the owner reviewed.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair whose candidate the owner reviewed.
+                    example: 7704542efcce2b9fb23190347d0a500a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7704542efcce2b9fb23190347d0a500a
+            requestBody:
+                description: Request body for approve_test_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ApproveTestRepairRequestBody'
+                        example:
+                            candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestRepair'
+                            example:
+                                approval:
+                                    type: unavailable
+                                    value:
+                                        reason: Quo aut quis qui sit tenetur.
+                                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                candidate:
+                                    candidate_check:
+                                        build_failed_packages:
+                                            - Nihil minima maxime.
+                                            - Ipsum quia sed qui.
+                                            - Qui magni doloremque sint aliquid sed eaque.
+                                        failed_packages:
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                        message: 6d7
+                                        op_id: eb778733c9c313465bd83e234d9cafb8
+                                        state: interrupted
+                                    changed_files:
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    original_test_proof:
+                                        build_failed_packages:
+                                            - Nihil minima maxime.
+                                            - Ipsum quia sed qui.
+                                            - Qui magni doloremque sint aliquid sed eaque.
+                                        failed_packages:
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                        message: 6d7
+                                        op_id: eb778733c9c313465bd83e234d9cafb8
+                                        state: interrupted
+                                message: Explicabo iure eos.
+                                repair_id: 7704542efcce2b9fb23190347d0a500a
+                                state: ready_for_approval
+                                target_branch: Nostrum voluptatem in dolore est commodi accusantium.
+                                worker_action: resume
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The requested repair does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The checked candidate or the starting branch changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The repair does not have complete passing candidate evidence or the project''s worktree is dirty.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The complete diff is unavailable or the project server is stopping.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repairs/{repair_id}/diff:
+        get:
+            tags:
+                - highbay
+            summary: get_test_repair_diff highbay
+            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.
+            operationId: highbay#get_test_repair_diff
+            parameters:
+                - name: cursor
+                  in: query
+                  description: Next cursor from an earlier page. Omit for the first page.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Next cursor from an earlier page. Omit for the first page.
+                    example: hu1
+                    maxLength: 512
+                  example: hu1
+                - name: repair_id
+                  in: path
+                  description: The repair to inspect.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair to inspect.
+                    example: 7704542efcce2b9fb23190347d0a500a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7704542efcce2b9fb23190347d0a500a
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepairDiffPage'
+                            example:
+                                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                next_cursor: Dolores enim consequatur consequatur pariatur.
+                                text: Veritatis necessitatibus.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The repair has no candidate diff.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier candidate. Open the diff again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The candidate''s complete diff is still being recorded or needs to be checked again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repairs/{repair_id}/discard:
+        post:
+            tags:
+                - highbay
+            summary: discard_test_repair highbay
+            description: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.
+            operationId: highbay#discard_test_repair
+            parameters:
+                - name: repair_id
+                  in: path
+                  description: The owner's attempt to discard.
+                  required: true
+                  schema:
+                    type: string
+                    description: The owner's attempt to discard.
+                    example: 7704542efcce2b9fb23190347d0a500a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7704542efcce2b9fb23190347d0a500a
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TestRepair'
+                            example:
+                                approval:
+                                    type: unavailable
+                                    value:
+                                        reason: Quo aut quis qui sit tenetur.
+                                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                candidate:
+                                    candidate_check:
+                                        build_failed_packages:
+                                            - Nihil minima maxime.
+                                            - Ipsum quia sed qui.
+                                            - Qui magni doloremque sint aliquid sed eaque.
+                                        failed_packages:
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                        message: 6d7
+                                        op_id: eb778733c9c313465bd83e234d9cafb8
+                                        state: interrupted
+                                    changed_files:
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                        - category: production
+                                          change: added
+                                          path: 8xa
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    original_test_proof:
+                                        build_failed_packages:
+                                            - Nihil minima maxime.
+                                            - Ipsum quia sed qui.
+                                            - Qui magni doloremque sint aliquid sed eaque.
+                                        failed_packages:
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                            - failed_tests:
+                                                - Beatae ratione nesciunt et quis corporis.
+                                                - Est expedita quo consequatur distinctio.
+                                              package: l
+                                        message: 6d7
+                                        op_id: eb778733c9c313465bd83e234d9cafb8
+                                        state: interrupted
+                                message: Natus fugit ut.
+                                repair_id: 7704542efcce2b9fb23190347d0a500a
+                                state: ready_for_approval
+                                target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
+                                worker_action: resume
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The requested repair does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The repair is being applied to the project branch or has already merged.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
     /workspace/check:
         post:
             tags:
@@ -42330,7 +43163,7 @@ paths:
             tags:
                 - highbay
             summary: read_check_output highbay
-            description: Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.
+            description: Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.
             operationId: highbay#read_check_output
             requestBody:
                 description: Request body for read_check_output.
@@ -43058,21 +43891,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -43080,21 +43913,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -43102,21 +43935,21 @@ paths:
                                         - id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                             - handle: hf7
-                                              role: test_writer
+                                              role: service
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
-                                          sender_role: guide
+                                          sender_role: test_repair
                                           sent_at_ms: 9071424215917823520
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
@@ -43140,7 +43973,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -43162,7 +43995,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
-                                          role: skeptic
+                                          role: builder
                                           service_key: cd
                                           state: ended
                                           terminal_managed: false
@@ -43186,6 +44019,63 @@ paths:
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
+                                test_repair:
+                                    approval:
+                                        type: unavailable
+                                        value:
+                                            reason: Quo aut quis qui sit tenetur.
+                                    base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    candidate:
+                                        candidate_check:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                        changed_files:
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                            - category: production
+                                              change: added
+                                              path: 8xa
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        original_test_proof:
+                                            build_failed_packages:
+                                                - Nihil minima maxime.
+                                                - Ipsum quia sed qui.
+                                                - Qui magni doloremque sint aliquid sed eaque.
+                                            failed_packages:
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                                - failed_tests:
+                                                    - Beatae ratione nesciunt et quis corporis.
+                                                    - Est expedita quo consequatur distinctio.
+                                                  package: l
+                                            message: 6d7
+                                            op_id: eb778733c9c313465bd83e234d9cafb8
+                                            state: interrupted
+                                    message: Nemo delectus qui aliquid labore.
+                                    repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    state: ready_for_approval
+                                    target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -46851,6 +47741,16 @@ components:
                 - report_digest
                 - target_id
                 - run_id
+        ApproveTestRepairRequestBody:
+            type: object
+            properties:
+                candidate_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: Request body for approve_test_repair.
+            example:
+                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - candidate_commit
         ArchitectBrief:
             type: object
             properties:
@@ -58626,7 +59526,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -58648,7 +59548,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -58670,7 +59570,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -58692,7 +59592,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -58737,7 +59637,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58759,7 +59659,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58781,7 +59681,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58803,7 +59703,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58829,22 +59729,22 @@ components:
                     example:
                         - handle: Eum facere non.
                           has_terminal: false
-                          role: builder
+                          role: skeptic
                           running: false
                           service_key: Et velit maiores soluta iusto.
                         - handle: Eum facere non.
                           has_terminal: false
-                          role: builder
+                          role: skeptic
                           running: false
                           service_key: Et velit maiores soluta iusto.
                         - handle: Eum facere non.
                           has_terminal: false
-                          role: builder
+                          role: skeptic
                           running: false
                           service_key: Et velit maiores soluta iusto.
                         - handle: Eum facere non.
                           has_terminal: false
-                          role: builder
+                          role: skeptic
                           running: false
                           service_key: Et velit maiores soluta iusto.
                 step:
@@ -58863,22 +59763,22 @@ components:
                 roles:
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                 step: r
@@ -58901,12 +59801,13 @@ components:
                 role:
                     type: string
                     description: Trusted role.
-                    example: builder
+                    example: skeptic
                     enum:
                         - guide
                         - skeptic
                         - builder
                         - test_writer
+                        - test_repair
                 running:
                     type: boolean
                     description: True when the role has a live hc agent terminal or active external Chorus presence.
@@ -58919,7 +59820,7 @@ components:
             example:
                 handle: Eum facere non.
                 has_terminal: false
-                role: builder
+                role: skeptic
                 running: false
                 service_key: Et velit maiores soluta iusto.
             required:
@@ -62428,6 +63329,262 @@ components:
             required:
                 - request_revision
                 - reason
+        RepairApprovalAvailable:
+            type: object
+            description: Highbay can apply this candidate to the original local branch if the owner approves it now.
+            example: {}
+        RepairApprovalUnavailable:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: What the owner can do before approving or starting a different repair.
+                    example: Quo aut quis qui sit tenetur.
+            description: The current checkout or repair evidence prevents approval.
+            example:
+                reason: Quo aut quis qui sit tenetur.
+            required:
+                - reason
+        RepairCandidate:
+            type: object
+            properties:
+                candidate_check:
+                    $ref: '#/components/schemas/RepairCheck'
+                changed_files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/RepairFileChange'
+                    description: All changed paths, including added or removed tests, fixtures, and manifests.
+                    example:
+                        - category: production
+                          change: added
+                          path: 8xa
+                        - category: production
+                          change: added
+                          path: 8xa
+                        - category: production
+                          change: added
+                          path: 8xa
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                original_test_proof:
+                    $ref: '#/components/schemas/RepairCheck'
+            description: One exact candidate commit, its changes, and the test evidence Highbay has collected for it.
+            example:
+                candidate_check:
+                    build_failed_packages:
+                        - Nihil minima maxime.
+                        - Ipsum quia sed qui.
+                        - Qui magni doloremque sint aliquid sed eaque.
+                    failed_packages:
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                    message: 6d7
+                    op_id: eb778733c9c313465bd83e234d9cafb8
+                    state: interrupted
+                changed_files:
+                    - category: production
+                      change: added
+                      path: 8xa
+                    - category: production
+                      change: added
+                      path: 8xa
+                    - category: production
+                      change: added
+                      path: 8xa
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                original_test_proof:
+                    build_failed_packages:
+                        - Nihil minima maxime.
+                        - Ipsum quia sed qui.
+                        - Qui magni doloremque sint aliquid sed eaque.
+                    failed_packages:
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                    message: 6d7
+                    op_id: eb778733c9c313465bd83e234d9cafb8
+                    state: interrupted
+            required:
+                - commit
+                - changed_files
+                - candidate_check
+        RepairCheck:
+            type: object
+            properties:
+                build_failed_packages:
+                    type: array
+                    items:
+                        type: string
+                        example: Nihil minima maxime.
+                    description: Test packages that could not build against the checked source.
+                    example:
+                        - Nihil minima maxime.
+                        - Ipsum quia sed qui.
+                        - Qui magni doloremque sint aliquid sed eaque.
+                failed_packages:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/TestPackageFailure'
+                    description: Packages that ran and failed.
+                    example:
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                        - failed_tests:
+                            - Beatae ratione nesciunt et quis corporis.
+                            - Est expedita quo consequatur distinctio.
+                          package: l
+                message:
+                    type: string
+                    description: Brief outcome or recovery instruction, when the check has stopped.
+                    example: 6d7
+                    maxLength: 2000
+                op_id:
+                    type: string
+                    description: Identifier to pass to read_check_output.
+                    example: eb778733c9c313465bd83e234d9cafb8
+                    pattern: ^[0-9a-f]{32}$
+                state:
+                    type: string
+                    description: Result of the check or the reason it could not produce a complete verdict.
+                    example: interrupted
+                    enum:
+                        - running
+                        - passed
+                        - failed
+                        - build_failed
+                        - setup_failed
+                        - interrupted
+            description: A repair check with the failing tests and packages reported by Go.
+            example:
+                build_failed_packages:
+                    - Nihil minima maxime.
+                    - Ipsum quia sed qui.
+                    - Qui magni doloremque sint aliquid sed eaque.
+                failed_packages:
+                    - failed_tests:
+                        - Beatae ratione nesciunt et quis corporis.
+                        - Est expedita quo consequatur distinctio.
+                      package: l
+                    - failed_tests:
+                        - Beatae ratione nesciunt et quis corporis.
+                        - Est expedita quo consequatur distinctio.
+                      package: l
+                message: 6d7
+                op_id: eb778733c9c313465bd83e234d9cafb8
+                state: interrupted
+            required:
+                - failed_packages
+                - build_failed_packages
+                - op_id
+                - state
+        RepairCheckStatus:
+            type: object
+            properties:
+                message:
+                    type: string
+                    description: Brief outcome or recovery instruction, when the check has stopped.
+                    example: yja
+                    maxLength: 2000
+                op_id:
+                    type: string
+                    description: Identifier to pass to read_check_output.
+                    example: 043b998eb12b7c68ded5cf7b251b6a16
+                    pattern: ^[0-9a-f]{32}$
+                state:
+                    type: string
+                    description: Result of the check or the reason it could not produce a complete verdict.
+                    example: setup_failed
+                    enum:
+                        - running
+                        - passed
+                        - failed
+                        - build_failed
+                        - setup_failed
+                        - interrupted
+            description: State and output identity for one test run against a fixed repair candidate.
+            example:
+                message: yja
+                op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                state: setup_failed
+            required:
+                - op_id
+                - state
+        RepairDiffPage:
+            type: object
+            properties:
+                candidate_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                next_cursor:
+                    type: string
+                    description: Cursor for the next page of this same candidate's diff.
+                    example: Dolores enim consequatur consequatur pariatur.
+                text:
+                    type: string
+                    description: Page of the diff from the starting commit.
+                    example: Veritatis necessitatibus.
+            description: One bounded page of changes between the repair's starting and candidate commits.
+            example:
+                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                next_cursor: Dolores enim consequatur consequatur pariatur.
+                text: Veritatis necessitatibus.
+            required:
+                - candidate_commit
+                - text
+        RepairFileChange:
+            type: object
+            properties:
+                category:
+                    type: string
+                    description: Whether the changed path is production, a Go test or fixture, or a dependency manifest.
+                    example: production
+                    enum:
+                        - production
+                        - test
+                        - manifest
+                change:
+                    type: string
+                    description: How this path differs from the starting commit.
+                    example: added
+                    enum:
+                        - added
+                        - modified
+                        - deleted
+                path:
+                    type: string
+                    description: Module-relative path of the changed file.
+                    example: 8xa
+                    minLength: 1
+            description: A changed path in the selected module, relative to its root at the starting commit.
+            example:
+                category: production
+                change: added
+                path: 8xa
+            required:
+                - path
+                - change
+                - category
+        RepairWorkerAction:
+            type: string
+            description: Resume an interrupted or ended repair worker, retry failed preparation, or wait when neither action is available.
+            example: resume
+            enum:
+                - none
+                - resume
+                - retry
         ReportDesignUpdateAttentionRequestBody:
             type: object
             properties:
@@ -80306,21 +81463,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -80328,21 +81485,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -80361,21 +81518,21 @@ components:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -80383,21 +81540,21 @@ components:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -80406,21 +81563,21 @@ components:
                     id: Maiores ut modi.
                     mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                     model: Ipsum assumenda ratione et ipsum.
                     reply_to: 8299287873643414131
                     sender: Eos saepe.
-                    sender_role: guide
+                    sender_role: test_repair
                     sent_at_ms: 9071424215917823520
                     seq: 5256674202862748998
                     target: Rerum vel aspernatur corrupti.
@@ -80445,16 +81602,16 @@ components:
                     description: Project handles mentioned with '@handle' in text, in order of first appearance.
                     example:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                 model:
                     type: string
@@ -80473,13 +81630,14 @@ components:
                 sender_role:
                     type: string
                     description: Project role of the sender for UI presentation.
-                    example: guide
+                    example: test_repair
                     enum:
                         - you
                         - guide
                         - skeptic
                         - builder
                         - test_writer
+                        - test_repair
                         - service
                         - peer
                 sent_at_ms:
@@ -80506,21 +81664,21 @@ components:
                 id: Maiores ut modi.
                 mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                 model: Ipsum assumenda ratione et ipsum.
                 reply_to: 8299287873643414131
                 sender: Eos saepe.
-                sender_role: guide
+                sender_role: test_repair
                 sent_at_ms: 9071424215917823520
                 seq: 5256674202862748998
                 target: Rerum vel aspernatur corrupti.
@@ -80578,13 +81736,14 @@ components:
                 role:
                     type: string
                     description: Project role of the mentioned handle for UI presentation.
-                    example: test_writer
+                    example: service
                     enum:
                         - you
                         - guide
                         - skeptic
                         - builder
                         - test_writer
+                        - test_repair
                         - service
                 service_key:
                     type: string
@@ -80593,7 +81752,7 @@ components:
             description: One @handle token in a TeamMessage resolved by the project server to its team role.
             example:
                 handle: hf7
-                role: test_writer
+                role: service
                 service_key: Reiciendis vitae sed consequuntur.
             required:
                 - handle
@@ -80654,12 +81813,13 @@ components:
                 role:
                     type: string
                     description: Registered role.
-                    example: skeptic
+                    example: builder
                     enum:
                         - guide
                         - skeptic
                         - builder
                         - test_writer
+                        - test_repair
                 service_key:
                     type: string
                     description: Assigned service slice key when a multi-service builder worker is bound to one service.
@@ -80702,7 +81862,7 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                role: skeptic
+                role: builder
                 service_key: cd
                 state: ended
                 terminal_managed: false
@@ -80760,21 +81920,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -80782,21 +81942,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -80804,21 +81964,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -80828,7 +81988,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/TeamRoleState'
-                    description: Registered roles in guide, builder, test_writer order; empty before registration.
+                    description: Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.
                     example:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
@@ -80848,7 +82008,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -80870,7 +82030,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -80892,7 +82052,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -80914,7 +82074,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -80953,21 +82113,21 @@ components:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -80975,21 +82135,21 @@ components:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -80997,21 +82157,21 @@ components:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -81035,7 +82195,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -81057,7 +82217,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -81079,7 +82239,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -81101,7 +82261,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -81537,6 +82697,234 @@ components:
                 - report
                 - checked_at
                 - findings
+        TestPackageFailure:
+            type: object
+            properties:
+                failed_tests:
+                    type: array
+                    items:
+                        type: string
+                        example: Beatae ratione nesciunt et quis corporis.
+                    description: Failing test names. Empty when Go reports only a package failure.
+                    example:
+                        - Beatae ratione nesciunt et quis corporis.
+                        - Est expedita quo consequatur distinctio.
+                package:
+                    type: string
+                    description: Import path named in the Go test result.
+                    example: l
+                    minLength: 1
+            description: A package whose test binary ran and failed, and the failing tests, examples, or subtests reported by Go.
+            example:
+                failed_tests:
+                    - Beatae ratione nesciunt et quis corporis.
+                    - Est expedita quo consequatur distinctio.
+                package: l
+            required:
+                - package
+                - failed_tests
+        TestRepair:
+            type: object
+            properties:
+                approval:
+                    type: object
+                    description: Whether the owner can approve the checked candidate now.
+                    example:
+                        type: unavailable
+                        value:
+                            reason: Quo aut quis qui sit tenetur.
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - available
+                            value:
+                                $ref: '#/components/schemas/RepairApprovalAvailable'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unavailable
+                            value:
+                                $ref: '#/components/schemas/RepairApprovalUnavailable'
+                          required:
+                            - type
+                            - value
+                base_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                candidate:
+                    $ref: '#/components/schemas/RepairCandidate'
+                message:
+                    type: string
+                    description: Current detail or recovery instruction when Highbay cannot continue.
+                    example: Nemo delectus qui aliquid labore.
+                repair_id:
+                    $ref: '#/components/schemas/TestRepairID'
+                state:
+                    $ref: '#/components/schemas/TestRepairState'
+                target_branch:
+                    type: string
+                    description: Local branch checked out when the owner started the repair.
+                    example: Occaecati distinctio nihil quod.
+                worker_action:
+                    $ref: '#/components/schemas/RepairWorkerAction'
+            description: One isolated attempt to fix the selected module's failing baseline tests.
+            example:
+                approval:
+                    type: unavailable
+                    value:
+                        reason: Quo aut quis qui sit tenetur.
+                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                candidate:
+                    candidate_check:
+                        build_failed_packages:
+                            - Nihil minima maxime.
+                            - Ipsum quia sed qui.
+                            - Qui magni doloremque sint aliquid sed eaque.
+                        failed_packages:
+                            - failed_tests:
+                                - Beatae ratione nesciunt et quis corporis.
+                                - Est expedita quo consequatur distinctio.
+                              package: l
+                            - failed_tests:
+                                - Beatae ratione nesciunt et quis corporis.
+                                - Est expedita quo consequatur distinctio.
+                              package: l
+                        message: 6d7
+                        op_id: eb778733c9c313465bd83e234d9cafb8
+                        state: interrupted
+                    changed_files:
+                        - category: production
+                          change: added
+                          path: 8xa
+                        - category: production
+                          change: added
+                          path: 8xa
+                        - category: production
+                          change: added
+                          path: 8xa
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    original_test_proof:
+                        build_failed_packages:
+                            - Nihil minima maxime.
+                            - Ipsum quia sed qui.
+                            - Qui magni doloremque sint aliquid sed eaque.
+                        failed_packages:
+                            - failed_tests:
+                                - Beatae ratione nesciunt et quis corporis.
+                                - Est expedita quo consequatur distinctio.
+                              package: l
+                            - failed_tests:
+                                - Beatae ratione nesciunt et quis corporis.
+                                - Est expedita quo consequatur distinctio.
+                              package: l
+                        message: 6d7
+                        op_id: eb778733c9c313465bd83e234d9cafb8
+                        state: interrupted
+                message: Nemo delectus qui aliquid labore.
+                repair_id: 7704542efcce2b9fb23190347d0a500a
+                state: ready_for_approval
+                target_branch: Occaecati distinctio nihil quod.
+                worker_action: resume
+            required:
+                - repair_id
+                - base_commit
+                - target_branch
+                - state
+                - worker_action
+                - approval
+        TestRepairAssignment:
+            type: object
+            properties:
+                baseline:
+                    $ref: '#/components/schemas/BaselineCheck'
+                branch:
+                    type: string
+                    description: Local repair branch where the worker commits its changes.
+                    example: Nihil soluta enim veritatis illo laborum nihil.
+                folder:
+                    type: string
+                    description: Absolute module folder of this repair's isolated worktree.
+                    example: Aut sint harum dolores voluptas assumenda facilis.
+                progress:
+                    $ref: '#/components/schemas/TestRepairProgress'
+            description: The isolated working copy, failed baseline, and check progress of the repair assigned to this worker.
+            example:
+                baseline:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: Provident ullam consequatur quos non ullam.
+                    module_path: A suscipit dolores minus.
+                    op_id: Perferendis iste suscipit error et magni tenetur.
+                    state: interrupted
+                branch: Nihil soluta enim veritatis illo laborum nihil.
+                folder: Aut sint harum dolores voluptas assumenda facilis.
+                progress:
+                    candidate_check:
+                        message: yja
+                        op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                        state: setup_failed
+                    candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    original_test_proof:
+                        message: yja
+                        op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                        state: setup_failed
+                    state: ready_for_approval
+            required:
+                - folder
+                - branch
+                - baseline
+                - progress
+        TestRepairID:
+            type: string
+            description: Server-issued identifier for one baseline test repair.
+            example: 7704542efcce2b9fb23190347d0a500a
+            pattern: ^[0-9a-f]{32}$
+        TestRepairProgress:
+            type: object
+            properties:
+                candidate_check:
+                    $ref: '#/components/schemas/RepairCheckStatus'
+                candidate_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                original_test_proof:
+                    $ref: '#/components/schemas/RepairCheckStatus'
+                state:
+                    $ref: '#/components/schemas/TestRepairState'
+            description: The durable state of this worker's repair and the latest checks it can read.
+            example:
+                candidate_check:
+                    message: yja
+                    op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                    state: setup_failed
+                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                original_test_proof:
+                    message: yja
+                    op_id: 043b998eb12b7c68ded5cf7b251b6a16
+                    state: setup_failed
+                state: ready_for_approval
+            required:
+                - state
+        TestRepairState:
+            type: string
+            description: The repair is preparing its working copy, waiting for worker edits, checking, ready for approval, interrupted, merging, or settled.
+            example: ready_for_approval
+            enum:
+                - preparing
+                - working
+                - checking
+                - ready_for_approval
+                - interrupted
+                - merging
+                - merged
+                - discarding
+                - discarded
+                - setup_failed
         TestWriterAssignment:
             type: object
             properties:
@@ -92978,12 +94366,13 @@ components:
                 role:
                     type: string
                     description: Registered project role that needs the user's attention.
-                    example: skeptic
+                    example: guide
                     enum:
                         - guide
                         - skeptic
                         - builder
                         - test_writer
+                        - test_repair
                 service_key:
                     type: string
                     description: The agent's assigned service when a Builder is bound to a slice.
@@ -92996,7 +94385,7 @@ components:
             example:
                 handle: Voluptatem placeat qui dignissimos quia ab impedit.
                 kind: question
-                role: skeptic
+                role: guide
                 service_key: Expedita dolores fugit vero.
                 summary: Debitis eligendi ut dignissimos delectus.
             required:
@@ -93548,6 +94937,8 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 team:
                     $ref: '#/components/schemas/TeamSnapshot'
+                test_repair:
+                    $ref: '#/components/schemas/TestRepair'
                 unreadable:
                     type: array
                     items:
@@ -94021,21 +95412,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -94043,21 +95434,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -94065,21 +95456,21 @@ components:
                         - id: Maiores ut modi.
                           mentions:
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                             - handle: hf7
-                              role: test_writer
+                              role: service
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
-                          sender_role: guide
+                          sender_role: test_repair
                           sent_at_ms: 9071424215917823520
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
@@ -94103,7 +95494,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -94125,7 +95516,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
-                          role: skeptic
+                          role: builder
                           service_key: cd
                           state: ended
                           terminal_managed: false
@@ -94149,6 +95540,63 @@ components:
                             thinking: Sapiente vero ut impedit.
                             yolo: true
                     team: Omnis et sit autem et sunt laborum.
+                test_repair:
+                    approval:
+                        type: unavailable
+                        value:
+                            reason: Quo aut quis qui sit tenetur.
+                    base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    candidate:
+                        candidate_check:
+                            build_failed_packages:
+                                - Nihil minima maxime.
+                                - Ipsum quia sed qui.
+                                - Qui magni doloremque sint aliquid sed eaque.
+                            failed_packages:
+                                - failed_tests:
+                                    - Beatae ratione nesciunt et quis corporis.
+                                    - Est expedita quo consequatur distinctio.
+                                  package: l
+                                - failed_tests:
+                                    - Beatae ratione nesciunt et quis corporis.
+                                    - Est expedita quo consequatur distinctio.
+                                  package: l
+                            message: 6d7
+                            op_id: eb778733c9c313465bd83e234d9cafb8
+                            state: interrupted
+                        changed_files:
+                            - category: production
+                              change: added
+                              path: 8xa
+                            - category: production
+                              change: added
+                              path: 8xa
+                            - category: production
+                              change: added
+                              path: 8xa
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        original_test_proof:
+                            build_failed_packages:
+                                - Nihil minima maxime.
+                                - Ipsum quia sed qui.
+                                - Qui magni doloremque sint aliquid sed eaque.
+                            failed_packages:
+                                - failed_tests:
+                                    - Beatae ratione nesciunt et quis corporis.
+                                    - Est expedita quo consequatur distinctio.
+                                  package: l
+                                - failed_tests:
+                                    - Beatae ratione nesciunt et quis corporis.
+                                    - Est expedita quo consequatur distinctio.
+                                  package: l
+                            message: 6d7
+                            op_id: eb778733c9c313465bd83e234d9cafb8
+                            state: interrupted
+                    message: Nemo delectus qui aliquid labore.
+                    repair_id: 7704542efcce2b9fb23190347d0a500a
+                    state: ready_for_approval
+                    target_branch: Occaecati distinctio nihil quod.
+                    worker_action: resume
                 unreadable:
                     - change_id: Voluptas vel quia perferendis provident.
                       summary: Iste provident pariatur.

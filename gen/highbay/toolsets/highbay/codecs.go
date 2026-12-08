@@ -70,6 +70,22 @@ func CheckProjectResultCodec() tools.JSONCodec[*CheckProjectResult] {
 	}
 }
 
+// CheckTestRepairPayloadCodec returns a fresh codec for *CheckTestRepairPayload.
+func CheckTestRepairPayloadCodec() tools.JSONCodec[*CheckTestRepairPayload] {
+	return tools.JSONCodec[*CheckTestRepairPayload]{
+		ToJSON:   MarshalCheckTestRepairPayload,
+		FromJSON: UnmarshalCheckTestRepairPayload,
+	}
+}
+
+// CheckTestRepairResultCodec returns a fresh codec for *CheckTestRepairResult.
+func CheckTestRepairResultCodec() tools.JSONCodec[*CheckTestRepairResult] {
+	return tools.JSONCodec[*CheckTestRepairResult]{
+		ToJSON:   MarshalCheckTestRepairResult,
+		FromJSON: UnmarshalCheckTestRepairResult,
+	}
+}
+
 // ConfigureModelPayloadCodec returns a fresh codec for *ConfigureModelPayload.
 func ConfigureModelPayloadCodec() tools.JSONCodec[*ConfigureModelPayload] {
 	return tools.JSONCodec[*ConfigureModelPayload]{
@@ -275,6 +291,22 @@ func GetStudioSnapshotResultCodec() tools.JSONCodec[*GetStudioSnapshotResult] {
 	return tools.JSONCodec[*GetStudioSnapshotResult]{
 		ToJSON:   MarshalGetStudioSnapshotResult,
 		FromJSON: UnmarshalGetStudioSnapshotResult,
+	}
+}
+
+// GetTestRepairAssignmentPayloadCodec returns a fresh codec for *GetTestRepairAssignmentPayload.
+func GetTestRepairAssignmentPayloadCodec() tools.JSONCodec[*GetTestRepairAssignmentPayload] {
+	return tools.JSONCodec[*GetTestRepairAssignmentPayload]{
+		ToJSON:   MarshalGetTestRepairAssignmentPayload,
+		FromJSON: UnmarshalGetTestRepairAssignmentPayload,
+	}
+}
+
+// GetTestRepairAssignmentResultCodec returns a fresh codec for *GetTestRepairAssignmentResult.
+func GetTestRepairAssignmentResultCodec() tools.JSONCodec[*GetTestRepairAssignmentResult] {
+	return tools.JSONCodec[*GetTestRepairAssignmentResult]{
+		ToJSON:   MarshalGetTestRepairAssignmentResult,
+		FromJSON: UnmarshalGetTestRepairAssignmentResult,
 	}
 }
 
@@ -805,6 +837,32 @@ var (
 			return UnmarshalCheckProjectResult(data)
 		},
 	}
+	// checkTestRepairPayloadCodec provides an untyped codec for *CheckTestRepairPayload.
+	checkTestRepairPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*CheckTestRepairPayload); ok {
+				return MarshalCheckTestRepairPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *CheckTestRepairPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalCheckTestRepairPayload(data)
+		},
+	}
+	// checkTestRepairResultCodec provides an untyped codec for *CheckTestRepairResult.
+	checkTestRepairResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*CheckTestRepairResult); ok {
+				return MarshalCheckTestRepairResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *CheckTestRepairResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalCheckTestRepairResult(data)
+		},
+	}
 	// configureModelPayloadCodec provides an untyped codec for *ConfigureModelPayload.
 	configureModelPayloadCodec = tools.JSONCodec[any]{
 		ToJSON: func(v any) ([]byte, error) {
@@ -1141,6 +1199,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalGetStudioSnapshotResult(data)
+		},
+	}
+	// getTestRepairAssignmentPayloadCodec provides an untyped codec for *GetTestRepairAssignmentPayload.
+	getTestRepairAssignmentPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetTestRepairAssignmentPayload); ok {
+				return MarshalGetTestRepairAssignmentPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetTestRepairAssignmentPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetTestRepairAssignmentPayload(data)
+		},
+	}
+	// getTestRepairAssignmentResultCodec provides an untyped codec for *GetTestRepairAssignmentResult.
+	getTestRepairAssignmentResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetTestRepairAssignmentResult); ok {
+				return MarshalGetTestRepairAssignmentResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetTestRepairAssignmentResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetTestRepairAssignmentResult(data)
 		},
 	}
 	// getTestWriterAssignmentPayloadCodec provides an untyped codec for *GetTestWriterAssignmentPayload.
@@ -3981,6 +4065,67 @@ var checkProjectResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+	},
+}
+var checkTestRepairPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+}
+var checkTestRepairResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The durable state of this worker's repair and the latest checks it can read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress of this worker's repair.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Commit the latest check tested, if any.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_check")},
+		JSONType:    "object",
+		Description: "Status of the candidate's test run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Identifier to pass to read_check_output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_check"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Result of the check or the reason it could not produce a complete verdict.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_check"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Brief outcome or recovery instruction, when the check has stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("original_test_proof")},
+		JSONType:    "object",
+		Description: "Status of the original test run against the candidate.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("original_test_proof"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Identifier to pass to read_check_output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("original_test_proof"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Result of the check or the reason it could not produce a complete verdict.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("original_test_proof"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Brief outcome or recovery instruction, when the check has stopped.",
 	},
 }
 var configureModelPayloadFields = []tools.FieldMetadata{
@@ -17706,6 +17851,112 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
 	},
 }
+var getTestRepairAssignmentPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+}
+var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The isolated working copy, failed baseline, and check progress of the repair assigned to this worker.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "Absolute module folder of this repair's isolated worktree.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local repair branch where the worker commits its changes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline")},
+		JSONType:    "object",
+		Description: "Failed starting-commit baseline. Its operation ID opens the captured Go output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID. Use it to open the check's recorded output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit of the files used by the test runner.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the selected Go module at that commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress or outcome of the selected module's check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The latest check status for this worker.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress of this worker's repair.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Commit the latest check tested, if any.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("candidate_check")},
+		JSONType:    "object",
+		Description: "Status of the candidate's test run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("candidate_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Identifier to pass to read_check_output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("candidate_check"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Result of the check or the reason it could not produce a complete verdict.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("candidate_check"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Brief outcome or recovery instruction, when the check has stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof")},
+		JSONType:    "object",
+		Description: "Status of the original test run against the candidate.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Identifier to pass to read_check_output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Result of the check or the reason it could not produce a complete verdict.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Brief outcome or recovery instruction, when the check has stopped.",
+	},
+}
 var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
@@ -28937,6 +29188,23 @@ func enrichCheckProjectResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichCheckTestRepairResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(checkTestRepairResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichConfigureModelPayloadValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -29306,6 +29574,23 @@ func enrichGetStudioSnapshotResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(getStudioSnapshotResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichGetTestRepairAssignmentResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(getTestRepairAssignmentResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -30330,6 +30615,68 @@ func invalidCheckProjectResultFieldTypeError(err error) error {
 		nil,
 	)
 }
+func invalidCheckTestRepairPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "CheckTestRepairPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(checkTestRepairPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidCheckTestRepairResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "CheckTestRepairResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(checkTestRepairResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
 func invalidConfigureModelPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -31116,6 +31463,68 @@ func invalidGetStudioSnapshotResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(getStudioSnapshotResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetTestRepairAssignmentPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetTestRepairAssignmentPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getTestRepairAssignmentPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetTestRepairAssignmentResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetTestRepairAssignmentResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getTestRepairAssignmentResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -33314,6 +33723,98 @@ func UnmarshalCheckProjectResult(data []byte) (*CheckProjectResult, error) {
 		OpID:    *in.OpID,
 		Passed:  *in.Passed,
 		Message: *in.Message,
+	}
+	return out, nil
+}
+
+// MarshalCheckTestRepairPayload serializes *CheckTestRepairPayload into JSON.
+func MarshalCheckTestRepairPayload(v *CheckTestRepairPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("checkTestRepairPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.CheckTestRepairPayloadTransport
+	out = &toolhttp.CheckTestRepairPayloadTransport{}
+	return json.Marshal(out)
+}
+
+// UnmarshalCheckTestRepairPayload deserializes JSON into *CheckTestRepairPayload.
+func UnmarshalCheckTestRepairPayload(data []byte) (*CheckTestRepairPayload, error) {
+	if len(data) == 0 {
+		var v *CheckTestRepairPayload
+		return v, nil
+	}
+	var tv toolhttp.CheckTestRepairPayloadTransport
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
+		return nil, invalidCheckTestRepairPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidCheckTestRepairPayloadFieldTypeError(err)
+	}
+	in := &tv
+	_ = in
+	var out *CheckTestRepairPayload
+	out = &CheckTestRepairPayload{}
+	return out, nil
+}
+
+// MarshalCheckTestRepairResult serializes *CheckTestRepairResult into JSON.
+func MarshalCheckTestRepairResult(v *CheckTestRepairResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("checkTestRepairResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.CheckTestRepairResultTransport
+	out = &toolhttp.CheckTestRepairResultTransport{}
+	state := toolhttp.TestRepairStateTransport(in.State)
+	out.State = &state
+	if in.CandidateCommit != nil {
+		candidateCommit := toolhttp.RepositoryCommitTransport(*in.CandidateCommit)
+		out.CandidateCommit = &candidateCommit
+	}
+	if in.CandidateCheck != nil {
+		out.CandidateCheck = encodeRepairCheckStatusToRepairCheckStatusTransport(in.CandidateCheck)
+	}
+	if in.OriginalTestProof != nil {
+		out.OriginalTestProof = encodeRepairCheckStatusToRepairCheckStatusTransport(in.OriginalTestProof)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalCheckTestRepairResult deserializes JSON into *CheckTestRepairResult.
+func UnmarshalCheckTestRepairResult(data []byte) (*CheckTestRepairResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("checkTestRepairResult JSON is empty")
+	}
+	var tv toolhttp.CheckTestRepairResultTransport
+	if err := validateCheckTestRepairResultJSON(data); err != nil {
+		return nil, invalidCheckTestRepairResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidCheckTestRepairResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateCheckTestRepairResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichCheckTestRepairResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *CheckTestRepairResult
+	out = &CheckTestRepairResult{
+		State: TestRepairState(*in.State),
+	}
+	if in.CandidateCommit != nil {
+		candidateCommit := RepositoryCommit(*in.CandidateCommit)
+		out.CandidateCommit = &candidateCommit
+	}
+	if in.CandidateCheck != nil {
+		out.CandidateCheck = decodeRepairCheckStatusTransportToRepairCheckStatus(in.CandidateCheck)
+	}
+	if in.OriginalTestProof != nil {
+		out.OriginalTestProof = decodeRepairCheckStatusTransportToRepairCheckStatus(in.OriginalTestProof)
 	}
 	return out, nil
 }
@@ -35603,6 +36104,84 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		}
 		out.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
 	}
+	return out, nil
+}
+
+// MarshalGetTestRepairAssignmentPayload serializes *GetTestRepairAssignmentPayload into JSON.
+func MarshalGetTestRepairAssignmentPayload(v *GetTestRepairAssignmentPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getTestRepairAssignmentPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetTestRepairAssignmentPayloadTransport
+	out = &toolhttp.GetTestRepairAssignmentPayloadTransport{}
+	return json.Marshal(out)
+}
+
+// UnmarshalGetTestRepairAssignmentPayload deserializes JSON into *GetTestRepairAssignmentPayload.
+func UnmarshalGetTestRepairAssignmentPayload(data []byte) (*GetTestRepairAssignmentPayload, error) {
+	if len(data) == 0 {
+		var v *GetTestRepairAssignmentPayload
+		return v, nil
+	}
+	var tv toolhttp.GetTestRepairAssignmentPayloadTransport
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
+		return nil, invalidGetTestRepairAssignmentPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetTestRepairAssignmentPayloadFieldTypeError(err)
+	}
+	in := &tv
+	_ = in
+	var out *GetTestRepairAssignmentPayload
+	out = &GetTestRepairAssignmentPayload{}
+	return out, nil
+}
+
+// MarshalGetTestRepairAssignmentResult serializes *GetTestRepairAssignmentResult into JSON.
+func MarshalGetTestRepairAssignmentResult(v *GetTestRepairAssignmentResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getTestRepairAssignmentResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetTestRepairAssignmentResultTransport
+	out = &toolhttp.GetTestRepairAssignmentResultTransport{
+		Folder: &in.Folder,
+		Branch: &in.Branch,
+	}
+	out.Baseline = encodeBaselineCheckToBaselineCheckTransport(in.Baseline)
+	out.Progress = encodeTestRepairProgressToTestRepairProgressTransport(in.Progress)
+	return json.Marshal(out)
+}
+
+// UnmarshalGetTestRepairAssignmentResult deserializes JSON into *GetTestRepairAssignmentResult.
+func UnmarshalGetTestRepairAssignmentResult(data []byte) (*GetTestRepairAssignmentResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("getTestRepairAssignmentResult JSON is empty")
+	}
+	var tv toolhttp.GetTestRepairAssignmentResultTransport
+	if err := validateGetTestRepairAssignmentResultJSON(data); err != nil {
+		return nil, invalidGetTestRepairAssignmentResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetTestRepairAssignmentResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateGetTestRepairAssignmentResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichGetTestRepairAssignmentResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *GetTestRepairAssignmentResult
+	out = &GetTestRepairAssignmentResult{
+		Folder: *in.Folder,
+		Branch: *in.Branch,
+	}
+	out.Baseline = decodeBaselineCheckTransportToBaselineCheck(in.Baseline)
+	out.Progress = decodeTestRepairProgressTransportToTestRepairProgress(in.Progress)
 	return out, nil
 }
 
@@ -39735,6 +40314,26 @@ func validateRecordBriefOutcomesResultJSON(data []byte) error {
 		return err
 	}
 	return validateGetBriefResultBriefOutcomesTransportJSONValue("", root, "")
+}
+
+// validateGetTestRepairAssignmentResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetTestRepairAssignmentResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetTestRepairAssignmentResultJSONValue("", root, "")
+}
+
+// validateCheckTestRepairResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateCheckTestRepairResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetTestRepairAssignmentResultTestRepairProgressTransportJSONValue("", root, "")
 }
 
 // validateGetBuildResultJSON parses one JSON document and checks the exact value
@@ -48563,6 +49162,178 @@ func validateRecordBriefOutcomesPayloadJSONValue(path string, value any, descrip
 				"change_id",
 				"direction",
 				"previous_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetTestRepairAssignmentResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetTestRepairAssignmentResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "baseline":
+			if err := validateBeginChangeResultBaselineCheckTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Failed starting-commit baseline. Its operation ID opens the captured Go output.",
+			); err != nil {
+				return err
+			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local repair branch where the worker commits its changes.",
+			); err != nil {
+				return err
+			}
+		case "folder":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Absolute module folder of this repair's isolated worktree.",
+			); err != nil {
+				return err
+			}
+		case "progress":
+			if err := validateGetTestRepairAssignmentResultTestRepairProgressTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The latest check status for this worker.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"baseline",
+				"branch",
+				"folder",
+				"progress",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetTestRepairAssignmentResultTestRepairProgressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetTestRepairAssignmentResultTestRepairProgressTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_check":
+			if err := validateGetTestRepairAssignmentResultRepairCheckStatusTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Status of the candidate's test run.",
+			); err != nil {
+				return err
+			}
+		case "candidate_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit the latest check tested, if any.",
+			); err != nil {
+				return err
+			}
+		case "original_test_proof":
+			if err := validateGetTestRepairAssignmentResultRepairCheckStatusTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Status of the original test run against the candidate.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Progress of this worker's repair.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_check",
+				"candidate_commit",
+				"original_test_proof",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetTestRepairAssignmentResultRepairCheckStatusTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetTestRepairAssignmentResultRepairCheckStatusTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Brief outcome or recovery instruction, when the check has stopped.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier to pass to read_check_output.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Result of the check or the reason it could not produce a complete verdict.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
+				"op_id",
+				"state",
 			})
 		}
 	}
@@ -57785,6 +58556,24 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 
 	return res
 }
+func decodeRepairCheckStatusTransportToRepairCheckStatus(v *toolhttp.RepairCheckStatusTransport) *RepairCheckStatus {
+	res := &RepairCheckStatus{
+		OpID:    *v.OpID,
+		State:   *v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
+func encodeRepairCheckStatusToRepairCheckStatusTransport(v *RepairCheckStatus) *toolhttp.RepairCheckStatusTransport {
+	res := &toolhttp.RepairCheckStatusTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
 func decodeDesignSnapshotTransportToDesignSnapshot(v *toolhttp.DesignSnapshotTransport) *DesignSnapshot {
 	res := &DesignSnapshot{}
 	res.Files = make(map[string]string, len(v.Files))
@@ -61016,6 +61805,40 @@ func encodeStudioDesignDocRefToStudioDesignDocRefTransport(v *StudioDesignDocRef
 		Line:   &v.Line,
 		Kind:   &v.Kind,
 		Target: &v.Target,
+	}
+
+	return res
+}
+func decodeTestRepairProgressTransportToTestRepairProgress(v *toolhttp.TestRepairProgressTransport) *TestRepairProgress {
+	res := &TestRepairProgress{
+		State: TestRepairState(*v.State),
+	}
+	if v.CandidateCommit != nil {
+		candidateCommit := RepositoryCommit(*v.CandidateCommit)
+		res.CandidateCommit = &candidateCommit
+	}
+	if v.CandidateCheck != nil {
+		res.CandidateCheck = decodeRepairCheckStatusTransportToRepairCheckStatus(v.CandidateCheck)
+	}
+	if v.OriginalTestProof != nil {
+		res.OriginalTestProof = decodeRepairCheckStatusTransportToRepairCheckStatus(v.OriginalTestProof)
+	}
+
+	return res
+}
+func encodeTestRepairProgressToTestRepairProgressTransport(v *TestRepairProgress) *toolhttp.TestRepairProgressTransport {
+	res := &toolhttp.TestRepairProgressTransport{}
+	state := toolhttp.TestRepairStateTransport(v.State)
+	res.State = &state
+	if v.CandidateCommit != nil {
+		candidateCommit := toolhttp.RepositoryCommitTransport(*v.CandidateCommit)
+		res.CandidateCommit = &candidateCommit
+	}
+	if v.CandidateCheck != nil {
+		res.CandidateCheck = encodeRepairCheckStatusToRepairCheckStatusTransport(v.CandidateCheck)
+	}
+	if v.OriginalTestProof != nil {
+		res.OriginalTestProof = encodeRepairCheckStatusToRepairCheckStatusTransport(v.OriginalTestProof)
 	}
 
 	return res

@@ -65,9 +65,7 @@ var WorkspaceQuestion = Type("WorkspaceQuestion", func() {
 // WorkspaceAgentRequest identifies the agent waiting for a human response.
 var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
 	Description("An agent is waiting for sign-in, permission, or an answer from the project owner.")
-	Attribute("role", String, "Registered project role that needs the user's attention.", func() {
-		Enum("guide", "skeptic", "builder", "test_writer")
-	})
+	Attribute("role", String, "Registered project role that needs the user's attention.", projectAgentRole)
 	Attribute("handle", String, "Chorus handle that identifies the agent.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
 	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {
@@ -133,6 +131,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("target_branch_commit", String, "Commit at the tip of the checked-out branch in this workspace read. Send it when approving or retrying a merge.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
 	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
+	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "waiting", "unreadable")
 })

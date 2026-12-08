@@ -12,7 +12,7 @@ import {
   uninstalledClientTitles,
   type AgentChoices,
 } from "../domain/launch-choices";
-import { ROLE_TITLES, type AgentRole } from "../domain/roles";
+import { ROLE_TITLES, type ConfigurableAgentRole } from "../domain/roles";
 import type { InstalledAgentOption, RoleAgentChoice } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { DockTabActive } from "./dock";
@@ -34,7 +34,7 @@ interface PickerEntry {
 }
 
 interface AgentChoiceFieldsProps {
-  role: AgentRole;
+  role: ConfigurableAgentRole;
   choice: RoleAgentChoice | undefined;
   agents: readonly InstalledAgentOption[];
   launch?: boolean;
@@ -444,12 +444,12 @@ export function AgentChoiceFields({
 }
 
 interface LaunchChoicesBoxProps {
-  roles: readonly AgentRole[];
+  roles: readonly ConfigurableAgentRole[];
   runningArchitect?: boolean;
   choices: AgentChoices;
   agents: readonly InstalledAgentOption[];
   skipPermissions: boolean;
-  onChoice: (role: AgentRole, choice: RoleAgentChoice) => void;
+  onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
   onPermissions: (skip: boolean) => void;
   onRefresh: () => void;
   refreshing: boolean;

@@ -116,6 +116,11 @@ func TestAuthenticateTerminalUpgrade(t *testing.T) {
 	}
 }
 
+// terminalTestPayload selects the registered handle used by the team fixtures.
+func terminalTestPayload(state *State, role string) *genhighbay.CreateTerminalTicketPayload {
+	return &genhighbay.CreateTerminalTicketPayload{Role: role, AgentHandle: teamName(role, state.Record.ID)}
+}
+
 // TestAttachTerminal follows both interactive and passive viewers: the ticket,
 // the attach request herdr-core receives, frames in both directions, and the
 // end of the stream.
@@ -127,7 +132,7 @@ func TestAttachTerminal(t *testing.T) {
 		_, err := server.StartAgents(ctx, nil)
 		require.NoError(t, err)
 
-		ticket, err := server.CreateTerminalTicket(ctx, "builder")
+		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
 		assert.Len(t, ticket.Ticket, 64)
 		assert.Equal(t, server.now().Add(terminalTicketLifetime).UTC().Format(time.RFC3339Nano), ticket.ExpiresAt)
@@ -179,7 +184,7 @@ func TestAttachTerminal(t *testing.T) {
 		_, err := server.StartAgents(ctx, nil)
 		require.NoError(t, err)
 
-		ticket, err := server.CreateTerminalTicket(ctx, "builder")
+		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
 
 		exit := int32(0)
@@ -226,7 +231,7 @@ func TestAttachTerminal(t *testing.T) {
 		require.NoError(t, err)
 
 		ctx := userContext(server.state)
-		ticket, err := server.CreateTerminalTicket(ctx, "guide")
+		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "guide"))
 		require.NoError(t, err)
 
 		exit := int32(0)
@@ -269,7 +274,7 @@ func TestAttachTerminalEnds(t *testing.T) {
 		ctx := userContext(server.state)
 		_, err := server.StartAgents(ctx, nil)
 		require.NoError(t, err)
-		ticket, err := server.CreateTerminalTicket(ctx, "builder")
+		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
 		viewer := newFakeViewer()
 		done := make(chan error, 1)
@@ -312,14 +317,14 @@ func TestAttachTerminalEnds(t *testing.T) {
 func TestTerminalRefusals(t *testing.T) {
 	t.Run("a ticket for a role without a live terminal", func(t *testing.T) {
 		server, _ := teamServer(t)
-		_, err := server.CreateTerminalTicket(userContext(server.state), "builder")
+		_, err := server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		assert.Equal(t, "terminal_unavailable", errorName(err))
 	})
 
 	t.Run("a ticket when herdr-core cannot be reached", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		fakes.core.dialErr = errors.New("hc is not installed")
-		_, err := server.CreateTerminalTicket(userContext(server.state), "builder")
+		_, err := server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		assert.Equal(t, "terminal_unavailable", errorName(err))
 	})
 
@@ -328,7 +333,7 @@ func TestTerminalRefusals(t *testing.T) {
 		buildTeam(t, server)
 		_, err := server.StartAgents(userContext(server.state), nil)
 		require.NoError(t, err)
-		ticket, err := server.CreateTerminalTicket(userContext(server.state), "builder")
+		ticket, err := server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
 		return server, fakes, ticket.Ticket
 	}
@@ -372,6 +377,17 @@ func TestTerminalRefusals(t *testing.T) {
 				_, err := fakes.core.Kill(t.Context(), "t1")
 				require.NoError(t, err)
 				observeCore(t, server, fakes)
+			},
+			want: "terminal_unavailable",
+		},
+		{
+			name: "the same agent registered a replacement terminal",
+			payload: func(ticket string) *genhighbay.AttachRoleTerminalPayload {
+				return &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket, Cols: 80, Rows: 24}
+			},
+			arrange: func(server *Server, fakes *teamFakes) {
+				require.NoError(t, server.RestartRole(userContext(server.state), "builder", nil))
+				fakes.core.stream.events <- hc.TerminalClosed{Reason: hc.CloseReason{Reason: "exited"}}
 			},
 			want: "terminal_unavailable",
 		},
@@ -468,7 +484,7 @@ func TestTerminalOverTheProjectServer(t *testing.T) {
 		}, dialer
 	}
 	client, dialer := page(state.Origin())
-	ticket, err := client.CreateTerminalTicket(t.Context(), &genhighbay.CreateTerminalTicketPayload{Role: "builder"})
+	ticket, err := client.CreateTerminalTicket(t.Context(), terminalTestPayload(server.state, "builder"))
 	require.NoError(t, err)
 
 	fakes.core.stream.events <- hc.TerminalOutput{Data: []byte("paint")}
@@ -506,7 +522,7 @@ func TestTerminalOverTheProjectServer(t *testing.T) {
 		t.Run(refused.name, func(t *testing.T) {
 			presented := ticket.Ticket
 			if refused.fresh {
-				minted, err := client.CreateTerminalTicket(t.Context(), &genhighbay.CreateTerminalTicketPayload{Role: "builder"})
+				minted, err := client.CreateTerminalTicket(t.Context(), terminalTestPayload(server.state, "builder"))
 				require.NoError(t, err)
 				presented = minted.Ticket
 			}

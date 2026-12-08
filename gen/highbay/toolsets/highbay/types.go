@@ -142,6 +142,20 @@ type (
 		// output, and how to read the rest.
 		Message string
 	}
+	// CheckTestRepairPayload defines the JSON payload for the highbay.check_test_repair tool.
+	CheckTestRepairPayload = struct {
+	}
+	// CheckTestRepairResult defines the JSON result for the highbay.check_test_repair tool.
+	CheckTestRepairResult = struct {
+		// Progress of this worker's repair.
+		State TestRepairState
+		// Commit the latest check tested, if any.
+		CandidateCommit *RepositoryCommit
+		// Status of the candidate's test run.
+		CandidateCheck *RepairCheckStatus
+		// Status of the original test run against the candidate.
+		OriginalTestProof *RepairCheckStatus
+	}
 	// ConfigureModelPayload defines the JSON payload for the highbay.configure_model tool.
 	ConfigureModelPayload = struct {
 		// Direct model provider name when configuring a direct provider; must be
@@ -769,6 +783,21 @@ type (
 		// Added, changed, and removed items relative to compared_with (empty when
 		// compared_with is none or nothing changed).
 		Changes []*StudioChange
+	}
+	// GetTestRepairAssignmentPayload defines the JSON payload for the highbay.get_test_repair_assignment tool.
+	GetTestRepairAssignmentPayload = struct {
+	}
+	// GetTestRepairAssignmentResult defines the JSON result for the highbay.get_test_repair_assignment tool.
+	GetTestRepairAssignmentResult = struct {
+		// Absolute module folder of this repair's isolated worktree.
+		Folder string
+		// Local repair branch where the worker commits its changes.
+		Branch string
+		// Failed starting-commit baseline. Its operation ID opens the captured Go
+		// output.
+		Baseline *BaselineCheck
+		// The latest check status for this worker.
+		Progress *TestRepairProgress
 	}
 	// GetTestWriterAssignmentPayload defines the JSON payload for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentPayload = struct {
@@ -2579,6 +2608,15 @@ type (
 		// Writer statements for this report; empty means Not stated.
 		CoverageStatements []*TestCoverageStatement
 	}
+	// RepairCheckStatus is a nested type used by the generated JSON contract.
+	RepairCheckStatus = struct {
+		// Identifier to pass to read_check_output.
+		OpID string
+		// Result of the check or the reason it could not produce a complete verdict.
+		State string
+		// Brief outcome or recovery instruction, when the check has stopped.
+		Message *string
+	}
 	// ReportedDesignUpdateObstacleCannotApply is a nested type used by the generated JSON contract.
 	ReportedDesignUpdateObstacleCannotApply = struct {
 		// Reason and what the person can do next.
@@ -3482,6 +3520,19 @@ type (
 		// requirements. The person reads it in Validate and the merged design.
 		Explanation string
 	}
+	// TestRepairProgress is a nested type used by the generated JSON contract.
+	TestRepairProgress = struct {
+		// Progress of this worker's repair.
+		State TestRepairState
+		// Commit the latest check tested, if any.
+		CandidateCommit *RepositoryCommit
+		// Status of the candidate's test run.
+		CandidateCheck *RepairCheckStatus
+		// Status of the original test run against the candidate.
+		OriginalTestProof *RepairCheckStatus
+	}
+	// TestRepairState is a nested type used by the generated JSON contract.
+	TestRepairState = string
 	// TestWriterAssignmentSummary is a nested type used by the generated JSON contract.
 	TestWriterAssignmentSummary = struct {
 		// Change Card the tests are for; get_test_writer_assignment takes it.

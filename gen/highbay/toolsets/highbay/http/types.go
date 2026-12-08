@@ -160,6 +160,26 @@ type (
 		// output, and how to read the rest.
 		Message *string `json:"message"`
 	}
+	// CheckTestRepairPayloadTransport is the internal JSON transport type for CheckTestRepairPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	CheckTestRepairPayloadTransport struct {
+	}
+	// CheckTestRepairResultTransport is the internal JSON transport type for CheckTestRepairResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	CheckTestRepairResultTransport struct {
+		// Progress of this worker's repair.
+		State *TestRepairStateTransport `json:"state"`
+		// Commit the latest check tested, if any.
+		CandidateCommit *RepositoryCommitTransport `json:"candidate_commit,omitempty"`
+		// Status of the candidate's test run.
+		CandidateCheck *RepairCheckStatusTransport `json:"candidate_check,omitempty"`
+		// Status of the original test run against the candidate.
+		OriginalTestProof *RepairCheckStatusTransport `json:"original_test_proof,omitempty"`
+	}
 	// ConfigureModelPayloadTransport is the internal JSON transport type for ConfigureModelPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -865,6 +885,27 @@ type (
 		// Added, changed, and removed items relative to compared_with (empty when
 		// compared_with is none or nothing changed).
 		Changes []*StudioChangeTransport `json:"changes"`
+	}
+	// GetTestRepairAssignmentPayloadTransport is the internal JSON transport type for GetTestRepairAssignmentPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetTestRepairAssignmentPayloadTransport struct {
+	}
+	// GetTestRepairAssignmentResultTransport is the internal JSON transport type for GetTestRepairAssignmentResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetTestRepairAssignmentResultTransport struct {
+		// Absolute module folder of this repair's isolated worktree.
+		Folder *string `json:"folder"`
+		// Local repair branch where the worker commits its changes.
+		Branch *string `json:"branch"`
+		// Failed starting-commit baseline. Its operation ID opens the captured Go
+		// output.
+		Baseline *BaselineCheckTransport `json:"baseline"`
+		// The latest check status for this worker.
+		Progress *TestRepairProgressTransport `json:"progress"`
 	}
 	// GetTestWriterAssignmentPayloadTransport is the internal JSON transport type for GetTestWriterAssignmentPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3095,6 +3136,18 @@ type (
 		// Writer statements for this report; empty means Not stated.
 		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
 	}
+	// RepairCheckStatusTransport is the internal JSON transport type for RepairCheckStatusTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepairCheckStatusTransport struct {
+		// Identifier to pass to read_check_output.
+		OpID *string `json:"op_id"`
+		// Result of the check or the reason it could not produce a complete verdict.
+		State *string `json:"state"`
+		// Brief outcome or recovery instruction, when the check has stopped.
+		Message *string `json:"message,omitempty"`
+	}
 	// ReportedDesignUpdateObstacleCannotApplyTransport is the internal JSON transport type for ReportedDesignUpdateObstacleCannotApplyTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4199,6 +4252,25 @@ type (
 		// requirements. The person reads it in Validate and the merged design.
 		Explanation *string `json:"explanation"`
 	}
+	// TestRepairProgressTransport is the internal JSON transport type for TestRepairProgressTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestRepairProgressTransport struct {
+		// Progress of this worker's repair.
+		State *TestRepairStateTransport `json:"state"`
+		// Commit the latest check tested, if any.
+		CandidateCommit *RepositoryCommitTransport `json:"candidate_commit,omitempty"`
+		// Status of the candidate's test run.
+		CandidateCheck *RepairCheckStatusTransport `json:"candidate_check,omitempty"`
+		// Status of the original test run against the candidate.
+		OriginalTestProof *RepairCheckStatusTransport `json:"original_test_proof,omitempty"`
+	}
+	// TestRepairStateTransport is the internal JSON transport type for TestRepairStateTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestRepairStateTransport string
 	// TestWriterAssignmentSummaryTransport is the internal JSON transport type for TestWriterAssignmentSummaryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

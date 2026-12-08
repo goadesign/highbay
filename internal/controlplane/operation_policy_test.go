@@ -158,7 +158,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 	// boundary; it has no credential purpose and never enters this role policy.
 	published = slices.DeleteFunc(published, func(name string) bool { return name == "exchange_browser_link" })
 	assert.ElementsMatch(t, published, slices.Collect(maps.Keys(operationRoles)), "only published operations have a policy")
-	roles := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerManagement, ""}
+	roles := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestRepair, CallerTestWriter, CallerManagement, ""}
 	common := []CallerKind{CallerUser, CallerGuide, CallerBuilder}
 	designReads := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}
 	runReads := []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}
@@ -177,11 +177,15 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
 		"stop_live_target": {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
-		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "read_check_output": common, "get_story_refresh": designReads,
-		"list_changes": designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
+		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "get_story_refresh": designReads,
+		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair},
+		"list_changes":      designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
 		"run_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
 		"start_saved_repository_brief": {CallerUser},
-		"get_team":                     {CallerUser}, "start_team_agents": {CallerUser},
+		"start_test_repair":            {CallerUser}, "approve_test_repair": {CallerUser},
+		"discard_test_repair": {CallerUser}, "get_test_repair_diff": {CallerUser},
+		"get_test_repair_assignment": {CallerTestRepair}, "check_test_repair": {CallerTestRepair},
+		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
 		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},

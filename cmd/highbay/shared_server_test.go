@@ -178,6 +178,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	// new installed-client discovery, notice preference and merge operations.
 	httpOnly := []string{"get_workspace", "wait_for_changes", "run_baseline_check",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
+		"start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge",
 		"list_target_verifications", "verify_build_target",
@@ -190,9 +191,13 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"submit_design_update", "open_design_document", "cancel_design_update",
 		"resolve_design_update", "undo_design_update", "restore_design_revision",
 		"submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect"}
-	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly))
+	repairOnly := []string{"get_test_repair_assignment", "check_test_repair"}
+	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly)-len(repairOnly))
 	for _, operation := range httpOnly {
 		assert.False(t, toolNames[operation], "%s stays HTTP-only", operation)
+	}
+	for _, operation := range repairOnly {
+		assert.False(t, toolNames[operation], "%s is reserved for the repair worker", operation)
 	}
 
 	gpRead := s1.call("4", "resources/read", map[string]any{"uri": "highbay://golden-path"})

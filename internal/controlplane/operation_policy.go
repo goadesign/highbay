@@ -25,6 +25,8 @@ const (
 	CallerSkeptic CallerKind = "skeptic"
 	// CallerBuilder edits and verifies the application.
 	CallerBuilder CallerKind = "builder"
+	// CallerTestRepair can read and check one isolated baseline repair.
+	CallerTestRepair CallerKind = "test_repair"
 	// CallerTestWriter writes the tests a build requires: it reads its own test
 	// assignments and reports them finished.
 	CallerTestWriter CallerKind = "test_writer"
@@ -66,7 +68,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_verification":             {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
 	"list_verifications":           {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
 	"list_traces":                  {CallerUser, CallerGuide, CallerBuilder},
-	"read_check_output":            {CallerUser, CallerGuide, CallerBuilder},
+	"read_check_output":            {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair},
 	"golden_path":                  {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
 	"model_diagram_writing":        {CallerUser, CallerGuide, CallerSkeptic},
 	"list_changes":                 {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
@@ -75,6 +77,12 @@ var operationRoles = map[string][]CallerKind{
 	"run_baseline_check":           {CallerUser},
 	"start_repository_brief":       {CallerUser},
 	"start_saved_repository_brief": {CallerUser},
+	"start_test_repair":            {CallerUser},
+	"approve_test_repair":          {CallerUser},
+	"discard_test_repair":          {CallerUser},
+	"get_test_repair_diff":         {CallerUser},
+	"get_test_repair_assignment":   {CallerTestRepair},
+	"check_test_repair":            {CallerTestRepair},
 	"get_team":                     {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
@@ -202,6 +210,12 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)
 	e.StartSavedRepositoryBrief = wrap("start_saved_repository_brief", e.StartSavedRepositoryBrief)
+	e.StartTestRepair = wrap("start_test_repair", e.StartTestRepair)
+	e.ApproveTestRepair = wrap("approve_test_repair", e.ApproveTestRepair)
+	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)
+	e.GetTestRepairDiff = wrap("get_test_repair_diff", e.GetTestRepairDiff)
+	e.GetTestRepairAssignment = wrap("get_test_repair_assignment", e.GetTestRepairAssignment)
+	e.CheckTestRepair = wrap("check_test_repair", e.CheckTestRepair)
 	e.GetTeam = wrap("get_team", e.GetTeam)
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
 	e.SendTeamMessage = wrap("send_team_message", e.SendTeamMessage)

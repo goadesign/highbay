@@ -55,6 +55,12 @@ type (
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
 		// WakeDesignUpdate tells the Architect which change has a pending Design update.
 		WakeDesignUpdate(context.Context, string) error
+		// StartTestRepairWorker binds and starts a credential for one isolated repair.
+		StartTestRepairWorker(ctx context.Context, handle, folder string) error
+		// TestRepairWorkerNeedsResume observes whether this exact worker stopped.
+		TestRepairWorkerNeedsResume(handle string) bool
+		// StopTestRepairWorker removes only the terminal and credential for this repair.
+		StopTestRepairWorker(ctx context.Context, handle string) error
 		// PrepareAgentChoices validates preferences against installed clients.
 		// The returned write saves them without probing processes or reading
 		// assignments, so the caller can commit them under the change lock.
@@ -80,10 +86,8 @@ type (
 		// RestartBuilderSlice ends and restarts the managed terminal of the
 		// Builder worker currently assigned to serviceKey.
 		RestartBuilderSlice(ctx context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error
-		CreateTerminalTicket(ctx context.Context, role string) (*genhighbay.TerminalTicketResult, error)
-		// CreateBuilderSliceTerminalTicket mints a single-use terminal ticket
-		// scoped to the Builder worker currently assigned to serviceKey.
-		CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error)
+		// CreateTerminalTicket links one browser session to the selected agent's terminal.
+		CreateTerminalTicket(context.Context, *genhighbay.CreateTerminalTicketPayload) (*genhighbay.TerminalTicketResult, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error)
 
@@ -407,13 +411,7 @@ func (c *ControlPlane) CreateTerminalTicket(ctx context.Context, p *genhighbay.C
 	if err != nil {
 		return nil, err
 	}
-	if p.ServiceKey != nil {
-		if p.Role != "builder" {
-			return nil, genhighbay.MakeTerminalUnavailable(errors.New("service_key targets only a builder worker"))
-		}
-		return team.CreateBuilderSliceTerminalTicket(ctx, *p.ServiceKey)
-	}
-	return team.CreateTerminalTicket(ctx, p.Role)
+	return team.CreateTerminalTicket(ctx, p)
 }
 
 // AttachRoleTerminal hands the upgraded connection to the team owner, which

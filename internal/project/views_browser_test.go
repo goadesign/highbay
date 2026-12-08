@@ -49,6 +49,7 @@ type (
 		BriefGuide       string   `json:"brief_guide,omitempty"`
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
+		TestRepair       bool     `json:"test_repair,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.
@@ -58,16 +59,32 @@ type (
 			Protocol  string `json:"protocol"`
 			UserAgent string `json:"user_agent"`
 		} `json:"browser"`
-		Views        viewsFacts             `json:"views,omitempty"`
-		Framing      framingFacts           `json:"framing,omitempty"`
-		OtherPages   []otherPageFacts       `json:"other_pages,omitempty"`
-		Selected     selectedChangeFacts    `json:"selected,omitempty"`
-		Responsive   []responsiveWidthFacts `json:"responsive,omitempty"`
-		Reload       reloadFacts            `json:"reload,omitempty"`
-		LinkRecovery linkRecoveryFacts      `json:"link_recovery,omitempty"`
-		Brief        *briefBrowserFacts     `json:"brief,omitempty"`
-		Diagram      *diagramBrowserFacts   `json:"diagram,omitempty"`
-		Adoption     *adoptionBrowserFacts  `json:"adoption,omitempty"`
+		Views        viewsFacts              `json:"views,omitempty"`
+		Framing      framingFacts            `json:"framing,omitempty"`
+		OtherPages   []otherPageFacts        `json:"other_pages,omitempty"`
+		Selected     selectedChangeFacts     `json:"selected,omitempty"`
+		Responsive   []responsiveWidthFacts  `json:"responsive,omitempty"`
+		Reload       reloadFacts             `json:"reload,omitempty"`
+		LinkRecovery linkRecoveryFacts       `json:"link_recovery,omitempty"`
+		Brief        *briefBrowserFacts      `json:"brief,omitempty"`
+		Diagram      *diagramBrowserFacts    `json:"diagram,omitempty"`
+		Adoption     *adoptionBrowserFacts   `json:"adoption,omitempty"`
+		TestRepair   *testRepairBrowserFacts `json:"test_repair,omitempty"`
+	}
+
+	// testRepairBrowserFacts records what Chromium observed across isolated baseline repair.
+	testRepairBrowserFacts struct {
+		StartOffered          bool                   `json:"start_offered"`
+		WorkingShown          bool                   `json:"working_shown"`
+		ReviewShown           bool                   `json:"review_shown"`
+		CandidateOutputOpened bool                   `json:"candidate_output_opened"`
+		OriginalOutputOpened  bool                   `json:"original_output_opened"`
+		DiffOpened            bool                   `json:"diff_opened"`
+		ApproveGated          bool                   `json:"approve_gated"`
+		ApprovedAndPassed     bool                   `json:"approved_and_passed"`
+		CandidateCommit       string                 `json:"candidate_commit"`
+		Violations            []violation            `json:"violations"`
+		Responsive            []responsiveWidthFacts `json:"responsive"`
 	}
 
 	// adoptionBrowserFacts records what Chromium observed across existing-repository adoption.
@@ -248,6 +265,7 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("first brief", checkFirstBriefInBrowser)
 	t.Run("diagram export", checkDiagramExportInBrowser)
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
+	t.Run("baseline test repair", checkTestRepairInBrowser)
 }
 
 // checkRepositoryAdoptionInBrowser verifies existing-Go repository inspection,

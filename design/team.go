@@ -4,6 +4,12 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
+// projectAgentRole keeps observed agents and their terminal endpoints on the
+// same role set, including roles whose launch belongs to a separate workflow.
+func projectAgentRole() {
+	Enum("guide", "skeptic", "builder", "test_writer", "test_repair")
+}
+
 // ManagedAgentLaunch is the selection used to start one managed terminal.
 var ManagedAgentLaunch = Type("ManagedAgentLaunch", func() {
 	Description("The coding client and launch options of one managed terminal. Omitted model or effort means the client chose its own default.")
@@ -19,7 +25,7 @@ var ManagedAgentLaunch = Type("ManagedAgentLaunch", func() {
 // TeamRoleState contains the observed runtime state of one project role.
 var TeamRoleState = Type("TeamRoleState", func() {
 	Description("Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.")
-	Attribute("role", String, "Registered role.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+	Attribute("role", String, "Registered role.", projectAgentRole)
 	Attribute("service_key", String, "Assigned service slice key when a multi-service builder worker is bound to one service.", func() {
 		MinLength(1)
 	})
@@ -50,7 +56,7 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 	Description("Current project team roles, saved CLI choices, dismissed notices, and Chorus connectivity.")
 	Attribute("team", String, "Stable Chorus swarm name for this project.")
 	Attribute("channel", String, "Primary Chorus #channel for this project.")
-	Attribute("roles", ArrayOf(TeamRoleState), "Registered roles in guide, builder, test_writer order; empty before registration.")
+	Attribute("roles", ArrayOf(TeamRoleState), "Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.")
 	Attribute("recent_messages", ArrayOf(TeamMessage), "Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.", func() { MaxLength(5) })
 	Attribute("conversation_version", String, "Opaque version of the observed Chorus view. A change can prompt a new full conversation read.", func() { MinLength(1) })
 	Attribute("saved_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Saved client choices by role.")
@@ -70,7 +76,7 @@ var TeamMessageMention = Type("TeamMessageMention", func() {
 	Description("One @handle token in a TeamMessage resolved by the project server to its team role.")
 	Attribute("handle", String, "Exact Chorus handle mentioned after '@' in text.", func() { MinLength(1) })
 	Attribute("role", String, "Project role of the mentioned handle for UI presentation.", func() {
-		Enum("you", "guide", "skeptic", "builder", "test_writer", "service")
+		Enum("you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service")
 	})
 	Attribute("service_key", String, "Assigned service key when the mentioned handle is a service-scoped Builder.")
 	Required("handle", "role")
@@ -84,7 +90,7 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("seq", Int, "Monotonic sequence number within target.", func() { Minimum(1) })
 	Attribute("sender", String, "Chorus handle of the sender.")
 	Attribute("sender_role", String, "Project role of the sender for UI presentation.", func() {
-		Enum("you", "guide", "skeptic", "builder", "test_writer", "service", "peer")
+		Enum("you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer")
 	})
 	Attribute("model", String, "Reported model or participant kind (for example human, service, or model name).")
 	Attribute("text", String, "Markdown message text.")
@@ -404,16 +410,18 @@ func teamMethods() {
 		})
 	})
 	Method("create_terminal_ticket", func() {
-		Description("Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.")
+		Description("Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose terminal is opening.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("role", String, "Registered role whose terminal is opening.", projectAgentRole)
+			Attribute("agent_handle", String, "Exact handle from the selected team entry. A stale handle cannot open a replacement agent's terminal.", func() { Pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$") })
 			Attribute("service_key", String, "Optional service slice key when opening a specific multi-service builder worker's terminal.", func() { MinLength(1) })
-			Required("role")
+			Required("role", "agent_handle")
 		})
 		Result(TerminalTicketResult)
 		Error("terminal_unavailable", ErrorResult, "The requested role has no live herdr-core terminal to attach.")
 		HTTP(func() {
 			POST("/team/roles/{role}/terminal-ticket")
+			Param("agent_handle")
 			Param("service_key")
 			Response(StatusCreated)
 			Response("terminal_unavailable", StatusConflict)
@@ -422,7 +430,7 @@ func teamMethods() {
 	Method("attach_role_terminal", func() {
 		Description("Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose herdr-core terminal is being attached.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("role", String, "Registered role whose herdr-core terminal is being attached.", projectAgentRole)
 			Attribute("service_key", String, "Optional service slice key when attaching to a specific multi-service builder worker.", func() { MinLength(1) })
 			Attribute("ticket", String, "Single-use ticket returned by create_terminal_ticket.", func() { MinLength(16) })
 			Attribute("cols", Int, "Initial terminal width in columns.", func() { Minimum(20); Maximum(500); Default(100) })

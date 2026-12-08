@@ -1203,12 +1203,12 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("read_check_output", func() {
-		Description("Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.")
+		Description("Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.")
 		Payload(ReadCheckOutputPayload)
 		Result(CheckOutputPage)
 		Error("not_found", ErrorResult, "No output exists for this op_id.")
 		Error("unprocessable", ErrorResult, "The cursor is malformed or belongs to another operation.")
-		Tool("read_check_output", "Read the next page of a check_project or update_dependencies output. Pass op_id from that result and next_cursor from the previous page; omit cursor for the first page. dropped_bytes > 0 means part of the output was not captured.")
+		Tool("read_check_output", "Read output for a check you can access. Pass its op_id and the previous page's next_cursor, or omit cursor to start. A positive dropped_bytes count means part of the output was not captured.")
 		HTTP(func() {
 			POST("/workspace/check/output")
 			Response(StatusOK)
@@ -1222,6 +1222,7 @@ var _ = Service("highbay", func() {
 	agentWorkflowMethods()
 	changeListMethods()
 	briefMethods()
+	testRepairMethods()
 	buildMethods()
 	buildTargetMethods()
 	verificationReviewMethod()

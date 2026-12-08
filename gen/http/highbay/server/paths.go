@@ -294,6 +294,36 @@ func RecordBriefOutcomesHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/briefs/%v/outcomes", changeID)
 }
 
+// StartTestRepairHighbayPath returns the URL path to the highbay service start_test_repair HTTP endpoint.
+func StartTestRepairHighbayPath() string {
+	return "/workspace/adoption/repairs"
+}
+
+// ApproveTestRepairHighbayPath returns the URL path to the highbay service approve_test_repair HTTP endpoint.
+func ApproveTestRepairHighbayPath(repairID string) string {
+	return fmt.Sprintf("/workspace/adoption/repairs/%v/approve", repairID)
+}
+
+// DiscardTestRepairHighbayPath returns the URL path to the highbay service discard_test_repair HTTP endpoint.
+func DiscardTestRepairHighbayPath(repairID string) string {
+	return fmt.Sprintf("/workspace/adoption/repairs/%v/discard", repairID)
+}
+
+// GetTestRepairDiffHighbayPath returns the URL path to the highbay service get_test_repair_diff HTTP endpoint.
+func GetTestRepairDiffHighbayPath(repairID string) string {
+	return fmt.Sprintf("/workspace/adoption/repairs/%v/diff", repairID)
+}
+
+// GetTestRepairAssignmentHighbayPath returns the URL path to the highbay service get_test_repair_assignment HTTP endpoint.
+func GetTestRepairAssignmentHighbayPath() string {
+	return "/workspace/adoption/repair-assignment"
+}
+
+// CheckTestRepairHighbayPath returns the URL path to the highbay service check_test_repair HTTP endpoint.
+func CheckTestRepairHighbayPath() string {
+	return "/workspace/adoption/repair-assignment/check"
+}
+
 // DropBuildHighbayPath returns the URL path to the highbay service drop_build HTTP endpoint.
 func DropBuildHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/build/drop", changeID)

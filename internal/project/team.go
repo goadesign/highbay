@@ -150,12 +150,11 @@ func (s *Server) BindAssignments(assignments controlplane.AssignmentReader) {
 	s.team.assignments.Store(&assignments)
 }
 
-// registeredTeamRoles lists the saved roles in guide, skeptic, builder,
-// test_writer order, sorting parallel builder slots deterministically by folder
-// and handle.
+// registeredTeamRoles lists the saved roles in display order, sorting parallel
+// builder slots deterministically by folder and handle.
 func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 	roles := make([]teamRole, 0, len(agents))
-	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", string(controlplane.CallerTestRepair)} {
 		var group []teamRole
 		for handle, agent := range agents {
 			if agent.Role == role {
@@ -198,6 +197,8 @@ func roleTitle(role string) string {
 		return "Builder"
 	case "test_writer":
 		return "Tester"
+	case string(controlplane.CallerTestRepair):
+		return "Test repair"
 	}
 	panic("unregistered team role")
 }
@@ -222,6 +223,8 @@ func roleFirstMessage(role teamRole, team string) string {
 // roleInstructions owns the fixed product instructions of each role.
 func roleInstructions(role string) string {
 	switch role {
+	case string(controlplane.CallerTestRepair):
+		return "Read get_test_repair_assignment now. Read the failed baseline with read_check_output. Work only in the assigned folder. Preserve the behavior the original tests check. If a test or fixture must change, leave the change visible in the repair diff. Commit once directly on the starting commit and call check_test_repair. Read get_test_repair_assignment again for the outcome, and make any needed corrections in the same isolated branch. The person reads the candidate and original test results, reviews the diff, and approves the repair."
 	case "guide":
 		return `Help the person design the behavior they asked for. Read the project channel and reply to the person's latest message there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language.
 

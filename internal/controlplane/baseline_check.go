@@ -139,34 +139,44 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 // The helper owns all container and operation cleanup after it starts.
 func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
-) (_ *baselineOutcome, retErr error) {
-	op := &checkOperation{id: accepted.OpID, grantFD: -1, workspaceFD: -1}
+) (*baselineOutcome, error) {
+	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) error {
+		return exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot)
+	})
+	return result.Baseline, err
+}
+
+// runExportedModuleCheck lends one private immutable check snapshot to the
+// supervised helper without exposing the live or worker checkout.
+func (c *ControlPlane) runExportedModuleCheck(
+	ctx context.Context, operationID, tool string, export func(string) error,
+) (_ checkHelperResult, retErr error) {
+	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
 	lock, err := lockNewOperationDir(op.dir)
 	if err != nil {
-		return nil, err
+		return checkHelperResult{}, err
 	}
 	snapshot := op.path("committed-module")
 	if err := os.Mkdir(snapshot, 0o700); err != nil {
-		return nil, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	if err := exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot); err != nil {
-		return nil, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+	if err := export(snapshot); err != nil {
+		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
 	if err := op.openExportedSliceTree(snapshot, ""); err != nil {
-		return nil, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
+		return checkHelperResult{}, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
 	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
 	spec := checkHelperSpec{
-		Tool: checkToolBaseline, OpID: op.id, Dir: op.dir,
+		Tool: tool, OpID: op.id, Dir: op.dir,
 		GrantRoot: op.grantRoot, WorkspaceRel: op.workspaceRel,
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
 		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
-	result, err := c.startCheckHelper(ctx, spec, lock, op)
-	return result.Baseline, err
+	return c.startCheckHelper(ctx, spec, lock, op)
 }
 
 // checkBaseline prepares dependencies with a network connection, then runs the

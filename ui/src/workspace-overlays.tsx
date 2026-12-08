@@ -2,6 +2,7 @@
 import React from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputDialog } from "./features/project/adoption-panel";
+import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
@@ -11,7 +12,7 @@ import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { Button, Dock, Icon, ModalDialog, RoleAvatar, TerminalPane, Textarea, TextInput } from "./ui";
-import { ROLE_TITLES, formatSenderName } from "./domain/roles";
+import { ROLE_TITLES, formatSenderName, isConfigurableAgentRole } from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -137,6 +138,18 @@ export function WorkspaceOverlays({
         disabled={disabled}
         onClose={adoption.closeOutput}
         onLoadMore={adoption.loadMoreOutput}
+      />
+      <RepairDiffDialog
+        diff={adoption.state.diff}
+        latestCandidateCommit={
+          workspace.test_repair?.repair_id === adoption.state.diff.repairID
+            ? workspace.test_repair?.candidate?.commit
+            : undefined
+        }
+        disabled={disabled}
+        onClose={adoption.closeRepairDiff}
+        onLoadMore={adoption.loadMoreRepairDiff}
+        onReload={adoption.reloadRepairDiff}
       />
       {verdictSetAside === undefined ? null : (
         <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
@@ -390,7 +403,7 @@ export function WorkspaceOverlays({
                       labelledByTab={false}
                       onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
                       onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
-                      onRestart={() => void agents.restartTerminal(terminalRole)}
+                      onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
                       onFocusEscape={() => document.getElementById("highbay-terminal-close")?.focus()}
                     />
                   </section>

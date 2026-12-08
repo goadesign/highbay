@@ -807,6 +807,7 @@ async function main() {
       },
     };
     if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);
@@ -1148,6 +1149,160 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     stale_commit_offered: !staleCommitOffered.timed_out,
     auto_sent_no_manual: autoSentNoManual,
     read: opened && !read.timed_out,
+    violations,
+    responsive,
+  };
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// runTestRepairScenario drives Discover from a failed baseline through starting
+// an isolated repair, inspecting dual test outputs and the candidate diff sheet,
+// checking deliberate confirmation, and fast-forwarding the approved fix.
+async function runTestRepairScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+
+  const ready = await until(tab,
+    `Boolean(document.querySelector('.adoption-card h2')?.textContent === 'Existing Go repository' &&
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Check baseline tests'))`);
+  if (ready.timed_out) {
+    throw new Error("Discover did not show Check baseline tests: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+  const startOffered = await until(tab,
+    `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Have Highbay fix tests first'))`);
+  if (startOffered.timed_out) {
+    throw new Error("Failed baseline did not offer Have Highbay fix tests first: " +
+      await evaluate(tab, "document.querySelector('.adoption-card')?.innerText"));
+  }
+
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Have Highbay fix tests first')?.click(), true`);
+  const workingShown = await until(tab,
+    `Boolean(document.querySelector('.repair-card')?.textContent.includes('Fixing tests'))`);
+  if (workingShown.timed_out) {
+    throw new Error("Repair did not reach Fixing tests state: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  // Trigger the real isolated worker credential to edit, commit, and call check_test_repair.
+  const workerResp = await fetch(input.origin + "/__test/worker-submit-repair", { method: "POST" });
+  if (!workerResp.ok) throw new Error("worker submit failed: " + workerResp.status + " " + await workerResp.text());
+  const { candidate_commit: candidateCommit } = await workerResp.json();
+
+  const reviewShown = await until(tab, `(() => {
+    const card = document.querySelector('.repair-card');
+    if (!card) return false;
+    const text = card.textContent || "";
+    return text.includes('Ready to review') &&
+      text.includes('Candidate tests') &&
+      text.includes('Original tests') &&
+      text.includes('Changed tests and fixtures') &&
+      text.includes('Module dependencies changed') &&
+      text.includes('Changed production files') &&
+      text.includes('does not build against the fix') &&
+      text.includes('TestOriginalContract');
+  })()`);
+  if (reviewShown.timed_out) {
+    throw new Error("Repair did not reach Ready to review with separate proof sections: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  // Inspect candidate test output sheet.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View candidate test output')?.click(), true`);
+  const candOutput = await until(tab,
+    `Boolean(document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('Candidate test output') &&
+      document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('example.com/orders/internal/calc'))`);
+  if (candOutput.timed_out) {
+    throw new Error("Candidate test output sheet did not open: " +
+      await evaluate(tab, "document.querySelector('#workspace-baseline-output')?.innerText"));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('#workspace-baseline-output[open]')`);
+
+  // Inspect original test output sheet.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View original test output')?.click(), true`);
+  const origOutput = await until(tab,
+    `Boolean(document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('Original test output') &&
+      document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('TestOriginalContract'))`);
+  if (origOutput.timed_out) {
+    throw new Error("Original test output sheet did not open: " +
+      await evaluate(tab, "document.querySelector('#workspace-baseline-output')?.innerText"));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('#workspace-baseline-output[open]')`);
+
+  // Inspect real unified diff sheet and capture light/dark screenshots across viewports.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View diff')?.click(), true`);
+  const diffOpened = await until(tab,
+    `Boolean(document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc.go') &&
+      document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc_test.go'))`);
+  if (diffOpened.timed_out) {
+    throw new Error("Repair diff sheet did not show unified diff: " +
+      await evaluate(tab, "document.querySelector('#workspace-repair-diff')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repair-diff-sheet");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+
+  // Capture review card light/dark screenshots across desktop, tablet, and phone.
+  await captureBriefScreens(tab, input.capture_directory, "repair-review");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+
+  // Measure responsive widths on the full review screen before approving.
+  const responsive = [];
+  for (const width of [1440, 1280, 960, 390]) {
+    await setViewport(tab, width, 844, width < 1080);
+    const measured = await evaluate(tab, `({
+      width: ${width},
+      document_scroll_width: document.documentElement.scrollWidth,
+      viewport_width: document.documentElement.clientWidth
+    })`);
+    responsive.push(measured);
+  }
+  await setViewport(tab, 1440, 900);
+
+  // Verify deliberate confirmation gates Approve and merge fix.
+  const disabledBeforeConfirm = await evaluate(tab,
+    `Boolean(Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'Approve and merge fix')?.disabled)`);
+  await evaluate(tab, `document.querySelector('.repair-confirm input[type="checkbox"]')?.click(), true`);
+  const enabledAfterConfirm = await until(tab,
+    `Boolean(Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'Approve and merge fix')?.disabled === false)`);
+  const approveGated = disabledBeforeConfirm && !enabledAfterConfirm.timed_out;
+
+  // Approve and merge the fix; verify Discover settles and shows Passed baseline.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'Approve and merge fix')?.click(), true`);
+  const approvedAndPassed = await until(tab,
+    `Boolean(!document.querySelector('.repair-card') &&
+      document.querySelector('.adoption-baseline')?.textContent.includes('Passed') &&
+      document.querySelector('.adoption-card')?.textContent.includes('${candidateCommit.slice(0, 7)}'))`);
+  if (approvedAndPassed.timed_out) {
+    throw new Error("Approving repair did not settle and show Passed baseline: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
+  facts.test_repair = {
+    start_offered: !startOffered.timed_out,
+    working_shown: !workingShown.timed_out,
+    review_shown: !reviewShown.timed_out,
+    candidate_output_opened: !candOutput.timed_out,
+    original_output_opened: !origOutput.timed_out,
+    diff_opened: !diffOpened.timed_out,
+    approve_gated: approveGated,
+    approved_and_passed: !approvedAndPassed.timed_out,
+    candidate_commit: candidateCommit,
     violations,
     responsive,
   };

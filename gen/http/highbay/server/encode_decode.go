@@ -3772,17 +3772,24 @@ func DecodeCreateTerminalTicketRequest(mux goahttp.Muxer, decoder func(*http.Req
 	return func(r *http.Request) (*highbay.CreateTerminalTicketPayload, error) {
 		var payload *highbay.CreateTerminalTicketPayload
 		var (
-			role       string
-			serviceKey *string
-			err        error
+			role        string
+			agentHandle string
+			serviceKey  *string
+			err         error
 
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
-		serviceKeyRaw := r.URL.Query().Get("service_key")
+		qp := r.URL.Query()
+		agentHandle = qp.Get("agent_handle")
+		if agentHandle == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("agent_handle", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("agent_handle", agentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+		serviceKeyRaw := qp.Get("service_key")
 		if serviceKeyRaw != "" {
 			serviceKey = &serviceKeyRaw
 		}
@@ -3794,7 +3801,7 @@ func DecodeCreateTerminalTicketRequest(mux goahttp.Muxer, decoder func(*http.Req
 		if err != nil {
 			return payload, err
 		}
-		payload = NewCreateTerminalTicketPayload(role, serviceKey)
+		payload = NewCreateTerminalTicketPayload(role, agentHandle, serviceKey)
 
 		return payload, nil
 	}
@@ -3859,8 +3866,8 @@ func DecodeAttachRoleTerminalRequest(mux goahttp.Muxer, decoder func(*http.Reque
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 		qp := r.URL.Query()
 		serviceKeyRaw := qp.Get("service_key")
@@ -5753,6 +5760,598 @@ func EncodeRecordBriefOutcomesError(encoder func(context.Context, http.ResponseW
 				body = formatter(ctx, res)
 			} else {
 				body = NewRecordBriefOutcomesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeStartTestRepairResponse returns an encoder for responses returned by
+// the highbay start_test_repair endpoint.
+func EncodeStartTestRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.TestRepair)
+		enc := encoder(ctx, w)
+		body := NewStartTestRepairResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeStartTestRepairRequest returns a decoder for requests sent to the
+// highbay start_test_repair endpoint.
+func DecodeStartTestRepairRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StartTestRepairPayload, error) {
+	return func(r *http.Request) (*highbay.StartTestRepairPayload, error) {
+		var payload *highbay.StartTestRepairPayload
+		var (
+			body StartTestRepairRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateStartTestRepairRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStartTestRepairPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeStartTestRepairError returns an encoder for errors returned by the
+// start_test_repair highbay endpoint.
+func EncodeStartTestRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTestRepairConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTestRepairUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTestRepairUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "not_implemented":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTestRepairNotImplementedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotImplemented)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTestRepairForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeApproveTestRepairResponse returns an encoder for responses returned by
+// the highbay approve_test_repair endpoint.
+func EncodeApproveTestRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.TestRepair)
+		enc := encoder(ctx, w)
+		body := NewApproveTestRepairResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeApproveTestRepairRequest returns a decoder for requests sent to the
+// highbay approve_test_repair endpoint.
+func DecodeApproveTestRepairRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ApproveTestRepairPayload, error) {
+	return func(r *http.Request) (*highbay.ApproveTestRepairPayload, error) {
+		var payload *highbay.ApproveTestRepairPayload
+		var (
+			body ApproveTestRepairRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateApproveTestRepairRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			repairID string
+
+			params = mux.Vars(r)
+		)
+		repairID = params["repair_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewApproveTestRepairPayload(&body, repairID)
+
+		return payload, nil
+	}
+}
+
+// EncodeApproveTestRepairError returns an encoder for errors returned by the
+// approve_test_repair highbay endpoint.
+func EncodeApproveTestRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveTestRepairNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveTestRepairConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveTestRepairUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveTestRepairUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveTestRepairForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeDiscardTestRepairResponse returns an encoder for responses returned by
+// the highbay discard_test_repair endpoint.
+func EncodeDiscardTestRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.TestRepair)
+		enc := encoder(ctx, w)
+		body := NewDiscardTestRepairResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeDiscardTestRepairRequest returns a decoder for requests sent to the
+// highbay discard_test_repair endpoint.
+func DecodeDiscardTestRepairRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.DiscardTestRepairPayload, error) {
+	return func(r *http.Request) (*highbay.DiscardTestRepairPayload, error) {
+		var payload *highbay.DiscardTestRepairPayload
+		var (
+			repairID string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		repairID = params["repair_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewDiscardTestRepairPayload(repairID)
+
+		return payload, nil
+	}
+}
+
+// EncodeDiscardTestRepairError returns an encoder for errors returned by the
+// discard_test_repair highbay endpoint.
+func EncodeDiscardTestRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDiscardTestRepairNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDiscardTestRepairConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDiscardTestRepairForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetTestRepairDiffResponse returns an encoder for responses returned by
+// the highbay get_test_repair_diff endpoint.
+func EncodeGetTestRepairDiffResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepairDiffPage)
+		enc := encoder(ctx, w)
+		body := NewGetTestRepairDiffResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetTestRepairDiffRequest returns a decoder for requests sent to the
+// highbay get_test_repair_diff endpoint.
+func DecodeGetTestRepairDiffRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetTestRepairDiffPayload, error) {
+	return func(r *http.Request) (*highbay.GetTestRepairDiffPayload, error) {
+		var payload *highbay.GetTestRepairDiffPayload
+		var (
+			repairID string
+			cursor   *string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		repairID = params["repair_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		cursorRaw := r.URL.Query().Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 512, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetTestRepairDiffPayload(repairID, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetTestRepairDiffError returns an encoder for errors returned by the
+// get_test_repair_diff highbay endpoint.
+func EncodeGetTestRepairDiffError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairDiffNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairDiffUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairDiffUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairDiffForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetTestRepairAssignmentResponse returns an encoder for responses
+// returned by the highbay get_test_repair_assignment endpoint.
+func EncodeGetTestRepairAssignmentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.TestRepairAssignment)
+		enc := encoder(ctx, w)
+		body := NewGetTestRepairAssignmentResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeGetTestRepairAssignmentError returns an encoder for errors returned by
+// the get_test_repair_assignment highbay endpoint.
+func EncodeGetTestRepairAssignmentError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairAssignmentNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairAssignmentForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeCheckTestRepairResponse returns an encoder for responses returned by
+// the highbay check_test_repair endpoint.
+func EncodeCheckTestRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.TestRepairProgress)
+		enc := encoder(ctx, w)
+		body := NewCheckTestRepairResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeCheckTestRepairError returns an encoder for errors returned by the
+// check_test_repair highbay endpoint.
+func EncodeCheckTestRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckTestRepairNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckTestRepairConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckTestRepairUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckTestRepairForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -12429,6 +13028,159 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 	return res
 }
 
+// marshalHighbayTestRepairToTestRepairResponseBody builds a value of type
+// *TestRepairResponseBody from a value of type *highbay.TestRepair.
+func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *TestRepairResponseBody {
+	res := &TestRepairResponseBody{
+		RepairID:     string(v.RepairID),
+		BaseCommit:   string(v.BaseCommit),
+		TargetBranch: v.TargetBranch,
+		State:        string(v.State),
+		WorkerAction: string(v.WorkerAction),
+		Message:      v.Message,
+	}
+	if v.Candidate != nil {
+		res.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(v.Candidate)
+	}
+	if v.Approval.Kind() != "" {
+		switch string(v.Approval.Kind()) {
+		case "available":
+			actual, _ := v.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := res.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			res.Approval = u
+		case "unavailable":
+			actual, _ := v.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := res.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			res.Approval = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayRepairCandidateToRepairCandidateResponseBody builds a value of
+// type *RepairCandidateResponseBody from a value of type
+// *highbay.RepairCandidate.
+func marshalHighbayRepairCandidateToRepairCandidateResponseBody(v *highbay.RepairCandidate) *RepairCandidateResponseBody {
+	res := &RepairCandidateResponseBody{
+		Commit: string(v.Commit),
+	}
+	if v.ChangedFiles != nil {
+		res.ChangedFiles = make([]*RepairFileChangeResponseBody, len(v.ChangedFiles))
+		for i, val := range v.ChangedFiles {
+			if val == nil {
+				res.ChangedFiles[i] = nil
+				continue
+			}
+			res.ChangedFiles[i] = marshalHighbayRepairFileChangeToRepairFileChangeResponseBody(val)
+		}
+	} else {
+		res.ChangedFiles = []*RepairFileChangeResponseBody{}
+	}
+	if v.CandidateCheck != nil {
+		res.CandidateCheck = marshalHighbayRepairCheckToRepairCheckResponseBody(v.CandidateCheck)
+	}
+	if v.OriginalTestProof != nil {
+		res.OriginalTestProof = marshalHighbayRepairCheckToRepairCheckResponseBody(v.OriginalTestProof)
+	}
+
+	return res
+}
+
+// marshalHighbayRepairFileChangeToRepairFileChangeResponseBody builds a value
+// of type *RepairFileChangeResponseBody from a value of type
+// *highbay.RepairFileChange.
+func marshalHighbayRepairFileChangeToRepairFileChangeResponseBody(v *highbay.RepairFileChange) *RepairFileChangeResponseBody {
+	res := &RepairFileChangeResponseBody{
+		Path:     v.Path,
+		Change:   v.Change,
+		Category: v.Category,
+	}
+
+	return res
+}
+
+// marshalHighbayRepairCheckToRepairCheckResponseBody builds a value of type
+// *RepairCheckResponseBody from a value of type *highbay.RepairCheck.
+func marshalHighbayRepairCheckToRepairCheckResponseBody(v *highbay.RepairCheck) *RepairCheckResponseBody {
+	res := &RepairCheckResponseBody{
+		OpID:    v.OpID,
+		State:   v.State,
+		Message: v.Message,
+	}
+	if v.FailedPackages != nil {
+		res.FailedPackages = make([]*TestPackageFailureResponseBody, len(v.FailedPackages))
+		for i, val := range v.FailedPackages {
+			if val == nil {
+				res.FailedPackages[i] = nil
+				continue
+			}
+			res.FailedPackages[i] = marshalHighbayTestPackageFailureToTestPackageFailureResponseBody(val)
+		}
+	} else {
+		res.FailedPackages = []*TestPackageFailureResponseBody{}
+	}
+	if v.BuildFailedPackages != nil {
+		res.BuildFailedPackages = make([]string, len(v.BuildFailedPackages))
+		for i, val := range v.BuildFailedPackages {
+			res.BuildFailedPackages[i] = val
+		}
+	} else {
+		res.BuildFailedPackages = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayTestPackageFailureToTestPackageFailureResponseBody builds a
+// value of type *TestPackageFailureResponseBody from a value of type
+// *highbay.TestPackageFailure.
+func marshalHighbayTestPackageFailureToTestPackageFailureResponseBody(v *highbay.TestPackageFailure) *TestPackageFailureResponseBody {
+	res := &TestPackageFailureResponseBody{
+		Package: v.Package,
+	}
+	if v.FailedTests != nil {
+		res.FailedTests = make([]string, len(v.FailedTests))
+		for i, val := range v.FailedTests {
+			res.FailedTests[i] = val
+		}
+	} else {
+		res.FailedTests = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody
+// builds a value of type *RepairApprovalAvailableResponseBody from a value of
+// type *highbay.RepairApprovalAvailable.
+func marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(v *highbay.RepairApprovalAvailable) *RepairApprovalAvailableResponseBody {
+	res := &RepairApprovalAvailableResponseBody{}
+
+	return res
+}
+
+// marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody
+// builds a value of type *RepairApprovalUnavailableResponseBody from a value
+// of type *highbay.RepairApprovalUnavailable.
+func marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(v *highbay.RepairApprovalUnavailable) *RepairApprovalUnavailableResponseBody {
+	res := &RepairApprovalUnavailableResponseBody{
+		Reason: v.Reason,
+	}
+
+	return res
+}
+
 // marshalHighbayChangeSummaryToChangeSummaryResponseBody builds a value of
 // type *ChangeSummaryResponseBody from a value of type *highbay.ChangeSummary.
 func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSummary) *ChangeSummaryResponseBody {
@@ -12688,6 +13440,40 @@ func unmarshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(v *BriefSourceR
 		Locator:  *v.Locator,
 		ReadAt:   v.ReadAt,
 		Observed: *v.Observed,
+	}
+
+	return res
+}
+
+// marshalHighbayTestRepairProgressToTestRepairProgressResponseBody builds a
+// value of type *TestRepairProgressResponseBody from a value of type
+// *highbay.TestRepairProgress.
+func marshalHighbayTestRepairProgressToTestRepairProgressResponseBody(v *highbay.TestRepairProgress) *TestRepairProgressResponseBody {
+	res := &TestRepairProgressResponseBody{
+		State: string(v.State),
+	}
+	if v.CandidateCommit != nil {
+		candidateCommit := string(*v.CandidateCommit)
+		res.CandidateCommit = &candidateCommit
+	}
+	if v.CandidateCheck != nil {
+		res.CandidateCheck = marshalHighbayRepairCheckStatusToRepairCheckStatusResponseBody(v.CandidateCheck)
+	}
+	if v.OriginalTestProof != nil {
+		res.OriginalTestProof = marshalHighbayRepairCheckStatusToRepairCheckStatusResponseBody(v.OriginalTestProof)
+	}
+
+	return res
+}
+
+// marshalHighbayRepairCheckStatusToRepairCheckStatusResponseBody builds a
+// value of type *RepairCheckStatusResponseBody from a value of type
+// *highbay.RepairCheckStatus.
+func marshalHighbayRepairCheckStatusToRepairCheckStatusResponseBody(v *highbay.RepairCheckStatus) *RepairCheckStatusResponseBody {
+	res := &RepairCheckStatusResponseBody{
+		OpID:    v.OpID,
+		State:   v.State,
+		Message: v.Message,
 	}
 
 	return res

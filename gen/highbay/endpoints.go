@@ -72,6 +72,12 @@ type Endpoints struct {
 	BeginChange                 goa.Endpoint
 	GetBrief                    goa.Endpoint
 	RecordBriefOutcomes         goa.Endpoint
+	StartTestRepair             goa.Endpoint
+	ApproveTestRepair           goa.Endpoint
+	DiscardTestRepair           goa.Endpoint
+	GetTestRepairDiff           goa.Endpoint
+	GetTestRepairAssignment     goa.Endpoint
+	CheckTestRepair             goa.Endpoint
 	DropBuild                   goa.Endpoint
 	GetBuild                    goa.Endpoint
 	GetTestFindings             goa.Endpoint
@@ -182,6 +188,12 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                 NewBeginChangeEndpoint(s),
 		GetBrief:                    NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:         NewRecordBriefOutcomesEndpoint(s),
+		StartTestRepair:             NewStartTestRepairEndpoint(s),
+		ApproveTestRepair:           NewApproveTestRepairEndpoint(s),
+		DiscardTestRepair:           NewDiscardTestRepairEndpoint(s),
+		GetTestRepairDiff:           NewGetTestRepairDiffEndpoint(s),
+		GetTestRepairAssignment:     NewGetTestRepairAssignmentEndpoint(s),
+		CheckTestRepair:             NewCheckTestRepairEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
 		GetBuild:                    NewGetBuildEndpoint(s),
 		GetTestFindings:             NewGetTestFindingsEndpoint(s),
@@ -282,6 +294,12 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
+	e.StartTestRepair = m(e.StartTestRepair)
+	e.ApproveTestRepair = m(e.ApproveTestRepair)
+	e.DiscardTestRepair = m(e.DiscardTestRepair)
+	e.GetTestRepairDiff = m(e.GetTestRepairDiff)
+	e.GetTestRepairAssignment = m(e.GetTestRepairAssignment)
+	e.CheckTestRepair = m(e.CheckTestRepair)
 	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
 	e.GetTestFindings = m(e.GetTestFindings)
@@ -817,6 +835,58 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RecordBriefOutcomesPayload)
 		return s.RecordBriefOutcomes(ctx, p)
+	}
+}
+
+// NewStartTestRepairEndpoint returns an endpoint function that calls the
+// method "start_test_repair" of service "highbay".
+func NewStartTestRepairEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartTestRepairPayload)
+		return s.StartTestRepair(ctx, p)
+	}
+}
+
+// NewApproveTestRepairEndpoint returns an endpoint function that calls the
+// method "approve_test_repair" of service "highbay".
+func NewApproveTestRepairEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ApproveTestRepairPayload)
+		return s.ApproveTestRepair(ctx, p)
+	}
+}
+
+// NewDiscardTestRepairEndpoint returns an endpoint function that calls the
+// method "discard_test_repair" of service "highbay".
+func NewDiscardTestRepairEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*DiscardTestRepairPayload)
+		return s.DiscardTestRepair(ctx, p)
+	}
+}
+
+// NewGetTestRepairDiffEndpoint returns an endpoint function that calls the
+// method "get_test_repair_diff" of service "highbay".
+func NewGetTestRepairDiffEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetTestRepairDiffPayload)
+		return s.GetTestRepairDiff(ctx, p)
+	}
+}
+
+// NewGetTestRepairAssignmentEndpoint returns an endpoint function that calls
+// the method "get_test_repair_assignment" of service "highbay".
+func NewGetTestRepairAssignmentEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.GetTestRepairAssignment(ctx)
+	}
+}
+
+// NewCheckTestRepairEndpoint returns an endpoint function that calls the
+// method "check_test_repair" of service "highbay".
+func NewCheckTestRepairEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.CheckTestRepair(ctx)
 	}
 }
 

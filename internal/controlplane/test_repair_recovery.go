@@ -1,0 +1,87 @@
+// This file resumes repair state whose owning project server stopped.
+package controlplane
+
+import (
+	"context"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel"
+)
+
+// resumeFirstUseWork recovers the accepted operations that can run before a
+// workspace has its first design. It runs after check and team configuration.
+func (c *ControlPlane) resumeFirstUseWork() {
+	c.resumeRepositoryBriefs()
+	c.resumeTestRepair()
+}
+
+// resumeTestRepair keeps checked evidence on disk and settles abandoned
+// running states. Unfinished Git writes reconcile only their saved identity.
+func (c *ControlPlane) resumeTestRepair() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	repair, found, err := c.cards.loadTestRepair()
+	if err != nil {
+		otel.Handle(err)
+		return
+	}
+	if !found {
+		return
+	}
+	switch repair.State {
+	case "working", "preparing":
+		repair.State, repair.Message = "preparing", ""
+		if err := c.cards.saveTestRepair(repair); err != nil {
+			otel.Handle(err)
+			return
+		}
+		c.startTestRepairTask(c.serverCtx, func(ctx context.Context) { c.prepareTestRepair(ctx, repair) })
+	case "checking":
+		repair.State = "interrupted"
+		repair.Message = "The repair check was interrupted. Start the same repair again to resume checking this candidate."
+		for _, check := range []*genhighbay.RepairCheck{repair.Candidate.CandidateCheck, repair.Candidate.OriginalTestProof} {
+			if check != nil && check.State == "running" {
+				check.State, check.Message = "interrupted", &repair.Message
+			}
+		}
+		if err := c.cards.saveTestRepair(repair); err != nil {
+			otel.Handle(err)
+		}
+	case "merging", "discarding":
+		c.checkOps.Go(func() { c.reconcileRepairWrite(repair) })
+	}
+}
+
+// reconcileRepairWrite uses the saved owner decision if this is still the
+// same pending operation. Interactive approval and discard share workspaceMu.
+func (c *ControlPlane) reconcileRepairWrite(expected testRepairRecord) {
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
+	c.mu.RLock()
+	current, found, err := c.cards.loadTestRepair()
+	c.mu.RUnlock()
+	if err != nil {
+		otel.Handle(err)
+		return
+	}
+	if !found || current.ID != expected.ID || current.State != expected.State {
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.serverCtx, mergeWriteTimeout)
+	defer cancel()
+	if current.State == "merging" {
+		_, err = c.applyTestRepair(ctx, current)
+		if err != nil {
+			c.settleRepairMergeError(ctx, current, err)
+			otel.Handle(err)
+		}
+		return
+	}
+	_, err = c.finishRepairDiscard(ctx, current)
+	if err != nil {
+		c.updateTestRepair(current.ID, current.State, func(repair *testRepairRecord) {
+			repair.Message = err.Error()
+		})
+		otel.Handle(err)
+	}
+}
