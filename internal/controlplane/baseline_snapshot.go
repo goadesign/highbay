@@ -26,11 +26,17 @@ type baselineFile struct {
 
 // exportBaselineModule writes the selected module's committed tree in an
 // operation-private directory, reading each file's original Git blob.
-func exportBaselineModule(ctx context.Context, repo, prefix, commit, dest string) (retErr error) {
+func exportBaselineModule(ctx context.Context, repo, prefix, commit, dest string) error {
 	files, err := listBaselineFiles(ctx, repo, prefix, commit)
 	if err != nil {
 		return err
 	}
+	return exportBaselineFiles(ctx, repo, files, dest)
+}
+
+// exportBaselineFiles materializes the selected Git blobs without interpreting
+// them as links or following an exported path outside the snapshot.
+func exportBaselineFiles(ctx context.Context, repo string, files []baselineFile, dest string) (retErr error) {
 	root, err := os.OpenRoot(dest)
 	if err != nil {
 		return err

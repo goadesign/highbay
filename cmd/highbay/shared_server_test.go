@@ -178,6 +178,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	// new installed-client discovery, notice preference and merge operations.
 	httpOnly := []string{"get_workspace", "wait_for_changes", "run_baseline_check",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
+		"start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge",
 		"list_target_verifications", "verify_build_target",

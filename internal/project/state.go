@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -112,6 +113,11 @@ func Discover(root, directory string) (*State, error) {
 	physical, err := abspath.Stored(directory)
 	if err != nil {
 		return nil, err
+	}
+	if st, found, repairErr := discoverTestRepairState(root, physical); repairErr != nil {
+		return nil, repairErr
+	} else if found {
+		return st, nil
 	}
 	if st, found, skepticErr := discoverSkepticState(root, physical); skepticErr != nil {
 		return nil, skepticErr
@@ -800,8 +806,9 @@ func validateAgent(actor string, agent agentRecord) error {
 	if !validTeamName(actor) {
 		return errors.New("agent handle must be a Chorus identifier of at most 32 characters")
 	}
-	if agent.Role != "guide" && agent.Role != "skeptic" && agent.Role != "builder" && agent.Role != "test_writer" {
-		return errors.New("agent role must be guide, skeptic, builder or test_writer")
+	if agent.Role != "guide" && agent.Role != "skeptic" && agent.Role != "builder" &&
+		agent.Role != "test_writer" && agent.Role != string(controlplane.CallerTestRepair) {
+		return errors.New("agent role must be guide, skeptic, builder, test_writer or test_repair")
 	}
 	if !filepath.IsAbs(agent.Folder) || filepath.Clean(agent.Folder) != agent.Folder || strings.ContainsRune(agent.Folder, 0) {
 		return errors.New("agent folder must be an absolute clean directory path")

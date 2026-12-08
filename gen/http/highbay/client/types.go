@@ -427,6 +427,20 @@ type RecordBriefOutcomesRequestBody struct {
 	Direction *BriefDesignDirectionRequestBody `form:"direction" json:"direction" xml:"direction"`
 }
 
+// StartTestRepairRequestBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP request body.
+type StartTestRepairRequestBody struct {
+	// Current commit whose saved baseline failed.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+}
+
+// ApproveTestRepairRequestBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP request body.
+type ApproveTestRepairRequestBody struct {
+	// Exact checked commit reviewed with its diff and test evidence.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+}
+
 // DropBuildRequestBody is the type of the "highbay" service "drop_build"
 // endpoint HTTP request body.
 type DropBuildRequestBody struct {
@@ -1761,6 +1775,8 @@ type GetWorkspaceResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
@@ -1951,6 +1967,101 @@ type RecordBriefOutcomesResponseBody struct {
 	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
+}
+
+// StartTestRepairResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body.
+type StartTestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// Starting commit with the failed baseline.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Progress of the isolated repair.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// ApproveTestRepairResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body.
+type ApproveTestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// Starting commit with the failed baseline.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Progress of the isolated repair.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// DiscardTestRepairResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body.
+type DiscardTestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// Starting commit with the failed baseline.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Progress of the isolated repair.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// GetTestRepairDiffResponseBody is the type of the "highbay" service
+// "get_test_repair_diff" endpoint HTTP response body.
+type GetTestRepairDiffResponseBody struct {
+	// Candidate these diff bytes describe.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Page of the diff from the starting commit.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Cursor for the next page of this same candidate's diff.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetTestRepairAssignmentResponseBody is the type of the "highbay" service
+// "get_test_repair_assignment" endpoint HTTP response body.
+type GetTestRepairAssignmentResponseBody struct {
+	// Absolute module folder of this repair's isolated worktree.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// Local repair branch where the worker commits its changes.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Failed starting-commit baseline. Its operation ID opens the captured Go
+	// output.
+	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// The latest check status for this worker.
+	Progress *TestRepairProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// CheckTestRepairResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body.
+type CheckTestRepairResponseBody struct {
+	// Progress of this worker's repair.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Commit the latest check tested, if any.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Status of the candidate's test run.
+	CandidateCheck *RepairCheckStatusResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
+	// Status of the original test run against the candidate.
+	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
 }
 
 // DropBuildResponseBody is the type of the "highbay" service "drop_build"
@@ -2214,6 +2325,8 @@ type DeferProposalResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // AddToBuildResponseBody is the type of the "highbay" service "add_to_build"
@@ -2385,6 +2498,8 @@ type SetAsideChangeResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // RestoreSetAsideChangeResponseBody is the type of the "highbay" service
@@ -2436,6 +2551,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // RebuildFromScratchResponseBody is the type of the "highbay" service
@@ -6903,6 +7020,429 @@ type RecordBriefOutcomesForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartTestRepairConflictResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body for the "conflict" error.
+type StartTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartTestRepairUnprocessableResponseBody is the type of the "highbay"
+// service "start_test_repair" endpoint HTTP response body for the
+// "unprocessable" error.
+type StartTestRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartTestRepairUnavailableResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body for the "unavailable" error.
+type StartTestRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartTestRepairNotImplementedResponseBody is the type of the "highbay"
+// service "start_test_repair" endpoint HTTP response body for the
+// "not_implemented" error.
+type StartTestRepairNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body for the "forbidden" error.
+type StartTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveTestRepairNotFoundResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body for the "not_found" error.
+type ApproveTestRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveTestRepairConflictResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body for the "conflict" error.
+type ApproveTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveTestRepairUnprocessableResponseBody is the type of the "highbay"
+// service "approve_test_repair" endpoint HTTP response body for the
+// "unprocessable" error.
+type ApproveTestRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveTestRepairUnavailableResponseBody is the type of the "highbay"
+// service "approve_test_repair" endpoint HTTP response body for the
+// "unavailable" error.
+type ApproveTestRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body for the "forbidden" error.
+type ApproveTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DiscardTestRepairNotFoundResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body for the "not_found" error.
+type DiscardTestRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DiscardTestRepairConflictResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body for the "conflict" error.
+type DiscardTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DiscardTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body for the "forbidden" error.
+type DiscardTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairDiffNotFoundResponseBody is the type of the "highbay" service
+// "get_test_repair_diff" endpoint HTTP response body for the "not_found" error.
+type GetTestRepairDiffNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairDiffUnprocessableResponseBody is the type of the "highbay"
+// service "get_test_repair_diff" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetTestRepairDiffUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairDiffUnavailableResponseBody is the type of the "highbay"
+// service "get_test_repair_diff" endpoint HTTP response body for the
+// "unavailable" error.
+type GetTestRepairDiffUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairDiffForbiddenResponseBody is the type of the "highbay" service
+// "get_test_repair_diff" endpoint HTTP response body for the "forbidden" error.
+type GetTestRepairDiffForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairAssignmentNotFoundResponseBody is the type of the "highbay"
+// service "get_test_repair_assignment" endpoint HTTP response body for the
+// "not_found" error.
+type GetTestRepairAssignmentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairAssignmentForbiddenResponseBody is the type of the "highbay"
+// service "get_test_repair_assignment" endpoint HTTP response body for the
+// "forbidden" error.
+type GetTestRepairAssignmentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckTestRepairNotFoundResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body for the "not_found" error.
+type CheckTestRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckTestRepairConflictResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body for the "conflict" error.
+type CheckTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckTestRepairUnprocessableResponseBody is the type of the "highbay"
+// service "check_test_repair" endpoint HTTP response body for the
+// "unprocessable" error.
+type CheckTestRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body for the "forbidden" error.
+type CheckTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // DropBuildNotFoundResponseBody is the type of the "highbay" service
 // "drop_build" endpoint HTTP response body for the "not_found" error.
 type DropBuildNotFoundResponseBody struct {
@@ -11127,6 +11667,83 @@ type BaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// TestRepairResponseBody is used to define fields on response body types.
+type TestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// Starting commit with the failed baseline.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Progress of the isolated repair.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+}
+
+// RepairCandidateResponseBody is used to define fields on response body types.
+type RepairCandidateResponseBody struct {
+	// Candidate commit the owner approves after reading the diff.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// All changed paths, including added or removed tests, fixtures, and manifests.
+	ChangedFiles []*RepairFileChangeResponseBody `form:"changed_files,omitempty" json:"changed_files,omitempty" xml:"changed_files,omitempty"`
+	// Go test results using the candidate's own tests.
+	CandidateCheck *RepairCheckResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
+	// Results using the starting commit's original tests and fixtures. Absent
+	// until candidate tests pass.
+	OriginalTestProof *RepairCheckResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
+}
+
+// RepairFileChangeResponseBody is used to define fields on response body types.
+type RepairFileChangeResponseBody struct {
+	// Module-relative path of the changed file.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// How this path differs from the starting commit.
+	Change *string `form:"change,omitempty" json:"change,omitempty" xml:"change,omitempty"`
+	// Whether the changed path is production, a Go test or fixture, or a
+	// dependency manifest.
+	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
+}
+
+// RepairCheckResponseBody is used to define fields on response body types.
+type RepairCheckResponseBody struct {
+	// Packages that ran and failed.
+	FailedPackages []*TestPackageFailureResponseBody `form:"failed_packages,omitempty" json:"failed_packages,omitempty" xml:"failed_packages,omitempty"`
+	// Test packages that could not build against the checked source.
+	BuildFailedPackages []string `form:"build_failed_packages,omitempty" json:"build_failed_packages,omitempty" xml:"build_failed_packages,omitempty"`
+	// Identifier to pass to read_check_output.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// TestPackageFailureResponseBody is used to define fields on response body
+// types.
+type TestPackageFailureResponseBody struct {
+	// Import path named in the Go test result.
+	Package *string `form:"package,omitempty" json:"package,omitempty" xml:"package,omitempty"`
+	// Failing test names. Empty when Go reports only a package failure.
+	FailedTests []string `form:"failed_tests,omitempty" json:"failed_tests,omitempty" xml:"failed_tests,omitempty"`
+}
+
+// RepairApprovalAvailableResponseBody is used to define fields on response
+// body types.
+type RepairApprovalAvailableResponseBody struct {
+}
+
+// RepairApprovalUnavailableResponseBody is used to define fields on response
+// body types.
+type RepairApprovalUnavailableResponseBody struct {
+	// What the owner can do before approving or starting a different repair.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
 // ChangeSummaryResponseBody is used to define fields on response body types.
 type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
@@ -11258,6 +11875,30 @@ type RepositoryScopeResponseBody struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// TestRepairProgressResponseBody is used to define fields on response body
+// types.
+type TestRepairProgressResponseBody struct {
+	// Progress of this worker's repair.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Commit the latest check tested, if any.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Status of the candidate's test run.
+	CandidateCheck *RepairCheckStatusResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
+	// Status of the original test run against the candidate.
+	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
+}
+
+// RepairCheckStatusResponseBody is used to define fields on response body
+// types.
+type RepairCheckStatusResponseBody struct {
+	// Identifier to pass to read_check_output.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
 // BuildNotStartedResponseBody is used to define fields on response body types.
@@ -16810,6 +17451,164 @@ func (u *ModelEndpointResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairApprovalResponseBody holds exactly one of its branch values.
+type RepairApprovalResponseBody struct {
+	kind        RepairApprovalResponseBodyKind
+	available   *RepairApprovalAvailableResponseBody
+	unavailable *RepairApprovalUnavailableResponseBody
+}
+
+// RepairApprovalResponseBodyKind records which RepairApprovalResponseBody branch is selected.
+type RepairApprovalResponseBodyKind string
+
+const (
+	// RepairApprovalResponseBodyKindAvailable identifies the available branch.
+	RepairApprovalResponseBodyKindAvailable RepairApprovalResponseBodyKind = "available"
+	// RepairApprovalResponseBodyKindUnavailable identifies the unavailable branch.
+	RepairApprovalResponseBodyKindUnavailable RepairApprovalResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u RepairApprovalResponseBody) Kind() RepairApprovalResponseBodyKind {
+	return u.kind
+}
+
+// NewRepairApprovalResponseBodyAvailable constructs RepairApprovalResponseBody with the available branch set.
+func NewRepairApprovalResponseBodyAvailable(v *RepairApprovalAvailableResponseBody) RepairApprovalResponseBody {
+	return RepairApprovalResponseBody{
+		kind:      RepairApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u RepairApprovalResponseBody) AsAvailable() (_ *RepairApprovalAvailableResponseBody, ok bool) {
+	if u.kind != RepairApprovalResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *RepairApprovalResponseBody) SetAvailable(v *RepairApprovalAvailableResponseBody) {
+	*u = RepairApprovalResponseBody{
+		kind:      RepairApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewRepairApprovalResponseBodyUnavailable constructs RepairApprovalResponseBody with the unavailable branch set.
+func NewRepairApprovalResponseBodyUnavailable(v *RepairApprovalUnavailableResponseBody) RepairApprovalResponseBody {
+	return RepairApprovalResponseBody{
+		kind:        RepairApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u RepairApprovalResponseBody) AsUnavailable() (_ *RepairApprovalUnavailableResponseBody, ok bool) {
+	if u.kind != RepairApprovalResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *RepairApprovalResponseBody) SetUnavailable(v *RepairApprovalUnavailableResponseBody) {
+	*u = RepairApprovalResponseBody{
+		kind:        RepairApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairApprovalResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairApprovalResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairApprovalResponseBodyKindAvailable),
+			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	case RepairApprovalResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "RepairApprovalResponseBody")
+		}
+		return u.available, nil
+	case RepairApprovalResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "RepairApprovalResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairApprovalResponseBodyKindAvailable),
+			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairApprovalResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairApprovalResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairApprovalResponseBodyKindAvailable):
+		var v *RepairApprovalAvailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(RepairApprovalResponseBodyKindUnavailable):
+		var v *RepairApprovalUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairApprovalResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairApprovalResponseBodyKindAvailable),
+			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacleRequestBody holds exactly one of its branch values.
 type ReportedDesignUpdateObstacleRequestBody struct {
 	kind           ReportedDesignUpdateObstacleRequestBodyKind
@@ -20154,6 +20953,24 @@ func NewRecordBriefOutcomesRequestBody(p *highbay.RecordBriefOutcomesPayload) *R
 	}
 	if p.Direction != nil {
 		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionRequestBody(p.Direction)
+	}
+	return body
+}
+
+// NewStartTestRepairRequestBody builds the HTTP request body from the payload
+// of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairRequestBody(p *highbay.StartTestRepairPayload) *StartTestRepairRequestBody {
+	body := &StartTestRepairRequestBody{
+		Commit: string(p.Commit),
+	}
+	return body
+}
+
+// NewApproveTestRepairRequestBody builds the HTTP request body from the
+// payload of the "approve_test_repair" endpoint of the "highbay" service.
+func NewApproveTestRepairRequestBody(p *highbay.ApproveTestRepairPayload) *ApproveTestRepairRequestBody {
+	body := &ApproveTestRepairRequestBody{
+		CandidateCommit: string(p.CandidateCommit),
 	}
 	return body
 }
@@ -24813,6 +25630,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 	if body.Adoption != nil {
 		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
 	}
+	if body.TestRepair != nil {
+		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
 
 	return v
 }
@@ -25521,6 +26341,507 @@ func NewRecordBriefOutcomesConflict(body *RecordBriefOutcomesConflictResponseBod
 // NewRecordBriefOutcomesForbidden builds a highbay service
 // record_brief_outcomes endpoint forbidden error.
 func NewRecordBriefOutcomesForbidden(body *RecordBriefOutcomesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartTestRepairTestRepairAccepted builds a "highbay" service
+// "start_test_repair" endpoint result from a HTTP "Accepted" response.
+func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *highbay.TestRepair {
+	v := &highbay.TestRepair{
+		RepairID:     highbay.TestRepairID(*body.RepairID),
+		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
+		TargetBranch: *body.TargetBranch,
+		State:        highbay.TestRepairState(*body.State),
+		Message:      body.Message,
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
+	}
+	switch string(body.Approval.Kind()) {
+	case "available":
+		actual, _ := body.Approval.AsAvailable()
+		var obj *highbay.RepairApprovalAvailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalAvailableResponseBodyToHighbayRepairApprovalAvailable(actual)
+		}
+		u := v.Approval
+		u.SetAvailable((*highbay.RepairApprovalAvailable)(obj))
+		v.Approval = u
+	case "unavailable":
+		actual, _ := body.Approval.AsUnavailable()
+		var obj *highbay.RepairApprovalUnavailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavailable(actual)
+		}
+		u := v.Approval
+		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
+		v.Approval = u
+	}
+
+	return v
+}
+
+// NewStartTestRepairConflict builds a highbay service start_test_repair
+// endpoint conflict error.
+func NewStartTestRepairConflict(body *StartTestRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartTestRepairUnprocessable builds a highbay service start_test_repair
+// endpoint unprocessable error.
+func NewStartTestRepairUnprocessable(body *StartTestRepairUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartTestRepairUnavailable builds a highbay service start_test_repair
+// endpoint unavailable error.
+func NewStartTestRepairUnavailable(body *StartTestRepairUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartTestRepairNotImplemented builds a highbay service start_test_repair
+// endpoint not_implemented error.
+func NewStartTestRepairNotImplemented(body *StartTestRepairNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartTestRepairForbidden builds a highbay service start_test_repair
+// endpoint forbidden error.
+func NewStartTestRepairForbidden(body *StartTestRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveTestRepairTestRepairOK builds a "highbay" service
+// "approve_test_repair" endpoint result from a HTTP "OK" response.
+func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *highbay.TestRepair {
+	v := &highbay.TestRepair{
+		RepairID:     highbay.TestRepairID(*body.RepairID),
+		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
+		TargetBranch: *body.TargetBranch,
+		State:        highbay.TestRepairState(*body.State),
+		Message:      body.Message,
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
+	}
+	switch string(body.Approval.Kind()) {
+	case "available":
+		actual, _ := body.Approval.AsAvailable()
+		var obj *highbay.RepairApprovalAvailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalAvailableResponseBodyToHighbayRepairApprovalAvailable(actual)
+		}
+		u := v.Approval
+		u.SetAvailable((*highbay.RepairApprovalAvailable)(obj))
+		v.Approval = u
+	case "unavailable":
+		actual, _ := body.Approval.AsUnavailable()
+		var obj *highbay.RepairApprovalUnavailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavailable(actual)
+		}
+		u := v.Approval
+		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
+		v.Approval = u
+	}
+
+	return v
+}
+
+// NewApproveTestRepairNotFound builds a highbay service approve_test_repair
+// endpoint not_found error.
+func NewApproveTestRepairNotFound(body *ApproveTestRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveTestRepairConflict builds a highbay service approve_test_repair
+// endpoint conflict error.
+func NewApproveTestRepairConflict(body *ApproveTestRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveTestRepairUnprocessable builds a highbay service
+// approve_test_repair endpoint unprocessable error.
+func NewApproveTestRepairUnprocessable(body *ApproveTestRepairUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveTestRepairUnavailable builds a highbay service approve_test_repair
+// endpoint unavailable error.
+func NewApproveTestRepairUnavailable(body *ApproveTestRepairUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveTestRepairForbidden builds a highbay service approve_test_repair
+// endpoint forbidden error.
+func NewApproveTestRepairForbidden(body *ApproveTestRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDiscardTestRepairTestRepairOK builds a "highbay" service
+// "discard_test_repair" endpoint result from a HTTP "OK" response.
+func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *highbay.TestRepair {
+	v := &highbay.TestRepair{
+		RepairID:     highbay.TestRepairID(*body.RepairID),
+		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
+		TargetBranch: *body.TargetBranch,
+		State:        highbay.TestRepairState(*body.State),
+		Message:      body.Message,
+	}
+	if body.Candidate != nil {
+		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
+	}
+	switch string(body.Approval.Kind()) {
+	case "available":
+		actual, _ := body.Approval.AsAvailable()
+		var obj *highbay.RepairApprovalAvailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalAvailableResponseBodyToHighbayRepairApprovalAvailable(actual)
+		}
+		u := v.Approval
+		u.SetAvailable((*highbay.RepairApprovalAvailable)(obj))
+		v.Approval = u
+	case "unavailable":
+		actual, _ := body.Approval.AsUnavailable()
+		var obj *highbay.RepairApprovalUnavailable
+		if actual != nil {
+			obj = unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavailable(actual)
+		}
+		u := v.Approval
+		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
+		v.Approval = u
+	}
+
+	return v
+}
+
+// NewDiscardTestRepairNotFound builds a highbay service discard_test_repair
+// endpoint not_found error.
+func NewDiscardTestRepairNotFound(body *DiscardTestRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDiscardTestRepairConflict builds a highbay service discard_test_repair
+// endpoint conflict error.
+func NewDiscardTestRepairConflict(body *DiscardTestRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDiscardTestRepairForbidden builds a highbay service discard_test_repair
+// endpoint forbidden error.
+func NewDiscardTestRepairForbidden(body *DiscardTestRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairDiffRepairDiffPageOK builds a "highbay" service
+// "get_test_repair_diff" endpoint result from a HTTP "OK" response.
+func NewGetTestRepairDiffRepairDiffPageOK(body *GetTestRepairDiffResponseBody) *highbay.RepairDiffPage {
+	v := &highbay.RepairDiffPage{
+		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		Text:            *body.Text,
+		NextCursor:      body.NextCursor,
+	}
+
+	return v
+}
+
+// NewGetTestRepairDiffNotFound builds a highbay service get_test_repair_diff
+// endpoint not_found error.
+func NewGetTestRepairDiffNotFound(body *GetTestRepairDiffNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairDiffUnprocessable builds a highbay service
+// get_test_repair_diff endpoint unprocessable error.
+func NewGetTestRepairDiffUnprocessable(body *GetTestRepairDiffUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairDiffUnavailable builds a highbay service
+// get_test_repair_diff endpoint unavailable error.
+func NewGetTestRepairDiffUnavailable(body *GetTestRepairDiffUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairDiffForbidden builds a highbay service get_test_repair_diff
+// endpoint forbidden error.
+func NewGetTestRepairDiffForbidden(body *GetTestRepairDiffForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairAssignmentTestRepairAssignmentOK builds a "highbay" service
+// "get_test_repair_assignment" endpoint result from a HTTP "OK" response.
+func NewGetTestRepairAssignmentTestRepairAssignmentOK(body *GetTestRepairAssignmentResponseBody) *highbay.TestRepairAssignment {
+	v := &highbay.TestRepairAssignment{
+		Folder: *body.Folder,
+		Branch: *body.Branch,
+	}
+	v.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(body.Baseline)
+	v.Progress = unmarshalTestRepairProgressResponseBodyToHighbayTestRepairProgress(body.Progress)
+
+	return v
+}
+
+// NewGetTestRepairAssignmentNotFound builds a highbay service
+// get_test_repair_assignment endpoint not_found error.
+func NewGetTestRepairAssignmentNotFound(body *GetTestRepairAssignmentNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairAssignmentForbidden builds a highbay service
+// get_test_repair_assignment endpoint forbidden error.
+func NewGetTestRepairAssignmentForbidden(body *GetTestRepairAssignmentForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckTestRepairTestRepairProgressAccepted builds a "highbay" service
+// "check_test_repair" endpoint result from a HTTP "Accepted" response.
+func NewCheckTestRepairTestRepairProgressAccepted(body *CheckTestRepairResponseBody) *highbay.TestRepairProgress {
+	v := &highbay.TestRepairProgress{
+		State: highbay.TestRepairState(*body.State),
+	}
+	if body.CandidateCommit != nil {
+		candidateCommit := highbay.RepositoryCommit(*body.CandidateCommit)
+		v.CandidateCommit = &candidateCommit
+	}
+	if body.CandidateCheck != nil {
+		v.CandidateCheck = unmarshalRepairCheckStatusResponseBodyToHighbayRepairCheckStatus(body.CandidateCheck)
+	}
+	if body.OriginalTestProof != nil {
+		v.OriginalTestProof = unmarshalRepairCheckStatusResponseBodyToHighbayRepairCheckStatus(body.OriginalTestProof)
+	}
+
+	return v
+}
+
+// NewCheckTestRepairNotFound builds a highbay service check_test_repair
+// endpoint not_found error.
+func NewCheckTestRepairNotFound(body *CheckTestRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckTestRepairConflict builds a highbay service check_test_repair
+// endpoint conflict error.
+func NewCheckTestRepairConflict(body *CheckTestRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckTestRepairUnprocessable builds a highbay service check_test_repair
+// endpoint unprocessable error.
+func NewCheckTestRepairUnprocessable(body *CheckTestRepairUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckTestRepairForbidden builds a highbay service check_test_repair
+// endpoint forbidden error.
+func NewCheckTestRepairForbidden(body *CheckTestRepairForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -26422,6 +27743,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 	if body.Adoption != nil {
 		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
 	}
+	if body.TestRepair != nil {
+		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
 
 	return v
 }
@@ -27225,6 +28549,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 	if body.Adoption != nil {
 		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
 	}
+	if body.TestRepair != nil {
+		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
 
 	return v
 }
@@ -27406,6 +28733,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 	}
 	if body.Adoption != nil {
 		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
+	}
+	if body.TestRepair != nil {
+		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
 
 	return v
@@ -31754,6 +33084,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TestRepair != nil {
+		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -32097,6 +33432,238 @@ func ValidateRecordBriefOutcomesResponseBody(body *RecordBriefOutcomesResponseBo
 	}
 	if body.Direction != nil {
 		if err2 := validateBriefDesignDirectionResponseBody(body.Direction, "body.direction"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateStartTestRepairResponseBody runs the validations defined on
+// StartTestRepairResponseBody
+func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err error) {
+	if body.RepairID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_id", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.RepairID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateRepairCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateApproveTestRepairResponseBody runs the validations defined on
+// ApproveTestRepairResponseBody
+func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) (err error) {
+	if body.RepairID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_id", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.RepairID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateRepairCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDiscardTestRepairResponseBody runs the validations defined on
+// DiscardTestRepairResponseBody
+func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) (err error) {
+	if body.RepairID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_id", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.RepairID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateRepairCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateGetTestRepairDiffResponseBody runs the validations defined on
+// GetTestRepairDiffResponseBody
+func ValidateGetTestRepairDiffResponseBody(body *GetTestRepairDiffResponseBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateGetTestRepairAssignmentResponseBody runs the validations defined on
+// GetTestRepairAssignmentResponseBody
+func ValidateGetTestRepairAssignmentResponseBody(body *GetTestRepairAssignmentResponseBody) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Baseline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("baseline", "body"))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Baseline != nil {
+		if err2 := validateBaselineCheckResponseBody(body.Baseline, "body.baseline"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Progress != nil {
+		if err2 := validateTestRepairProgressResponseBody(body.Progress, "body.progress"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCheckTestRepairResponseBody runs the validations defined on
+// CheckTestRepairResponseBody
+func ValidateCheckTestRepairResponseBody(body *CheckTestRepairResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CandidateCheck != nil {
+		if err2 := validateRepairCheckStatusResponseBody(body.CandidateCheck, "body.candidate_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.OriginalTestProof != nil {
+		if err2 := validateRepairCheckStatusResponseBody(body.OriginalTestProof, "body.original_test_proof"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -32575,6 +34142,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TestRepair != nil {
+		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -32998,6 +34570,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TestRepair != nil {
+		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -33128,6 +34705,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	if body.Adoption != nil {
 		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, "body.adoption"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.TestRepair != nil {
+		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -39815,6 +41397,558 @@ func ValidateRecordBriefOutcomesConflictResponseBody(body *RecordBriefOutcomesCo
 // ValidateRecordBriefOutcomesForbiddenResponseBody runs the validations
 // defined on RecordBriefOutcomesForbiddenResponseBody
 func ValidateRecordBriefOutcomesForbiddenResponseBody(body *RecordBriefOutcomesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartTestRepairConflictResponseBody runs the validations defined on
+// StartTestRepairConflictResponseBody
+func ValidateStartTestRepairConflictResponseBody(body *StartTestRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartTestRepairUnprocessableResponseBody runs the validations
+// defined on StartTestRepairUnprocessableResponseBody
+func ValidateStartTestRepairUnprocessableResponseBody(body *StartTestRepairUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartTestRepairUnavailableResponseBody runs the validations defined
+// on StartTestRepairUnavailableResponseBody
+func ValidateStartTestRepairUnavailableResponseBody(body *StartTestRepairUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartTestRepairNotImplementedResponseBody runs the validations
+// defined on StartTestRepairNotImplementedResponseBody
+func ValidateStartTestRepairNotImplementedResponseBody(body *StartTestRepairNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartTestRepairForbiddenResponseBody runs the validations defined on
+// StartTestRepairForbiddenResponseBody
+func ValidateStartTestRepairForbiddenResponseBody(body *StartTestRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveTestRepairNotFoundResponseBody runs the validations defined
+// on ApproveTestRepairNotFoundResponseBody
+func ValidateApproveTestRepairNotFoundResponseBody(body *ApproveTestRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveTestRepairConflictResponseBody runs the validations defined
+// on ApproveTestRepairConflictResponseBody
+func ValidateApproveTestRepairConflictResponseBody(body *ApproveTestRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveTestRepairUnprocessableResponseBody runs the validations
+// defined on ApproveTestRepairUnprocessableResponseBody
+func ValidateApproveTestRepairUnprocessableResponseBody(body *ApproveTestRepairUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveTestRepairUnavailableResponseBody runs the validations
+// defined on ApproveTestRepairUnavailableResponseBody
+func ValidateApproveTestRepairUnavailableResponseBody(body *ApproveTestRepairUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveTestRepairForbiddenResponseBody runs the validations defined
+// on ApproveTestRepairForbiddenResponseBody
+func ValidateApproveTestRepairForbiddenResponseBody(body *ApproveTestRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDiscardTestRepairNotFoundResponseBody runs the validations defined
+// on DiscardTestRepairNotFoundResponseBody
+func ValidateDiscardTestRepairNotFoundResponseBody(body *DiscardTestRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDiscardTestRepairConflictResponseBody runs the validations defined
+// on DiscardTestRepairConflictResponseBody
+func ValidateDiscardTestRepairConflictResponseBody(body *DiscardTestRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDiscardTestRepairForbiddenResponseBody runs the validations defined
+// on DiscardTestRepairForbiddenResponseBody
+func ValidateDiscardTestRepairForbiddenResponseBody(body *DiscardTestRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairDiffNotFoundResponseBody runs the validations defined
+// on GetTestRepairDiffNotFoundResponseBody
+func ValidateGetTestRepairDiffNotFoundResponseBody(body *GetTestRepairDiffNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairDiffUnprocessableResponseBody runs the validations
+// defined on GetTestRepairDiffUnprocessableResponseBody
+func ValidateGetTestRepairDiffUnprocessableResponseBody(body *GetTestRepairDiffUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairDiffUnavailableResponseBody runs the validations
+// defined on GetTestRepairDiffUnavailableResponseBody
+func ValidateGetTestRepairDiffUnavailableResponseBody(body *GetTestRepairDiffUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairDiffForbiddenResponseBody runs the validations defined
+// on GetTestRepairDiffForbiddenResponseBody
+func ValidateGetTestRepairDiffForbiddenResponseBody(body *GetTestRepairDiffForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairAssignmentNotFoundResponseBody runs the validations
+// defined on GetTestRepairAssignmentNotFoundResponseBody
+func ValidateGetTestRepairAssignmentNotFoundResponseBody(body *GetTestRepairAssignmentNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairAssignmentForbiddenResponseBody runs the validations
+// defined on GetTestRepairAssignmentForbiddenResponseBody
+func ValidateGetTestRepairAssignmentForbiddenResponseBody(body *GetTestRepairAssignmentForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckTestRepairNotFoundResponseBody runs the validations defined on
+// CheckTestRepairNotFoundResponseBody
+func ValidateCheckTestRepairNotFoundResponseBody(body *CheckTestRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckTestRepairConflictResponseBody runs the validations defined on
+// CheckTestRepairConflictResponseBody
+func ValidateCheckTestRepairConflictResponseBody(body *CheckTestRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckTestRepairUnprocessableResponseBody runs the validations
+// defined on CheckTestRepairUnprocessableResponseBody
+func ValidateCheckTestRepairUnprocessableResponseBody(body *CheckTestRepairUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckTestRepairForbiddenResponseBody runs the validations defined on
+// CheckTestRepairForbiddenResponseBody
+func ValidateCheckTestRepairForbiddenResponseBody(body *CheckTestRepairForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -49106,6 +51240,371 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	return
 }
 
+// ValidateTestRepairResponseBody runs the validations defined on TestRepair
+func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
+	if body.RepairID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_id", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.RepairID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateRepairCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateTestRepairResponseBody checks TestRepair and reports errors using
+// the path supplied by its caller
+func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (err error) {
+	if body.RepairID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_id", path))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", path))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
+	}
+	if body.RepairID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.Candidate != nil {
+		if err2 := validateRepairCandidateResponseBody(body.Candidate, path+".candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+
+		if err2 := body.Approval.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Approval.Kind()) {
+			case "unavailable":
+				actual, _ := body.Approval.AsUnavailable()
+				if actual != nil {
+					if err2 := validateRepairApprovalUnavailableResponseBody(actual, path+".approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateRepairCandidateResponseBody runs the validations defined on
+// RepairCandidate
+func ValidateRepairCandidateResponseBody(body *RepairCandidateResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ChangedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changed_files", "body"))
+	}
+	if body.CandidateCheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_check", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.ChangedFiles {
+		if e != nil {
+			if err2 := validateRepairFileChangeResponseBody(e, "body.changed_files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.CandidateCheck != nil {
+		if err2 := validateRepairCheckResponseBody(body.CandidateCheck, "body.candidate_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.OriginalTestProof != nil {
+		if err2 := validateRepairCheckResponseBody(body.OriginalTestProof, "body.original_test_proof"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateRepairCandidateResponseBody checks RepairCandidate and reports
+// errors using the path supplied by its caller
+func validateRepairCandidateResponseBody(body *RepairCandidateResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ChangedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changed_files", path))
+	}
+	if body.CandidateCheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_check", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.ChangedFiles {
+		if e != nil {
+			if err2 := validateRepairFileChangeResponseBody(e, path+".changed_files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.CandidateCheck != nil {
+		if err2 := validateRepairCheckResponseBody(body.CandidateCheck, path+".candidate_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.OriginalTestProof != nil {
+		if err2 := validateRepairCheckResponseBody(body.OriginalTestProof, path+".original_test_proof"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRepairFileChangeResponseBody runs the validations defined on
+// RepairFileChange
+func ValidateRepairFileChangeResponseBody(body *RepairFileChangeResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "modified", "deleted"}))
+		}
+	}
+	if body.Category != nil {
+		if !(*body.Category == "production" || *body.Category == "test" || *body.Category == "manifest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *body.Category, []any{"production", "test", "manifest"}))
+		}
+	}
+	return
+}
+
+// validateRepairFileChangeResponseBody checks RepairFileChange and reports
+// errors using the path supplied by its caller
+func validateRepairFileChangeResponseBody(body *RepairFileChangeResponseBody, path string) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", path))
+	}
+	if body.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", path))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".change", *body.Change, []any{"added", "modified", "deleted"}))
+		}
+	}
+	if body.Category != nil {
+		if !(*body.Category == "production" || *body.Category == "test" || *body.Category == "manifest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".category", *body.Category, []any{"production", "test", "manifest"}))
+		}
+	}
+	return
+}
+
+// ValidateRepairCheckResponseBody runs the validations defined on RepairCheck
+func ValidateRepairCheckResponseBody(body *RepairCheckResponseBody) (err error) {
+	if body.FailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_packages", "body"))
+	}
+	if body.BuildFailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_failed_packages", "body"))
+	}
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	for _, e := range body.FailedPackages {
+		if e != nil {
+			if err2 := validateTestPackageFailureResponseBody(e, "body.failed_packages[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "build_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 2000, false))
+		}
+	}
+	return
+}
+
+// validateRepairCheckResponseBody checks RepairCheck and reports errors using
+// the path supplied by its caller
+func validateRepairCheckResponseBody(body *RepairCheckResponseBody, path string) (err error) {
+	if body.FailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_packages", path))
+	}
+	if body.BuildFailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_failed_packages", path))
+	}
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	for _, e := range body.FailedPackages {
+		if e != nil {
+			if err2 := validateTestPackageFailureResponseBody(e, path+".failed_packages[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "build_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 2000, false))
+		}
+	}
+	return
+}
+
+// ValidateTestPackageFailureResponseBody runs the validations defined on
+// TestPackageFailure
+func ValidateTestPackageFailureResponseBody(body *TestPackageFailureResponseBody) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if body.FailedTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_tests", "body"))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	return
+}
+
+// validateTestPackageFailureResponseBody checks TestPackageFailure and reports
+// errors using the path supplied by its caller
+func validateTestPackageFailureResponseBody(body *TestPackageFailureResponseBody, path string) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", path))
+	}
+	if body.FailedTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_tests", path))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRepairApprovalUnavailableResponseBody runs the validations defined
+// on RepairApprovalUnavailable
+func ValidateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailableResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return
+}
+
+// validateRepairApprovalUnavailableResponseBody checks
+// RepairApprovalUnavailable and reports errors using the path supplied by its
+// caller
+func validateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailableResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	return
+}
+
 // ValidateChangeSummaryResponseBody runs the validations defined on
 // ChangeSummary
 func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err error) {
@@ -49652,6 +52151,110 @@ func validateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody, path
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateTestRepairProgressResponseBody runs the validations defined on
+// TestRepairProgress
+func ValidateTestRepairProgressResponseBody(body *TestRepairProgressResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CandidateCheck != nil {
+		if err2 := validateRepairCheckStatusResponseBody(body.CandidateCheck, "body.candidate_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.OriginalTestProof != nil {
+		if err2 := validateRepairCheckStatusResponseBody(body.OriginalTestProof, "body.original_test_proof"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateTestRepairProgressResponseBody checks TestRepairProgress and reports
+// errors using the path supplied by its caller
+func validateTestRepairProgressResponseBody(body *TestRepairProgressResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CandidateCheck != nil {
+		if err2 := validateRepairCheckStatusResponseBody(body.CandidateCheck, path+".candidate_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.OriginalTestProof != nil {
+		if err2 := validateRepairCheckStatusResponseBody(body.OriginalTestProof, path+".original_test_proof"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRepairCheckStatusResponseBody runs the validations defined on
+// RepairCheckStatus
+func ValidateRepairCheckStatusResponseBody(body *RepairCheckStatusResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "build_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 2000, false))
+		}
+	}
+	return
+}
+
+// validateRepairCheckStatusResponseBody checks RepairCheckStatus and reports
+// errors using the path supplied by its caller
+func validateRepairCheckStatusResponseBody(body *RepairCheckStatusResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "build_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 2000, false))
+		}
 	}
 	return
 }

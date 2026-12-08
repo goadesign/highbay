@@ -3687,6 +3687,164 @@ func (u *ModelEndpoint) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairApproval holds exactly one of its branch values.
+type RepairApproval struct {
+	kind        RepairApprovalKind
+	available   *RepairApprovalAvailable
+	unavailable *RepairApprovalUnavailable
+}
+
+// RepairApprovalKind records which RepairApproval branch is selected.
+type RepairApprovalKind string
+
+const (
+	// RepairApprovalKindAvailable identifies the available branch.
+	RepairApprovalKindAvailable RepairApprovalKind = "available"
+	// RepairApprovalKindUnavailable identifies the unavailable branch.
+	RepairApprovalKindUnavailable RepairApprovalKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u RepairApproval) Kind() RepairApprovalKind {
+	return u.kind
+}
+
+// NewRepairApprovalAvailable constructs RepairApproval with the available branch set.
+func NewRepairApprovalAvailable(v *RepairApprovalAvailable) RepairApproval {
+	return RepairApproval{
+		kind:      RepairApprovalKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u RepairApproval) AsAvailable() (_ *RepairApprovalAvailable, ok bool) {
+	if u.kind != RepairApprovalKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *RepairApproval) SetAvailable(v *RepairApprovalAvailable) {
+	*u = RepairApproval{
+		kind:      RepairApprovalKindAvailable,
+		available: v,
+	}
+}
+
+// NewRepairApprovalUnavailable constructs RepairApproval with the unavailable branch set.
+func NewRepairApprovalUnavailable(v *RepairApprovalUnavailable) RepairApproval {
+	return RepairApproval{
+		kind:        RepairApprovalKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u RepairApproval) AsUnavailable() (_ *RepairApprovalUnavailable, ok bool) {
+	if u.kind != RepairApprovalKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *RepairApproval) SetUnavailable(v *RepairApprovalUnavailable) {
+	*u = RepairApproval{
+		kind:        RepairApprovalKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairApproval) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairApproval) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairApprovalKindAvailable),
+			string(RepairApprovalKindUnavailable),
+		})
+	case RepairApprovalKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "RepairApproval")
+		}
+		return u.available, nil
+	case RepairApprovalKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "RepairApproval")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairApprovalKindAvailable),
+			string(RepairApprovalKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairApproval) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairApproval) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairApproval")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairApprovalKindAvailable):
+		var v *RepairApprovalAvailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(RepairApprovalKindUnavailable):
+		var v *RepairApprovalUnavailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairApproval")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairApprovalKindAvailable),
+			string(RepairApprovalKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind

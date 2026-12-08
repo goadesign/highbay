@@ -56,6 +56,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
+		TestRepair:     state.testRepair,
 		Designing:      []*genhighbay.WorkspaceChange{},
 		ReadyProposals: []*genhighbay.WorkspaceProposal{},
 		Merged:         nonNilSlice(state.mergedChanges), Waiting: []*genhighbay.WorkspaceAttention{},

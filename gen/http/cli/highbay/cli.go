@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -268,6 +268,24 @@ func ParseEndpoint(
 		highbayRecordBriefOutcomesBodyFlag     = new(cliStringFlag)
 		highbayRecordBriefOutcomesChangeIDFlag = new(cliStringFlag)
 
+		highbayStartTestRepairFlags    = flag.NewFlagSet("start-test-repair", flag.ExitOnError)
+		highbayStartTestRepairBodyFlag = new(cliStringFlag)
+
+		highbayApproveTestRepairFlags        = flag.NewFlagSet("approve-test-repair", flag.ExitOnError)
+		highbayApproveTestRepairBodyFlag     = new(cliStringFlag)
+		highbayApproveTestRepairRepairIDFlag = new(cliStringFlag)
+
+		highbayDiscardTestRepairFlags        = flag.NewFlagSet("discard-test-repair", flag.ExitOnError)
+		highbayDiscardTestRepairRepairIDFlag = new(cliStringFlag)
+
+		highbayGetTestRepairDiffFlags        = flag.NewFlagSet("get-test-repair-diff", flag.ExitOnError)
+		highbayGetTestRepairDiffRepairIDFlag = new(cliStringFlag)
+		highbayGetTestRepairDiffCursorFlag   = new(cliStringFlag)
+
+		highbayGetTestRepairAssignmentFlags = flag.NewFlagSet("get-test-repair-assignment", flag.ExitOnError)
+
+		highbayCheckTestRepairFlags = flag.NewFlagSet("check-test-repair", flag.ExitOnError)
+
 		highbayDropBuildFlags        = flag.NewFlagSet("drop-build", flag.ExitOnError)
 		highbayDropBuildBodyFlag     = new(cliStringFlag)
 		highbayDropBuildChangeIDFlag = new(cliStringFlag)
@@ -455,6 +473,12 @@ func ParseEndpoint(
 	highbayGetBriefFlags.Var(highbayGetBriefChangeIDFlag, "change-id", "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesBodyFlag, "body", "")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesChangeIDFlag, "change-id", "The brief from get_brief.")
+	highbayStartTestRepairFlags.Var(highbayStartTestRepairBodyFlag, "body", "")
+	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairBodyFlag, "body", "")
+	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairRepairIDFlag, "repair-id", "The repair whose candidate the owner reviewed.")
+	highbayDiscardTestRepairFlags.Var(highbayDiscardTestRepairRepairIDFlag, "repair-id", "The owner's attempt to discard.")
+	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffRepairIDFlag, "repair-id", "The repair to inspect.")
+	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffCursorFlag, "cursor", "")
 	highbayDropBuildFlags.Var(highbayDropBuildBodyFlag, "body", "")
 	highbayDropBuildFlags.Var(highbayDropBuildChangeIDFlag, "change-id", "change_id of the open build the page showed.")
 	highbayGetBuildFlags.Var(highbayGetBuildChangeIDFlag, "change-id", "Change Card identifier.")
@@ -579,6 +603,12 @@ func ParseEndpoint(
 	highbayBeginChangeFlags.Usage = highbayBeginChangeUsage
 	highbayGetBriefFlags.Usage = highbayGetBriefUsage
 	highbayRecordBriefOutcomesFlags.Usage = highbayRecordBriefOutcomesUsage
+	highbayStartTestRepairFlags.Usage = highbayStartTestRepairUsage
+	highbayApproveTestRepairFlags.Usage = highbayApproveTestRepairUsage
+	highbayDiscardTestRepairFlags.Usage = highbayDiscardTestRepairUsage
+	highbayGetTestRepairDiffFlags.Usage = highbayGetTestRepairDiffUsage
+	highbayGetTestRepairAssignmentFlags.Usage = highbayGetTestRepairAssignmentUsage
+	highbayCheckTestRepairFlags.Usage = highbayCheckTestRepairUsage
 	highbayDropBuildFlags.Usage = highbayDropBuildUsage
 	highbayGetBuildFlags.Usage = highbayGetBuildUsage
 	highbayGetTestFindingsFlags.Usage = highbayGetTestFindingsUsage
@@ -858,6 +888,24 @@ func ParseEndpoint(
 
 			case "record-brief-outcomes":
 				epf = highbayRecordBriefOutcomesFlags
+
+			case "start-test-repair":
+				epf = highbayStartTestRepairFlags
+
+			case "approve-test-repair":
+				epf = highbayApproveTestRepairFlags
+
+			case "discard-test-repair":
+				epf = highbayDiscardTestRepairFlags
+
+			case "get-test-repair-diff":
+				epf = highbayGetTestRepairDiffFlags
+
+			case "get-test-repair-assignment":
+				epf = highbayGetTestRepairAssignmentFlags
+
+			case "check-test-repair":
+				epf = highbayCheckTestRepairFlags
 
 			case "drop-build":
 				epf = highbayDropBuildFlags
@@ -1181,6 +1229,22 @@ func ParseEndpoint(
 			case "record-brief-outcomes":
 				endpoint = c.RecordBriefOutcomes()
 				data, err = highbayc.BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBodyFlag.value, highbayRecordBriefOutcomesChangeIDFlag.value)
+			case "start-test-repair":
+				endpoint = c.StartTestRepair()
+				data, err = highbayc.BuildStartTestRepairPayload(highbayStartTestRepairBodyFlag.value)
+			case "approve-test-repair":
+				endpoint = c.ApproveTestRepair()
+				data, err = highbayc.BuildApproveTestRepairPayload(highbayApproveTestRepairBodyFlag.value, highbayApproveTestRepairRepairIDFlag.value)
+			case "discard-test-repair":
+				endpoint = c.DiscardTestRepair()
+				data, err = highbayc.BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairIDFlag.value)
+			case "get-test-repair-diff":
+				endpoint = c.GetTestRepairDiff()
+				data, err = highbayc.BuildGetTestRepairDiffPayload(highbayGetTestRepairDiffRepairIDFlag.value, highbayGetTestRepairDiffCursorFlag.value)
+			case "get-test-repair-assignment":
+				endpoint = c.GetTestRepairAssignment()
+			case "check-test-repair":
+				endpoint = c.CheckTestRepair()
 			case "drop-build":
 				endpoint = c.DropBuild()
 				data, err = highbayc.BuildDropBuildPayload(highbayDropBuildBodyFlag.value, highbayDropBuildChangeIDFlag.value)
@@ -1516,7 +1580,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    generate-code: Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.`)
 	fmt.Fprintln(os.Stderr, `    check-project: Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.`)
 	fmt.Fprintln(os.Stderr, `    update-dependencies: Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.`)
-	fmt.Fprintln(os.Stderr, `    read-check-output: Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.`)
+	fmt.Fprintln(os.Stderr, `    read-check-output: Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.`)
 	fmt.Fprintln(os.Stderr, `    list-traces: Read the project owner's saved operation diagnostics from the control plane's private storage; the user, the guide and the builder act for the owner and read the same history. Return bounded safe summaries newest first, without reading the entire file. Older pages and later refreshes work on the same running server and after restart. Recording is automatic in the project server. Authenticated HTTP/MCP domain calls have a highbay.request.<operation> boundary span, with child domain operations recorded separately. Reads by the user's views page that succeed or are refused (sent with GET, such as the reads the page repeats whenever the project changes) are exported but not added to this private history; such a read that ends with an error status or a panic is added. Waiting reads are never added, whoever sends them; every other agent call and every operation that changes something is added. Requests rejected before authentication or decoding and separate verification processes are absent.`)
 	fmt.Fprintln(os.Stderr, `    refresh-story: Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.`)
 	fmt.Fprintln(os.Stderr, `    get-story-refresh: Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
@@ -1549,6 +1613,12 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.`)
 	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
+	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for the selected module's failed baseline. Highbay binds the current local branch and commit and prepares a separate worker copy.`)
+	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
+	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
+	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.`)
+	fmt.Fprintln(os.Stderr, `    get-test-repair-assignment: Read the working copy and failed baseline assigned to the authenticated repair worker. Waits for an active repair check to finish or for the caller to cancel.`)
+	fmt.Fprintln(os.Stderr, `    check-test-repair: Check the clean commit in the authenticated repair worker's copy. Highbay tests that candidate and, when it passes, tests it again with the starting commit's unmodified tests and fixtures.`)
 	fmt.Fprintln(os.Stderr, `    drop-build: The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.`)
 	fmt.Fprintln(os.Stderr, `    get-build: Return a change's build when it is the project's open build, with whether the user has taken it: building, passed with the commits to merge, merged, or dropped. not_started when it is not, including a builder-only build whose stored verification settings were removed; start a new build on the views page. Otherwise return the revision built, when, whether each role read its assignment, the builder's branch, while the build is still building its head_commit once the branch advances past the build's base, and its latest completed check_project verdict, the test writer's state with the number of Highbay's findings (never their text), and whether the build is for the change's revision in force. Reading changes nothing; reading the branch tip and deciding merged read the project's repository.`)
 	fmt.Fprintln(os.Stderr, `    get-test-findings: Return the text of Highbay's findings on the tests of a change's build, which get_build only counts, with the build's revision and start time, the number of the report Highbay checked and when it reached the verdict. A build whose tests do not need changes is refused. Reading changes nothing.`)
@@ -2021,7 +2091,7 @@ func highbayReadCheckOutputUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.`)
+	fmt.Fprintln(os.Stderr, `Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2621,6 +2691,114 @@ func highbayRecordBriefOutcomesUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-brief-outcomes --body '{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }' --change-id \"p\"")
+}
+
+func highbayStartTestRepairUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-test-repair", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Start an isolated repair for the selected module's failed baseline. Highbay binds the current local branch and commit and prepares a separate worker copy.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-test-repair --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+}
+
+func highbayApproveTestRepairUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay approve-test-repair", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -repair-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The repair whose candidate the owner reviewed.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-test-repair --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }' --repair-id \"11c4da01e17bf9674d5413f4d212b30b\"")
+}
+
+func highbayDiscardTestRepairUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay discard-test-repair", os.Args[0])
+	fmt.Fprint(os.Stderr, " -repair-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The owner's attempt to discard.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay discard-test-repair --repair-id \"6b14b4a4e71fde348279a73b51befe35\"")
+}
+
+func highbayGetTestRepairDiffUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-test-repair-diff", os.Args[0])
+	fmt.Fprint(os.Stderr, " -repair-id STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The repair to inspect.`)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-test-repair-diff --repair-id \"94b2ca046b6241be08311efac18c827c\" --cursor \"hu1\"")
+}
+
+func highbayGetTestRepairAssignmentUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-test-repair-assignment", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the working copy and failed baseline assigned to the authenticated repair worker. Waits for an active repair check to finish or for the caller to cancel.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-test-repair-assignment")
+}
+
+func highbayCheckTestRepairUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay check-test-repair", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Check the clean commit in the authenticated repair worker's copy. Highbay tests that candidate and, when it passes, tests it again with the starting commit's unmodified tests and fixtures.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay check-test-repair")
 }
 
 func highbayDropBuildUsage() {

@@ -1,0 +1,225 @@
+package controlplane
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestTestRepairChecksOriginalTestsAndApprovesOneCommit follows the owner
+// from a failed baseline through repair, recheck, and exact local approval.
+func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	repo := realTempDir(t)
+	module := filepath.Join(repo, "backend")
+	require.NoError(t, os.MkdirAll(filepath.Join(module, "testdata"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt")
+	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
+	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+
+	// The fake engine distinguishes the old baseline, candidate, and hybrid
+	// trees. A wrong test or fixture in a mounted snapshot cannot pass this proof.
+	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		switch container.Args[0] {
+		case "mod":
+			return "", "", 0
+		case "list":
+			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
+				container.WorkDir) + "\n", "", 0
+		case "test":
+			if !slices.Contains(container.Args, "-json") {
+				return "the original baseline failed", "", 1
+			}
+			const begin = "{\"Action\":\"start\",\"Package\":\"example.com/service\"}\n"
+			src := container.Mounts[0].Source
+			if filepath.Base(container.WorkDir) == "hybrid" {
+				src = filepath.Join(src, "hybrid")
+				fixture, err := os.ReadFile(filepath.Join(src, "testdata", "starting.txt"))
+				info, infoErr := os.Stat(filepath.Join(src, "testdata", "starting.txt"))
+				_, originalErr := os.Stat(filepath.Join(src, "starting_test.go"))
+				_, addedErr := os.Stat(filepath.Join(src, "candidate_test.go"))
+				if err != nil || string(fixture) != "starting fixture" || infoErr != nil ||
+					info.Mode().Perm()&0o100 == 0 || originalErr != nil || !os.IsNotExist(addedErr) {
+					return "wrong original test snapshot", "", 1
+				}
+				return begin + "{\"Action\":\"fail\",\"Package\":\"example.com/service\",\"Test\":\"TestStartingBehavior\"}\n" +
+					"{\"Action\":\"fail\",\"Package\":\"example.com/service\"}\n", "", 1
+			}
+			if _, err := os.Stat(filepath.Join(src, "candidate_test.go")); err != nil {
+				return "missing candidate test", "", 1
+			}
+			return begin + "{\"Action\":\"pass\",\"Package\":\"example.com/service\"}\n", "", 0
+		default:
+			return "unexpected Go operation", "", 1
+		}
+	})
+
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	options := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	cp := newControlPlane(t, options)
+	request := &genhighbay.StartTestRepairPayload{Commit: base}
+	_, err := cp.StartTestRepair(user, request)
+	require.ErrorContains(t, err, "run the current commit's baseline")
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: base})
+	require.NoError(t, err)
+	cp.checkOps.Wait()
+
+	browser, cancel := context.WithCancel(user)
+	started, err := cp.StartTestRepair(browser, request)
+	cancel()
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestRepairState("preparing"), started.State)
+	cp.checkOps.Wait()
+	worker := WithPrincipal(t.Context(), Principal{
+		ID: team.Owner, CallerID: "repair-" + string(started.RepairID[:24]), Kind: CallerTestRepair,
+	})
+	stale := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "repair-old", Kind: CallerTestRepair})
+	_, err = cp.GetTestRepairAssignment(stale)
+	require.ErrorContains(t, err, "no active test repair")
+	assignment, err := cp.GetTestRepairAssignment(worker)
+	require.NoError(t, err)
+	require.Equal(t, "tests_failed", assignment.Baseline.State)
+	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: strings.Repeat("4", 32)})
+	require.ErrorContains(t, err, "no check with the requested operation ID")
+	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: assignment.Baseline.OpID})
+	require.NoError(t, err)
+	_, err = cp.CheckTestRepair(worker)
+	require.ErrorContains(t, err, "one commit directly on the starting commit")
+
+	worktree := filepath.Dir(assignment.Folder)
+	require.NoError(t, os.WriteFile(filepath.Join(worktree, "outside.txt"), []byte("out of scope"), 0o600))
+	adoptionTestGit(t, worktree, "add", "outside.txt")
+	adoptionTestGit(t, worktree, "commit", "-m", "Out of scope attempt")
+	_, err = cp.CheckTestRepair(worker)
+	require.ErrorContains(t, err, "outside the selected module")
+	adoptionTestGit(t, worktree, "rm", "outside.txt")
+	adoptionTestGit(t, worktree, "rm", "backend/starting_test.go", "backend/testdata/starting.txt")
+	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "candidate_test.go"), []byte("package service\n"), 0o600))
+	long := "package service\n" + strings.Repeat("// Candidate changed production behavior.\n", 16000)
+	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "service.go"), []byte(long), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "zz_service.go"),
+		[]byte(long+"// End of the large reviewed diff.\n"), 0o600))
+	adoptionTestGit(t, worktree, "add", "backend/candidate_test.go", "backend/service.go", "backend/zz_service.go")
+	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair module")
+	initialCheck, err := cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestRepairState("checking"), initialCheck.State)
+	cp.checkOps.Wait()
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.TestRepair)
+	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), view.TestRepair.State)
+	_, approved := view.TestRepair.Approval.AsAvailable()
+	assert.True(t, approved)
+	proof := view.TestRepair.Candidate.OriginalTestProof
+	require.NotNil(t, proof)
+	assert.Equal(t, "failed", proof.State)
+	assert.Equal(t, []*genhighbay.TestPackageFailure{{
+		Package: "example.com/service", FailedTests: []string{"TestStartingBehavior"},
+	}}, proof.FailedPackages)
+	assert.Contains(t, view.TestRepair.Candidate.ChangedFiles, &genhighbay.RepairFileChange{
+		Path: "testdata/starting.txt", Change: "deleted", Category: "test",
+	})
+	diff, err := cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	require.NotNil(t, diff.NextCursor)
+	var received strings.Builder
+	received.WriteString(diff.Text)
+	for page, pages := diff, 0; page.NextCursor != nil; pages++ {
+		require.Less(t, pages, 128, "the diff cursor must advance")
+		page, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{
+			RepairID: started.RepairID, Cursor: page.NextCursor,
+		})
+		require.NoError(t, err)
+		require.Equal(t, diff.CandidateCommit, page.CandidateCommit)
+		received.WriteString(page.Text)
+	}
+	require.Greater(t, received.Len(), gitReadMaxOutput)
+	assert.Contains(t, received.String()[received.Len()-120:], "// End of the large reviewed diff.")
+
+	// The owner can keep reading the candidate on another branch, but cannot
+	// apply it there, even if the other branch happens to have the same tip.
+	adoptionTestGit(t, repo, "switch", "-c", "other")
+	approval := &genhighbay.ApproveTestRepairPayload{RepairID: started.RepairID, CandidateCommit: diff.CandidateCommit}
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "check out the branch")
+	moved, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	blocked, ok := moved.TestRepair.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, blocked.Reason, "check out the branch")
+	assert.Equal(t, proof, moved.TestRepair.Candidate.OriginalTestProof)
+	assert.NotEqual(t, view.Version, moved.Version)
+	adoptionTestGit(t, repo, "switch", "main")
+
+	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "service.go"), []byte(long+"// Reviewed candidate.\n"), 0o600))
+	adoptionTestGit(t, worktree, "add", "backend/service.go")
+	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Refine repair")
+	_, err = cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	cp.checkOps.Wait()
+	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{
+		RepairID: started.RepairID, Cursor: diff.NextCursor,
+	})
+	require.ErrorContains(t, err, "earlier candidate")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "candidate changed")
+	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+	merged, err := cp.ApproveTestRepair(user, approval)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
+	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	_, err = os.Stat(worktree)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	_, err = cp.GetTestRepairAssignment(worker)
+	require.ErrorContains(t, err, "no active test repair")
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
+	assert.Equal(t, merged.Candidate.CandidateCheck.OpID, workspace.Adoption.Baseline.OpID)
+
+	// Recreate the saved records from the window after Git changed and
+	// before the server wrote the new baseline and repair completion.
+	cp.mu.Lock()
+	saved, found, loadErr := cp.cards.loadTestRepair()
+	saved.State = "merging"
+	repairErr := cp.cards.saveTestRepair(saved)
+	baselineErr := cp.cards.saveAdoption(savedAdoption{BaselineTarget: saved.Target, Baseline: &saved.Baseline})
+	cp.mu.Unlock()
+	require.NoError(t, loadErr)
+	require.True(t, found)
+	require.NoError(t, repairErr)
+	require.NoError(t, baselineErr)
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, options)
+	cp.checkOps.Wait()
+	reopened, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, reopened.TestRepair)
+	require.NotNil(t, reopened.Adoption)
+	assert.Equal(t, genhighbay.TestRepairState("merged"), reopened.TestRepair.State)
+	assert.Equal(t, workspace.Adoption.Baseline, reopened.Adoption.Baseline)
+	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+}

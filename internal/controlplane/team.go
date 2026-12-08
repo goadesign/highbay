@@ -55,6 +55,10 @@ type (
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
 		// WakeDesignUpdate tells the Architect which change has a pending Design update.
 		WakeDesignUpdate(context.Context, string) error
+		// StartTestRepairWorker binds and starts a credential for one isolated repair.
+		StartTestRepairWorker(ctx context.Context, handle, folder string) error
+		// StopTestRepairWorker removes only the terminal and credential for this repair.
+		StopTestRepairWorker(ctx context.Context, handle string) error
 		// PrepareAgentChoices validates preferences against installed clients.
 		// The returned write saves them without probing processes or reading
 		// assignments, so the caller can commit them under the change lock.

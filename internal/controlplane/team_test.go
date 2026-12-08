@@ -169,6 +169,22 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 	return f.wakeErr
 }
 
+// StartTestRepairWorker records the distinct handle and folder used by the repair.
+func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)
+	return nil
+}
+
+// StopTestRepairWorker records revocation of this repair worker.
+func (f *teamServiceFixture) StopTestRepairWorker(_ context.Context, handle string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "stop-repair:"+handle)
+	return nil
+}
+
 // StartRole records the selected role without emulating process ownership.
 func (f *teamServiceFixture) StartRole(_ context.Context, p *genhighbay.StartTeamRolePayload) error {
 	f.mu.Lock()

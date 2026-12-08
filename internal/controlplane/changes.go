@@ -37,6 +37,7 @@ type projectChanges struct {
 	waitingEnhancement *genhighbay.WorkspaceProposal
 	blockingDefect     *genhighbay.WorkspaceProposal
 	team               *genhighbay.TeamSnapshot
+	testRepair         *genhighbay.TestRepair
 	storyRefreshState  string
 	unreadableCards    []unreadableChangeFile
 	unreadableBriefs   []unreadableChangeFile
@@ -285,8 +286,15 @@ func (c *ControlPlane) readProjectChanges(
 	var (
 		story      storyEvaluationVersion
 		draftState *string
+		testRepair *genhighbay.TestRepair
 	)
 	if initializing == nil {
+		if owner == c.team.Owner {
+			testRepair, err = c.readTestRepairOverview(ctx)
+			if err != nil {
+				return nil, err
+			}
+		}
 		if !hasSavedWorkspaceDesign(records) {
 			adoption, err = c.adoptionVersion(ctx)
 			if err != nil {
@@ -419,6 +427,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	raw, err := json.Marshal(struct {
 		Adoption           string                                  `json:"adoption,omitempty"`
+		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
 		Designing          []*genhighbay.DesigningChange           `json:"designing"`
 		Deliveries         map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
 		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
@@ -441,7 +450,7 @@ func (c *ControlPlane) readProjectChanges(
 		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{adoption, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{adoption, testRepair, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
@@ -467,7 +476,7 @@ func (c *ControlPlane) readProjectChanges(
 		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
-		team: team, storyRefreshState: story.State,
+		team: team, testRepair: testRepair, storyRefreshState: story.State,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }

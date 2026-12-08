@@ -31,8 +31,14 @@ var opIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // A saved output shorter than its accounting is an error, never an empty
 // page. It requires an authenticated principal.
 func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCheckOutputPayload) (res *genhighbay.CheckOutputPage, retErr error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
 		return nil, errors.New("authenticated principal is required")
+	}
+	if principal.Kind == CallerTestRepair {
+		if err := c.authorizeRepairOutput(ctx, p.OpID); err != nil {
+			return nil, err
+		}
 	}
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_check_output")
 	span.SetAttributes(attribute.String("highbay.check.op_id", p.OpID))

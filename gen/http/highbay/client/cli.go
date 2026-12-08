@@ -1778,6 +1778,123 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 	return v, nil
 }
 
+// BuildStartTestRepairPayload builds the payload for the highbay
+// start_test_repair endpoint from CLI flags.
+func BuildStartTestRepairPayload(highbayStartTestRepairBody *string) (*highbay.StartTestRepairPayload, error) {
+	var err error
+	var body StartTestRepairRequestBody
+	{
+		if highbayStartTestRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartTestRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartTestRepairPayload{
+		Commit: highbay.RepositoryCommit(body.Commit),
+	}
+
+	return v, nil
+}
+
+// BuildApproveTestRepairPayload builds the payload for the highbay
+// approve_test_repair endpoint from CLI flags.
+func BuildApproveTestRepairPayload(highbayApproveTestRepairBody *string, highbayApproveTestRepairRepairID *string) (*highbay.ApproveTestRepairPayload, error) {
+	var err error
+	var body ApproveTestRepairRequestBody
+	{
+		if highbayApproveTestRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayApproveTestRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var repairID string
+	{
+		if highbayApproveTestRepairRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --repair-id")
+		}
+		repairID = *highbayApproveTestRepairRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ApproveTestRepairPayload{
+		CandidateCommit: highbay.RepositoryCommit(body.CandidateCommit),
+	}
+	v.RepairID = highbay.TestRepairID(repairID)
+
+	return v, nil
+}
+
+// BuildDiscardTestRepairPayload builds the payload for the highbay
+// discard_test_repair endpoint from CLI flags.
+func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*highbay.DiscardTestRepairPayload, error) {
+	var err error
+	var repairID string
+	{
+		if highbayDiscardTestRepairRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --repair-id")
+		}
+		repairID = *highbayDiscardTestRepairRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.DiscardTestRepairPayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+
+	return v, nil
+}
+
+// BuildGetTestRepairDiffPayload builds the payload for the highbay
+// get_test_repair_diff endpoint from CLI flags.
+func BuildGetTestRepairDiffPayload(highbayGetTestRepairDiffRepairID *string, highbayGetTestRepairDiffCursor *string) (*highbay.GetTestRepairDiffPayload, error) {
+	var err error
+	var repairID string
+	{
+		if highbayGetTestRepairDiffRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --repair-id")
+		}
+		repairID = *highbayGetTestRepairDiffRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayGetTestRepairDiffCursor != nil {
+			cursor = highbayGetTestRepairDiffCursor
+			if utf8.RuneCountInString(*highbayGetTestRepairDiffCursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayGetTestRepairDiffCursor, utf8.RuneCountInString(*highbayGetTestRepairDiffCursor), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.GetTestRepairDiffPayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+	v.Cursor = cursor
+
+	return v, nil
+}
+
 // BuildDropBuildPayload builds the payload for the highbay drop_build endpoint
 // from CLI flags.
 func BuildDropBuildPayload(highbayDropBuildBody *string, highbayDropBuildChangeID *string) (*highbay.DropBuildPayload, error) {

@@ -29,6 +29,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "begin_change", genhighbay.SpecBeginChange())
 		case genhighbay.CheckProject:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "check_project", genhighbay.SpecCheckProject())
+		case genhighbay.CheckTestRepair:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "check_test_repair", genhighbay.SpecCheckTestRepair())
 		case genhighbay.ConfigureModel:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "configure_model", genhighbay.SpecConfigureModel())
 		case genhighbay.ConfirmIntent:
@@ -55,6 +57,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_story_refresh", genhighbay.SpecGetStoryRefresh())
 		case genhighbay.GetStudioSnapshot:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_studio_snapshot", genhighbay.SpecGetStudioSnapshot())
+		case genhighbay.GetTestRepairAssignment:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "get_test_repair_assignment", genhighbay.SpecGetTestRepairAssignment())
 		case genhighbay.GetTestWriterAssignment:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_test_writer_assignment", genhighbay.SpecGetTestWriterAssignment())
 		case genhighbay.GetVerification:

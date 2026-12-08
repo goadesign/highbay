@@ -76,6 +76,12 @@ type Server struct {
 	BeginChange                 http.Handler
 	GetBrief                    http.Handler
 	RecordBriefOutcomes         http.Handler
+	StartTestRepair             http.Handler
+	ApproveTestRepair           http.Handler
+	DiscardTestRepair           http.Handler
+	GetTestRepairDiff           http.Handler
+	GetTestRepairAssignment     http.Handler
+	CheckTestRepair             http.Handler
 	DropBuild                   http.Handler
 	GetBuild                    http.Handler
 	GetTestFindings             http.Handler
@@ -205,6 +211,12 @@ func New(
 			{"BeginChange", "POST", "/changes/begin"},
 			{"GetBrief", "POST", "/changes/briefs/{change_id}/open"},
 			{"RecordBriefOutcomes", "PUT", "/changes/briefs/{change_id}/outcomes"},
+			{"StartTestRepair", "POST", "/workspace/adoption/repairs"},
+			{"ApproveTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/approve"},
+			{"DiscardTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/discard"},
+			{"GetTestRepairDiff", "GET", "/workspace/adoption/repairs/{repair_id}/diff"},
+			{"GetTestRepairAssignment", "GET", "/workspace/adoption/repair-assignment"},
+			{"CheckTestRepair", "POST", "/workspace/adoption/repair-assignment/check"},
 			{"DropBuild", "POST", "/changes/{change_id}/build/drop"},
 			{"GetBuild", "GET", "/changes/{change_id}/build"},
 			{"GetTestFindings", "GET", "/changes/{change_id}/build/findings"},
@@ -301,6 +313,12 @@ func New(
 		BeginChange:                 NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
 		GetBrief:                    NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
 		RecordBriefOutcomes:         NewRecordBriefOutcomesHandler(e.RecordBriefOutcomes, mux, decoder, encoder, errhandler, formatter),
+		StartTestRepair:             NewStartTestRepairHandler(e.StartTestRepair, mux, decoder, encoder, errhandler, formatter),
+		ApproveTestRepair:           NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
+		DiscardTestRepair:           NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairDiff:           NewGetTestRepairDiffHandler(e.GetTestRepairDiff, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairAssignment:     NewGetTestRepairAssignmentHandler(e.GetTestRepairAssignment, mux, decoder, encoder, errhandler, formatter),
+		CheckTestRepair:             NewCheckTestRepairHandler(e.CheckTestRepair, mux, decoder, encoder, errhandler, formatter),
 		DropBuild:                   NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
 		GetBuild:                    NewGetBuildHandler(e.GetBuild, mux, decoder, encoder, errhandler, formatter),
 		GetTestFindings:             NewGetTestFindingsHandler(e.GetTestFindings, mux, decoder, encoder, errhandler, formatter),
@@ -404,6 +422,12 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.BeginChange = m(s.BeginChange)
 	s.GetBrief = m(s.GetBrief)
 	s.RecordBriefOutcomes = m(s.RecordBriefOutcomes)
+	s.StartTestRepair = m(s.StartTestRepair)
+	s.ApproveTestRepair = m(s.ApproveTestRepair)
+	s.DiscardTestRepair = m(s.DiscardTestRepair)
+	s.GetTestRepairDiff = m(s.GetTestRepairDiff)
+	s.GetTestRepairAssignment = m(s.GetTestRepairAssignment)
+	s.CheckTestRepair = m(s.CheckTestRepair)
 	s.DropBuild = m(s.DropBuild)
 	s.GetBuild = m(s.GetBuild)
 	s.GetTestFindings = m(s.GetTestFindings)
@@ -506,6 +530,12 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountBeginChangeHandler(mux, h.BeginChange)
 	MountGetBriefHandler(mux, h.GetBrief)
 	MountRecordBriefOutcomesHandler(mux, h.RecordBriefOutcomes)
+	MountStartTestRepairHandler(mux, h.StartTestRepair)
+	MountApproveTestRepairHandler(mux, h.ApproveTestRepair)
+	MountDiscardTestRepairHandler(mux, h.DiscardTestRepair)
+	MountGetTestRepairDiffHandler(mux, h.GetTestRepairDiff)
+	MountGetTestRepairAssignmentHandler(mux, h.GetTestRepairAssignment)
+	MountCheckTestRepairHandler(mux, h.CheckTestRepair)
 	MountDropBuildHandler(mux, h.DropBuild)
 	MountGetBuildHandler(mux, h.GetBuild)
 	MountGetTestFindingsHandler(mux, h.GetTestFindings)
@@ -3476,6 +3506,311 @@ func NewRecordBriefOutcomesHandler(
 			return
 		}
 		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStartTestRepairHandler configures the mux to serve the "highbay"
+// service "start_test_repair" endpoint.
+func MountStartTestRepairHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/repairs", f)
+}
+
+// NewStartTestRepairHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "start_test_repair" endpoint.
+func NewStartTestRepairHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStartTestRepairRequest(mux, decoder)
+		encodeResponse = EncodeStartTestRepairResponse(encoder)
+		encodeError    = EncodeStartTestRepairError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "start_test_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountApproveTestRepairHandler configures the mux to serve the "highbay"
+// service "approve_test_repair" endpoint.
+func MountApproveTestRepairHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/repairs/{repair_id}/approve", f)
+}
+
+// NewApproveTestRepairHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "approve_test_repair" endpoint.
+func NewApproveTestRepairHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeApproveTestRepairRequest(mux, decoder)
+		encodeResponse = EncodeApproveTestRepairResponse(encoder)
+		encodeError    = EncodeApproveTestRepairError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "approve_test_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountDiscardTestRepairHandler configures the mux to serve the "highbay"
+// service "discard_test_repair" endpoint.
+func MountDiscardTestRepairHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/repairs/{repair_id}/discard", f)
+}
+
+// NewDiscardTestRepairHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "discard_test_repair" endpoint.
+func NewDiscardTestRepairHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeDiscardTestRepairRequest(mux, decoder)
+		encodeResponse = EncodeDiscardTestRepairResponse(encoder)
+		encodeError    = EncodeDiscardTestRepairError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "discard_test_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetTestRepairDiffHandler configures the mux to serve the "highbay"
+// service "get_test_repair_diff" endpoint.
+func MountGetTestRepairDiffHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/repairs/{repair_id}/diff", f)
+}
+
+// NewGetTestRepairDiffHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_test_repair_diff" endpoint.
+func NewGetTestRepairDiffHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetTestRepairDiffRequest(mux, decoder)
+		encodeResponse = EncodeGetTestRepairDiffResponse(encoder)
+		encodeError    = EncodeGetTestRepairDiffError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_diff")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetTestRepairAssignmentHandler configures the mux to serve the
+// "highbay" service "get_test_repair_assignment" endpoint.
+func MountGetTestRepairAssignmentHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/repair-assignment", f)
+}
+
+// NewGetTestRepairAssignmentHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "get_test_repair_assignment"
+// endpoint.
+func NewGetTestRepairAssignmentHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeGetTestRepairAssignmentResponse(encoder)
+		encodeError    = EncodeGetTestRepairAssignmentError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_assignment")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCheckTestRepairHandler configures the mux to serve the "highbay"
+// service "check_test_repair" endpoint.
+func MountCheckTestRepairHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/repair-assignment/check", f)
+}
+
+// NewCheckTestRepairHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "check_test_repair" endpoint.
+func NewCheckTestRepairHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeCheckTestRepairResponse(encoder)
+		encodeError    = EncodeCheckTestRepairError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "check_test_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

@@ -1,0 +1,422 @@
+// This file owns review, application, and discard of an exact repair candidate.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"strings"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel"
+)
+
+// ApproveTestRepair applies only the checked candidate the owner inspected.
+// A saved merging record lets restart distinguish before and after Git changed.
+func (c *ControlPlane) ApproveTestRepair(
+	ctx context.Context, p *genhighbay.ApproveTestRepairPayload,
+) (*genhighbay.TestRepair, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
+	repair, err := c.admitRepairApproval(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if repair.State == "merged" {
+		return c.testRepairResult(ctx, repair), nil
+	}
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
+	defer cancel()
+	merged, err := c.applyTestRepair(work, repair)
+	if err != nil {
+		c.settleRepairMergeError(work, repair, err)
+		return nil, err
+	}
+	return c.testRepairResult(work, merged), nil
+}
+
+// DiscardTestRepair durably ends the named repair and removes only its own
+// branch and registered worktree. The project branch is never modified.
+func (c *ControlPlane) DiscardTestRepair(
+	ctx context.Context, p *genhighbay.DiscardTestRepairPayload,
+) (*genhighbay.TestRepair, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
+	repair, task, err := c.admitRepairDiscard(p.RepairID)
+	if err != nil {
+		return nil, err
+	}
+	if repair.State == "discarded" {
+		return c.testRepairResult(ctx, repair), nil
+	}
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
+	defer cancel()
+	if task != nil {
+		task.cancel()
+		select {
+		case <-task.done:
+		case <-work.Done():
+			return nil, work.Err()
+		}
+	}
+	discarded, err := c.finishRepairDiscard(work, repair)
+	if err != nil {
+		return nil, err
+	}
+	return c.testRepairResult(work, discarded), nil
+}
+
+// GetTestRepairDiff reads one bounded page, tied to the same repair and commit.
+func (c *ControlPlane) GetTestRepairDiff(
+	ctx context.Context, p *genhighbay.GetTestRepairDiffPayload,
+) (*genhighbay.RepairDiffPage, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.mu.RLock()
+	repair, found, err := c.cards.loadTestRepair()
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	if !found || repair.ID != p.RepairID || repair.Candidate == nil || repair.State == "discarded" {
+		return nil, genhighbay.MakeNotFound(errors.New("this repair has no candidate diff"))
+	}
+	commit := repair.Candidate.Commit
+	key := string(repair.ID) + "-" + string(commit)
+	var offset int64
+	if p.Cursor != nil {
+		offset, err = decodeCursor(key, *p.Cursor)
+		if err != nil {
+			return nil, genhighbay.MakeUnprocessable(errors.New("open the current candidate's diff again; this cursor is invalid or names an earlier candidate"))
+		}
+	}
+	file, size, err := c.openTestRepairDiff(repair)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	if offset > size {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the diff cursor is past the end of the candidate diff"))
+	}
+	end := offset + min(int64(maxCheckMessageBytes), size-offset)
+	raw := make([]byte, end-offset)
+	if _, err := file.ReadAt(raw, offset); err != nil {
+		return nil, fmt.Errorf("read the saved repair diff: %w", err)
+	}
+	body, consumed := outputText(raw, end == size)
+	result := &genhighbay.RepairDiffPage{CandidateCommit: commit, Text: body}
+	if next := offset + int64(consumed); next < size {
+		result.NextCursor = new(encodeCursor(key, next))
+	}
+	return result, nil
+}
+
+// requireRepairApproval is shared by the owner action and its approval gate.
+// The caller holds the workspace and card locks while checking the exact checkout.
+func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRepairRecord) error {
+	if repair.State != "ready_for_approval" || repair.Candidate == nil ||
+		repair.Candidate.CandidateCheck.State != "passed" || !originalRepairProofComplete(repair.Candidate.OriginalTestProof) {
+		return genhighbay.MakeUnprocessable(errors.New("the repair needs passing candidate tests and a complete original test proof before approval"))
+	}
+	if c.serverCtx.Err() != nil {
+		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	if c.activeAdoptionBaseline != "" || c.testRepairTask != nil {
+		return genhighbay.MakeConflict(errors.New("wait for the active check to finish before approving this repair"))
+	}
+	diff, _, err := c.openTestRepairDiff(repair)
+	if err != nil {
+		return err
+	}
+	if err := diff.Close(); err != nil {
+		return err
+	}
+	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
+		return err
+	}
+	if err := c.inspectRepairWorktree(ctx, repair); err != nil {
+		return genhighbay.MakeConflict(err)
+	}
+	worktree := repair.worktree(c.cards.dir)
+	_, _, tip, err := currentProjectCommit(ctx, worktree)
+	if err != nil {
+		return err
+	}
+	if tip != string(repair.Candidate.Commit) {
+		return genhighbay.MakeConflict(errors.New("the repair branch has a newer commit; check that commit before approving"))
+	}
+	return requireCleanRepairWorktree(ctx, worktree)
+}
+
+// admitRepairApproval stores the exact owner's decision before any Git write.
+func (c *ControlPlane) admitRepairApproval(
+	ctx context.Context, p *genhighbay.ApproveTestRepairPayload,
+) (testRepairRecord, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	repair, found, err := c.cards.loadTestRepair()
+	if err != nil {
+		return testRepairRecord{}, err
+	}
+	if !found || repair.ID != p.RepairID {
+		return testRepairRecord{}, genhighbay.MakeNotFound(errors.New("there is no saved repair with that ID"))
+	}
+	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit {
+		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("the checked candidate changed; open the repair diff again"))
+	}
+	if repair.State == "merged" || repair.State == "merging" {
+		return repair, nil
+	}
+	if err := c.requireRepairApproval(ctx, repair); err != nil {
+		return testRepairRecord{}, err
+	}
+	repair.State, repair.Message = "merging", ""
+	if err := c.cards.saveTestRepair(repair); err != nil {
+		return testRepairRecord{}, err
+	}
+	return repair, nil
+}
+
+// applyTestRepair fast-forwards the original branch and seeds the candidate's
+// baseline. A restart after the Git write reuses the exact landed commit.
+func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRecord) (testRepairRecord, error) {
+	c.mu.RLock()
+	checkRunning := c.activeAdoptionBaseline != ""
+	c.mu.RUnlock()
+	if checkRunning {
+		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the active baseline check before applying the repair"))
+	}
+	commit := repair.Candidate.Commit
+	_, _, current, err := currentProjectCommit(ctx, repair.Target.Directory)
+	if err != nil {
+		return testRepairRecord{}, err
+	}
+	expected := repair.Target.Commit
+	if current == string(commit) {
+		expected = commit
+	}
+	if err := c.requireRepairProjectTip(ctx, repair, expected); err != nil {
+		return testRepairRecord{}, err
+	}
+	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
+		return testRepairRecord{}, err
+	}
+	if expected != commit {
+		if err := c.fastForwardRepair(ctx, repair); err != nil {
+			return testRepairRecord{}, err
+		}
+	}
+	if err := c.requireRepairProjectTip(ctx, repair, commit); err != nil {
+		return testRepairRecord{}, err
+	}
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return testRepairRecord{}, err
+	}
+	if err := validateAdoptionCommit(insp, target, commit); err != nil {
+		return testRepairRecord{}, err
+	}
+	repair.State = "merged"
+	c.mu.Lock()
+	err = c.cards.saveAdoption(savedAdoption{
+		BaselineTarget: target,
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: repair.Candidate.CandidateCheck.OpID, Commit: commit, ModulePath: target.Module, State: "passed",
+			Message: new("The selected Go module passed the candidate tests during repair."),
+		},
+	})
+	if err == nil {
+		err = c.cards.saveTestRepair(repair)
+	}
+	c.mu.Unlock()
+	if err != nil {
+		return testRepairRecord{}, err
+	}
+	if err := c.removeRepairWorktree(ctx, repair, false); err != nil {
+		otel.Handle(err)
+	}
+	return repair, nil
+}
+
+// settleRepairMergeError restores the approval action when the reviewed commit
+// did not land. If it did land or the ref cannot be read, keep the saved decision
+// so retry or restart can finish without merging anything else.
+func (c *ControlPlane) settleRepairMergeError(ctx context.Context, repair testRepairRecord, mergeErr error) {
+	tip, err := runGitRead(ctx, repair.Repo, "rev-parse", "--verify", repair.TargetRef)
+	c.updateTestRepair(repair.ID, "merging", func(current *testRepairRecord) {
+		if err == nil && strings.TrimSpace(string(tip)) != string(repair.Candidate.Commit) {
+			current.State = "ready_for_approval"
+		}
+		current.Message = mergeErr.Error()
+	})
+}
+
+// fastForwardRepair reuses the merge owner's Git protections for the known
+// one-parent checked commit and reads the same branch immediately before writing.
+func (c *ControlPlane) fastForwardRepair(ctx context.Context, repair testRepairRecord) error {
+	repo := repair.Repo
+	base, commit := string(repair.Target.Commit), string(repair.Candidate.Commit)
+	if err := checkMergeGitSettings(ctx, repo, []string{base, commit}); err != nil {
+		return err
+	}
+	hooks, err := mergeHooksPath(ctx, repo)
+	if err != nil {
+		return err
+	}
+	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
+		return err
+	}
+	_, err = runMergeGit(ctx, repo, hooks, strings.TrimPrefix(repair.TargetRef, "refs/heads/"),
+		"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", "--", commit)
+	return err
+}
+
+// requireRepairProjectTip accepts only the saved physical module, checked-out
+// ref, and exact expected tip. A moved branch leaves the evidence available.
+func (c *ControlPlane) requireRepairProjectTip(
+	ctx context.Context, repair testRepairRecord, expected genhighbay.RepositoryCommit,
+) error {
+	if c.activeWorkspaceDir != repair.Target.Directory ||
+		c.boundWorkspaceDev != repair.Target.Device || c.boundWorkspaceIno != repair.Target.Inode {
+		return genhighbay.MakeConflict(errors.New("the selected workspace changed since this repair started"))
+	}
+	_, root, err := openModuleRootWithIdentity(repair.Target.Directory, repair.Target.Device, repair.Target.Inode)
+	if err != nil {
+		return genhighbay.MakeConflict(errors.New("the repair's original workspace is no longer available"))
+	}
+	repo, prefix, head, err := currentProjectCommit(ctx, repair.Target.Directory)
+	if err := errors.Join(err, root.Close()); err != nil {
+		return err
+	}
+	if repo != repair.Repo || strings.TrimSuffix(prefix, "/") != repair.Prefix || head != string(expected) {
+		return genhighbay.MakeConflict(errors.New("the project branch moved since this repair started; the checked repair is still available to inspect"))
+	}
+	ref, err := existingStarterBranch(ctx, repo)
+	if err != nil {
+		return genhighbay.MakeConflict(err)
+	}
+	if ref != repair.TargetRef {
+		return genhighbay.MakeConflict(errors.New("check out the branch where this repair started before approving"))
+	}
+	if err := checkMergeWorktree(ctx, repo); err != nil {
+		return genhighbay.MakeUnprocessable(err)
+	}
+	return requireCleanRepairWorktree(ctx, repo)
+}
+
+// requireCleanRepairWorktree refuses local files the repair did not review.
+func requireCleanRepairWorktree(ctx context.Context, path string) error {
+	status, err := runGitRead(ctx, path, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return err
+	}
+	if len(status) != 0 {
+		return genhighbay.MakeUnprocessable(errors.New("the worktree is dirty; preserve its current files before approving the repair"))
+	}
+	return nil
+}
+
+// admitRepairDiscard marks the user's decision before stopping any worker.
+func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepairRecord, *testRepairTask, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	repair, found, err := c.cards.loadTestRepair()
+	if err != nil {
+		return testRepairRecord{}, nil, err
+	}
+	if !found || repair.ID != id {
+		return testRepairRecord{}, nil, genhighbay.MakeNotFound(errors.New("there is no saved repair with that ID"))
+	}
+	switch repair.State {
+	case "merged", "merging":
+		return testRepairRecord{}, nil, genhighbay.MakeConflict(errors.New("a merged or merging repair cannot be discarded"))
+	case "discarded", "discarding":
+	default:
+		repair.State, repair.Message = "discarding", ""
+		if err := c.cards.saveTestRepair(repair); err != nil {
+			return testRepairRecord{}, nil, err
+		}
+	}
+	return repair, c.testRepairTask, nil
+}
+
+// finishRepairDiscard completes the recorded discard after its check exits.
+func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepairRecord) (testRepairRecord, error) {
+	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
+		return testRepairRecord{}, err
+	}
+	if err := c.removeRepairWorktree(ctx, repair, true); err != nil {
+		return testRepairRecord{}, err
+	}
+	repair.State = "discarded"
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.cards.saveTestRepair(repair); err != nil {
+		return testRepairRecord{}, err
+	}
+	return repair, nil
+}
+
+// removeRepairWorktree removes only the worker's registered copy and private ref.
+// The owner explicitly authorizes discarding that copy's worktree changes.
+func (c *ControlPlane) removeRepairWorktree(ctx context.Context, repair testRepairRecord, discard bool) error {
+	ref := "refs/heads/" + repair.branch()
+	raw, err := runGitRead(ctx, repair.Repo, "for-each-ref", "--format=%(refname) %(objectname)", ref)
+	if err != nil {
+		return err
+	}
+	var old string
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		name, tip, _ := strings.Cut(line, " ")
+		if name == ref {
+			old = tip
+			break
+		}
+	}
+	if old != "" && !commitIDPattern.MatchString(old) {
+		return fmt.Errorf("Git returned an invalid tip for the repair branch %s", ref)
+	}
+	if !discard && old != "" && old != string(repair.Candidate.Commit) {
+		return errors.New("the repair branch changed before cleanup; leaving its worktree and branch intact")
+	}
+	worktree := repair.worktree(c.cards.dir)
+	if _, err := os.Lstat(worktree); err == nil {
+		if err := c.inspectRepairWorktree(ctx, repair); err != nil {
+			return err
+		}
+		if !discard {
+			if err := requireCleanRepairWorktree(ctx, worktree); err != nil {
+				return err
+			}
+		}
+		args := []string{"worktree", "remove"}
+		if discard {
+			args = append(args, "--force")
+		}
+		if _, err := runMergeGit(ctx, repair.Repo, os.DevNull, "", append(args, "--", worktree)...); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if old == "" {
+		return nil
+	}
+	_, err = runMergeGit(ctx, repair.Repo, os.DevNull, "", "update-ref", "-d", ref, old)
+	return err
+}
+
+// originalRepairProofComplete accepts test and build failures as observed
+// behavior. A setup error or interruption cannot be approved.
+func originalRepairProofComplete(check *genhighbay.RepairCheck) bool {
+	return check != nil && (check.State == "passed" || check.State == "failed" || check.State == "build_failed")
+}

@@ -427,6 +427,20 @@ type RecordBriefOutcomesRequestBody struct {
 	Direction *BriefDesignDirectionRequestBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
 }
 
+// StartTestRepairRequestBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP request body.
+type StartTestRepairRequestBody struct {
+	// Current commit whose saved baseline failed.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+}
+
+// ApproveTestRepairRequestBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP request body.
+type ApproveTestRepairRequestBody struct {
+	// Exact checked commit reviewed with its diff and test evidence.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+}
+
 // DropBuildRequestBody is the type of the "highbay" service "drop_build"
 // endpoint HTTP request body.
 type DropBuildRequestBody struct {
@@ -1761,6 +1775,8 @@ type GetWorkspaceResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
@@ -1951,6 +1967,101 @@ type RecordBriefOutcomesResponseBody struct {
 	Revision int64 `form:"revision" json:"revision" xml:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
+}
+
+// StartTestRepairResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body.
+type StartTestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// Starting commit with the failed baseline.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Progress of the isolated repair.
+	State string `form:"state" json:"state" xml:"state"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// ApproveTestRepairResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body.
+type ApproveTestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// Starting commit with the failed baseline.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Progress of the isolated repair.
+	State string `form:"state" json:"state" xml:"state"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// DiscardTestRepairResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body.
+type DiscardTestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// Starting commit with the failed baseline.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Progress of the isolated repair.
+	State string `form:"state" json:"state" xml:"state"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// GetTestRepairDiffResponseBody is the type of the "highbay" service
+// "get_test_repair_diff" endpoint HTTP response body.
+type GetTestRepairDiffResponseBody struct {
+	// Candidate these diff bytes describe.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Page of the diff from the starting commit.
+	Text string `form:"text" json:"text" xml:"text"`
+	// Cursor for the next page of this same candidate's diff.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetTestRepairAssignmentResponseBody is the type of the "highbay" service
+// "get_test_repair_assignment" endpoint HTTP response body.
+type GetTestRepairAssignmentResponseBody struct {
+	// Absolute module folder of this repair's isolated worktree.
+	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// Local repair branch where the worker commits its changes.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Failed starting-commit baseline. Its operation ID opens the captured Go
+	// output.
+	Baseline *BaselineCheckResponseBody `form:"baseline" json:"baseline" xml:"baseline"`
+	// The latest check status for this worker.
+	Progress *TestRepairProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+}
+
+// CheckTestRepairResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body.
+type CheckTestRepairResponseBody struct {
+	// Progress of this worker's repair.
+	State string `form:"state" json:"state" xml:"state"`
+	// Commit the latest check tested, if any.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Status of the candidate's test run.
+	CandidateCheck *RepairCheckStatusResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
+	// Status of the original test run against the candidate.
+	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
 }
 
 // DropBuildResponseBody is the type of the "highbay" service "drop_build"
@@ -2214,6 +2325,8 @@ type DeferProposalResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // AddToBuildResponseBody is the type of the "highbay" service "add_to_build"
@@ -2385,6 +2498,8 @@ type SetAsideChangeResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // RestoreSetAsideChangeResponseBody is the type of the "highbay" service
@@ -2436,6 +2551,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// initialized or has established design work, and while initialization is
 	// active.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Saved baseline test repair when the owner has started one.
+	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
 }
 
 // RebuildFromScratchResponseBody is the type of the "highbay" service
@@ -6903,6 +7020,429 @@ type RecordBriefOutcomesForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// StartTestRepairConflictResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body for the "conflict" error.
+type StartTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTestRepairUnprocessableResponseBody is the type of the "highbay"
+// service "start_test_repair" endpoint HTTP response body for the
+// "unprocessable" error.
+type StartTestRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTestRepairUnavailableResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body for the "unavailable" error.
+type StartTestRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTestRepairNotImplementedResponseBody is the type of the "highbay"
+// service "start_test_repair" endpoint HTTP response body for the
+// "not_implemented" error.
+type StartTestRepairNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "start_test_repair" endpoint HTTP response body for the "forbidden" error.
+type StartTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveTestRepairNotFoundResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body for the "not_found" error.
+type ApproveTestRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveTestRepairConflictResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body for the "conflict" error.
+type ApproveTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveTestRepairUnprocessableResponseBody is the type of the "highbay"
+// service "approve_test_repair" endpoint HTTP response body for the
+// "unprocessable" error.
+type ApproveTestRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveTestRepairUnavailableResponseBody is the type of the "highbay"
+// service "approve_test_repair" endpoint HTTP response body for the
+// "unavailable" error.
+type ApproveTestRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "approve_test_repair" endpoint HTTP response body for the "forbidden" error.
+type ApproveTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DiscardTestRepairNotFoundResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body for the "not_found" error.
+type DiscardTestRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DiscardTestRepairConflictResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body for the "conflict" error.
+type DiscardTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DiscardTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "discard_test_repair" endpoint HTTP response body for the "forbidden" error.
+type DiscardTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairDiffNotFoundResponseBody is the type of the "highbay" service
+// "get_test_repair_diff" endpoint HTTP response body for the "not_found" error.
+type GetTestRepairDiffNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairDiffUnprocessableResponseBody is the type of the "highbay"
+// service "get_test_repair_diff" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetTestRepairDiffUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairDiffUnavailableResponseBody is the type of the "highbay"
+// service "get_test_repair_diff" endpoint HTTP response body for the
+// "unavailable" error.
+type GetTestRepairDiffUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairDiffForbiddenResponseBody is the type of the "highbay" service
+// "get_test_repair_diff" endpoint HTTP response body for the "forbidden" error.
+type GetTestRepairDiffForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairAssignmentNotFoundResponseBody is the type of the "highbay"
+// service "get_test_repair_assignment" endpoint HTTP response body for the
+// "not_found" error.
+type GetTestRepairAssignmentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairAssignmentForbiddenResponseBody is the type of the "highbay"
+// service "get_test_repair_assignment" endpoint HTTP response body for the
+// "forbidden" error.
+type GetTestRepairAssignmentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckTestRepairNotFoundResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body for the "not_found" error.
+type CheckTestRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckTestRepairConflictResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body for the "conflict" error.
+type CheckTestRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckTestRepairUnprocessableResponseBody is the type of the "highbay"
+// service "check_test_repair" endpoint HTTP response body for the
+// "unprocessable" error.
+type CheckTestRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// CheckTestRepairForbiddenResponseBody is the type of the "highbay" service
+// "check_test_repair" endpoint HTTP response body for the "forbidden" error.
+type CheckTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // DropBuildNotFoundResponseBody is the type of the "highbay" service
 // "drop_build" endpoint HTTP response body for the "not_found" error.
 type DropBuildNotFoundResponseBody struct {
@@ -11127,6 +11667,83 @@ type BaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// TestRepairResponseBody is used to define fields on response body types.
+type TestRepairResponseBody struct {
+	// Identifier for reading the diff, approving, or discarding this repair.
+	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// Starting commit with the failed baseline.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Local branch checked out when the owner started the repair.
+	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Progress of the isolated repair.
+	State string `form:"state" json:"state" xml:"state"`
+	// Current detail or recovery instruction when Highbay cannot continue.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The latest candidate and its test evidence, once checked.
+	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the owner can approve the checked candidate now.
+	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+}
+
+// RepairCandidateResponseBody is used to define fields on response body types.
+type RepairCandidateResponseBody struct {
+	// Candidate commit the owner approves after reading the diff.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// All changed paths, including added or removed tests, fixtures, and manifests.
+	ChangedFiles []*RepairFileChangeResponseBody `form:"changed_files" json:"changed_files" xml:"changed_files"`
+	// Go test results using the candidate's own tests.
+	CandidateCheck *RepairCheckResponseBody `form:"candidate_check" json:"candidate_check" xml:"candidate_check"`
+	// Results using the starting commit's original tests and fixtures. Absent
+	// until candidate tests pass.
+	OriginalTestProof *RepairCheckResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
+}
+
+// RepairFileChangeResponseBody is used to define fields on response body types.
+type RepairFileChangeResponseBody struct {
+	// Module-relative path of the changed file.
+	Path string `form:"path" json:"path" xml:"path"`
+	// How this path differs from the starting commit.
+	Change string `form:"change" json:"change" xml:"change"`
+	// Whether the changed path is production, a Go test or fixture, or a
+	// dependency manifest.
+	Category string `form:"category" json:"category" xml:"category"`
+}
+
+// RepairCheckResponseBody is used to define fields on response body types.
+type RepairCheckResponseBody struct {
+	// Packages that ran and failed.
+	FailedPackages []*TestPackageFailureResponseBody `form:"failed_packages" json:"failed_packages" xml:"failed_packages"`
+	// Test packages that could not build against the checked source.
+	BuildFailedPackages []string `form:"build_failed_packages" json:"build_failed_packages" xml:"build_failed_packages"`
+	// Identifier to pass to read_check_output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State string `form:"state" json:"state" xml:"state"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// TestPackageFailureResponseBody is used to define fields on response body
+// types.
+type TestPackageFailureResponseBody struct {
+	// Import path named in the Go test result.
+	Package string `form:"package" json:"package" xml:"package"`
+	// Failing test names. Empty when Go reports only a package failure.
+	FailedTests []string `form:"failed_tests" json:"failed_tests" xml:"failed_tests"`
+}
+
+// RepairApprovalAvailableResponseBody is used to define fields on response
+// body types.
+type RepairApprovalAvailableResponseBody struct {
+}
+
+// RepairApprovalUnavailableResponseBody is used to define fields on response
+// body types.
+type RepairApprovalUnavailableResponseBody struct {
+	// What the owner can do before approving or starting a different repair.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
 // ChangeSummaryResponseBody is used to define fields on response body types.
 type ChangeSummaryResponseBody struct {
 	// Change Card identifier; get_change takes it.
@@ -11258,6 +11875,30 @@ type RepositoryScopeResponseBody struct {
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// TestRepairProgressResponseBody is used to define fields on response body
+// types.
+type TestRepairProgressResponseBody struct {
+	// Progress of this worker's repair.
+	State string `form:"state" json:"state" xml:"state"`
+	// Commit the latest check tested, if any.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Status of the candidate's test run.
+	CandidateCheck *RepairCheckStatusResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
+	// Status of the original test run against the candidate.
+	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
+}
+
+// RepairCheckStatusResponseBody is used to define fields on response body
+// types.
+type RepairCheckStatusResponseBody struct {
+	// Identifier to pass to read_check_output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State string `form:"state" json:"state" xml:"state"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
 // BuildNotStartedResponseBody is used to define fields on response body types.
@@ -16810,6 +17451,164 @@ func (u *ModelEndpointResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairApprovalResponseBody holds exactly one of its branch values.
+type RepairApprovalResponseBody struct {
+	kind        RepairApprovalResponseBodyKind
+	available   *RepairApprovalAvailableResponseBody
+	unavailable *RepairApprovalUnavailableResponseBody
+}
+
+// RepairApprovalResponseBodyKind records which RepairApprovalResponseBody branch is selected.
+type RepairApprovalResponseBodyKind string
+
+const (
+	// RepairApprovalResponseBodyKindAvailable identifies the available branch.
+	RepairApprovalResponseBodyKindAvailable RepairApprovalResponseBodyKind = "available"
+	// RepairApprovalResponseBodyKindUnavailable identifies the unavailable branch.
+	RepairApprovalResponseBodyKindUnavailable RepairApprovalResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u RepairApprovalResponseBody) Kind() RepairApprovalResponseBodyKind {
+	return u.kind
+}
+
+// NewRepairApprovalResponseBodyAvailable constructs RepairApprovalResponseBody with the available branch set.
+func NewRepairApprovalResponseBodyAvailable(v *RepairApprovalAvailableResponseBody) RepairApprovalResponseBody {
+	return RepairApprovalResponseBody{
+		kind:      RepairApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u RepairApprovalResponseBody) AsAvailable() (_ *RepairApprovalAvailableResponseBody, ok bool) {
+	if u.kind != RepairApprovalResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *RepairApprovalResponseBody) SetAvailable(v *RepairApprovalAvailableResponseBody) {
+	*u = RepairApprovalResponseBody{
+		kind:      RepairApprovalResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewRepairApprovalResponseBodyUnavailable constructs RepairApprovalResponseBody with the unavailable branch set.
+func NewRepairApprovalResponseBodyUnavailable(v *RepairApprovalUnavailableResponseBody) RepairApprovalResponseBody {
+	return RepairApprovalResponseBody{
+		kind:        RepairApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u RepairApprovalResponseBody) AsUnavailable() (_ *RepairApprovalUnavailableResponseBody, ok bool) {
+	if u.kind != RepairApprovalResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *RepairApprovalResponseBody) SetUnavailable(v *RepairApprovalUnavailableResponseBody) {
+	*u = RepairApprovalResponseBody{
+		kind:        RepairApprovalResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairApprovalResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairApprovalResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairApprovalResponseBodyKindAvailable),
+			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	case RepairApprovalResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "RepairApprovalResponseBody")
+		}
+		return u.available, nil
+	case RepairApprovalResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "RepairApprovalResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairApprovalResponseBodyKindAvailable),
+			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairApprovalResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairApprovalResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairApprovalResponseBodyKindAvailable):
+		var v *RepairApprovalAvailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(RepairApprovalResponseBodyKindUnavailable):
+		var v *RepairApprovalUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairApprovalResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairApprovalResponseBodyKindAvailable),
+			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacleRequestBody holds exactly one of its branch values.
 type ReportedDesignUpdateObstacleRequestBody struct {
 	kind           ReportedDesignUpdateObstacleRequestBodyKind
@@ -21417,6 +22216,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
 	}
+	if res.TestRepair != nil {
+		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
+	}
 	return body
 }
 
@@ -21674,6 +22476,167 @@ func NewRecordBriefOutcomesResponseBody(res *highbay.BriefOutcomes) *RecordBrief
 	}
 	if res.Direction != nil {
 		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionResponseBody(res.Direction)
+	}
+	return body
+}
+
+// NewStartTestRepairResponseBody builds the HTTP response body from the result
+// of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairResponseBody {
+	body := &StartTestRepairResponseBody{
+		RepairID:     string(res.RepairID),
+		BaseCommit:   string(res.BaseCommit),
+		TargetBranch: res.TargetBranch,
+		State:        string(res.State),
+		Message:      res.Message,
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
+	}
+	if res.Approval.Kind() != "" {
+		switch string(res.Approval.Kind()) {
+		case "available":
+			actual, _ := res.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			body.Approval = u
+		case "unavailable":
+			actual, _ := res.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			body.Approval = u
+		}
+	}
+	return body
+}
+
+// NewApproveTestRepairResponseBody builds the HTTP response body from the
+// result of the "approve_test_repair" endpoint of the "highbay" service.
+func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepairResponseBody {
+	body := &ApproveTestRepairResponseBody{
+		RepairID:     string(res.RepairID),
+		BaseCommit:   string(res.BaseCommit),
+		TargetBranch: res.TargetBranch,
+		State:        string(res.State),
+		Message:      res.Message,
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
+	}
+	if res.Approval.Kind() != "" {
+		switch string(res.Approval.Kind()) {
+		case "available":
+			actual, _ := res.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			body.Approval = u
+		case "unavailable":
+			actual, _ := res.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			body.Approval = u
+		}
+	}
+	return body
+}
+
+// NewDiscardTestRepairResponseBody builds the HTTP response body from the
+// result of the "discard_test_repair" endpoint of the "highbay" service.
+func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepairResponseBody {
+	body := &DiscardTestRepairResponseBody{
+		RepairID:     string(res.RepairID),
+		BaseCommit:   string(res.BaseCommit),
+		TargetBranch: res.TargetBranch,
+		State:        string(res.State),
+		Message:      res.Message,
+	}
+	if res.Candidate != nil {
+		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
+	}
+	if res.Approval.Kind() != "" {
+		switch string(res.Approval.Kind()) {
+		case "available":
+			actual, _ := res.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			body.Approval = u
+		case "unavailable":
+			actual, _ := res.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := body.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			body.Approval = u
+		}
+	}
+	return body
+}
+
+// NewGetTestRepairDiffResponseBody builds the HTTP response body from the
+// result of the "get_test_repair_diff" endpoint of the "highbay" service.
+func NewGetTestRepairDiffResponseBody(res *highbay.RepairDiffPage) *GetTestRepairDiffResponseBody {
+	body := &GetTestRepairDiffResponseBody{
+		CandidateCommit: string(res.CandidateCommit),
+		Text:            res.Text,
+		NextCursor:      res.NextCursor,
+	}
+	return body
+}
+
+// NewGetTestRepairAssignmentResponseBody builds the HTTP response body from
+// the result of the "get_test_repair_assignment" endpoint of the "highbay"
+// service.
+func NewGetTestRepairAssignmentResponseBody(res *highbay.TestRepairAssignment) *GetTestRepairAssignmentResponseBody {
+	body := &GetTestRepairAssignmentResponseBody{
+		Folder: res.Folder,
+		Branch: res.Branch,
+	}
+	if res.Baseline != nil {
+		body.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(res.Baseline)
+	}
+	if res.Progress != nil {
+		body.Progress = marshalHighbayTestRepairProgressToTestRepairProgressResponseBody(res.Progress)
+	}
+	return body
+}
+
+// NewCheckTestRepairResponseBody builds the HTTP response body from the result
+// of the "check_test_repair" endpoint of the "highbay" service.
+func NewCheckTestRepairResponseBody(res *highbay.TestRepairProgress) *CheckTestRepairResponseBody {
+	body := &CheckTestRepairResponseBody{
+		State: string(res.State),
+	}
+	if res.CandidateCommit != nil {
+		candidateCommit := string(*res.CandidateCommit)
+		body.CandidateCommit = &candidateCommit
+	}
+	if res.CandidateCheck != nil {
+		body.CandidateCheck = marshalHighbayRepairCheckStatusToRepairCheckStatusResponseBody(res.CandidateCheck)
+	}
+	if res.OriginalTestProof != nil {
+		body.OriginalTestProof = marshalHighbayRepairCheckStatusToRepairCheckStatusResponseBody(res.OriginalTestProof)
 	}
 	return body
 }
@@ -22157,6 +23120,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
 	}
+	if res.TestRepair != nil {
+		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
+	}
 	return body
 }
 
@@ -22540,6 +23506,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
 	}
+	if res.TestRepair != nil {
+		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
+	}
 	return body
 }
 
@@ -22692,6 +23661,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	}
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
+	if res.TestRepair != nil {
+		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
 	return body
 }
@@ -27227,6 +28199,334 @@ func NewRecordBriefOutcomesForbiddenResponseBody(res *goa.ServiceError) *RecordB
 	return body
 }
 
+// NewStartTestRepairConflictResponseBody builds the HTTP response body from
+// the result of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairConflictResponseBody(res *goa.ServiceError) *StartTestRepairConflictResponseBody {
+	body := &StartTestRepairConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTestRepairUnprocessableResponseBody builds the HTTP response body
+// from the result of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairUnprocessableResponseBody(res *goa.ServiceError) *StartTestRepairUnprocessableResponseBody {
+	body := &StartTestRepairUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTestRepairUnavailableResponseBody builds the HTTP response body from
+// the result of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairUnavailableResponseBody(res *goa.ServiceError) *StartTestRepairUnavailableResponseBody {
+	body := &StartTestRepairUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTestRepairNotImplementedResponseBody builds the HTTP response body
+// from the result of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairNotImplementedResponseBody(res *goa.ServiceError) *StartTestRepairNotImplementedResponseBody {
+	body := &StartTestRepairNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTestRepairForbiddenResponseBody builds the HTTP response body from
+// the result of the "start_test_repair" endpoint of the "highbay" service.
+func NewStartTestRepairForbiddenResponseBody(res *goa.ServiceError) *StartTestRepairForbiddenResponseBody {
+	body := &StartTestRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveTestRepairNotFoundResponseBody builds the HTTP response body from
+// the result of the "approve_test_repair" endpoint of the "highbay" service.
+func NewApproveTestRepairNotFoundResponseBody(res *goa.ServiceError) *ApproveTestRepairNotFoundResponseBody {
+	body := &ApproveTestRepairNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveTestRepairConflictResponseBody builds the HTTP response body from
+// the result of the "approve_test_repair" endpoint of the "highbay" service.
+func NewApproveTestRepairConflictResponseBody(res *goa.ServiceError) *ApproveTestRepairConflictResponseBody {
+	body := &ApproveTestRepairConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveTestRepairUnprocessableResponseBody builds the HTTP response body
+// from the result of the "approve_test_repair" endpoint of the "highbay"
+// service.
+func NewApproveTestRepairUnprocessableResponseBody(res *goa.ServiceError) *ApproveTestRepairUnprocessableResponseBody {
+	body := &ApproveTestRepairUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveTestRepairUnavailableResponseBody builds the HTTP response body
+// from the result of the "approve_test_repair" endpoint of the "highbay"
+// service.
+func NewApproveTestRepairUnavailableResponseBody(res *goa.ServiceError) *ApproveTestRepairUnavailableResponseBody {
+	body := &ApproveTestRepairUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveTestRepairForbiddenResponseBody builds the HTTP response body from
+// the result of the "approve_test_repair" endpoint of the "highbay" service.
+func NewApproveTestRepairForbiddenResponseBody(res *goa.ServiceError) *ApproveTestRepairForbiddenResponseBody {
+	body := &ApproveTestRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDiscardTestRepairNotFoundResponseBody builds the HTTP response body from
+// the result of the "discard_test_repair" endpoint of the "highbay" service.
+func NewDiscardTestRepairNotFoundResponseBody(res *goa.ServiceError) *DiscardTestRepairNotFoundResponseBody {
+	body := &DiscardTestRepairNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDiscardTestRepairConflictResponseBody builds the HTTP response body from
+// the result of the "discard_test_repair" endpoint of the "highbay" service.
+func NewDiscardTestRepairConflictResponseBody(res *goa.ServiceError) *DiscardTestRepairConflictResponseBody {
+	body := &DiscardTestRepairConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDiscardTestRepairForbiddenResponseBody builds the HTTP response body from
+// the result of the "discard_test_repair" endpoint of the "highbay" service.
+func NewDiscardTestRepairForbiddenResponseBody(res *goa.ServiceError) *DiscardTestRepairForbiddenResponseBody {
+	body := &DiscardTestRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairDiffNotFoundResponseBody builds the HTTP response body from
+// the result of the "get_test_repair_diff" endpoint of the "highbay" service.
+func NewGetTestRepairDiffNotFoundResponseBody(res *goa.ServiceError) *GetTestRepairDiffNotFoundResponseBody {
+	body := &GetTestRepairDiffNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairDiffUnprocessableResponseBody builds the HTTP response body
+// from the result of the "get_test_repair_diff" endpoint of the "highbay"
+// service.
+func NewGetTestRepairDiffUnprocessableResponseBody(res *goa.ServiceError) *GetTestRepairDiffUnprocessableResponseBody {
+	body := &GetTestRepairDiffUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairDiffUnavailableResponseBody builds the HTTP response body
+// from the result of the "get_test_repair_diff" endpoint of the "highbay"
+// service.
+func NewGetTestRepairDiffUnavailableResponseBody(res *goa.ServiceError) *GetTestRepairDiffUnavailableResponseBody {
+	body := &GetTestRepairDiffUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairDiffForbiddenResponseBody builds the HTTP response body from
+// the result of the "get_test_repair_diff" endpoint of the "highbay" service.
+func NewGetTestRepairDiffForbiddenResponseBody(res *goa.ServiceError) *GetTestRepairDiffForbiddenResponseBody {
+	body := &GetTestRepairDiffForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairAssignmentNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_test_repair_assignment" endpoint of the
+// "highbay" service.
+func NewGetTestRepairAssignmentNotFoundResponseBody(res *goa.ServiceError) *GetTestRepairAssignmentNotFoundResponseBody {
+	body := &GetTestRepairAssignmentNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairAssignmentForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_test_repair_assignment" endpoint of the
+// "highbay" service.
+func NewGetTestRepairAssignmentForbiddenResponseBody(res *goa.ServiceError) *GetTestRepairAssignmentForbiddenResponseBody {
+	body := &GetTestRepairAssignmentForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckTestRepairNotFoundResponseBody builds the HTTP response body from
+// the result of the "check_test_repair" endpoint of the "highbay" service.
+func NewCheckTestRepairNotFoundResponseBody(res *goa.ServiceError) *CheckTestRepairNotFoundResponseBody {
+	body := &CheckTestRepairNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckTestRepairConflictResponseBody builds the HTTP response body from
+// the result of the "check_test_repair" endpoint of the "highbay" service.
+func NewCheckTestRepairConflictResponseBody(res *goa.ServiceError) *CheckTestRepairConflictResponseBody {
+	body := &CheckTestRepairConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckTestRepairUnprocessableResponseBody builds the HTTP response body
+// from the result of the "check_test_repair" endpoint of the "highbay" service.
+func NewCheckTestRepairUnprocessableResponseBody(res *goa.ServiceError) *CheckTestRepairUnprocessableResponseBody {
+	body := &CheckTestRepairUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewCheckTestRepairForbiddenResponseBody builds the HTTP response body from
+// the result of the "check_test_repair" endpoint of the "highbay" service.
+func NewCheckTestRepairForbiddenResponseBody(res *goa.ServiceError) *CheckTestRepairForbiddenResponseBody {
+	body := &CheckTestRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewDropBuildNotFoundResponseBody builds the HTTP response body from the
 // result of the "drop_build" endpoint of the "highbay" service.
 func NewDropBuildNotFoundResponseBody(res *goa.ServiceError) *DropBuildNotFoundResponseBody {
@@ -30167,6 +31467,46 @@ func NewRecordBriefOutcomesPayload(body *RecordBriefOutcomesRequestBody, changeI
 	return v
 }
 
+// NewStartTestRepairPayload builds a highbay service start_test_repair
+// endpoint payload.
+func NewStartTestRepairPayload(body *StartTestRepairRequestBody) *highbay.StartTestRepairPayload {
+	v := &highbay.StartTestRepairPayload{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+	}
+
+	return v
+}
+
+// NewApproveTestRepairPayload builds a highbay service approve_test_repair
+// endpoint payload.
+func NewApproveTestRepairPayload(body *ApproveTestRepairRequestBody, repairID string) *highbay.ApproveTestRepairPayload {
+	v := &highbay.ApproveTestRepairPayload{
+		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+	}
+	v.RepairID = highbay.TestRepairID(repairID)
+
+	return v
+}
+
+// NewDiscardTestRepairPayload builds a highbay service discard_test_repair
+// endpoint payload.
+func NewDiscardTestRepairPayload(repairID string) *highbay.DiscardTestRepairPayload {
+	v := &highbay.DiscardTestRepairPayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+
+	return v
+}
+
+// NewGetTestRepairDiffPayload builds a highbay service get_test_repair_diff
+// endpoint payload.
+func NewGetTestRepairDiffPayload(repairID string, cursor *string) *highbay.GetTestRepairDiffPayload {
+	v := &highbay.GetTestRepairDiffPayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+	v.Cursor = cursor
+
+	return v
+}
+
 // NewDropBuildPayload builds a highbay service drop_build endpoint payload.
 func NewDropBuildPayload(body *DropBuildRequestBody, changeID string) *highbay.DropBuildPayload {
 	v := &highbay.DropBuildPayload{
@@ -31434,6 +32774,30 @@ func ValidateRecordBriefOutcomesRequestBody(body *RecordBriefOutcomesRequestBody
 		if err2 := validateBriefDesignDirectionRequestBody(body.Direction, "body.direction"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return
+}
+
+// ValidateStartTestRepairRequestBody runs the validations defined on
+// StartTestRepairRequestBody
+func ValidateStartTestRepairRequestBody(body *StartTestRepairRequestBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateApproveTestRepairRequestBody runs the validations defined on
+// ApproveTestRepairRequestBody
+func ValidateApproveTestRepairRequestBody(body *ApproveTestRepairRequestBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

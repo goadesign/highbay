@@ -106,6 +106,8 @@ type (
 		Check *genhighbay.CheckProjectResult `json:"check,omitempty"`
 		// Baseline is the terminal result of the owner's module check.
 		Baseline *baselineOutcome `json:"baseline,omitempty"`
+		// Repair is a complete result or a setup failure for one repair check.
+		Repair *genhighbay.RepairCheck `json:"repair,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
 		// StudioManifests holds a changed root manifest pair from private scratch.
@@ -152,9 +154,11 @@ type (
 const (
 	// checkToolProject and checkToolDependencies name the operations a
 	// check helper runs.
-	checkToolProject      = "check_project"
-	checkToolDependencies = "update_dependencies"
-	checkToolBaseline     = "run_baseline_check"
+	checkToolProject       = "check_project"
+	checkToolDependencies  = "update_dependencies"
+	checkToolBaseline      = "run_baseline_check"
+	checkToolRepair        = "check_test_repair"
+	checkToolOriginalTests = "check_original_repair_tests"
 	// checkHelperDirFD, checkHelperGrantFD and checkHelperWorkspaceFD are
 	// the descriptors a check helper inherits: the locked operation
 	// directory, the live grant and the workspace.
@@ -222,6 +226,8 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 		result, err = op.updateDependencies(ctx)
 	case checkToolBaseline:
 		result.Baseline, err = op.checkBaseline(ctx)
+	case checkToolRepair, checkToolOriginalTests:
+		result.Repair, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests)
 	}
 	if err != nil {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
@@ -339,12 +345,19 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	if r.Baseline != nil {
 		switch r.Baseline.State {
 		case "passed", "setup_failed", "tests_failed":
-			if tool == checkToolBaseline && r.Check == nil && r.Update == nil &&
+			if tool == checkToolBaseline && r.Repair == nil && r.Check == nil && r.Update == nil &&
 				r.StudioManifests == nil && r.Error == nil && r.Baseline.Message != "" {
 				return r, nil
 			}
 		}
 		return checkHelperResult{}, errors.New("the check helper did not return a valid baseline result")
+	}
+	if r.Repair != nil {
+		if (tool == checkToolRepair || tool == checkToolOriginalTests) && r.Check == nil && r.Update == nil &&
+			r.StudioManifests == nil && r.Error == nil && r.Repair.State != "running" {
+			return r, genhighbay.ValidateRepairCheckValue(r.Repair)
+		}
+		return checkHelperResult{}, errors.New("the check helper did not return a valid repair result")
 	}
 	switch {
 	case r.Error != nil && r.Check == nil && r.Update == nil && r.StudioManifests == nil && r.Error.Message != "":
@@ -623,7 +636,8 @@ func (c *ControlPlane) startCheckHelper(ctx context.Context, spec checkHelperSpe
 // validate checks the spec's structure before the helper acts on it.
 func (s checkHelperSpec) validate() error {
 	switch {
-	case s.Tool != checkToolProject && s.Tool != checkToolDependencies && s.Tool != checkToolBaseline:
+	case s.Tool != checkToolProject && s.Tool != checkToolDependencies && s.Tool != checkToolBaseline &&
+		s.Tool != checkToolRepair && s.Tool != checkToolOriginalTests:
 		return fmt.Errorf("unknown check helper tool %q", s.Tool)
 	case !opIDPattern.MatchString(s.OpID) || !filepath.IsAbs(s.Dir) || filepath.Base(s.Dir) != s.OpID:
 		return fmt.Errorf("check helper operation %q does not name its directory %q", s.OpID, s.Dir)

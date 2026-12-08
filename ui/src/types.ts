@@ -69,6 +69,10 @@ export interface ApproveAndMergePayload {
   target_id: string;
 }
 
+export interface ApproveTestRepairRequestBody {
+  candidate_commit: string;
+}
+
 export interface ArchitectureElementRef {
   change_id?: string;
   element_id: string;
@@ -492,6 +496,39 @@ export interface ProposedRevision {
 export interface ReadCheckOutputPayload {
   cursor?: string;
   op_id: string;
+}
+
+export type RepairApprovalAvailable = Record<string, never>;
+
+export interface RepairApprovalUnavailable {
+  reason: string;
+}
+
+export interface RepairCandidate {
+  candidate_check: RepairCheck;
+  changed_files: RepairFileChange[];
+  commit: string;
+  original_test_proof?: RepairCheck;
+}
+
+export interface RepairCheck {
+  build_failed_packages: string[];
+  failed_packages: TestPackageFailure[];
+  message?: string;
+  op_id: string;
+  state: "running" | "passed" | "failed" | "build_failed" | "setup_failed" | "interrupted";
+}
+
+export interface RepairDiffPage {
+  candidate_commit: string;
+  next_cursor?: string;
+  text: string;
+}
+
+export interface RepairFileChange {
+  category: "production" | "test" | "manifest";
+  change: "added" | "modified" | "deleted";
+  path: string;
 }
 
 export interface RepositoryFinding {
@@ -1171,6 +1208,21 @@ export interface TestFindings {
   started_at: string;
 }
 
+export interface TestPackageFailure {
+  failed_tests: string[];
+  package: string;
+}
+
+export interface TestRepair {
+  approval: ({ "type": "available"; "value": RepairApprovalAvailable } | { "type": "unavailable"; "value": RepairApprovalUnavailable });
+  base_commit: string;
+  candidate?: RepairCandidate;
+  message?: string;
+  repair_id: string;
+  state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
+  target_branch: string;
+}
+
 export interface TestWriterProgress {
   read: boolean;
   report: number;
@@ -1408,6 +1460,7 @@ export interface WorkspaceOverview {
   target_branch?: string;
   target_branch_commit?: string;
   team: TeamSnapshot;
+  test_repair?: TestRepair;
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
@@ -1462,6 +1515,19 @@ export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
 
 export type ReadCheckOutputRequest = ReadCheckOutputPayload;
+
+export type StartTestRepairRequest = RunBaselineCheckRequestBody;
+
+export type ApproveTestRepairRequest = ApproveTestRepairRequestBody & { "repair_id": string };
+
+export interface DiscardTestRepairRequest {
+  "repair_id": string;
+}
+
+export interface GetTestRepairDiffRequest {
+  "cursor"?: string;
+  "repair_id": string;
+}
 
 export interface WaitForChangesRequest {
   "since": string;
@@ -1629,6 +1695,10 @@ export interface Operations {
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
+  start_test_repair: { request: StartTestRepairRequest; result: TestRepair; failure: ServerError };
+  approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
+  discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
+  get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
@@ -1762,6 +1832,28 @@ function encodeStartSavedRepositoryBrief(request: StartSavedRepositoryBriefReque
 
 function encodeReadCheckOutput(request: ReadCheckOutputRequest): EncodedRequest {
   return { path: "/workspace/check/output", body: JSON.stringify(request) };
+}
+
+function encodeStartTestRepair(request: StartTestRepairRequest): EncodedRequest {
+  return { path: "/workspace/adoption/repairs", body: JSON.stringify(request) };
+}
+
+function encodeApproveTestRepair(request: ApproveTestRepairRequest): EncodedRequest {
+  const { repair_id: _repair_id, ...payload } = request;
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/approve", body: JSON.stringify(payload) };
+}
+
+function encodeDiscardTestRepair(request: DiscardTestRepairRequest): EncodedRequest {
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/discard", body: undefined };
+}
+
+function encodeGetTestRepairDiff(request: GetTestRepairDiffRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/diff" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeWaitForChanges(request: WaitForChangesRequest): EncodedRequest {
@@ -2067,6 +2159,22 @@ function decodeReadCheckOutputFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
+function decodeStartTestRepairFailure(_status: number, value: unknown): value is Operations["start_test_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeApproveTestRepairFailure(_status: number, value: unknown): value is Operations["approve_test_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeDiscardTestRepairFailure(_status: number, value: unknown): value is Operations["discard_test_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value is Operations["get_test_repair_diff"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeWaitForChangesFailure(_status: number, value: unknown): value is Operations["wait_for_changes"]["failure"] {
   return isServerError(value);
 }
@@ -2286,6 +2394,10 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
   read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
+  start_test_repair: { method: "POST", success: 202, encode: encodeStartTestRepair, decode: isTestRepair, decodeFailure: decodeStartTestRepairFailure },
+  approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
+  discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
+  get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
@@ -2662,6 +2774,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ApproveTestRepairRequestBody": {
+    "type": "object",
+    "required": [
+      "candidate_commit"
+    ],
+    "properties": {
+      "candidate_commit": {
         "type": "string"
       }
     },
@@ -5237,6 +5361,138 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairApprovalAvailable": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "RepairApprovalUnavailable": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairCandidate": {
+    "type": "object",
+    "required": [
+      "commit",
+      "changed_files",
+      "candidate_check"
+    ],
+    "properties": {
+      "candidate_check": {
+        "$ref": "#/$defs/RepairCheck"
+      },
+      "changed_files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RepairFileChange"
+        }
+      },
+      "commit": {
+        "type": "string"
+      },
+      "original_test_proof": {
+        "$ref": "#/$defs/RepairCheck"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairCheck": {
+    "type": "object",
+    "required": [
+      "failed_packages",
+      "build_failed_packages",
+      "op_id",
+      "state"
+    ],
+    "properties": {
+      "build_failed_packages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "failed_packages": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TestPackageFailure"
+        }
+      },
+      "message": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "build_failed",
+          "setup_failed",
+          "interrupted"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairDiffPage": {
+    "type": "object",
+    "required": [
+      "candidate_commit",
+      "text"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairFileChange": {
+    "type": "object",
+    "required": [
+      "path",
+      "change",
+      "category"
+    ],
+    "properties": {
+      "category": {
+        "type": "string",
+        "enum": [
+          "production",
+          "test",
+          "manifest"
+        ]
+      },
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "modified",
+          "deleted"
+        ]
+      },
+      "path": {
         "type": "string"
       }
     },
@@ -8442,6 +8698,111 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "TestPackageFailure": {
+    "type": "object",
+    "required": [
+      "package",
+      "failed_tests"
+    ],
+    "properties": {
+      "failed_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "package": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "TestRepair": {
+    "type": "object",
+    "required": [
+      "repair_id",
+      "base_commit",
+      "target_branch",
+      "state",
+      "approval"
+    ],
+    "properties": {
+      "approval": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepairApprovalAvailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepairApprovalUnavailable"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "base_commit": {
+        "type": "string"
+      },
+      "candidate": {
+        "$ref": "#/$defs/RepairCandidate"
+      },
+      "message": {
+        "type": "string"
+      },
+      "repair_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "working",
+          "checking",
+          "ready_for_approval",
+          "interrupted",
+          "merging",
+          "merged",
+          "discarding",
+          "discarded",
+          "setup_failed"
+        ]
+      },
+      "target_branch": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "TestWriterProgress": {
     "type": "object",
     "required": [
@@ -10130,6 +10491,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "team": {
         "$ref": "#/$defs/TeamSnapshot"
       },
+      "test_repair": {
+        "$ref": "#/$defs/TestRepair"
+      },
       "unreadable": {
         "type": "array",
         "items": {
@@ -10449,6 +10813,11 @@ export function isModelConnection(value: unknown): value is ModelConnection {
   return matchesSchema(value, { $ref: "#/$defs/ModelConnection" });
 }
 
+// isRepairDiffPage validates a parsed answer against the generated RepairDiffPage schema.
+export function isRepairDiffPage(value: unknown): value is RepairDiffPage {
+  return matchesSchema(value, { $ref: "#/$defs/RepairDiffPage" });
+}
+
 // isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.
 export function isRoleAgentChoice(value: unknown): value is RoleAgentChoice {
   return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
@@ -10502,6 +10871,11 @@ export function isTerminalTicketResult(value: unknown): value is TerminalTicketR
 // isTestFindings validates a parsed answer against the generated TestFindings schema.
 export function isTestFindings(value: unknown): value is TestFindings {
   return matchesSchema(value, { $ref: "#/$defs/TestFindings" });
+}
+
+// isTestRepair validates a parsed answer against the generated TestRepair schema.
+export function isTestRepair(value: unknown): value is TestRepair {
+  return matchesSchema(value, { $ref: "#/$defs/TestRepair" });
 }
 
 // isTraceList validates a parsed answer against the generated TraceList schema.

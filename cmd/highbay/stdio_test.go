@@ -138,7 +138,8 @@ func TestStdioDiscoveryCreatesNothing(t *testing.T) {
 
 func TestStdioWorkerFoldersBindOnlyTheirRole(t *testing.T) {
 	projectDir := t.TempDir()
-	for _, dir := range []string{".highbay-build/highbay/build-1/sub", ".highbay-tests/eval", ".highbay-skeptic", "nested/.highbay-build/x/.highbay-tests/y"} {
+	repair := filepath.Join("cards", ".highbay-test-repair-0123456789abcdef0123456789abcdef", "module")
+	for _, dir := range []string{".highbay-build/highbay/build-1/sub", ".highbay-tests/eval", ".highbay-skeptic", "nested/.highbay-build/x/.highbay-tests/y", repair} {
 		require.NoError(t, os.MkdirAll(filepath.Join(projectDir, dir), 0o755))
 	}
 	alias := filepath.Join(t.TempDir(), "alias")
@@ -154,6 +155,7 @@ func TestStdioWorkerFoldersBindOnlyTheirRole(t *testing.T) {
 		{"builder copy through a symlink", filepath.Join(alias, "build-1"), controlplane.CallerBuilder, "generate_code", "init_project"},
 		{"test writer's eval module", filepath.Join(projectDir, ".highbay-tests", "eval"), controlplane.CallerTestWriter, "report_tests_finished", "propose_change"},
 		{"skeptic isolated folder", filepath.Join(projectDir, ".highbay-skeptic"), controlplane.CallerSkeptic, "submit_design_review", "propose_change"},
+		{"test repair isolated module", filepath.Join(projectDir, repair), controlplane.CallerTestRepair, "check_test_repair", "propose_change"},
 		{"innermost copy decides", filepath.Join(projectDir, "nested", ".highbay-build", "x", ".highbay-tests", "y"), controlplane.CallerTestWriter, "get_test_writer_assignment", "generate_code"},
 	}
 	for _, c := range cases {

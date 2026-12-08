@@ -505,12 +505,13 @@ type (
 		checkTimeout time.Duration
 		// goProxyEnv is Options.GoProxyEnv.
 		goProxyEnv []string
-		// checkOps counts running checks and request delivery so Close can wait for
-		// their check helpers to finish.
+		// checkOps counts checks and request delivery so Close can wait for their helpers.
 		checkOps sync.WaitGroup
 		// activeAdoptionBaseline identifies the check this server owns. A saved
 		// running check without this live operation was interrupted. Guarded by mu.
 		activeAdoptionBaseline string
+		// testRepairTask is the running repair operation, guarded by mu.
+		testRepairTask *testRepairTask
 		// observeWorkspace is the source of current repository evidence.
 		observeWorkspace ObserveWorkspace
 		// storyRefreshMu guards storyRefreshes and each storyRefreshOp's state.
@@ -865,7 +866,7 @@ func newWithWorkspaceGitTimeout(
 	}
 	cp.designUpdateWake = make(chan struct{}, 1)
 	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
-	cp.resumeRepositoryBriefs()
+	cp.resumeFirstUseWork()
 	return cp, nil
 }
 

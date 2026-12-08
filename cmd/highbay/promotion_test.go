@@ -280,6 +280,14 @@ func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.Buil
 	return errors.New("the test host does not launch agents")
 }
 
+// StartTestRepairWorker refuses because this fixture has no agents to start.
+func (f *workflowTeamFixture) StartTestRepairWorker(context.Context, string, string) error {
+	return errors.New("the test host does not launch agents")
+}
+
+// StopTestRepairWorker completes immediately because the fixture owns no agents.
+func (f *workflowTeamFixture) StopTestRepairWorker(context.Context, string) error { return nil }
+
 // AssignmentNotified reports no delivery on this fixture's unstarted team.
 func (f *workflowTeamFixture) AssignmentNotified(controlplane.AssignmentGeneration) bool {
 	return false
