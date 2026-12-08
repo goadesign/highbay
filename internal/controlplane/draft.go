@@ -324,7 +324,7 @@ func (c *ControlPlane) makeDraft(
 	for file := range paths {
 		version := absentDesignVersion
 		if text, ok := design[file]; ok {
-			version = designversion.Digest(text)
+			version = designversion.Version(file, text)
 		}
 		for _, entered := range list.Entries[file] {
 			if entered.Version == version {

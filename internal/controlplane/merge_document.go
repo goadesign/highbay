@@ -3,7 +3,6 @@ package controlplane
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -13,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -202,22 +202,21 @@ func renderMergedDesign(
 		const heading = "## Decision log"
 		// Place assumptions under an authored Decision log when one exists.
 		anchor := heading + "\n"
-		authored := markdown
-		for _, generated := range generatedMarkdownBlocks(markdown) {
-			authored = strings.Replace(authored, generated, "", 1)
+		authored, err := designversion.StripGeneratedMarkdown(markdown)
+		if err != nil {
+			return nil, err
 		}
 		if !strings.HasPrefix(authored, anchor) && !strings.Contains(authored, "\n"+anchor) {
 			decisionLog.WriteString(anchor)
 			anchor = ""
 		}
 		writeDesignEvidenceList(&decisionLog, "### Assumptions", assumptions)
-		var err error
-		markdown, err = replaceGeneratedMarkdown(markdown, "decisions", decisionLog.String(), anchor)
+		markdown, err = designversion.ReplaceGeneratedMarkdown(markdown, "decisions", decisionLog.String(), anchor)
 		if err != nil {
 			return nil, err
 		}
 	}
-	text, err := replaceGeneratedMarkdown(markdown, "verification", review.String(), "")
+	text, err := designversion.ReplaceGeneratedMarkdown(markdown, "verification", review.String(), "")
 	return []byte(text), err
 }
 
@@ -261,25 +260,4 @@ func writeDesignEvidenceList(out *strings.Builder, heading string, values []stri
 	for _, item := range values {
 		fmt.Fprintf(out, "- %s\n", item)
 	}
-}
-
-// replaceGeneratedMarkdown updates one named block and preserves all authored
-// bytes around it. An unmatched marker is an error, not permission to overwrite.
-func replaceGeneratedMarkdown(document, name, content, afterHeading string) (string, error) {
-	opening := "<!-- highbay:generated " + name + " -->"
-	const closing = "<!-- /highbay:generated -->"
-	generated := opening + "\n" + strings.TrimSpace(content) + "\n" + closing
-	for _, block := range generatedMarkdownBlocks(document) {
-		if !strings.HasPrefix(block, opening) {
-			continue
-		}
-		if !strings.HasSuffix(block, closing) || strings.Count(document, opening) != 1 {
-			return "", errors.New("the design document has invalid generated evidence markers")
-		}
-		return strings.Replace(document, block, generated, 1), nil
-	}
-	if afterHeading != "" {
-		return strings.Replace(document, afterHeading, afterHeading+"\n"+generated+"\n", 1), nil
-	}
-	return strings.TrimRight(document, "\n") + "\n\n" + generated + "\n", nil
 }

@@ -19,6 +19,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -363,22 +364,17 @@ func (c *ControlPlane) checkCandidateDesign(
 	}
 	actual, err := committedDesignAt(work, workspace, repo, prefix, candidate)
 	if err != nil {
-		// Parser faults describe candidate content, not private input storage.
-		// Preserve Git/read faults for the entry's safe response and raw span.
+		// Parser and generated-block faults describe candidate content, not
+		// private input storage. Preserve Git/read faults for the entry's safe
+		// response and raw span.
 		var syntax scanner.ErrorList
 		var source *committedDesignCanonicalError
-		if errors.As(err, &syntax) && errors.As(err, &source) {
+		if errors.As(err, &source) && (errors.As(err, &syntax) || errors.Is(err, designversion.ErrInvalidGeneratedMarkdown)) {
 			return candidateDesignRefusal(candidate, []string{source.file})
 		}
 		return err
 	}
-	var changed []string
-	for _, file := range designPaths(nil, expected, actual) {
-		if expected[file] != actual[file] {
-			changed = append(changed, file)
-		}
-	}
-	if len(changed) > 0 {
+	if changed := changedAuthoredDesignPaths(expected, actual); len(changed) > 0 {
 		return candidateDesignRefusal(candidate, changed)
 	}
 	base, found, err := mergeBaseCommit(work, repo, candidate, project)
@@ -388,7 +384,30 @@ func (c *ControlPlane) checkCandidateDesign(
 	if !found {
 		return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s shares no history with the project's current commit %s: ask the user to Drop the current build on the views page; ask the guide to call update_draft, refresh_story and revise_change from the current project, adopt the revision, then start a new build, read its assignment and make the change again", candidate, project))
 	}
-	return checkDesignBase(work, workspace, base, &saved.MadeFrom)
+	if err := checkDesignBase(work, workspace, base, &saved.MadeFrom); err != nil {
+		return err
+	}
+	baseDesign, err := committedDesignAt(work, workspace, repo, prefix, base)
+	if err != nil {
+		return err
+	}
+	var changedGenerated []string
+	for _, file := range designPaths(nil, expected, actual) {
+		if !strings.HasSuffix(file, ".md") {
+			continue
+		}
+		carried, carryErr := designversion.CarryGeneratedMarkdown(expected[file], baseDesign[file])
+		if carryErr != nil {
+			return carryErr
+		}
+		if !generatedBlocksMatch(carried, actual[file]) {
+			changedGenerated = append(changedGenerated, file)
+		}
+	}
+	if len(changedGenerated) > 0 {
+		return candidateDesignRefusal(candidate, changedGenerated)
+	}
+	return nil
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's

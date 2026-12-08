@@ -1,5 +1,6 @@
 // Command testcheck forwards go test -json output and rejects an invocation
-// that selected no named tests, examples, or fuzz tests across its packages.
+// that selected no named tests, examples, or fuzz tests across its packages or
+// emitted any test, package, or build failure event.
 package main
 
 import (
@@ -13,15 +14,18 @@ import (
 	"os"
 )
 
-// testEvent contains only the fields that establish actual test selection.
-// Package-level events and output text cannot establish selection.
+// testEvent contains only the fields that establish actual test selection and
+// test, package, or build failure outcomes. Output text alone never establishes
+// selection or failure.
 type testEvent struct {
 	Action string
 	Test   string
 }
 
-// main leaves test failures to the caller's pipefail and rejects invalid or
-// empty selection independently, with diagnostics on stderr.
+// main forwards all JSON output bytes and exits non-zero when go test reports a
+// build, package, or test failure, malformed JSON, or empty selection. Checking
+// failure events here ensures test failures stay fatal even if a caller omits
+// shell pipefail.
 func main() {
 	if err := check(os.Stdin, os.Stdout); err != nil {
 		log.New(os.Stderr, "testcheck: ", 0).Fatal(err)
@@ -29,11 +33,15 @@ func main() {
 }
 
 // check preserves original output bytes while inspecting one JSON event at a
-// time. It accepts testless packages when another package selects a named test.
-// On malformed input it forwards the unread remainder before returning failure.
+// time. It accepts testless packages when another package selects a named test,
+// and fails after forwarding the full stream if any build, package, or test
+// emitted a failure event. On malformed input it forwards the unread remainder
+// before returning failure.
 func check(input io.Reader, output io.Writer) error {
 	reader := bufio.NewReader(input)
 	selected := false
+	failed := false
+	buildFailed := false
 	for {
 		record, readErr := reader.ReadBytes('\n')
 		if len(record) > 0 {
@@ -55,6 +63,12 @@ func check(input io.Reader, output io.Writer) error {
 						forwardFailure(drainErr),
 					)
 				}
+				switch event.Action {
+				case "build-fail":
+					buildFailed = true
+				case "fail":
+					failed = true
+				}
 				if event.Test != "" {
 					switch event.Action {
 					case "run", "pass", "skip", "fail":
@@ -69,6 +83,12 @@ func check(input io.Reader, output io.Writer) error {
 		if readErr != nil {
 			return readFailure(readErr)
 		}
+	}
+	if buildFailed {
+		return errors.New("go test reported a build failure")
+	}
+	if failed {
+		return errors.New("go test reported a test or package failure")
 	}
 	if !selected {
 		return errors.New("go test selected no named tests, examples, or fuzz tests")

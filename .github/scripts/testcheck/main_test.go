@@ -43,7 +43,9 @@ func TestCheckSelection(t *testing.T) {
 		{"example", "{\"Action\":\"pass\",\"Test\":\"ExampleSelected\"}\n", ""},
 		{"fuzz seed", "{\"Action\":\"run\",\"Test\":\"FuzzSelected/seed#0\"}\n", ""},
 		{"skip", "{\"Action\":\"skip\",\"Test\":\"TestSelected\"}\n", ""},
-		{"fail", "{\"Action\":\"fail\",\"Test\":\"TestSelected\"}\n", ""},
+		{"named fail", "{\"Action\":\"fail\",\"Test\":\"TestSelected\"}\n", "test or package failure"},
+		{"package fail", "{\"Action\":\"run\",\"Test\":\"TestSelected\"}\n{\"Action\":\"fail\",\"Package\":\"tested\"}\n", "test or package failure"},
+		{"build fail", "{\"Action\":\"build-fail\",\"ImportPath\":\"broken\"}\n", "build failure"},
 		{"mixed packages", "{\"Action\":\"skip\",\"Package\":\"testless\"}\n" +
 			"{\"Action\":\"run\",\"Package\":\"tested\",\"Test\":\"TestSelected\"}\n" +
 			"{\"Action\":\"pass\",\"Package\":\"tested\"}\n", ""},
@@ -127,6 +129,26 @@ func TestCheckRejectsRenamedTest(t *testing.T) {
 	require.NoError(t, err, "Go should accept the stale selector: %s", stderr.String())
 	var forwarded bytes.Buffer
 	assert.ErrorContains(t, check(bytes.NewReader(output), &forwarded), "selected no named")
+	assert.Equal(t, output, forwarded.Bytes())
+}
+
+// TestCheckRejectsFailedTest proves that a failing go test -json stream fails
+// the guard directly while still forwarding the full JSON output, even when
+// the caller does not enable shell pipefail.
+func TestCheckRejectsFailedTest(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testcheckfailfixture\n\ngo 1.27.3\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "fail_test.go"), []byte(
+		"package fixture\nimport \"testing\"\nfunc TestBroken(t *testing.T) { t.Fatal(\"boom\") }\n"), 0o600))
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-run", "^TestBroken$", ".")
+	command.Dir = dir
+	command.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+	output, err := command.Output()
+	require.Error(t, err, "the failing fixture test must exit non-zero")
+	var forwarded bytes.Buffer
+	assert.ErrorContains(t, check(bytes.NewReader(output), &forwarded), "test or package failure")
 	assert.Equal(t, output, forwarded.Bytes())
 }
 

@@ -18,6 +18,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -338,7 +339,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err != nil {
 		var syntax scanner.ErrorList
 		var source *committedDesignCanonicalError
-		if errors.As(err, &syntax) && errors.As(err, &source) {
+		if errors.As(err, &source) && (errors.As(err, &syntax) || errors.Is(err, designversion.ErrInvalidGeneratedMarkdown)) {
 			return studioCandidateContractRefusal(candidateCommit, baseCommit, []string{source.file})
 		}
 		if errors.Is(err, errCommittedDesignNotRegular) {
@@ -349,13 +350,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		}
 		return err
 	}
-	var changedDesign []string
-	for _, file := range designPaths(nil, expected, actualCanonical) {
-		if expected[file] != actualCanonical[file] {
-			changedDesign = append(changedDesign, file)
-		}
-	}
-	if len(changedDesign) > 0 {
+	if changedDesign := changedAuthoredDesignPaths(expected, actualCanonical); len(changedDesign) > 0 {
 		return studioCandidateContractRefusal(candidateCommit, baseCommit, changedDesign)
 	}
 	mergeBase, found, err := mergeBaseCommit(work, repo, candidateCommit, project)

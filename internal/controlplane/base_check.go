@@ -195,7 +195,7 @@ func ancestorHeldDesignVersion(ctx context.Context, repo, commit, file, version 
 			return false, err
 		}
 		canonical, parseErr := designversion.Canonical(file, string(text))
-		if parseErr == nil && designversion.Digest(canonical) == version {
+		if parseErr == nil && designversion.Version(file, canonical) == version {
 			return true, nil
 		}
 	}
@@ -274,9 +274,23 @@ func enteredVersion(entries []madeFromVersion, version string) (uint64, bool) {
 // designFileVersion preserves absence separately from an empty (invalid) Go file.
 func designFileVersion(design map[string]string, file string) string {
 	if text, ok := design[file]; ok {
-		return designversion.Digest(text)
+		return designversion.Version(file, text)
 	}
 	return absentDesignVersion
+}
+
+// changedAuthoredDesignPaths lists every design file whose presence or authored
+// content differs between expected and actual. Validated Highbay generated
+// blocks carried inside docs/design/*.md do not mark a file changed, while any
+// authored edit, addition, or removal does.
+func changedAuthoredDesignPaths(expected, actual map[string]string) []string {
+	var changed []string
+	for _, file := range designPaths(nil, expected, actual) {
+		if designFileVersion(expected, file) != designFileVersion(actual, file) {
+			changed = append(changed, file)
+		}
+	}
+	return changed
 }
 
 // designPaths gives every known file a deterministic place in updates/refusals.

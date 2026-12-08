@@ -167,6 +167,33 @@ func TestBuildDesignCanceledLeavesFiles(t *testing.T) {
 	assert.Equal(t, "package design // kept\n", string(got))
 }
 
+// TestBuildDesignCarriesMergedGeneratedMarkdownBlocks proves writeBuildDesign
+// keeps the project head's Highbay-generated review and decision blocks when
+// applying a pre-merge agreed Markdown specification.
+func TestBuildDesignCarriesMergedGeneratedMarkdownBlocks(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const docPath = "docs/design/index.md"
+	headDoc := "# Shop Design\n\nOriginal prose.\n\n<!-- highbay:generated verification -->\n## Review and verification\n\nBuild 1 passed.\n<!-- /highbay:generated -->\n"
+	agreedDoc := "# Shop Design\n\nAgreed Build 2 prose.\n"
+	writeBuildDesignFixture(t, dir, "design/design.go", "package design\n")
+	writeBuildDesignFixture(t, dir, docPath, headDoc)
+
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+
+	require.NoError(t, writeBuildDesign(t.Context(), root, map[string]string{
+		"design/design.go": "package design\n",
+		docPath:            agreedDoc,
+	}))
+	got, err := root.ReadFile(docPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(got), "Agreed Build 2 prose.")
+	assert.Contains(t, string(got), "## Review and verification")
+	assert.Contains(t, string(got), "Build 1 passed.")
+}
+
 // writeBuildDesignFixture writes a regular test-owned file and its parent folders.
 func writeBuildDesignFixture(t *testing.T, dir, name, text string) {
 	t.Helper()
