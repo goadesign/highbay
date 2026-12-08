@@ -65,9 +65,7 @@ var WorkspaceQuestion = Type("WorkspaceQuestion", func() {
 // WorkspaceAgentRequest identifies the agent waiting for a human response.
 var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
 	Description("An agent is waiting for sign-in, permission, or an answer from the project owner.")
-	Attribute("role", String, "Registered project role that needs the user's attention.", func() {
-		Enum("guide", "skeptic", "builder", "test_writer")
-	})
+	Attribute("role", String, "Registered project role that needs the user's attention.", projectAgentRole)
 	Attribute("handle", String, "Chorus handle that identifies the agent.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
 	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {

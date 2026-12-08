@@ -2,8 +2,11 @@
 package controlplane
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,7 +14,38 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	goahttp "goa.design/goa/v3/http"
 )
+
+// TestWorkspaceDeliversRepairPermissionRequests reads the same wire response
+// that gives the workspace the exact repair agent to open.
+func TestWorkspaceDeliversRepairPermissionRequests(t *testing.T) {
+	t.Parallel()
+	const handle = "repair-0123456789abcdef01234567"
+	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
+		Roles: []*genhighbay.TeamRoleState{{
+			Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission",
+			Assignment: "no_work", HasTerminal: true,
+		}},
+	}}}
+	cp := newControlPlane(t, Options{Team: team})
+	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
+		return Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser}, nil
+	}))
+	defer server.Close()
+	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
+		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
+	workspace, err := client.GetWorkspace(t.Context())
+	require.NoError(t, err)
+	require.Len(t, workspace.Waiting, 1)
+	request, ok := workspace.Waiting[0].Request.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, "test_repair", request.Role)
+	assert.Equal(t, handle, request.Handle)
+	assert.Equal(t, "permission", request.Kind)
+}
 
 // TestWorkspaceKeepsReadableChanges proves that a damaged card cannot hide
 // another proposal, duplicate an accepted brief, or expose untrusted identity.

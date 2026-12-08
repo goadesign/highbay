@@ -19362,8 +19362,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
 	}
 	if value.Role != nil {
-		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	if value.Kind != nil {
@@ -25347,8 +25347,8 @@ func validateVerifyChangePayloadOriginal(value *VerifyChangePayload) (err error)
 
 // validateWorkspaceAgentRequestOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceAgentRequestOriginal(value *WorkspaceAgentRequest) (err error) {
-	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 	}
 	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question"}))

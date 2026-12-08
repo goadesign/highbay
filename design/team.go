@@ -4,6 +4,12 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
+// projectAgentRole keeps observed agents and their terminal endpoints on the
+// same role set, including roles whose launch belongs to a separate workflow.
+func projectAgentRole() {
+	Enum("guide", "skeptic", "builder", "test_writer", "test_repair")
+}
+
 // ManagedAgentLaunch is the selection used to start one managed terminal.
 var ManagedAgentLaunch = Type("ManagedAgentLaunch", func() {
 	Description("The coding client and launch options of one managed terminal. Omitted model or effort means the client chose its own default.")
@@ -19,7 +25,7 @@ var ManagedAgentLaunch = Type("ManagedAgentLaunch", func() {
 // TeamRoleState contains the observed runtime state of one project role.
 var TeamRoleState = Type("TeamRoleState", func() {
 	Description("Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.")
-	Attribute("role", String, "Registered role.", func() { Enum("guide", "skeptic", "builder", "test_writer", "test_repair") })
+	Attribute("role", String, "Registered role.", projectAgentRole)
 	Attribute("service_key", String, "Assigned service slice key when a multi-service builder worker is bound to one service.", func() {
 		MinLength(1)
 	})
@@ -406,7 +412,7 @@ func teamMethods() {
 	Method("create_terminal_ticket", func() {
 		Description("Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose terminal is opening.", func() { Enum("guide", "skeptic", "builder", "test_writer", "test_repair") })
+			Attribute("role", String, "Registered role whose terminal is opening.", projectAgentRole)
 			Attribute("agent_handle", String, "Exact handle from the selected team entry. A stale handle cannot open a replacement agent's terminal.", func() { Pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$") })
 			Attribute("service_key", String, "Optional service slice key when opening a specific multi-service builder worker's terminal.", func() { MinLength(1) })
 			Required("role", "agent_handle")
@@ -424,7 +430,7 @@ func teamMethods() {
 	Method("attach_role_terminal", func() {
 		Description("Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.")
 		Payload(func() {
-			Attribute("role", String, "Registered role whose herdr-core terminal is being attached.", func() { Enum("guide", "skeptic", "builder", "test_writer", "test_repair") })
+			Attribute("role", String, "Registered role whose herdr-core terminal is being attached.", projectAgentRole)
 			Attribute("service_key", String, "Optional service slice key when attaching to a specific multi-service builder worker.", func() { MinLength(1) })
 			Attribute("ticket", String, "Single-use ticket returned by create_terminal_ticket.", func() { MinLength(16) })
 			Attribute("cols", Int, "Initial terminal width in columns.", func() { Minimum(20); Maximum(500); Default(100) })

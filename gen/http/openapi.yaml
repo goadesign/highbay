@@ -68891,12 +68891,13 @@ definitions:
             role:
                 type: string
                 description: Registered project role that needs the user's attention.
-                example: skeptic
+                example: guide
                 enum:
                     - guide
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
             service_key:
                 type: string
                 description: The agent's assigned service when a Builder is bound to a slice.
@@ -68909,7 +68910,7 @@ definitions:
         example:
             handle: Voluptatem placeat qui dignissimos quia ab impedit.
             kind: question
-            role: skeptic
+            role: guide
             service_key: Expedita dolores fugit vero.
             summary: Debitis eligendi ut dignissimos delectus.
         required:

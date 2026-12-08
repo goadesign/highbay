@@ -1412,7 +1412,7 @@ export interface WorkspaceAdoption {
 export interface WorkspaceAgentRequest {
   handle: string;
   kind: "auth" | "permission" | "question";
-  role: "guide" | "skeptic" | "builder" | "test_writer";
+  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
   service_key?: string;
   summary: string;
 }
@@ -10199,7 +10199,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "guide",
           "skeptic",
           "builder",
-          "test_writer"
+          "test_writer",
+          "test_repair"
         ]
       },
       "service_key": {
