@@ -15,7 +15,7 @@ export const dismissedYouMessageKey = "highbay.dismissed-you-message";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
 export type AgentsTab = "channel" | "terminals" | "models";
-export type WorkspaceStageName = "Request" | "Proposal" | "Build" | "Verdict";
+export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 
 export type DesignNoteContext =
   | { kind: "correction" }
@@ -212,11 +212,11 @@ export function workspaceStageFor(
   },
 ): WorkspaceStageName | undefined {
   if (options.showBuild || options.hasRefusedStart) return "Build";
-  if (address.kind === "verdict") return "Verdict";
+  if (address.kind === "verdict") return "Validate";
   if (address.kind === "change") {
-    return address.proposal !== undefined || options.hasSelectedDesign ? "Proposal" : "Request";
+    return address.proposal !== undefined || options.hasSelectedDesign ? "Design" : "Discover";
   }
-  if (address.kind === "project" && !options.projectHasChanges) return "Request";
+  if (address.kind === "project" && !options.projectHasChanges) return "Discover";
   return undefined;
 }
 
@@ -230,7 +230,7 @@ export function stageScrollKey(
   if (showBuild) return "build";
   switch (address.kind) {
     case "project":
-      return stage === "Request" ? "start" : "project";
+      return stage === "Discover" ? "start" : "project";
     case "needs-you":
       return "needs-you";
     case "build":

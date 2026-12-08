@@ -340,7 +340,7 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
-  const { addressForBuildTarget, showsOpenBuild, stageScrollKey } = module.exports;
+  const { addressForBuildTarget, showsOpenBuild, stageScrollKey, workspaceStageFor } = module.exports;
 
   assert.deepEqual(structuredClone(addressForBuildTarget([{ change_id: "chg-1", request_revision: "r1" }])), { kind: "change", id: "chg-1" });
   assert.deepEqual(structuredClone(addressForBuildTarget([
@@ -348,21 +348,27 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
     { change_id: "chg-2", request_revision: "r2" },
   ])), { kind: "build" });
 
+  assert.equal(workspaceStageFor({ kind: "project" }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: false }), "Discover");
+  assert.equal(workspaceStageFor({ kind: "change", id: "chg-1" }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: true }), "Discover");
+  assert.equal(workspaceStageFor({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: true, projectHasChanges: true }), "Design");
+  assert.equal(workspaceStageFor({ kind: "build" }, { showBuild: true, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: true }), "Build");
+  assert.equal(workspaceStageFor({ kind: "verdict", id: "chg-1", runID: "run-1" }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: true }), "Validate");
+
   // When open_build is present before target_progress finishes preparing,
   // ?change=chg-1 already resolves as Build rather than falling back to Brief.
   assert.equal(showsOpenBuild({ kind: "change", id: "chg-1" }, { change_id: "chg-1", request_revision: "r1" }), true);
   assert.equal(showsOpenBuild({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { change_id: "chg-1", request_revision: "r1" }), false);
   assert.equal(showsOpenBuild({ kind: "change", id: "chg-2" }, { change_id: "chg-1", request_revision: "r1" }), false);
 
-  // Request -> Proposal at the same ?change=chg-1 URL changes the scroll key, while ticks inside one flow walk do not.
-  const briefKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Request", false);
-  const proposalKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Proposal", false);
+  // Discover -> Design at the same ?change=chg-1 URL changes the scroll key, while ticks inside one flow walk do not.
+  const discoverKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Discover", false);
+  const designKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Design", false);
   const buildKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Build", true);
-  assert.notEqual(briefKey, proposalKey);
-  assert.notEqual(proposalKey, buildKey);
-  const walkTick0 = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f1", tick: 0 } } }, "Proposal", false);
-  const walkTick2 = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f1", tick: 2 } } }, "Proposal", false);
-  const walkOther = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f2", tick: 0 } } }, "Proposal", false);
+  assert.notEqual(discoverKey, designKey);
+  assert.notEqual(designKey, buildKey);
+  const walkTick0 = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f1", tick: 0 } } }, "Design", false);
+  const walkTick2 = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f1", tick: 2 } } }, "Design", false);
+  const walkOther = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f2", tick: 0 } } }, "Design", false);
   assert.equal(walkTick0, walkTick2);
   assert.notEqual(walkTick0, walkOther);
 });

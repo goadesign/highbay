@@ -26,7 +26,7 @@ export function VerificationEvidenceView({
   const hasApproval = observation.state === "recorded" || observation.state === "unverified";
   return <WorkspaceStage layout="wide" view="verification-evidence">
     <div className="verification-evidence">
-      <WorkspaceLink variant="quiet" address={verdict} onNavigate={onNavigate}>‹ Verdict</WorkspaceLink>
+      <WorkspaceLink variant="quiet" address={verdict} onNavigate={onNavigate}>‹ Validate</WorkspaceLink>
       <header className="verification-heading">
         <h1>{approvalOnly ? "Verification and approval record" : "Verification evidence"}</h1>
         {approvalOnly || onCheckAgain === undefined ? null : <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
@@ -66,8 +66,8 @@ export function VerificationEvidenceView({
             <p className="verdict-current-banner">
               <span>
                 {sameCommit
-                  ? "Earlier verification run — Approve and merge on Verdict uses the latest passed run."
-                  : "Earlier run from an outdated commit — Approve and merge on Verdict applies only to the current passed build."}
+                  ? "Earlier verification run — Approve and merge on Validate uses the latest passed run."
+                  : "Earlier run from an outdated commit — Approve and merge on Validate applies only to the current passed build."}
               </span>
               <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
                 Open current result <Icon name="arrow" />

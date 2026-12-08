@@ -138,7 +138,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 - Test conversions over every input variant, and assert the output, not just that no error occurred.
 - Test agents with the in-memory engine. Fake models through `model.Provider`.
 - Highbay starts pinned service binaries with a restricted environment and generated connection settings. Design service configuration through the project's declared dependencies. Give each verification scenario the fixtures required by its generated topology, including a scripted model provider for agent scenarios and handlers for declared external services. For an interactive trial, supply the external fixtures through `LiveOptions` and use the model connection selected in Highbay.
-- Write each test coverage explanation as the interaction or outcome a person would see. Highbay displays it on the verdict and saves it in the merged design. Put scenario, answer, and example identifiers in their dedicated fields.
+- Write each test coverage explanation as the interaction or outcome a person would see. Highbay displays it in Validate and saves it in the merged design. Put scenario, answer, and example identifiers in their dedicated fields.
 - Declare evals in the design with `Suite`, `Scenario` and `Input`. Check exact facts in code; send only claims that need judgment to a model judge. Never grade with regexes or keyword lists.
 - Generation proves types only. Test authorization, idempotency and compatibility with deployed callers yourself.
 

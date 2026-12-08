@@ -315,8 +315,8 @@ export function BuildView({
             {proposals.map(({ id, title, address, replacement }) => <li className="workspace-actions" key={id}>
               <span>{title}</span>
               <WorkspaceLink variant="accent" address={address} onNavigate={onNavigate}
-                label={replacement ? `Read the update: ${title}` : `Review proposal: ${title}`}>
-                {replacement ? "Read the update" : "Review proposal"}
+                label={replacement ? `Read the update: ${title}` : `Review design: ${title}`}>
+                {replacement ? "Read the update" : "Review design"}
               </WorkspaceLink>
             </li>)}
           </ul>

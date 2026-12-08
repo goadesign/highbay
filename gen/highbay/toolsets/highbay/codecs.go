@@ -9563,7 +9563,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18014,7 +18014,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
 	},
 }
 var getVerificationPayloadFields = []tools.FieldMetadata{
@@ -22672,7 +22672,7 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
 	},
 }
 var reportTestsFinishedResultFields = []tools.FieldMetadata{
@@ -23966,7 +23966,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -48157,7 +48157,7 @@ func validateGetBuildResultTestCoverageStatementTransportJSONValue(path string, 
 		case "explanation":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
+				typed[key], "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
 			); err != nil {
 				return err
 			}

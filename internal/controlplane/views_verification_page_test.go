@@ -80,7 +80,7 @@ expect(!findButton(page, "Approve and merge"), "the earlier failed report offere
 expect(page.text("main").includes("holdout_01"), "the report did not preserve the anonymous scenario identifier");
 expect(page.text('li[data-outcome="failed"] div p:first-child') === "A refund above the limit was accepted.",
   "the failed scenario did not lead with its observed failure");
-link(page, "‹ Verdict").click();
+link(page, "‹ Validate").click();
 const restored = await until(() => findButton(page, "Approve and merge"), "returning to the verdict did not reopen the current run");
 expect(page.win.location.search === search, "returning to the verdict changed which run was selected");
 restored.click();

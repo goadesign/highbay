@@ -4094,7 +4094,7 @@ type (
 		// only answers.
 		ExampleIds []*TestCoverageReferenceTransport `json:"example_ids"`
 		// Plain-language interaction or outcome the writer says exercises these
-		// requirements. The person reads it in the verdict and the merged design.
+		// requirements. The person reads it in Validate and the merged design.
 		Explanation *string `json:"explanation"`
 	}
 	// TestWriterAssignmentSummaryTransport is the internal JSON transport type for TestWriterAssignmentSummaryTransport.

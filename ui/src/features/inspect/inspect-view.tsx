@@ -59,11 +59,12 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
       <header className="inspect-header">
-        <WorkspaceLink variant="quiet" address={back} onNavigate={onNavigate}>
-          {subject === undefined ? "‹ Project" : historical ? "‹ Current proposal" : "‹ The proposal"}
+        <WorkspaceLink variant="quiet" address={back} title={subject?.title} onNavigate={onNavigate}>
+          {subject === undefined ? "‹ Project"
+            : `${historical ? "‹ Current design" : "‹ Design"} · ${subject.title}`}
         </WorkspaceLink>
         <div className="inspect-heading">
-          <h1>{subject?.title ?? "The system as merged"}</h1>
+          <h1>{subject === undefined ? "The system as merged" : "Inspect the design"}</h1>
           {position.kind === "document" && documentHistory !== undefined ? (
             <div className="doc-updates-slot">{documentHistory}</div>
           ) : null}
@@ -182,7 +183,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
 }) {
   const [editing, setEditing] = useState(false);
   const primaryViews = [
-    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Proposal scope", scope: "Proposal scope" }]),
+    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }]),
     ...snapshot.services_views.map((view, index) => ({
       ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : view.title ?? view.view_key,
     })),

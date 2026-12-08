@@ -6,7 +6,7 @@ import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { CrewFace } from "../domain/roles";
 
-const stages = ["Request", "Proposal", "Build", "Verdict"] as const;
+const stages = ["Discover", "Design", "Build", "Validate"] as const;
 
 export interface WorkspaceBarProps {
   project: string;

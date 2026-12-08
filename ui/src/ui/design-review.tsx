@@ -236,7 +236,7 @@ export function QuestionCard({
           </Button>
           {onSkip === undefined && onBack === undefined ? null : (
             <div className="ui-question-skip">
-              {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to proposal</Button>}
+              {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
               {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
             </div>
           )}

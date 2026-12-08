@@ -248,6 +248,15 @@
   padding: 24px clamp(16px, 3vw, 40px) 0;
 }
 
+.inspect-header > .workspace-link {
+  display: block;
+  justify-self: start;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .inspect-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

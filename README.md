@@ -44,7 +44,7 @@ Or with Node.js 20+: `npx @goadesign/highbay up` · Shell installer: `curl -fsSL
 
 ### 2. Submit a request
 
-Run `highbay` in an empty folder or in an existing Highbay project. In **Request**, describe what you want to build or change and attach any files the Architect should read. If Highbay needs to start the Architect, you can choose its coding agent and model here. Select **Start designing** to save the request and send it to the Architect. Reopen the request from the workspace to see whether the Architect has read it.
+Run `highbay` in an empty folder or in an existing Highbay project. In **Discover**, describe what you want to build or change and attach any files the Architect should read. If Highbay needs to start the Architect, you can choose its coding agent and model here. Select **Start designing** to save the request and send it to the Architect. Reopen the request from the workspace to see whether the Architect has read it.
 
 You can also invoke `/highbay` (`$highbay` in Codex) in an open coding agent
 session and give the Architect your request there.
@@ -57,10 +57,10 @@ session and give the Architect your request there.
 
 ## How it works
 
-1. **Request.** Submit the outcome you want and the rules the change must follow. The Architect reads your request and proposes what the system should do.
-2. **Proposal.** Answer the design questions and open **Inspect** to see the system's services, connections, and contracts. Select **Agree and build** when you're ready. Highbay records your agreement so you can review later revisions before they apply to a build.
+1. **Discover.** Submit the outcome you want and the rules the change must follow. The Architect reads your request and existing project context to map what the system should do.
+2. **Design.** Answer the design questions and open **Inspect** to see the system's services, connections, and contracts. Select **Agree and build** when you're ready. Highbay records your agreement so you can review later revisions before they apply to a build.
 3. **Build.** Highbay generates code from the agreement, gives each Builder a service assignment, and checks the commits before assembling them. Highbay can reuse the project's existing tests or have the Tester write scenario checks for the agreed flows.
-4. **Verdict.** Review the scenario results for the assembled commits. Select **Approve and merge** to approve a passing result and merge the verified commits into the local project branch.
+4. **Validate.** Review the scenario results for the assembled commits. Select **Approve and merge** to approve a passing result and merge the verified commits into the local project branch.
 
 Open **Agents** to read the **Project channel**, open an agent's terminal, or choose the model for its next start in **Models**. Highbay uses Herdr Core for terminals and [Chorus](https://github.com/goadesign/chorus) for messages. These coding agents work on your repository. A product agent, such as the incident commander in the example, runs inside the application and can use [Goa-AI](https://github.com/goadesign/goa-ai) for its tool calls and approvals.
 
@@ -75,7 +75,7 @@ Open **Agents** to read the **Project channel**, open an agent's terminal, or ch
 
 - **Check the assignment.** A Builder assigned to `commander` works on its hand-written Go code. If the commit also edits an agreed contract, a generated internal client, another service, or the test suite, the assignment check names the disallowed paths and refuses to assemble it.
 - **Compile the dependencies.** Each relationship in the C4 model declares the operations one service calls on another. `highbay gen` generates a typed client for those operations from the service contract. Highbay checks service imports and compiles the changed service before assembly.
-- **Verify the assembled services.** Highbay checks the candidate against accepted tests in a separate Go module. The Verdict shows the results for the exact candidate and test inputs. Details are in [the verification flow](docs/HOW_IT_WORKS.md#what-a-build-adds) and [the candidate checks](docs/REFERENCE.md#studio-candidate-checks).
+- **Verify the assembled services.** Highbay checks the candidate against accepted tests in a separate Go module. **Validate** shows the results for the exact candidate and test inputs. Details are in [the verification flow](docs/HOW_IT_WORKS.md#what-a-build-adds) and [the candidate checks](docs/REFERENCE.md#studio-candidate-checks).
 
 ---
 
@@ -309,7 +309,7 @@ To try generation and end-to-end verification on the reference platform in this 
 ## Runtime and review boundaries
 
 - **Local permissions.** Agents and candidate binaries run as ordinary processes with your file and network access. Agent roles control access to Highbay operations. Builder compile and unit-test checks run in a local Docker container. See [`check_project`](docs/REFERENCE.md#check_project).
-- **Scenario review.** Highbay checks that each finished flow has an acceptance scenario and that the suite passes against the running services. Review what each scenario asserts in the Verdict before you approve.
+- **Scenario review.** Highbay checks that each finished flow has an acceptance scenario and that the suite passes against the running services. Review what each scenario asserts in **Validate** before you approve.
 - **Go services.** Highbay generates backends from Goa designs. Clients in other languages call the generated APIs over HTTP, gRPC, or MCP.
 - **Release.** Approval merges the verified commits into your local Git branch. Use your CI/CD pipeline to release and deploy the result.
 

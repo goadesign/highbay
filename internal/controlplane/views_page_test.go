@@ -182,7 +182,7 @@ const stale = await openPage(origin, { search, storage: reopened.win.localStorag
 const recovered = await until(() => stale.$('textarea[readonly]'), "the obsolete question lost its unsent answer on reload");
 expect(recovered.value === "Ask the manager who approved the order.", "the preserved answer changed");
 stale.close();
-reopened.$$("main button").find((button) => button.textContent === "Open current proposal").click();
+reopened.$$("main button").find((button) => button.textContent === "Open current design").click();
 await until(() => reopened.text("main h1") === "Review large refunds", "the current proposal did not open");
 reopened.close();
 `)

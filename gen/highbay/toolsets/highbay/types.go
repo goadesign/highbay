@@ -3401,7 +3401,7 @@ type (
 		// only answers.
 		ExampleIds []TestCoverageReference
 		// Plain-language interaction or outcome the writer says exercises these
-		// requirements. The person reads it in the verdict and the merged design.
+		// requirements. The person reads it in Validate and the merged design.
 		Explanation string
 	}
 	// TestWriterAssignmentSummary is a nested type used by the generated JSON contract.
