@@ -322,7 +322,9 @@ func (f *workflowTeamFixture) RegisterBuildRoles(context.Context, controlplane.B
 func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
 
 // RecordRoleActivity ignores activity in the promotion fixture.
-func (f *workflowTeamFixture) RecordRoleActivity(string, string, string, string, *controlplane.BuildIdentity) func(bool, string) {
+func (f *workflowTeamFixture) RecordRoleActivity(
+	string, string, string, string, *controlplane.BuildIdentity,
+) func(bool, string, string) {
 	return nil
 }
 
