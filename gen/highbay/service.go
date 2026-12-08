@@ -395,19 +395,20 @@ type Service interface {
 	// wait_for_changes advances whenever new Chorus messages arrive.
 	GetTeamConversation(context.Context) (res *TeamConversation, err error)
 	// Post a message from the user in the browser workspace to the project's
-	// Chorus channel (mentioning the target role when directed), saving any
-	// attached files or screenshots into the project's isolated attachment folder
-	// so coding agents can read them directly. If the message targets guide or
-	// team and no guide is currently active, Highbay starts a managed guide
-	// terminal in herdr-core first so the user never leaves the browser. A
-	// revise_answers context has its answers checked against the change's latest
-	// revision, and once the message is posted Highbay records them on that
-	// revision, each replacing the answer recorded earlier for its question, so
-	// get_change reports them as draft_answers and pending_answers and
-	// revise_change is held to them; on an agreed revision an answer equal to the
-	// confirmed one is recorded only when it replaces a recorded answer. A message
-	// that cannot be posted records nothing. Such messages are handled one at a
-	// time.
+	// Chorus channel. Highbay resolves role mentions to registered handles and
+	// addresses a plain team message to the Architect when it does not reply to a
+	// present agent. Highbay starts a missing Architect when addressed or when the
+	// user writes @all. It starts a missing Skeptic when directly addressed, or
+	// when a registered Skeptic is included in @all. Attached files and
+	// screenshots are saved in the project's isolated attachment folder for coding
+	// agents to read. A revise_answers context has its answers checked against the
+	// change's latest revision, and once the message is posted Highbay records
+	// them on that revision, each replacing the answer recorded earlier for its
+	// question, so get_change reports them as draft_answers and pending_answers
+	// and revise_change is held to them; on an agreed revision an answer equal to
+	// the confirmed one is recorded only when it replaces a recorded answer. A
+	// message that cannot be posted records nothing. Such messages are handled one
+	// at a time.
 	SendTeamMessage(context.Context, *SendTeamMessagePayload) (res *TeamMessage, err error)
 	// Start missing project agents in herdr-core using explicit choices, otherwise
 	// saved choices and installed cross-family defaults. Never replaces a running
@@ -3337,8 +3338,10 @@ type SendTeamMessagePayload struct {
 	// Optional service slice key when targeting a specific multi-service builder
 	// worker.
 	ServiceKey *string
-	// Plain-English or Markdown message text; may be empty when at least one
-	// attachment is supplied.
+	// Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester,
+	// @Builder, @Builder(service_key), or an exact handle to address a project
+	// role. @all addresses the channel's agents. Text may be empty when at least
+	// one attachment is supplied.
 	Text string
 	// Optional sequence number in the primary #channel being replied to.
 	ReplyTo *int
@@ -12277,8 +12280,10 @@ type jsonSendTeamMessagePayloadTransport struct {
 	// Optional service slice key when targeting a specific multi-service builder
 	// worker.
 	ServiceKey *string `json:"service_key,omitempty"`
-	// Plain-English or Markdown message text; may be empty when at least one
-	// attachment is supplied.
+	// Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester,
+	// @Builder, @Builder(service_key), or an exact handle to address a project
+	// role. @all addresses the channel's agents. Text may be empty when at least
+	// one attachment is supplied.
 	Text *string `json:"text"`
 	// Optional sequence number in the primary #channel being replied to.
 	ReplyTo *sendTeamMessagePayloadIntTransport `json:"reply_to,omitempty"`
@@ -83007,7 +83012,7 @@ func validateSendTeamMessagePayloadJSONValue(path string, value any, description
 		case "text":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English or Markdown message text; may be empty when at least one attachment is supplied.",
+				typed[key], "Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), or an exact handle to address a project role. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.",
 			); err != nil {
 				return err
 			}

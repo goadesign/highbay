@@ -124,7 +124,9 @@ func TestSuperviseFollowsChorus(t *testing.T) {
 		conversation, err := server.ReadConversation(t.Context())
 		require.NoError(t, err)
 		require.Len(t, conversation.Messages, 1, "the posted message is read back from Chorus")
-		assert.Equal(t, "Hello", conversation.Messages[0].Text)
+		guide := teamName("guide", server.state.Record.ID)
+		assert.Equal(t, "@"+guide+" Hello", conversation.Messages[0].Text)
+		assert.Equal(t, []*genhighbay.TeamMessageMention{{Handle: guide, Role: "guide"}}, conversation.Messages[0].Mentions)
 
 		fakes.chorus.fail(errors.New("connection refused"))
 		time.Sleep(time.Second)

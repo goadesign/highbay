@@ -1,6 +1,6 @@
 // This file carries the conversation between the user and the team: it reads
 // the project's Chorus channel for the page and posts the user's messages,
-// starting the guide first when nobody would answer.
+// addressing the Architect when the user leaves a note for the team.
 package project
 
 import (
@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -98,10 +99,10 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 
 // SendMessage posts the user's message to the project's Chorus channel,
 // mentioning the role it is for so that role wakes, after persisting any
-// attached files into the project's private attachment folder. A message for
-// the guide or the whole team first starts a guide in a herdr-core terminal
-// when none is running and no attached guide session is present in Chorus,
-// using p.GuideChoice, else the saved choice, else an installed default.
+// attached files into the project's private attachment folder. A missing
+// Architect starts when addressed, using p.GuideChoice, then the saved
+// choice or an installed default. A missing Skeptic starts on a direct
+// mention, or on @all if already registered on the team.
 // answers are the answers the control plane recorded for a revise_answers
 // context, in question order, and nil for every other message. If posting
 // fails, any files saved for this message are removed. It returns the message
@@ -126,17 +127,20 @@ func (s *Server) SendMessage(
 	guide := s.guide(record, roles)
 	skeptic := s.skeptic(record, roles)
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
-	text, err := messageText(p, guide, skeptic, effectiveRoles, answers, planned)
+	channel := "#" + record.Team
+	repliedAgent := s.team.observed.replyAgent(channel, p.ReplyTo)
+	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, answers, planned)
 	if err != nil {
 		return nil, err
 	}
-	switch p.To {
-	case "guide", "team":
+	broadcast := slices.Contains(mentions, "all")
+	if broadcast || repliedAgent == guide.Handle || slices.Contains(mentions, guide.Handle) {
 		if err := s.startGuide(ctx, record, roles, guide, p.GuideChoice); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
-	case "skeptic":
+	}
+	if _, registered := skepticRole(roles); broadcast && registered || slices.Contains(mentions, skeptic.Handle) {
 		if err := s.startDesignRole(ctx, record, roles, skeptic, nil); err != nil {
 			return nil, err
 		}
@@ -157,7 +161,7 @@ func (s *Server) SendMessage(
 	}
 	user, title := userHandle(record), "You"
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
-		Swarm: record.Team, Sender: user, Kind: "human", Role: &title, To: "#" + record.Team, Text: text, ReplyTo: p.ReplyTo,
+		Swarm: record.Team, Sender: user, Kind: "human", Role: &title, To: channel, Text: text, ReplyTo: p.ReplyTo,
 	})
 	if err != nil {
 		s.team.chorus.forget(chorus)
@@ -222,24 +226,31 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 // saved file attachments. It refuses a Change Card authoring context sent to
 // anyone other than guide, a message for a worker role that no build has
 // registered, an empty message without attachments, and a message that
-// outgrows what Chorus stores.
+// outgrows what Chorus stores. An unaddressed team message mentions the
+// Architect unless Chorus will address a present agent through the reply.
+// The returned handles let the caller start the addressed design roles.
 func messageText(
 	p *genhighbay.SendTeamMessagePayload,
 	guide, skeptic teamRole,
 	roles []teamRole,
+	repliedAgent string,
 	answers []controlplane.RequestedAnswer,
 	saved []savedAttachment,
-) (string, error) {
+) (string, []string, error) {
 	if err := validateMessageTarget(p, roles); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	var text strings.Builder
+	body, mentions := resolveRoleMentions(p.Text, guide, skeptic, roles)
+	var target string
 	switch p.To {
 	case "team":
+		if len(mentions) == 0 && repliedAgent == "" {
+			target = guide.Handle
+		}
 	case "guide":
-		text.WriteString("@" + guide.Handle + " ")
+		target = guide.Handle
 	case "skeptic":
-		text.WriteString("@" + skeptic.Handle + " ")
+		target = skeptic.Handle
 	default:
 		at := slices.IndexFunc(roles, func(role teamRole) bool {
 			if p.ServiceKey != nil {
@@ -247,13 +258,18 @@ func messageText(
 			}
 			return role.Role == p.To
 		})
-		text.WriteString("@" + roles[at].Handle + " ")
+		target = roles[at].Handle
+	}
+	var text strings.Builder
+	if target != "" && !slices.Contains(mentions, target) {
+		text.WriteString("@" + target + " ")
+		mentions = append(mentions, target)
 	}
 	ctxText := messageContext(p.Context, answers)
 	if p.Text == "" && ctxText != "" {
 		text.WriteString(strings.TrimPrefix(ctxText, "\n\n"))
 	} else {
-		text.WriteString(p.Text)
+		text.WriteString(body)
 		text.WriteString(ctxText)
 	}
 	if len(saved) > 0 {
@@ -262,9 +278,116 @@ func messageText(
 	}
 	message := text.String()
 	if utf8.RuneCountInString(message) > chorusTextLimit {
-		return "", genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
+		return "", nil, genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
 	}
-	return message, nil
+	return message, mentions, nil
+}
+
+// resolveRoleMentions rewrites friendly role names in the user's text to the
+// exact handles Chorus wakes and returns the resolved recipients. Role names
+// use the active service bindings, while an explicit handle keeps its spelling.
+func resolveRoleMentions(text string, guide, skeptic teamRole, roles []teamRole) (string, []string) {
+	var rewritten strings.Builder
+	var mentions []string
+	last := 0
+	for at, end := range chorusMentionSpans(text) {
+		name := text[at+1 : end]
+		handle, extra := resolveRoleMention(name, text[end:], guide, skeptic, roles)
+		if handle == "" {
+			continue
+		}
+		rewrite := extra != 0 || !strings.EqualFold(name, handle)
+		if rewrite && at > 0 {
+			previous, _ := utf8.DecodeLastRuneInString(text[:at])
+			if unicode.IsLetter(previous) || unicode.IsNumber(previous) || unicode.IsMark(previous) {
+				continue
+			}
+		}
+		if !slices.Contains(mentions, handle) {
+			mentions = append(mentions, handle)
+		}
+		if !rewrite {
+			continue
+		}
+		rewritten.WriteString(text[last : at+1])
+		rewritten.WriteString(handle)
+		last = end + extra
+	}
+	if last == 0 {
+		return text, mentions
+	}
+	rewritten.WriteString(text[last:])
+	return rewritten.String(), mentions
+}
+
+// resolveRoleMention checks an exact handle before interpreting a role alias.
+// It returns how much of the suffix belongs to a service-scoped Builder name.
+func resolveRoleMention(name, suffix string, guide, skeptic teamRole, roles []teamRole) (string, int) {
+	alias := strings.ToLower(name)
+	for _, role := range roles {
+		if strings.EqualFold(role.Handle, name) {
+			return role.Handle, 0
+		}
+	}
+	switch alias {
+	case "all":
+		return "all", 0
+	case "architect", "guide":
+		return guide.Handle, 0
+	case "skeptic":
+		return skeptic.Handle, 0
+	case "tester", "test_writer":
+		for _, role := range roles {
+			if role.Role == "test_writer" {
+				return role.Handle, 0
+			}
+		}
+	}
+	if strings.EqualFold(guide.Handle, name) {
+		return guide.Handle, 0
+	}
+	if strings.EqualFold(skeptic.Handle, name) {
+		return skeptic.Handle, 0
+	}
+	if alias == "builder" || strings.HasPrefix(alias, "builder-") {
+		return resolveBuilderMention(alias, suffix, roles)
+	}
+	return "", 0
+}
+
+// resolveBuilderMention accepts a service key after a hyphen, in parentheses,
+// or after the middle dot used to display a Builder's slice. A bare name needs
+// one registered Builder. An unknown slice leaves the user's text unchanged.
+func resolveBuilderMention(alias, suffix string, roles []teamRole) (string, int) {
+	service, scoped := strings.CutPrefix(alias, "builder-")
+	extra := 0
+	if !scoped {
+		if trailing, ok := strings.CutPrefix(suffix, "("); ok {
+			key, _, closed := strings.Cut(trailing, ")")
+			if !closed {
+				return "", 0
+			}
+			service, scoped, extra = key, true, len(key)+2
+		} else if trailing, ok := strings.CutPrefix(suffix, " · "); ok {
+			end := 0
+			for end < len(trailing) && isChorusHandleChar(trailing[end]) {
+				end++
+			}
+			service, scoped, extra = trailing[:end], true, len(" · ")+end
+		}
+	}
+	if scoped && service == "" || !scoped && countRole(roles, "builder") != 1 {
+		return "", 0
+	}
+	if extra != 0 && extra < len(suffix) && isChorusHandleChar(suffix[extra]) {
+		return "", 0
+	}
+	for _, role := range roles {
+		if role.Role == "builder" && (!scoped || strings.EqualFold(role.ServiceKey, service)) {
+			return role.Handle, extra
+		}
+	}
+	return "", 0
 }
 
 // messageContext says, in Markdown the recipient can act on, what on the page
@@ -386,29 +509,14 @@ func resolveMessageMentions(text string, record Record, roles []teamRole) []*gen
 		return mentions
 	}
 	seen := make(map[string]bool)
-	for i := 0; i < len(text); i++ {
-		if text[i] != '@' {
-			continue
-		}
-		if i > 0 && isChorusHandleChar(text[i-1]) {
-			continue
-		}
-		start := i + 1
-		if start >= len(text) || !isChorusHandleStart(text[start]) {
-			continue
-		}
-		end := start + 1
-		for end < len(text) && isChorusHandleChar(text[end]) {
-			end++
-		}
-		handle := text[start:end]
-		i = end - 1
+	for at, end := range chorusMentionSpans(text) {
+		handle := text[at+1 : end]
 		if seen[handle] {
 			continue
 		}
 		var resolved *genhighbay.TeamMessageMention
 		for _, registered := range roles {
-			if registered.Handle == handle {
+			if strings.EqualFold(registered.Handle, handle) {
 				mention := &genhighbay.TeamMessageMention{Handle: handle, Role: registered.Role}
 				if registered.ServiceKey != "" {
 					sk := registered.ServiceKey
@@ -419,7 +527,7 @@ func resolveMessageMentions(text string, record Record, roles []teamRole) []*gen
 			}
 		}
 		if resolved == nil {
-			if inferred, ok := projectHandleRole(handle, record.ID); ok {
+			if inferred, ok := projectHandleRole(strings.ToLower(handle), record.ID); ok {
 				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: inferred}
 			}
 		}
@@ -429,6 +537,27 @@ func resolveMessageMentions(text string, record Record, roles []teamRole) []*gen
 		}
 	}
 	return mentions
+}
+
+// chorusMentionSpans reports each mention from its '@' to the end of the
+// handle. The word boundary follows Chorus and excludes addresses such as
+// me@builder.dev. Outbound aliases can add a service key after this span.
+func chorusMentionSpans(text string) iter.Seq2[int, int] {
+	return func(yield func(int, int) bool) {
+		for i := 0; i+1 < len(text); i++ {
+			if text[i] != '@' || !isChorusHandleStart(text[i+1]) || i > 0 && isChorusHandleChar(text[i-1]) {
+				continue
+			}
+			end := i + 2
+			for end < len(text) && isChorusHandleChar(text[end]) {
+				end++
+			}
+			if !yield(i, end) {
+				return
+			}
+			i = end - 1
+		}
+	}
 }
 
 // isChorusHandleStart reports whether b can start a Chorus handle.
@@ -680,6 +809,48 @@ func (o *teamObservation) chorusView() *genchorus.SwarmView {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	return o.view
+}
+
+// replyAgent returns the author of a reply's parent when the latest Chorus
+// view shows that the author is an agent subscribed to this channel. Chorus
+// already wakes that subscriber from reply_to, including a retained pin.
+func (o *teamObservation) replyAgent(channel string, replyTo *int) string {
+	if replyTo == nil {
+		return ""
+	}
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if !o.chorusConnected || o.view == nil {
+		return ""
+	}
+	var author string
+	var model *string
+	for _, conversation := range o.view.Channels {
+		if conversation.Name != channel {
+			continue
+		}
+		if pin := conversation.Pin; pin != nil && pin.Seq == *replyTo && pin.Human == nil {
+			author, model = pin.Sender, pin.Model
+			break
+		}
+		for _, message := range conversation.Messages {
+			if message.Seq == *replyTo && message.Gone == nil && message.Human == nil {
+				author, model = message.Sender, message.Model
+				break
+			}
+		}
+		break
+	}
+	if author == "" || model != nil && (*model == "human" || *model == "service") {
+		return ""
+	}
+	for _, agent := range o.view.Agents {
+		if strings.EqualFold(agent.Handle, author) && slices.Contains(agent.Channels, channel) &&
+			(agent.Model == nil || *agent.Model != "human" && *agent.Model != "service") {
+			return agent.Handle
+		}
+	}
+	return ""
 }
 
 // guidePresent reports whether a guide session without a terminal is present

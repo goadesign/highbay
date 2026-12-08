@@ -54,8 +54,11 @@ The change page keeps the original words and files available while you
 follow the design. When the Architect posts its first outcomes, use the edit
 action beside an outcome to send a correction. The Architect continues
 drafting while the outcomes are visible. Open **Project channel** to read the
-agents' messages or send a note. The browser remembers unsent words on that
-project's address.
+agents' messages or send a note. The Architect receives a plain note. Use
+`@Skeptic` or `@Tester` to address that agent, `@Builder(billing-v2)` to
+address the Builder for that service, or `@all` to address the whole channel.
+A reply reaches the agent who wrote the message when they are still in the
+channel. The browser remembers unsent words on that project's address.
 
 You can also give the Architect a new request directly in a coding session
 with `/highbay` or `$highbay`. The Architect saves your words through Highbay

@@ -3335,16 +3335,20 @@ target. New messages advance `wait_for_changes`.
 `data`); at least non-blank `text` or one attachment is required (`422` when
 both are empty). `to` accepts `team`, `guide` (the default), `skeptic`,
 `builder`, or `test_writer`; with several Builders, `to: "builder"` also
-needs `service_key` to choose one. Role targets become mentions in the
-project channel; a message to the Skeptic starts it when it is missing. Supply `reply_to` to reply
-to a message in that channel. Highbay writes uploaded attachments as `0600`
+needs `service_key` to choose one. Highbay resolves role mentions in `text`
+to the project's Chorus handles. Use `@Builder` for one registered Builder,
+or `@Builder(billing-v2)` for the Builder assigned to `billing-v2`. `@all`
+addresses the channel's agents. Supply `reply_to` to reply to a message in
+the channel. A team message with no mention or reply to a present agent
+addresses the Architect. Highbay writes uploaded attachments as `0600`
 files in `attachments-<project_id>/` (removing them if posting to Chorus fails)
 and appends a structured attachment list naming each saved file path so coding
 agents read attached files from disk without copying file contents into Chorus
 channel history.
 
-The first message to the Architect or the team starts an Architect when there is no active
-one. Supply `guide_choice` to select its client, or let Highbay use the
+An addressed Architect starts when there is no active one. The Skeptic starts
+when directly mentioned or when an `@all` message addresses a registered
+Skeptic. Supply `guide_choice` to select the Architect's client, or let Highbay use the
 saved choice or discover an installed default. One optional `context`
 can ask the Architect to revise an existing Change Card (`refine_change`),
 include answers (`revise_answers`), or identify an architecture element

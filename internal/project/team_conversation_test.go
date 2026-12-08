@@ -42,7 +42,7 @@ func TestMessageText(t *testing.T) {
 		answers []controlplane.RequestedAnswer
 		want    string
 	}{
-		{name: "the whole team", payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Status?"}, want: "Status?"},
+		{name: "a plain team message", payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Status?"}, want: "@guide-1 Status?"},
 		{name: "the guide", payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Build refunds"}, want: "@guide-1 Build refunds"},
 		{name: "the skeptic", payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Check deploy confirmation"}, want: "@skeptic-1 Check deploy confirmation"},
 		{name: "a worker", payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Why two commits?"}, want: "@builder-1 Why two commits?"},
@@ -121,11 +121,11 @@ func TestMessageText(t *testing.T) {
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Edge case note.", Context: genhighbay.NewTeamMessageSubjectStoryFlow(
 				&genhighbay.StoryFlowRef{ChangeID: &change, Story: "Refunds", FlowKey: &flow},
 			)},
-			want: "Edge case note.\n\n**About this Story:** Refunds, flow `over-limit`, change `refunds`",
+			want: "@guide-1 Edge case note.\n\n**About this Story:** Refunds, flow `over-limit`, change `refunds`",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := messageText(&test.payload, guide, skeptic, roles, test.answers, nil)
+			got, _, err := messageText(&test.payload, guide, skeptic, roles, "", test.answers, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -176,7 +176,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := messageText(&test.payload, guide, skeptic, roles, nil, nil)
+			_, _, err := messageText(&test.payload, guide, skeptic, roles, "", nil, nil)
 			assert.Equal(t, "unprocessable", errorName(err))
 			assert.ErrorContains(t, err, test.want)
 		})
@@ -186,9 +186,71 @@ func TestMessageText(t *testing.T) {
 	// characters is as long as one of single-byte characters.
 	for _, character := range []string{"a", "é", "語"} {
 		t.Run("exactly what Chorus stores, of "+character, func(t *testing.T) {
-			got, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat(character, chorusTextLimit)}, guide, skeptic, roles, nil, nil)
+			prefix := "@" + guide.Handle + " "
+			body := strings.Repeat(character, chorusTextLimit-len(prefix))
+			got, _, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: body}, guide, skeptic, roles, "", nil, nil)
 			require.NoError(t, err)
-			assert.Equal(t, strings.Repeat(character, chorusTextLimit), got)
+			assert.Equal(t, prefix+body, got)
+		})
+	}
+}
+
+// TestMessageTextResolvesRoleMentions follows a user's role names through the
+// registered handles and the service currently assigned to each Builder.
+func TestMessageTextResolvesRoleMentions(t *testing.T) {
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	tester := teamRole{Role: "test_writer", Handle: "tests-1"}
+	billing := teamRole{Role: "builder", Handle: "builder-1", ServiceKey: "billing-v2"}
+	shipping := teamRole{Role: "builder", Handle: "builder-2", ServiceKey: "shipping"}
+	billingKey := billing.ServiceKey
+	for _, test := range []struct {
+		name    string
+		payload genhighbay.SendTeamMessagePayload
+		roles   []teamRole
+		want    string
+	}{
+		{
+			name:    "friendly names use the current handles",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@Architect, @guide, @Skeptic and @TESTER @test_writer"},
+			roles:   []teamRole{tester},
+			want:    "@guide-1, @guide-1, @skeptic-1 and @tests-1 @tests-1",
+		},
+		{
+			name:    "one builder",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@Builder check this"},
+			roles:   []teamRole{billing},
+			want:    "@builder-1 check this",
+		},
+		{
+			name:    "builders by service key",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@Builder(BILLING-v2), @builder-shipping; @Builder · billing-v2"},
+			roles:   []teamRole{billing, shipping},
+			want:    "@builder-1, @builder-2; @builder-1",
+		},
+		{
+			name:    "direct target already in the message",
+			payload: genhighbay.SendTeamMessagePayload{To: "builder", ServiceKey: &billingKey, Text: "Status, @Builder(billing-v2)?"},
+			roles:   []teamRole{billing, shipping},
+			want:    "Status, @builder-1?",
+		},
+		{
+			name:    "existing handles, broadcast and unrelated text are preserved",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@all @Builder-1 @external me@builder.dev mid@Architect café@Architect"},
+			roles:   []teamRole{billing, shipping},
+			want:    "@all @Builder-1 @external me@builder.dev mid@Architect café@Architect",
+		},
+		{
+			name:    "unregistered and ambiguous aliases are left in the text",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@all @Builder @Builder(unknown) @Tester"},
+			roles:   []teamRole{billing, shipping},
+			want:    "@all @Builder @Builder(unknown) @Tester",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, _, err := messageText(&test.payload, guide, skeptic, test.roles, "", nil, nil)
+			require.NoError(t, err)
+			assert.Equal(t, test.want, got)
 		})
 	}
 }
@@ -225,10 +287,14 @@ func TestSendMessage(t *testing.T) {
 		ReplyTo:  &reply, SentAtMs: message.SentAtMs,
 	}, message)
 
+	_, err = registerTestAgent(server, "builder-1", "builder", t.TempDir())
+	require.NoError(t, err)
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "team", Text: "Thanks"}, nil)
 	require.NoError(t, err)
 	assert.Len(t, fakes.core.runs, 1, "a running guide is not started again")
-	assert.Len(t, fakes.chorus.posted(), 2)
+	posts = fakes.chorus.posted()
+	require.Len(t, posts, 2)
+	assert.Equal(t, "@"+guide+" Thanks", posts[1].Text)
 }
 
 // TestSendMessageStartsTheGuideOnlyWhenNobodyAnswers covers who would answer
@@ -279,6 +345,106 @@ func TestSendMessageStartsTheGuideOnlyWhenNobodyAnswers(t *testing.T) {
 			require.NoError(t, err)
 			assert.Len(t, fakes.core.runs, test.starts)
 			assert.Len(t, fakes.chorus.posted(), 1)
+		})
+	}
+}
+
+// TestSendMessageStartsMentionedSkeptic posts a team-channel mention as the
+// registered Skeptic handle and starts that role only once across sends.
+func TestSendMessageStartsMentionedSkeptic(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	payload := &genhighbay.SendTeamMessagePayload{To: "team", Text: "@Skeptic review this rule"}
+	for range 2 {
+		message, err := server.SendMessage(userContext(server.state), payload, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "@"+teamName("skeptic", record.ID)+" review this rule", message.Text)
+	}
+	require.Equal(t, 1, len(fakes.core.runs))
+	assert.Equal(t, "skeptic", fakes.core.runs[0].Labels[labelRole])
+}
+
+// TestSendMessageBroadcastStartsRegisteredDesignRoles broadcasts to the
+// team and starts the Skeptic only when the role already belongs to it.
+func TestSendMessageBroadcastStartsRegisteredDesignRoles(t *testing.T) {
+	for _, name := range []string{"fresh team", "registered skeptic"} {
+		t.Run(name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			want := []string{"guide"}
+			if name == "registered skeptic" {
+				skeptic := teamName("skeptic", server.state.Record.ID)
+				_, err := registerTestAgent(server, skeptic, "skeptic", server.state.SkepticDir())
+				require.NoError(t, err)
+				want = append(want, "skeptic")
+			}
+			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+				To: "team", Text: "@all please read this",
+			}, nil)
+			require.NoError(t, err)
+			assert.Equal(t, "@all please read this", message.Text)
+			var started []string
+			for _, run := range fakes.core.runs {
+				started = append(started, run.Labels[labelRole])
+			}
+			assert.Equal(t, want, started)
+		})
+	}
+}
+
+// TestSendMessageRoutesChannelReplies keeps a reply addressed to a present
+// Chorus subscriber and uses the Architect when the reply cannot wake anyone.
+func TestSendMessageRoutesChannelReplies(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		subscribed bool
+		pinned     bool
+		model      *string
+		wakeGuide  bool
+	}{
+		{name: "reply to a builder", subscribed: true},
+		{name: "reply to a subscribed author's trimmed pin", subscribed: true, pinned: true},
+		{name: "reply to a person", subscribed: true, model: new("human"), wakeGuide: true},
+		{name: "reply to a departed builder", wakeGuide: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			record, _ := server.currentTeam()
+			builder, channel := "builder-1", "#"+record.Team
+			_, err := registerTestAgent(server, builder, "builder", t.TempDir())
+			require.NoError(t, err)
+			author := builder
+			if test.model != nil {
+				author = userHandle(record)
+			}
+			seq := 4
+			fakes.chorus.set(func(view *genchorus.SwarmView) {
+				conversation := &genchorus.Channel{Name: channel}
+				if test.pinned {
+					conversation.Pin = &genchorus.Pin{Seq: seq, Sender: author, Text: "A note"}
+				} else {
+					conversation.Messages = []*genchorus.Message{
+						{Seq: seq, Sender: author, Model: test.model, Text: "A note"},
+					}
+				}
+				view.Channels = []*genchorus.Channel{conversation}
+				if test.subscribed {
+					view.Agents = []*genchorus.Agent{{Handle: author, Channels: []string{channel}, Model: test.model}}
+				}
+			})
+			observeChorus(t, server, fakes)
+			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+				To: "team", Text: "Could you elaborate?", ReplyTo: &seq,
+			}, nil)
+			require.NoError(t, err)
+			assert.Equal(t, &seq, message.ReplyTo)
+			if test.wakeGuide {
+				assert.Equal(t, "@"+teamName("guide", record.ID)+" Could you elaborate?", message.Text)
+				require.Len(t, fakes.core.runs, 1)
+				assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
+				return
+			}
+			assert.Equal(t, "Could you elaborate?", message.Text)
+			assert.Zero(t, len(fakes.core.runs))
 		})
 	}
 }

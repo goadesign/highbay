@@ -40400,7 +40400,7 @@ paths:
             tags:
                 - highbay
             summary: send_team_message highbay
-            description: Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed), saving any attached files or screenshots into the project's isolated attachment folder so coding agents can read them directly. If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
+            description: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
             operationId: highbay#send_team_message
             requestBody:
                 description: Request body for send_team_message.
@@ -40520,7 +40520,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Chorus or herdr-core could not accept the message or start the guide.'
+                    description: 'team_unavailable: Chorus or herdr-core could not accept the message or start an addressed design agent.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -62085,7 +62085,7 @@ components:
                     minLength: 1
                 text:
                     type: string
-                    description: Plain-English or Markdown message text; may be empty when at least one attachment is supplied.
+                    description: Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), or an exact handle to address a project role. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.
                     example: n9i
                     maxLength: 3500
                 to:

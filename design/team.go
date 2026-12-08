@@ -175,7 +175,7 @@ var LiveTargetTrialRef = Type("LiveTargetTrialRef", func() {
 
 // SendTeamMessagePayload is the user's browser request to message the team or a specific role.
 var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
-	Description("User-authored message posted from the browser workspace to the project's Chorus channel or a specific role, starting the guide automatically when needed.")
+	Description("User-authored message posted from the browser workspace to the project's Chorus channel. Address it with a recipient, a role mention or a reply to a message from a present agent. A plain team message goes to the Architect.")
 	Attribute("to", String, "Recipient target: team posts to the primary #channel; guide, skeptic, builder, or test_writer mentions that role in the primary #channel.", func() {
 		Enum("team", "guide", "skeptic", "builder", "test_writer")
 		Default("guide")
@@ -183,7 +183,7 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 	Attribute("service_key", String, "Optional service slice key when targeting a specific multi-service builder worker.", func() {
 		MinLength(1)
 	})
-	Attribute("text", String, "Plain-English or Markdown message text; may be empty when at least one attachment is supplied.", func() {
+	Attribute("text", String, "Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), or an exact handle to address a project role. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.", func() {
 		MaxLength(3500)
 	})
 	Attribute("reply_to", Int, "Optional sequence number in the primary #channel being replied to.", func() { Minimum(1) })
@@ -303,10 +303,10 @@ func teamMethods() {
 		})
 	})
 	Method("send_team_message", func() {
-		Description("Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed), saving any attached files or screenshots into the project's isolated attachment folder so coding agents can read them directly. If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.")
+		Description("Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.")
 		Payload(SendTeamMessagePayload)
 		Result(TeamMessage)
-		Error("team_unavailable", ErrorResult, "Chorus or herdr-core could not accept the message or start the guide.")
+		Error("team_unavailable", ErrorResult, "Chorus or herdr-core could not accept the message or start an addressed design agent.")
 		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
 		Error("conflict", ErrorResult, "A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.")
 		Error("unprocessable", ErrorResult, "Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.")
