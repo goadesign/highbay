@@ -369,23 +369,33 @@ func (insp Inspection) UnsupportedError() error {
 			if insp.IncompleteAt != "" {
 				fmt.Fprintf(&out, " (limit reached at %s)", insp.IncompleteAt)
 			}
-			out.WriteString("; open Highbay directly in your Go module folder")
+			if len(insp.CandidateModules) > 0 {
+				paths := make([]string, 0, len(insp.CandidateModules))
+				for _, cand := range insp.CandidateModules {
+					paths = append(paths, cand.RelDir)
+				}
+				fmt.Fprintf(&out, "; found Go module(s) at %s: open Highbay inside the Go module folder you want to work on", strings.Join(paths, ", "))
+			}
 		}
 	case ClassNotGo:
-		fmt.Fprintf(&out, "%s is not a Go backend project", insp.Directory)
 		switch {
 		case insp.HasFinding(FindingUnreadableGoMod):
 			if f, ok := insp.FindingByCode(FindingUnreadableGoMod); ok {
-				fmt.Fprintf(&out, " (%s)", f.Detail)
+				fmt.Fprintf(&out, "%s has an unreadable go.mod (%s)", insp.Directory, f.Detail)
+			} else {
+				fmt.Fprintf(&out, "%s has an unreadable go.mod", insp.Directory)
 			}
 		case insp.EnclosingModuleDir != "":
-			fmt.Fprintf(&out, " (this folder is inside the Go module at %s; open Highbay from that module root instead)", insp.EnclosingModuleDir)
+			fmt.Fprintf(&out, "%s is inside the Go module at %s; open Highbay from that module root instead", insp.Directory, insp.EnclosingModuleDir)
 		case insp.HasFinding(FindingMissingGoMod):
-			out.WriteString(" (found Go source files here without a go.mod; initialize and commit go.mod first)")
-		case len(insp.NonGoEcosystems) > 0:
-			fmt.Fprintf(&out, " (detected %s)", strings.Join(insp.NonGoEcosystems, ", "))
-		case insp.Module != nil && insp.Module.RootGoFileCount == 0:
-			out.WriteString(" (go.mod exists here, but this module contains no non-test Go source files)")
+			fmt.Fprintf(&out, "%s contains Go source files without a go.mod; initialize and commit go.mod first", insp.Directory)
+		default:
+			fmt.Fprintf(&out, "%s is not a Go backend project", insp.Directory)
+			if len(insp.NonGoEcosystems) > 0 {
+				fmt.Fprintf(&out, " (detected %s)", strings.Join(insp.NonGoEcosystems, ", "))
+			} else if insp.Module != nil && insp.Module.RootGoFileCount == 0 {
+				out.WriteString(" (go.mod exists here, but this module contains no non-test Go source files)")
+			}
 		}
 		if insp.HasFinding(FindingMissingGoMod) && len(insp.NonGoEcosystems) > 0 {
 			fmt.Fprintf(&out, "; also detected %s", strings.Join(insp.NonGoEcosystems, ", "))

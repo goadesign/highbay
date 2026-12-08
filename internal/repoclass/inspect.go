@@ -736,9 +736,15 @@ func analyzeRootGoSources(
 // populateFindings appends all orthogonal readiness findings for a Go module.
 func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 	if len(analysis.unreadableFiles) > 0 {
+		where := ""
+		remedy := "fix or remove those files before Highbay can classify this module."
+		if insp.Source == SourceCommittedTree {
+			where = " in the committed tree"
+			remedy = "fix or remove those files and commit before Highbay can classify this module."
+		}
 		addFinding(insp, FindingUnreadableGoFile, SeverityBlocker,
 			"Go source files could not be read or parsed",
-			fmt.Sprintf("Could not read or parse %s; fix or remove those files before Highbay can classify this module.", formatBoundedList(analysis.unreadableFiles, 5)))
+			fmt.Sprintf("Could not read or parse %s%s; %s", formatBoundedList(analysis.unreadableFiles, 5), where, remedy))
 	}
 	if !insp.ScanComplete && (analysis.limitHit || len(analysis.unreadableFiles) == 0) {
 		addFinding(insp, FindingScanIncomplete, SeverityBlocker,

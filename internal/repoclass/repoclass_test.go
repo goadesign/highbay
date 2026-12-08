@@ -160,7 +160,8 @@ func TestInspectNotGoAndCandidateModules(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, SeverityBlocker, f.Severity)
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
-		assert.Contains(t, insp.UnsupportedError().Error(), "go.mod")
+		assert.Contains(t, insp.UnsupportedError().Error(), "contains Go source files without a go.mod")
+		assert.NotContains(t, insp.UnsupportedError().Error(), "is not a Go backend project")
 	})
 
 	t.Run("working tree go test file without go.mod is not_go", func(t *testing.T) {
@@ -219,7 +220,8 @@ func TestInspectNotGoAndCandidateModules(t *testing.T) {
 		assert.True(t, insp.HasFinding(FindingMissingGoMod))
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
 		assert.Contains(t, insp.UnsupportedError().Error(), realRoot)
-		assert.Contains(t, insp.UnsupportedError().Error(), "inside the Go module at")
+		assert.Contains(t, insp.UnsupportedError().Error(), "is inside the Go module at")
+		assert.NotContains(t, insp.UnsupportedError().Error(), "is not a Go backend project")
 	})
 
 	t.Run("git lacking --no-lazy-fetch returns an explicit error instead of falling back", func(t *testing.T) {
@@ -296,6 +298,7 @@ var _ = API("broken", func(
 		require.True(t, ok)
 		assert.Equal(t, SeverityBlocker, f.Severity)
 		assert.Contains(t, f.Detail, "design/design.go")
+		assert.Contains(t, f.Detail, "committed tree")
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
 		assert.Contains(t, insp.UnsupportedError().Error(), "design/design.go")
 	})
@@ -343,6 +346,8 @@ var _ = API("broken", func(
 		require.True(t, ok)
 		assert.Equal(t, SeverityBlocker, f.Severity)
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
+		assert.Contains(t, insp.UnsupportedError().Error(), "cmd/api/main.go")
+		assert.NotContains(t, insp.UnsupportedError().Error(), "open Highbay directly")
 	})
 }
 
