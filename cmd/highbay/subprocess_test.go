@@ -52,6 +52,7 @@ func testProjectRuntimeAt(directory string) projectRuntime {
 		removeTerminal: func(context.Context, string) error {
 			return errors.New("default tests cannot remove real project terminals")
 		},
+		stopHerdr: func(context.Context) (herdrDownClient, error) { return nil, nil },
 		openViews: func(context.Context, string) error {
 			return errors.New("default tests cannot open real project views")
 		},

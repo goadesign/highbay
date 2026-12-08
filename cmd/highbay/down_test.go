@@ -183,8 +183,8 @@ func TestDownStopsProjectServersManagedTerminalsAndCompanionsInOrder(t *testing.
 		"hc.list:all",
 		"hc.kill:t1",
 		"hc.rm:t1",
-		"hc.rm:t2",
 		"hc.rm:t3",
+		"hc.rm:t2",
 		"hc.rm:t4",
 		"chorus.status",
 		"stop:chorus down",
@@ -674,6 +674,61 @@ func TestDownContinuesAcrossProjectsAndWithholdsSharedStopOnDamagedProject(t *te
 	require.NoError(t, err)
 	assert.True(t, stoppedA)
 	require.NoError(t, <-doneA)
+}
+
+// TestDownPreservesAProjectThatRestartsBeforeTerminalCleanup starts a second
+// server after down has checked the project, before down looks at Herdr.
+func TestDownPreservesAProjectThatRestartsBeforeTerminalCleanup(t *testing.T) {
+	isolateServeWorkspace(t)
+	isolateProviderFamilies(t)
+	state, err := fixtureProjectState("")
+	require.NoError(t, err)
+	rt := testProjectRuntime()
+	bindFixtureTeamEffects(&rt)
+	done := make(chan error, 1)
+	started := false
+	t.Cleanup(func() {
+		if !started {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		assert.NoError(t, projectClient(state).Stop(ctx))
+		select {
+		case err := <-done:
+			assert.NoError(t, err)
+		case <-ctx.Done():
+			t.Error("the restarted project did not stop")
+		}
+	})
+
+	var events []string
+	agent := hc.Terminal{
+		Address: "t1", State: hc.StateLive,
+		Labels: map[string]string{"highbay.project": state.Record.ID, "highbay.managed": "true"},
+	}
+	core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{agent}}
+	deps := downDependencies{
+		findCompanion: func(name string) (string, bool, error) { return name, true, nil },
+		dialHerdr: func(ctx context.Context, _ string, _ []string) (herdrDownClient, error) {
+			started = true
+			go func() { done <- rt.serve(state.Dir) }()
+			_, err := waitForRunning(ctx, state)
+			return core, err
+		},
+		probeChorusStatus: func(context.Context, []string, string) ([]byte, string, error) {
+			return nil, "", errors.New("down checked Chorus after the project restarted")
+		},
+		stopCompanion: func(context.Context, string, []string, io.Writer, ...string) error {
+			t.Error("down stopped a shared service while the project was running")
+			return nil
+		},
+	}
+	var stdout bytes.Buffer
+	err = rt.downWith(t.Context(), false, &stdout, deps)
+	assert.ErrorContains(t, err, "project restarted during shutdown")
+	assert.Equal(t, []hc.Terminal{agent}, core.terminals)
+	assert.NotContains(t, stdout.String(), "Highbay is down.")
 }
 
 // TestDownCLIUsageAndDeletedProjectDirectory covers CLI flag parsing, relative

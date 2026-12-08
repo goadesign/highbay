@@ -14,7 +14,6 @@ import (
 
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
-	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 )
 
@@ -77,13 +76,9 @@ func (runtime projectRuntime) readProjectStatus(ctx context.Context) (*genprojec
 	if state.Record.ID == "" {
 		return nil, nil
 	}
-	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
-	if err != nil || !inUse {
+	client, err := runningProjectClient(ctx, state)
+	if err != nil || client == nil {
 		return nil, err
-	}
-	client := projectClient(state)
-	if _, err := confirmProject(ctx, state, client); err != nil {
-		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
 	}
 	return client.Status(ctx)
 }

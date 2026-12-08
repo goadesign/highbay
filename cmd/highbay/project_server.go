@@ -49,6 +49,8 @@ type projectRuntime struct {
 	waitTerminal   func(context.Context, string) (bool, error)
 	readTerminal   func(context.Context, string) (string, error) // an ended terminal's text, before removal
 	removeTerminal func(context.Context, string) error
+	// stopHerdr opens the local Core connection used for explicit project shutdown.
+	stopHerdr func(context.Context) (herdrDownClient, error)
 	// listen binds only the saved project address; tests observe the actual close boundary.
 	listen func(string, string) (net.Listener, error)
 	// teamDependencies binds the server login environment and accepted-work lifetime; its
@@ -96,6 +98,7 @@ func productionProjectRuntime() projectRuntime {
 		configRoot:       os.UserConfigDir,
 		preflight:        preflightProjectStart,
 		teamDependencies: projectTeamDependencies,
+		stopHerdr:        dialHerdrForProjectStop,
 		startTerminal: func(ctx context.Context, state *project.State) (string, error) {
 			return startProjectTerminal(ctx, state, projectHerdrProgram)
 		},
@@ -459,74 +462,6 @@ func skipEscapeSequence(text string, i int) int {
 		i++
 	}
 	return i
-}
-
-// stop authenticates the current project and waits until ordered cleanup releases the store.
-func (runtime projectRuntime) stop(args []string, stdout io.Writer) error {
-	fs := flag.NewFlagSet("stop", flag.ContinueOnError)
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() != 0 {
-		return errors.New("stop takes no arguments")
-	}
-	state, err := runtime.discover()
-	if err != nil {
-		return err
-	}
-	if state.Record.ID == "" {
-		return errors.New("this folder has no Highbay project")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	stopped, err := runtime.stopState(ctx, state)
-	if err != nil {
-		return err
-	}
-	if !stopped {
-		_, err = fmt.Fprintln(stdout, "Highbay is stopped.")
-		return err
-	}
-	_, err = fmt.Fprintln(stdout, "Highbay stopped.")
-	return err
-}
-
-// stopState stops state's running project server in order under its start lock,
-// returning true when a running server was stopped and false when none was running.
-func (runtime projectRuntime) stopState(ctx context.Context, state *project.State) (stopped bool, err error) {
-	lock, err := state.StartLock(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer func() { err = errors.Join(err, lock.Close()) }()
-	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
-	if err != nil {
-		return false, err
-	}
-	if !inUse {
-		return false, nil
-	}
-	client := projectClient(state)
-	if _, err := confirmProject(ctx, state, client); err != nil {
-		return false, fmt.Errorf("%s: %w", projectHolder(state), err)
-	}
-	if err := client.Stop(ctx); err != nil {
-		return false, err
-	}
-	for {
-		held, err := controlplane.CardStoreInUse(state.CardsDir())
-		if err != nil {
-			return false, err
-		}
-		if !held {
-			return true, nil
-		}
-		select {
-		case <-ctx.Done():
-			return false, fmt.Errorf("server has not finished stopping: %w", ctx.Err())
-		case <-time.After(25 * time.Millisecond):
-		}
-	}
 }
 
 // projectHolder describes a held lock without claiming the listener is ready.

@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
 )
@@ -89,7 +90,7 @@ func stopHighbayTerminals(
 	ctx context.Context,
 	client herdrDownClient,
 	allProjectsStopped bool,
-	stoppedProjects map[string]bool,
+	stoppedProjects []*project.State,
 	highbayTeams map[string]bool,
 ) error {
 	listCtx, cancelList := context.WithTimeout(ctx, companionProbeTimeout)
@@ -98,39 +99,111 @@ func stopHighbayTerminals(
 	if err != nil {
 		return fmt.Errorf("list Highbay terminals in Herdr Core: %w", err)
 	}
-	liveUnstoppedServers := make(map[string]bool)
+	projectTerminals := make(map[string][]hc.Terminal, len(stoppedProjects))
+	for _, state := range stoppedProjects {
+		projectTerminals[state.Record.ID] = nil
+	}
+	liveServers := make(map[string]bool)
 	for _, term := range listed {
 		if !isLocalHerdrTerminal(term.Address) || term.State != hc.StateLive {
 			continue
 		}
-		if serverProject := term.Labels["highbay_project"]; serverProject != "" && !stoppedProjects[serverProject] {
-			liveUnstoppedServers[serverProject] = true
+		if id := term.Labels["highbay_project"]; id != "" {
+			liveServers[id] = true
 		}
 	}
+	var finishedOrphans []hc.Terminal
 	for _, term := range listed {
-		if !isLocalHerdrTerminal(term.Address) ||
-			!shouldStopHighbayTerminal(term, allProjectsStopped, stoppedProjects, liveUnstoppedServers) {
+		if !isLocalHerdrTerminal(term.Address) {
 			continue
+		}
+		serverProject := term.Labels["highbay_project"]
+		id := serverProject
+		if id == "" {
+			id = managedAgentProject(term)
+		}
+		if id == "" {
+			continue
+		}
+		if owned, found := projectTerminals[id]; found {
+			projectTerminals[id] = append(owned, term)
+		} else if allProjectsStopped && term.State == hc.StateFinished && (serverProject != "" || !liveServers[id]) {
+			finishedOrphans = append(finishedOrphans, term)
+		}
+	}
+
+	var errs []error
+	for _, state := range stoppedProjects {
+		if err := cleanStoppedProjectTerminals(ctx, state, client, projectTerminals[state.Record.ID], highbayTeams); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	for _, term := range finishedOrphans {
+		if _, err := removeHighbayTerminal(ctx, client, term); err != nil {
+			return err
 		}
 		if swarm := term.Labels["chorus.swarm"]; swarm != "" {
 			highbayTeams[swarm] = true
 		}
-		if term.State == hc.StateLive {
-			killCtx, cancelKill := context.WithTimeout(ctx, companionProbeTimeout)
-			_, killErr := client.Kill(killCtx, term.Address)
-			cancelKill()
-			if killErr != nil && !errors.Is(killErr, hc.ErrNotFound) && !errors.Is(killErr, hc.ErrFinished) {
-				return fmt.Errorf("stop Highbay terminal %s: %w", term.Address, killErr)
-			}
-		}
-		rmCtx, cancelRm := context.WithTimeout(ctx, companionProbeTimeout)
-		rmErr := client.Remove(rmCtx, term.Address)
-		cancelRm()
-		if rmErr != nil && !errors.Is(rmErr, hc.ErrNotFound) {
-			return fmt.Errorf("remove Highbay terminal %s: %w", term.Address, rmErr)
-		}
 	}
 	return nil
+}
+
+// cleanStoppedProjectTerminals rechecks the project before acting on down's
+// terminal list. A restart may have acquired its card store since stop.
+func cleanStoppedProjectTerminals(
+	ctx context.Context, state *project.State, client herdrDownClient,
+	terminals []hc.Terminal, highbayTeams map[string]bool,
+) (err error) {
+	ctx, cancel := context.WithTimeout(ctx, projectStopTimeout)
+	defer cancel()
+	lock, err := state.StartLock(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
+	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() error {
+		for _, term := range terminals {
+			if _, err := removeHighbayTerminal(ctx, client, term); err != nil {
+				return err
+			}
+			if swarm := term.Labels["chorus.swarm"]; swarm != "" {
+				highbayTeams[swarm] = true
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("clean up terminals for %s: %w", state.Record.Directory, err)
+	}
+	if !idle {
+		return fmt.Errorf("project restarted during shutdown: %s. Retry highbay down after concurrent starts finish", state.Record.Directory)
+	}
+	return nil
+}
+
+// removeHighbayTerminal ends a live terminal before removing its record.
+// It reports whether this call ended the program.
+func removeHighbayTerminal(ctx context.Context, client herdrDownClient, term hc.Terminal) (bool, error) {
+	ended := false
+	if term.State == hc.StateLive {
+		killCtx, cancelKill := context.WithTimeout(ctx, companionProbeTimeout)
+		_, err := client.Kill(killCtx, term.Address)
+		cancelKill()
+		if err != nil && !errors.Is(err, hc.ErrNotFound) && !errors.Is(err, hc.ErrFinished) {
+			return false, fmt.Errorf("stop Highbay terminal %s: %w", term.Address, err)
+		}
+		ended = err == nil
+	}
+	rmCtx, cancelRm := context.WithTimeout(ctx, companionProbeTimeout)
+	defer cancelRm()
+	if err := client.Remove(rmCtx, term.Address); err != nil && !errors.Is(err, hc.ErrNotFound) {
+		return ended, fmt.Errorf("remove Highbay terminal %s: %w", term.Address, err)
+	}
+	return ended, nil
 }
 
 // listLiveLocalHerdrTerminals returns live terminals on this machine.
@@ -146,30 +219,12 @@ func listLiveLocalHerdrTerminals(ctx context.Context, client herdrDownClient) ([
 	}), nil
 }
 
-// shouldStopHighbayTerminal reports whether term is a Highbay-owned terminal
-// eligible for cleanup. Live Highbay server and role terminals are killed only
-// when their project is in stoppedProjects; finished orphans are removed once
-// all discoverable projects stopped cleanly and no live unstopped server owns them.
-func shouldStopHighbayTerminal(
-	term hc.Terminal,
-	allProjectsStopped bool,
-	stoppedProjects map[string]bool,
-	liveUnstoppedServers map[string]bool,
-) bool {
-	if serverProject := term.Labels["highbay_project"]; serverProject != "" {
-		if stoppedProjects[serverProject] {
-			return true
-		}
-		return allProjectsStopped && term.State == hc.StateFinished
-	}
+// managedAgentProject returns the owner of a Highbay-launched agent terminal.
+func managedAgentProject(term hc.Terminal) string {
 	if term.Labels["highbay.managed"] != "true" {
-		return false
+		return ""
 	}
-	projectID := term.Labels["highbay.project"]
-	if stoppedProjects[projectID] {
-		return true
-	}
-	return allProjectsStopped && term.State == hc.StateFinished && !liveUnstoppedServers[projectID]
+	return term.Labels["highbay.project"]
 }
 
 // isLocalHerdrTerminal reports whether address names a terminal on this machine
@@ -554,10 +609,9 @@ func (runtime projectRuntime) downWith(
 		if hcPrepareErr != nil {
 			hcPrepareErr = fmt.Errorf("connect to Herdr Core: %w", hcPrepareErr)
 		} else {
-			hcPrepareErr = stopHighbayTerminals(ctx, hcClient, projectErr == nil, stoppedProjects, highbayTeams)
-			if hcPrepareErr != nil || projectErr != nil {
-				hcPrepareErr = errors.Join(hcPrepareErr, hcClient.Close())
-				hcClient = nil
+			terminalErr := stopHighbayTerminals(ctx, hcClient, projectErr == nil, stoppedProjects, highbayTeams)
+			if terminalErr != nil || projectErr != nil {
+				return errors.Join(projectErr, terminalErr, hcClient.Close())
 			}
 		}
 	}
@@ -626,8 +680,8 @@ func (runtime projectRuntime) downWith(
 // projects if an entry is damaged or fails to stop.
 func (runtime projectRuntime) stopAllProjects(
 	ctx context.Context, out io.Writer,
-) (map[string]bool, map[string]bool, string, error) {
-	stopped := make(map[string]bool)
+) ([]*project.State, map[string]bool, string, error) {
+	var stopped []*project.State
 	teams := make(map[string]bool)
 	root, err := runtime.operatorRootCandidate("")
 	if err != nil {
@@ -657,7 +711,7 @@ func (runtime projectRuntime) stopAllProjects(
 			errs = append(errs, fmt.Errorf("stop project server for %s: %w", state.Record.Directory, stopErr))
 			continue
 		}
-		stopped[state.Record.ID] = true
+		stopped = append(stopped, state)
 		if wasStopped {
 			if _, err := fmt.Fprintf(out, "Stopped Highbay project server for %s.\n", state.Record.Directory); err != nil {
 				errs = append(errs, err)

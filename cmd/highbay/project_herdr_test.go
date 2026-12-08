@@ -1,6 +1,6 @@
 //go:build herdr
 
-// This file proves the project server's real parentless Herdr lifetime without starting an agent or model.
+// This file proves the project server's and managed terminals' real Herdr lifetimes.
 package main
 
 import (
@@ -21,6 +21,7 @@ import (
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	herdr "github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,7 +38,8 @@ func init() {
 	}
 }
 
-// TestHC isolates the Herdr core, starts only the real server, and cleans up exact terminals.
+// TestHC isolates Herdr Core and uses inert programs to check which terminals
+// stop, survive a server crash, or remain outside the project's ownership.
 func TestHC(t *testing.T) {
 	if testing.Short() {
 		t.Skip("real isolated Herdr server lifecycle")
@@ -80,6 +82,7 @@ func TestHC(t *testing.T) {
 	require.NoError(t, os.Mkdir(workspace, 0o700))
 	t.Chdir(workspace)
 	var terminals []string
+	var fixtureTerminals []string
 	var current *project.State
 	callerTerminal := ""
 	coreStarted := false
@@ -114,6 +117,19 @@ func TestHC(t *testing.T) {
 				raw, getErr := isolatedHerdr(hc, "get", "--json", id)
 				assert.NoError(t, getErr)
 				assert.True(t, strings.Contains(string(raw), `"finished"`), "owned terminal must have ended")
+			}
+			_, removeErr := isolatedHerdr(hc, "rm", "--json", id)
+			assert.NoError(t, removeErr)
+		}
+		for _, id := range fixtureTerminals {
+			raw, getErr := isolatedHerdr(hc, "get", "--json", id)
+			if getErr != nil {
+				continue
+			}
+			var terminal herdr.Terminal
+			if assert.NoError(t, json.Unmarshal(raw, &terminal)) && terminal.State == herdr.StateLive {
+				_, killErr := isolatedHerdr(hc, "kill", "--json", id)
+				assert.NoError(t, killErr)
 			}
 			_, removeErr := isolatedHerdr(hc, "rm", "--json", id)
 			assert.NoError(t, removeErr)
@@ -166,6 +182,11 @@ func TestHC(t *testing.T) {
 	state, err := discoverProject()
 	require.NoError(t, err)
 	client := projectClient(state)
+	startFixture := func(labels ...string) string {
+		address := startHCShutdownFixture(t, hc, workspace, labels...)
+		fixtureTerminals = append(fixtureTerminals, address)
+		return address
+	}
 	launch := func(ctx context.Context, state *project.State) (string, error) {
 		terminal, err := startProjectTerminal(ctx, state, func() (string, error) { return hc, nil })
 		return "the project server in Herdr terminal " + terminal, err
@@ -205,8 +226,21 @@ func TestHC(t *testing.T) {
 	}
 	assertAgentGuidance(t, state, string(credential))
 	originalPort := state.Record.Port
-	// The launching CLI call has returned and no parent owns the server terminal.
-	require.NoError(t, client.Stop(ctx))
+	// The explicit CLI stop drains the server and ends its managed role, while
+	// a user-attached terminal and a different project's role keep running.
+	owned := startFixture("highbay.project="+state.Record.ID, "highbay.managed=true")
+	attached := startFixture("highbay.project=" + state.Record.ID)
+	other := startFixture("highbay.project=another-project", "highbay.managed=true")
+	var stopOut bytes.Buffer
+	require.NoError(t, runWithRuntime([]string{"stop"}, &stopOut, herdrTestRuntime()))
+	assert.Equal(t, "Highbay stopped. Ended 1 agent.\n", stopOut.String())
+	assertHCTerminalStates(t, hc, map[string]string{owned: "", attached: herdr.StateLive, other: herdr.StateLive})
+	for _, address := range []string{attached, other} {
+		_, err := isolatedHerdr(hc, "kill", "--json", address)
+		require.NoError(t, err)
+		_, err = isolatedHerdr(hc, "rm", "--json", address)
+		require.NoError(t, err)
+	}
 	waitForStoreRelease(t, state)
 	_, err = state.ReadRunning()
 	assert.ErrorIs(t, err, os.ErrNotExist)
@@ -239,6 +273,7 @@ func TestHC(t *testing.T) {
 	assertManagementRefused(t, second, previousManagement, true)
 	assertAgentGuidance(t, second, string(credential))
 	// An outright kill is recovery through a free store lock and stale record, never called graceful.
+	survivor := startFixture("highbay.project="+state.Record.ID, "highbay.managed=true")
 	require.NotEqual(t, os.Getpid(), restarted.PID)
 	require.NoError(t, syscall.Kill(restarted.PID, syscall.SIGKILL))
 	waitForStoreRelease(t, second)
@@ -254,6 +289,22 @@ func TestHC(t *testing.T) {
 	assertManagementRefused(t, third, restarted.ManagementCredential, true)
 	assert.Equal(t, originalPort, third.Record.Port)
 	assertAgentGuidance(t, third, string(credential))
+	assertHCTerminalStates(t, hc, map[string]string{survivor: herdr.StateLive})
+
+	// An explicit CLI stop also reaps a surviving managed agent when there is
+	// no project server to contact.
+	require.NoError(t, client.Stop(ctx))
+	waitForStoreRelease(t, third)
+	assertHCUpdateKeepsTerminal(t, ctx, third, hc, survivor)
+	stopOut.Reset()
+	require.NoError(t, runWithRuntime([]string{"stop"}, &stopOut, herdrTestRuntime()))
+	assert.Equal(t, "Highbay is stopped. Ended 1 agent.\n", stopOut.String())
+	assertHCTerminalStates(t, hc, map[string]string{survivor: ""})
+	_, _, err = attachOrStartProject(ctx, third, launch)
+	require.NoError(t, err)
+	running, err = third.ReadRunning()
+	require.NoError(t, err)
+	terminals = append(terminals, running.Terminal)
 
 	// Exercise `highbay down` against the real isolated Herdr Core (omitting host Chorus):
 	// it stops the running server in order, removes all Highbay server terminals, and
@@ -287,6 +338,81 @@ func TestHC(t *testing.T) {
 	coreStarted = false
 	current = nil
 	terminals = nil
+}
+
+// assertHCUpdateKeepsTerminal sends an update through the management client.
+// It tests the old server's actual shutdown and substitutes only the install
+// and exec, so the isolated Core still holds the real managed terminal.
+func assertHCUpdateKeepsTerminal(
+	t *testing.T, ctx context.Context, state *project.State, program, address string,
+) {
+	t.Helper()
+	replacing := errors.New("fixture reached the replacement process")
+	rt := herdrTestRuntime()
+	rt.updates = func() (project.UpdateDependencies, error) {
+		return project.UpdateDependencies{
+			Version:       "v0.5.0",
+			CanAutoUpdate: func() (bool, string) { return true, "" },
+			Install: func(context.Context, string) (string, func() error, error) {
+				return "/path/to/fixture-highbay", func() error { return nil }, nil
+			},
+			Prepare: func(context.Context, string) error { return nil },
+		}, nil
+	}
+	rt.replaceProcess = func(string, []string, []string) error { return replacing }
+	done := make(chan error, 1)
+	go func() { done <- rt.serve(state.Dir) }()
+	_, err := waitForRunning(ctx, state)
+	require.NoError(t, err)
+	client := projectClient(state)
+	result, err := client.ApplyUpdate(ctx, &genproject.ApplyUpdatePayload{Version: "v0.5.1"})
+	if err != nil {
+		err = errors.Join(err, client.Stop(ctx))
+	}
+	select {
+	case stopped := <-done:
+		require.ErrorIs(t, stopped, replacing)
+	case <-ctx.Done():
+		t.Fatal("the updating server did not finish shutdown", err)
+	}
+	require.NoError(t, err)
+	assert.Equal(t, "restarting", result.Status)
+	assertHCTerminalStates(t, program, map[string]string{address: herdr.StateLive})
+}
+
+// startHCShutdownFixture runs an inert program in the isolated Core and
+// returns the address the caller checks and cleans up.
+func startHCShutdownFixture(t *testing.T, program, folder string, labels ...string) string {
+	t.Helper()
+	args := []string{"run", "--json", "--no-parent", "--no-notify", "--bg", "--cwd", folder}
+	for _, label := range labels {
+		args = append(args, "--label", label)
+	}
+	raw, err := isolatedHerdr(program, append(args, "--", "/bin/sleep", "120")...)
+	require.NoError(t, err)
+	var terminal herdr.Terminal
+	require.NoError(t, json.Unmarshal(raw, &terminal))
+	require.NotEmpty(t, terminal.Address)
+	return terminal.Address
+}
+
+// assertHCTerminalStates checks which fixture terminals still exist and run.
+// An empty wanted state requires the address to be absent.
+func assertHCTerminalStates(t *testing.T, program string, want map[string]string) {
+	t.Helper()
+	raw, err := isolatedHerdr(program, "ls", "--json", "--all")
+	require.NoError(t, err)
+	var listed struct {
+		Terminals []herdr.Terminal `json:"terminals"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &listed))
+	states := make(map[string]string, len(listed.Terminals))
+	for _, terminal := range listed.Terminals {
+		states[terminal.Address] = terminal.State
+	}
+	for address, state := range want {
+		assert.Equal(t, state, states[address], address)
+	}
 }
 
 // isolatedHerdr bounds each command and inherits the test's unique session and scratch XDG environment.

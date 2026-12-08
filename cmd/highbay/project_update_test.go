@@ -99,6 +99,10 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		}
 	)
 	runtime := testProjectRuntime()
+	runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
+		t.Error("in-place update tried to sweep managed agent terminals")
+		return nil, nil
+	}
 	// held is closed once the server holds the page's waiting read;
 	// endedAfterStop then says whether that read outlasted the stop's start.
 	held, endedAfterStop := make(chan struct{}), make(chan bool, 1)

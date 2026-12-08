@@ -42,7 +42,7 @@ func buildTeam(t *testing.T, server *Server) (builder, tests string) {
 // TestStartAgentsStartsMissingWorkers follows one start: each worker with
 // work gets a terminal of its own, in its folder, with the labels the team
 // and Chorus follow, the chosen agent's command line and the login
-// environment; a second start leaves the running agents alone.
+// environment. A new server leaves the running agents alone.
 func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	server, fakes := teamServer(t)
 	builder, tests := buildTeam(t, server)
@@ -73,9 +73,21 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	assert.Equal(t, record.Team, server.state.Record.Team, "the team name is saved at its first use")
 	assert.NotContains(t, server.state.Record.SavedChoices, "builder", "a default launch saves no explicit preference")
 
-	_, err = server.StartAgents(userContext(server.state), nil)
+	// Remove all process-local observations while retaining the saved team
+	// and the two terminals in Herdr.
+	require.NoError(t, server.Close())
+	stateDir, err := filepath.EvalSymlinks(server.state.Dir)
 	require.NoError(t, err)
-	assert.Len(t, fakes.core.runs, 2, "running agents are not started again")
+	state, err := Open(stateDir)
+	require.NoError(t, err)
+	restarted, err := NewServer(state, func() {}, server.team.dependencies)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, restarted.Close()) })
+	fixtureAssignments(restarted, true)
+	_, err = restarted.StartAgents(userContext(state), nil)
+	require.NoError(t, err)
+	assert.Len(t, fakes.core.runs, 2, "the new server reuses both running worker terminals")
+	assert.Empty(t, fakes.core.kills, "reopening a project ends no running worker")
 }
 
 // TestStartAgentsReplacesWhatIsLeftOfARole checks that an ended agent's

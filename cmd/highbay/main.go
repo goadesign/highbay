@@ -79,7 +79,7 @@ Commands:
   update          check for or install a published Highbay release
   init            create a blank service and its evaluator suite (-example: a worked example)
   status          read this project's running server, checkpoint and team status
-  stop            stop this project's server in order
+  stop            stop this project's server and the agents Highbay launched for it
   verification    set, show or remove this project's verification settings
   promotion       set, show or remove this project's promotion settings
 
