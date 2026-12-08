@@ -16,6 +16,7 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   "presentation" | "highlightedKeys" | "dimUnhighlighted" | "diffMarks" | "proposed"> {
   scope: string;
   viewKey: string;
+  embedded?: boolean;
   snapshot: Pick<StudioSnapshot, "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision">;
   exportAgreed?: AgreedDiagramExport;
   address: (position: DesignPosition) => WorkspaceAddress;
@@ -31,10 +32,12 @@ export function DesignDiagram(props: DesignDiagramProps) {
     {...props} />;
 }
 
-function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrangement, exportAgreed, ...props }: DesignDiagramProps) {
+function FittedDiagram({ scope, embedded = false, snapshot, address, onNavigate, selection, arrangement, exportAgreed, ...props }: DesignDiagramProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const viewer = useRef<ModelViewerHandle | null>(null);
-  const [mode, setMode] = useState<"fit" | "compact" | "details">(arrangement?.editing ? "details" : "fit");
+  const [mode, setMode] = useState<"fit" | "compact" | "details">(
+    arrangement?.editing ? "details" : embedded ? "compact" : "fit",
+  );
   const [ready, setReady] = useState(false);
   const [smallNames, setSmallNames] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -66,7 +69,7 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
         setReady(true);
         if (!compact && !sequence) observer.disconnect();
       }
-      if (compact || sequence) setSmallNames(diagramNamesBelow(stage, 6));
+      if (compact || sequence) setSmallNames(diagramNamesBelow(stage, 3.5));
     };
     const observer = new MutationObserver(measure);
     observer.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ["transform"] });
@@ -112,23 +115,27 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
 
   return (
     <figure className="ui-design-diagram" aria-label={scope}>
-      <figcaption>{scope}</figcaption>
-      <div className="workspace-actions">
-        {mode === "fit" || sequence || arrangement?.editing ? null : (
-          <Button variant="ghost" aria-pressed={mode === "details"} onClick={() => {
-            setReady(false);
-            setMode(compact ? "details" : "compact");
-          }}>Full details</Button>
-        )}
-        <Button variant="ghost" disabled={!ready || exporting} onClick={() => void download()}>
-          {exporting ? "Preparing SVG…" : "Download SVG"}
-        </Button>
-      </div>
+      {embedded ? null : (
+        <>
+          <figcaption>{scope}</figcaption>
+          <div className="workspace-actions">
+            {mode === "fit" || sequence || arrangement?.editing ? null : (
+              <Button variant="ghost" aria-pressed={mode === "details"} onClick={() => {
+                setReady(false);
+                setMode(compact ? "details" : "compact");
+              }}>Full details</Button>
+            )}
+            <Button variant="ghost" disabled={!ready || exporting} onClick={() => void download()}>
+              {exporting ? "Preparing SVG…" : "Download SVG"}
+            </Button>
+          </div>
+        </>
+      )}
       {(compact || sequence) && smallNames && record === undefined && service === undefined ? <p>Zoom or select to read names</p> : null}
       <div className="ui-design-diagram-stage" ref={host}>
         <ModelViewer {...props} modelJson={snapshot.model_json} key={mode} ref={viewer} icons={false} nameOnly={compact}
           selectedKey={selectedKey ?? null} onSelect={(key) => select(key ?? undefined)}
-          minimumTextSize={compact || sequence ? 6 : undefined} minimumMarkedStrokeWidth={1.5}
+          minimumTextSize={compact || sequence ? 3.5 : undefined} minimumMarkedStrokeWidth={1.5}
           layoutJson={useArrangement ? arrangement.saved : undefined}
           onSaveLayout={captureArrangement === undefined ? undefined : (view, layout) => {
             captureArrangement(view, JSON.stringify(layout));

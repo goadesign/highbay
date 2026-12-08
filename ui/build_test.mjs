@@ -299,6 +299,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     ["src/styles/second.css", ".panel { margin: 0; }", /is already owned by styles\/index\.css/],
     ["src/styles/unlayered.css", "/* orphan sheet */", /import \.\/unlayered\.css with an explicit layer/],
     ["src/styles/bloated.css", "\n".repeat(760), /split stylesheets before 750 lines/],
+    ["src/bloated.tsx", "\n".repeat(1005), /split TypeScript modules before 1000 lines/],
     [feature, "const view = <button />;", /render button through a shared control/],
     [feature, "const view = <main />;", /render main through a shared control/],
     [feature, 'const view = <Button className="panel" />;', /choose a typed variant/],
@@ -326,4 +327,38 @@ test("the workspace architecture check rejects broken imports, controls, and sty
   assert.throws(check, /document Unknown/);
   write("src/ui/index.ts", 'export * from "./primitives";');
   assert.throws(check, /name each exported control/);
+});
+
+test("workspace route rules keep single-agreement builds on ?change=<id> and reset scroll on stage transitions", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-route.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
+  const { addressForBuildTarget, showsOpenBuild, stageScrollKey } = module.exports;
+
+  assert.deepEqual(structuredClone(addressForBuildTarget([{ change_id: "chg-1", request_revision: "r1" }])), { kind: "change", id: "chg-1" });
+  assert.deepEqual(structuredClone(addressForBuildTarget([
+    { change_id: "chg-1", request_revision: "r1" },
+    { change_id: "chg-2", request_revision: "r2" },
+  ])), { kind: "build" });
+
+  // When open_build is present before target_progress finishes preparing,
+  // ?change=chg-1 already resolves as Build rather than falling back to Brief.
+  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1" }, { change_id: "chg-1", request_revision: "r1" }), true);
+  assert.equal(showsOpenBuild({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { change_id: "chg-1", request_revision: "r1" }), false);
+  assert.equal(showsOpenBuild({ kind: "change", id: "chg-2" }, { change_id: "chg-1", request_revision: "r1" }), false);
+
+  // Brief -> Proposal at the same ?change=chg-1 URL changes the scroll key, while ticks inside one flow walk do not.
+  const briefKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Brief", false);
+  const proposalKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Proposal", false);
+  const buildKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Build", true);
+  assert.notEqual(briefKey, proposalKey);
+  assert.notEqual(proposalKey, buildKey);
+  const walkTick0 = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f1", tick: 0 } } }, "Proposal", false);
+  const walkTick2 = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f1", tick: 2 } } }, "Proposal", false);
+  const walkOther = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f2", tick: 0 } } }, "Proposal", false);
+  assert.equal(walkTick0, walkTick2);
+  assert.notEqual(walkTick0, walkOther);
 });

@@ -21,13 +21,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px var(--s3);
+  gap: 4px var(--s3);
+  padding-block-end: 4px;
+  border-block-end: 1px solid var(--border-subtle);
 }
 
 .channel-subtitle {
   color: var(--fg-muted);
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .workspace-channel-agents {
@@ -36,7 +38,12 @@
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+}
+.workspace-channel-agents .ui-button {
+  min-block-size: 26px;
+  padding-inline: 8px;
+  font-size: 12.5px;
 }
 .workspace-channel-agents .role-avatar {
   inline-size: 18px;

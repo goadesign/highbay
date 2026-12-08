@@ -2,8 +2,11 @@
 import React, { useState } from "react";
 import { designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import { Button, DesignDiagram, Icon, Ledger, LedgerRow, WorkspaceLink, WorkspaceStage, type AgreedDiagramExport } from "../../ui";
-import type { StudioChange, StudioFlow, StudioSnapshot } from "../../types";
+import {
+  Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
+  type AgreedDiagramExport,
+} from "../../ui";
+import type { StudioChange, StudioSnapshot } from "../../types";
 import { ContractsView } from "./contracts-view";
 import { DesignDocument, type DocumentEditing } from "./design-document";
 
@@ -43,7 +46,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
     { label: "Contracts", view: { kind: "contracts" } },
     { label: "Design doc", view: { kind: "document" } },
   ];
-  if (snapshot.compared_with !== "none") navigation.push({ label: "Before & after", view: { kind: "changes" } });
+  if (snapshot.compared_with !== "none") navigation.push({ label: "Before and after", view: { kind: "changes" } });
   const selectedFlow = position.kind === "overview" ? snapshot.flows.find((flow) => flow.key === position.flowKey) : undefined;
   const path = selectedFlow === undefined ? undefined : designPath(selectedFlow, snapshot.trace_ticks);
   return <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
@@ -82,8 +85,25 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
           </div>
           {snapshot.flows.length === 0 ? <p>The evaluation contains no flows.</p> : (
             <div className="overview-lanes" aria-label="Flows">
-              {(selectedFlow === undefined ? snapshot.flows : [selectedFlow]).map((flow) => <FlowLane key={flow.key}
-                flow={flow} snapshot={snapshot} subject={subject} address={address} onNavigate={onNavigate} />)}
+              {(selectedFlow === undefined ? snapshot.flows : [selectedFlow]).map((flow) => (
+                <FlowStepLane
+                  key={flow.key}
+                  flow={flow}
+                  snapshot={snapshot}
+                  heading={
+                    <WorkspaceLink address={address({ kind: "overview", flowKey: flow.key })} onNavigate={onNavigate}>
+                      {flow.title}
+                    </WorkspaceLink>
+                  }
+                  contractAddress={(serviceKey) => address({ kind: "contracts", serviceKey })}
+                  questionAddress={subject === undefined ? undefined : (decisionKey) => ({
+                    kind: "change",
+                    id: subject.changeID,
+                    proposal: { revision: subject.revision, decision: decisionKey },
+                  })}
+                  onNavigate={onNavigate}
+                />
+              ))}
             </div>
           )}
           <div className="workspace-actions">
@@ -98,11 +118,11 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
           <div className="overview-pane">
             <div className="overview-pane-head">
               <h2>{selectedFlow === undefined ? "Architecture" : selectedFlow.title}</h2>
-              <WorkspaceLink variant="quiet" address={address({ kind: "architecture" })} onNavigate={onNavigate}>Open architecture <Icon name="arrow" /></WorkspaceLink>
+              <WorkspaceLink variant="quiet" address={address({ kind: "architecture" })} onNavigate={onNavigate}>Inspect in Architecture <Icon name="arrow" /></WorkspaceLink>
             </div>
             {selectedFlow?.description === undefined ? null : <p className="overview-status">{selectedFlow.description}</p>}
             <InspectArchitecture snapshot={snapshot} position={{ kind: "architecture", viewKey: selectedFlow === undefined ? undefined : snapshot.services_views[0]?.view_key }}
-              address={address} onNavigate={onNavigate} exportAgreed={exportAgreed}
+              address={address} onNavigate={onNavigate} exportAgreed={exportAgreed} embedded
               highlighted={selectedFlow === undefined || path === undefined ? undefined : highlightedPath(selectedFlow, path.ticks)} />
           </div>
         </section>
@@ -115,68 +135,8 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
   </WorkspaceStage>;
 }
 
-// FlowLane renders DDD's horizontal flow step-cards (◇ trigger → steps → ● outcome) with owning service tags.
-function FlowLane({ flow, snapshot, subject, address, onNavigate }: {
-  flow: StudioFlow;
-  snapshot: StudioSnapshot;
-  subject: InspectViewProps["subject"];
-  address: (position: DesignPosition) => WorkspaceAddress;
-  onNavigate: (address: WorkspaceAddress) => void;
-}) {
-  const answered = new Set(snapshot.decision_answers.filter((answer) => answer.status === "confirmed" || answer.status === "draft")
-    .map((answer) => answer.decision_key));
-  const questions = snapshot.decisions.filter((decision) => decision.flow_key === flow.key && !answered.has(decision.key));
-  return (
-    <article className="overview-lane">
-      <div className="overview-lane-head">
-        <h3><WorkspaceLink address={address({ kind: "overview", flowKey: flow.key })} onNavigate={onNavigate}>{flow.title}</WorkspaceLink></h3>
-        {flow.branches.length === 0 ? null : <small>{flow.branches.length} {flow.branches.length === 1 ? "branch" : "branches"}</small>}
-      </div>
-      <ol className="inspect-flow-steps">
-        {flow.steps.map((step, index) => {
-          const area = snapshot.areas.find((item) => item.key === step.area_key);
-          const service = area?.container_key === undefined ? undefined : snapshot.service_contracts.find((item) => item.container_key === area.container_key);
-          const stepQuestions = questions.filter((item) => item.step_key === step.key);
-          const unique = snapshot.flows.filter((item) => item.steps.some((entry) => entry.key === step.key)).length === 1;
-          const issues = snapshot.skeptic_findings.filter((item) => item.kind === "defect" && !item.stale_target &&
-            item.rechecks.at(-1)?.outcome !== "passed" && (item.target_key === `${flow.key}/${step.key}` ||
-            item.target_key === `${flow.key}.${step.key}` || (unique && item.target_key === step.key)));
-          const isStart = index === 0 || step.kind === "trigger";
-          const isEnd = step.is_outcome || index === flow.steps.length - 1;
-          return (
-            <li key={step.key} className="overview-step-item">
-              <div className="overview-step"
-                data-start={isStart || undefined}
-                data-end={isEnd || undefined}
-                data-assumed={step.assumptions.length > 0 || undefined}
-                data-ask={stepQuestions.length > 0 || undefined}>
-                <strong>{step.summary || step.key}</strong>
-                <div className="overview-step-meta">
-                  {service === undefined ? null : (
-                    <span className="overview-tag">
-                      <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key })}
-                        onNavigate={onNavigate}>{service.title}</WorkspaceLink>
-                    </span>
-                  )}
-                  {step.branch_label === undefined ? null : <span className="overview-issue">{step.branch_label}</span>}
-                  {step.assumptions.length === 0 ? null : <span className="overview-issue" title={step.assumptions.join(" · ")}>Assumed</span>}
-                  {stepQuestions.map((question) => subject === undefined ? <span key={question.key} className="overview-issue">{question.prompt}</span> : (
-                    <WorkspaceLink key={question.key} address={{ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, decision: question.key } }}
-                      onNavigate={onNavigate}>{question.prompt}</WorkspaceLink>
-                  ))}
-                  {issues.map((issue) => <span key={issue.id} className="overview-issue">{issue.title}</span>)}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </article>
-  );
-}
-
 // InspectArchitecture fits an authored view and lets the reader inspect the selected record.
-function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed }: {
+function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = false }: {
   snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "architecture" }>;
   address: (position: DesignPosition) => WorkspaceAddress;
@@ -184,18 +144,21 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   highlighted?: ReadonlySet<string>;
   layout?: LayoutEditor;
   exportAgreed?: AgreedDiagramExport;
+  embedded?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
-  const views = [
+  const primaryViews = [
     ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Proposal scope", scope: "Proposal scope" }]),
     ...snapshot.services_views.map((view, index) => ({
       ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : view.title ?? view.view_key,
     })),
     ...snapshot.system_context_views.map((view) => ({ ...view, title: view.title ?? "System context", scope: "System context" })),
-    ...snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
-      [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }]),
   ];
+  const flowViews = embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
+    [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }]);
+  const views = [...primaryViews, ...flowViews];
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
+  const selectedFlowView = flowViews.some((entry) => entry.view_key === view?.view_key) ? view?.view_key ?? "" : "";
   const key = position.selection;
   const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
   const authored = view !== undefined && snapshot.subject_kind === "repository_head" &&
@@ -203,10 +166,24 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   const editor = authored ? layout : undefined;
   return <>
     {views.length < 2 ? null : <nav className="walk-paths" aria-label="Architecture views">
-      {views.map((entry) => <WorkspaceLink key={entry.view_key} address={address({ kind: "architecture", viewKey: entry.view_key })}
+      {primaryViews.map((entry) => <WorkspaceLink key={entry.view_key} address={address({ kind: "architecture", viewKey: entry.view_key })}
         current={entry.view_key === view?.view_key} onNavigate={onNavigate}>
         {entry.title}
       </WorkspaceLink>)}
+      {flowViews.length === 0 ? null : flowViews.length <= 2 && primaryViews.length <= 2 ? (
+        flowViews.map((entry) => <WorkspaceLink key={entry.view_key} address={address({ kind: "architecture", viewKey: entry.view_key })}
+          current={entry.view_key === view?.view_key} onNavigate={onNavigate}>
+          {entry.title}
+        </WorkspaceLink>)
+      ) : (
+        <Select aria-label="Flow diagram" value={selectedFlowView} onChange={(event) => {
+          const nextKey = event.currentTarget.value;
+          if (nextKey !== "") onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+        }}>
+          <option value="">Flow diagrams ({flowViews.length})…</option>
+          {flowViews.map((entry) => <option key={entry.view_key} value={entry.view_key}>{entry.title}</option>)}
+        </Select>
+      )}
     </nav>}
     {view === undefined || editor === undefined ? null : <div className="workspace-actions">
       <Button variant="secondary" disabled={editor.saving} aria-pressed={editing} onClick={() => setEditing(!editing)}>
@@ -244,7 +221,7 @@ function layoutToDraw(saved: string, viewKey: string, draft: string | null): str
 // DesignChanges reads the bounded excerpts and comparison base supplied by Highbay.
 function DesignChanges({ changes, base }: { changes: StudioChange[]; base: string }) {
   return <section className="inspect-record">
-    <h2>Before &amp; after</h2>
+    <h2>Before and after</h2>
     {base === "" ? null : <p className="overview-status">Compared with {base}</p>}
     <Ledger label="Design changes">{changes.map((change) => <LedgerRow key={JSON.stringify([change.kind, change.parent_key, change.key])}>
       <strong>{change.title}</strong> · {change.change}

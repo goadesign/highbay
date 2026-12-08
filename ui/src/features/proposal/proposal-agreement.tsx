@@ -46,7 +46,7 @@ export function ProposalAgreement({
     disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>
     {updating ? "Agree and update build" : "Agree and build"}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
-    Agree before review finishes
+    Agree before the review finishes
   </Button> : null;
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
@@ -74,7 +74,8 @@ export function ProposalAgreement({
         <Button variant="primary" onClick={() => setEarlyAgreement(false)}>Wait for the review</Button>
       </>}>
       <p>The independent review continues while {updating ? "the build takes the update" : "the build starts"}.</p>
-      <p>If the review finds an issue, the build keeps going and you see the issue at the verdict before you approve.</p>
+      <p>If the review finds an issue afterwards, the build keeps going and you see the issue at the verdict, before you approve.</p>
+      <p>You can pause the build at any time.</p>
       {launchChoices}
     </ModalDialog> : null}
   </div>;

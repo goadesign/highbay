@@ -29,14 +29,14 @@ export function ModelsView({
 }: ModelsViewProps) {
   const agents = options?.agents ?? [];
   const groups: { title: string; roles: readonly AgentRole[] }[] = [
-    { title: "Design and review", roles: ["guide", "skeptic"] },
-    { title: "Build and verification", roles: options?.build_roles ?? ["builder", "test_writer"] },
+    { title: "Design and independent review", roles: ["guide", "skeptic"] },
+    { title: "Build and independent verification", roles: options?.build_roles ?? ["builder", "test_writer"] },
   ];
   return (
     <section className="models-controls" aria-label="Coding agents and models">
       <div className="models-discovery">
         <Button variant="ghost" onClick={onRefresh} disabled={refreshing}>
-          {refreshing ? "Checking installed agents…" : "Refresh installed"}
+          {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
         </Button>
         {discoveryError === null ? null : <p role="alert">{discoveryError}</p>}
       </div>
@@ -44,9 +44,9 @@ export function ModelsView({
       {options === null ? null : (
         <>
           {agents.length === 0 ? (
-            <p role="status">No supported coding agent was found. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then refresh.</p>
+            <p role="status">No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed.</p>
           ) : new Set(agents.map((agent) => agent.client)).size === 1 ? (
-            <p className="model-status">The Architect and Skeptic will use the same coding client when only one is installed.</p>
+            <p className="model-status">Architect and Skeptic both use {agents[0].title}. A different client gives Skeptic a more independent review.</p>
           ) : null}
           {groups.map((group) => (
             <section key={group.title} className="models-pair" aria-label={group.title}>
@@ -96,7 +96,7 @@ export function ModelsView({
             </section>
           ))}
           <label className="model-field">
-            Max parallel Builders
+            Parallel Builders
             <Select value={team.max_parallel_builders} disabled={working} onChange={(event) => onLimit(Number(event.currentTarget.value))}>
               {[1, 2, 3, 4].map((limit) => <option value={limit} key={limit}>{limit}</option>)}
             </Select>

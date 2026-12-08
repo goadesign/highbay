@@ -125,7 +125,7 @@ export function ProjectChannel({
           if (following.current) setSeenID(latest);
           else if (firstVisibleID === null) setFirstVisibleID(allMessages[start]?.id ?? null);
         }}>
-        {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Show earlier messages</Button></div> : null}
+        {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}
         <ol className="workspace-messages">
           {allMessages.slice(start).map((entry) => {
             const agent = roleBySender.get(entry.sender);
@@ -187,7 +187,7 @@ export function ProjectChannel({
           <span className="channel-recipient-pill">{recipient === "guide" ? "Architect" : "Project channel"}</span>
           <Textarea ref={composer} value={words} onChange={(event) => onWords(event.currentTarget.value)}
             aria-label={recipient === "guide" ? "Message the Architect" : "Message the agents"}
-            placeholder={recipient === "guide" ? "Message the Architect…" : "Write to the project channel…"}
+            placeholder={recipient === "guide" ? "Message the Architect…" : "Message the channel"}
             maxLength={3500} rows={1} readOnly={busy} />
           <div className="workspace-channel-compose-actions">
             <FileInput ref={picker} hidden multiple onChange={(event) => {

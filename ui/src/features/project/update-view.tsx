@@ -87,7 +87,7 @@ export function UpdateBanner({
   } else if (progress !== null) {
     message = progress.message;
   } else if (uiBuildChanged) {
-    message = "Workspace UI updated on the running server. Reload when you are ready.";
+    message = "The workspace has updated. Reload when you are ready.";
   } else if (offerAvailable !== null) {
     const targetLabel = formatVersion(offerAvailable.latest_version);
     message = canAutoUpdate ? (
@@ -164,7 +164,7 @@ export function UpdateBanner({
                 ? "Try again"
                 : busy
                 ? "Updating…"
-                : "Update & Restart"}
+                : "Update and restart"}
             </Button>
           ) : null}
         </div>

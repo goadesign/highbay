@@ -117,7 +117,7 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onOpenTester
   onOpenTester?: () => void;
 }) {
   return <section className="build-test-findings" aria-label="Test findings">
-    <h2>Tests need changes</h2>
+    <h2>Test check findings</h2>
     {error === undefined ? <ul>{findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul> : <>
       <p role="alert">{error}</p>
       <Button variant="secondary" disabled={busy} onClick={onRetry}>Retry reading test findings</Button>
@@ -195,9 +195,11 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
           {current.verdict === undefined ? null : <WorkspaceLink variant="accent" address={current.verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
         </div>
       </div>
-      {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
-      <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
-        onSetAside={busy ? undefined : setChangeToSetAside} />
+      <div className="project-build-card">
+        {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
+        <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
+          onSetAside={busy ? undefined : setChangeToSetAside} />
+      </div>
     </section>}
     {groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : (
       <section key={title} className="project-band" aria-label={title}>
@@ -238,7 +240,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
   busy: boolean;
   onClose: () => void;
 }) {
-  return <ModalDialog id="pause-build" open={build !== undefined} title="Pause this build?" onClose={onClose}
+  return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
       <Button variant="secondary" disabled={busy} onClick={() => {
@@ -248,8 +250,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
     </div>}>
     {build === undefined ? null : <>
       <strong>{build.title}</strong>
-      <p>Highbay pauses assignments and checks and stops the Builders and Tester it started.
-        Your agreements, completed checks, and working copies stay saved. Design and review continue.</p>
+      <p>Stops the Builders and Tester working on this build. Checked services, working copies, commits, and your agreement are kept. Drafting and reviewing proposals continue.</p>
     </>}
   </ModalDialog>;
 }
@@ -275,8 +276,8 @@ export function BuildView({
         {services.length > 0 && verdict === undefined && controls?.resume === undefined ? (
           <p className="stage-subtitle">
             {allChecked
-              ? "Every service passed its checks. Highbay verifies the assembled build against the agreed flows."
-              : "The Builders implement each service, and the Tester writes tests from your flows. Highbay checks each service, then verifies the assembled build."}
+              ? "Each service passed its own check. The Tester’s tests compiled and declare every required scenario. Highbay is running them against the assembled build."
+              : "The Builders implement each service, and the Tester writes tests from your flows. Highbay checks each service, then runs verification on the assembled build."}
           </p>
         ) : null}
         {verdict === undefined && onTry === undefined ? null : <div className="workspace-actions">
@@ -365,7 +366,7 @@ export function BuildView({
       </div>}>
       {buildToRebuild === undefined ? null : <>
         <strong>{buildToRebuild.title}</strong>
-        <p>Rebuild from <code className="build-rebuild-source">{buildToRebuild.source}</code> and discard this build’s unmerged work. Your agreements are kept.</p>
+        <p>Discards this build’s unmerged working copies and starts Builders, tests, and verification over from <code className="build-rebuild-source">{buildToRebuild.source}</code>. Your agreed proposal is kept.</p>
       </>}
     </ModalDialog>
     <SetAsideDialog selection={changeToSetAside} busy={busy} onClose={() => setChangeToSetAside(undefined)} />
@@ -423,7 +424,8 @@ export function SetAsideDialog({ selection, busy, onClose }: {
   busy: boolean;
   onClose: () => void;
 }) {
-  return createPortal(<ModalDialog id="build-set-aside" open={selection !== undefined} title="Set this change aside?"
+  return createPortal(<ModalDialog id="build-set-aside" open={selection !== undefined}
+    title={selection === undefined ? "Set this change aside?" : `Set aside “${selection.title}”?`}
     onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{selection?.endsBuild ? "Cancel" : "Keep in build"}</Button>
@@ -438,7 +440,7 @@ export function SetAsideDialog({ selection, busy, onClose }: {
         This build will end. Its working copies and commits will be kept.
         {selection.hasDependentChanges ? " You’ll review the changes that depend on it before building them again." : null}
       </p>
-        : <p>The Builders will remove this behavior and check the build again. You’ll review any dependent changes that need a new agreement. Existing commits and working copies are kept.</p>}
+        : <p>The Builders will remove this from the code already written, and any dependent changes will return for agreement. Highbay will check every service, then verify the build again.</p>}
     </>}
   </ModalDialog>, document.body);
 }

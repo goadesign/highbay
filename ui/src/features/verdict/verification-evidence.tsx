@@ -2,7 +2,7 @@
 import React from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
-import { Button, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
+import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { scenarioOutcome, verificationFlows, verificationHeading, verificationTime } from "./verification-model";
 
 interface VerificationEvidenceProps {
@@ -51,14 +51,20 @@ export function VerificationEvidenceView({
             ...verdict, evidence: { kind: "runs", runID: event.target.value },
           })}>
             {history.runs.map((run) => <option key={run.run_id} value={run.run_id}>
-              {verificationHeading(run)} · {verificationTime(run.accepted_at)}{run.run_id === currentResult?.runID ? " · Current check" : ""}
+              {verificationHeading(run)} · {verificationTime(run.accepted_at)}{run.run_id === currentResult?.runID ? " · Current build" : ""}
             </option>)}
           </Select>
         </label>}
-        {currentResult === undefined || currentResult.runID === result.run_id ? null :
-          <p>Earlier check · <WorkspaceLink address={currentResult} onNavigate={onNavigate}>Open current result</WorkspaceLink></p>}
+        {currentResult === undefined || currentResult.runID === result.run_id ? null : (
+          <p className="verdict-current-banner">
+            <span>Earlier run from an outdated commit — Approve and merge on Verdict applies only to the current passed build.</span>
+            <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
+              Open current result <Icon name="arrow" />
+            </WorkspaceLink>
+          </p>
+        )}
         <h2>{verificationHeading(result)}</h2>
-        <p className="overview-status">Check accepted {verificationTime(result.accepted_at)}</p>
+        <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p>
         {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
         <VerificationGroups result={result} onNavigate={onNavigate} />
         <VerificationRecord result={result} />
@@ -154,7 +160,7 @@ function VerificationRecord({ result }: { result: VerificationReviewResult }) {
       </dl>
     </section>
     {Object.keys(digests).length === 0 ? null : <section className="verification-record surface-card">
-      <h2>Service binaries</h2>
+      <h2>Service binaries (SHA-256)</h2>
       <dl>{Object.entries(digests).map(([service, digest]) => <React.Fragment key={service}>
         <dt>{service}</dt><dd><code>{digest}</code></dd>
       </React.Fragment>)}</dl>

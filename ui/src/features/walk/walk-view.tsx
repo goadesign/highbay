@@ -52,14 +52,14 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
             onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
         </div>
         {index === undefined ? null : <WorkspaceLink variant="quiet" address={{ kind: "change", id: changeID, proposal: { revision, design: { kind: "document" } } }}
-          onNavigate={onNavigate}>Design doc →</WorkspaceLink>}
+          onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
         <div className="walk-agreement">{agreement}</div>
       </nav>
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
       {position.kind === "scope" ? (
         <div className="walk-reading">
           <section className="walk-story">
-            <h1>Scope &amp; design doc</h1>
+            <h1>Scope and design doc</h1>
             {boundary === undefined ? hasScope ? null : <p>This proposal has no scope document.</p> : (
               <div className="surface-card">{renderMessageMarkdown(boundary)}</div>
             )}
@@ -155,8 +155,8 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
         {path === undefined ? <p>This case or branch is unavailable in the selected proposal.</p> : null}
         {path?.example === undefined ? null : (
           <div className="walk-case">
-            <p>{path.example.input}</p>
-            <p><strong>{path.example.expect}</strong></p>
+            <p><strong>Example:</strong> {path.example.input}</p>
+            <p><strong>Should happen:</strong> {path.example.expect}</p>
           </div>
         )}
         {path === undefined ? null : (
@@ -197,7 +197,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
             <h2>{sequence ? flow.title : "Architecture · Services"}</h2>
             {architecture === undefined || !sequenceAvailable ? null : (
               <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">
-                <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Architecture</Button>
+                <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Diagram</Button>
                 <Button variant="ghost" aria-pressed={sequence} onClick={() => onPosition({ ...position, sequence: true })}>Sequence</Button>
               </div>
             )}
@@ -227,7 +227,8 @@ export function WalkCorrection({ subject, words, saving, disabled, error, onWord
   onSend: () => void;
 }) {
   return <form className="walk-note" onSubmit={(event) => { event.preventDefault(); onSend(); }}>
-    <label>Tell the Architect what should happen instead<small>{subject}</small>
+    <label>Tell the Architect what should happen instead
+      <small>Applies to “{subject}”. Sends your note to the Architect. Any revised proposal comes back for review.</small>
       <Textarea value={words} rows={3} maxLength={3000} readOnly={saving} onChange={(event) => onWords(event.currentTarget.value)} />
     </label>
     {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
@@ -243,8 +244,9 @@ export function WalkCorrection({ subject, words, saving, disabled, error, onWord
 // SentWalkCorrection keeps the accepted words with their flow and case.
 export function SentWalkCorrection({ words, onOpenChannel }: { words: string; onOpenChannel: () => void }) {
   return <div className="walk-note">
-    <strong>Sent to Architect</strong>
+    <strong>Sent to the Architect</strong>
     <p>{words}</p>
+    <p className="overview-status">Agreeing now builds this proposal as shown. When the Architect publishes a revision, it appears in Needs you and on this page.</p>
     <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
   </div>;
 }

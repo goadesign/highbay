@@ -41,13 +41,13 @@ export function WorkspaceBar({
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <span className="workspace-mark" aria-hidden="true">H</span>
-        <WorkspaceLink address={{ kind: "project" }} onNavigate={onNavigate}>{project}</WorkspaceLink>
+        <WorkspaceLink address={{ kind: "project" }} title={project} onNavigate={onNavigate}>{project}</WorkspaceLink>
         {address.kind === "needs-you" ? (
           <><span className="workspace-separator" aria-hidden="true">/</span><strong className="workspace-location">Needs you</strong></>
         ) : subject === undefined ? null : (
           <>
             <span className="workspace-separator" aria-hidden="true">/</span>
-            <span className="workspace-subject">{subject}</span>
+            <span className="workspace-subject" title={subject}>{subject}</span>
             {agreed ? <span className="workspace-agreed">Agreed</span> : null}
           </>
         )}
@@ -76,6 +76,7 @@ export function WorkspaceBar({
         {pausedBuild === undefined ? null : <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>}
         <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
           current={address.kind === "needs-you"}
+          muted={reviewCount === 0 && !statusUnknown}
           label={disconnected && reviewCount > 0 ? `Needs you, last known count ${reviewCount}`
             : statusUnknown ? "Needs you, count unavailable" : undefined}>
           Needs you
@@ -101,10 +102,10 @@ export function WorkspaceBar({
         ) : null}
         {inspectAddress === undefined ? null : <WorkspaceLink address={inspectAddress} onNavigate={onNavigate}
           current={address.kind === "project-design" || (address.kind === "change" && address.proposal?.design !== undefined)}>
-          {inspectAddress.kind === "project-design" ? "Design" : "Inspect"}
+          Inspect
         </WorkspaceLink>}
-        <button className="workspace-link workspace-help" type="button" aria-label="Help"
-          title="Help" onClick={onReference}>?</button>
+        <button className="workspace-link workspace-help" type="button" aria-label="Reference"
+          title="Reference" onClick={onReference}>?</button>
         <DropdownMenu label="Project options" trigger={<Icon name="more" />}>
           <DropdownItem onSelect={onNewChange}>New change</DropdownItem>
           <DropdownItem onSelect={onSupport}>Support info</DropdownItem>
@@ -114,16 +115,19 @@ export function WorkspaceBar({
   );
 }
 
-export function WorkspaceLink({ address, current, label, variant, children, onNavigate }: {
+export function WorkspaceLink({ address, current, muted, label, title, variant, children, onNavigate }: {
   address: WorkspaceAddress;
   current?: boolean;
+  muted?: boolean;
   label?: string;
+  title?: string;
   variant?: "primary" | "quiet" | "accent";
   children: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return (
     <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
+      data-muted={muted || undefined} title={title}
       aria-current={current ? "page" : undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

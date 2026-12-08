@@ -112,21 +112,26 @@ interface LaunchChoicesBoxProps {
 export function LaunchChoicesBox({
   roles, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
+  if (roles.length === 0) return null;
   const effects = new Set<string>();
   for (const role of roles) {
     const effect = installedClient(agents, choices[role])?.yolo_effect;
     if (effect !== undefined) effects.add(effect);
   }
+  const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
+  const groupPrefix = isDesignGroup ? "Design agents:" : roles.length === 1 && roles[0] === "builder" ? "Build agent:" : "Build agents:";
+  const summaries = roles.flatMap((role) => {
+    const choice = choices[role];
+    return choice === undefined ? [] : [{
+      role,
+      text: `${role === "builder" ? roles.length === 1 ? "Builder" : "Builders" : ROLE_TITLES[role]} (${describeChoice(choice, agents)})`,
+    }];
+  });
   return (
     <div className="model-launch">
-      {roles.map((role) => {
-        const choice = choices[role];
-        return choice === undefined ? null : (
-          <span className="model-launch-summary" key={role}>
-            {role === "builder" ? "Builders" : ROLE_TITLES[role]} · {describeChoice(choice, agents)}
-          </span>
-        );
-      })}
+      <span className="model-launch-summary">
+        {summaries.length > 0 ? `${groupPrefix} ${summaries.map((item) => item.text).join(" and ")}` : groupPrefix.slice(0, -1)}
+      </span>
       <Popover label="Change">
         {roles.map((role) => <AgentChoiceFields key={role} role={role} choice={choices[role]} agents={agents}
           onChange={(choice) => onChoice(role, choice)} />)}
@@ -139,7 +144,7 @@ export function LaunchChoicesBox({
         ) : null}
         {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
         <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
-          {refreshing ? "Checking installed agents…" : "Refresh installed"}
+          {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
         </Button>
       </Popover>
     </div>

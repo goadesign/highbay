@@ -64,11 +64,13 @@ export function BriefView({
   return (
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
-        <h1>{direction !== undefined ? "What the design should deliver" : read ? "Reading your brief." : "Brief saved."}</h1>
+        <h1>{direction !== undefined ? "What the proposal will cover" : read ? "Reading your brief." : "Brief saved."}</h1>
         {read ? <Stage current={direction === undefined ? "Outcomes" : "Flows"} /> : null}
         {direction !== undefined ? (
           <>
-            <p className="stage-subtitle">Correct anything that misses what you meant.</p>
+            <p className="stage-subtitle">
+              Correct anything that misses what you meant.
+            </p>
             <Ledger label="System scope and outcomes">
               <LedgerRow correction={{ label: "Correct system scope", disabled, onClick: () => onCorrect(direction.system_scope) }}>
                 <strong>{direction.system_scope}</strong>
@@ -112,7 +114,7 @@ export function BriefView({
           </div>
         )}
       </StageLead>
-      <StageRail label="Submitted brief">
+      <StageRail title={direction !== undefined ? "Your brief" : undefined} label="Submitted brief">
         <OriginalBrief brief={brief} />
       </StageRail>
     </WorkspaceStage>

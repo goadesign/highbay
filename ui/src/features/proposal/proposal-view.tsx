@@ -1,7 +1,7 @@
 // The proposal shows the evaluated design and keeps each action tied to the revision the person reads.
 import React, { useState } from "react";
 import {
-  Button, DesignDiagram, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Badge, Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, QuestionCard, StageLead, StageRail, WorkspaceLink, WorkspaceStage, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
@@ -152,7 +152,7 @@ export function ProposalView({
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>Continue with the design you already agreed to.</p>
     </ModalDialog>
-    <ModalDialog id="workspace-review-record" open={reviewOpen} title="Review record" onClose={() => setReviewOpen(false)}>
+    <ModalDialog id="workspace-review-record" open={reviewOpen} title="Independent review" onClose={() => setReviewOpen(false)}>
       {findings.length > 0 ? (
         <Ledger label="Review record">
           {findings.map((item) => (
@@ -177,7 +177,8 @@ export function ProposalView({
       ) : snapshot.skeptic_status === "reviewed" ? <p>The Skeptic reviewed this proposal and found no issues.</p>
         : <p>The independent review has yet to report on this proposal.</p>}
     </ModalDialog>
-    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title="Answers" onClose={() => setAnswersOpen(false)}>
+    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title="Your answers" onClose={() => setAnswersOpen(false)}>
+      <p className="overview-status">Changing an answer updates the proposal.</p>
       <Ledger label="Recorded answers">
         {answered.map((item) => (
           <LedgerRow key={item.key} correction={{ label: "Edit answer: " + item.text, disabled, onClick: () => {
@@ -190,7 +191,10 @@ export function ProposalView({
         ))}
       </Ledger>
     </ModalDialog>
-    <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="Assumptions" onClose={() => setAssumptionsOpen(false)}>
+    <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="What the Architect assumed" onClose={() => setAssumptionsOpen(false)}>
+      <p className="overview-status">
+        {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your brief leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
+      </p>
       <Ledger label="Design assumptions">
         {assumptions.map((item) => (
           <LedgerRow key={item.key} correction={{ label: "Correct " + item.text, disabled, onClick: () => {
@@ -265,20 +269,25 @@ export function ProposalView({
     );
   }
 
+  const walkLeads = canAgree && readyToWalk && !agreement.prominent;
+  const agreementReassurance = !canAgree
+    ? undefined
+    : replacingBuild
+      ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again."
+      : walkFlows.length === 0
+        ? "Agrees to this proposal and its design doc. You can pause the build at any time. Building deploys nothing."
+        : "Agreeing starts the build from this proposal and its design doc (deploys nothing).";
   const agreementBlock = (
     <ProposalAgreement {...agreement}
-      reassurance={canAgree
-        ? "Agrees to the proposal as shown. You can pause the build at any time. Building deploys nothing."
-        : undefined}
+      reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
-        <Button variant={canAgree && !agreement.prominent ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
+        <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
         </Button>
       )}
-      moreActions={onDefer === undefined && !canDecline && (readyToWalk || !hasDesignDoc) ? undefined : <>
+      moreActions={onDefer === undefined && !canDecline ? undefined : <>
         {onDefer === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
-        {!readyToWalk && hasDesignDoc ? <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton> : null}
       </>} />
   );
 
@@ -295,7 +304,7 @@ export function ProposalView({
     {changedDocs.length === 0 ? null : <div className="workspace-actions">
       <span>Changed documents</span>
       {changedDocs.map((change) => <WorkspaceLink key={change.key}
-        address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{change.title}</WorkspaceLink>)}
+        address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{formatChangedDocTitle(change.title)}</WorkspaceLink>)}
     </div>}
   </>;
 
@@ -324,6 +333,14 @@ export function ProposalView({
       <StageLead>
         <h1>{revision.summary}</h1>
         {statusNotices}
+        {unanswered.length > 0 ? (
+          <div className="proposal-turn">
+            <Button variant="primary" disabled={disabled} onClick={() => onDecision(unanswered[0].key)}>
+              {unanswered.length === 1 ? "Answer 1 question" : `Answer ${unanswered.length} questions`} <Icon name="arrow" />
+            </Button>
+            <p className="overview-status">Agreement waits until you decide.</p>
+          </div>
+        ) : null}
         {agreementBlock}
         {unanswered.length > 0 ? (
           <section className="proposal-section">
@@ -331,7 +348,10 @@ export function ProposalView({
             <Ledger label="Design questions">
               {unanswered.map((item, index) => (
                 <LedgerRow key={item.key} index={index + 1}>
-                  <LinkButton variant="text" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
+                  <div className="proposal-question-row">
+                    <LinkButton variant="quiet" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
+                    <Badge variant="accent">Answer</Badge>
+                  </div>
                 </LedgerRow>
               ))}
             </Ledger>
@@ -403,7 +423,7 @@ export function ProposalView({
           </section>
         )}
       </StageLead>
-      <StageRail label="Submitted brief">
+      <StageRail title="Your brief" label="Submitted brief">
         {original}
       </StageRail>
       {modals}
@@ -441,7 +461,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
           <section className="proposal-section" aria-label="Cases to check">
             <div className="walk-section-head">
               <h2>Cases to check</h2>
-              <p>Examples from the proposal where a branch or an assumption changes what happens.</p>
+              <p>The Architect chose examples from the proposal where a branch or an assumption changes what happens.</p>
             </div>
             <div className="walk-cases-list">
               {caseFlows.map((item) => {
@@ -483,21 +503,27 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
         )}
         <section className="proposal-section" aria-label="Flows">
           <div className="walk-section-head">
-            <h2>Flows <small>{flows.length}</small></h2>
+            <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
           </div>
-          <Ledger label="Flows">
+          <div className="overview-lanes" aria-label="Flows">
             {flows.map((item) => (
-              <LedgerRow key={item.key}>
-                <div className="walk-flow-row">
-                  <LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>
-                  {item.description === undefined ? null : <span>{item.description}</span>}
-                </div>
-              </LedgerRow>
+              <FlowStepLane
+                key={item.key}
+                flow={item}
+                snapshot={snapshot}
+                heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>}
+                contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
+                onNavigate={onNavigate}
+              />
             ))}
-          </Ledger>
+          </div>
           {unchanged.length === 0 ? null : <div className="walk-unchanged">
             <Button variant="ghost" aria-controls="proposal-unchanged-flows" aria-expanded={showUnchanged}
-              onClick={() => setShowUnchanged(!showUnchanged)}>{showUnchanged ? "Hide unchanged" : "Show unchanged"}</Button>
+              onClick={() => setShowUnchanged(!showUnchanged)}>
+              {showUnchanged
+                ? "Hide unchanged"
+                : `${unchanged.length} unchanged ${unchanged.length === 1 ? "flow" : "flows"} · Show unchanged`}
+            </Button>
             <div hidden={!showUnchanged} id="proposal-unchanged-flows">
               <Ledger label="Unchanged flows">
                 {unchanged.map(({ key, title }) => <LedgerRow key={key}>
@@ -525,7 +551,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
             <h2>Architecture</h2>
             <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
           </div>
-          <DesignDiagram scope={snapshot.proposal_view_key !== undefined ? "Proposal scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
+          <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Proposal scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
             address={designAddress} onNavigate={onNavigate}
             diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
             dimUnhighlighted />
@@ -567,4 +593,17 @@ function ProposalFlow({ flow, disabled, onCorrect }: {
       </div>}
     </>
   );
+}
+
+// formatChangedDocTitle turns raw design markdown paths into plain document titles.
+function formatChangedDocTitle(title: string): string {
+  if (!title.startsWith("docs/design/") || !title.endsWith(".md")) return title;
+  const relative = title.slice("docs/design/".length, -".md".length)
+    .split("/")
+    .filter((part) => part !== "" && part !== "index")
+    .join(" ")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  if (relative === "") return "Design doc";
+  return relative.charAt(0).toUpperCase() + relative.slice(1);
 }

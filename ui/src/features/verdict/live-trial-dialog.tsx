@@ -65,19 +65,20 @@ export function LiveTrialDialog({
       {observed?.state === "not_confirmed_stopped" ? <p role="alert">{observed.message}</p> : null}
       {preparing ? <p role="status">This result is starting.</p> : null}
       {running === undefined ? null : <>
-        <p>The selected result is running locally{running.environment === undefined ? "" : ` · ${running.environment}`}.</p>
-        {checking ? <p>Verification is still in progress.</p> : null}
+        {checking
+          ? <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${running.environment})`} while verification continues.</p>
+          : <p>The verified result is running locally{running.environment === undefined ? "" : ` (${running.environment})`}.</p>}
         {services.length === 0 ? <p><code>{running.url}</code></p> : <dl className="trial-services">
           {services.map((item) => <React.Fragment key={item.service_key}>
             <dt>{item.service_key}</dt>
             <dd>
               <code>{item.url}</code>
-              {item.available_prompts.length === 0 ? null : <small>Prompts · {item.available_prompts.join(", ")}</small>}
+              {item.available_prompts.length === 0 ? null : <small>Prompts: {item.available_prompts.join(", ")}</small>}
             </dd>
           </React.Fragment>)}
         </dl>}
         {running.prompts.length === 0 ? null : <section className="trial-overrides">
-          <h2>Active prompt overrides</h2>
+          <h2>Prompt overrides in use</h2>
           <ul>{running.prompts.map((prompt) => <li key={JSON.stringify([prompt.service_key, prompt.prompt_id])}>
             {prompt.service_key === undefined ? null : <>{prompt.service_key} · </>}
             <code>{prompt.prompt_id}</code> · {prompt.version}
@@ -107,7 +108,8 @@ export function LiveTrialDialog({
       {askingStart ? <>
         {observed.state === "running" ? <p>A different result is running.</p>
           : observed.state === "ended" ? <p>{observed.message}</p>
-          : observed.state === "starting" ? <p>Another result is starting.</p> : null}
+          : observed.state === "starting" ? <p>Another result is starting.</p>
+          : <p>The result isn’t running.</p>}
         <Button variant="primary" disabled={pending} onClick={() => void sendRequest("Start this result so I can try it.")}>
           Ask a Builder to start it
         </Button>
@@ -137,7 +139,7 @@ function TrialModel({ model, active, pending, onConfigure }: {
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
   return <section className="trial-model">
     <h2>Model for agents in your app</h2>
-    {current === undefined ? null : current.kind === "none" ? <p>The running result has no model configured.</p>
+    {current === undefined ? null : current.kind === "none" ? <p>Not configured — agents inside the running app cannot answer until a model is set.</p>
       : <p>In use · {currentLabel}</p>}
     {currentLabel === savedLabel ? null : <p>Next start · {savedLabel}</p>}
     <form className="trial-form" onSubmit={(event) => {
@@ -156,8 +158,8 @@ function TrialModel({ model, active, pending, onConfigure }: {
         </Select>
       </label>
       {choice.kind === "gateway" ? <label>
-        Gateway address
-        <TextInput value={choice.address} onChange={(event) => setDraft({ kind: "gateway", address: event.target.value })} />
+        Gateway address (host:port)
+        <TextInput placeholder="127.0.0.1:8080" value={choice.address} onChange={(event) => setDraft({ kind: "gateway", address: event.target.value })} />
       </label> : <>
         <label>Provider
           <Select value={choice.provider} onChange={(event) => {
@@ -168,7 +170,8 @@ function TrialModel({ model, active, pending, onConfigure }: {
           </Select>
         </label>
         <label>Model name
-          <TextInput value={choice.model} onChange={(event) => setDraft({ ...choice, model: event.target.value })} />
+          <TextInput placeholder="claude-sonnet-4-5" value={choice.model} onChange={(event) => setDraft({ ...choice, model: event.target.value })} />
+          <small className="highbay-muted">Uses the API key in Highbay’s environment; keys are never entered or shown here.</small>
         </label>
       </>}
       <Button type="submit" variant="secondary" disabled={pending || !valid}>Use for next start</Button>

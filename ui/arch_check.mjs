@@ -6,6 +6,7 @@ import ts from "typescript";
 
 const controls = new Set(["button", "select", "input", "textarea", "dialog", "svg", "main"]);
 const maxStylesheetLines = 750;
+const maxTypeScriptLines = 1000;
 const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
 const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
 const retiredWorkspaceID = /\bhighbay-checkpoint-[\w-]+/;
@@ -109,8 +110,12 @@ function checkCSS(file, source, classes, classOwners, errors) {
   return layeredImports;
 }
 
-// checkTypeScript verifies static class names, allowed control owners, and import direction.
+// checkTypeScript verifies static class names, allowed control owners, file size, and import direction.
 function checkTypeScript(file, source, classes, docs, errors) {
+  const lineCount = source.split("\n").length;
+  if (lineCount > maxTypeScriptLines) {
+    errors.push(`${file}: split TypeScript modules before ${maxTypeScriptLines} lines (${lineCount} lines)`);
+  }
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const feature = file.match(/^features\/([^/]+)\//)?.[1];
   const report = (node, message) => {

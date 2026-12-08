@@ -17,6 +17,7 @@
   --accent-soft: light-dark(#e9effd, #15243f);
   --accent-border: light-dark(rgba(29, 78, 216, 0.42), rgba(96, 165, 250, 0.45));
   --success: light-dark(#166534, #4ade80);
+  --pip-live: light-dark(#16a34a, #4ade80);
   --success-soft: light-dark(#e4f2e9, #11291d);
   --danger: light-dark(#991b1b, #fca5a5);
   --danger-soft: light-dark(#f8e6e6, #331a1c);

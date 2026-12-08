@@ -140,7 +140,6 @@
   align-items: start;
   padding: var(--s4) var(--s5);
   cursor: pointer;
-  transition: background-color 120ms ease-out;
 }
 .ui-question-option + .ui-question-option {
   border-block-start: 1px solid var(--border-subtle);
@@ -351,7 +350,7 @@
   block-size: 7px;
   flex: none;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--pip-live);
   box-shadow: 0 0 0 3px var(--success-soft);
   animation: highbay-pulse 2.4s ease-in-out infinite;
 }
@@ -396,7 +395,7 @@
   font: 550 13.5px/1.25 var(--font);
   text-align: start;
   cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+  transition: border-color 120ms ease-out;
 }
 .ui-pill-option::before {
   content: "";

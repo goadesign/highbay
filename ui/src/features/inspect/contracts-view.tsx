@@ -43,7 +43,8 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
   );
   return <div className="inspect-reading">
     <aside className="inspect-list" aria-label="Services">
-      <label>Search contracts<TextInput type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} /></label>
+      <label>Search contracts<TextInput type="search" placeholder="Find a service, method, or topic…" value={search}
+        onChange={(event) => setSearch(event.currentTarget.value)} /></label>
       {services.length === 0 ? null : <>
         <label className="contract-picker">Service<Select value={service?.service_key ?? ""} onChange={(event) =>
           onNavigate(address({ kind: "contracts", serviceKey: event.currentTarget.value || undefined }))}>
@@ -57,7 +58,7 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
           </LedgerRow>)}
         </Ledger></div>
       </>}
-      {services.length === 0 && term !== "" ? <p>No services match “{search.trim()}”.</p> : null}
+      {services.length === 0 && term !== "" ? <p>No matching service.</p> : null}
     </aside>
     <section className="inspect-record" aria-label="Selected contract">
       {service === undefined ? <p>{position.serviceKey === undefined ? "The design has no evaluated service contracts." : "This service is unavailable in the selected design."}</p> : <>
@@ -66,14 +67,14 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
         {service.doc_file === undefined ? null : <WorkspaceLink address={address({ kind: "document", file: service.doc_file })}
           onNavigate={onNavigate}>Read in Design doc</WorkspaceLink>}
         {service.methods.length === 0 ? null : <>
-          <label className="contract-picker">Operation<Select value={method?.exposure_key ?? ""} onChange={(event) =>
+          <label className="contract-picker">Method<Select value={method?.exposure_key ?? ""} onChange={(event) =>
             onNavigate(address({ kind: "contracts", serviceKey: service.service_key, exposure: event.currentTarget.value || undefined }))}>
             <option value="">Service overview</option>
             {service.methods.map((item) => <option key={item.exposure_key} value={item.exposure_key}>
               {item.name} · {exposureLabels[item.kind]}
             </option>)}
           </Select></label>
-          <div className="contract-menu"><Ledger label="Operations">
+          <div className="contract-menu"><Ledger label="Methods">
             {service.methods.map((item) => <LedgerRow key={item.exposure_key}>
               <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key, exposure: item.exposure_key })}
                 current={item.exposure_key === method?.exposure_key} onNavigate={onNavigate}>
@@ -104,7 +105,7 @@ function MethodContract({ method, openType, address, onNavigate }: ContractLinks
 }) {
   const grpc = method.kind === "grpc" || method.kind === "grpc_stream";
   const values = [
-    { label: "Payload", value: method.payload }, { label: "Result", value: method.result },
+    { label: "Takes", value: method.payload }, { label: "Returns", value: method.result },
     { label: "Stream input", value: method.streaming_payload }, { label: "Stream output", value: method.streaming_result },
     { label: "Wire request body", value: method.wire.request }, { label: "Wire stream request", value: method.wire.stream_request },
   ];
@@ -118,7 +119,7 @@ function MethodContract({ method, openType, address, onNavigate }: ContractLinks
     {method.wire.body_attribute === undefined ? null : <p>Body uses <code>{method.wire.body_attribute}</code></p>}
     {method.wire.query_map_attribute === undefined ? null : <p>Query map uses <code>{method.wire.query_map_attribute}</code></p>}
     {method.access.length === 0 ? null : <section>
-      <h3>Declared access</h3>
+      <h3>Who may call it</h3>
       <ul>{method.access.map((rule, index) => <li key={index}>
         {rule.schemes.map((scheme, ordinal) => <p key={ordinal}>
           {scheme.name ?? scheme.kind}{scheme.name === undefined ? "" : ` (${scheme.kind})`}
@@ -155,7 +156,7 @@ function MethodContract({ method, openType, address, onNavigate }: ContractLinks
       </li>)}</ul>
     </section>}
     {method.errors.length === 0 ? null : <section>
-      <h3>Declared errors</h3>
+      <h3>Errors</h3>
       <ul>{method.errors.map((error) => <li key={error.name}>
         <strong>{error.name}</strong>{error.description === undefined ? null : <p>{error.description}</p>}
         <ContractValue value={error.value} openType={openType} />
@@ -175,10 +176,10 @@ function ServiceRecords({ service, snapshot, openType, address, onNavigate }: Co
   const jobs = [...service.dispatches.map((job) => ({ ...job, action: "Dispatches" })),
     ...service.processes.map((job) => ({ ...job, action: "Processes" }))];
   return <>
-    {service.owned_state.length === 0 ? null : <section><h3>Owned state</h3><ul>{service.owned_state.map((name) => <li key={name}>{name}</li>)}</ul></section>}
+    {service.owned_state.length === 0 ? null : <section><h3>Owns</h3><ul>{service.owned_state.map((name) => <li key={name}>{name}</li>)}</ul></section>}
     {service.types.length === 0 ? null : <section><h3>Types</h3><ul>{service.types.map((type) => <li key={type.type_key}>{openType(type.type_key, type.name)}</li>)}</ul></section>}
     {service.clients.length === 0 ? null : <section>
-      <h3>Generated clients</h3>
+      <h3>Clients it uses</h3>
       <ul>{service.clients.map((client) => <li key={client.doc_symbol}>
         <code>{client.package_name}</code> · {client.kind}
         <ul>{client.operations.map((operation) => {
@@ -222,7 +223,7 @@ function ToolRecord({ tool }: { tool: ToolContract }) {
   const [open, setOpen] = useState(false);
   return <li>
     <strong>{tool.name}</strong> · {tool.toolset}<p>{tool.description}</p>
-    {tool.requires_confirmation ? <p>Requires confirmation</p> : null}
+    {tool.requires_confirmation ? <p>Waits for a person’s approval</p> : null}
     <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide schemas" : "View schemas"}</Button>
     {open ? <><pre><code>{tool.args_schema}</code></pre><pre><code>{tool.return_schema}</code></pre></> : null}
   </li>;

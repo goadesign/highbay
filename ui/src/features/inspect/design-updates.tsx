@@ -11,6 +11,7 @@ interface DesignUpdatesProps {
   changeID: string;
   revision: string;
   updates: SavedDesignUpdates;
+  questions?: ReadonlyMap<string, string>;
   open: boolean;
   selected?: string;
   disabled: boolean;
@@ -47,11 +48,14 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
       <p>This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p>No design updates yet.</p> : null}
     {current.length === 0 ? null : <p>Pending updates must finish before you can agree.</p>}
-    {current.length === 0 ? null : <Ledger label="Current updates">
-      {current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
-    </Ledger>}
+    {current.length === 0 ? null : <section className="document-update-history">
+      <h3>Pending ({current.length})</h3>
+      <Ledger label="Current updates">
+        {current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
+      </Ledger>
+    </section>}
     {history.length === 0 ? null : <section className="document-update-history">
-      <h3>History</h3>
+      <h3>Applied</h3>
       <Ledger label="Update history">{history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}</Ledger>
     </section>}
   </ModalDialog>;
@@ -74,7 +78,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     </div>
     <div className="document-update-meta">
       <time dateTime={item.accepted_at}>{new Date(item.accepted_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
-      {source === "outside_file" ? <span>Saved outside Highbay</span> : null}
+      {source === "outside_file" ? <span>Changed on disk</span> : null}
       {input.kind !== "document_edit" ? null : (
         <LinkButton variant="text" aria-expanded={readText} onClick={() => setReadText(!readText)}>
           {readText ? "Hide saved text" : "Read saved text"}
@@ -88,9 +92,10 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
       <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
     ) : null}
     {status.state === "applied" ? <>
+      <p><strong>Applied · {status.changes.length === 0 ? "Wording only" : "Updated design"}</strong></p>
       {status.reworded ? <p>Reworded by Architect</p> : null}
       {status.changes.length === 0 ? null : <div className="document-update-result">
-        <strong>Also updated</strong>
+        <strong>Also updated:</strong>
         {status.changes.map((change) => <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])}
           address={{ kind: "change", id: controls.changeID, proposal: {
             revision: status.request_revision, design: designChangePosition(change),
@@ -115,14 +120,33 @@ function UpdateAttention({ attention, id, controls }: {
   controls: DesignUpdatesProps;
 }) {
   switch (attention.kind) {
-    case "opened_question":
-      return <WorkspaceLink address={{ kind: "change", id: controls.changeID,
-        proposal: { revision: controls.revision, decision: attention.question_id } }} onNavigate={controls.onNavigate}>Open question</WorkspaceLink>;
+    case "opened_question": {
+      const prompt = controls.questions?.get(attention.question_id);
+      const link = (
+        <WorkspaceLink
+          address={{
+            kind: "change",
+            id: controls.changeID,
+            proposal: { revision: controls.revision, decision: attention.question_id },
+          }}
+          onNavigate={controls.onNavigate}
+        >
+          Answer →
+        </WorkspaceLink>
+      );
+      return (
+        <p>
+          <strong>{prompt === undefined ? "Question opened" : "Question opened:"}</strong>{" "}
+          {prompt === undefined ? null : <>{prompt} </>}
+          {link}
+        </p>
+      );
+    }
     case "cannot_apply":
       return renderMessageMarkdown(attention.reason);
     case "conflict":
       return <section className="document-update-conflict">
-        <p>Your edit and the Architect’s change touch the same lines.</p>
+        <p>Conflicting edits on the same lines.</p>
         <h4>Original text</h4><pre><code>{attention.base_text}</code></pre>
         <div className="inspect-comparison">
           <div><h4>Your edit</h4><pre><code>{attention.user_text}</code></pre></div>

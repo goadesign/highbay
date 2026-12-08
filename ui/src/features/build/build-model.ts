@@ -23,7 +23,7 @@ export function agreementKey(agreement: BuildAgreement): string {
 
 // buildWorkerName shows the role and, for a Builder, its assigned service.
 export function buildWorkerName({ role, service_key }: BuildWorker): string {
-  return service_key === undefined ? ROLE_TITLES[role] : `${ROLE_TITLES[role]} for ${service_key}`;
+  return service_key === undefined ? ROLE_TITLES[role] : `${ROLE_TITLES[role]} · ${service_key}`;
 }
 
 // buildServices shows checks only when they were observed for the displayed target.

@@ -20,12 +20,13 @@ opened a view expecting that result.
 - `src/domain/` owns shared product names, addresses, and file transformations.
   `src/ui/` owns controls, page frames, and shared domain primitives.
   `src/features/` composes them for individual journeys. Combine different
-  features in `src/app.tsx`.
+  features in `src/app.tsx` and its root `src/workspace-*.ts(x)` controllers,
+  keeping every handwritten TypeScript module under 1,000 lines.
 - Remove directories that only wrap another directory in `src/`. Use
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
   `tokens.css`, `primitives.css`, `review.css`, `frame.css`, `overview.css`,
-  `walk.css`, `delivery.css`, `team.css`), with each stylesheet kept under 750
+  `walk.css`, `delivery.css`, `verdict.css`, `team.css`), with each stylesheet kept under 750
   lines and imported with an explicit `layer(...)` in `index.css`. Port design
   board tokens and shared styles directly into these sheets rather than
   approximating styles per page. Define colors in `tokens.css`, and select a
@@ -55,7 +56,7 @@ opened a view expecting that result.
 | `Stage` | Show where the Architect is in the design. |
 | `Ledger`, `LedgerRow` | List design items inside an elevated card and give each correction or status icon its own row. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
-| `FlowTimeline`, `PillSwitch` | Present a causal flow timeline or an accessible pill toggle group. |
+| `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |
 | `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid. |
 | `RoleAvatar`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, recent handle-scrubbed channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |

@@ -92,6 +92,8 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
       </ul>
     )}
     {/(?:\*\*|\x60|\]\()/.test(words) ? preview : null}
-    <small className="document-edit-shortcut">{navigator.platform.startsWith("Mac") ? "⌘↵" : "Ctrl+Enter"} to finish</small>
+    <small className="document-edit-shortcut">
+      Saved as a pending update when you finish editing (or press {navigator.platform.startsWith("Mac") ? "⌘↵" : "Ctrl+Enter"}).
+    </small>
   </div>;
 }
