@@ -523,7 +523,7 @@ const second = await openPage(origin, { storage: {
   key: (index) => keys[index],
   getItem: (key) => savedStorage[key],
 } });
-await until(() => second.text("main h1") === "Brief saved.", "the browser did not reopen the accepted brief");
+await until(() => second.text("main h1") === "Waiting to start the Architect", "the browser did not reopen the accepted brief");
 expect(second.sent("POST", "/changes/briefs").length === 0, "reloading submitted another brief");
 expect(second.sent("GET", "/changes/brief-submissions/" + writes[0].body.submission_key).length === 1, "recovery did not use the original key");
 expect(second.text(".brief-original").includes("notes.txt"), "recovery lost the submitted file");
@@ -532,7 +532,7 @@ expect(!second.beforeUnload(), "a saved brief still triggers the unsaved warning
 const id = new second.win.URLSearchParams(second.win.location.search).get("change");
 const opened = await api(origin, "POST", "/changes/briefs/" + id + "/open", undefined, input.guide);
 expect(opened.status === 200, "the Architect could not open the saved brief");
-await until(() => second.text("main h1") === "Reading your brief.", "the first Architect read did not update the page");
+await until(() => second.text("main h1") === "Architect is reading your request", "the first Architect read did not update the page");
 expect(second.text(".brief-original").includes("Track parcels") && !second.$(".brief-original details"),
   "the Architect read changed the submitted words");
 
@@ -542,7 +542,7 @@ const next = await until(() => second.$("textarea[name=brief]"), "the project di
 second.type(next, "Notify the warehouse when a parcel arrives.");
 await until(() => !second.$("[data-brief-form] button[type=submit]").disabled, "the later brief did not become ready to send");
 second.$("[data-brief-form] button[type=submit]").click();
-await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Brief saved.", "the later request did not open a different brief");
+await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Waiting to start the Architect", "the later request did not open a different brief");
 second.close();
 `)
 }
@@ -745,8 +745,9 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the saved brief was not listed");
 row.click();
-await until(() => page.text("main h1") === "Brief saved.", "the submitted brief did not open");
-expect(page.text("main").includes("Waiting for the Architect to open your brief…"), "the healthy startup message was missing");
+await until(() => page.text("main h1") === "Architect is reading your request", "the submitted request did not open with live Architect status");
+expect(page.text("main").includes("Architect is opening your request and inspecting the workspace…"), "the healthy startup heartbeat was missing");
+expect(page.$(".ui-design-stages [aria-current=step]")?.textContent === "Outcomes", "design stages were not visible on first contact");
 expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to Architect")),
   "healthy brief startup exposed a premature resend button");
 
@@ -774,6 +775,192 @@ await until(() => page.text("main").includes("Waiting on the Architect") &&
   "pending Architect decision blocker did not render plain-English waiting copy");
 expect(!page.text("main").includes("pending_architect") && !page.text("main").includes("receipt_delivery"),
   "proposal view leaked internal decision status code or key");
+page.close();
+`)
+}
+
+// TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest verifies that:
+//  1. LiveTeamCard orders messages newest-first, formats inline **bold** without
+//     raw asterisks, and expands multi-line Markdown in place;
+//  2. An unanswered @You message renders the top-of-stage AgentMessageCallout
+//     and sets data-attention on Agents;
+//  3. Clicking a Proposal flow's edit pen opens an inline .row-request box
+//     beneath that flow lane (submitting on Cmd/Ctrl+Enter) rather than a modal;
+//  4. Opening Project channel on a fresh composer sends manual @Skeptic with
+//     to:"team", replying to a departed Builder's channel post sends to:"team"
+//     plus reply_to without an invalid service-less builder target, and clicking
+//     Reply on the @You callout sends to:"team" plus reply_to with @mention
+//     autocomplete and Cmd/Ctrl+Enter submission.
+func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T) {
+	t.Parallel()
+	messages := []*genhighbay.TeamMessage{
+		{
+			ID:         "msg-0",
+			Seq:        1,
+			Sender:     "builder-departed",
+			SenderRole: "builder",
+			Target:     fixtureTeamChannel,
+			Text:       "Finished the initial schema migration slice.",
+			Mentions:   []*genhighbay.TeamMessageMention{},
+			SentAtMs:   1_700_000_000_000,
+		},
+		{
+			ID:         "msg-1",
+			Seq:        2,
+			Sender:     "guide-1",
+			SenderRole: "guide",
+			Target:     fixtureTeamChannel,
+			Text:       "Drafted **checkout rollback** flows and C4 boundaries.",
+			Mentions:   []*genhighbay.TeamMessageMention{},
+			SentAtMs:   1_700_000_001_000,
+		},
+		{
+			ID:         "msg-2",
+			Seq:        3,
+			Sender:     "skeptic-1",
+			SenderRole: "skeptic",
+			Target:     fixtureTeamChannel,
+			Text:       "@You should **Sev-1 canary** rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
+			Mentions: []*genhighbay.TeamMessageMention{
+				{Handle: "you", Role: "you"},
+			},
+			SentAtMs: 1_700_000_002_000,
+		},
+	}
+	team := &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{
+			ChorusStatus:   "connected",
+			RecentMessages: messages,
+			Roles: []*genhighbay.TeamRoleState{
+				{Role: "guide", Handle: "guide-1", State: "working", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "skeptic", Handle: "skeptic-1", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+			},
+		},
+		conversation: genhighbay.TeamConversation{
+			ChorusStatus: "connected",
+			Messages:     messages,
+		},
+	}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+	guide := asCaller(pageOwner, CallerGuide)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	flowTitle := design.Flows[0].Title
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c", 32), "callout-ux", design)
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-callout-ux",
+		Prompt:           "Require responder confirmation before production rollback.",
+		StoryRefreshOpID: &op,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+
+	runPageScript(t, ps, map[string]any{
+		"change":    card.ChangeID,
+		"revision":  card.RequestRevision,
+		"flowTitle": flowTitle,
+	}, `
+const page = await openPage(origin, {
+  link: input.link,
+  search: "?change=" + input.change + "&revision=" + input.revision,
+});
+const callout = await until(() => page.$(".agent-you-callout"), "the @You stage callout did not appear");
+expect(callout.textContent.includes("Skeptic") && callout.textContent.includes("asked you a question") &&
+  callout.textContent.includes("Option A: always require on-call approval."),
+  "the @You callout did not render the Skeptic's full Markdown question");
+expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
+  "the Agents bar button did not show its attention indicator");
+
+// LiveTeamCard orders newest-first (Skeptic seq 3 at index 0, Architect seq 2 at index 1) and formats **bold**.
+const lines = page.$$(".live-team-line");
+expect(lines.length === 3, "expected 3 live team activity rows, got " + lines.length);
+expect(lines[0].textContent.includes("Skeptic") && lines[1].textContent.includes("Architect"),
+  "LiveTeamCard was not ordered newest-first");
+expect(!lines[0].textContent.includes("**") && !lines[1].textContent.includes("**") &&
+  lines[1].querySelector("strong")?.textContent !== undefined,
+  "LiveTeamCard leaked raw Markdown ** asterisks");
+const expand = lines[0].querySelector(".live-team-toggle");
+expect(expand !== null && expand.getAttribute("aria-expanded") === "false", "multi-line row had no expand toggle");
+expand.click();
+await until(() => lines[0].querySelector(".live-team-expanded") &&
+  lines[0].textContent.includes("Option B: auto-rollback canaries under 5 minutes."),
+  "expanding LiveTeamCard row did not reveal full Markdown");
+
+// Inline row-request correction on a Proposal flow lane (no #workspace-design-note modal).
+const flowPen = await until(() => page.$('.overview-lane button[aria-label="Correct ' + input.flowTitle + '"]'),
+  "the Proposal flow lane did not expose its correction pen");
+flowPen.click();
+const inlineBox = await until(() => page.$(".overview-lane .row-request textarea"),
+  "clicking the flow pen did not open an inline .row-request box");
+expect(!page.$("#workspace-design-note[open]"), "flow correction opened the old center modal instead of inline RowRequest");
+page.type(inlineBox, "Also log the responder ID on denial.");
+inlineBox.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+const flowNote = await until(() => page.sent("POST", "/team/messages")[0], "Cmd+Enter did not submit the inline flow correction");
+expect(flowNote.body.to === "guide" && flowNote.body.text.includes("Also log the responder ID on denial."),
+  "inline flow correction did not message the Architect");
+
+// 1. Fresh composer first send: manual typed @Skeptic (without autocomplete) sends to:"team"
+//    so the server routes only to Skeptic without waking the Architect.
+page.$("#highbay-agents-toggle").click();
+const composer = await until(() => page.$(".workspace-channel textarea"),
+  "opening Agents did not open Project channel");
+expect(page.text(".channel-recipient-select").includes("Auto (@Architect)"),
+  "fresh Project channel composer did not start on Auto (@Architect)");
+page.type(composer, "@Skeptic double-check the error rate");
+composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+const freshReq = await until(() => page.sent("POST", "/team/messages")[1], "fresh composer manual @Skeptic message did not send");
+expect(freshReq.body.to === "team" && freshReq.body.reply_to === undefined &&
+  freshReq.body.text === "@Skeptic double-check the error rate",
+  "fresh composer manual mention must send to:team so the server owns default routing");
+await until(() => composer.value === "", "fresh composer did not clear after send");
+
+// 2. Replying to a departed Builder's retained channel post sends to:"team" + reply_to:1
+//    (never to:"builder" without service_key, which the server rejects when multiple Builders exist).
+const departedReply = await until(() => page.$('#channel-message-msg-0 button[aria-label="Reply to Builder"]'),
+  "departed Builder channel message did not expose Reply");
+departedReply.click();
+await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
+  "clicking Reply on departed Builder did not show reply banner");
+expect(page.text(".channel-recipient-select").includes("Auto (@Architect)"),
+  "channel reply to departed Builder must keep Auto (@Architect) rather than an invalid builder target");
+page.type(composer, "Following up on that migration.");
+composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+const departedReq = await until(() => page.sent("POST", "/team/messages")[2], "departed Builder reply did not send");
+expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && departedReq.body.service_key === undefined,
+  "channel reply to departed Builder must send to:team + reply_to without service_key");
+await until(() => composer.value === "", "composer did not clear after departed Builder reply");
+
+// 3. Close dock, then Reply from @You callout opens Project channel with to:"team", reply_to:3,
+//    @mention autocomplete, and Cmd+Enter send.
+page.$("#highbay-agents-toggle").click();
+const calloutReply = await until(() => page.$$(".agent-you-callout button").find((btn) => btn.textContent.trim() === "Reply"),
+  "@You callout did not reappear after closing Agents dock");
+calloutReply.click();
+const replyComposer = await until(() => page.$(".workspace-channel textarea"),
+  "clicking Reply on @You callout did not reopen Project channel");
+await until(() => page.text(".channel-reply-draft").includes("Replying to Skeptic"),
+  "clicking Reply on @You callout did not set reply banner for Skeptic");
+expect(page.text(".channel-recipient-select").includes("Auto (@Architect)"),
+  "@You channel reply must send through Auto (@Architect) so the server resolves reply_to");
+
+page.type(replyComposer, "Good catch @ar");
+replyComposer.selectionStart = replyComposer.value.length;
+replyComposer.selectionEnd = replyComposer.value.length;
+replyComposer.dispatchEvent(new page.win.Event("select", { bubbles: true }));
+const listbox = await until(() => page.$(".channel-mention-menu"), "typing @ar did not open the @mention autocomplete menu");
+expect(listbox.textContent.includes("@Architect"), "autocomplete did not match @Architect");
+replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await until(() => replyComposer.value === "Good catch @Architect ", "pressing Enter did not insert @Architect");
+
+page.type(replyComposer, "Good catch @Architect — always require responder approval.");
+replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Cmd+Enter did not submit the @You channel reply");
+expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
+  replyReq.body.text.includes("@Architect"),
+  "@You channel reply did not preserve to:team, reply_to=3, and @Architect mention");
 page.close();
 `)
 }

@@ -1,15 +1,24 @@
-// Docked Agents room controller: Project channel draft/messages, role terminals, and model choices.
+// Docked Agents room controller: Project channel draft/messages, @You attention,
+// role terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
+import { latestUnansweredMessageForYou } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
 import type { AgentRole } from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
-  TeamConversation, TeamRoleState, TeamSnapshot,
+  TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot,
 } from "./types";
 import {
-  channelDraftKey, channelReplyKey, saveStoredValue, storedValue,
+  channelDraftKey, channelReplyKey, dismissedYouMessageKey, saveStoredValue, storedValue,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
+
+export type ChannelRecipientTarget =
+  | { to: "guide" }
+  | { to: "skeptic" }
+  | { to: "builder"; serviceKey?: string }
+  | { to: "test_writer" }
+  | { to: "team"; broadcast?: boolean };
 
 export interface AgentsControllerHost {
   request: WorkspaceRequest;
@@ -37,7 +46,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelWords: storedValue(channelDraftKey) ?? "",
     channelReply: Number.isSafeInteger(restoredReply) && restoredReply > 0 ? restoredReply : undefined,
     channelFiles: [] as File[],
-    channelRecipient: "team" as "team" | "guide",
+    channelRecipient: { to: "team" } as ChannelRecipientTarget,
+    dismissedYouID: storedValue(dismissedYouMessageKey),
+    focusComposerSeq: 0,
     sendingMessage: false,
     channelError: null as string | null,
     channelReadError: null as string | null,
@@ -66,6 +77,37 @@ export function createAgentsController(host: AgentsControllerHost) {
     return state.channelWords.length > 0 || state.channelFiles.length > 0;
   }
 
+  function unansweredForYou(team: TeamSnapshot | undefined): TeamMessage | undefined {
+    if (team === undefined) return undefined;
+    const source = state.conversation?.messages ?? team.recent_messages;
+    return latestUnansweredMessageForYou(source, state.dismissedYouID);
+  }
+
+  function dismissYouMessage(messageID: string) {
+    state.dismissedYouID = messageID;
+    saveStoredValue(dismissedYouMessageKey, messageID);
+    host.render();
+  }
+
+  function recipientForMessage(message: TeamMessage, roles: readonly TeamRoleState[]): ChannelRecipientTarget {
+    const sender = roles.find((item) => item.handle === message.sender);
+    switch (message.sender_role) {
+      case "skeptic":
+        return { to: "skeptic" };
+      case "builder": {
+        const multipleBuilders = roles.filter((item) => item.role === "builder").length > 1;
+        if (multipleBuilders && (sender?.service_key === undefined || sender.service_key === "")) {
+          return { to: "team" };
+        }
+        return { to: "builder", serviceKey: sender?.service_key };
+      }
+      case "test_writer":
+        return { to: "test_writer" };
+      default:
+        return { to: "guide" };
+    }
+  }
+
   function reveal(tab: AgentsTab) {
     if (!state.open) {
       state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -77,6 +119,18 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function openChannel() {
+    reveal("channel");
+  }
+
+  function replyToMessage(message: TeamMessage, roles: readonly TeamRoleState[]) {
+    if (!message.target.startsWith("@")) {
+      state.channelRecipient = { to: "team" };
+      state.channelReply = message.seq;
+      saveStoredValue(channelReplyKey, String(message.seq));
+    } else {
+      state.channelRecipient = recipientForMessage(message, roles);
+    }
+    state.focusComposerSeq++;
     reveal("channel");
   }
 
@@ -109,7 +163,8 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.channelWords = "Please check why Highbay could not read change " + prefill.changeID + ". " + prefill.error;
       saveStoredValue(channelDraftKey, state.channelWords);
     }
-    state.channelRecipient = "guide";
+    state.channelRecipient = { to: "guide" };
+    state.focusComposerSeq++;
     openChannel();
   }
 
@@ -164,6 +219,11 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
+  function setChannelRecipient(recipient: ChannelRecipientTarget) {
+    state.channelRecipient = recipient;
+    host.render();
+  }
+
   function forceChannelRefresh() {
     state.readConversationVersion = undefined;
     void host.refresh();
@@ -177,14 +237,30 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
     try {
       const attachments = await encodeAttachments(state.channelFiles);
+      const recipient = state.channelRecipient;
+      let to: Operations["send_team_message"]["request"]["to"] = "team";
+      let serviceKey: string | undefined;
+      let text = state.channelWords;
+      if (recipient.to === "team") {
+        to = "team";
+        if (recipient.broadcast && !/(?:^|\s)@all\b/i.test(text)) {
+          text = text.trim() === "" ? "@all" : `@all ${text}`;
+        }
+      } else if (recipient.to === "builder") {
+        to = "builder";
+        serviceKey = recipient.serviceKey;
+      } else {
+        to = recipient.to;
+      }
       const result = await host.request("send_team_message", {
-        to: state.channelRecipient,
-        text: state.channelWords,
+        to,
+        service_key: serviceKey,
+        text,
         attachments,
         reply_to: state.channelReply,
       });
       if (result.ok) {
-        state.channelRecipient = "team";
+        state.channelRecipient = { to: "team" };
         discardDrafts();
         void host.refresh();
       } else state.channelError = result.message;
@@ -279,7 +355,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     resetSession,
     discardDrafts,
     hasUnsavedDraft,
+    unansweredForYou,
+    dismissYouMessage,
     openChannel,
+    replyToMessage,
     close,
     toggle,
     selectTab,
@@ -289,6 +368,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     setChannelWords,
     setChannelFiles,
     setChannelReply,
+    setChannelRecipient,
     forceChannelRefresh,
     sendChannelMessage,
     openTerminal,

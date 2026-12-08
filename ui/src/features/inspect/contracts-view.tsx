@@ -44,13 +44,19 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
   return <div className="inspect-reading">
     <aside className="inspect-list" aria-label="Services">
       <label>Search contracts<TextInput type="search" placeholder="Find a service, method, or topic…" value={search}
+        autoCorrect="off" autoCapitalize="none" spellCheck={false}
         onChange={(event) => setSearch(event.currentTarget.value)} /></label>
       {services.length === 0 ? null : <>
-        <label className="contract-picker">Service<Select value={service?.service_key ?? ""} onChange={(event) =>
-          onNavigate(address({ kind: "contracts", serviceKey: event.currentTarget.value || undefined }))}>
-          <option value="">Choose a service</option>
-          {services.map((item) => <option key={item.service_key} value={item.service_key}>{item.title}</option>)}
-        </Select></label>
+        <label className="contract-picker">Service<Select
+          aria-label="Service"
+          value={service?.service_key ?? ""}
+          options={[
+            { value: "", label: "Choose a service" },
+            ...services.map((item) => ({ value: item.service_key, label: item.title })),
+          ]}
+          onValueChange={(next) =>
+            onNavigate(address({ kind: "contracts", serviceKey: next || undefined }))}
+        /></label>
         <div className="contract-menu"><Ledger label="Services">
           {services.map((item) => <LedgerRow key={item.service_key}>
             <WorkspaceLink address={address({ kind: "contracts", serviceKey: item.service_key })}
@@ -67,13 +73,19 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
         {service.doc_file === undefined ? null : <WorkspaceLink address={address({ kind: "document", file: service.doc_file })}
           onNavigate={onNavigate}>Read in Design doc</WorkspaceLink>}
         {service.methods.length === 0 ? null : <>
-          <label className="contract-picker">Method<Select value={method?.exposure_key ?? ""} onChange={(event) =>
-            onNavigate(address({ kind: "contracts", serviceKey: service.service_key, exposure: event.currentTarget.value || undefined }))}>
-            <option value="">Service overview</option>
-            {service.methods.map((item) => <option key={item.exposure_key} value={item.exposure_key}>
-              {item.name} · {exposureLabels[item.kind]}
-            </option>)}
-          </Select></label>
+          <label className="contract-picker">Method<Select
+            aria-label="Method"
+            value={method?.exposure_key ?? ""}
+            options={[
+              { value: "", label: "Service overview" },
+              ...service.methods.map((item) => ({
+                value: item.exposure_key,
+                label: `${item.name} · ${exposureLabels[item.kind]}`,
+              })),
+            ]}
+            onValueChange={(next) =>
+              onNavigate(address({ kind: "contracts", serviceKey: service.service_key, exposure: next || undefined }))}
+          /></label>
           <div className="contract-menu"><Ledger label="Methods">
             {service.methods.map((item) => <LedgerRow key={item.exposure_key}>
               <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key, exposure: item.exposure_key })}

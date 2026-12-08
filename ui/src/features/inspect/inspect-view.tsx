@@ -176,13 +176,18 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           {entry.title}
         </WorkspaceLink>)
       ) : (
-        <Select aria-label="Flow diagram" value={selectedFlowView} onChange={(event) => {
-          const nextKey = event.currentTarget.value;
-          if (nextKey !== "") onNavigate(address({ kind: "architecture", viewKey: nextKey }));
-        }}>
-          <option value="">Flow diagrams ({flowViews.length})…</option>
-          {flowViews.map((entry) => <option key={entry.view_key} value={entry.view_key}>{entry.title}</option>)}
-        </Select>
+        <Select
+          size="sm"
+          aria-label="Flow diagram"
+          value={selectedFlowView}
+          options={[
+            { value: "", label: `Flow diagrams (${flowViews.length})…` },
+            ...flowViews.map((entry) => ({ value: entry.view_key, label: entry.title })),
+          ]}
+          onValueChange={(nextKey) => {
+            if (nextKey !== "") onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+          }}
+        />
       )}
     </nav>}
     {view === undefined || editor === undefined ? null : <div className="workspace-actions">

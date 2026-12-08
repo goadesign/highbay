@@ -47,22 +47,34 @@ export function VerificationEvidenceView({
       </> : <>
         {history.runs.length < 2 ? null : <label className="verification-run-picker">
           Verification run
-          <Select value={result.run_id} onChange={(event) => onNavigate({
-            ...verdict, evidence: { kind: "runs", runID: event.target.value },
-          })}>
-            {history.runs.map((run) => <option key={run.run_id} value={run.run_id}>
-              {verificationHeading(run)} · {verificationTime(run.accepted_at)}{run.run_id === currentResult?.runID ? " · Current build" : ""}
-            </option>)}
-          </Select>
+          <Select
+            aria-label="Verification run"
+            value={result.run_id}
+            options={history.runs.map((run) => ({
+              value: run.run_id,
+              label: `${verificationHeading(run)} · ${verificationTime(run.accepted_at)}${run.run_id === currentResult?.runID ? " · Current build" : ""}`,
+            }))}
+            onValueChange={(nextRunID) => onNavigate({
+              ...verdict, evidence: { kind: "runs", runID: nextRunID },
+            })}
+          />
         </label>}
-        {currentResult === undefined || currentResult.runID === result.run_id ? null : (
-          <p className="verdict-current-banner">
-            <span>Earlier run from an outdated commit — Approve and merge on Verdict applies only to the current passed build.</span>
-            <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
-              Open current result <Icon name="arrow" />
-            </WorkspaceLink>
-          </p>
-        )}
+        {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
+          const currentRun = history.runs.find((run) => run.run_id === currentResult.runID);
+          const sameCommit = currentRun?.candidate_commit === result.candidate_commit;
+          return (
+            <p className="verdict-current-banner">
+              <span>
+                {sameCommit
+                  ? "Earlier verification run — Approve and merge on Verdict uses the latest passed run."
+                  : "Earlier run from an outdated commit — Approve and merge on Verdict applies only to the current passed build."}
+              </span>
+              <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
+                Open current result <Icon name="arrow" />
+              </WorkspaceLink>
+            </p>
+          );
+        })()}
         <h2>{verificationHeading(result)}</h2>
         <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p>
         {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}

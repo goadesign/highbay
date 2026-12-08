@@ -1,0 +1,455 @@
+/* Models tab and Launch Choices popover: copied directly from DDD assets/models.css
+   using the shared DDD theme.css token names in tokens.css, with mock-only .play-strip selectors omitted. */
+
+.model-launch {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--s2) 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.model-launch-summary {
+  overflow-wrap: break-word;
+}
+
+.model-launch-sep {
+  color: var(--faint);
+}
+
+.models-controls {
+  container-type: inline-size;
+  width: min(940px, 100%);
+  margin-inline: 0;
+}
+
+.models-controls [hidden] {
+  display: none !important;
+}
+
+.models-pair {
+  display: grid;
+  min-width: 0;
+  padding-block: var(--s4) var(--s3);
+}
+
+.models-pair + .models-pair {
+  border-block-start: 1px solid var(--border);
+}
+
+.models-pair-title {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.models-discovery,
+.model-stale-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.models-discovery {
+  padding-block: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.model-stale-choice {
+  width: 100%;
+  padding: 5px 9px;
+  background: var(--warning-soft);
+  border-radius: var(--r-sm);
+  color: var(--text);
+}
+
+.model-control-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.8fr) minmax(0, 2fr);
+  gap: 10px 22px;
+  padding-block: 12px;
+  min-width: 0;
+}
+
+.model-control-row + .model-control-row {
+  border-block-start: 1px solid var(--border);
+}
+
+.model-control-row[data-launch="true"] {
+  grid-template-columns: 1fr;
+}
+
+.model-control-row[data-launch="true"]:first-child {
+  padding-block-start: 0;
+}
+
+.model-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.model-identity h3 {
+  margin: 0;
+  font-weight: 640;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.model-identity .role-avatar {
+  inline-size: 22px;
+  min-inline-size: 22px;
+  block-size: 22px;
+  font-size: 11px;
+}
+
+.model-duty {
+  flex-basis: 100%;
+  margin: 0;
+  padding-inline-start: 30px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.model-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.model-status[data-running="true"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--success);
+  border-radius: 50%;
+}
+
+.model-action-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.model-picker {
+  min-width: min(244px, 100%);
+}
+
+.model-picker .ui-select {
+  width: 100%;
+  min-block-size: 36px;
+}
+
+.model-effort-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.model-effort-row .ui-select {
+  min-block-size: 36px;
+}
+
+.model-edit-id {
+  border: 0;
+  padding: 0 3px;
+  min-height: 32px;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.model-edit-id:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.model-id-field {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.model-id-field .ui-text-input {
+  width: min(320px, 100%);
+}
+
+.model-login-notice {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.model-permissions {
+  min-width: 0;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 4px;
+}
+
+.model-permission-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.model-permission-effect {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 24px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.model-permission-effect p {
+  margin: 0;
+}
+
+.model-popover-foot {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.model-choice-menu {
+  width: min(360px, calc(100vw - 16px));
+}
+
+.model-choice-list {
+  display: grid;
+  gap: 2px;
+}
+
+.model-choice-group + .model-choice-group {
+  margin-block-start: 2px;
+  padding-block-start: 2px;
+  border-block-start: 1px solid var(--border);
+}
+
+.model-choice-client {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  padding: 6px 10px 3px;
+}
+
+.model-choice-option {
+  width: 100%;
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: 500 13.5px/1.3 var(--font);
+  text-align: start;
+}
+
+.model-choice-option:has(.model-resolved) {
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+}
+
+.model-choice-option[aria-selected="true"] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.model-choice-option:enabled:is(:hover, [data-highlighted="true"]) {
+  outline: 0;
+  background: var(--hover);
+}
+
+.model-choice-option[aria-selected="true"]:enabled:is(:hover, [data-highlighted="true"]) {
+  background: color-mix(in srgb, var(--accent-soft) 75%, var(--hover));
+}
+
+.model-choice-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.model-choice-option:disabled {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.model-choice-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.model-resolved {
+  color: var(--muted);
+  font-size: 11px;
+  font-family: var(--mono);
+}
+
+.model-login-hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 2px 10px 6px;
+}
+
+.model-login-hint code {
+  font-family: var(--mono);
+}
+
+.model-uninstalled {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 7px 10px 4px;
+  margin: 4px 0 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.model-segment-line {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.model-segments {
+  display: inline-flex;
+  width: fit-content;
+  gap: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.model-segment {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: calc(var(--r-sm) - 1px);
+  background: transparent;
+  color: var(--text);
+  font: 500 12.5px/1 var(--font);
+  cursor: pointer;
+}
+
+.model-segment:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.model-segment[data-state="checked"] {
+  color: var(--accent);
+  background: var(--surface);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.model-segment:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.model-advice {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin: 6px 0 0;
+}
+
+.model-error {
+  color: var(--danger);
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.model-pending {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 7px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+}
+
+.model-pending-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--s3);
+}
+
+.model-pending-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+@container (max-width: 630px) {
+  .model-control-row {
+    grid-template-columns: 1fr;
+  }
+  .model-control-row:not([data-launch="true"]) .model-action-fields {
+    padding-inline-start: 30px;
+  }
+}
+
+@container (max-width: 425px) {
+  .model-control-row:not([data-launch="true"]) .model-action-fields {
+    padding-inline-start: 0;
+  }
+  .model-action-fields {
+    align-items: start;
+    flex-direction: column;
+  }
+  .model-picker {
+    width: 100%;
+  }
+  .model-segment {
+    min-height: 36px;
+  }
+}

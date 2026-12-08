@@ -1,8 +1,16 @@
-// Models separates the role's next launch choice from each running terminal.
+// ModelsView renders DDD's two-column role preferences with immediate auto-save,
+// per-pair independence guidance, inline restart notices for running terminals,
+// and segmented Parallel Builders pills.
 import React from "react";
-import { agentIsRunning, describeChoice, installedClient, type AgentChoices } from "../../domain/launch-choices";
-import type { AgentRole } from "../../domain/roles";
-import { AgentChoiceFields, Button, Select } from "../../ui";
+import {
+  agentIsRunning,
+  choicesEqual,
+  describeChoice,
+  installedClient,
+  type AgentChoices,
+} from "../../domain/launch-choices";
+import { ROLE_TITLES, formatSenderName, type AgentRole } from "../../domain/roles";
+import { AgentChoiceFields, Button } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
@@ -13,6 +21,8 @@ interface ModelsViewProps {
   actionError: string | null;
   refreshing: boolean;
   working: boolean;
+  serviceTitles?: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
   onRefresh: () => void;
   onChoice: (role: AgentRole, choice: RoleAgentChoice) => void;
   onSave: (role: AgentRole, choice: RoleAgentChoice) => void;
@@ -21,87 +31,194 @@ interface ModelsViewProps {
   onLimit: (limit: number) => void;
 }
 
-// ModelsView edits a single future preference per role. Each running row
-// belongs to an observed terminal and can act only on that terminal's role.
+function roleStatusSummary(role: AgentRole, instances: readonly TeamRoleState[]): {
+  label: string;
+  running: boolean;
+} {
+  const runningInstances = instances.filter((item) => agentIsRunning(item));
+  const attached = instances.some((item) => item.has_terminal && !item.terminal_managed);
+  if (attached) return { label: "Attached in your terminal", running: true };
+  if (runningInstances.length > 0) {
+    if (role === "builder" && runningInstances.length > 1) {
+      return { label: `${runningInstances.length} running`, running: true };
+    }
+    if (runningInstances.some((item) => item.state === "starting")) {
+      return { label: "Starting…", running: true };
+    }
+    return { label: role === "builder" ? "1 running" : "Running", running: true };
+  }
+  if (instances.some((item) => item.state === "error")) {
+    return { label: "Stopped with error", running: false };
+  }
+  return { label: "Idle", running: false };
+}
+
+// ModelsView edits role preferences immediately and offers explicit restart
+// only for currently running managed terminals whose launch differs.
 export function ModelsView({
-  team, options, draft, discoveryError, actionError, refreshing, working,
-  onRefresh, onChoice, onSave, onStart, onRestart, onLimit,
+  team,
+  options,
+  draft,
+  discoveryError,
+  actionError,
+  refreshing,
+  working,
+  serviceTitles,
+  singleServiceKey,
+  onRefresh,
+  onChoice,
+  onSave,
+  onStart,
+  onRestart,
+  onLimit,
 }: ModelsViewProps) {
   const agents = options?.agents ?? [];
   const groups: { title: string; roles: readonly AgentRole[] }[] = [
     { title: "Design and independent review", roles: ["guide", "skeptic"] },
     { title: "Build and independent verification", roles: options?.build_roles ?? ["builder", "test_writer"] },
   ];
+
+  function resolveChoice(role: AgentRole): RoleAgentChoice | undefined {
+    return draft[role] ?? team.saved_choices[role] ?? options?.suggested_choices[role];
+  }
+
   return (
     <section className="models-controls" aria-label="Coding agents and models">
       <div className="models-discovery">
         <Button variant="ghost" onClick={onRefresh} disabled={refreshing}>
           {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
         </Button>
-        {discoveryError === null ? null : <p role="alert">{discoveryError}</p>}
+        {discoveryError === null ? null : <p role="alert" className="model-error">{discoveryError}</p>}
       </div>
       {actionError === null ? null : <p role="alert" className="model-error">{actionError}</p>}
       {options === null ? null : (
         <>
           {agents.length === 0 ? (
-            <p role="status">No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed.</p>
-          ) : new Set(agents.map((agent) => agent.client)).size === 1 ? (
-            <p className="model-status">Architect and Skeptic both use {agents[0].title}. A different client gives Skeptic a more independent review.</p>
+            <p className="model-install" role="status">
+              No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed.
+            </p>
           ) : null}
-          {groups.map((group) => (
-            <section key={group.title} className="models-pair" aria-label={group.title}>
-              <h3>{group.title}</h3>
-              {group.roles.map((role) => {
-                const saved = team.saved_choices[role];
-                const selected = draft[role] ?? saved ?? options.suggested_choices[role];
-                const edited = draft[role];
-                const available = installedClient(agents, selected) !== undefined;
-                const instances = team.roles.filter((item) => item.role === role);
-                const guideCanStart = role === "guide" && instances.length === 0;
-                return (
-                  <div className="model-role" key={role}>
-                    <AgentChoiceFields role={role} choice={selected} agents={agents}
-                      onChange={(choice) => onChoice(role, choice)} />
-                    {edited === undefined ? null : (
-                      <Button variant="secondary" onClick={() => onSave(role, edited)} disabled={working || !available}>
-                        Save for next start
-                      </Button>
-                    )}
-                    {guideCanStart ? <Button variant="ghost" disabled={working || !available}
-                      onClick={() => onStart("guide", undefined, edited)}>Start Architect</Button> : null}
-                    {instances.map((item) => {
-                      const running = agentIsRunning(item);
-                      const attached = item.has_terminal && !item.terminal_managed;
-                      const workerAssigned = item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed";
-                      return (
-                        <div key={item.handle} className="model-instance">
-                          {item.service_key === undefined ? null : <strong>{item.service_key}</strong>}
-                          {item.launched !== undefined ? (
-                            <span>{running ? "Running" : "Last launch"} · {describeChoice(item.launched, agents)}</span>
-                          ) :
-                            attached || running && !item.terminal_managed ? <span>Attached session</span> : null}
-                          {running && item.terminal_managed ? (
-                            <Button variant="ghost" disabled={working || !available}
-                              onClick={() => onRestart(item, edited)}>Restart</Button>
-                          ) : !running && !attached && workerAssigned ? (
-                            <Button variant="ghost" disabled={working || !available}
-                              onClick={() => onStart(item.role, item.service_key, edited)}>Start</Button>
+          {groups.map((group) => {
+            const firstRole = group.roles[0];
+            const secondRole = group.roles[1];
+            const firstChoice = firstRole === undefined ? undefined : resolveChoice(firstRole);
+            const secondChoice = secondRole === undefined ? undefined : resolveChoice(secondRole);
+            const sharedClient =
+              firstRole !== undefined &&
+              secondRole !== undefined &&
+              firstChoice !== undefined &&
+              secondChoice !== undefined &&
+              firstChoice.client === secondChoice.client
+                ? installedClient(agents, firstChoice)
+                : undefined;
+
+            return (
+              <section key={group.title} className="models-pair" aria-label={group.title}>
+                <h2 className="models-pair-title">{group.title}</h2>
+                {group.roles.map((role) => {
+                  const selected = resolveChoice(role);
+                  const available = installedClient(agents, selected) !== undefined;
+                  const instances = team.roles.filter((item) => item.role === role);
+                  const status = roleStatusSummary(role, instances);
+                  const guideCanStart = role === "guide" && instances.length === 0;
+                  const startableInstances = instances.filter((item) => {
+                    const running = agentIsRunning(item);
+                    const attached = item.has_terminal && !item.terminal_managed;
+                    const assigned = item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed";
+                    return !running && !attached && assigned;
+                  });
+                  const mismatchedRunning = instances.filter((item) =>
+                    agentIsRunning(item) &&
+                    item.terminal_managed &&
+                    item.launched !== undefined &&
+                    !choicesEqual(item.launched, selected));
+
+                  const hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
+
+                  return (
+                    <AgentChoiceFields
+                      key={role}
+                      role={role}
+                      choice={selected}
+                      agents={agents}
+                      statusLabel={status.label}
+                      running={status.running}
+                      disabled={working}
+                      parallelBuilders={role === "builder" ? {
+                        value: team.max_parallel_builders,
+                        onChange: onLimit,
+                      } : undefined}
+                      onChange={(nextChoice) => {
+                        onChoice(role, nextChoice);
+                        if (installedClient(agents, nextChoice) !== undefined) {
+                          onSave(role, nextChoice);
+                        }
+                      }}
+                      pendingContent={!hasPending ? undefined : (
+                        <div className="model-pending">
+                          {guideCanStart ? (
+                            <div className="model-pending-line">
+                              <span>Architect has not started yet.</span>
+                              <Button
+                                variant="secondary"
+                                disabled={working || !available}
+                                onClick={() => onStart("guide", undefined, selected)}
+                              >
+                                Start Architect
+                              </Button>
+                            </div>
+                          ) : null}
+                          {startableInstances.map((item) => {
+                            const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
+                            return (
+                              <div key={item.handle} className="model-pending-line">
+                                <span>{label} stopped before finishing its assignment.</span>
+                                <Button
+                                  variant="secondary"
+                                  disabled={working || !available}
+                                  onClick={() => onStart(item.role, item.service_key, selected)}
+                                >
+                                  Start {label}
+                                </Button>
+                              </div>
+                            );
+                          })}
+                          {mismatchedRunning.map((item) => {
+                            const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
+                            const currentDesc = item.launched === undefined ? "an earlier choice" : describeChoice(item.launched, agents);
+                            return (
+                              <div key={item.handle} className="model-pending-line">
+                                <span>
+                                  {role === "builder" ? `${label} is running ${currentDesc}` : `Running ${currentDesc}`}
+                                </span>
+                                <Button
+                                  variant="secondary"
+                                  disabled={working || !available}
+                                  onClick={() => onRestart(item, selected)}
+                                >
+                                  Restart {role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}
+                                </Button>
+                              </div>
+                            );
+                          })}
+                          {mismatchedRunning.length > 0 ? (
+                            <p className="model-pending-note">
+                              The new choice applies next run. Restarting clears the agent’s conversation and terminal scrollback. It keeps files, commits, progress, and channel messages.
+                            </p>
                           ) : null}
                         </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </section>
-          ))}
-          <label className="model-field">
-            Parallel Builders
-            <Select value={team.max_parallel_builders} disabled={working} onChange={(event) => onLimit(Number(event.currentTarget.value))}>
-              {[1, 2, 3, 4].map((limit) => <option value={limit} key={limit}>{limit}</option>)}
-            </Select>
-            Applies from the next build
-          </label>
+                      )}
+                    />
+                  );
+                })}
+                {sharedClient !== undefined && firstRole !== undefined && secondRole !== undefined ? (
+                  <p className="model-advice">
+                    {firstRole === "builder" ? "Builders" : ROLE_TITLES[firstRole]} and {ROLE_TITLES[secondRole]} both use {sharedClient.title}. A different client gives {ROLE_TITLES[secondRole]} a more independent {secondRole === "skeptic" ? "review" : "verification"}.
+                  </p>
+                ) : null}
+              </section>
+            );
+          })}
         </>
       )}
     </section>

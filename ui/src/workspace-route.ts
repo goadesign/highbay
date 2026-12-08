@@ -10,10 +10,11 @@ import type {
 export const sessionKey = "highbay.session";
 export const channelDraftKey = "highbay.channel-draft";
 export const channelReplyKey = "highbay.channel-reply";
+export const dismissedYouMessageKey = "highbay.dismissed-you-message";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
 export type AgentsTab = "channel" | "terminals" | "models";
-export type WorkspaceStageName = "Brief" | "Proposal" | "Build" | "Verdict";
+export type WorkspaceStageName = "Request" | "Proposal" | "Build" | "Verdict";
 
 export type DesignNoteContext =
   | { kind: "correction" }
@@ -212,9 +213,9 @@ export function workspaceStageFor(
   if (options.showBuild || options.hasRefusedStart) return "Build";
   if (address.kind === "verdict") return "Verdict";
   if (address.kind === "change") {
-    return address.proposal !== undefined || options.hasSelectedDesign ? "Proposal" : "Brief";
+    return address.proposal !== undefined || options.hasSelectedDesign ? "Proposal" : "Request";
   }
-  if (address.kind === "project" && !options.projectHasChanges) return "Brief";
+  if (address.kind === "project" && !options.projectHasChanges) return "Request";
   return undefined;
 }
 
@@ -228,7 +229,7 @@ export function stageScrollKey(
   if (showBuild) return "build";
   switch (address.kind) {
     case "project":
-      return stage === "Brief" ? "start" : "project";
+      return stage === "Request" ? "start" : "project";
     case "needs-you":
       return "needs-you";
     case "build":

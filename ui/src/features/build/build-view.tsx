@@ -70,6 +70,7 @@ interface BuildViewProps {
   waiting: readonly BuildAgreementRow[];
   proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean }[];
   onNavigate: (address: WorkspaceAddress) => void;
+  usesTester?: boolean;
   verdict?: WorkspaceAddress;
   onAddWaiting?: () => void;
   activity?: React.ReactNode;
@@ -144,28 +145,34 @@ export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
   </div>;
 }
 
-// BuildChannelActivity composes LiveTeamCard so Build and Brief share one channel/heartbeat surface.
-export function BuildChannelActivity({ messages, roles, serviceTitles, singleServiceKey, onOpenChannel, onOpenTerminal }: {
+// BuildChannelActivity composes LiveTeamCard so Build and Request share one channel/heartbeat surface.
+export function BuildChannelActivity({
+  messages, roles, serviceTitles, singleServiceKey, agentsChannelOpen = false,
+  onOpenChannel, onOpenTerminal, onReplyMessage,
+}: {
   messages: readonly TeamMessage[];
   roles: readonly TeamRoleState[];
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
+  agentsChannelOpen?: boolean;
   onOpenChannel: () => void;
   onOpenTerminal: (role: TeamRoleState) => void;
+  onReplyMessage?: (message: TeamMessage) => void;
 }) {
   const working = summarizeWorkingRoles(roles, serviceTitles, singleServiceKey);
   return (
     <LiveTeamCard
       label="Project channel activity"
-      messages={messages}
+      messages={agentsChannelOpen ? [] : messages}
       roles={roles}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       heartbeatActive={working !== undefined}
       heartbeat={working === undefined ? undefined : <span>{working}</span>}
-      actionLabel="Open project channel"
+      actionLabel="Project channel"
       onOpenChannel={onOpenChannel}
       onOpenTerminal={onOpenTerminal}
+      onReplyMessage={onReplyMessage}
     />
   );
 }
@@ -250,14 +257,14 @@ export function PauseBuildDialog({ build, busy, onClose }: {
     </div>}>
     {build === undefined ? null : <>
       <strong>{build.title}</strong>
-      <p>Stops the Builders and Tester working on this build. Checked services, working copies, commits, and your agreement are kept. Drafting and reviewing proposals continue.</p>
+      <p>Pauses work on this build. Checked services, working copies, commits, and your agreement are kept. Drafting and reviewing proposals continue.</p>
     </>}
   </ModalDialog>;
 }
 
 // BuildView shows waiting agreements separately from the ones being built.
 export function BuildView({
-  heading, services, included, waiting, proposals, onNavigate, verdict, onAddWaiting, activity, onTry, agreedDesign, testFeedback, notice, recovery, controls, busy,
+  heading, services, included, waiting, proposals, onNavigate, usesTester = true, verdict, onAddWaiting, activity, onTry, agreedDesign, testFeedback, notice, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
@@ -276,8 +283,12 @@ export function BuildView({
         {services.length > 0 && verdict === undefined && controls?.resume === undefined ? (
           <p className="stage-subtitle">
             {allChecked
-              ? "Each service passed its own check. The Tester’s tests compiled and declare every required scenario. Highbay is running them against the assembled build."
-              : "The Builders implement each service, and the Tester writes tests from your flows. Highbay checks each service, then runs verification on the assembled build."}
+              ? usesTester
+                ? "Each service passed its own check. The Tester’s tests compiled and declare every required scenario. Highbay is running them against the assembled build."
+                : "Each service passed its own check. Highbay is running the evaluation suite against the assembled build."
+              : usesTester
+                ? "The Builders implement each service, and the Tester writes tests from your flows. Highbay checks each service, then runs verification on the assembled build."
+                : "The Builders implement each service. Highbay checks each service, then runs the evaluation suite on the assembled build."}
           </p>
         ) : null}
         {verdict === undefined && onTry === undefined ? null : <div className="workspace-actions">

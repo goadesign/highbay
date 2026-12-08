@@ -19,7 +19,7 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
           <strong>Outcomes</strong>, <strong>Flows</strong>, <strong>Backward check</strong>,
           <strong> System boundary</strong>, and <strong>Architecture</strong>—before offering a proposal.</p>
         <dl>
-          <div><dt>Outcome</dt><dd>A goal from your brief. Every complete path through a flow leads to one.
+          <div><dt>Outcome</dt><dd>A goal from your request. Every complete path through a flow leads to one.
             {outcome === undefined ? null : <em className="reference-example">In this project: “{outcome.summary}”</em>}
           </dd></div>
           <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, plus named branches when conditions differ.
@@ -40,13 +40,13 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
           <div><dt>Data ownership</dt><dd>Each service owns its stored data; others use its API or event stream instead of sharing a database.
             {service === undefined ? null : <em className="reference-example">In this project: <code>{service.service_key}</code> · “{service.description}”</em>}
           </dd></div>
-          <div><dt>Same words everywhere</dt><dd>Terms from your brief carry straight into flows, APIs, code, and tests.</dd></div>
+          <div><dt>Same words everywhere</dt><dd>Terms from your request carry straight into flows, APIs, code, and tests.</dd></div>
         </dl>
       </section>
       <section>
         <h2>When Highbay asks you vs. handles it</h2>
         <dl>
-          <div><dt>Question</dt><dd>A choice your brief leaves open (behavior, access, or cost). Agreement waits until you decide.</dd></div>
+          <div><dt>Question</dt><dd>A choice your request leaves open (behavior, access, or cost). Agreement waits until you decide.</dd></div>
           <div><dt>Assumption</dt><dd>A safe, reversible default picked so you aren’t slowed down. Change any before agreeing.</dd></div>
           <div><dt>Issue</dt><dd>A bug or gap caught by review or testing. Agents repair and recheck implementation issues. Anything that changes your requirements comes back to you.</dd></div>
         </dl>
@@ -55,7 +55,7 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
         <h2>Agents (separation of duties)</h2>
         <p>Agents coordinate in <strong>Project channel</strong>—open <strong>Agents</strong> to read along, <code>@mention</code> an agent, or open <strong>Terminals</strong>.</p>
         <dl>
-          <div><dt>Architect (A)</dt><dd>Drafts flows, architecture, and contracts from your brief.</dd></div>
+          <div><dt>Architect (A)</dt><dd>Drafts flows, architecture, and contracts from your request.</dd></div>
           <div><dt>Skeptic (S)</dt><dd>Reviews the proposal independently; never edits it.</dd></div>
           <div><dt>Builders (B)</dt><dd>Implement one service each against the agreed contracts.</dd></div>
           <div><dt>Tester (T)</dt><dd>Writes tests independently of Builders; Highbay runs verification.</dd></div>
@@ -77,7 +77,7 @@ interface ProjectHomeProps {
 }
 
 const changeStates: Record<WorkspaceChange["state"], string> = {
-  brief_saved: "Brief saved · Waiting for the Architect",
+  brief_saved: "Starting the Architect",
   reading: "Being drafted",
   proposal: "Proposal",
 };

@@ -1,14 +1,15 @@
-// A saved brief stays readable beside its interpreted outcomes and live Architect activity.
-import React, { useEffect, useState } from "react";
+// A submitted request stays readable beside its interpreted outcomes and live
+// Architect activity from second 0 (ported from DDD start--sent.html and start--understood.html),
+// showing manual recovery only when delivery or the Architect process actually stops.
+import React, { useState } from "react";
 import {
-  Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, Stage, StageLead, StageRail, WorkspaceStage,
+  Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail, WorkspaceStage,
 } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
+import { agentIsRunning } from "../../domain/launch-choices";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { BriefSourceRead, SubmittedBrief, TeamRoleState, TeamSnapshot } from "../../types";
-
-// BRIEF_RESEND_GRACE_MS holds manual resend back during healthy Architect startup.
-const BRIEF_RESEND_GRACE_MS = 30_000;
+import type { BriefSourceRead, SubmittedBrief, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
+import type { DesignNoteDraft } from "../../workspace-route";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -16,68 +17,137 @@ interface BriefViewProps {
   disabled: boolean;
   sending: boolean;
   message: string | null;
+  activeNote: DesignNoteDraft | null;
+  sendingNote: boolean;
+  agentsChannelOpen?: boolean;
   onSend: () => void;
   onCorrect: (subject: string) => void;
+  onDraftNote: (words: string) => void;
+  onCancelNote: () => void;
+  onSendNote: () => void;
   onOpenChannel: () => void;
   onOpenTerminal?: (role: TeamRoleState) => void;
+  onReplyMessage?: (message: TeamMessage) => void;
 }
 
-// BriefView distinguishes durable acceptance from the Architect's first read.
+// BriefView shows live Architect startup and design progress immediately after
+// submission, offering manual Send to Architect recovery only when needed.
 export function BriefView({
-  brief, team, disabled, sending, message, onSend, onCorrect, onOpenChannel, onOpenTerminal,
+  brief,
+  team,
+  disabled,
+  sending,
+  message,
+  activeNote,
+  sendingNote,
+  agentsChannelOpen = false,
+  onSend,
+  onCorrect,
+  onDraftNote,
+  onCancelNote,
+  onSendNote,
+  onOpenChannel,
+  onOpenTerminal,
+  onReplyMessage,
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const architect = team?.roles.find((role) => role.role === "guide");
   const offline = team?.chorus_status === "unavailable";
-  const notRunning = architect === undefined || architect.state === "not_started" ||
-    architect.state === "ended" || architect.state === "error" || architect.state === "unknown";
-  const canWait = team !== null && !offline && !notRunning;
-  const [resendReady, setResendReady] = useState(() => {
-    const submittedAt = Date.parse(brief.submitted_at);
-    return !Number.isFinite(submittedAt) || Date.now() - submittedAt >= BRIEF_RESEND_GRACE_MS;
-  });
-  useEffect(() => {
-    if (read || !canWait || message !== null) return;
-    const submittedAt = Date.parse(brief.submitted_at);
-    const remaining = Number.isFinite(submittedAt) ? BRIEF_RESEND_GRACE_MS - (Date.now() - submittedAt) : 0;
-    if (remaining <= 0) {
-      setResendReady(true);
-      return;
-    }
-    setResendReady(false);
-    const timer = window.setTimeout(() => setResendReady(true), remaining);
-    return () => window.clearTimeout(timer);
-  }, [brief.submitted_at, canWait, message, read]);
-  const showResend = !canWait || message !== null || sending || resendReady;
-  const activity = team?.roles.filter((role) => (role.active_change_id === brief.change_id ||
-    (read && role.role === "guide" && role.active_change_id === undefined)) &&
+  const running = agentIsRunning(architect);
+  const idleWithoutUnread = architect?.state === "waiting" && architect.assignment !== "unread";
+  const needsManualWake = offline || message !== null || (!read && (!running || idleWithoutUnread));
+
+  const activity = team?.roles.filter((role) =>
+    (role.active_change_id === brief.change_id ||
+      (role.role === "guide" && role.active_change_id === undefined)) &&
     role.activity !== undefined).slice(0, 3) ?? [];
   const designMessages = team?.recent_messages.filter((item) =>
     item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you") ?? [];
+
+  const heading = direction !== undefined
+    ? "What the proposal will cover"
+    : offline
+      ? "Project channel is offline"
+      : !read && !running
+        ? "Waiting to start the Architect"
+        : !read && architect?.state === "starting"
+          ? "Starting the Architect…"
+          : "Architect is reading your request";
+
   const statusText = activity.length > 0
     ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
-    : notRunning
-      ? direction === undefined ? "The Architect opened the brief" : "The Architect saved these outcomes"
-      : direction === undefined ? "Architect is reading the brief" : "Architect is drafting the proposal";
+    : !running
+      ? direction === undefined
+        ? read ? "Architect opened your request" : "Architect is not running"
+        : "Architect saved these outcomes"
+      : architect?.state === "starting"
+        ? "Starting Architect terminal…"
+        : !read
+          ? "Architect is opening your request and inspecting the workspace…"
+          : direction === undefined
+            ? "Architect is mapping the outcomes from your request…"
+            : "Architect is drafting the proposal";
+
+  function rowNoteFor(subject: string): DesignNoteDraft | null {
+    return activeNote !== null &&
+      activeNote.context.kind === "correction" &&
+      activeNote.changeID === brief.change_id &&
+      activeNote.subject === subject
+      ? activeNote
+      : null;
+  }
+
+  function renderCorrectionBox(subject: string): React.ReactNode | undefined {
+    const current = rowNoteFor(subject);
+    if (current === null) return undefined;
+    return (
+      <RowRequest
+        words={current.words}
+        saving={sendingNote}
+        disabled={disabled}
+        error={current.error}
+        onWords={onDraftNote}
+        onCancel={onCancelNote}
+        onSend={onSendNote}
+      />
+    );
+  }
 
   return (
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
-        <h1>{direction !== undefined ? "What the proposal will cover" : read ? "Reading your brief." : "Brief saved."}</h1>
-        {read ? <Stage current={direction === undefined ? "Outcomes" : "Flows"} /> : null}
+        <h1>{heading}</h1>
+        {offline ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {direction !== undefined ? (
           <>
             <p className="stage-subtitle">
               Correct anything that misses what you meant.
             </p>
             <Ledger label="System scope and outcomes">
-              <LedgerRow correction={{ label: "Correct system scope", disabled, onClick: () => onCorrect(direction.system_scope) }}>
+              <LedgerRow
+                correction={{
+                  label: "Correct system scope",
+                  expanded: rowNoteFor(direction.system_scope) !== null,
+                  disabled,
+                  onClick: () => rowNoteFor(direction.system_scope) !== null ? onCancelNote() : onCorrect(direction.system_scope),
+                }}
+                request={renderCorrectionBox(direction.system_scope)}
+              >
                 <strong>{direction.system_scope}</strong>
               </LedgerRow>
               {direction.outcomes.map((outcome, index) => (
-                <LedgerRow key={index} index={index + 1}
-                  correction={{ label: "Correct " + outcome, disabled, onClick: () => onCorrect(outcome) }}>
+                <LedgerRow
+                  key={index}
+                  index={index + 1}
+                  correction={{
+                    label: "Correct " + outcome,
+                    expanded: rowNoteFor(outcome) !== null,
+                    disabled,
+                    onClick: () => rowNoteFor(outcome) !== null ? onCancelNote() : onCorrect(outcome),
+                  }}
+                  request={renderCorrectionBox(outcome)}
+                >
                   {outcome}
                 </LedgerRow>
               ))}
@@ -85,36 +155,47 @@ export function BriefView({
           </>
         ) : null}
         <BriefSources sources={direction?.source_reads} />
-        {read ? (
-          <div className="brief-activity">
+        {offline ? null : (
+          <div className="brief-activity" data-channel-open={agentsChannelOpen || undefined}>
             <LiveTeamCard
               label="Agent activity"
-              messages={designMessages}
+              messages={agentsChannelOpen ? [] : designMessages}
               roles={team?.roles ?? []}
-              heartbeatActive={!notRunning}
+              heartbeatActive={running}
               heartbeat={<span>{statusText}</span>}
+              terminalAction={
+                architect?.has_terminal && onOpenTerminal !== undefined
+                  ? { label: "Architect terminal", onClick: () => onOpenTerminal(architect) }
+                  : undefined
+              }
               actionLabel="Project channel"
               onOpenChannel={onOpenChannel}
               onOpenTerminal={onOpenTerminal}
+              onReplyMessage={onReplyMessage}
             />
           </div>
-        ) : (
+        )}
+        {needsManualWake || sending ? (
           <div className="brief-delivery">
-            <p>{offline
-              ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send the brief to the Architect.</>
-              : canWait ? "Waiting for the Architect to open your brief…" : "The Architect is not running."}</p>
-            {showResend ? (
-              <Button variant={canWait ? "secondary" : "primary"}
-                disabled={disabled || sending}
-                onClick={onSend}>
-                {sending ? "Sending…" : canWait ? "Send to Architect again" : "Send to Architect"}
-              </Button>
-            ) : null}
+            <p>
+              {offline
+                ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send your request to the Architect.</>
+                : !running
+                  ? "The Architect is not running yet."
+                  : "The Architect is idle and has not opened this request yet."}
+            </p>
+            <Button
+              variant="primary"
+              disabled={disabled || sending}
+              onClick={onSend}
+            >
+              {sending ? "Starting Architect…" : "Send to Architect"}
+            </Button>
             {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
           </div>
-        )}
+        ) : null}
       </StageLead>
-      <StageRail title={direction !== undefined ? "Your brief" : undefined} label="Submitted brief">
+      <StageRail title="Your request" label="Submitted request">
         <OriginalBrief brief={brief} />
       </StageRail>
     </WorkspaceStage>
@@ -124,7 +205,7 @@ export function BriefView({
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
 export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
   return (
-    <section className="brief-original" aria-label="Submitted brief">
+    <section className="brief-original" aria-label="Submitted request">
       <p>{brief.brief}</p>
       {brief.attachments.length > 0 ? (
         <ul className="brief-files" aria-label="Submitted files">

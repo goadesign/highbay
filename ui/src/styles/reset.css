@@ -6,8 +6,8 @@ html, body {
   margin: 0;
   padding: 0;
   block-size: 100%;
-  background-color: var(--bg-canvas);
-  color: var(--fg-default);
+  background-color: var(--bg);
+  color: var(--text);
   overflow-x: hidden;
 }
 
@@ -27,16 +27,16 @@ code, pre {
   font-variant-numeric: tabular-nums;
 }
 code {
-  background: var(--bg-muted);
+  background: var(--surface-3);
   padding: 0.08rem 0.32rem;
   border-radius: 4px;
   overflow-wrap: anywhere;
 }
 pre {
-  background: var(--bg-muted);
+  background: var(--surface-3);
   padding: 0.6rem;
-  border-radius: calc(var(--radius) - 3px);
-  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

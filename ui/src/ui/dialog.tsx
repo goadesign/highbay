@@ -1,10 +1,18 @@
 // modal-dialog.tsx wraps the native HTML <dialog> element opened via
-// .showModal() so blocking confirmations and secondary settings inherit native
+// .showModal() so blocking confirmations and side sheets inherit native
 // top-layer stacking, Escape handling, inert background focus, and accessible
 // modal semantics without manual focus-trap scripts or body scroll hacks.
 
-import React, { useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "./primitives";
+
+const DialogPortalContext = createContext<HTMLDialogElement | undefined>(undefined);
+
+// useDialogPortalContainer returns the enclosing native <dialog> element when
+// rendered inside ModalDialog so Radix portals stay inside the modal top layer.
+export function useDialogPortalContainer(): HTMLDialogElement | undefined {
+  return useContext(DialogPortalContext);
+}
 
 // ModalDialogProps configures a native modal <dialog>.
 export interface ModalDialogProps {
@@ -12,6 +20,7 @@ export interface ModalDialogProps {
   open: boolean;
   title: string;
   description?: string;
+  variant?: "center" | "sheet";
   dismissible?: boolean;
   onClose: () => void;
   children: React.ReactNode;
@@ -25,12 +34,14 @@ export function ModalDialog({
   open,
   title,
   description,
+  variant = "center",
   dismissible = true,
   onClose,
   children,
   footer,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLDialogElement>();
   const pressedOutsideRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -74,7 +85,7 @@ export function ModalDialog({
       onCloseRef.current();
     };
     const handleCancel = (event: Event) => {
-      if (!dismissible) {
+      if (!dismissible || dialog.querySelector("[data-radix-popper-content-wrapper]") !== null) {
         event.preventDefault();
       }
     };
@@ -107,9 +118,13 @@ export function ModalDialog({
 
   return (
     <dialog
-      ref={dialogRef}
+      ref={(node) => {
+        dialogRef.current = node;
+        setPortalContainer(node ?? undefined);
+      }}
       id={id}
       className="highbay-modal"
+      data-variant={variant}
       aria-labelledby={titleId}
       aria-describedby={descId}
       onPointerDown={(event) => {
@@ -124,32 +139,34 @@ export function ModalDialog({
         }
       }}
     >
-      <div className="highbay-modal-surface">
-        <div className="highbay-modal-header">
-          <div>
-            <h1 id={titleId} className="highbay-modal-title">
-              {title}
-            </h1>
-            {description !== undefined ? (
-              <p id={descId} className="highbay-muted">
-                {description}
-              </p>
+      <DialogPortalContext.Provider value={portalContainer}>
+        <div className="highbay-modal-surface">
+          <div className="highbay-modal-header">
+            <div>
+              <h1 id={titleId} className="highbay-modal-title">
+                {title}
+              </h1>
+              {description !== undefined ? (
+                <p id={descId} className="highbay-muted">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            {dismissible ? (
+              <Button
+                id={id + "-close"}
+                variant="ghost"
+                aria-label={"Close " + title}
+                onClick={onClose}
+              >
+                Close
+              </Button>
             ) : null}
           </div>
-          {dismissible ? (
-            <Button
-              id={id + "-close"}
-              variant="ghost"
-              aria-label={"Close " + title}
-              onClick={onClose}
-            >
-              Close
-            </Button>
-          ) : null}
+          <div className="highbay-modal-body">{children}</div>
+          {footer !== undefined ? <div className="highbay-modal-footer">{footer}</div> : null}
         </div>
-        <div className="highbay-modal-body">{children}</div>
-        {footer !== undefined ? <div className="highbay-modal-footer">{footer}</div> : null}
-      </div>
+      </DialogPortalContext.Provider>
     </dialog>
   );
 }

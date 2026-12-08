@@ -502,7 +502,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => builderTickets().length === 1 && builderTickets()[0].status === 201,
     "the server did not issue a terminal ticket for the selected Builder");
   expect(visibleTab.sent("POST", "/team/roles/guide/terminal-ticket").length === 0, "opening the Builder requested the Architect");
-  visibleTab.$(".workspace-terminal-actions button").click();
+  visibleTab.$("#highbay-terminal-close").click();
   await until(() => !visibleTab.$(".workspace-terminal"), "closing the terminal did not return to the channel");
 
   const updateVisible = await fetch(origin + "/__test/external-update", {

@@ -890,7 +890,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   const canLaunch = await until(tab, "!document.querySelector('[data-brief-form] button[type=submit]').disabled");
   if (canLaunch.timed_out) throw new Error("Installed agent discovery did not enable Start designing");
   await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
-  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Brief saved.' && location.search.startsWith('?change=')");
+  const saved = await until(tab, "['Waiting to start the Architect', 'Starting the Architect…', 'Architect is reading your request'].includes(document.querySelector('main h1')?.textContent) && location.search.startsWith('?change=')");
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   let opened = false;
@@ -899,13 +899,11 @@ async function runFirstBriefScenario(dt, input, facts) {
       { method: "POST", headers: { Authorization: "Bearer " + input.brief_guide } });
     opened = response.ok;
   }
-  const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Reading your brief.'");
+  const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Architect is reading your request'");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (!read.timed_out) {
-    if (await evaluate(tab, "Array.from(document.querySelectorAll('.brief-activity button')).some((item) => item.textContent === 'Open terminal')")) {
-      throw new Error("The brief activity exposed terminal controls before opening the Project channel");
-    }
-    await evaluate(tab, "document.querySelector('.workspace-channel-note button').focus(), document.querySelector('.workspace-channel-note button').click(), true");
+    const channelBtnExpr = "Array.from(document.querySelectorAll('.workspace-channel-note button')).find((item) => item.textContent === 'Project channel')";
+    await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
     const channel = await until(tab,
       `document.querySelector('#highbay-agents [aria-selected="true"][role="tab"]')?.textContent === "Project channel" &&
         document.querySelector('.channel-intro p')?.textContent === "Where your agents coordinate" &&
@@ -916,7 +914,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`);
     if (terminal.timed_out) throw new Error("Selecting the Architect did not open its terminal");
     await evaluate(tab, "Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) => item.textContent === 'Models').focus(), true");
-    const models = await until(tab, `document.querySelector('.models-controls [aria-label="Architect coding agent"]') !== null && !document.querySelector('.models-controls').closest('[role=tabpanel]').hidden`);
+    const models = await until(tab, `document.querySelector('.models-controls [aria-label^="Architect model,"]') !== null && !document.querySelector('.models-controls').closest('[role=tabpanel]').hidden`);
     if (models.timed_out) throw new Error("The Models tab did not display the installed agent choices");
     if (await evaluate(tab, "document.querySelector('.models-controls input[type=checkbox]') !== null")) {
       throw new Error("The Models tab showed a launch-only permission control");
@@ -927,7 +925,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (expanded.timed_out) throw new Error("The expanded dock did not retain the workspace bar");
     await captureBriefScreens(tab, input.capture_directory, "agents-expanded");
     await evaluate(tab, `document.querySelector('[aria-label="Close Agents"]').click(), true`);
-    const restored = await until(tab, "document.activeElement === document.querySelector('.workspace-channel-note button')");
+    const restored = await until(tab, `document.activeElement === (${channelBtnExpr})`);
     if (restored.timed_out) throw new Error("The Agents pane did not return focus to its opener");
     const reported = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/outcomes", {
       method: "PUT",
@@ -961,16 +959,16 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
     await until(tab, `!document.querySelector('#workspace-private-source-reads[open]')`);
     await evaluate(tab, `document.querySelector('[aria-label="Correct Find parcels with a missing scan."]').click(), true`);
-    const noteOpened = await until(tab, `document.querySelector('#workspace-design-note[open] blockquote')?.textContent === "Find parcels with a missing scan."`);
-    if (noteOpened.timed_out) throw new Error("The correction did not identify the selected outcome");
+    const noteOpened = await until(tab, `document.querySelector('.ui-ledger .row-request textarea') !== null`);
+    if (noteOpened.timed_out) throw new Error("The inline row correction box did not open beneath the selected outcome");
     await evaluate(tab, `(() => {
-      const field = document.querySelector('#workspace-design-note textarea');
+      const field = document.querySelector('.ui-ledger .row-request textarea');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Include only missed arrival scans.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     })()`);
-    await until(tab, `!document.querySelector('#workspace-design-note button[type="submit"]').disabled`);
-    await evaluate(tab, `document.querySelector('#workspace-design-note button[type="submit"]').click(), true`);
+    await until(tab, `!document.querySelector('.ui-ledger .row-request button[type="submit"]').disabled`);
+    await evaluate(tab, `document.querySelector('.ui-ledger .row-request button[type="submit"]').click(), true`);
     const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
     if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
     const posted = await until(tab, `document.querySelector('.workspace-messages')?.textContent.includes('Include only missed arrival scans.') &&

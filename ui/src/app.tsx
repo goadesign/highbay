@@ -7,7 +7,7 @@ import { agreementKey, buildHeading } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
-import { Button, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
+import { AgentMessageCallout, Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
 import { activeCrewFaces } from "./domain/roles";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -713,6 +713,9 @@ export function bootstrapViewsPage() {
     const activeBuildLabel = openBuild?.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
       ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}` : "Building";
     const disconnected = sessionStatus === "ended" || reconnecting;
+    const unansweredYouMessage = agents.unansweredForYou(team);
+    const showYouCallout = unansweredYouMessage !== undefined &&
+      (!agents.state.open || agents.state.tab !== "channel");
 
     viewRoot.render(
       <>
@@ -722,7 +725,8 @@ export function bootstrapViewsPage() {
           agreed={agreedSubject}
           address={address}
           stage={stage}
-          showAgents={projectHasChanges || hasActiveAgent || agents.state.open}
+          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined}
+          agentsAttention={unansweredYouMessage !== undefined}
           activeFaces={activeCrewFaces(team.roles)}
           inspectAddress={inspectAddressFor(address, {
             showBuild,
@@ -764,7 +768,18 @@ export function bootstrapViewsPage() {
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
-        <WorkspaceStageBody
+        <StageBannerProvider value={showYouCallout && unansweredYouMessage !== undefined ? (
+          <AgentMessageCallout
+            message={unansweredYouMessage}
+            roles={team.roles}
+            serviceTitles={serviceTitles}
+            singleServiceKey={singleServiceKey}
+            onReply={(message) => agents.replyToMessage(message, team.roles)}
+            onDismiss={agents.dismissYouMessage}
+            onOpenTerminal={agents.openTerminal}
+          />
+        ) : null}>
+          <WorkspaceStageBody
           projectName={session.project_name}
           address={address}
           workspace={workspace}
@@ -839,6 +854,7 @@ export function bootstrapViewsPage() {
           onRender={render}
           onUpdateBuild={(action, before) => void updateBuild(action, before)}
         />
+        </StageBannerProvider>
         <WorkspaceOverlays
           address={address}
           disabled={disabled}

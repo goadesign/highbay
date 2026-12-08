@@ -1,5 +1,6 @@
-// These components describe design progress and let the person mark a specific item for correction.
-import React, { useId } from "react";
+// These components describe design progress and let the person ask the Architect
+// to change a specific outcome, flow step, or assumption directly inline.
+import React, { useEffect, useId, useRef } from "react";
 import { RadioGroup } from "radix-ui";
 import { Icon } from "./icon";
 import { Badge, Button, Textarea } from "./primitives";
@@ -31,22 +32,112 @@ interface LedgerRowProps {
   icon?: "check" | "info" | "warn";
   tone?: "ok" | "warn";
   children: React.ReactNode;
-  correction?: { label: string; disabled: boolean; onClick: () => void };
+  correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
+  request?: React.ReactNode;
 }
 
-// LedgerRow keeps an optional number or status mark and a correction action beside the exact item it concerns.
-export function LedgerRow({ index, icon, tone, children, correction }: LedgerRowProps) {
+// LedgerRow keeps an optional number or status mark, a correction pen, and an inline request box beneath the item.
+export function LedgerRow({ index, icon, tone, children, correction, request }: LedgerRowProps) {
   return (
-    <li className="ui-ledger-row" data-indexed={index !== undefined || icon !== undefined || undefined} data-tone={tone}>
+    <li
+      className="ui-ledger-row"
+      data-indexed={index !== undefined || icon !== undefined || undefined}
+      data-has-request={request !== undefined || undefined}
+      data-tone={tone}
+    >
       {index !== undefined ? <span className="ui-ledger-index" aria-hidden="true">{index}</span>
         : icon !== undefined ? <span className="ui-ledger-icon" data-tone={tone} aria-hidden="true"><Icon name={icon} /></span>
           : null}
       <div className="ui-ledger-body">{children}</div>
       {correction === undefined ? null : (
-        <Button variant="ghost" aria-label={correction.label} title={correction.label}
-          disabled={correction.disabled} onClick={correction.onClick}><Icon name="edit" /></Button>
+        <Button
+          variant="ghost"
+          aria-label={correction.label}
+          aria-expanded={correction.expanded}
+          title={correction.label}
+          disabled={correction.disabled}
+          onClick={correction.onClick}
+        >
+          <Icon name="edit" />
+        </Button>
       )}
+      {request === undefined ? null : <div className="row-request-slot">{request}</div>}
     </li>
+  );
+}
+
+export interface RowRequestProps {
+  words: string;
+  saving: boolean;
+  disabled: boolean;
+  error: string | null;
+  onWords: (words: string) => void;
+  onCancel: () => void;
+  onSend: () => void;
+}
+
+// RowRequest renders DDD's inline request box directly beneath a clicked row.
+export function RowRequest({
+  words, saving, disabled, error, onWords, onCancel, onSend,
+}: RowRequestProps) {
+  const fieldID = useId();
+  const helpID = useId();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const canSend = !disabled && !saving && words.trim() !== "";
+
+  useEffect(() => {
+    textareaRef.current?.focus();
+    textareaRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+
+  return (
+    <form
+      className="row-request"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSend) onSend();
+      }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!saving) onCancel();
+        }
+      }}
+    >
+      <label className="row-request-label" htmlFor={fieldID}>Tell the Architect what should change</label>
+      <p className="row-request-help" id={helpID}>
+        Sends your note to the Architect; a revised proposal comes back for review.
+      </p>
+      <Textarea
+        ref={textareaRef}
+        id={fieldID}
+        aria-describedby={helpID}
+        value={words}
+        rows={2}
+        maxLength={3000}
+        readOnly={saving}
+        placeholder="Describe what should happen instead…"
+        onChange={(event) => onWords(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            if (canSend) onSend();
+          }
+        }}
+      />
+      {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
+      <div className="row-request-actions">
+        <Button variant="secondary" type="submit" disabled={!canSend}>
+          {saving ? "Sending…" : "Send to Architect"}
+        </Button>
+        <Button variant="ghost" type="button" disabled={saving} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -79,12 +170,15 @@ export function QuestionCard({
   const option = options.find((item) => "option:" + item.label === draft.choice);
   const custom = draft.choice === "custom";
   const value = custom ? draft.words.trim() : option?.label;
+  const submitAnswer = () => {
+    if (!disabled && value !== undefined && value !== "") {
+      onAnswer({ type: custom ? "custom_answer" : "selected_option", value });
+    }
+  };
   return (
     <form className="ui-question-card" onSubmit={(event) => {
       event.preventDefault();
-      if (!disabled && value !== undefined && value !== "") {
-        onAnswer({ type: custom ? "custom_answer" : "selected_option", value });
-      }
+      submitAnswer();
     }}>
       {progress !== undefined
         ? <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
@@ -120,9 +214,20 @@ export function QuestionCard({
         </RadioGroup.Root>
         {custom ? (
           <div className="ui-question-custom">
-            <Textarea aria-label="Your answer" value={draft.words}
+            <Textarea
+              aria-label="Your answer"
+              value={draft.words}
               onChange={(event) => onDraft({ ...draft, words: event.currentTarget.value })}
-              rows={3} readOnly={disabled} />
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                  event.preventDefault();
+                  submitAnswer();
+                }
+              }}
+              rows={3}
+              readOnly={disabled}
+            />
           </div>
         ) : null}
         <div className="ui-question-foot">

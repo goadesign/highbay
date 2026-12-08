@@ -814,7 +814,7 @@ async function buildArtifacts() {
   });
   const stylesCss = cssBundle.outputFiles[0].text.trim();
   // Browser chrome takes literal colors, so use the same canvas palette as the page.
-  const canvasPalette = /--bg-canvas:\s*light-dark\(\s*(#[\da-f]{3,8}),\s*(#[\da-f]{3,8})\s*\)/i.exec(stylesCss);
+  const canvasPalette = /--bg:\s*light-dark\(\s*(#[\da-f]{3,8}),\s*(#[\da-f]{3,8})\s*\)/i.exec(stylesCss);
   if (canvasPalette === null) throw new Error("tokens.css must define both canvas colors");
   const [, lightCanvas, darkCanvas] = canvasPalette;
 

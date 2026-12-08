@@ -1,8 +1,10 @@
 // FlowStepLane renders DDD's horizontal event-storming flow lane (◇ trigger → steps → ● outcome)
-// with owning service contract badges, assumption markers, and open decision links.
+// with owning service contract badges, assumption markers, open decision links, and optional inline correction.
 import React from "react";
 import type { WorkspaceAddress } from "../domain/journey";
 import type { StudioFlow, StudioSnapshot } from "../types";
+import { Icon } from "./icon";
+import { Button } from "./primitives";
 import { WorkspaceLink } from "./workspace-bar";
 
 export interface FlowStepLaneProps {
@@ -11,12 +13,14 @@ export interface FlowStepLaneProps {
   heading: React.ReactNode;
   contractAddress: (serviceKey: string) => WorkspaceAddress;
   questionAddress?: (decisionKey: string) => WorkspaceAddress;
+  correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
+  request?: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
 // FlowStepLane shares one flow-card layout across Proposal preview and Inspect overview.
 export function FlowStepLane({
-  flow, snapshot, heading, contractAddress, questionAddress, onNavigate,
+  flow, snapshot, heading, contractAddress, questionAddress, correction, request, onNavigate,
 }: FlowStepLaneProps) {
   const answered = new Set(
     snapshot.decision_answers
@@ -32,6 +36,20 @@ export function FlowStepLane({
         <h3>{heading}</h3>
         {flow.branches.length === 0 ? null : (
           <small>{flow.branches.length} {flow.branches.length === 1 ? "branch" : "branches"}</small>
+        )}
+        {correction === undefined ? null : (
+          <div className="overview-lane-edit">
+            <Button
+              variant="ghost"
+              aria-label={correction.label}
+              aria-expanded={correction.expanded}
+              title={correction.label}
+              disabled={correction.disabled}
+              onClick={correction.onClick}
+            >
+              <Icon name="edit" />
+            </Button>
+          </div>
         )}
       </div>
       {flow.description === undefined ? null : <p className="overview-lane-desc">{flow.description}</p>}
@@ -91,6 +109,7 @@ export function FlowStepLane({
           );
         })}
       </ol>
+      {request === undefined ? null : <div className="row-request-slot">{request}</div>}
     </article>
   );
 }
