@@ -69,7 +69,7 @@ func TestTeamOperationsForwardToTheOwner(t *testing.T) {
 		{
 			name: "create_terminal_ticket",
 			call: func(ctx context.Context, cp *ControlPlane) (any, error) {
-				return cp.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "guide"})
+				return cp.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "guide", AgentHandle: "guide-fixture"})
 			},
 			calls:  []string{"ticket:guide"},
 			result: &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"},

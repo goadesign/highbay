@@ -202,9 +202,10 @@ func ParseEndpoint(
 		highbayRestartTeamRoleRoleFlag       = new(cliStringFlag)
 		highbayRestartTeamRoleServiceKeyFlag = new(cliStringFlag)
 
-		highbayCreateTerminalTicketFlags          = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
-		highbayCreateTerminalTicketRoleFlag       = new(cliStringFlag)
-		highbayCreateTerminalTicketServiceKeyFlag = new(cliStringFlag)
+		highbayCreateTerminalTicketFlags           = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
+		highbayCreateTerminalTicketRoleFlag        = new(cliStringFlag)
+		highbayCreateTerminalTicketAgentHandleFlag = new(cliStringFlag)
+		highbayCreateTerminalTicketServiceKeyFlag  = new(cliStringFlag)
 
 		highbayAttachRoleTerminalFlags          = flag.NewFlagSet("attach-role-terminal", flag.ExitOnError)
 		highbayAttachRoleTerminalRoleFlag       = new(cliStringFlag)
@@ -451,6 +452,7 @@ func ParseEndpoint(
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleRoleFlag, "role", "Registered role whose managed herdr-core terminal is being restarted.")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleServiceKeyFlag, "service-key", "")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketRoleFlag, "role", "Registered role whose terminal is opening.")
+	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketAgentHandleFlag, "agent-handle", "")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketServiceKeyFlag, "service-key", "")
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalRoleFlag, "role", "Registered role whose herdr-core terminal is being attached.")
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalServiceKeyFlag, "service-key", "")
@@ -1175,7 +1177,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value, highbayRestartTeamRoleServiceKeyFlag.value)
 			case "create-terminal-ticket":
 				endpoint = c.CreateTerminalTicket()
-				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value, highbayCreateTerminalTicketServiceKeyFlag.value)
+				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value, highbayCreateTerminalTicketAgentHandleFlag.value, highbayCreateTerminalTicketServiceKeyFlag.value)
 			case "attach-role-terminal":
 				endpoint = c.AttachRoleTerminal()
 				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalServiceKeyFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
@@ -1593,7 +1595,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-parallel-builder-limit: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
 	fmt.Fprintln(os.Stderr, `    set-team-agent-choice: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.`)
 	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
-	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.`)
+	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
 	fmt.Fprintln(os.Stderr, `    list-team-agent-options: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-notice: Save the user's dismissal of one project notice without changing agent capability or startup behavior.`)
@@ -2325,20 +2327,22 @@ func highbayCreateTerminalTicketUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay create-terminal-ticket", os.Args[0])
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -agent-handle STRING")
 	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.`)
+	fmt.Fprintln(os.Stderr, `Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose terminal is opening.`)
+	fmt.Fprintln(os.Stderr, `    -agent-handle STRING: `)
 	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_writer\" --service-key \"ia2\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_repair\" --agent-handle \"G\" --service-key \"ia2\"")
 }
 
 func highbayAttachRoleTerminalUsage() {

@@ -150,12 +150,11 @@ func (s *Server) BindAssignments(assignments controlplane.AssignmentReader) {
 	s.team.assignments.Store(&assignments)
 }
 
-// registeredTeamRoles lists the saved roles in guide, skeptic, builder,
-// test_writer order, sorting parallel builder slots deterministically by folder
-// and handle.
+// registeredTeamRoles lists the saved roles in display order, sorting parallel
+// builder slots deterministically by folder and handle.
 func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 	roles := make([]teamRole, 0, len(agents))
-	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", string(controlplane.CallerTestRepair)} {
 		var group []teamRole
 		for handle, agent := range agents {
 			if agent.Role == role {

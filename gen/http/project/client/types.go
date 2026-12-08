@@ -2119,8 +2119,8 @@ func ValidateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	return
@@ -2142,8 +2142,8 @@ func validateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody, path
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	return
@@ -2174,8 +2174,8 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	if body.ServiceKey != nil {
@@ -2241,8 +2241,8 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	if body.ServiceKey != nil {

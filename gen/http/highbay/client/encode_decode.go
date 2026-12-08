@@ -5185,6 +5185,7 @@ func EncodeCreateTerminalTicketRequest(encoder func(*http.Request) goahttp.Encod
 			return goahttp.ErrInvalidType("highbay", "create_terminal_ticket", "*highbay.CreateTerminalTicketPayload", v)
 		}
 		values := req.URL.Query()
+		values.Add("agent_handle", p.AgentHandle)
 		if p.ServiceKey != nil {
 			values.Add("service_key", *p.ServiceKey)
 		}

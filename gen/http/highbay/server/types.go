@@ -1552,8 +1552,8 @@ type GetTeamResponseBody struct {
 	Team string `form:"team" json:"team" xml:"team"`
 	// Primary Chorus #channel for this project.
 	Channel string `form:"channel" json:"channel" xml:"channel"`
-	// Registered roles in guide, builder, test_writer order; empty before
-	// registration.
+	// Registered roles in Architect, Skeptic, Builder, Tester, and Test repair
+	// order; empty before registration.
 	Roles []*TeamRoleStateResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// Up to five newest messages in the project's primary Chorus channel, oldest
 	// first. Empty before any channel message.
@@ -11323,8 +11323,8 @@ type TeamSnapshotResponseBody struct {
 	Team string `form:"team" json:"team" xml:"team"`
 	// Primary Chorus #channel for this project.
 	Channel string `form:"channel" json:"channel" xml:"channel"`
-	// Registered roles in guide, builder, test_writer order; empty before
-	// registration.
+	// Registered roles in Architect, Skeptic, Builder, Tester, and Test repair
+	// order; empty before registration.
 	Roles []*TeamRoleStateResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// Up to five newest messages in the project's primary Chorus channel, oldest
 	// first. Empty before any channel message.
@@ -31176,9 +31176,10 @@ func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, se
 
 // NewCreateTerminalTicketPayload builds a highbay service
 // create_terminal_ticket endpoint payload.
-func NewCreateTerminalTicketPayload(role string, serviceKey *string) *highbay.CreateTerminalTicketPayload {
+func NewCreateTerminalTicketPayload(role string, agentHandle string, serviceKey *string) *highbay.CreateTerminalTicketPayload {
 	v := &highbay.CreateTerminalTicketPayload{}
 	v.Role = role
+	v.AgentHandle = agentHandle
 	v.ServiceKey = serviceKey
 
 	return v

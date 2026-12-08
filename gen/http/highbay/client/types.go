@@ -1552,8 +1552,8 @@ type GetTeamResponseBody struct {
 	Team *string `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
 	// Primary Chorus #channel for this project.
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
-	// Registered roles in guide, builder, test_writer order; empty before
-	// registration.
+	// Registered roles in Architect, Skeptic, Builder, Tester, and Test repair
+	// order; empty before registration.
 	Roles []*TeamRoleStateResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
 	// Up to five newest messages in the project's primary Chorus channel, oldest
 	// first. Empty before any channel message.
@@ -11323,8 +11323,8 @@ type TeamSnapshotResponseBody struct {
 	Team *string `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
 	// Primary Chorus #channel for this project.
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
-	// Registered roles in guide, builder, test_writer order; empty before
-	// registration.
+	// Registered roles in Architect, Skeptic, Builder, Tester, and Test repair
+	// order; empty before registration.
 	Roles []*TeamRoleStateResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
 	// Up to five newest messages in the project's primary Chorus channel, oldest
 	// first. Empty before any channel message.
@@ -32648,8 +32648,8 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 		}
 	}
 	if body.SenderRole != nil {
-		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
+		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer"}))
 		}
 	}
 	for _, e := range body.Mentions {
@@ -48943,8 +48943,8 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	if body.ServiceKey != nil {
@@ -49010,8 +49010,8 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	if body.ServiceKey != nil {
@@ -49188,8 +49188,8 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 		}
 	}
 	if body.SenderRole != nil {
-		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
+		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer"}))
 		}
 	}
 	for _, e := range body.Mentions {
@@ -49240,8 +49240,8 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 		}
 	}
 	if body.SenderRole != nil {
-		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
+		if !(*body.SenderRole == "you" || *body.SenderRole == "guide" || *body.SenderRole == "skeptic" || *body.SenderRole == "builder" || *body.SenderRole == "test_writer" || *body.SenderRole == "test_repair" || *body.SenderRole == "service" || *body.SenderRole == "peer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".sender_role", *body.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service", "peer"}))
 		}
 	}
 	for _, e := range body.Mentions {
@@ -49274,8 +49274,8 @@ func ValidateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody
 		}
 	}
 	if body.Role != nil {
-		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "service") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "service"}))
+		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service"}))
 		}
 	}
 	return
@@ -49296,8 +49296,8 @@ func validateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody
 		}
 	}
 	if body.Role != nil {
-		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "service") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "service"}))
+		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "service"}))
 		}
 	}
 	return
@@ -49319,8 +49319,8 @@ func ValidateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	return
@@ -49342,8 +49342,8 @@ func validateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody, path
 		err = goa.MergeErrors(err, goa.MissingFieldError("running", path))
 	}
 	if body.Role != nil {
-		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 	}
 	return

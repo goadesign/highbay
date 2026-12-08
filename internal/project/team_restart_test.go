@@ -328,7 +328,7 @@ func TestClosedServerLeavesHerdrCoreAlone(t *testing.T) {
 	dials := fakes.core.dials
 
 	assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "builder", nil)))
-	_, err = server.CreateTerminalTicket(user, "builder")
+	_, err = server.CreateTerminalTicket(user, terminalTestPayload(server.state, "builder"))
 	assert.Equal(t, "terminal_unavailable", errorName(err))
 	assert.Equal(t, dials, fakes.core.dials, "an operation dialed herdr-core after the server closed")
 	assert.Empty(t, fakes.core.kills)

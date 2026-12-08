@@ -252,12 +252,9 @@ func (f *workflowTeamFixture) RestartBuilderSlice(context.Context, string, *genh
 }
 
 // CreateTerminalTicket refuses: this fixture has no terminals.
-func (f *workflowTeamFixture) CreateTerminalTicket(context.Context, string) (*genhighbay.TerminalTicketResult, error) {
-	return nil, errors.New("the test host has no terminals")
-}
-
-// CreateBuilderSliceTerminalTicket refuses: this fixture has no terminals.
-func (f *workflowTeamFixture) CreateBuilderSliceTerminalTicket(context.Context, string) (*genhighbay.TerminalTicketResult, error) {
+func (f *workflowTeamFixture) CreateTerminalTicket(
+	context.Context, *genhighbay.CreateTerminalTicketPayload,
+) (*genhighbay.TerminalTicketResult, error) {
 	return nil, errors.New("the test host has no terminals")
 }
 

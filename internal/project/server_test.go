@@ -557,7 +557,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"start_team_role", http.MethodPost, "/team/roles/guide/start", "{}"},
 		{"set_parallel_builder_limit", http.MethodPut, "/team/parallel-builders", `{"limit":2}`},
 		{"set_team_agent_choice", http.MethodPut, "/team/roles/guide/choice", `{"choice":{"client":"codex","program":"/bin/codex","yolo":false}}`},
-		{"create_terminal_ticket", http.MethodPost, "/team/roles/guide/terminal-ticket", ""},
+		{"create_terminal_ticket", http.MethodPost, "/team/roles/guide/terminal-ticket?agent_handle=guide-fixture", ""},
 		{"attach_role_terminal", http.MethodGet, "/team/roles/guide/terminal?ticket=0123456789abcdef", ""},
 		{"start_team_agents", http.MethodPost, "/team/agents", `{}`},
 		{"list_team_agent_options", http.MethodGet, "/team/agent-options", ""},

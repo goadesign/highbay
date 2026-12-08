@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
@@ -48,6 +49,20 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	assert.Equal(t, handle, principal.CallerID)
 	assert.Equal(t, controlplane.CallerTestRepair, principal.Kind)
 
+	terminals, err := fakes.core.List(t.Context(), hc.ListRequest{})
+	require.NoError(t, err)
+	server.team.observed.replaceTerminals(terminals)
+	team, err := server.ReadTeam(t.Context())
+	require.NoError(t, err)
+	require.Len(t, team.Roles, 1)
+	assert.Equal(t, handle, team.Roles[0].Handle)
+	assert.Equal(t, role, team.Roles[0].Role)
+	assert.True(t, team.Roles[0].HasTerminal)
+	owner := userContext(state)
+	open := &genhighbay.CreateTerminalTicketPayload{Role: role, AgentHandle: handle}
+	firstTicket, err := server.CreateTerminalTicket(owner, open)
+	require.NoError(t, err)
+
 	require.NoError(t, server.StopTestRepairWorker(t.Context(), handle))
 	assert.NotContains(t, fakes.core.removes, "other-repair")
 	assert.Len(t, fakes.core.removes, 1)
@@ -56,4 +71,25 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	loaded, err = Open(stateDir)
 	require.NoError(t, err)
 	assert.NotContains(t, loaded.Record.Agents, handle)
+
+	// A click from an older Project channel view and a socket holding A's
+	// ticket must both fail after a replacement repair has registered.
+	const replacement = "repair-fedcba9876543210fedcba98"
+	newFolder := filepath.Join(stateDir, "cards", ".highbay-test-repair-fedcba9876543210fedcba9876543210")
+	require.NoError(t, os.MkdirAll(newFolder, 0o700))
+	require.NoError(t, server.StartTestRepairWorker(t.Context(), replacement, newFolder))
+	_, err = server.CreateTerminalTicket(owner, open)
+	assert.Equal(t, "terminal_unavailable", errorName(err))
+	attach := &genhighbay.AttachRoleTerminalPayload{Role: role, Ticket: firstTicket.Ticket, Cols: 80, Rows: 24}
+	err = server.AttachTerminal(owner, attach, newFakeViewer())
+	assert.Equal(t, "terminal_unavailable", errorName(err))
+	assert.Empty(t, fakes.core.attaches)
+
+	second, err := server.CreateTerminalTicket(owner, &genhighbay.CreateTerminalTicketPayload{Role: role, AgentHandle: replacement})
+	require.NoError(t, err)
+	attach.Ticket = second.Ticket
+	fakes.core.stream.events <- hc.TerminalClosed{Reason: hc.CloseReason{Reason: "exited"}}
+	require.NoError(t, server.AttachTerminal(owner, attach, newFakeViewer()))
+	require.Len(t, fakes.core.attaches, 1)
+	assert.NotEqual(t, "other-repair", fakes.core.attaches[0].Terminal)
 }

@@ -19,7 +19,7 @@ import (
 
 // TestStudioMultiBuilderTerminalIsolationAndShrink verifies:
 //   - Registering 3 parallel Studio Builders launches isolated terminals keyed by
-//     chorus.handle, scopes CreateBuilderSliceTerminalTicket and
+//     chorus.handle, scopes a terminal ticket and
 //     RestartBuilderSlice to one slice, and isolates per-handle activity.
 //   - Replacing that build with a 1-Builder build prunes the 3 stale managed
 //     parallel terminals and starts slot 0's builder-<id> without aliasing.
@@ -95,11 +95,11 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	assert.Equal(t, map[string]string{h2: "Checking correlator"}, activities, "activity must stay scoped to h2")
 
 	// Bare builder terminal ticket is refused when multiple builders exist; slice ticket succeeds.
-	_, err = server.CreateTerminalTicket(userContext(server.state), "builder")
+	_, err = server.CreateTerminalTicket(userContext(server.state), &genhighbay.CreateTerminalTicketPayload{Role: "builder", AgentHandle: h2})
 	require.Error(t, err)
 	assert.Equal(t, "terminal_unavailable", errorName(err))
 
-	ticket, err := server.CreateBuilderSliceTerminalTicket(userContext(server.state), "correlator")
+	ticket, err := server.CreateTerminalTicket(userContext(server.state), &genhighbay.CreateTerminalTicketPayload{Role: "builder", AgentHandle: h2, ServiceKey: new("correlator")})
 	require.NoError(t, err)
 	assert.NotEmpty(t, ticket.Ticket)
 
@@ -274,7 +274,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 	server.team.observed.assignmentsRead(currentAssignments, true)
 
 	// 0. Valid fresh ticket for "correlator" attaches cleanly to h2's terminal.
-	validTicket, err := server.CreateBuilderSliceTerminalTicket(ctx, "correlator")
+	validTicket, err := server.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "builder", AgentHandle: h2, ServiceKey: new("correlator")})
 	require.NoError(t, err)
 	svcKey := "correlator"
 	exitCode := int32(0)
@@ -291,7 +291,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 	fakes.core.attaches = nil
 
 	// Mint a ticket for "correlator" (currently owned by h2).
-	ticket, err := server.CreateBuilderSliceTerminalTicket(ctx, "correlator")
+	ticket, err := server.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "builder", AgentHandle: h2, ServiceKey: new("correlator")})
 	require.NoError(t, err)
 
 	// 1. Rotate h2 onto "remediator" and move "correlator" to h1 before AttachTerminal.
@@ -328,7 +328,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 
 	// 2. Dropped/replaced build (empty live WorkerSlices) must fail closed even
 	// when observed cache and initial role.ServiceKey still reference "correlator".
-	ticketDropped, err := server.CreateBuilderSliceTerminalTicket(ctx, "correlator")
+	ticketDropped, err := server.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "builder", AgentHandle: h2, ServiceKey: new("correlator")})
 	require.NoError(t, err)
 	currentAssignments.WorkerSlices = nil
 	err = server.AttachTerminal(attachCtx, &genhighbay.AttachRoleTerminalPayload{
@@ -345,7 +345,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 
 	// 3. Unknown live assignments (readAssignments error) must fail closed.
 	currentAssignments.WorkerSlices = map[string]string{h1: "intake", h2: "correlator"}
-	ticketErr, err := server.CreateBuilderSliceTerminalTicket(ctx, "correlator")
+	ticketErr, err := server.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "builder", AgentHandle: h2, ServiceKey: new("correlator")})
 	require.NoError(t, err)
 	server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 		return controlplane.TeamAssignments{}, errors.New("assignment read failed")

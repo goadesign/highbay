@@ -5677,6 +5677,7 @@ paths:
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
             responses:
                 "101":
                     description: Switching Protocols response.
@@ -5727,9 +5728,15 @@ paths:
             tags:
                 - highbay
             summary: create_terminal_ticket highbay
-            description: Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.
+            description: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.
             operationId: highbay#create_terminal_ticket
             parameters:
+                - name: agent_handle
+                  in: query
+                  description: Exact handle from the selected team entry. A stale handle cannot open a replacement agent's terminal.
+                  required: true
+                  type: string
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
                 - name: service_key
                   in: query
                   description: Optional service slice key when opening a specific multi-service builder worker's terminal.
@@ -5746,6 +5753,7 @@ paths:
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
             responses:
                 "201":
                     description: Created response.
@@ -36798,7 +36806,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36820,7 +36828,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36842,7 +36850,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36864,7 +36872,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -36909,7 +36917,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -36931,7 +36939,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -36953,7 +36961,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -36975,7 +36983,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -37174,22 +37182,22 @@ definitions:
                 example:
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
                     - handle: Eum facere non.
                       has_terminal: false
-                      role: builder
+                      role: skeptic
                       running: false
                       service_key: Et velit maiores soluta iusto.
             step:
@@ -37208,22 +37216,22 @@ definitions:
             roles:
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: builder
+                  role: skeptic
                   running: false
                   service_key: Et velit maiores soluta iusto.
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: builder
+                  role: skeptic
                   running: false
                   service_key: Et velit maiores soluta iusto.
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: builder
+                  role: skeptic
                   running: false
                   service_key: Et velit maiores soluta iusto.
                 - handle: Eum facere non.
                   has_terminal: false
-                  role: builder
+                  role: skeptic
                   running: false
                   service_key: Et velit maiores soluta iusto.
             step: r
@@ -37247,12 +37255,13 @@ definitions:
             role:
                 type: string
                 description: Trusted role.
-                example: builder
+                example: skeptic
                 enum:
                     - guide
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
             running:
                 type: boolean
                 description: True when the role has a live hc agent terminal or active external Chorus presence.
@@ -37265,7 +37274,7 @@ definitions:
         example:
             handle: Eum facere non.
             has_terminal: false
-            role: builder
+            role: skeptic
             running: false
             service_key: Et velit maiores soluta iusto.
         required:
@@ -58397,21 +58406,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -58419,21 +58428,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -58452,21 +58461,21 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
                   sender: Eos saepe.
-                  sender_role: guide
+                  sender_role: test_repair
                   sent_at_ms: 9071424215917823520
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
@@ -58474,21 +58483,21 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
                   sender: Eos saepe.
-                  sender_role: guide
+                  sender_role: test_repair
                   sent_at_ms: 9071424215917823520
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
@@ -58497,21 +58506,21 @@ definitions:
                 id: Maiores ut modi.
                 mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                 model: Ipsum assumenda ratione et ipsum.
                 reply_to: 8299287873643414131
                 sender: Eos saepe.
-                sender_role: guide
+                sender_role: test_repair
                 sent_at_ms: 9071424215917823520
                 seq: 5256674202862748998
                 target: Rerum vel aspernatur corrupti.
@@ -58537,16 +58546,16 @@ definitions:
                 description: Project handles mentioned with '@handle' in text, in order of first appearance.
                 example:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
             model:
                 type: string
@@ -58565,13 +58574,14 @@ definitions:
             sender_role:
                 type: string
                 description: Project role of the sender for UI presentation.
-                example: guide
+                example: test_repair
                 enum:
                     - you
                     - guide
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
                     - service
                     - peer
             sent_at_ms:
@@ -58598,21 +58608,21 @@ definitions:
             id: Maiores ut modi.
             mentions:
                 - handle: hf7
-                  role: test_writer
+                  role: service
                   service_key: Reiciendis vitae sed consequuntur.
                 - handle: hf7
-                  role: test_writer
+                  role: service
                   service_key: Reiciendis vitae sed consequuntur.
                 - handle: hf7
-                  role: test_writer
+                  role: service
                   service_key: Reiciendis vitae sed consequuntur.
                 - handle: hf7
-                  role: test_writer
+                  role: service
                   service_key: Reiciendis vitae sed consequuntur.
             model: Ipsum assumenda ratione et ipsum.
             reply_to: 8299287873643414131
             sender: Eos saepe.
-            sender_role: guide
+            sender_role: test_repair
             sent_at_ms: 9071424215917823520
             seq: 5256674202862748998
             target: Rerum vel aspernatur corrupti.
@@ -58672,13 +58682,14 @@ definitions:
             role:
                 type: string
                 description: Project role of the mentioned handle for UI presentation.
-                example: test_writer
+                example: service
                 enum:
                     - you
                     - guide
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
                     - service
             service_key:
                 type: string
@@ -58687,7 +58698,7 @@ definitions:
         description: One @handle token in a TeamMessage resolved by the project server to its team role.
         example:
             handle: hf7
-            role: test_writer
+            role: service
             service_key: Reiciendis vitae sed consequuntur.
         required:
             - handle
@@ -58749,12 +58760,13 @@ definitions:
             role:
                 type: string
                 description: Registered role.
-                example: skeptic
+                example: builder
                 enum:
                     - guide
                     - skeptic
                     - builder
                     - test_writer
+                    - test_repair
             service_key:
                 type: string
                 description: Assigned service slice key when a multi-service builder worker is bound to one service.
@@ -58797,7 +58809,7 @@ definitions:
                 model: "9"
                 skip_permissions: true
                 thinking: 7yt
-            role: skeptic
+            role: builder
             service_key: cd
             state: ended
             terminal_managed: false
@@ -58856,21 +58868,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -58878,21 +58890,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -58900,21 +58912,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -58924,7 +58936,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/TeamRoleState'
-                description: Registered roles in guide, builder, test_writer order; empty before registration.
+                description: Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.
                 example:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
@@ -58944,7 +58956,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58966,7 +58978,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -58988,7 +59000,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -59010,7 +59022,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -59049,21 +59061,21 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
                   sender: Eos saepe.
-                  sender_role: guide
+                  sender_role: test_repair
                   sent_at_ms: 9071424215917823520
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
@@ -59071,21 +59083,21 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
                   sender: Eos saepe.
-                  sender_role: guide
+                  sender_role: test_repair
                   sent_at_ms: 9071424215917823520
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
@@ -59093,21 +59105,21 @@ definitions:
                 - id: Maiores ut modi.
                   mentions:
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                     - handle: hf7
-                      role: test_writer
+                      role: service
                       service_key: Reiciendis vitae sed consequuntur.
                   model: Ipsum assumenda ratione et ipsum.
                   reply_to: 8299287873643414131
                   sender: Eos saepe.
-                  sender_role: guide
+                  sender_role: test_repair
                   sent_at_ms: 9071424215917823520
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
@@ -59131,7 +59143,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -59153,7 +59165,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -59175,7 +59187,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -59197,7 +59209,7 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  role: skeptic
+                  role: builder
                   service_key: cd
                   state: ended
                   terminal_managed: false
@@ -69935,21 +69947,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -69957,21 +69969,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -69979,21 +69991,21 @@ definitions:
                     - id: Maiores ut modi.
                       mentions:
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                         - handle: hf7
-                          role: test_writer
+                          role: service
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
-                      sender_role: guide
+                      sender_role: test_repair
                       sent_at_ms: 9071424215917823520
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
@@ -70017,7 +70029,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false
@@ -70039,7 +70051,7 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      role: skeptic
+                      role: builder
                       service_key: cd
                       state: ended
                       terminal_managed: false

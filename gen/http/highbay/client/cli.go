@@ -1030,7 +1030,7 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 
 // BuildCreateTerminalTicketPayload builds the payload for the highbay
 // create_terminal_ticket endpoint from CLI flags.
-func BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRole *string, highbayCreateTerminalTicketServiceKey *string) (*highbay.CreateTerminalTicketPayload, error) {
+func BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRole *string, highbayCreateTerminalTicketAgentHandle *string, highbayCreateTerminalTicketServiceKey *string) (*highbay.CreateTerminalTicketPayload, error) {
 	var err error
 	var role string
 	{
@@ -1038,9 +1038,20 @@ func BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRole *string, h
 			return nil, fmt.Errorf("missing required flag --role")
 		}
 		role = *highbayCreateTerminalTicketRole
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var agentHandle string
+	{
+		if highbayCreateTerminalTicketAgentHandle == nil {
+			return nil, fmt.Errorf("missing required flag --agent-handle")
+		}
+		agentHandle = *highbayCreateTerminalTicketAgentHandle
+		err = goa.MergeErrors(err, goa.ValidatePattern("agent_handle", agentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
 		if err != nil {
 			return nil, err
 		}
@@ -1059,6 +1070,7 @@ func BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRole *string, h
 	}
 	v := &highbay.CreateTerminalTicketPayload{}
 	v.Role = role
+	v.AgentHandle = agentHandle
 	v.ServiceKey = serviceKey
 
 	return v, nil
@@ -1074,8 +1086,8 @@ func BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRole *string, highb
 			return nil, fmt.Errorf("missing required flag --role")
 		}
 		role = *highbayAttachRoleTerminalRole
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 		if err != nil {
 			return nil, err

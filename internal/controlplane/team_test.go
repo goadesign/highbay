@@ -293,25 +293,23 @@ func (f *teamServiceFixture) RestartBuilderSlice(_ context.Context, serviceKey s
 	return f.restartErr
 }
 
-// CreateTerminalTicket records the role and returns the fixture's ticket.
-func (f *teamServiceFixture) CreateTerminalTicket(_ context.Context, role string) (*genhighbay.TerminalTicketResult, error) {
+// CreateTerminalTicket records the selected agent and any scoped service.
+func (f *teamServiceFixture) CreateTerminalTicket(
+	_ context.Context, p *genhighbay.CreateTerminalTicketPayload,
+) (*genhighbay.TerminalTicketResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "ticket:"+role)
-	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
-}
-
-// CreateBuilderSliceTerminalTicket records the service slice and returns the
-// fixture's ticket, or refuses when no builder role owns serviceKey.
-func (f *teamServiceFixture) CreateBuilderSliceTerminalTicket(_ context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
-		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == serviceKey
-	}) {
-		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+	if p.ServiceKey == nil {
+		f.calls = append(f.calls, "ticket:"+p.Role)
+	} else {
+		if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+			return state.Role == "builder" && state.Handle == p.AgentHandle &&
+				state.ServiceKey != nil && *state.ServiceKey == *p.ServiceKey
+		}) {
+			return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+		}
+		f.calls = append(f.calls, "ticket:builder/"+*p.ServiceKey)
 	}
-	f.calls = append(f.calls, "ticket:builder/"+serviceKey)
 	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
 }
 

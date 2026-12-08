@@ -3772,17 +3772,24 @@ func DecodeCreateTerminalTicketRequest(mux goahttp.Muxer, decoder func(*http.Req
 	return func(r *http.Request) (*highbay.CreateTerminalTicketPayload, error) {
 		var payload *highbay.CreateTerminalTicketPayload
 		var (
-			role       string
-			serviceKey *string
-			err        error
+			role        string
+			agentHandle string
+			serviceKey  *string
+			err         error
 
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
-		serviceKeyRaw := r.URL.Query().Get("service_key")
+		qp := r.URL.Query()
+		agentHandle = qp.Get("agent_handle")
+		if agentHandle == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("agent_handle", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("agent_handle", agentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+		serviceKeyRaw := qp.Get("service_key")
 		if serviceKeyRaw != "" {
 			serviceKey = &serviceKeyRaw
 		}
@@ -3794,7 +3801,7 @@ func DecodeCreateTerminalTicketRequest(mux goahttp.Muxer, decoder func(*http.Req
 		if err != nil {
 			return payload, err
 		}
-		payload = NewCreateTerminalTicketPayload(role, serviceKey)
+		payload = NewCreateTerminalTicketPayload(role, agentHandle, serviceKey)
 
 		return payload, nil
 	}
@@ -3859,8 +3866,8 @@ func DecodeAttachRoleTerminalRequest(mux goahttp.Muxer, decoder func(*http.Reque
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
 		}
 		qp := r.URL.Query()
 		serviceKeyRaw := qp.Get("service_key")

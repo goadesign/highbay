@@ -1132,7 +1132,7 @@ export interface TeamMessage {
   model?: string;
   reply_to?: number;
   sender: string;
-  sender_role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "service" | "peer";
+  sender_role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "service" | "peer";
   sent_at_ms: number;
   seq: number;
   target: string;
@@ -1147,7 +1147,7 @@ export interface TeamMessageAttachment {
 
 export interface TeamMessageMention {
   handle: string;
-  role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "service";
+  role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "service";
   service_key?: string;
 }
 
@@ -1161,7 +1161,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
-  role: "guide" | "skeptic" | "builder" | "test_writer";
+  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
   terminal_managed: boolean;
@@ -1664,8 +1664,9 @@ export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role"
 export type ListTeamAgentOptionsRequest = Record<string, never>;
 
 export interface CreateTerminalTicketRequest {
+  "agent_handle": string;
   "service_key"?: string;
-  "role": "guide" | "skeptic" | "builder" | "test_writer";
+  "role": "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
 }
 
 export interface ListTracesRequest {
@@ -1680,7 +1681,7 @@ export interface AttachRoleTerminalRequest {
   "cols"?: number;
   "rows"?: number;
   "observe"?: boolean;
-  "role": "guide" | "skeptic" | "builder" | "test_writer";
+  "role": "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
 }
 
 // Operations maps each operation the page sends to its request, result and
@@ -2082,6 +2083,7 @@ function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): Enco
 
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
   const query = new URLSearchParams();
+  query.set("agent_handle", String(request.agent_handle));
   if (request.service_key !== undefined) {
     query.set("service_key", String(request.service_key));
   }
@@ -8202,6 +8204,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "skeptic",
           "builder",
           "test_writer",
+          "test_repair",
           "service",
           "peer"
         ]
@@ -8260,6 +8263,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "skeptic",
           "builder",
           "test_writer",
+          "test_repair",
           "service"
         ]
       },
@@ -8335,7 +8339,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "guide",
           "skeptic",
           "builder",
-          "test_writer"
+          "test_writer",
+          "test_repair"
         ]
       },
       "service_key": {
