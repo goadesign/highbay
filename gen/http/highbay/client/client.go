@@ -192,6 +192,10 @@ type Client struct {
 	// approve_and_merge endpoint.
 	ApproveAndMergeDoer goahttp.Doer
 
+	// RunBaselineCheck Doer is the HTTP client used to make requests to the
+	// run_baseline_check endpoint.
+	RunBaselineCheckDoer goahttp.Doer
+
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
@@ -207,6 +211,14 @@ type Client struct {
 	// SubmitBrief Doer is the HTTP client used to make requests to the
 	// submit_brief endpoint.
 	SubmitBriefDoer goahttp.Doer
+
+	// StartRepositoryBrief Doer is the HTTP client used to make requests to the
+	// start_repository_brief endpoint.
+	StartRepositoryBriefDoer goahttp.Doer
+
+	// StartSavedRepositoryBrief Doer is the HTTP client used to make requests to
+	// the start_saved_repository_brief endpoint.
+	StartSavedRepositoryBriefDoer goahttp.Doer
 
 	// RecoverBriefSubmission Doer is the HTTP client used to make requests to the
 	// recover_brief_submission endpoint.
@@ -455,10 +467,13 @@ func NewClient(
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
+		RunBaselineCheckDoer:            doer,
 		GetWorkspaceDoer:                doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
 		SubmitBriefDoer:                 doer,
+		StartRepositoryBriefDoer:        doer,
+		StartSavedRepositoryBriefDoer:   doer,
 		RecoverBriefSubmissionDoer:      doer,
 		ReadSubmittedBriefDoer:          doer,
 		SendBriefToArchitectDoer:        doer,
@@ -1496,6 +1511,30 @@ func (c *Client) ApproveAndMerge() goa.Endpoint {
 	}
 }
 
+// RunBaselineCheck returns an endpoint that makes HTTP requests to the highbay
+// service run_baseline_check server.
+func (c *Client) RunBaselineCheck() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRunBaselineCheckRequest(c.encoder)
+		decodeResponse = DecodeRunBaselineCheckResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRunBaselineCheckRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RunBaselineCheckDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "run_baseline_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // GetWorkspace returns an endpoint that makes HTTP requests to the highbay
 // service get_workspace server.
 func (c *Client) GetWorkspace() goa.Endpoint {
@@ -1577,6 +1616,54 @@ func (c *Client) SubmitBrief() goa.Endpoint {
 		resp, err := c.SubmitBriefDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "submit_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartRepositoryBrief returns an endpoint that makes HTTP requests to the
+// highbay service start_repository_brief server.
+func (c *Client) StartRepositoryBrief() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartRepositoryBriefRequest(c.encoder)
+		decodeResponse = DecodeStartRepositoryBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartRepositoryBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartRepositoryBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_repository_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartSavedRepositoryBrief returns an endpoint that makes HTTP requests to
+// the highbay service start_saved_repository_brief server.
+func (c *Client) StartSavedRepositoryBrief() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartSavedRepositoryBriefRequest(c.encoder)
+		decodeResponse = DecodeStartSavedRepositoryBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartSavedRepositoryBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartSavedRepositoryBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_saved_repository_brief", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -43,7 +43,6 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
-	"goa.design/goa-ai/runtime/mcp"
 	goahttp "goa.design/goa/v3/http"
 	modelskills "goa.design/model/skills"
 )
@@ -102,6 +101,9 @@ type (
 		// it, and CP1/CP2/CP3/CP4/CP5 can read or derive project inputs from
 		// the bound workspace.
 		WorkspaceDir string
+		// ObserveWorkspace is the required source of repository evidence for
+		// the bound workspace.
+		ObserveWorkspace ObserveWorkspace
 		// InitStageDir is an optional operator-owned staging parent directory
 		// outside WorkspaceDir on the same filesystem device used by
 		// init_project before atomic publication.
@@ -503,9 +505,14 @@ type (
 		checkTimeout time.Duration
 		// goProxyEnv is Options.GoProxyEnv.
 		goProxyEnv []string
-		// checkOps counts running check operations so Close can wait for
+		// checkOps counts running checks and request delivery so Close can wait for
 		// their check helpers to finish.
 		checkOps sync.WaitGroup
+		// activeAdoptionBaseline identifies the check this server owns. A saved
+		// running check without this live operation was interrupted. Guarded by mu.
+		activeAdoptionBaseline string
+		// observeWorkspace is the source of current repository evidence.
+		observeWorkspace ObserveWorkspace
 		// storyRefreshMu guards storyRefreshes and each storyRefreshOp's state.
 		storyRefreshMu sync.Mutex
 		// storyRefreshes holds the current in-memory Story refresh operation per
@@ -693,6 +700,9 @@ func newWithWorkspaceGitTimeout(
 	if opts.Team.Owner == "" || opts.Team.Service == nil {
 		return nil, errors.Join(errors.New("Team requires an owner and service"), cleanupFailedNew())
 	}
+	if opts.ObserveWorkspace == nil {
+		return nil, errors.Join(errors.New("ObserveWorkspace is required"), cleanupFailedNew())
+	}
 	highbayVersion := strings.TrimSpace(opts.HighbayVersion)
 	if highbayVersion != "" && !scaffold.ValidVersion(highbayVersion) {
 		err := fmt.Errorf("highbay version %q must be a canonical semantic version such as v0.1.0", opts.HighbayVersion)
@@ -787,6 +797,7 @@ func newWithWorkspaceGitTimeout(
 		initialWorkspaceIno:      wsIno,
 		initialWorkspaceVolumeID: wsVolID,
 		activeWorkspaceDir:       wsRoot,
+		observeWorkspace:         opts.ObserveWorkspace,
 		boundWorkspaceDev:        wsDev,
 		boundWorkspaceIno:        wsIno,
 		initStageDir:             initStageDir,
@@ -854,6 +865,7 @@ func newWithWorkspaceGitTimeout(
 	}
 	cp.designUpdateWake = make(chan struct{}, 1)
 	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
+	cp.resumeRepositoryBriefs()
 	return cp, nil
 }
 
@@ -1001,12 +1013,15 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.Prompt) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and prompt are required"))
 	}
-	_, found, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
+	brief, found, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change; call begin_change for a new request in this session"))
+	}
+	if err := c.requireProposalAdoption(ctx, brief); err != nil {
+		return nil, err
 	}
 	var snapshot refreshedSnapshot
 	if p.StoryRefreshOpID != nil {
@@ -1103,7 +1118,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		span.SetAttributes(attribute.String("highbay.public_summary", "This brief already has a Change Card. Read it with get_change and update it with revise_change."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
-	if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
+	if err := c.checkProposalBrief(brief, snapshot.madeFrom, authored); err != nil {
 		unlockLocks()
 		return nil, err
 	}
@@ -1491,14 +1506,4 @@ func computeCanonicalRevisionWithDeps(
 	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:]), nil
-}
-
-// reportProgress sends one MCP progress update for the current request:
-// value of total units done, with message. It does nothing when the caller did
-// not ask for progress, and fails when an update cannot be delivered.
-func reportProgress(ctx context.Context, value, total float64, message string) error {
-	if err := mcp.ReportProgress(ctx, value, &total, &message); err != nil {
-		return fmt.Errorf("report progress: %w", err)
-	}
-	return nil
 }

@@ -6,6 +6,7 @@ import {
   AgreedBuildDesign, BuildChannelActivity, BuildStartRefused, BuildTestFindings, BuildView,
   ProjectBuildBand, ProjectSetAside, type SetAsideSelection,
 } from "./features/build/build-view";
+import { AdoptionPanel, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { NeedsYou, ProjectHome } from "./features/project/project-view";
 import { VerdictView } from "./features/verdict/verdict-view";
 import { VerificationEvidenceView } from "./features/verdict/verification-evidence";
@@ -19,6 +20,10 @@ import {
   Button, LaunchChoicesBox, Textarea, WorkspaceLink, WorkspaceStage,
   renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
+import {
+  canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
+  needsServiceChoice, resolveServiceSelection, type AdoptionService,
+} from "./domain/adoption";
 import type { AgentRole } from "./domain/roles";
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -28,6 +33,7 @@ import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
+import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
@@ -119,8 +125,14 @@ export interface WorkspaceStageBodyProps {
   ) => void;
   waking: boolean;
   wakeMessage: string | null;
+  startingSavedBrief: boolean;
+  startSavedBriefMessage: string | null;
+  savedServiceChoices: Readonly<Record<string, AdoptionService>>;
+  onChangeSavedService: (changeID: string, service: AdoptionService) => void;
+  onStartSavedBrief: (changeID: string, commit: string, service: AdoptionService | undefined) => void;
   onSendBrief: (changeID: string) => void;
   composer: React.ReactNode;
+  adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
   agents: AgentsController;
@@ -141,11 +153,36 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed,
     documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
-    onAgreeProposal, onUpdateProposal, waking, wakeMessage, onSendBrief, composer,
+    onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
+    startSavedBriefMessage, savedServiceChoices, onChangeSavedService, onStartSavedBrief,
+    onSendBrief, composer, adoption,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
 
   const { team, waiting } = workspace;
+  const workspaceAdoption = workspace.adoption;
+  const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
+  const adoptionLeadsHome = workspaceAdoption !== undefined &&
+    (workspaceAdoption.next === "resolve_findings" || workspaceAdoption.next === "fix_tests");
+  const renderAdoptionPanel = (
+    primaryBaselineAction: boolean,
+    options?: { hideServiceNotice?: boolean; requestSaved?: boolean; placement?: "above" | "below" },
+  ) =>
+    showAdoptionPanel ? (
+      <AdoptionPanel
+        adoption={workspaceAdoption}
+        disabled={disabled}
+        startingBaseline={adoption.state.startingBaseline}
+        baselineError={adoption.state.baselineError}
+        primaryBaselineAction={primaryBaselineAction}
+        hideServiceNotice={options?.hideServiceNotice}
+        requestSaved={options?.requestSaved}
+        placement={options?.placement}
+        onRunBaseline={(commit) => void adoption.runBaseline(commit)}
+        onOpenOutput={(opID) => adoption.openOutput(opID)}
+        onRefresh={onRefresh}
+      />
+    ) : undefined;
   const agentsState = agents.state;
   const companionState = companion.state;
   const openBuild = workspace.open_build;
@@ -216,11 +253,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       run: () => onUpdateBuild({ operation: "run_checks_again", payload: { target_id: merge.id } }),
       disabled: buildBusy || missingAgreementTitle,
     }));
+    const homeShowsServiceChoice = !adoptionLeadsHome &&
+      canStartRepositoryBrief(workspaceAdoption) && needsServiceChoice(workspaceAdoption);
     return (
       <ProjectHome
         projectName={projectName}
         workspace={workspace}
-        composer={composer}
+        adoptionFirst={adoptionLeadsHome}
+        adoptionPanel={renderAdoptionPanel(false, {
+          hideServiceNotice: homeShowsServiceChoice,
+          placement: adoptionLeadsHome ? "above" : "below",
+        })}
+        composer={isUnsupportedRepository(workspaceAdoption) ? null : composer}
         onNavigate={onNavigate}
         build={build}
         setAside={setAside}
@@ -860,20 +904,49 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   if (selected?.brief && (subjectError === null || disconnected)) {
-    const changeID = selected.brief.change_id;
+    const briefRecord = selected.brief;
+    const changeID = briefRecord.change_id;
+    const currentCommit = workspaceAdoption?.repository.commit;
+    const showSavedService = briefRecord.action === "start" && workspaceAdoption !== undefined && needsServiceChoice(workspaceAdoption);
+    const chosenSavedService = savedServiceChoices[changeID] ?? briefRecord.delivery?.service;
+    const resolvedSavedService = showSavedService && workspaceAdoption !== undefined
+      ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
+      : undefined;
+    const canStartSaved = briefRecord.action === "start" && currentCommit !== undefined;
+    const staleSavedBrief = briefRecord.delivery !== undefined && currentCommit !== undefined &&
+      briefRecord.delivery.commit !== currentCommit;
     return (
       <BriefView
         key={changeID}
-        brief={selected.brief}
+        brief={briefRecord}
+        adoption={workspaceAdoption}
+        adoptionPanel={renderAdoptionPanel(!canStartSaved, {
+          hideServiceNotice: showSavedService || briefRecord.delivery?.service !== undefined,
+          requestSaved: true,
+          placement: canStartSaved ? "below" : "above",
+        })}
+        savedServiceSelector={showSavedService && workspaceAdoption !== undefined ? (
+          <ServiceChoiceSection
+            mainPackages={workspaceAdoption.repository.main_packages}
+            value={chosenSavedService}
+            disabled={disabled || subjectError !== null || startingSavedBrief}
+            omitHeading={!staleSavedBrief}
+            embedded
+            onChange={(service) => onChangeSavedService(changeID, service)}
+          />
+        ) : undefined}
         team={team}
         messages={activityMessages}
         disabled={disabled || subjectError !== null}
         sending={waking}
         message={wakeMessage}
+        startingSaved={startingSavedBrief}
+        startSavedMessage={startSavedBriefMessage}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
         agentsChannelOpen={agentsChannelOpen}
         onSend={() => onSendBrief(changeID)}
+        onStartSaved={canStartSaved ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService) : undefined}
         onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}

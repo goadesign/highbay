@@ -59,10 +59,13 @@ type Client struct {
 	OpenViewsEndpoint                   goa.Endpoint
 	MergeChangeEndpoint                 goa.Endpoint
 	ApproveAndMergeEndpoint             goa.Endpoint
+	RunBaselineCheckEndpoint            goa.Endpoint
 	GetWorkspaceEndpoint                goa.Endpoint
 	ListChangesEndpoint                 goa.Endpoint
 	WaitForChangesEndpoint              goa.Endpoint
 	SubmitBriefEndpoint                 goa.Endpoint
+	StartRepositoryBriefEndpoint        goa.Endpoint
+	StartSavedRepositoryBriefEndpoint   goa.Endpoint
 	RecoverBriefSubmissionEndpoint      goa.Endpoint
 	ReadSubmittedBriefEndpoint          goa.Endpoint
 	SendBriefToArchitectEndpoint        goa.Endpoint
@@ -110,7 +113,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -156,10 +159,13 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		OpenViewsEndpoint:                   openViews,
 		MergeChangeEndpoint:                 mergeChange,
 		ApproveAndMergeEndpoint:             approveAndMerge,
+		RunBaselineCheckEndpoint:            runBaselineCheck,
 		GetWorkspaceEndpoint:                getWorkspace,
 		ListChangesEndpoint:                 listChanges,
 		WaitForChangesEndpoint:              waitForChanges,
 		SubmitBriefEndpoint:                 submitBrief,
+		StartRepositoryBriefEndpoint:        startRepositoryBrief,
+		StartSavedRepositoryBriefEndpoint:   startSavedRepositoryBrief,
 		RecoverBriefSubmissionEndpoint:      recoverBriefSubmission,
 		ReadSubmittedBriefEndpoint:          readSubmittedBrief,
 		SendBriefToArchitectEndpoint:        sendBriefToArchitect,
@@ -915,6 +921,24 @@ func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload)
 	return ires.(*MergedBranch), nil
 }
 
+// RunBaselineCheck calls the "run_baseline_check" endpoint of the "highbay"
+// service.
+// RunBaselineCheck may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The workspace commit changed, or a different baseline check is running.
+//   - "unprocessable" (type *goa.ServiceError): The selected module is not ready for a baseline check. The message states what to resolve.
+//   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RunBaselineCheck(ctx context.Context, p *RunBaselineCheckPayload) (res *BaselineCheck, err error) {
+	var ires any
+	ires, err = c.RunBaselineCheckEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BaselineCheck), nil
+}
+
 // GetWorkspace calls the "get_workspace" endpoint of the "highbay" service.
 // GetWorkspace may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -965,6 +989,44 @@ func (c *Client) WaitForChanges(ctx context.Context, p *WaitForChangesPayload) (
 func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *SubmittedBrief, err error) {
 	var ires any
 	ires, err = c.SubmitBriefEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SubmittedBrief), nil
+}
+
+// StartRepositoryBrief calls the "start_repository_brief" endpoint of the
+// "highbay" service.
+// StartRepositoryBrief may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The observed commit has changed or the submission key already saved different input.
+//   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not save the supplied design role preferences.
+//   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartRepositoryBrief(ctx context.Context, p *StartRepositoryBriefPayload) (res *SubmittedBrief, err error) {
+	var ires any
+	ires, err = c.StartRepositoryBriefEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SubmittedBrief), nil
+}
+
+// StartSavedRepositoryBrief calls the "start_saved_repository_brief" endpoint
+// of the "highbay" service.
+// StartSavedRepositoryBrief may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no saved brief with this identifier.
+//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.
+//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request.
+//   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartSavedRepositoryBrief(ctx context.Context, p *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error) {
+	var ires any
+	ires, err = c.StartSavedRepositoryBriefEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

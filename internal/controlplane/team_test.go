@@ -162,7 +162,7 @@ func (f *teamServiceFixture) WakeDesignUpdate(context.Context, string) error {
 	return nil
 }
 
-func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string) error {
+func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _ *genhighbay.WorkspaceAdoption) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "wake:"+changeID)
@@ -827,7 +827,7 @@ func TestTeamSupervisorOwnedShutdown(t *testing.T) {
 				close(stopped)
 				return nil
 			}
-			cp, err := New(Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: "owner", Service: f}})
+			cp, err := newControlPlaneFixture(Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: "owner", Service: f}})
 			require.NoError(t, err)
 			select {
 			case <-started:
@@ -957,7 +957,7 @@ func TestTeamBindAssignmentsBeforeSupervise(t *testing.T) {
 		<-ctx.Done()
 		return nil
 	}
-	cp, err := New(Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: "alice@example.com", Service: f}})
+	cp, err := newControlPlaneFixture(Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: "alice@example.com", Service: f}})
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		close(superviseGate)

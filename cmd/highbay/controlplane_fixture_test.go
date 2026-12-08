@@ -9,6 +9,21 @@ import (
 	"github.com/goadesign/highbay/internal/project"
 )
 
+// newControlPlaneFixture supplies established design evidence for tests
+// that begin after project setup.
+func newControlPlaneFixture(opts controlplane.Options) (*controlplane.ControlPlane, error) {
+	if opts.ObserveWorkspace == nil {
+		opts.ObserveWorkspace = observeEstablishedFixtureWorkspace
+	}
+	return controlplane.New(opts)
+}
+
+// observeEstablishedFixtureWorkspace describes the design already present in
+// a workflow fixture that exercises a later operation.
+func observeEstablishedFixtureWorkspace(context.Context, string) (controlplane.WorkspaceObservation, error) {
+	return controlplane.WorkspaceObservation{Established: true}, nil
+}
+
 // fixtureProjectOptions binds the workspace and owner from the same state the CLI attaches to.
 func fixtureProjectOptions(state *project.State, team controlplane.Team) controlplane.Options {
 	return controlplane.Options{
@@ -21,7 +36,7 @@ func fixtureProjectOptions(state *project.State, team controlplane.Team) control
 // openFixtureProjectCards holds the real writer lock when a scripted HTTP peer
 // stands in for the project server. The caller owns and releases the lock.
 func openFixtureProjectCards(state *project.State) (*controlplane.ControlPlane, error) {
-	return controlplane.New(fixtureProjectOptions(state, &workflowTeamFixture{}))
+	return newControlPlaneFixture(fixtureProjectOptions(state, &workflowTeamFixture{}))
 }
 
 // fixtureWorkflowTeam binds the team stand-in to the workflow's authenticated owner.

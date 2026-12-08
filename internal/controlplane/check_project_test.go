@@ -311,7 +311,7 @@ func TestCheckBindingAcceptsOtherSpellingsThroughTheStartupPipeline(t *testing.T
 			}
 			writeTree(t, parent, map[string]string{tc.stored + "/app/go.mod": "module example.com/app\n"})
 			runGitForTest(t, filepath.Join(parent, tc.stored), "init", "-q")
-			cp, err := New(Options{
+			cp, err := newControlPlaneFixture(Options{
 				CardsDir:     filepath.Join(realTempDir(t), "cards"),
 				WorkspaceDir: filepath.Join(parent, tc.started),
 				Team:         testTeamBinding(),
@@ -411,7 +411,7 @@ func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
 func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	t.Parallel()
 	cardsDir := filepath.Join(realTempDir(t), "cards")
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		CardsDir:     cardsDir,
 		WorkspaceDir: realTempDir(t),
 		Team:         testTeamBinding(),
@@ -747,7 +747,7 @@ func TestRecoverCheckOperationsRemovesScratchOfOperationsWithoutContainers(t *te
 func TestNewRejectsANonPositiveCheckTimeout(t *testing.T) {
 	t.Parallel()
 	for _, timeout := range []time.Duration{0, -time.Second} {
-		_, err := New(Options{
+		_, err := newControlPlaneFixture(Options{
 			CardsDir:     filepath.Join(realTempDir(t), "cards"),
 			WorkspaceDir: realTempDir(t),
 			Team:         testTeamBinding(),
@@ -836,7 +836,7 @@ func TestPublishManifestsStopsBeforeEachFileOnceCanceled(t *testing.T) {
 // runs checks cannot be built without the launcher of its check helper.
 func TestNewRequiresACheckHelperWithAChecker(t *testing.T) {
 	t.Parallel()
-	_, err := New(Options{
+	_, err := newControlPlaneFixture(Options{
 		CardsDir:     filepath.Join(realTempDir(t), "cards"),
 		WorkspaceDir: realTempDir(t),
 		Team:         testTeamBinding(),

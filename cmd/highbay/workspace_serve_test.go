@@ -136,7 +136,7 @@ func TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace(t *tes
 				}
 				ws, err := configureServeWorkspace()
 				require.NoError(t, err, st)
-				cp, err := controlplane.New(controlplane.Options{
+				cp, err := newControlPlaneFixture(controlplane.Options{
 					CardsDir:     ws.cardsDir,
 					WorkspaceDir: ws.workspaceDir,
 					RunsDir:      ws.runsDir,

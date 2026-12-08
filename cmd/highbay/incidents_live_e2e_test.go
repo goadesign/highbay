@@ -120,7 +120,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	require.NoError(t, err)
 	opts.BuildCacheDir = testmodule.CompilerCache(t)
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { closeRetaining(cp, opts.CardsDir, opts.RunsDir) })
 

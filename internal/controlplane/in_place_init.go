@@ -127,6 +127,11 @@ func (c *ControlPlane) restoreInPlaceWorkspace(
 ) (err error) {
 	liveDev := c.initialWorkspaceDev
 	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
+	if wf.ExistingStarter != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), layoutReadTimeout)
+		defer cancel()
+		return c.finishExistingStarter(ctx, wf, workspaceFD)
+	}
 	if wf.Staging == "" {
 		present, markerErr := workspaceGitIDPresent(workspaceFD, liveDev, wf.Token)
 		if markerErr != nil {
@@ -497,6 +502,12 @@ func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile, liveVolI
 	}
 	if !samePersistedVolume(wf.WSDev, wf.VolumeID, c.initialWorkspaceDev, liveVolID) {
 		return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath)
+	}
+	if p := wf.ExistingStarter; p != nil {
+		if wf.Staging != "" || p.GitIno == 0 || !strings.HasPrefix(p.Branch, "refs/heads/") ||
+			!commitIDPattern.MatchString(p.Base) || !commitIDPattern.MatchString(p.Commit) || p.Base == p.Commit {
+			return errors.New("workspace.json has invalid existing Git publication fields")
+		}
 	}
 	if wf.Staging == "" {
 		if wf.StageDev != 0 || wf.StageIno != 0 || wf.TxIno != 0 || len(wf.Entries) != 0 {

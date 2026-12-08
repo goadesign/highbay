@@ -1,6 +1,7 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
+import { BaselineOutputDialog } from "./features/project/adoption-panel";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
@@ -13,6 +14,7 @@ import { Button, Dock, Icon, ModalDialog, RoleAvatar, TerminalPane, Textarea, Te
 import { ROLE_TITLES, formatSenderName } from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
+import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { AgentsTab, SelectedChangeContent, SessionStatus } from "./workspace-route";
@@ -95,6 +97,7 @@ export interface WorkspaceOverlaysProps {
   buildStatus: string | undefined;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
+  adoption: AdoptionController;
   agents: AgentsController;
   companion: CompanionController;
   onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
@@ -105,7 +108,7 @@ export interface WorkspaceOverlaysProps {
 export function WorkspaceOverlays({
   address, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   trialChecking, card, selected, mergedDesign, session, workspace, changes, buildStatus,
-  serviceTitles, singleServiceKey, agents, companion, onNavigate, onRender,
+  serviceTitles, singleServiceKey, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
   const agentsState = agents.state;
@@ -129,6 +132,12 @@ export function WorkspaceOverlays({
   return (
     <>
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
+      <BaselineOutputDialog
+        output={adoption.state.output}
+        disabled={disabled}
+        onClose={adoption.closeOutput}
+        onLoadMore={adoption.loadMoreOutput}
+      />
       {verdictSetAside === undefined ? null : (
         <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
       )}

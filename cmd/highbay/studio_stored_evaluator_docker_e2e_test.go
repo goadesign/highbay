@@ -45,7 +45,7 @@ func TestStudioStoredEvaluatorJourney(t *testing.T) {
 	opts.BuildCacheDir = testmodule.CompilerCache(t)
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
 	registerCheckModuleCacheCleanup(t, opts.CheckModuleCacheDir)
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { closeRetaining(cp, dir, opts.CardsDir, opts.RunsDir) })
 	operator := controlplane.WithPrincipal(t.Context(), controlplane.Principal{

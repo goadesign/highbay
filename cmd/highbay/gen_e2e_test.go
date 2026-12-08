@@ -135,7 +135,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	// A test executable has no released module version in its build info.
 	opts.HighbayVersion = starterHighbayVersion
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	_, err = cp.ConfigureModel(controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser}), &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
 	require.NoError(t, err)
@@ -251,7 +251,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	assert.Equal(t, state.CardsDir(), opts.CardsDir)
 	opts.HighbayVersion = starterHighbayVersion
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
-	cp, err = controlplane.New(opts)
+	cp, err = newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	_, err = cp.ConfigureModel(controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser}), &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
 	require.NoError(t, err)

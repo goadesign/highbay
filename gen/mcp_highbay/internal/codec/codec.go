@@ -1850,10 +1850,167 @@ func ValidateBeginChangePayloadTransport(value *BeginChangePayloadTransport) (er
 	return err
 }
 
+// BeginChangeResultBaselineCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultBaselineCheckTransport struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID *string `json:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath *string `json:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State *string `json:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateBeginChangeResultBaselineCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBaselineCheckTransport(value *BeginChangeResultBaselineCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryCommitTransport string
+
+// ValidateBeginChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryCommitTransport(value BeginChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// BeginChangeResultRepositoryFindingTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryFindingTransport struct {
+	// Stable name of the observed condition.
+	Code *string `json:"code"`
+	// Effect of the finding on adoption.
+	Severity *string `json:"severity"`
+	// Short name of the condition.
+	Title *string `json:"title"`
+	// Observed evidence and what the owner can do.
+	Detail *string `json:"detail"`
+}
+
+// ValidateBeginChangeResultRepositoryFindingTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResultRepositoryFindingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.Severity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("severity", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Code != nil {
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "nested_go_modules" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "custom_service_wiring" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		}
+	}
+	if value.Severity != nil {
+		if !(*value.Severity == "blocker" || *value.Severity == "warning" || *value.Severity == "info") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *value.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryInspectionTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryInspectionTransport struct {
+	// Kind of workspace Highbay observed.
+	Class *string `json:"class"`
+	// Tree from which the observed class was determined.
+	Source *string `json:"source"`
+	// Commit inspected when the repository has a committed HEAD.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether the workspace has uncommitted files or changes.
+	Dirty *bool `json:"dirty"`
+	// Go module import path when the observed workspace has a readable go.mod.
+	ModulePath *string `json:"module_path,omitempty"`
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module.
+	MainPackages []string `json:"main_packages"`
+	// Observed findings that affect the next step, in inspection order.
+	Findings []*BeginChangeResultRepositoryFindingTransport `json:"findings"`
+}
+
+// ValidateBeginChangeResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeResultRepositoryInspectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Class == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Dirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", "body"))
+	}
+	if value.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
+	}
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.Class != nil {
+		if !(*value.Class == "new" || *value.Class == "not_go" || *value.Class == "scan_incomplete" || *value.Class == "go" || *value.Class == "goa_off_path" || *value.Class == "goa_golden_path") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.class", *value.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
+		}
+	}
+	if value.Source != nil {
+		if !(*value.Source == "committed_tree" || *value.Source == "working_tree") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"committed_tree", "working_tree"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Findings {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultRepositoryFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // BeginChangeResultTransport stores JSON fields until they have been validated.
 type BeginChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
+	// Current setup and next action for a first-use repository.
+	Adoption *BeginChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
 }
 
 // ValidateBeginChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -1863,6 +2020,50 @@ func ValidateBeginChangeResultTransport(value *BeginChangeResultTransport) (err 
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Adoption != nil {
+		if err2 := ValidateBeginChangeResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// BeginChangeResultWorkspaceAdoptionTransport stores JSON fields until they have been validated.
+type BeginChangeResultWorkspaceAdoptionTransport struct {
+	// Facts about the currently bound workspace.
+	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
+	// Latest baseline attempt, which can describe an earlier commit.
+	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// What the owner can do from the current workspace and saved evidence.
+	Next *string `json:"next"`
+}
+
+// ValidateBeginChangeResultWorkspaceAdoptionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResultWorkspaceAdoptionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repository != nil {
+		if err2 := ValidateBeginChangeResultRepositoryInspectionTransport(value.Repository); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Baseline != nil {
+		if err2 := ValidateBeginChangeResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Next != nil {
+		if !(*value.Next == "write_request" || *value.Next == "resolve_findings" || *value.Next == "run_baseline" || *value.Next == "wait_for_baseline" || *value.Next == "fix_tests" || *value.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *value.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		}
 	}
 	return err
 }
@@ -5819,6 +6020,48 @@ func ValidateGetBriefResultArchitectBriefFileTransport(value *GetBriefResultArch
 	return err
 }
 
+// GetBriefResultBaselineCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultBaselineCheckTransport struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID *string `json:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath *string `json:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State *string `json:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateGetBriefResultBaselineCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBaselineCheckTransport(value *GetBriefResultBaselineCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
 // GetBriefResultBriefDesignDirectionTransport stores JSON fields until they have been validated.
 type GetBriefResultBriefDesignDirectionTransport struct {
 	// One sentence about what the system in this project is responsible for.
@@ -5948,6 +6191,196 @@ func ValidateGetBriefResultBriefSourceReadTransport(value *GetBriefResultBriefSo
 	return err
 }
 
+// GetBriefResultExistingServiceTransport stores JSON fields until they have been validated.
+type GetBriefResultExistingServiceTransport struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir *string `json:"package_dir"`
+}
+
+// ValidateGetBriefResultExistingServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultExistingServiceTransport(value *GetBriefResultExistingServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if value.PackageDir != nil {
+		if utf8.RuneCountInString(*value.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
+	}
+	return err
+}
+
+// GetBriefResultNewServiceTransport stores JSON fields until they have been validated.
+type GetBriefResultNewServiceTransport struct {
+}
+
+// ValidateGetBriefResultNewServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultNewServiceTransport(value *GetBriefResultNewServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBriefResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryCommitTransport string
+
+// ValidateGetBriefResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryCommitTransport(value GetBriefResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// GetBriefResultRepositoryFindingTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryFindingTransport struct {
+	// Stable name of the observed condition.
+	Code *string `json:"code"`
+	// Effect of the finding on adoption.
+	Severity *string `json:"severity"`
+	// Short name of the condition.
+	Title *string `json:"title"`
+	// Observed evidence and what the owner can do.
+	Detail *string `json:"detail"`
+}
+
+// ValidateGetBriefResultRepositoryFindingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepositoryFindingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.Severity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("severity", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Code != nil {
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "nested_go_modules" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "custom_service_wiring" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		}
+	}
+	if value.Severity != nil {
+		if !(*value.Severity == "blocker" || *value.Severity == "warning" || *value.Severity == "info") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *value.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return err
+}
+
+// GetBriefResultRepositoryInspectionTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryInspectionTransport struct {
+	// Kind of workspace Highbay observed.
+	Class *string `json:"class"`
+	// Tree from which the observed class was determined.
+	Source *string `json:"source"`
+	// Commit inspected when the repository has a committed HEAD.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether the workspace has uncommitted files or changes.
+	Dirty *bool `json:"dirty"`
+	// Go module import path when the observed workspace has a readable go.mod.
+	ModulePath *string `json:"module_path,omitempty"`
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module.
+	MainPackages []string `json:"main_packages"`
+	// Observed findings that affect the next step, in inspection order.
+	Findings []*GetBriefResultRepositoryFindingTransport `json:"findings"`
+}
+
+// ValidateGetBriefResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRepositoryInspectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Class == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Dirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", "body"))
+	}
+	if value.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
+	}
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.Class != nil {
+		if !(*value.Class == "new" || *value.Class == "not_go" || *value.Class == "scan_incomplete" || *value.Class == "go" || *value.Class == "goa_off_path" || *value.Class == "goa_golden_path") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.class", *value.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
+		}
+	}
+	if value.Source != nil {
+		if !(*value.Source == "committed_tree" || *value.Source == "working_tree") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"committed_tree", "working_tree"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Findings {
+		if e != nil {
+			if err2 := ValidateGetBriefResultRepositoryFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBriefResultRepositoryScopeTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryScopeTransport struct {
+	// Commit shown in Discover when the owner requests design.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *GetBriefResultAdoptionServiceTransport `json:"service,omitempty"`
+}
+
+// ValidateGetBriefResultRepositoryScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryScopeTransport(value *GetBriefResultRepositoryScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Service != nil {
+
+		if err2 := value.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Service.Kind()) {
+			case "existing":
+				actual, _ := value.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // GetBriefResultTransport stores JSON fields until they have been validated.
 type GetBriefResultTransport struct {
 	// Server-issued identity of the change the person described.
@@ -5956,6 +6389,11 @@ type GetBriefResultTransport struct {
 	Brief *string `json:"brief"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*GetBriefResultArchitectBriefFileTransport `json:"attachments"`
+	// Current repository facts and the permitted next step during first-use
+	// repository setup.
+	Adoption *GetBriefResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	// The repository commit and any service the owner selected for this request.
+	RepositoryScope *GetBriefResultRepositoryScopeTransport `json:"repository_scope,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *GetBriefResultBriefOutcomesTransport `json:"outcomes,omitempty"`
 }
@@ -5981,9 +6419,58 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 			}
 		}
 	}
+	if value.Adoption != nil {
+		if err2 := ValidateGetBriefResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepositoryScope != nil {
+		if err2 := ValidateGetBriefResultRepositoryScopeTransport(value.RepositoryScope); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.Outcomes != nil {
 		if err2 := ValidateGetBriefResultBriefOutcomesTransport(value.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBriefResultWorkspaceAdoptionTransport stores JSON fields until they have been validated.
+type GetBriefResultWorkspaceAdoptionTransport struct {
+	// Facts about the currently bound workspace.
+	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
+	// Latest baseline attempt, which can describe an earlier commit.
+	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// What the owner can do from the current workspace and saved evidence.
+	Next *string `json:"next"`
+}
+
+// ValidateGetBriefResultWorkspaceAdoptionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorkspaceAdoptionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repository != nil {
+		if err2 := ValidateGetBriefResultRepositoryInspectionTransport(value.Repository); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Baseline != nil {
+		if err2 := ValidateGetBriefResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Next != nil {
+		if !(*value.Next == "write_request" || *value.Next == "resolve_findings" || *value.Next == "run_baseline" || *value.Next == "wait_for_baseline" || *value.Next == "fix_tests" || *value.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *value.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
 	}
 	return err
@@ -14834,6 +15321,55 @@ func ValidateListBuilderAssignmentsResultTransport(value *ListBuilderAssignments
 	return err
 }
 
+// ListChangesResultBriefDeliveryTransport stores JSON fields until they have been validated.
+type ListChangesResultBriefDeliveryTransport struct {
+	// Notification progress. Retry means the server could not confirm delivery.
+	State *string `json:"state"`
+	// Commit shown in Discover when the owner requests design.
+	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *ListChangesResultAdoptionServiceTransport `json:"service,omitempty"`
+}
+
+// ValidateListChangesResultBriefDeliveryTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBriefDeliveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"queued", "sending", "sent", "retry"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Service != nil {
+
+		if err2 := value.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Service.Kind()) {
+			case "existing":
+				actual, _ := value.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateListChangesResultExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // ListChangesResultChangeSummaryTransport stores JSON fields until they have been validated.
 type ListChangesResultChangeSummaryTransport struct {
 	// Change Card identifier; get_change takes it.
@@ -14899,8 +15435,11 @@ type ListChangesResultDesigningChangeTransport struct {
 	Summary *string `json:"summary"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `json:"submitted_at"`
-	// When the Architect first opened the brief. Absent until that read succeeds.
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
 	ArchitectReadAt *string `json:"architect_read_at,omitempty"`
+	// Notification state when design was requested after a repository baseline.
+	Delivery *ListChangesResultBriefDeliveryTransport `json:"delivery,omitempty"`
 }
 
 // ValidateListChangesResultDesigningChangeTransport checks decoded JSON before it becomes a service value.
@@ -14923,6 +15462,49 @@ func ValidateListChangesResultDesigningChangeTransport(value *ListChangesResultD
 	if value.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *value.ArchitectReadAt, goa.FormatDateTime))
 	}
+	if value.Delivery != nil {
+		if err2 := ValidateListChangesResultBriefDeliveryTransport(value.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ListChangesResultExistingServiceTransport stores JSON fields until they have been validated.
+type ListChangesResultExistingServiceTransport struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir *string `json:"package_dir"`
+}
+
+// ValidateListChangesResultExistingServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultExistingServiceTransport(value *ListChangesResultExistingServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if value.PackageDir != nil {
+		if utf8.RuneCountInString(*value.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
+	}
+	return err
+}
+
+// ListChangesResultNewServiceTransport stores JSON fields until they have been validated.
+type ListChangesResultNewServiceTransport struct {
+}
+
+// ValidateListChangesResultNewServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultNewServiceTransport(value *ListChangesResultNewServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -14953,6 +15535,15 @@ func ValidateListChangesResultOpenBuildSummaryTransport(value *ListChangesResult
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
 	}
+	return err
+}
+
+// ListChangesResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ListChangesResultRepositoryCommitTransport string
+
+// ValidateListChangesResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultRepositoryCommitTransport(value ListChangesResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -27412,6 +28003,104 @@ func (u DeclineRevisionResultVerificationTestSourceTransport) MarshalJSON() ([]b
 	return json.Marshal(fields)
 }
 
+// GetBriefResultAdoptionServiceTransport stores exactly one selected Goa OneOf branch.
+type GetBriefResultAdoptionServiceTransport struct {
+	kind       GetBriefResultAdoptionServiceTransportKind
+	Existing   *GetBriefResultExistingServiceTransport
+	NewService *GetBriefResultNewServiceTransport
+}
+
+// GetBriefResultAdoptionServiceTransportKind identifies the selected branch of GetBriefResultAdoptionServiceTransport.
+type GetBriefResultAdoptionServiceTransportKind string
+
+const (
+	GetBriefResultAdoptionServiceTransportKindExisting   GetBriefResultAdoptionServiceTransportKind = "existing"
+	GetBriefResultAdoptionServiceTransportKindNewService GetBriefResultAdoptionServiceTransportKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u GetBriefResultAdoptionServiceTransport) Kind() GetBriefResultAdoptionServiceTransportKind {
+	return u.kind
+}
+
+// NewGetBriefResultAdoptionServiceTransportExisting creates GetBriefResultAdoptionServiceTransport with its existing branch selected.
+func NewGetBriefResultAdoptionServiceTransportExisting(value *GetBriefResultExistingServiceTransport) GetBriefResultAdoptionServiceTransport {
+	return GetBriefResultAdoptionServiceTransport{kind: GetBriefResultAdoptionServiceTransportKindExisting, Existing: value}
+}
+
+// AsExisting returns the existing branch when it is selected.
+func (u GetBriefResultAdoptionServiceTransport) AsExisting() (_ *GetBriefResultExistingServiceTransport, ok bool) {
+	if u.kind != GetBriefResultAdoptionServiceTransportKindExisting {
+		return
+	}
+	return u.Existing, true
+}
+
+// SetExisting selects the existing branch.
+func (u *GetBriefResultAdoptionServiceTransport) SetExisting(value *GetBriefResultExistingServiceTransport) {
+	u.kind = GetBriefResultAdoptionServiceTransportKindExisting
+	u.Existing = value
+}
+
+// NewGetBriefResultAdoptionServiceTransportNewService creates GetBriefResultAdoptionServiceTransport with its new_service branch selected.
+func NewGetBriefResultAdoptionServiceTransportNewService(value *GetBriefResultNewServiceTransport) GetBriefResultAdoptionServiceTransport {
+	return GetBriefResultAdoptionServiceTransport{kind: GetBriefResultAdoptionServiceTransportKindNewService, NewService: value}
+}
+
+// AsNewService returns the new_service branch when it is selected.
+func (u GetBriefResultAdoptionServiceTransport) AsNewService() (_ *GetBriefResultNewServiceTransport, ok bool) {
+	if u.kind != GetBriefResultAdoptionServiceTransportKindNewService {
+		return
+	}
+	return u.NewService, true
+}
+
+// SetNewService selects the new_service branch.
+func (u *GetBriefResultAdoptionServiceTransport) SetNewService(value *GetBriefResultNewServiceTransport) {
+	u.kind = GetBriefResultAdoptionServiceTransportKindNewService
+	u.NewService = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBriefResultAdoptionServiceTransport) Validate() error {
+	switch u.kind {
+	case GetBriefResultAdoptionServiceTransportKindExisting:
+		if u.Existing == nil {
+			return goa.MissingFieldError("value", "GetBriefResultAdoptionServiceTransport")
+		}
+		return nil
+	case GetBriefResultAdoptionServiceTransportKindNewService:
+		if u.NewService == nil {
+			return goa.MissingFieldError("value", "GetBriefResultAdoptionServiceTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBriefResultAdoptionServiceTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultAdoptionServiceTransportKindExisting), string(GetBriefResultAdoptionServiceTransportKindNewService)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBriefResultAdoptionServiceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBriefResultAdoptionServiceTransportKindExisting:
+		value = u.Existing
+	case GetBriefResultAdoptionServiceTransportKindNewService:
+		value = u.NewService
+	default:
+		return nil, fmt.Errorf("unexpected GetBriefResultAdoptionServiceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetBuildResultBuildDispositionTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultBuildDispositionTransport struct {
 	kind     GetBuildResultBuildDispositionTransportKind
@@ -30032,6 +30721,104 @@ func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) MarshalJSON()
 	}
 	fields["state"] = tag
 	return json.Marshal(fields)
+}
+
+// ListChangesResultAdoptionServiceTransport stores exactly one selected Goa OneOf branch.
+type ListChangesResultAdoptionServiceTransport struct {
+	kind       ListChangesResultAdoptionServiceTransportKind
+	Existing   *ListChangesResultExistingServiceTransport
+	NewService *ListChangesResultNewServiceTransport
+}
+
+// ListChangesResultAdoptionServiceTransportKind identifies the selected branch of ListChangesResultAdoptionServiceTransport.
+type ListChangesResultAdoptionServiceTransportKind string
+
+const (
+	ListChangesResultAdoptionServiceTransportKindExisting   ListChangesResultAdoptionServiceTransportKind = "existing"
+	ListChangesResultAdoptionServiceTransportKindNewService ListChangesResultAdoptionServiceTransportKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u ListChangesResultAdoptionServiceTransport) Kind() ListChangesResultAdoptionServiceTransportKind {
+	return u.kind
+}
+
+// NewListChangesResultAdoptionServiceTransportExisting creates ListChangesResultAdoptionServiceTransport with its existing branch selected.
+func NewListChangesResultAdoptionServiceTransportExisting(value *ListChangesResultExistingServiceTransport) ListChangesResultAdoptionServiceTransport {
+	return ListChangesResultAdoptionServiceTransport{kind: ListChangesResultAdoptionServiceTransportKindExisting, Existing: value}
+}
+
+// AsExisting returns the existing branch when it is selected.
+func (u ListChangesResultAdoptionServiceTransport) AsExisting() (_ *ListChangesResultExistingServiceTransport, ok bool) {
+	if u.kind != ListChangesResultAdoptionServiceTransportKindExisting {
+		return
+	}
+	return u.Existing, true
+}
+
+// SetExisting selects the existing branch.
+func (u *ListChangesResultAdoptionServiceTransport) SetExisting(value *ListChangesResultExistingServiceTransport) {
+	u.kind = ListChangesResultAdoptionServiceTransportKindExisting
+	u.Existing = value
+}
+
+// NewListChangesResultAdoptionServiceTransportNewService creates ListChangesResultAdoptionServiceTransport with its new_service branch selected.
+func NewListChangesResultAdoptionServiceTransportNewService(value *ListChangesResultNewServiceTransport) ListChangesResultAdoptionServiceTransport {
+	return ListChangesResultAdoptionServiceTransport{kind: ListChangesResultAdoptionServiceTransportKindNewService, NewService: value}
+}
+
+// AsNewService returns the new_service branch when it is selected.
+func (u ListChangesResultAdoptionServiceTransport) AsNewService() (_ *ListChangesResultNewServiceTransport, ok bool) {
+	if u.kind != ListChangesResultAdoptionServiceTransportKindNewService {
+		return
+	}
+	return u.NewService, true
+}
+
+// SetNewService selects the new_service branch.
+func (u *ListChangesResultAdoptionServiceTransport) SetNewService(value *ListChangesResultNewServiceTransport) {
+	u.kind = ListChangesResultAdoptionServiceTransportKindNewService
+	u.NewService = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ListChangesResultAdoptionServiceTransport) Validate() error {
+	switch u.kind {
+	case ListChangesResultAdoptionServiceTransportKindExisting:
+		if u.Existing == nil {
+			return goa.MissingFieldError("value", "ListChangesResultAdoptionServiceTransport")
+		}
+		return nil
+	case ListChangesResultAdoptionServiceTransportKindNewService:
+		if u.NewService == nil {
+			return goa.MissingFieldError("value", "ListChangesResultAdoptionServiceTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ListChangesResultAdoptionServiceTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ListChangesResultAdoptionServiceTransportKindExisting), string(ListChangesResultAdoptionServiceTransportKindNewService)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ListChangesResultAdoptionServiceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ListChangesResultAdoptionServiceTransportKindExisting:
+		value = u.Existing
+	case ListChangesResultAdoptionServiceTransportKindNewService:
+		value = u.NewService
+	default:
+		return nil, fmt.Errorf("unexpected ListChangesResultAdoptionServiceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
 }
 
 // ListTestWriterAssignmentsResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
@@ -34065,6 +34852,9 @@ func EncodeBeginChangeResult(in *highbay.BegunChange) ([]byte, error) {
 		body = &BeginChangeResultTransport{
 			ChangeID: &in.ChangeID,
 		}
+		if in.Adoption != nil {
+			body.Adoption = encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(in.Adoption)
+		}
 	}
 	if err := ValidateBeginChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BeginChangeResult JSON: %w", err)
@@ -34639,6 +35429,12 @@ func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
 				continue
 			}
 			body.Attachments[i] = encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(val)
+		}
+		if in.Adoption != nil {
+			body.Adoption = encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(in.Adoption)
+		}
+		if in.RepositoryScope != nil {
+			body.RepositoryScope = encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(in.RepositoryScope)
 		}
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(in.Outcomes)
@@ -38009,6 +38805,66 @@ func encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(v *high
 	return res
 }
 
+func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v *highbay.BaselineCheck) *BeginChangeResultBaselineCheckTransport {
+	res := &BeginChangeResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.BaselineCheck) *GetBriefResultBaselineCheckTransport {
+	res := &GetBriefResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v *highbay.BriefDelivery) *ListChangesResultBriefDeliveryTransport {
+	res := &ListChangesResultBriefDeliveryTransport{
+		State: &v.State,
+	}
+	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	if v.Service.Kind() != "" {
+		var serviceValue ListChangesResultAdoptionServiceTransport
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *ListChangesResultExistingServiceTransport
+			if actual != nil {
+				obj = encodeExistingServiceToListChangesResultExistingServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*ListChangesResultExistingServiceTransport)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *ListChangesResultNewServiceTransport
+			if actual != nil {
+				obj = encodeNewServiceToListChangesResultNewServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*ListChangesResultNewServiceTransport)(obj))
+			serviceValue = u
+		}
+		res.Service = &serviceValue
+	}
+
+	return res
+}
+
 func encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *GetBriefResultBriefDesignDirectionTransport {
 	res := &GetBriefResultBriefDesignDirectionTransport{
 		SystemScope: &v.SystemScope,
@@ -40682,6 +41538,9 @@ func encodeDesigningChangeToListChangesResultDesigningChangeTransport(v *highbay
 		SubmittedAt:     &v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v.Delivery)
+	}
 
 	return res
 }
@@ -40815,6 +41674,22 @@ func encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport
 	return res
 }
 
+func encodeExistingServiceToGetBriefResultExistingServiceTransport(v *highbay.ExistingService) *GetBriefResultExistingServiceTransport {
+	res := &GetBriefResultExistingServiceTransport{
+		PackageDir: &v.PackageDir,
+	}
+
+	return res
+}
+
+func encodeExistingServiceToListChangesResultExistingServiceTransport(v *highbay.ExistingService) *ListChangesResultExistingServiceTransport {
+	res := &ListChangesResultExistingServiceTransport{
+		PackageDir: &v.PackageDir,
+	}
+
+	return res
+}
+
 func encodeLivePromptToGetLiveTargetResultLivePromptTransport(v *highbay.LivePrompt) *GetLiveTargetResultLivePromptTransport {
 	res := &GetLiveTargetResultLivePromptTransport{
 		ServiceKey: v.ServiceKey,
@@ -40930,6 +41805,18 @@ func encodeModelGatewayToGetLiveTargetResultModelGatewayTransport(v *highbay.Mod
 
 func encodeModelNoneToGetLiveTargetResultModelNoneTransport(v *highbay.ModelNone) *GetLiveTargetResultModelNoneTransport {
 	res := &GetLiveTargetResultModelNoneTransport{}
+
+	return res
+}
+
+func encodeNewServiceToGetBriefResultNewServiceTransport(v *highbay.NewService) *GetBriefResultNewServiceTransport {
+	res := &GetBriefResultNewServiceTransport{}
+
+	return res
+}
+
+func encodeNewServiceToListChangesResultNewServiceTransport(v *highbay.NewService) *ListChangesResultNewServiceTransport {
+	res := &ListChangesResultNewServiceTransport{}
 
 	return res
 }
@@ -42388,6 +43275,114 @@ func encodeRecordedTestCoverageToReviewVerificationResultRecordedTestCoverageTra
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToReviewVerificationResultTestCoverageStatementTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(v *highbay.RepositoryFinding) *BeginChangeResultRepositoryFindingTransport {
+	res := &BeginChangeResultRepositoryFindingTransport{
+		Code:     &v.Code,
+		Severity: &v.Severity,
+		Title:    &v.Title,
+		Detail:   &v.Detail,
+	}
+
+	return res
+}
+
+func encodeRepositoryFindingToGetBriefResultRepositoryFindingTransport(v *highbay.RepositoryFinding) *GetBriefResultRepositoryFindingTransport {
+	res := &GetBriefResultRepositoryFindingTransport{
+		Code:     &v.Code,
+		Severity: &v.Severity,
+		Title:    &v.Title,
+		Detail:   &v.Detail,
+	}
+
+	return res
+}
+
+func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(v *highbay.RepositoryInspection) *BeginChangeResultRepositoryInspectionTransport {
+	res := &BeginChangeResultRepositoryInspectionTransport{
+		Class:      &v.Class,
+		Source:     &v.Source,
+		Dirty:      &v.Dirty,
+		ModulePath: v.ModulePath,
+	}
+	if v.Commit != nil {
+		commit := BeginChangeResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+	res.Findings = make([]*BeginChangeResultRepositoryFindingTransport, len(v.Findings))
+	for i, val := range v.Findings {
+		if val == nil {
+			res.Findings[i] = nil
+			continue
+		}
+		res.Findings[i] = encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *highbay.RepositoryInspection) *GetBriefResultRepositoryInspectionTransport {
+	res := &GetBriefResultRepositoryInspectionTransport{
+		Class:      &v.Class,
+		Source:     &v.Source,
+		Dirty:      &v.Dirty,
+		ModulePath: v.ModulePath,
+	}
+	if v.Commit != nil {
+		commit := GetBriefResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+	res.Findings = make([]*GetBriefResultRepositoryFindingTransport, len(v.Findings))
+	for i, val := range v.Findings {
+		if val == nil {
+			res.Findings[i] = nil
+			continue
+		}
+		res.Findings[i] = encodeRepositoryFindingToGetBriefResultRepositoryFindingTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(v *highbay.RepositoryScope) *GetBriefResultRepositoryScopeTransport {
+	res := &GetBriefResultRepositoryScopeTransport{}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	if v.Service.Kind() != "" {
+		var serviceValue GetBriefResultAdoptionServiceTransport
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *GetBriefResultExistingServiceTransport
+			if actual != nil {
+				obj = encodeExistingServiceToGetBriefResultExistingServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*GetBriefResultExistingServiceTransport)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *GetBriefResultNewServiceTransport
+			if actual != nil {
+				obj = encodeNewServiceToGetBriefResultNewServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*GetBriefResultNewServiceTransport)(obj))
+			serviceValue = u
+		}
+		res.Service = &serviceValue
 	}
 
 	return res
@@ -49166,6 +50161,30 @@ func encodeVerificationScenarioToVerifyChangeResultVerificationScenarioTransport
 			}
 			res.Checks[i] = encodeVerificationCheckToVerifyChangeResultVerificationCheckTransport(val)
 		}
+	}
+
+	return res
+}
+
+func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *highbay.WorkspaceAdoption) *BeginChangeResultWorkspaceAdoptionTransport {
+	res := &BeginChangeResultWorkspaceAdoptionTransport{
+		Next: &v.Next,
+	}
+	res.Repository = encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(v.Repository)
+	if v.Baseline != nil {
+		res.Baseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v.Baseline)
+	}
+
+	return res
+}
+
+func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highbay.WorkspaceAdoption) *GetBriefResultWorkspaceAdoptionTransport {
+	res := &GetBriefResultWorkspaceAdoptionTransport{
+		Next: &v.Next,
+	}
+	res.Repository = encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v.Repository)
+	if v.Baseline != nil {
+		res.Baseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v.Baseline)
 	}
 
 	return res

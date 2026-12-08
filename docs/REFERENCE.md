@@ -270,7 +270,10 @@ to Architect access.
 ### `highbay` and `highbay stop`
 
 Run `highbay` in a project folder to start or attach to its server and open a
-fresh browser session. It prints the folder and server address after opening the
+fresh browser session. Before creating a new project record, Highbay classifies
+the folder and refuses non-Go folders or incomplete repository scans without
+creating operator state; if invoked inside a subfolder of a Go module, the error
+names the enclosing module root. It prints the folder and server address after opening the
 browser. The first start also prints
 `Started a Highbay project for this folder. Moving or renaming this folder starts a new project.`
 The first message to the Architect starts one when needed. See [team operations](#team-supervision).
@@ -975,6 +978,9 @@ all act for that owner.
 | [`wait_for_changes`](#wait_for_changes) | ✓ | | | | | | HTTP |
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
+| [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
+| [`start_saved_repository_brief`](#start_saved_repository_brief) | ✓ |  | | | | | HTTP |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
 | [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
@@ -1141,9 +1147,50 @@ its named refusals. The types and every field's description are in
 nonblank `brief`, an `attachments` array with up to five files, and optional
 `architect_choice` and `skeptic_choice`. On a new submission Highbay saves any
 supplied role preferences, commits the brief and files, then tries to wake the
-Architect. It returns the change ID, original words, file metadata, and
-submission time. A replay with the same UUID, words, and files returns the
-original brief. Different words or files with that UUID return `conflict`.
+Architect when repository setup allows design work. It returns the change ID,
+original words, file metadata, submission time, and server-computed `action`
+(`start`, `retry`, or `none`). A replay with the same UUID, words, and files
+returns the original brief. Different words or files with that UUID return
+`conflict`.
+
+#### `run_baseline_check`
+
+`POST /workspace/adoption/baseline`, the browser user. Input is the current
+committed `commit` returned by [`get_workspace`](#get_workspace). Starts or
+rejoins a server-owned baseline check (`GOWORK=off go test ./...`) on an
+immutable snapshot of the selected Go module at that commit and returns
+`BaselineCheck` (`op_id`, `commit`, `module_path`, `state`, and optional
+`message`). Calling `run_baseline_check` alone never wakes the Architect. Use
+[`read_check_output`](#read_check_output) with `op_id` to page through the
+recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
+check is already running, `unprocessable` (`422`) when repository blockers must
+be resolved first, `not_implemented` (`501`) when no check runner is configured,
+or `unavailable` (`503`) during shutdown.
+
+#### `start_repository_brief`
+
+`POST /workspace/adoption/briefs`, the browser user. Accepts the same brief
+fields as [`submit_brief`](#submit_brief) plus `commit` and, when the repository
+inspection reports `no_serving_entrypoint`, `service` (`existing` with a
+discovered `package_dir`, or `new_service`). Saves the request and scope
+atomically, starts or joins the baseline check for that exact commit, and
+notifies the Architect automatically once that commit's baseline passes. Returns
+`SubmittedBrief` (`202 Accepted`) including `delivery` (`commit`, optional
+`service`, and `state`: `queued`, `sending`, `sent`, or `retry`) and `action`.
+Replaying the same `submission_key` with the same words, files, `commit`, and
+`service` returns the saved brief.
+
+#### `start_saved_repository_brief`
+
+`POST /workspace/adoption/briefs/{change_id}/start`, the browser user. Input is
+`change_id`, current `commit`, and optional `service`. Attaches or updates the
+repository scope on an existing unproposed brief (such as a request saved through
+`begin_change` in an attached coding session, or a previously started request
+after `HEAD` moved to a newer commit), clears any prior `architect_read_at` for
+the superseded commit, starts or joins the baseline check for `commit`, and
+notifies the Architect once it passes. Returns `SubmittedBrief` (`202 Accepted`),
+or `not_found` (`404`), `conflict` (`409`), `unprocessable` (`422`),
+`not_implemented` (`501`), or `unavailable` (`503`).
 
 #### `recover_brief_submission`
 
@@ -1154,33 +1201,39 @@ accepted brief for that owner.
 #### `read_submitted_brief`
 
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
-the Architect's first read time, and any outcomes and private source notes it
-recorded. This read does not mark the brief as
-opened. Returns `not_found` if the caller has no such brief.
+the Architect's first read time, any outcomes and private source notes it
+recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
+`retry`, or `none`). This read does not mark the brief as opened. Returns
+`not_found` if the caller has no such brief.
 
 #### `send_brief_to_architect`
 
 `POST /changes/briefs/{change_id}/send`, the browser user. Wakes the Architect
-for the saved change. Repeat this operation when the first notice could not
-reach the Architect. Each attempt can post a notice for the same brief and
-leaves the saved words and files intact. If the project channel or required
-agent is unavailable, the response identifies the cause.
+for the saved change, or retries an unconfirmed wake. For a request authorized
+during repository setup, the saved scope must match the current passing commit
+and a confirmed or active notification for that scope is reused; if `HEAD` moved,
+start the saved request again with [`start_saved_repository_brief`](#start_saved_repository_brief).
+If the project channel or required agent is unavailable, the response identifies
+the cause.
 
 #### `begin_change`
 
 `POST /changes/begin` or MCP tool `begin_change`, the Architect. Save the
 user's words when they request a new change in a coding session. Returns a
-server-issued `change_id`. The same words in the same authenticated session
-reuse that ID while the brief has no proposal.
+server-issued `change_id` and, during first-use repository setup, `adoption`.
+The same words in the same authenticated session reuse that ID while the brief
+has no proposal.
 
 #### `get_brief`
 
 `POST /changes/briefs/{change_id}/open` or MCP tool `get_brief`. The project's
 Architect and Skeptic can read the person's original words and local attachment
-paths. The browser records delivery when the Architect first opens the brief.
-The Architect also receives any saved outcome report. The Skeptic reviews
-the original request and attachments without advancing that delivery state.
-A missing or unowned brief returns `not_found`.
+paths. During first-use repository setup, the Architect also receives `adoption`
+and the request's `repository_scope`. The browser records delivery when the
+Architect first opens the brief once repository setup permits design work for
+that request. The Architect also receives any saved outcome report. The Skeptic
+reviews the original request and attachments without advancing that delivery
+state. A missing or unowned brief returns `not_found`.
 
 #### `record_brief_outcomes`
 
@@ -1257,7 +1310,12 @@ files, a deployment or an approval.
 
 `GET /workspace/overview` for the browser session of the project owner.
 Returns `version`, `team`, the changes in `designing`, `building`, and
-`merged`, and the requests for the owner in `waiting`. The open build
+`merged`, and the requests for the owner in `waiting`. Before the project has a
+published starter or a saved evaluated design, `adoption` reports the observed
+repository classification (`new`, `not_go`, `scan_incomplete`, `go`,
+`goa_off_path`, or `goa_golden_path`), readiness findings, latest baseline check,
+and the next available setup step (`next`), and each saved brief in `designing`
+includes its `delivery` and server-computed `action`. The open build
 identifies its exact revision and start time and gives checked and total service
 slice counts when it has slices. The workspace shows setup progress and the
 checked-out target branch when available.
@@ -2025,14 +2083,15 @@ a valid service name.
 Pass `dir: "."` (or omit both `module_path` and `dir`) to initialize the bound
 folder in place. When `module_path` is given and `dir` is omitted or empty,
 Highbay creates a child folder named for the service. A named child must match
-`^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode
-preserves existing unrelated files, notes (including `README.md` and
-`prompt.txt`, keeping an existing `README.md` outside the starter commit), and
-unrelated symlinks; it refuses a folder that already holds a Go or Highbay
-project entry (`go.mod`, `go.sum`, `go.work`, `go.work.sum`, any `*.go` file,
-`.git`, `.gitignore`, any `.highbay*` entry, `AGENTS_QUICKSTART.md`, `cmd`,
-`design`, `diagram`, `docs`, `eval`, `gen`, `internal` or `services`) or an
-entry at a path the starter generates. Every initialized project stores a
+`^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode preserves existing unrelated files, notes (including `README.md`
+and `prompt.txt`, keeping an existing `README.md` outside the starter commit),
+and unrelated symlinks. In the clean main checkout of a documentation-only Git
+repository with an existing committed `HEAD`, in-place mode (`dir: "."`)
+preserves that history and adds the starter commit on top; otherwise it refuses
+a folder that already holds a Go or Highbay project entry (`go.mod`, `go.sum`,
+`go.work`, `go.work.sum`, any `*.go` file, `.git`, `.gitignore`, any `.highbay*`
+entry, `AGENTS_QUICKSTART.md`, `cmd`, `design`, `diagram`, `docs`, `eval`,
+`gen`, `internal` or `services`) or an entry at a path the starter generates. Every initialized project stores a
 random workspace identity token in `.git/highbay-workspace-id` (outside the
 Git working tree) alongside its volume and directory identity in
 `workspace.json`. Once publication enters the workspace—moving `.highbay-init-tx`
@@ -3610,7 +3669,12 @@ opening a fresh link.
 
 The project list shows saved briefs under **Designing**. Open a change
 at `/views?change=<change_id>` to read its original brief and observed
-status. **Start designing** uses [`submit_brief`](#submit_brief).
+status. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
+established project and [`start_repository_brief`](#start_repository_brief) in
+an existing Go or Goa repository; saved requests needing a service scope or a
+newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
+**Check baseline tests** uses [`run_baseline_check`](#run_baseline_check) and
+**View test output** reads pages via [`read_check_output`](#read_check_output).
 The workspace keeps the submission key with the draft until it knows the
 brief was saved. After a lost reply it can recover the brief with
 [`recover_brief_submission`](#recover_brief_submission).

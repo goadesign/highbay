@@ -29,16 +29,16 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 	}
 	key := strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(principal.ID, "browser", key, 0)
-	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p)
+	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	if created && c.team.Service != nil {
-		if err := c.wakeArchitect(ctx, brief.ChangeID); err != nil {
+		if err := c.wakeArchitect(ctx, brief); err != nil {
 			trace.SpanFromContext(ctx).AddEvent("brief_saved_wake_failed")
 		}
 	}
-	return submittedBrief(brief), nil
+	return c.submittedBriefResponse(ctx, brief), nil
 }
 
 // RecoverBriefSubmission finds a saved browser submission without uploading the files again.
@@ -56,7 +56,7 @@ func (c *ControlPlane) RecoverBriefSubmission(
 	}
 	var result genhighbay.BriefSubmissionRecord
 	if found {
-		result.Submission.SetSaved(submittedBrief(brief))
+		result.Submission.SetSaved(c.submittedBriefResponse(ctx, brief))
 	} else {
 		result.Submission.SetUnsubmitted(&genhighbay.UnsubmittedBrief{})
 	}
@@ -71,7 +71,7 @@ func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.Rea
 	if err != nil {
 		return nil, err
 	}
-	return submittedBrief(brief), nil
+	return c.submittedBriefResponse(ctx, brief), nil
 }
 
 // SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
@@ -82,7 +82,7 @@ func (c *ControlPlane) SendBriefToArchitect(
 	if err != nil {
 		return err
 	}
-	return c.wakeArchitect(ctx, brief.ChangeID)
+	return c.wakeArchitect(ctx, brief)
 }
 
 // BeginChange accepts a new brief given to the Architect in the user's coding session.
@@ -92,6 +92,10 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	adoption, err := c.readWorkspaceAdoption(ctx)
+	if err != nil {
+		return nil, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -118,7 +122,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 			if proposed {
 				continue
 			}
-			return &genhighbay.BegunChange{ChangeID: changeID}, nil
+			return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
 		}
 		brief := briefRecord{
 			ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
@@ -127,7 +131,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 		if err := c.cards.saveBrief(brief, nil); err != nil {
 			return nil, err
 		}
-		return &genhighbay.BegunChange{ChangeID: changeID}, nil
+		return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
 	}
 }
 
@@ -140,6 +144,14 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	if !ok || (principal.Kind != CallerGuide && principal.Kind != CallerSkeptic) {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect or Skeptic session is required"))
 	}
+	var adoption *genhighbay.WorkspaceAdoption
+	if principal.Kind == CallerGuide && principal.ID == c.team.Owner {
+		var err error
+		adoption, err = c.readWorkspaceAdoption(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(p.ChangeID)
@@ -150,9 +162,13 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
 	var outcomes *genhighbay.BriefOutcomes
+	var scope *genhighbay.RepositoryScope
+	if brief.Delivery != nil {
+		scope = brief.Delivery.briefRepositoryScope.result()
+	}
 	if principal.Kind == CallerGuide {
 		outcomes = brief.Outcomes
-		if brief.ArchitectReadAt == nil {
+		if brief.ArchitectReadAt == nil && requireBriefAdoption(brief, adoption) == nil {
 			readAt := time.Now().UTC()
 			brief.ArchitectReadAt = &readAt
 			if err := c.cards.replaceBriefManifest(brief); err != nil {
@@ -169,6 +185,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	}
 	return &genhighbay.ArchitectBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
+		Adoption: adoption, RepositoryScope: scope,
 	}, nil
 }
 
@@ -221,6 +238,7 @@ func (c *ControlPlane) RecordBriefOutcomes(
 // acceptBrowserBrief validates a replay against the immutable request under the store lock.
 func (c *ControlPlane) acceptBrowserBrief(
 	ctx context.Context, owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
+	delivery *briefDelivery, admit func() error,
 ) (briefRecord, bool, error) {
 	attachments := briefAttachmentInfo(p.Attachments)
 	choices := make(map[string]*genhighbay.RoleAgentChoice, 2)
@@ -239,14 +257,20 @@ func (c *ControlPlane) acceptBrowserBrief(
 	}
 	if found {
 		if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != p.Brief ||
-			!slices.Equal(brief.Attachments, attachments) {
+			!slices.Equal(brief.Attachments, attachments) || !sameSubmissionScope(brief, delivery) {
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
 		}
 		return brief, false, nil
 	}
+	if admit != nil {
+		if err := admit(); err != nil {
+			return briefRecord{}, false, err
+		}
+	}
 	brief = briefRecord{
 		ChangeID: changeID, Owner: owner, SubmissionKey: key,
 		Brief: p.Brief, Attachments: attachments, SubmittedAt: time.Now().UTC(),
+		Delivery: delivery,
 	}
 	// An accepted brief proves the preferences have been saved. A repeated
 	// submission already returned above and cannot overwrite a newer choice.
@@ -285,10 +309,43 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 	return brief, found && brief.Owner == owner, err
 }
 
-// checkProposalSourcePrivacy compares evaluated Markdown with the current private brief.
-// The caller holds the card lock through the proposal write so a concurrent report
-// cannot change the source references between this check and that write.
+// checkProposalBrief verifies the scope the Architect read before publishing
+// the proposal. The caller holds the card lock through the proposal write.
+func (c *ControlPlane) checkProposalBrief(
+	before briefRecord, madeFrom *madeFromSnapshot, authored map[string]string,
+) error {
+	current, found, err := c.cards.loadBrief(before.ChangeID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if (before.Delivery == nil) != (current.Delivery == nil) || before.Delivery != nil &&
+		!reflect.DeepEqual(before.Delivery.briefRepositoryScope, current.Delivery.briefRepositoryScope) {
+		return genhighbay.MakeConflict(errors.New("the owner changed this request's repository scope; open the brief again"))
+	}
+	if current.Delivery != nil && madeFrom != nil && madeFrom.projectCommit() != string(current.Delivery.Commit) {
+		return genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
+	}
+	return checkBriefSourcePrivacy(current, authored)
+}
+
+// checkProposalSourcePrivacy reads the current private brief for a revision.
+// The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposalSourcePrivacy(changeID string, authored map[string]string) error {
+	brief, _, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return err
+	}
+	return checkBriefSourcePrivacy(brief, authored)
+}
+
+// checkBriefSourcePrivacy compares evaluated Markdown with private source references.
+func checkBriefSourcePrivacy(brief briefRecord, authored map[string]string) error {
+	if brief.Outcomes == nil {
+		return nil
+	}
 	var files []string
 	for file := range authored {
 		if strings.HasSuffix(file, ".md") {
@@ -299,10 +356,6 @@ func (c *ControlPlane) checkProposalSourcePrivacy(changeID string, authored map[
 		return nil
 	}
 	slices.Sort(files)
-	brief, _, err := c.cards.loadBrief(changeID)
-	if err != nil || brief.Outcomes == nil {
-		return err
-	}
 	for _, source := range brief.Outcomes.Direction.SourceReads {
 		if !designdoc.IsLocalReference(".", source.Locator) {
 			continue
@@ -319,15 +372,37 @@ func (c *ControlPlane) checkProposalSourcePrivacy(changeID string, authored map[
 }
 
 // wakeArchitect records delivery separately from the already committed brief.
-func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error {
-	team, err := c.ownedTeam(ctx)
+func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) error {
+	if _, err := c.ownedTeam(ctx); err != nil {
+		return err
+	}
+	adoption, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return err
 	}
+	if err := requireBriefAdoption(brief, adoption); err != nil {
+		if brief.Delivery != nil && (brief.Delivery.State == "sent" || brief.Delivery.State == "sending") {
+			return nil
+		}
+		return err
+	}
+	if brief.Delivery != nil {
+		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption) != "retry" {
+			return nil
+		}
+		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
+	}
+	return c.notifyArchitect(ctx, brief.ChangeID, adoption)
+}
+
+// notifyArchitect passes the saved brief ID to the team after the caller authorizes its delivery.
+func (c *ControlPlane) notifyArchitect(
+	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+) error {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
 		trace.WithAttributes(attribute.String("highbay.change_id", changeID)))
 	defer span.End()
-	if err := team.WakeArchitect(ctx, changeID); err != nil {
+	if err := c.team.Service.WakeArchitect(ctx, changeID, adoption); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
 			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))
@@ -339,8 +414,23 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error
 	return nil
 }
 
-// submittedBrief returns the same accepted snapshot for submission, replay, and browser reads.
-func submittedBrief(brief briefRecord) *genhighbay.SubmittedBrief {
+// submittedBriefResponse keeps the accepted request readable even if current
+// workspace readiness cannot be observed. A proposal closes the brief's actions.
+func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRecord) *genhighbay.SubmittedBrief {
+	action := genhighbay.BriefAction("none")
+	c.mu.RLock()
+	_, proposed, err := c.cards.load(brief.ChangeID)
+	c.mu.RUnlock()
+	if err == nil && !proposed {
+		var adoption *genhighbay.WorkspaceAdoption
+		adoption, err = c.readWorkspaceAdoption(ctx)
+		if err == nil {
+			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption)
+		}
+	}
+	if err != nil {
+		trace.SpanFromContext(ctx).RecordError(err)
+	}
 	files := make([]*genhighbay.BriefAttachmentInfo, 0, len(brief.Attachments))
 	for _, attachment := range brief.Attachments {
 		files = append(files, &genhighbay.BriefAttachmentInfo{
@@ -350,7 +440,7 @@ func submittedBrief(brief briefRecord) *genhighbay.SubmittedBrief {
 	return &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
-		Outcomes: brief.Outcomes,
+		Outcomes: brief.Outcomes, Delivery: brief.Delivery.result(), Action: action,
 	}
 }
 

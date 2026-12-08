@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -558,7 +559,7 @@ func emptyProjectCommit(dir string) error {
 	cmd := exec.Command("git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
 		"commit", "--allow-empty", "-qm", "Commit while Highbay prepares the update")
 	cmd.Dir = dir
-	cmd.Env = append(cleanGitEnv(), "GIT_CONFIG_GLOBAL="+os.DevNull)
+	cmd.Env = append(gitread.Environment(), "GIT_CONFIG_GLOBAL="+os.DevNull)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%s: %w", strings.TrimSpace(string(out)), err)
 	}

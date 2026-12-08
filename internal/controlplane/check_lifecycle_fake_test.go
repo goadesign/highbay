@@ -434,7 +434,7 @@ func openCheckCP(t *testing.T, cardsDir, workspace string, moduleCache ...string
 	if len(moduleCache) != 0 {
 		opts.CheckModuleCacheDir = moduleCache[0]
 	}
-	cp, err := New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	return cp
 }

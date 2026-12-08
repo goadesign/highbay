@@ -59,10 +59,13 @@ type Endpoints struct {
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
+	RunBaselineCheck            goa.Endpoint
 	GetWorkspace                goa.Endpoint
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
 	SubmitBrief                 goa.Endpoint
+	StartRepositoryBrief        goa.Endpoint
+	StartSavedRepositoryBrief   goa.Endpoint
 	RecoverBriefSubmission      goa.Endpoint
 	ReadSubmittedBrief          goa.Endpoint
 	SendBriefToArchitect        goa.Endpoint
@@ -166,10 +169,13 @@ func NewEndpoints(s Service) *Endpoints {
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
+		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
 		GetWorkspace:                NewGetWorkspaceEndpoint(s),
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
 		SubmitBrief:                 NewSubmitBriefEndpoint(s),
+		StartRepositoryBrief:        NewStartRepositoryBriefEndpoint(s),
+		StartSavedRepositoryBrief:   NewStartSavedRepositoryBriefEndpoint(s),
 		RecoverBriefSubmission:      NewRecoverBriefSubmissionEndpoint(s),
 		ReadSubmittedBrief:          NewReadSubmittedBriefEndpoint(s),
 		SendBriefToArchitect:        NewSendBriefToArchitectEndpoint(s),
@@ -263,10 +269,13 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
+	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.GetWorkspace = m(e.GetWorkspace)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
 	e.SubmitBrief = m(e.SubmitBrief)
+	e.StartRepositoryBrief = m(e.StartRepositoryBrief)
+	e.StartSavedRepositoryBrief = m(e.StartSavedRepositoryBrief)
 	e.RecoverBriefSubmission = m(e.RecoverBriefSubmission)
 	e.ReadSubmittedBrief = m(e.ReadSubmittedBrief)
 	e.SendBriefToArchitect = m(e.SendBriefToArchitect)
@@ -696,6 +705,15 @@ func NewApproveAndMergeEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewRunBaselineCheckEndpoint returns an endpoint function that calls the
+// method "run_baseline_check" of service "highbay".
+func NewRunBaselineCheckEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RunBaselineCheckPayload)
+		return s.RunBaselineCheck(ctx, p)
+	}
+}
+
 // NewGetWorkspaceEndpoint returns an endpoint function that calls the method
 // "get_workspace" of service "highbay".
 func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
@@ -727,6 +745,24 @@ func NewSubmitBriefEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*SubmitBriefPayload)
 		return s.SubmitBrief(ctx, p)
+	}
+}
+
+// NewStartRepositoryBriefEndpoint returns an endpoint function that calls the
+// method "start_repository_brief" of service "highbay".
+func NewStartRepositoryBriefEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartRepositoryBriefPayload)
+		return s.StartRepositoryBrief(ctx, p)
+	}
+}
+
+// NewStartSavedRepositoryBriefEndpoint returns an endpoint function that calls
+// the method "start_saved_repository_brief" of service "highbay".
+func NewStartSavedRepositoryBriefEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartSavedRepositoryBriefPayload)
+		return s.StartSavedRepositoryBrief(ctx, p)
 	}
 }
 

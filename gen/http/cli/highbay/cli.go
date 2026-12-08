@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -229,6 +229,9 @@ func ParseEndpoint(
 		highbayApproveAndMergeBodyFlag     = new(cliStringFlag)
 		highbayApproveAndMergeChangeIDFlag = new(cliStringFlag)
 
+		highbayRunBaselineCheckFlags    = flag.NewFlagSet("run-baseline-check", flag.ExitOnError)
+		highbayRunBaselineCheckBodyFlag = new(cliStringFlag)
+
 		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
@@ -238,6 +241,13 @@ func ParseEndpoint(
 
 		highbaySubmitBriefFlags    = flag.NewFlagSet("submit-brief", flag.ExitOnError)
 		highbaySubmitBriefBodyFlag = new(cliStringFlag)
+
+		highbayStartRepositoryBriefFlags    = flag.NewFlagSet("start-repository-brief", flag.ExitOnError)
+		highbayStartRepositoryBriefBodyFlag = new(cliStringFlag)
+
+		highbayStartSavedRepositoryBriefFlags        = flag.NewFlagSet("start-saved-repository-brief", flag.ExitOnError)
+		highbayStartSavedRepositoryBriefBodyFlag     = new(cliStringFlag)
+		highbayStartSavedRepositoryBriefChangeIDFlag = new(cliStringFlag)
 
 		highbayRecoverBriefSubmissionFlags             = flag.NewFlagSet("recover-brief-submission", flag.ExitOnError)
 		highbayRecoverBriefSubmissionSubmissionKeyFlag = new(cliStringFlag)
@@ -432,8 +442,12 @@ func ParseEndpoint(
 	highbayMergeChangeFlags.Var(highbayMergeChangeChangeIDFlag, "change-id", "Approved change identifier.")
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeBodyFlag, "body", "")
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeChangeIDFlag, "change-id", "Change identifier.")
+	highbayRunBaselineCheckFlags.Var(highbayRunBaselineCheckBodyFlag, "body", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
+	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
+	highbayStartSavedRepositoryBriefFlags.Var(highbayStartSavedRepositoryBriefBodyFlag, "body", "")
+	highbayStartSavedRepositoryBriefFlags.Var(highbayStartSavedRepositoryBriefChangeIDFlag, "change-id", "The saved brief to start.")
 	highbayRecoverBriefSubmissionFlags.Var(highbayRecoverBriefSubmissionSubmissionKeyFlag, "submission-key", "The UUID kept with the submitted browser draft.")
 	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefChangeIDFlag, "change-id", "Server-issued change identifier.")
 	highbaySendBriefToArchitectFlags.Var(highbaySendBriefToArchitectChangeIDFlag, "change-id", "Server-issued change identifier.")
@@ -552,10 +566,13 @@ func ParseEndpoint(
 	highbayOpenViewsFlags.Usage = highbayOpenViewsUsage
 	highbayMergeChangeFlags.Usage = highbayMergeChangeUsage
 	highbayApproveAndMergeFlags.Usage = highbayApproveAndMergeUsage
+	highbayRunBaselineCheckFlags.Usage = highbayRunBaselineCheckUsage
 	highbayGetWorkspaceFlags.Usage = highbayGetWorkspaceUsage
 	highbayListChangesFlags.Usage = highbayListChangesUsage
 	highbayWaitForChangesFlags.Usage = highbayWaitForChangesUsage
 	highbaySubmitBriefFlags.Usage = highbaySubmitBriefUsage
+	highbayStartRepositoryBriefFlags.Usage = highbayStartRepositoryBriefUsage
+	highbayStartSavedRepositoryBriefFlags.Usage = highbayStartSavedRepositoryBriefUsage
 	highbayRecoverBriefSubmissionFlags.Usage = highbayRecoverBriefSubmissionUsage
 	highbayReadSubmittedBriefFlags.Usage = highbayReadSubmittedBriefUsage
 	highbaySendBriefToArchitectFlags.Usage = highbaySendBriefToArchitectUsage
@@ -803,6 +820,9 @@ func ParseEndpoint(
 			case "approve-and-merge":
 				epf = highbayApproveAndMergeFlags
 
+			case "run-baseline-check":
+				epf = highbayRunBaselineCheckFlags
+
 			case "get-workspace":
 				epf = highbayGetWorkspaceFlags
 
@@ -814,6 +834,12 @@ func ParseEndpoint(
 
 			case "submit-brief":
 				epf = highbaySubmitBriefFlags
+
+			case "start-repository-brief":
+				epf = highbayStartRepositoryBriefFlags
+
+			case "start-saved-repository-brief":
+				epf = highbayStartSavedRepositoryBriefFlags
 
 			case "recover-brief-submission":
 				epf = highbayRecoverBriefSubmissionFlags
@@ -1118,6 +1144,9 @@ func ParseEndpoint(
 			case "approve-and-merge":
 				endpoint = c.ApproveAndMerge()
 				data, err = highbayc.BuildApproveAndMergePayload(highbayApproveAndMergeBodyFlag.value, highbayApproveAndMergeChangeIDFlag.value)
+			case "run-baseline-check":
+				endpoint = c.RunBaselineCheck()
+				data, err = highbayc.BuildRunBaselineCheckPayload(highbayRunBaselineCheckBodyFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
 			case "list-changes":
@@ -1128,6 +1157,12 @@ func ParseEndpoint(
 			case "submit-brief":
 				endpoint = c.SubmitBrief()
 				data, err = highbayc.BuildSubmitBriefPayload(highbaySubmitBriefBodyFlag.value)
+			case "start-repository-brief":
+				endpoint = c.StartRepositoryBrief()
+				data, err = highbayc.BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBodyFlag.value)
+			case "start-saved-repository-brief":
+				endpoint = c.StartSavedRepositoryBrief()
+				data, err = highbayc.BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBodyFlag.value, highbayStartSavedRepositoryBriefChangeIDFlag.value)
 			case "recover-brief-submission":
 				endpoint = c.RecoverBriefSubmission()
 				data, err = highbayc.BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKeyFlag.value)
@@ -1477,11 +1512,11 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    configure-model: Choose, on a running control plane without restarting, the model that CP3 live targets started afterwards receive: a direct provider and model name, whose request settings the highbay command handed to the project server with hand_over_model_settings, or a running gRPC model gateway. With written tests, a direct provider is served by the executor's loopback model gateway and the accepted test program receives only that gateway, never provider settings. The executor-owned gateway has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. With stored verification settings, the evaluator receives the choice and its chosen provider's settings. A configured gateway is passed through unchanged.`)
 	fmt.Fprintln(os.Stderr, `    get-model-connection: Report the model choice live targets started afterwards receive: none, a direct provider and model name, or a model gateway address. It starts as none. While no model is chosen, a hand_over_model_settings call that holds a provider's settings selects that provider's default model; every accepted configure_model call replaces the choice. It never returns an API key or any other setting value, and it changes nothing. Verification runs do not use this choice.`)
 	fmt.Fprintln(os.Stderr, `    hand-over-model-settings: The highbay command, after it confirms the project server's identity, hands over the request settings of each model provider whose key is set in the shell it runs in: the key and the listed settings that route and authenticate the provider's requests. The project server holds them in memory only and forgets them when it stops. A live target using stored verification settings receives the chosen provider's held settings; a verification with that evaluator receives every held provider's settings. Accepted written tests receive no provider settings in verification or live targets: for a direct live model the executor serves an executor-owned loopback model gateway. It has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. The check helper receives none. An absent provider attribute keeps what is held for that provider. A present one replaces everything held for it and must include the provider's key variable; an empty one is refused, because it is neither a way to keep nor a way to forget. A request with neither attribute changes nothing and reports what is held. When no model is chosen and a provider is now held, live targets use that provider's default model, anthropic before openai; any other choice stays. The result names the held variables and the model choice, never a value. Only the highbay command's management credential may call this operation; it is never an MCP tool.`)
-	fmt.Fprintln(os.Stderr, `    init-project: Initialize a new Highbay starter project directory inside the server's bound workspace, generating the candidate Go module, Goa and Goa-AI code, and the eval/ verification harness, creating the initial Git commit, and switching the server's active workspace to that project. The project is blank (a service with no methods and one test that the program starts) unless worked_example is true, which creates Highbay's price-answering worked example instead. When the request includes a progressToken, the tool sends MCP progress updates as starter generation/tests, initial commit creation, and publication start.`)
+	fmt.Fprintln(os.Stderr, `    init-project: Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.`)
 	fmt.Fprintln(os.Stderr, `    generate-code: Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.`)
 	fmt.Fprintln(os.Stderr, `    check-project: Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.`)
 	fmt.Fprintln(os.Stderr, `    update-dependencies: Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.`)
-	fmt.Fprintln(os.Stderr, `    read-check-output: Return one page of at most 16 KiB of the full output a check_project or update_dependencies operation captured, with a cursor for the next page and the count of bytes not captured.`)
+	fmt.Fprintln(os.Stderr, `    read-check-output: Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.`)
 	fmt.Fprintln(os.Stderr, `    list-traces: Read the project owner's saved operation diagnostics from the control plane's private storage; the user, the guide and the builder act for the owner and read the same history. Return bounded safe summaries newest first, without reading the entire file. Older pages and later refreshes work on the same running server and after restart. Recording is automatic in the project server. Authenticated HTTP/MCP domain calls have a highbay.request.<operation> boundary span, with child domain operations recorded separately. Reads by the user's views page that succeed or are refused (sent with GET, such as the reads the page repeats whenever the project changes) are exported but not added to this private history; such a read that ends with an error status or a panic is added. Waiting reads are never added, whoever sends them; every other agent call and every operation that changes something is added. Requests rejected before authentication or decoding and separate verification processes are absent.`)
 	fmt.Fprintln(os.Stderr, `    refresh-story: Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.`)
 	fmt.Fprintln(os.Stderr, `    get-story-refresh: Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
@@ -1501,14 +1536,17 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    open-views: Open Highbay's browser workspace at the user's request and return the project's Chorus team, #channel, and guide handle. The project owner mints and opens the private browser link locally; no browser credential is returned to the caller.`)
 	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
-	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
+	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.`)
+	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.`)
-	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
-	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.`)
+	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
+	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
+	fmt.Fprintln(os.Stderr, `    start-repository-brief: Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.`)
+	fmt.Fprintln(os.Stderr, `    start-saved-repository-brief: Start design for an existing saved request, or start the same request again on a newer commit before the first proposal. Highbay saves the scope with that request, retains its words and files, and notifies the Architect after the selected commit passes its baseline.`)
 	fmt.Fprintln(os.Stderr, `    recover-brief-submission: Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
 	fmt.Fprintln(os.Stderr, `    read-submitted-brief: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
-	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.`)
-	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
+	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.`)
+	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.`)
 	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
 	fmt.Fprintln(os.Stderr, `    drop-build: The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.`)
@@ -1915,7 +1953,7 @@ func highbayInitProjectUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Initialize a new Highbay starter project directory inside the server's bound workspace, generating the candidate Go module, Goa and Goa-AI code, and the eval/ verification harness, creating the initial Git commit, and switching the server's active workspace to that project. The project is blank (a service with no methods and one test that the program starts) unless worked_example is true, which creates Highbay's price-answering worked example instead. When the request includes a progressToken, the tool sends MCP progress updates as starter generation/tests, initial commit creation, and publication start.`)
+	fmt.Fprintln(os.Stderr, `Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -1983,7 +2021,7 @@ func highbayReadCheckOutputUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return one page of at most 16 KiB of the full output a check_project or update_dependencies operation captured, with a cursor for the next page and the count of bytes not captured.`)
+	fmt.Fprintln(os.Stderr, `Return one page of at most 16 KiB of output captured by check_project, update_dependencies or run_baseline_check, with a cursor for the next page and the count of bytes not captured.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2351,6 +2389,24 @@ func highbayApproveAndMergeUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-and-merge --body '{\n      \"candidate_commit\": \"22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41\",\n      \"expected_head_commit\": \"69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07\",\n      \"report_digest\": \"lq5\",\n      \"request_revision\": \"da4\",\n      \"run_id\": \"l6\",\n      \"target_branch\": \"oge\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }' --change-id \"a\"")
 }
 
+func highbayRunBaselineCheckUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay run-baseline-check", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay run-baseline-check --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+}
+
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
@@ -2358,7 +2414,7 @@ func highbayGetWorkspaceUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
+	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 
 	// Flags list
 
@@ -2391,7 +2447,7 @@ func highbayWaitForChangesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
+	fmt.Fprintln(os.Stderr, `Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -since STRING: `)
@@ -2409,7 +2465,7 @@ func highbaySubmitBriefUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.`)
+	fmt.Fprintln(os.Stderr, `Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2417,6 +2473,44 @@ func highbaySubmitBriefUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+}
+
+func highbayStartRepositoryBriefUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-repository-brief", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+}
+
+func highbayStartSavedRepositoryBriefUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-saved-repository-brief", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Start design for an existing saved request, or start the same request again on a newer commit before the first proposal. Highbay saves the scope with that request, retains its words and files, and notifies the Architect after the selected commit passes its baseline.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The saved brief to start.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-saved-repository-brief --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      }\n   }' --change-id \"csk\"")
 }
 
 func highbayRecoverBriefSubmissionUsage() {
@@ -2463,7 +2557,7 @@ func highbaySendBriefToArchitectUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.`)
+	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)
@@ -2481,7 +2575,7 @@ func highbayBeginChangeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
+	fmt.Fprintln(os.Stderr, `Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

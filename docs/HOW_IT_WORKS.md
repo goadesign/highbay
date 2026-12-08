@@ -32,18 +32,53 @@ After installing Highbay, run [`highbay up`](REFERENCE.md#highbay-up). It
 checks dependencies, registers Highbay with installed coding agents, and
 starts the local services that handle messages and terminals.
 
-Run `highbay` in an empty folder or an existing Highbay project. The
-browser asks what you would like to build. Describe the outcome, who needs
-it, and constraints or existing systems the Architect should know about.
-You can add up to five files, each up to 5 MiB. Select **Start designing**.
+Run `highbay` in an empty folder, an existing Go or Goa repository, or an
+existing Highbay project. In an empty folder, the browser asks what you would
+like to build. Describe the outcome, who needs it, and constraints or existing
+systems the Architect should know about. You can add up to five files, each up
+to 5 MiB. Select **Start designing**.
 
-Highbay saves your words and files and adds the change to **Designing**. It
-then contacts the Architect and starts one when needed. The change immediately
-shows the **Discover** stage, live team activity (`Architect is reading your request`),
-and a link to the **Architect terminal** alongside **Project channel**. If the
-project channel or Architect is unavailable, the page offers **Send to Architect**
-on the same saved request. A reopened tab can recover a request whose save reply
-was lost.
+Highbay saves your words and files and adds the change to **Designing**. In an
+empty folder or established Highbay project, it then contacts the Architect and
+starts one when needed. The change immediately shows the **Discover** stage,
+live team activity (`Architect is reading your request`), and a link to the
+**Architect terminal** alongside **Project channel**. If the project channel or
+Architect is unavailable, the page offers **Send to Architect** on the same
+saved request. A reopened tab can recover a request whose save reply was lost.
+
+### Existing Go and Goa repositories
+
+When you run `highbay` in an existing folder that has no Highbay project record
+yet, Highbay classifies the folder before creating project state. Non-Go folders
+and incomplete repository scans stop immediately with a message explaining what
+to fix (including the enclosing module root when you run `highbay` inside a Go
+package subfolder).
+
+For an existing Go module (plain Go, a Goa repository with a custom layout, or a
+Goa repository already following the Golden Path), **Discover** shows the
+observed repository class, module path, commit, and any readiness findings:
+
+- **Blockers** (such as no initial Git commit, `go.work`, local `replace`
+  directives, nested Go modules, or uncommitted `go.mod`/design files) pause
+  starting until you resolve them and select **Check again**.
+- **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
+  the observed commit inside the project server. You can select **Check baseline
+  tests** before writing a request (which wakes nothing), or write your request
+  and select **Start designing** to save it, run or join that commit's baseline
+  check, and have the server notify the Architect automatically once tests pass.
+- **Service target:** When no server or worker entrypoint is detected
+  automatically, Discover lets you choose per request whether to adopt an
+  existing `main` package or add a new Goa service (pure libraries default
+  directly to adding a new service).
+- **Failing baseline or newer commit:** If baseline tests fail, select **View
+  test output** to inspect the recorded logs, commit a fix, and select **Start
+  designing** on the open request for the new commit without re-entering your
+  words or files.
+
+In an attached coding session using `/highbay` or `$highbay`, `begin_change`
+saves your request and returns the current setup state. Finish any baseline
+check or service selection in Discover before the Architect saves its first
+proposal.
 
 Before starting, **Change** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request

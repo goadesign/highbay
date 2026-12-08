@@ -156,7 +156,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 		{name: "server that accepted the tests", open: func(*testing.T) *ControlPlane { return first }},
 		{name: "server reopened from the same card store", open: func(t *testing.T) *ControlPlane {
 			require.NoError(t, first.Close())
-			reopened, err := New(options())
+			reopened, err := newControlPlaneFixture(options())
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 			return reopened

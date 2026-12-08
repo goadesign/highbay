@@ -44,7 +44,9 @@ Or with Node.js 20+: `npx @goadesign/highbay up` · Shell installer: `curl -fsSL
 
 ### 2. Submit a request
 
-Run `highbay` in an empty folder or in an existing Highbay project. In **Discover**, describe what you want to build or change and attach any files the Architect should read. If Highbay needs to start the Architect, you can choose its coding agent and model here. Select **Start designing** to save the request and send it to the Architect. Reopen the request from the workspace to see whether the Architect has read it.
+Run `highbay` in an empty folder, an existing Go or Goa repository, or an existing Highbay project. In **Discover**, describe what you want to build or change and attach any files the Architect should read. If Highbay needs to start the Architect, you can choose its coding agent and model here. Select **Start designing** to save the request and send it to the Architect. Reopen the request from the workspace to see whether the Architect has read it.
+
+In an existing Go or Goa repository, **Discover** inspects the committed source, reports any readiness blockers or notices, and runs `GOWORK=off go test ./...` on the observed commit before design begins. You can select **Check baseline tests** before writing a request, or select **Start designing** to save your request, run or join that commit's baseline check, and notify the Architect automatically once tests pass. If no server or worker entrypoint is detected automatically, choose per request whether to adopt an existing `main` package or add a new Goa service. On a non-Go folder, Highbay explains why the folder cannot be adopted and stops before creating a project record.
 
 You can also invoke `/highbay` (`$highbay` in Codex) in an open coding agent
 session and give the Architect your request there.
@@ -280,7 +282,10 @@ Run `highbay update` (or click **Update & Restart** in the workspace banner when
 
 ### Existing repositories & server commands
 
-- **New folder vs. existing Goa repository:** In an empty folder, `highbay` prompts for your goal and has the Architect scaffold a starter system and initial commit ([`init_project`](docs/REFERENCE.md#init_project)). In an existing repository, Highbay expects Highbay's Goa layout with at least one commit and either an `eval/` test module or a custom evaluator registered with `highbay verification set` (which skips starting a Tester; see [what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds)).
+- **Empty folder vs. existing Go or Goa repository:**
+  - In an empty folder (or a clean documentation-only Git repository), `highbay` prompts for your goal and has the Architect scaffold a starter system ([`init_project`](docs/REFERENCE.md#init_project)).
+  - In an existing Go or Goa repository, Highbay classifies the committed module (plain Go, custom Goa layout, or Golden Path Goa layout), runs baseline tests (`GOWORK=off go test ./...`) on the observed commit, and guides the Architect to adopt or align the system to the Golden Path while implementing your request. Non-Go folders and incomplete scans are rejected before creating a project record; see [Existing Go and Goa repositories](docs/HOW_IT_WORKS.md#existing-go-and-goa-repositories).
+  - In an existing Highbay project, `highbay` opens the ordinary change loop using `eval/` or a custom evaluator registered with `highbay verification set` (which skips starting a Tester; see [what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds)).
 - **Managing project servers:** Run `highbay` in a project folder to open or reopen the workspace (`npx @goadesign/highbay` if installed via npm), `highbay --print-link` for a single-use JSON session URL, and `highbay status` to inspect the current stage and roles. Use `highbay stop` to stop this folder's project server and the agents Highbay launched for it. Use `highbay down` to shut down all local Highbay projects and their shared services. See [Terminal and browser automation](docs/REFERENCE.md#terminal-and-browser-automation).
 
 ---

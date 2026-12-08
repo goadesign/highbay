@@ -29,6 +29,16 @@ import (
 	modelskills "goa.design/model/skills"
 )
 
+// newControlPlaneFixture represents a project already past first-use setup.
+func newControlPlaneFixture(opts controlplane.Options) (*controlplane.ControlPlane, error) {
+	if opts.ObserveWorkspace == nil {
+		opts.ObserveWorkspace = func(context.Context, string) (controlplane.WorkspaceObservation, error) {
+			return controlplane.WorkspaceObservation{Established: true}, nil
+		}
+	}
+	return controlplane.New(opts)
+}
+
 type headerDoer struct {
 	client  *http.Client
 	token   string
@@ -53,7 +63,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	state := testState(t)
 	server, err := NewServer(state, func() {}, fixtureTeamDependencies(state))
 	require.NoError(t, err)
-	cp, err := controlplane.New(controlplane.Options{
+	cp, err := newControlPlaneFixture(controlplane.Options{
 		CardsDir:     state.CardsDir(),
 		WorkspaceDir: state.Record.Directory,
 		Team:         &controlplane.TeamBinding{Owner: state.Record.Owner, Service: server},
@@ -604,6 +614,9 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_story_refresh", "GET", "/workspace/story/refresh?op_id=op", ""},
 		{"list_changes", "GET", "/changes", ""},
 		{"get_workspace", http.MethodGet, "/workspace/overview", ""},
+		{"run_baseline_check", http.MethodPost, "/workspace/adoption/baseline", fmt.Sprintf(`{"commit":%q}`, commit)},
+		{"start_repository_brief", http.MethodPost, "/workspace/adoption/briefs", fmt.Sprintf(`{"commit":%q,"submission_key":"f9b87caf-a561-4d87-ae8b-881ecd819368","brief":"Add a history page","attachments":[]}`, commit)},
+		{"start_saved_repository_brief", http.MethodPost, "/workspace/adoption/briefs/change-1/start", fmt.Sprintf(`{"commit":%q,"service":{"type":"new_service","value":{}}}`, commit)},
 		{"wait_for_changes", "GET", "/change-updates?since=version", ""},
 		{"get_build", "GET", "/changes/change/build", ""},
 		{"get_test_findings", "GET", "/changes/change/build/findings", ""},

@@ -15,6 +15,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
@@ -346,7 +347,7 @@ func newDraftUpdateFixtureWith(t *testing.T, opts Options, base, initial, draft 
 		runGit := func(args ...string) (string, error) {
 			cmd := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 			cmd.Dir = tmp
-			cmd.Env = append(cleanGitEnv(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+			cmd.Env = append(gitread.Environment(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
 			out, err := cmd.CombinedOutput()
 			if err != nil {
 				return "", fmt.Errorf("git %v: %w: %s", args, err, string(out))
@@ -494,7 +495,7 @@ func (f *draftUpdateFixture) merge() {
 	f.commit()
 	cmd := exec.Command("git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "core.hooksPath=/dev/null", "merge", "--no-edit", f.candidate)
 	cmd.Dir = f.dir
-	cmd.Env = append(cleanGitEnv(), "GIT_CONFIG_GLOBAL="+os.DevNull)
+	cmd.Env = append(gitread.Environment(), "GIT_CONFIG_GLOBAL="+os.DevNull)
 	output, err := cmd.CombinedOutput()
 	if err == nil {
 		return

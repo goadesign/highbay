@@ -9,12 +9,14 @@ import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import { AgentMessageCallout, Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
 import { activeCrewFaces } from "./domain/roles";
+import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
+import { createAdoptionController } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
@@ -87,6 +89,7 @@ export function bootstrapViewsPage() {
       refreshRequest = null;
       buildStartFailure = undefined;
       verdictRead = null;
+      adoption.resetSession();
       companion.resetSession();
       agents.resetSession();
     },
@@ -94,6 +97,13 @@ export function bootstrapViewsPage() {
   });
   const request = sessionCtrl.request;
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
+  const adoption = createAdoptionController({
+    request,
+    refresh,
+    render,
+    canAct,
+    announceStatus: (text) => { status.textContent = text; },
+  });
   const agents = createAgentsController({
     request,
     refresh,
@@ -108,7 +118,14 @@ export function bootstrapViewsPage() {
     canAct,
     announceStatus: (text) => { status.textContent = text; },
     onBriefAccepted: (accepted) => navigate({ kind: "change", id: accepted.change_id }, { brief: accepted }),
+    onBriefUpdated: (updated) => {
+      if (selected?.brief.change_id === updated.change_id) {
+        selected = { ...selected, brief: updated };
+        render();
+      }
+    },
     getTeam: () => workspace?.team,
+    getAdoption: () => workspace?.adoption,
     agents,
   });
   const companion = createCompanionController({
@@ -721,7 +738,8 @@ export function bootstrapViewsPage() {
     viewRoot.render(
       <>
         <WorkspaceBar
-          project={projectHasChanges || address.kind === "project-design" ? session.project_name : "Highbay"}
+          project={projectHasChanges || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
+            ? session.project_name : "Highbay"}
           subject={subject}
           agreed={agreedSubject}
           address={address}
@@ -845,8 +863,14 @@ export function bootstrapViewsPage() {
           onUpdateProposal={(op, payload, next) => void updateProposal(op, payload, next)}
           waking={briefState.waking}
           wakeMessage={briefState.wakeMessage}
+          startingSavedBrief={briefState.startingSaved}
+          startSavedBriefMessage={briefState.startSavedMessage}
+          savedServiceChoices={briefState.savedServiceChoices}
+          onChangeSavedService={(changeID, service) => brief.setSavedServiceChoice(changeID, service)}
+          onStartSavedBrief={(changeID, commit, service) => void brief.startSavedBrief(changeID, commit, service)}
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
           composer={composer}
+          adoption={adoption}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           agents={agents}
@@ -879,6 +903,7 @@ export function bootstrapViewsPage() {
           buildStatus={heading}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
+          adoption={adoption}
           agents={agents}
           companion={companion}
           onNavigate={navigate}

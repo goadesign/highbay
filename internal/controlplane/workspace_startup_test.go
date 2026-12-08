@@ -47,11 +47,12 @@ func TestNewWorkspaceGitAdmission(t *testing.T) {
 				return context.WithTimeout(ctx, allowance)
 			}
 			cp, err := newWithWorkspaceGitTimeout(Options{
-				Team:         testTeamBinding(),
-				WorkspaceDir: workspace,
-				CardsDir:     filepath.Join(root, "cards"),
-				RunsDir:      filepath.Join(root, "runs"),
-				InitStageDir: filepath.Join(root, "init-stage"),
+				ObserveWorkspace: ObserveLocalWorkspace,
+				Team:             testTeamBinding(),
+				WorkspaceDir:     workspace,
+				CardsDir:         filepath.Join(root, "cards"),
+				RunsDir:          filepath.Join(root, "runs"),
+				InitStageDir:     filepath.Join(root, "init-stage"),
 			}, withTimeout)
 			require.Error(t, err)
 			assert.Nil(t, cp)

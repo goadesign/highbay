@@ -266,7 +266,7 @@ test("the recovery contract validates the saved brief or unsubmitted branch", ()
   const { decode, encode } = generated.ROUTES.recover_brief_submission;
   const brief = {
     change_id: "change-1", brief: "Track parcels.", attachments: [],
-    submitted_at: "2026-11-14T08:00:00Z",
+    submitted_at: "2026-11-14T08:00:00Z", action: "none",
   };
   assert.equal(decode({ submission: { type: "unsubmitted", value: {} } }), true);
   assert.equal(decode({ submission: { type: "saved", value: brief } }), true);
@@ -562,4 +562,522 @@ test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, sym
   assert.ok(complexHtml.includes("<code>return nil</code>"), "top-level indented code fence must strip fence indent");
   assert.ok(complexHtml.includes('<a href="https://goa.design/highbay/"'), "<https://...> autolink must render as anchor");
   assert.deepEqual(listParagraphs, [[12, 13]], "only the top-level prose paragraph must be offered for editing");
+});
+
+test("existing-repository adoption helpers preserve cold start, resolve per-request service targets, and track baseline states", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/domain/adoption.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+  const {
+    adoptionBlocksStart,
+    baselineSummary,
+    canStartRepositoryBrief,
+    deliveryRowLabel,
+    isUnblockedNewWorkspace,
+    isUnsupportedRepository,
+    needsServiceChoice,
+    resolveServiceSelection,
+  } = module.exports;
+
+  const commitA = "1111111111111111111111111111111111111111";
+  const commitB = "2222222222222222222222222222222222222222";
+  const blankNew = {
+    repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] },
+    next: "write_request",
+  };
+  assert.equal(isUnblockedNewWorkspace(undefined), true);
+  assert.equal(isUnblockedNewWorkspace(blankNew), true);
+  assert.equal(isUnsupportedRepository(blankNew), false);
+  assert.equal(canStartRepositoryBrief(blankNew), false);
+
+  const nonGo = {
+    repository: {
+      class: "not_go",
+      source: "working_tree",
+      dirty: false,
+      main_packages: [],
+      findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Not a Go repo." }],
+    },
+    next: "resolve_findings",
+  };
+  assert.equal(isUnblockedNewWorkspace(nonGo), false);
+  assert.equal(isUnsupportedRepository(nonGo), true);
+  assert.equal(adoptionBlocksStart(nonGo), true);
+  assert.equal(canStartRepositoryBrief(nonGo), false);
+
+  const ambiguousGo = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: commitA,
+      dirty: false,
+      module_path: "example.com/shop",
+      main_packages: ["cmd/api", "cmd/worker"],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No server found", detail: "Choose a service." }],
+    },
+    next: "run_baseline",
+  };
+  assert.equal(needsServiceChoice(ambiguousGo), true);
+  assert.equal(canStartRepositoryBrief(ambiguousGo), true);
+  assert.deepEqual(structuredClone(resolveServiceSelection([], undefined)), { type: "new_service", value: {} });
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api", "cmd/worker"], undefined)),
+    { type: "existing", value: { package_dir: "cmd/api" } },
+  );
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api", "cmd/worker"], { type: "existing", value: { package_dir: "cmd/worker" } })),
+    { type: "existing", value: { package_dir: "cmd/worker" } },
+  );
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api", "cmd/worker"], { type: "existing", value: { package_dir: "cmd/gone" } })),
+    { type: "existing", value: { package_dir: "cmd/api" } },
+  );
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api"], { type: "new_service", value: {} })),
+    { type: "new_service", value: {} },
+  );
+
+  assert.equal(baselineSummary(ambiguousGo).badgeLabel, "Not checked");
+  const staleBaseline = {
+    ...ambiguousGo,
+    repository: { ...ambiguousGo.repository, commit: commitB },
+    baseline: { op_id: "op1", commit: commitA, module_path: "example.com/shop", state: "passed" },
+  };
+  const staleSummary = baselineSummary(staleBaseline);
+  assert.equal(staleSummary.stale, true);
+  assert.equal(staleSummary.badgeLabel, "Outdated");
+  assert.ok(staleSummary.detail.includes("1111111") && staleSummary.detail.includes("2222222"));
+
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next: "fix_tests",
+      baseline: { op_id: "op2", commit: commitA, module_path: "example.com/shop", state: "tests_failed" },
+    }).badgeLabel,
+    "Tests failed",
+  );
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next: "run_baseline",
+      baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
+    }).badgeLabel,
+    "Setup failed",
+  );
+
+  // Designing-band labels follow the server-projected action before state.
+  assert.equal(
+    deliveryRowLabel(
+      { state: "reading", action: "start", delivery: { commit: commitA, state: "sent" } },
+      staleBaseline,
+    ),
+    "Commit changed",
+  );
+  assert.equal(
+    deliveryRowLabel({ state: "brief_saved", action: "start" }, ambiguousGo),
+    "Choose service",
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } },
+      { ...ambiguousGo, next: "fix_tests" },
+    ),
+    "Fix baseline tests",
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "sent" } },
+      { ...ambiguousGo, next: "send_request" },
+    ),
+    "Sent to Architect",
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "retry", delivery: { commit: commitA, state: "retry" } },
+      { ...ambiguousGo, next: "send_request" },
+    ),
+    "Needs retry",
+  );
+});
+
+test("Discover views derive manual actions strictly from server brief.action and keep pure libraries dropdown-free", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleComponent = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      require: (id) => {
+        if (id === "react") return React;
+        if (id === "react/jsx-runtime") return jsxRuntime;
+        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+        return uiRequire(id);
+      },
+    });
+    return module.exports;
+  };
+  const { BriefView } = bundleComponent("src/features/brief/brief-view.tsx");
+  const { AdoptionPanel, ServiceChoiceSection } = bundleComponent("src/features/project/adoption-panel.tsx");
+
+  const commitA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const commitB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const passingAdoption = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: commitA,
+      dirty: false,
+      module_path: "example.com/orders",
+      main_packages: ["cmd/orders"],
+      findings: [],
+    },
+    baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "passed" },
+    next: "send_request",
+  };
+  const idleTeam = {
+    team: "orders",
+    channel: "#orders",
+    roles: [],
+    recent_messages: [],
+    saved_choices: {},
+    max_parallel_builders: 4,
+    chorus_status: "connected",
+    dismissed_notices: [],
+  };
+  const baseBriefProps = {
+    adoption: passingAdoption,
+    team: idleTeam,
+    messages: [],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    onSend: () => {},
+    onStartSaved: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onOpenChannel: () => {},
+  };
+
+  // Sent-before-read with no running Architect: action is "none" -> zero manual Send/Start buttons.
+  const sentHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: {
+      change_id: "chg-sent",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "none",
+      delivery: { commit: commitA, state: "sent", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+    },
+  }));
+  assert.ok(sentHtml.includes("Request sent to the Architect"));
+  assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
+  assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
+  assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
+
+  // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
+  const queuedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: {
+      change_id: "chg-queued",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "none",
+      delivery: { commit: commitA, state: "queued" },
+    },
+  }));
+  assert.equal(queuedHtml.includes("Send to Architect"), false, "queued state must never show manual Send");
+  assert.equal(queuedHtml.includes("Start designing"), false);
+
+  // Explicit retry: action is "retry" -> shows Send to Architect.
+  const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: {
+      change_id: "chg-retry",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "retry",
+      delivery: { commit: commitA, state: "retry" },
+    },
+  }));
+  assert.ok(retryHtml.includes("Send to Architect"), "retry action must show Send to Architect");
+
+  // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
+  const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, commit: commitB }, next: "run_baseline" },
+    brief: {
+      change_id: "chg-stale",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      architect_read_at: "2026-12-08T12:01:00Z",
+      action: "start",
+      delivery: { commit: commitA, state: "sent" },
+    },
+  }));
+  assert.ok(staleHtml.includes("Repository moved to a newer commit"));
+  assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
+  assert.equal(staleHtml.includes("Send to Architect"), false);
+
+  // Pure library with zero main packages shows direct new-service copy and zero dropdown.
+  const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
+    mainPackages: [],
+    value: undefined,
+    disabled: false,
+    onChange: () => {},
+  }));
+  assert.ok(libHtml.includes("Add a new service around this module"));
+  assert.equal(libHtml.includes("Adopt existing entrypoint"), false);
+  assert.equal(libHtml.includes("<select"), false);
+
+  // Non-Go folder notifies and stops without baseline controls.
+  const nonGoHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "not_go",
+        source: "working_tree",
+        dirty: false,
+        main_packages: [],
+        findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Highbay supports Go backends." }],
+      },
+      next: "resolve_findings",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(nonGoHtml.includes("Unsupported folder"));
+  assert.ok(nonGoHtml.includes("Check again"));
+  assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+
+  // When an inline service picker is visible, AdoptionPanel omits the duplicate
+  // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
+  const compactPanelHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: commitA,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/orders"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
+      },
+      next: "run_baseline",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    hideServiceNotice: true,
+    placement: "below",
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
+  assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
+  assert.ok(compactPanelHtml.includes("Not checked"));
+
+  const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
+    mainPackages: ["cmd/orders"],
+    value: undefined,
+    disabled: false,
+    omitHeading: true,
+    embedded: true,
+    onChange: () => {},
+  }));
+  assert.equal(embeddedPickerHtml.includes("Choose what Highbay should design"), false, "omitHeading must not repeat the page heading");
+  assert.ok(embeddedPickerHtml.includes('data-embedded="true"'));
+
+  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: commitA,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/orders"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
+      },
+      baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
+      next: "wait_for_baseline",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    hideServiceNotice: true,
+    requestSaved: true,
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
+  assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
+  assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
+  assert.ok(runningSavedHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
+
+  // WorkspaceStageBody itself decides whether to hide the no-serving-entrypoint
+  // notice and set saved-request baseline copy when rendering a saved request.
+  const { WorkspaceStageBody } = bundleComponent("src/workspace-stage-body.tsx");
+  const noop = () => {};
+  const stageAdoption = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: commitA,
+      dirty: false,
+      module_path: "example.com/orders",
+      main_packages: ["cmd/orders"],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service." }],
+    },
+    baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
+    next: "wait_for_baseline",
+  };
+  const stageProps = {
+    projectName: "orders",
+    address: { kind: "change", id: "chg-scoped" },
+    workspace: {
+      version: "v1",
+      team: idleTeam,
+      adoption: stageAdoption,
+      designing: [],
+      merged: [],
+      waiting: [],
+      unreadable: [],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      agreement_summaries: [],
+      checkable_merges: [],
+    },
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "build" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "", title: "", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: null,
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: noop,
+    onMergeVerdict: noop,
+    onCheckTargetAgain: noop,
+    selected: {
+      brief: {
+        change_id: "chg-scoped",
+        brief: "Add refund alerts.",
+        attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z",
+        action: "none",
+        delivery: { commit: commitA, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+      },
+    },
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: "chg-scoped",
+    questionDraft: { choice: "", words: "" },
+    unsentAnswer: "",
+    onDraftAnswer: noop,
+    historyButton: null,
+    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
+    documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: noop,
+    onChangeBuildLaunchPermissions: noop,
+    onAgreeProposal: noop,
+    onUpdateProposal: noop,
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    onChangeSavedService: noop,
+    onStartSavedBrief: noop,
+    onSendBrief: noop,
+    composer: null,
+    adoption: { state: { startingBaseline: false, baselineError: null, output: { open: false, opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null } }, runBaseline: noop, openOutput: noop, closeOutput: noop, loadMoreOutput: noop, resetSession: noop },
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
+    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    onNavigate: noop,
+    onRefresh: noop,
+    onRender: noop,
+    onUpdateBuild: noop,
+  };
+  const scopedStageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, stageProps));
+  assert.equal(scopedStageHtml.includes("No serving entry point found"), false,
+    "WorkspaceStageBody must suppress the no-entrypoint notice when the open saved request already has a service");
+  assert.equal(scopedStageHtml.includes("You can write and save your request"), false,
+    "WorkspaceStageBody must pass saved-request running copy to AdoptionPanel");
+  assert.ok(scopedStageHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
+  assert.ok(scopedStageHtml.includes("cmd/orders"));
+
+  const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...stageProps,
+    workspace: { ...stageProps.workspace, adoption: { ...stageAdoption, next: "resolve_findings" } },
+    selected: {
+      brief: {
+        change_id: "chg-unscoped",
+        brief: "Add refund alerts.",
+        attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z",
+        action: "none",
+      },
+    },
+  }));
+  assert.ok(unscopedBlockedHtml.includes("No serving entry point found"),
+    "WorkspaceStageBody must keep the no-entrypoint notice visible when no service picker or saved service is present");
 });

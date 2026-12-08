@@ -26,6 +26,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/goadesign/highbay/internal/gitread"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/sys/unix"
@@ -949,7 +950,7 @@ func buildMergedProjectFiles(
 // against indexFile with sanitized environment variables.
 func runGitPlumbingWithStdin(ctx context.Context, repo, indexFile string, stdinBytes []byte, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", repo, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch"}, args...)...)
-	_, env := modelsettings.Split(cleanGitEnv())
+	_, env := modelsettings.Split(gitread.Environment())
 	cmd.Env = append(env,
 		"GIT_INDEX_FILE="+indexFile,
 		"GIT_AUTHOR_NAME=Highbay", "GIT_AUTHOR_EMAIL=highbay@example.com",

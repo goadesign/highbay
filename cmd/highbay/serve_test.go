@@ -127,7 +127,7 @@ func TestServeOptionsStartLiveTargetsWithoutAModel(t *testing.T) {
 	assert.Equal(t, []string{"PATH=/bin", toolsEnv}, opts.Live.Env)
 	assert.Equal(t, []string{toolsEnv}, opts.VerificationEnv)
 	opts.Team = fixtureWorkflowTeam("alice@example.com")
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, cp.Close()) })
 	read, err := cp.GetModelConnection(controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: "alice@example.com", Kind: controlplane.CallerUser}))
@@ -147,7 +147,7 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 	require.NoError(t, err)
 
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
-	cp, err := controlplane.New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	auth := workflowAuthenticator(map[string]controlplane.Principal{

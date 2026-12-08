@@ -78,7 +78,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	outside := strings.ReplaceAll(strings.Replace(original, "5 minutes", "20 minutes", 1), "keeps receipts", "keeps invoices")
 	require.NoError(t, cp.Close())
 	require.NoError(t, os.WriteFile(opener.EditablePath, []byte(outside), 0o600))
-	reopened, err := New(options)
+	reopened, err := newControlPlaneFixture(options)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 	var third *genhighbay.DesignUpdate

@@ -179,7 +179,9 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"stop_live_target": {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "read_check_output": common, "get_story_refresh": designReads,
 		"list_changes": designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
-		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
+		"run_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
+		"start_saved_repository_brief": {CallerUser},
+		"get_team":                     {CallerUser}, "start_team_agents": {CallerUser},
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
 		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},

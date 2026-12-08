@@ -782,7 +782,7 @@ func checkHost(cardsDir, workspace, tool string) int {
 		fmt.Println("executable:", err)
 		return 2
 	}
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		Team:     testTeamBinding(),
 		CardsDir: cardsDir, WorkspaceDir: workspace, Checker: candidate.NewContainerRunner(),
 		CheckHelper:  func() *exec.Cmd { return exec.Command(self, "check-run") },

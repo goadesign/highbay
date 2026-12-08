@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	"goa.design/goa-ai/runtime/mcp"
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -292,4 +293,14 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		res.Warnings = append(res.Warnings, "external mocks were updated; the final progress notification could not be delivered")
 	}
 	return res, nil
+}
+
+// reportProgress sends one MCP progress update for the current request:
+// value of total units done, with message. It does nothing when the caller did
+// not ask for progress, and fails when an update cannot be delivered.
+func reportProgress(ctx context.Context, value, total float64, message string) error {
+	if err := mcp.ReportProgress(ctx, value, &total, &message); err != nil {
+		return fmt.Errorf("report progress: %w", err)
+	}
+	return nil
 }

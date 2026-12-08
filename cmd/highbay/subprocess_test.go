@@ -147,7 +147,9 @@ func serveOptions(environ []string, directory ...string) (controlplane.Options, 
 	if err != nil {
 		return controlplane.Options{}, err
 	}
-	return projectServeOptions(state, environ)
+	opts, err := projectServeOptions(state, environ)
+	opts.ObserveWorkspace = observeEstablishedFixtureWorkspace
+	return opts, err
 }
 
 // TestMain lets the test executable serve a project and run the real supervised helpers without a second binary.

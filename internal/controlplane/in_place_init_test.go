@@ -123,7 +123,7 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	// A new directory at the old path cannot inherit the stored binding.
 	require.NoError(t, os.Rename(root, root+"-saved"))
 	require.NoError(t, os.Mkdir(root, 0o755))
-	_, err = New(opts)
+	_, err = newControlPlaneFixture(opts)
 	require.ErrorIs(t, err, ErrWorkspaceReplaced)
 	assert.ErrorContains(t, err, "no longer matches the directory Highbay initialized")
 	assert.DirExists(t, filepath.Join(root+"-saved", ".git"))
@@ -316,7 +316,7 @@ func TestInPlaceInitRejectsForeignEntry(t *testing.T) {
 			pending := pendingInPlaceRecord(t, cp)
 			require.NoError(t, cp.Close())
 
-			_, err = New(opts)
+			_, err = newControlPlaneFixture(opts)
 			require.ErrorContains(t, err, "no longer matches its recorded identity")
 			assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 			assert.DirExists(t, filepath.Join(pending.StageDir, pending.Staging))
@@ -357,7 +357,7 @@ func TestInPlaceInitRejectsReplacedStagingDirectory(t *testing.T) {
 	saved := filepath.Join(wf.StageDir, "saved")
 	require.NoError(t, os.Rename(stage, saved))
 	require.NoError(t, os.Symlink(saved, stage))
-	_, err := New(opts)
+	_, err := newControlPlaneFixture(opts)
 	require.ErrorContains(t, err, "open in-place staging directory")
 	got, err := os.Readlink(stage)
 	require.NoError(t, err)
@@ -397,7 +397,7 @@ func TestInPlaceInitAbortsUnstartedWALWithoutPublishing(t *testing.T) {
 	saved := filepath.Join(wf.StageDir, "saved")
 	require.NoError(t, os.Rename(stage, saved))
 	require.NoError(t, os.Symlink(saved, stage))
-	_, err := New(opts)
+	_, err := newControlPlaneFixture(opts)
 	require.ErrorContains(t, err, "open in-place staging directory")
 	assert.FileExists(t, filepath.Join(saved, "go.mod"))
 	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, "go.mod"))
@@ -449,7 +449,7 @@ func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReus
 		// reuse after deleting and recreating workspace + Entries[0].
 		require.NoError(t, os.Remove(filepath.Join(opts.WorkspaceDir, inPlaceTxFile)))
 
-		_, err := New(opts)
+		_, err := newControlPlaneFixture(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.ErrorContains(t, err, "pending in-place transaction marker")
 		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"), "must not graft .git into replacement")
@@ -464,7 +464,7 @@ func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReus
 		require.NoError(t, os.Remove(txPath))
 		require.NoError(t, os.WriteFile(txPath, []byte(strings.Repeat("0", len(wf.Token))), 0o600))
 
-		_, err := New(opts)
+		_, err := newControlPlaneFixture(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 		assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging))
@@ -476,7 +476,7 @@ func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReus
 		opts, wf := newInterrupted(t)
 		require.NoError(t, os.Remove(filepath.Join(wf.StageDir, wf.Staging, ".git", workspaceGitIDFile)))
 
-		_, err := New(opts)
+		_, err := newControlPlaneFixture(opts)
 		require.ErrorContains(t, err, workspaceGitIDFile)
 		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"), "must fail closed before moving .git")
 		assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, wf.Entries[1].Name), "must fail closed before moving remaining entries")
@@ -489,7 +489,7 @@ func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReus
 		opts, wf := newInterrupted(t)
 		require.NoError(t, os.RemoveAll(filepath.Join(opts.WorkspaceDir, wf.Entries[0].Name)))
 
-		_, err := New(opts)
+		_, err := newControlPlaneFixture(opts)
 		require.ErrorContains(t, err, "must exist in exactly one of staging and the workspace")
 		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 		assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging))
@@ -614,7 +614,7 @@ func TestInitProjectWithoutAVersionNamesTheRestart(t *testing.T) {
 	t.Parallel()
 	opts := inPlaceInitOptions(t)
 	opts.HighbayVersion = ""
-	cp, err := New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	root := "."
@@ -1023,7 +1023,7 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), otherVol, 0o600))
 
-		_, err = New(opts)
+		_, err = newControlPlaneFixture(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.ErrorContains(t, err, "different filesystem volume")
 	})
@@ -1046,7 +1046,7 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), shifted, 0o600))
 
-		_, err = New(opts)
+		_, err = newControlPlaneFixture(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.ErrorContains(t, err, "different filesystem volume")
 	})
@@ -1072,7 +1072,7 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 					require.NoError(t, os.WriteFile(markerPath, []byte(strings.Repeat("0", 32)), 0o600))
 				}
 
-				_, err = New(opts)
+				_, err = newControlPlaneFixture(opts)
 				require.ErrorIs(t, err, ErrWorkspaceReplaced)
 				assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 			})

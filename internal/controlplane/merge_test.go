@@ -509,7 +509,7 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 			}
 		}
 		seedOpts = buildFixtureOptions(t, seedOpts)
-		seedCP, err := New(seedOpts)
+		seedCP, err := newControlPlaneFixture(seedOpts)
 		if err != nil {
 			cached.err = err
 			return

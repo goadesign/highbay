@@ -259,7 +259,7 @@ func newLiveControlPlane(t *testing.T, mode string) (*ControlPlane, string) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live: &LiveConfig{
@@ -506,7 +506,7 @@ func TestCloseStopsTheLiveTarget(t *testing.T) {
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
 	root := LiveRoot(cardsDir)
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live:         &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve")},
@@ -533,7 +533,7 @@ func TestCloseEndsAStartInProgressAndRefusesLaterStarts(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live: &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=prepare-hangs"),
@@ -578,7 +578,7 @@ func TestAFailedStopKeepsTheOwnerAndStartsNoOtherTarget(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live:         &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve")},
@@ -637,7 +637,7 @@ func TestAFailedStopKeepsTheOwnerAndStartsNoOtherTarget(t *testing.T) {
 	again := cp.Close()
 	require.Error(t, again, "a later Close returns the same stop failure")
 	assert.Equal(t, err.Error(), again.Error())
-	_, err = New(Options{CardsDir: cardsDir, WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
+	_, err = newControlPlaneFixture(Options{CardsDir: cardsDir, WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
 	require.ErrorContains(t, err, "is in use by another process", "the cards directory, which holds the live root, stays locked")
 	_, err = cp.Diff(alice, &genhighbay.DiffPayload{
 		Old: &genhighbay.DesignSnapshot{Files: map[string]string{}}, New: &genhighbay.DesignSnapshot{Files: map[string]string{}},
@@ -834,7 +834,7 @@ func TestAStartThatFailsBeforeReadyAndCannotBeCleanedUpKeepsItsOwner(t *testing.
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live:         &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=fail-pinned")},
@@ -869,7 +869,7 @@ func TestAStartThatFailsBeforeReadyAndCannotBeCleanedUpKeepsItsOwner(t *testing.
 	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "live_target_stop_failed", goaErrorName(err), "the owner is still known")
 	require.Error(t, cp.Close())
-	_, err = New(Options{CardsDir: cardsDir, WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
+	_, err = newControlPlaneFixture(Options{CardsDir: cardsDir, WorkspaceDir: cp.initialWorkspaceRoot, Team: testTeamBinding()})
 	require.ErrorContains(t, err, "is in use by another process", "the cards directory stays locked")
 }
 
@@ -878,7 +878,7 @@ func TestAStartThatTimesOutSaysSo(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live: &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=prepare-hangs"),
@@ -1038,7 +1038,7 @@ func TestGetLiveTargetShowsAStartInProgressWithoutWaiting(t *testing.T) {
 	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     t.TempDir(),
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live: &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=prepare-hangs"),
@@ -1084,7 +1084,7 @@ func TestGetLiveTargetShowsATargetNotConfirmedStopped(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cardsDir := t.TempDir()
-	cp, err := New(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(),
 		CardsDir:     cardsDir,
 		Verification: &VerificationConfig{RunsDir: t.TempDir()},
 		Live:         &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve")},

@@ -12,6 +12,8 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 	Attribute("state", String, "Current stage of the saved change.", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
+	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
+	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
 	Required("change_id", "summary", "state")
 })
 
@@ -130,6 +132,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
 	Attribute("target_branch_commit", String, "Commit at the tip of the checked-out branch in this workspace read. Send it when approving or retrying a merge.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
+	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
 	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "waiting", "unreadable")
 })

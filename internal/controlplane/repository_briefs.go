@@ -1,0 +1,474 @@
+// This file carries requests saved in Discover through baseline testing and Architect notification.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
+	"go.opentelemetry.io/otel"
+)
+
+// StartRepositoryBrief saves the original request and its authorization to
+// start design together. Once saved, testing and notification belong to the server.
+func (c *ControlPlane) StartRepositoryBrief(
+	ctx context.Context, p *genhighbay.StartRepositoryBriefPayload,
+) (*genhighbay.SubmittedBrief, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.RLock()
+	owner, key := c.team.Owner, strings.ToLower(p.SubmissionKey)
+	changeID := briefIdentity(owner, "browser", key, 0)
+	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
+	brief, created, err := c.acceptBrowserBrief(ctx, owner, changeID, key, &genhighbay.SubmitBriefPayload{
+		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
+		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
+	}, delivery, func() error {
+		_, err := c.repositoryBriefAdoption(ctx, delivery.briefRepositoryScope)
+		return err
+	})
+	if err == nil && created {
+		c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+	}
+	c.workspaceMu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	return c.submittedBriefResponse(ctx, brief), nil
+}
+
+// StartSavedRepositoryBrief authorizes design for the same saved request and
+// files. The owner can choose a newer commit before the first proposal.
+func (c *ControlPlane) StartSavedRepositoryBrief(
+	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
+) (*genhighbay.SubmittedBrief, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.RLock()
+	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
+	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery)
+	if err == nil && changed {
+		c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+	}
+	c.workspaceMu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	return c.submittedBriefResponse(ctx, brief), nil
+}
+
+// setSavedRepositoryScope saves a first or renewed scope without touching the
+// original words, attachments, or browser submission identity.
+func (c *ControlPlane) setSavedRepositoryScope(
+	ctx context.Context, changeID string, delivery *briefDelivery,
+) (briefRecord, bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return briefRecord{}, false, err
+	}
+	if !found || brief.Owner != c.team.Owner {
+		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if brief.Delivery != nil {
+		if reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
+			return brief, false, nil
+		}
+	}
+	if _, proposed, err := c.cards.load(changeID); err != nil {
+		return briefRecord{}, false, err
+	} else if proposed {
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
+	}
+	adoption, err := c.repositoryBriefAdoption(ctx, delivery.briefRepositoryScope)
+	if err != nil {
+		return briefRecord{}, false, err
+	}
+	if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption) != "start" {
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
+	}
+	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
+		brief.OriginalSubmission = &briefSubmissionScope{}
+		if brief.Delivery != nil {
+			brief.OriginalSubmission.Scope = &brief.Delivery.briefRepositoryScope
+		}
+	}
+	brief.Delivery = delivery
+	brief.ArchitectReadAt = nil
+	if err := c.cards.replaceBriefManifest(brief); err != nil {
+		return briefRecord{}, false, err
+	}
+	return brief, true, nil
+}
+
+// repositoryBriefAdoption checks current checkout, optional service, and
+// baseline conditions before accepting scope for a new or saved request. The
+// caller holds the workspace and card locks across the save.
+func (c *ControlPlane) repositoryBriefAdoption(
+	ctx context.Context, scope briefRepositoryScope,
+) (*genhighbay.WorkspaceAdoption, error) {
+	if c.serverCtx.Err() != nil {
+		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	if err := c.requirePendingAdoption(); err != nil {
+		return nil, err
+	}
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateAdoptionCommit(insp, target, scope.Commit); err != nil {
+		return nil, err
+	}
+	if err := validateRepositoryService(insp, scope.Service); err != nil {
+		return nil, err
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	if adoption.Next == "run_baseline" {
+		if c.checker == nil || c.checkWorkDir == "" {
+			return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
+		}
+		if c.activeAdoptionBaseline != "" {
+			return nil, genhighbay.MakeConflict(errors.New("another baseline check is still running; wait for it to finish"))
+		}
+	}
+	if !c.adoptionAllowsBriefStart(adoption) {
+		return nil, adoptionNotReady()
+	}
+	if err := c.requireCurrentAdoption(ctx, target); err != nil {
+		return nil, err
+	}
+	return adoption, nil
+}
+
+// adoptionAllowsBriefStart reports whether repository observations permit
+// accepting a request now, even if its baseline has not passed.
+func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
+	switch adoption.Next {
+	case "run_baseline":
+		return c.checker != nil && c.checkWorkDir != "" &&
+			(adoption.Baseline == nil || adoption.Baseline.State != "running")
+	case "wait_for_baseline", "send_request", "fix_tests":
+		return true
+	default:
+		return false
+	}
+}
+
+// briefNextAction derives the owner's next button from the same conditions
+// used when starting or retrying a saved request.
+func (c *ControlPlane) briefNextAction(
+	delivery *genhighbay.BriefDelivery, read bool, adoption *genhighbay.WorkspaceAdoption,
+) genhighbay.BriefAction {
+	if adoption == nil || adoption.Next == "write_request" {
+		if !read && (delivery == nil || delivery.State == "retry") {
+			return "retry"
+		}
+		return "none"
+	}
+	if !c.adoptionAllowsBriefStart(adoption) {
+		return "none"
+	}
+	if delivery == nil {
+		return "start"
+	}
+	if adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit {
+		if delivery.State != "sending" {
+			return "start"
+		}
+		return "none"
+	}
+	if !read && delivery.State == "retry" && adoption.Next == "send_request" {
+		return "retry"
+	}
+	return "none"
+}
+
+// validateRepositoryService verifies the requested service against inspection
+// of the commit the owner is authorizing.
+func validateRepositoryService(insp repoclass.Inspection, service *genhighbay.AdoptionService) error {
+	if !insp.HasFinding(repoclass.FindingNoServingEntrypoint) {
+		if service != nil {
+			return genhighbay.MakeUnprocessable(errors.New("this repository already has a serving entry point; omit the service choice"))
+		}
+		return nil
+	}
+	if service == nil {
+		return repositoryServiceRequired()
+	}
+	if existing, ok := service.AsExisting(); ok && !slices.Contains(adoptionPackages(insp), existing.PackageDir) {
+		return genhighbay.MakeUnprocessable(errors.New("select a main package from the current repository inspection"))
+	}
+	return nil
+}
+
+// requireBriefAdoption checks the readiness of a specific request. A passing
+// workspace baseline does not authorize an unselected service.
+func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdoption) error {
+	if !adoptionReady(adoption) {
+		return adoptionNotReady()
+	}
+	if adoption == nil || adoption.Repository.Commit == nil {
+		return nil
+	}
+	if brief.Delivery != nil && brief.Delivery.Commit != *adoption.Repository.Commit {
+		return genhighbay.MakeUnprocessable(errors.New("the repository commit changed; reopen this request in Discover and start design for the new commit"))
+	}
+	if (brief.Delivery == nil || brief.Delivery.Service == nil) &&
+		slices.ContainsFunc(adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
+			return f.Code == string(repoclass.FindingNoServingEntrypoint)
+		}) {
+		return repositoryServiceRequired()
+	}
+	return nil
+}
+
+// repositoryServiceRequired sends the owner to the saved request's service choice.
+func repositoryServiceRequired() error {
+	return genhighbay.MakeUnprocessable(errors.New("open this request in Discover and choose the service to design"))
+}
+
+// requireProposalAdoption keeps the first proposal aligned with the saved request.
+func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefRecord) error {
+	if brief.Owner != c.team.Owner {
+		return nil
+	}
+	adoption, err := c.readWorkspaceAdoption(ctx)
+	if err != nil {
+		return err
+	}
+	return requireBriefAdoption(brief, adoption)
+}
+
+// resumeRepositoryBriefs starts recovery after the card store has been locked
+// and the team configured. An interrupted post may already have succeeded, so
+// only a person's explicit retry can send that brief again.
+func (c *ControlPlane) resumeRepositoryBriefs() {
+	c.mu.Lock()
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
+	if err != nil {
+		c.mu.Unlock()
+		otel.Handle(err)
+		return
+	}
+	queued := make(map[genhighbay.RepositoryCommit]struct{})
+	for _, brief := range briefs.pending {
+		if brief.Delivery == nil {
+			continue
+		}
+		switch brief.Delivery.State {
+		case "queued":
+			queued[brief.Delivery.Commit] = struct{}{}
+		case "sending":
+			brief.Delivery.State = "retry"
+			if err := c.cards.replaceBriefManifest(brief); err != nil {
+				otel.Handle(err)
+			}
+		}
+	}
+	c.mu.Unlock()
+	if len(queued) == 0 {
+		return
+	}
+	c.checkOps.Go(func() {
+		ctx, cancel := context.WithTimeout(c.serverCtx, workspaceGitTimeout)
+		defer cancel()
+		c.workspaceMu.RLock()
+		_, target, err := c.inspectAdoption(ctx)
+		c.workspaceMu.RUnlock()
+		if err != nil {
+			otel.Handle(err)
+			return
+		}
+		if _, pending := queued[target.Commit]; pending {
+			c.advanceRepositoryBriefs(c.serverCtx, target.Commit)
+		}
+	})
+}
+
+// advanceRepositoryBriefs starts an authorized baseline or delivers queued
+// briefs when the exact commit already has a passing result.
+func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) {
+	if c.notifyQueuedBriefs(ctx, commit) || c.serverCtx.Err() != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
+	defer cancel()
+	_, err := c.runBaselineCheck(ctx, commit)
+	if err != nil && !expectedRequestRefusal(err) && ctx.Err() == nil {
+		otel.Handle(err)
+	}
+}
+
+// notifyQueuedBriefs delivers only requests explicitly queued for this exact
+// passing commit. It returns whether the current workspace already passed.
+func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) bool {
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(c.serverCtx, cancel)
+	defer cancel()
+	defer stop()
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	if c.serverCtx.Err() != nil {
+		return false
+	}
+	c.mu.RLock()
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
+	c.mu.RUnlock()
+	if err != nil {
+		otel.Handle(err)
+		return false
+	}
+	var queued []string
+	for _, brief := range briefs.pending {
+		if brief.Delivery != nil && brief.Delivery.Commit == commit && brief.Delivery.State == "queued" {
+			queued = append(queued, brief.ChangeID)
+		}
+	}
+	if len(queued) == 0 {
+		return false
+	}
+	probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
+	insp, target, err := c.inspectAdoption(probe)
+	finishProbe()
+	if err != nil {
+		otel.Handle(err)
+		return false
+	}
+	if target.Commit != commit {
+		return false
+	}
+	c.mu.RLock()
+	saved, err := c.cards.loadAdoption()
+	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	c.mu.RUnlock()
+	if err != nil {
+		otel.Handle(err)
+		return false
+	}
+	if adoption.Next != "send_request" {
+		return false
+	}
+	for _, changeID := range queued {
+		probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
+		err := c.requireCurrentAdoption(probe, target)
+		finishProbe()
+		if err != nil {
+			if !expectedRequestRefusal(err) && ctx.Err() == nil {
+				otel.Handle(err)
+			}
+			break
+		}
+		if err := c.deliverRepositoryBrief(ctx, changeID, commit, adoption, false); err != nil {
+			otel.Handle(err)
+		}
+	}
+	return true
+}
+
+// deliverRepositoryBrief persists the exclusive right to post before calling
+// the team. A failed or uncertain post becomes eligible for explicit retry.
+func (c *ControlPlane) deliverRepositoryBrief(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
+	adoption *genhighbay.WorkspaceAdoption, explicit bool,
+) error {
+	claimed, err := c.claimRepositoryBrief(changeID, commit, explicit)
+	if err != nil || !claimed {
+		return err
+	}
+	wakeErr := c.notifyArchitect(ctx, changeID, adoption)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return errors.Join(wakeErr, err)
+	}
+	if !found {
+		return errors.Join(wakeErr, errors.New("saved brief disappeared during Architect notification"))
+	}
+	brief.Delivery.State = "sent"
+	if wakeErr != nil {
+		brief.Delivery.State = "retry"
+	}
+	if err := c.cards.replaceBriefManifest(brief); err != nil {
+		return errors.Join(wakeErr, err)
+	}
+	return wakeErr
+}
+
+// claimRepositoryBrief admits one sender for a queued request or explicit retry.
+func (c *ControlPlane) claimRepositoryBrief(
+	changeID string, commit genhighbay.RepositoryCommit, explicit bool,
+) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return false, err
+	}
+	if !found || brief.Owner != c.team.Owner || brief.Delivery == nil {
+		return false, genhighbay.MakeNotFound(errors.New("there is no saved repository brief for this change"))
+	}
+	if brief.Delivery.Commit != commit ||
+		(brief.Delivery.State != "queued" && !(explicit && brief.Delivery.State == "retry")) {
+		return false, nil
+	}
+	brief.Delivery.State = "sending"
+	if err := c.cards.replaceBriefManifest(brief); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// queuedRepositoryDelivery preserves omission for repositories with an entry point.
+func queuedRepositoryDelivery(commit genhighbay.RepositoryCommit, service genhighbay.AdoptionService) *briefDelivery {
+	delivery := &briefDelivery{briefRepositoryScope: briefRepositoryScope{Commit: commit}, State: "queued"}
+	if service.Kind() != "" {
+		delivery.Service = &service
+	}
+	return delivery
+}
+
+// sameSubmissionScope compares a browser replay with its original acceptance.
+func sameSubmissionScope(brief briefRecord, request *briefDelivery) bool {
+	if brief.OriginalSubmission != nil {
+		original := brief.OriginalSubmission.Scope
+		if original == nil || request == nil {
+			return original == nil && request == nil
+		}
+		return reflect.DeepEqual(*original, request.briefRepositoryScope)
+	}
+	if brief.Delivery == nil || request == nil {
+		return brief.Delivery == request
+	}
+	return reflect.DeepEqual(brief.Delivery.briefRepositoryScope, request.briefRepositoryScope)
+}
+
+// result projects the stored scope through the generated response type.
+func (scope briefRepositoryScope) result() *genhighbay.RepositoryScope {
+	result := &genhighbay.RepositoryScope{Commit: scope.Commit}
+	if scope.Service != nil {
+		result.Service = *scope.Service
+	}
+	return result
+}
+
+// result includes the authorized scope with the owner's notification progress.
+func (delivery *briefDelivery) result() *genhighbay.BriefDelivery {
+	if delivery == nil {
+		return nil
+	}
+	scope := delivery.briefRepositoryScope.result()
+	return &genhighbay.BriefDelivery{Commit: scope.Commit, Service: scope.Service, State: delivery.State}
+}

@@ -76,7 +76,7 @@ func TestBoundControlPlaneDefaultEvaluatorAndGeneratorIgnoreWorkspaceTMPDIRAndCl
 	err := validateInitStageParentDir(badStageDir, uint64(wsStat.Dev), wsDir)
 	require.ErrorContains(t, err, "has mode 0755, want 0700")
 
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       cardsDir,
 		WorkspaceDir:   wsDir,
@@ -136,7 +136,7 @@ func TestNewAndInitProjectNormalizeSymlinkBeforeParentPaths(t *testing.T) {
 	require.NoError(t, os.Symlink(wsSub, alias))
 
 	// 1. CardsDir = alias + "/../cards" resolves to wsDir/cards and is rejected before openCardStore creates it.
-	_, err := New(Options{
+	_, err := newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       alias + "/../cards",
 		WorkspaceDir:   wsDir,
@@ -147,7 +147,7 @@ func TestNewAndInitProjectNormalizeSymlinkBeforeParentPaths(t *testing.T) {
 	assert.ErrorIs(t, statErr, os.ErrNotExist, "rejected CardsDir inside workspace must not be created")
 
 	// 2. RunsDir = alias + "/../runs" is rejected at startup.
-	_, err = New(Options{
+	_, err = newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       filepath.Join(root, "cards-ok-1"),
 		WorkspaceDir:   wsDir,
@@ -157,7 +157,7 @@ func TestNewAndInitProjectNormalizeSymlinkBeforeParentPaths(t *testing.T) {
 	require.ErrorContains(t, err, "must be outside the workspace")
 
 	// 3. InitStageDir = alias + "/../stage" is rejected at startup.
-	_, err = New(Options{
+	_, err = newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       filepath.Join(root, "cards-ok-2"),
 		WorkspaceDir:   wsDir,
@@ -167,7 +167,7 @@ func TestNewAndInitProjectNormalizeSymlinkBeforeParentPaths(t *testing.T) {
 	require.ErrorContains(t, err, "must be outside workspace")
 
 	// 4. Verification.Plan.ReportDir = alias + "/../reports" is rejected at startup.
-	_, err = New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+	_, err = newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 		CardsDir:       filepath.Join(root, "cards-ok-3"),
 		WorkspaceDir:   wsDir,
 		HighbayVersion: testHighbayVersion,
@@ -219,7 +219,7 @@ func TestSyncDirTreeFDFollowedByRemoveOwnedStagingDirAndFailedWALCleanup(t *test
 	cardsDir := filepath.Join(root, "cards")
 	initStage := filepath.Join(root, "init-stage")
 	require.NoError(t, os.MkdirAll(wsDir, 0o755))
-	cp, err := New(Options{
+	cp, err := newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       cardsDir,
 		WorkspaceDir:   wsDir,
@@ -265,7 +265,7 @@ func TestInitProjectEmitsMCPProgress(t *testing.T) {
 	require.NoError(t, os.MkdirAll(runsDir, 0o700))
 	require.NoError(t, os.MkdirAll(reportsDir, 0o700))
 
-	cp, err := New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 		CardsDir:       cardsDir,
 		WorkspaceDir:   wsDir,
 		InitStageDir:   stageDir,
@@ -370,7 +370,7 @@ func TestNewAndInitProjectPreserveSignificantPathWhitespace(t *testing.T) {
 		wsWithSpace := filepath.Join(root, "ws ")
 		require.NoError(t, os.MkdirAll(wsWithSpace, 0o755))
 
-		_, err := New(Options{
+		_, err := newControlPlaneFixture(Options{
 			Team:         testTeamBinding(),
 			WorkspaceDir: wsWithSpace,
 			CardsDir:     filepath.Join(wsWithSpace, "cards"),
@@ -378,7 +378,7 @@ func TestNewAndInitProjectPreserveSignificantPathWhitespace(t *testing.T) {
 		require.ErrorContains(t, err, "must be outside the workspace")
 
 		extCards := filepath.Join(root, "cards")
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:         testTeamBinding(),
 			WorkspaceDir: wsWithSpace,
 			CardsDir:     extCards,
@@ -386,7 +386,7 @@ func TestNewAndInitProjectPreserveSignificantPathWhitespace(t *testing.T) {
 		})
 		require.ErrorContains(t, err, "must be outside the workspace")
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:         testTeamBinding(),
 			WorkspaceDir: wsWithSpace,
 			CardsDir:     extCards,
@@ -408,7 +408,7 @@ func TestNewAndInitProjectPreserveSignificantPathWhitespace(t *testing.T) {
 		require.NoError(t, os.MkdirAll(ws, 0o755))
 		require.NoError(t, os.MkdirAll(stageWithSpace, 0o700))
 
-		cp, err := New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+		cp, err := newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 			WorkspaceDir:   ws,
 			CardsDir:       cardsWithSpace,
 			RunsDir:        runsWithSpace,
@@ -472,7 +472,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	initGitWorktreeForBoundaryTest(t, monorepo)
 
 	// 1. CardsDir, RunsDir, InitStageDir, or ReportDir inside enclosing monorepo R (outside wsDir) is rejected.
-	_, err := New(Options{
+	_, err := newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		WorkspaceDir:   wsDir,
 		CardsDir:       filepath.Join(monorepo, ".highbay", "cards"),
@@ -480,7 +480,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "must be outside the workspace")
 
-	_, err = New(Options{
+	_, err = newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		WorkspaceDir:   wsDir,
 		CardsDir:       filepath.Join(root, "cards-ok-1"),
@@ -489,7 +489,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "must be outside the workspace")
 
-	_, err = New(Options{
+	_, err = newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		WorkspaceDir:   wsDir,
 		CardsDir:       filepath.Join(root, "cards-ok-2"),
@@ -498,7 +498,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "must be outside workspace")
 
-	_, err = New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+	_, err = newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 		WorkspaceDir:   wsDir,
 		CardsDir:       filepath.Join(root, "cards-ok-3"),
 		HighbayVersion: testHighbayVersion,
@@ -513,7 +513,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	require.ErrorContains(t, err, "must be outside the workspace")
 
 	// 2. The report folder of runs of each change's accepted tests inside enclosing monorepo R is rejected.
-	_, err = New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+	_, err = newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 		WorkspaceDir:    wsDir,
 		CardsDir:        filepath.Join(root, "cards-ok-4"),
 		RunsDir:         filepath.Join(root, "runs-ok-4"),
@@ -527,7 +527,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	opsProject := filepath.Join(opsParent, "project")
 	require.NoError(t, os.MkdirAll(opsProject, 0o755))
 	require.NoError(t, os.Chmod(opsParent, 0o700))
-	cpParent, err := New(Options{
+	cpParent, err := newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		WorkspaceDir:   opsProject,
 		CardsDir:       filepath.Join(root, "cards-parent"),
@@ -538,7 +538,7 @@ func TestNewProtectsMonorepoAndPreservesValidLayouts(t *testing.T) {
 	require.NoError(t, cpParent.Close())
 
 	// 4. Separate verification source repository B (e.g. a read-only bare mirror) remains accepted.
-	cpSeparate, err := New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+	cpSeparate, err := newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 		WorkspaceDir:   wsDir,
 		CardsDir:       filepath.Join(root, "cards-sep"),
 		HighbayVersion: testHighbayVersion,
@@ -597,7 +597,7 @@ func TestInitProjectAcceptsAnotherSpellingOfTheWorkspace(t *testing.T) {
 		t.Skip("needs a case-insensitive volume")
 	}
 	runs := filepath.Join(root, "ops", "runs")
-	cp, err := New(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
+	cp, err := newControlPlaneFixture(Options{Team: testTeamBinding(), BuildCacheDir: t.TempDir(),
 		WorkspaceDir:   filepath.Join(root, "WS"),
 		CardsDir:       filepath.Join(root, "ops", "cards"),
 		RunsDir:        runs,

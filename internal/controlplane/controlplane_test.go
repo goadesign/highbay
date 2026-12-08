@@ -944,10 +944,25 @@ func newControlPlane(t *testing.T, opts Options) *ControlPlane {
 	if opts.BuildCacheDir == "" {
 		opts.BuildCacheDir = testmodule.CompilerCache(t)
 	}
-	cp, err := New(opts)
+	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	return cp
+}
+
+// newControlPlaneFixture models a project whose design is already established
+// unless the test supplies a specific repository observation to exercise.
+func newControlPlaneFixture(opts Options) (*ControlPlane, error) {
+	if opts.ObserveWorkspace == nil {
+		opts.ObserveWorkspace = observeEstablishedTestWorkspace
+	}
+	return New(opts)
+}
+
+// observeEstablishedTestWorkspace models the ready workspace that ordinary
+// control-plane fixtures use before testing design or build.
+func observeEstablishedTestWorkspace(context.Context, string) (WorkspaceObservation, error) {
+	return WorkspaceObservation{Established: true}, nil
 }
 
 // refundAnalysis returns the analysis these tests send for the instant-refund

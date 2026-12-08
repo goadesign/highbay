@@ -31,6 +31,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/verify/candidate"
 )
 
 type (
@@ -47,6 +48,7 @@ type (
 		ConfirmBody      string   `json:"confirm_body,omitempty"`
 		BriefGuide       string   `json:"brief_guide,omitempty"`
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
+		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.
@@ -65,6 +67,21 @@ type (
 		LinkRecovery linkRecoveryFacts      `json:"link_recovery,omitempty"`
 		Brief        *briefBrowserFacts     `json:"brief,omitempty"`
 		Diagram      *diagramBrowserFacts   `json:"diagram,omitempty"`
+		Adoption     *adoptionBrowserFacts  `json:"adoption,omitempty"`
+	}
+
+	// adoptionBrowserFacts records what Chromium observed across existing-repository adoption.
+	adoptionBrowserFacts struct {
+		ClassShown         bool                   `json:"class_shown"`
+		ServiceSelected    bool                   `json:"service_selected"`
+		BaselineFailed     bool                   `json:"baseline_failed"`
+		OutputOpened       bool                   `json:"output_opened"`
+		SavedWithScope     bool                   `json:"saved_with_scope"`
+		StaleCommitOffered bool                   `json:"stale_commit_offered"`
+		AutoSentNoManual   bool                   `json:"auto_sent_no_manual"`
+		Read               bool                   `json:"read"`
+		Violations         []violation            `json:"violations"`
+		Responsive         []responsiveWidthFacts `json:"responsive"`
 	}
 
 	// briefBrowserFacts records what Chromium observed across the first submission.
@@ -230,6 +247,132 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("session and security", checkViewsSessionInBrowser)
 	t.Run("first brief", checkFirstBriefInBrowser)
 	t.Run("diagram export", checkDiagramExportInBrowser)
+	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
+}
+
+// checkRepositoryAdoptionInBrowser verifies existing-Go repository inspection,
+// Radix service selection, baseline check + paginated output sheet, saving a
+// scoped request on a failing commit, automatic commit-change detection,
+// starting the saved request on the fixed commit, server-owned Architect wake
+// with zero manual Send button, Architect read, zero CSP violations, and zero
+// horizontal overflow across desktop and mobile viewports.
+func checkRepositoryAdoptionInBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
+	require.NoError(t, err)
+
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/orders\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/api"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/worker"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/api/main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	runBrowserGit(t, repo, "init", "--initial-branch=main")
+	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
+	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
+	runBrowserGit(t, repo, "add", "go.mod", "cmd/api/main.go", "cmd/worker/main.go")
+	runBrowserGit(t, repo, "commit", "-m", "Initial Go module")
+
+	helperDir := t.TempDir()
+	modeFile := filepath.Join(helperDir, "mode.txt")
+	require.NoError(t, os.WriteFile(modeFile, []byte("fail\n"), 0o600))
+	helperScript := filepath.Join(helperDir, "baseline_helper.cjs")
+	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const readline = require("node:readline");
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.once("line", (line) => {
+  rl.close();
+  const spec = JSON.parse(line);
+  const mode = fs.readFileSync(process.argv[2], "utf8").trim();
+  const passing = mode === "pass";
+  const output = passing
+    ? "ok  example.com/orders/cmd/worker 0.01s\n"
+    : "--- FAIL: TestOrdersBaseline (0.00s)\nFAIL\texample.com/orders/cmd/worker\n";
+  const raw = Buffer.from(output, "utf8");
+  fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
+  fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  const result = passing
+    ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
+    : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module." } };
+  process.stdin.destroy();
+  process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
+});
+`), 0o600))
+
+	vp := startViewsProject(t, controlplane.Options{
+		WorkspaceDir:     repo,
+		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
+		Checker:          candidate.NewContainerRunner(),
+		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, modeFile) },
+		CheckTimeout:     time.Minute,
+	})
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-fix" {
+			if err := os.WriteFile(modeFile, []byte("pass\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte("package main\n// fixed\nfunc main() {}\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			cmd := exec.CommandContext(r.Context(), "git", "-C", repo, "add", "cmd/worker/main.go")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			cmd = exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "-m", "Fix baseline tests")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		upstream.ServeHTTP(w, r)
+	})
+	vp.handler.Store(&routed)
+
+	link, err := vp.link()
+	require.NoError(t, err)
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools:         browser.devtools,
+		Origin:           vp.state.Origin(),
+		Link:             link,
+		AdoptionGuide:    vp.agent(t, "guide"),
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NotNil(t, facts.Adoption)
+	assert.True(t, facts.Adoption.ClassShown, "Discover did not show the existing Go repository readiness card")
+	assert.True(t, facts.Adoption.ServiceSelected, "the Radix service picker did not select cmd/worker")
+	assert.True(t, facts.Adoption.BaselineFailed, "standalone baseline check did not transition to Tests failed")
+	assert.True(t, facts.Adoption.OutputOpened, "View test output did not open the recorded baseline output")
+	assert.True(t, facts.Adoption.SavedWithScope, "Start designing did not save the request with the selected cmd/worker scope")
+	assert.True(t, facts.Adoption.StaleCommitOffered, "committing a fix did not update the open brief to offer Start designing on the new commit")
+	assert.True(t, facts.Adoption.AutoSentNoManual, "passing baseline did not notify the Architect automatically without showing manual Send")
+	assert.True(t, facts.Adoption.Read, "Architect read did not transition the open brief to Architect is reading your request")
+	assert.Empty(t, facts.Adoption.Violations, "existing-repository Discover flow triggered CSP violations")
+	for _, r := range facts.Adoption.Responsive {
+		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
+	}
+	browser.stopAndCheck(t)
+}
+
+func runBrowserGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git %v failed: %s", args, out)
 }
 
 // checkDiagramExportInBrowser uses the actual viewer because the page harness

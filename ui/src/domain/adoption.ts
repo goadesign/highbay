@@ -1,0 +1,259 @@
+// Pure presentation helpers for first-use existing-repository Discover state.
+import type {
+  BriefDelivery, RepositoryFinding, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
+} from "../types";
+
+export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
+
+export type AdoptionService = NonNullable<BriefDelivery["service"]>;
+
+export interface BaselineSummary {
+  badgeVariant: AdoptionBadgeVariant;
+  badgeLabel: string;
+  heading: string;
+  detail: string;
+  stale: boolean;
+}
+
+export interface BaselineOutputState {
+  open: boolean;
+  opID: string | null;
+  loading: boolean;
+  text: string;
+  nextCursor: string | undefined;
+  capturedBytes: number;
+  droppedBytes: number;
+  error: string | null;
+}
+
+// isUnblockedNewWorkspace reports whether the workspace is an ordinary blank
+// folder with no adoption findings, keeping the cold-start screen untouched.
+export function isUnblockedNewWorkspace(adoption: WorkspaceAdoption | undefined): boolean {
+  if (adoption === undefined) return true;
+  return adoption.repository.class === "new" &&
+    adoption.next === "write_request" &&
+    adoption.repository.findings.length === 0;
+}
+
+// isUnsupportedRepository reports whether Highbay cannot adopt this workspace
+// (non-Go folder or incomplete repository scan) and should notify and stop.
+export function isUnsupportedRepository(adoption: WorkspaceAdoption | undefined): boolean {
+  if (adoption === undefined) return false;
+  return adoption.repository.class === "not_go" || adoption.repository.class === "scan_incomplete";
+}
+
+// adoptionBlocksStart reports whether repository blockers prevent starting design.
+export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): boolean {
+  return adoption !== undefined && adoption.next === "resolve_findings";
+}
+
+// isGoRepositoryClass reports whether cls is one of the existing Go module classes.
+export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean {
+  return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+
+// needsServiceChoice reports whether the current repository inspection has no
+// auto-detected serving entrypoint and therefore requires a per-request service choice.
+export function needsServiceChoice(adoption: WorkspaceAdoption | undefined): boolean {
+  if (adoption === undefined) return false;
+  return adoption.repository.findings.some((finding) => finding.code === "no_serving_entrypoint");
+}
+
+// resolveServiceSelection maps the current repository's main packages and any
+// remembered choice to the exact AdoptionService value rendered and submitted.
+export function resolveServiceSelection(
+  mainPackages: readonly string[],
+  choice: AdoptionService | undefined,
+): AdoptionService {
+  if (mainPackages.length === 0) {
+    return { type: "new_service", value: {} };
+  }
+  if (choice?.type === "new_service") {
+    return { type: "new_service", value: {} };
+  }
+  if (choice?.type === "existing" && mainPackages.includes(choice.value.package_dir)) {
+    return choice;
+  }
+  return { type: "existing", value: { package_dir: mainPackages[0] } };
+}
+
+// canStartRepositoryBrief reports whether Start designing should invoke
+// start_repository_brief against the observed Go commit rather than submit_brief.
+export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined): boolean {
+  if (adoption === undefined || adoption.repository.commit === undefined) return false;
+  if (!isGoRepositoryClass(adoption.repository.class)) return false;
+  return adoption.next === "run_baseline" ||
+    adoption.next === "wait_for_baseline" ||
+    adoption.next === "fix_tests" ||
+    adoption.next === "send_request";
+}
+
+// shortCommit formats a 40- or 64-character Git commit digest for display.
+export function shortCommit(commit: string | undefined): string | undefined {
+  return commit === undefined ? undefined : commit.slice(0, 7);
+}
+
+// repositoryClassLabel turns the closed repository class enum into plain words.
+export function repositoryClassLabel(cls: RepositoryInspection["class"]): string {
+  switch (cls) {
+    case "go":
+      return "Existing Go repository";
+    case "goa_off_path":
+      return "Existing Goa repository (custom layout)";
+    case "goa_golden_path":
+      return "Existing Goa repository (Golden Path)";
+    case "new":
+      return "Existing Git repository";
+    case "not_go":
+      return "Unsupported folder";
+    case "scan_incomplete":
+      return "Incomplete repository scan";
+  }
+}
+
+// adoptionReadinessBadge summarizes the overall setup state for the card header.
+export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: AdoptionBadgeVariant; label: string } {
+  switch (adoption.next) {
+    case "resolve_findings":
+      return { variant: "destructive", label: "Action needed" };
+    case "fix_tests":
+      return { variant: "destructive", label: "Baseline failed" };
+    case "wait_for_baseline":
+      return { variant: "accent", label: "Checking baseline" };
+    case "run_baseline":
+      return { variant: "warning", label: "Baseline needed" };
+    case "send_request":
+    case "write_request":
+      return { variant: "success", label: "Ready" };
+  }
+}
+
+// findingBadge maps each finding severity to a closed Badge variant and label.
+export function findingBadge(severity: RepositoryFinding["severity"]): { variant: AdoptionBadgeVariant; label: string } {
+  switch (severity) {
+    case "blocker":
+      return { variant: "destructive", label: "Blocker" };
+    case "warning":
+      return { variant: "warning", label: "Notice" };
+    case "info":
+      return { variant: "outline", label: "Note" };
+  }
+}
+
+// baselineSummary explains the latest baseline check, keeping earlier-commit
+// evidence distinct from the current commit and setup failures distinct from test failures.
+export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary {
+  const { repository, baseline } = adoption;
+  const currentCommit = repository.commit;
+  const currentShort = shortCommit(currentCommit);
+  if (baseline === undefined) {
+    return {
+      badgeVariant: "outline",
+      badgeLabel: "Not checked",
+      heading: "Baseline tests",
+      detail: currentShort === undefined
+        ? "Create an initial Git commit before running baseline tests."
+        : `Highbay runs GOWORK=off go test ./... on commit ${currentShort} when you start designing, or you can check it now.`,
+      stale: false,
+    };
+  }
+  const stale = currentCommit !== undefined && baseline.commit !== currentCommit;
+  const checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
+  if (stale) {
+    const prior = baseline.state === "passed"
+      ? `Earlier commit ${checkedShort} passed.`
+      : baseline.state === "tests_failed"
+        ? `Earlier commit ${checkedShort} had failing tests.`
+        : baseline.state === "running"
+          ? `A check started on earlier commit ${checkedShort} is still finishing.`
+          : `Earlier commit ${checkedShort} did not complete its check.`;
+    return {
+      badgeVariant: "warning",
+      badgeLabel: "Outdated",
+      heading: "Baseline tests",
+      detail: currentShort === undefined
+        ? prior
+        : `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`,
+      stale: true,
+    };
+  }
+  switch (baseline.state) {
+    case "running":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Running",
+        heading: "Baseline tests",
+        detail: requestSaved
+          ? `Running GOWORK=off go test ./... on commit ${checkedShort}.`
+          : `Running GOWORK=off go test ./... on commit ${checkedShort}. You can write and save your request while checks finish.`,
+        stale: false,
+      };
+    case "passed":
+      return {
+        badgeVariant: "success",
+        badgeLabel: "Passed",
+        heading: "Baseline tests",
+        detail: baseline.message ?? `Baseline tests passed on commit ${checkedShort}.`,
+        stale: false,
+      };
+    case "tests_failed":
+      return {
+        badgeVariant: "destructive",
+        badgeLabel: "Tests failed",
+        heading: "Baseline tests",
+        detail: baseline.message ??
+          `Baseline tests failed on commit ${checkedShort}. Fix the failing tests, commit your changes, and run the baseline check again.`,
+        stale: false,
+      };
+    case "setup_failed":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Setup failed",
+        heading: "Baseline tests",
+        detail: baseline.message ??
+          `Baseline tests could not run on commit ${checkedShort} because the check environment or dependency download failed. Fix the environment issue and try again.`,
+        stale: false,
+      };
+    case "interrupted":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Interrupted",
+        heading: "Baseline tests",
+        detail: baseline.message ??
+          `The server stopped while running baseline tests on commit ${checkedShort}. Run the baseline check again.`,
+        stale: false,
+      };
+  }
+}
+
+// deliveryRowLabel returns the Designing-band row label for a saved brief
+// before it has a proposal, aligned with the server's projected action.
+export function deliveryRowLabel(
+  change: Pick<WorkspaceChange, "state" | "delivery" | "action">,
+  adoption: WorkspaceAdoption | undefined,
+): string | undefined {
+  if (change.state === "proposal") return undefined;
+  const currentCommit = adoption?.repository.commit;
+  if (change.action === "start") {
+    if (change.delivery !== undefined && currentCommit !== undefined && change.delivery.commit !== currentCommit) {
+      return "Commit changed";
+    }
+    if (needsServiceChoice(adoption)) return "Choose service";
+    return "Ready to start";
+  }
+  if (change.state === "reading") return "Being drafted";
+  if (change.delivery === undefined) return "Starting the Architect";
+  if (change.action === "retry") return "Needs retry";
+  switch (change.delivery.state) {
+    case "queued":
+      if (adoption?.next === "fix_tests") return "Fix baseline tests";
+      if (adoption?.next === "resolve_findings") return "Action needed";
+      return "Waiting for baseline";
+    case "sending":
+      return "Sending to Architect";
+    case "sent":
+      return "Sent to Architect";
+    case "retry":
+      return "Needs retry";
+  }
+}

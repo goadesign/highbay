@@ -16,6 +16,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 type (
@@ -215,11 +216,7 @@ func gitEntry(ctx context.Context, repoRoot, commit, treePath string) (gitEntryK
 // takes no optional locks; and stops when ctx ends. Output past
 // gitReadMaxOutput on stdout or gitReadMaxStderr on stderr fails the query.
 func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	cmdArgs := append([]string{"-C", dir, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch", "--literal-pathspecs",
-		"-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)
-	cmd := exec.CommandContext(ctx, "git", cmdArgs...)
-	cmd.Env = cleanGitEnv()
-	cmd.WaitDelay = time.Second
+	cmd := gitread.Command(ctx, dir, args...)
 	stdout := &cappedBuffer{limit: gitReadMaxOutput}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -237,20 +234,4 @@ func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error)
 		return nil, err
 	}
 	return stdout.buf.Bytes(), nil
-}
-
-// cleanGitEnv returns os.Environ without any GIT_* variable, such as GIT_DIR,
-// GIT_OBJECT_DIRECTORY or GIT_CONFIG_PARAMETERS, that could make git read a
-// different repository, objects or configuration than the project
-// directory's own, plus settings that disable terminal prompts and the
-// system-wide configuration file and keep git's messages in English, which
-// resolveStarterRepo matches.
-func cleanGitEnv() []string {
-	var env []string
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") {
-			env = append(env, kv)
-		}
-	}
-	return append(env, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=C")
 }

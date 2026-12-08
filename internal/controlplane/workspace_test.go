@@ -56,7 +56,7 @@ func TestNewValidatesHighbayVersionAndWorkspaceSeparation(t *testing.T) {
 	require.NoError(t, os.MkdirAll(wsDir, 0o755))
 
 	// Invalid HighbayVersion is rejected at startup.
-	_, err := New(Options{
+	_, err := newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       filepath.Join(root, "cards-bad-ver"),
 		WorkspaceDir:   wsDir,
@@ -65,7 +65,7 @@ func TestNewValidatesHighbayVersionAndWorkspaceSeparation(t *testing.T) {
 	require.ErrorContains(t, err, "must be a canonical semantic version")
 
 	// CardsDir inside WorkspaceDir is rejected at startup.
-	_, err = New(Options{
+	_, err = newControlPlaneFixture(Options{
 		Team:           testTeamBinding(),
 		CardsDir:       filepath.Join(wsDir, ".highbay", "cards"),
 		WorkspaceDir:   wsDir,
@@ -121,7 +121,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -182,13 +182,13 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 			InitStageDir:   stageParent,
 			HighbayVersion: testHighbayVersion,
 		}
-		_, err = New(opts)
+		_, err = newControlPlaneFixture(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.FileExists(t, filepath.Join(cardsDir, workspaceRecordFile), "WAL binding must be preserved while child is moved aside")
 
 		// Restoring the original child restores and finalizes the exact binding.
 		require.NoError(t, os.Rename(movedAside, targetDir))
-		cp, err := New(opts)
+		cp, err := newControlPlaneFixture(opts)
 		require.NoError(t, err)
 		defer cp.Close()
 
@@ -229,7 +229,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -276,7 +276,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -324,7 +324,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -373,7 +373,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -432,7 +432,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -472,7 +472,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -514,7 +514,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 				require.NoError(t, err)
 				require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-				_, err = New(Options{
+				_, err = newControlPlaneFixture(Options{
 					Team:           testTeamBinding(),
 					CardsDir:       cardsDir,
 					WorkspaceDir:   wsDir,
@@ -546,7 +546,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -583,7 +583,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -629,7 +629,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -660,7 +660,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -706,7 +706,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -755,7 +755,7 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
 
-		_, err = New(Options{
+		_, err = newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -794,7 +794,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		wsDir := filepath.Join(root, "ws")
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:         testTeamBinding(),
 			CardsDir:     filepath.Join(root, "cards"),
 			WorkspaceDir: wsDir,
@@ -819,7 +819,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		root := t.TempDir()
 		wsDir := filepath.Join(root, "ws")
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       filepath.Join(root, "cards"),
 			WorkspaceDir:   wsDir,
@@ -872,7 +872,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		wsDir := filepath.Join(root, "ws")
 		cardsDir := filepath.Join(root, "cards")
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -909,7 +909,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 			secretLogPath = "/private/operator/init-stage/secret-tidy.log"
 			secretTail    = "SECRET_COMPILER_TAIL_TOKEN_98765"
 		)
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -1004,7 +1004,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		stageDir := filepath.Join(root, "stage")
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -1055,14 +1055,14 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 			InitStageDir:   stageDir,
 			HighbayVersion: testHighbayVersion,
 		}
-		_, err = New(reopenOpts)
+		_, err = newControlPlaneFixture(reopenOpts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.FileExists(t, replacementFile)
 		assert.FileExists(t, filepath.Join(cardsDir, workspaceRecordFile))
 
 		require.NoError(t, os.RemoveAll(filepath.Join(wsDir, "shop")))
 		require.NoError(t, os.Rename(filepath.Join(wsDir, "shop-moved-aside"), filepath.Join(wsDir, "shop")))
-		recovered, err := New(reopenOpts)
+		recovered, err := newControlPlaneFixture(reopenOpts)
 		require.NoError(t, err)
 		defer recovered.Close()
 		assert.Equal(t, "shop", filepath.Base(recovered.currentWorkspaceDir()))
@@ -1082,7 +1082,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		stageDir := filepath.Join(root, "stage")
 		require.NoError(t, os.MkdirAll(wsDir, 0o755))
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -1192,7 +1192,7 @@ func TestCloseDrainsAndCancelsInFlightInitProjectBeforeReleasingLocks(t *testing
 		runnerStarted := make(chan struct{})
 		var runnerDone atomic.Bool
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -1262,7 +1262,7 @@ func TestCloseDrainsAndCancelsInFlightInitProjectBeforeReleasingLocks(t *testing
 		}
 		t.Cleanup(releaseBarrier)
 
-		cp, err := New(Options{
+		cp, err := newControlPlaneFixture(Options{
 			Team:           testTeamBinding(),
 			CardsDir:       cardsDir,
 			WorkspaceDir:   wsDir,
@@ -1330,7 +1330,7 @@ func TestCloseDrainsAndCancelsInFlightInitProjectBeforeReleasingLocks(t *testing
 		}
 
 		// The actual card lock is available only after publication and cleanup.
-		reopened, err := New(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
+		reopened, err := newControlPlaneFixture(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
 		require.NoError(t, err)
 		defer reopened.Close()
 		physicalProject, err := filepath.EvalSymlinks(filepath.Join(wsDir, "shop"))

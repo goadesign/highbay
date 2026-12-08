@@ -30,7 +30,25 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		span.RecordError(fmt.Errorf("could not read %d saved changes", count))
 		span.SetStatus(codes.Error, "read saved changes")
 	}
-	return c.workspaceOverview(ctx, state), nil
+	overview := c.workspaceOverview(ctx, state)
+	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
+		c.initGate.RLock()
+		defer c.initGate.RUnlock()
+		if c.initPhase.Load() == nil {
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+		}
+	}
+	for _, row := range overview.Designing {
+		if row.State == "proposal" {
+			continue
+		}
+		action := genhighbay.BriefAction("none")
+		if err == nil && c.initPhase.Load() == nil {
+			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption)
+		}
+		row.Action = &action
+	}
+	return overview, err
 }
 
 // workspaceOverview groups the owner's saved changes and exact agreements.
@@ -49,6 +67,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	}
 	for _, brief := range list.Designing {
 		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
+		row.Delivery = brief.Delivery
 		if brief.ArchitectReadAt != nil {
 			row.State = "reading"
 		}

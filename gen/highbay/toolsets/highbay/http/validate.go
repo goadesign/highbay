@@ -165,6 +165,11 @@ func ValidateBeginChangeResultTransport(body *BeginChangeResultTransport) (err e
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if body.Adoption != nil {
+		if err2 := ValidateWorkspaceAdoptionTransport(body.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -582,6 +587,16 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 			if err2 := ValidateArchitectBriefFileTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.Adoption != nil {
+		if err2 := ValidateWorkspaceAdoptionTransport(body.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepositoryScope != nil {
+		if err2 := ValidateRepositoryScopeTransport(body.RepositoryScope); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Outcomes != nil {
@@ -2832,6 +2847,67 @@ func ValidateArchitectBriefFileTransport(body *ArchitectBriefFileTransport) (err
 	return
 }
 
+// ValidateBaselineCheckTransport runs the validations defined on BaselineCheckTransport.
+func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return
+}
+
+// ValidateBriefDeliveryTransport runs the validations defined on BriefDeliveryTransport.
+func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateBriefDesignDirectionTransport runs the validations defined on BriefDesignDirectionTransport.
 func ValidateBriefDesignDirectionTransport(body *BriefDesignDirectionTransport) (err error) {
 	if body.SystemScope == nil {
@@ -4108,6 +4184,11 @@ func ValidateDesigningChangeTransport(body *DesigningChangeTransport) (err error
 	if body.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
 	}
+	if body.Delivery != nil {
+		if err2 := ValidateBriefDeliveryTransport(body.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4149,6 +4230,22 @@ func ValidateEarlyAgreementReviewTransport(body *EarlyAgreementReviewTransport) 
 			if err2 := ValidateSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateExistingServiceTransport runs the validations defined on ExistingServiceTransport.
+func ValidateExistingServiceTransport(body *ExistingServiceTransport) (err error) {
+	if body.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if body.PackageDir != nil {
+		if utf8.RuneCountInString(*body.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
 		}
 	}
 	return
@@ -4681,6 +4778,107 @@ func ValidateReportedSkepticRecheckTransport(body *ReportedSkepticRecheckTranspo
 	}
 	if body.Observation != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.observation", *body.Observation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateRepositoryCommitTransport runs the validations defined on RepositoryCommitTransport.
+func ValidateRepositoryCommitTransport(body RepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return
+}
+
+// ValidateRepositoryFindingTransport runs the validations defined on RepositoryFindingTransport.
+func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Severity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("severity", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if body.Code != nil {
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "nested_go_modules" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		}
+	}
+	if body.Severity != nil {
+		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *body.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryInspectionTransport runs the validations defined on RepositoryInspectionTransport.
+func ValidateRepositoryInspectionTransport(body *RepositoryInspectionTransport) (err error) {
+	if body.Class == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Dirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", "body"))
+	}
+	if body.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
+	}
+	if body.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if body.Class != nil {
+		if !(*body.Class == "new" || *body.Class == "not_go" || *body.Class == "scan_incomplete" || *body.Class == "go" || *body.Class == "goa_off_path" || *body.Class == "goa_golden_path") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.class", *body.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
+		}
+	}
+	if body.Source != nil {
+		if !(*body.Source == "committed_tree" || *body.Source == "working_tree") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"committed_tree", "working_tree"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Findings {
+		if e != nil {
+			if err2 := ValidateRepositoryFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateRepositoryScopeTransport runs the validations defined on RepositoryScopeTransport.
+func ValidateRepositoryScopeTransport(body *RepositoryScopeTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -7152,6 +7350,32 @@ func ValidateVerificationScenarioTransport(body *VerificationScenarioTransport) 
 			if err2 := ValidateVerificationCheckTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateWorkspaceAdoptionTransport runs the validations defined on WorkspaceAdoptionTransport.
+func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err error) {
+	if body.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if body.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if body.Repository != nil {
+		if err2 := ValidateRepositoryInspectionTransport(body.Repository); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Baseline != nil {
+		if err2 := ValidateBaselineCheckTransport(body.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Next != nil {
+		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
 	}
 	return

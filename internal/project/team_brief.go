@@ -6,12 +6,13 @@ import (
 	"fmt"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
 // WakeArchitect delivers a pointer to a saved brief, without sending its words or files
 // through Chorus. It can wake either the managed Architect or the user's attached one.
-func (s *Server) WakeArchitect(ctx context.Context, changeID string) error {
-	return s.wakeArchitect(ctx, fmt.Sprintf("A saved brief is ready. Call get_brief for change `%s`.", changeID))
+func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption) error {
+	return s.wakeArchitect(ctx, architectBriefMessage(changeID, adoption))
 }
 
 // WakeDesignUpdate delivers a pointer to the saved update without publishing

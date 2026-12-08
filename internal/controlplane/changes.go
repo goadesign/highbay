@@ -281,11 +281,18 @@ func (c *ControlPlane) readProjectChanges(
 	// held above, makes this look at the phase and those reads one step.
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
+	var adoption string
 	var (
 		story      storyEvaluationVersion
 		draftState *string
 	)
 	if initializing == nil {
+		if !hasSavedWorkspaceDesign(records) {
+			adoption, err = c.adoptionVersion(ctx)
+			if err != nil {
+				return nil, err
+			}
+		}
 		_, err = c.resolvePromotion(ctx)
 		if err != nil {
 			span.RecordError(err)
@@ -348,12 +355,16 @@ func (c *ControlPlane) readProjectChanges(
 		return nil, errors.New("list changes: saved diagram layout could not be read")
 	}
 	designing := make([]*genhighbay.DesigningChange, 0, len(briefs.pending))
+	deliveries := make(map[string]*briefDelivery)
 	briefOutcomes := make(map[string]int64)
 	for _, brief := range briefs.pending {
 		designing = append(designing, &genhighbay.DesigningChange{
 			ChangeID: brief.ChangeID, Summary: briefSummary(brief.Brief),
 			SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
 		})
+		if brief.Delivery != nil {
+			deliveries[brief.ChangeID] = brief.Delivery
+		}
 		if brief.Outcomes != nil {
 			briefOutcomes[brief.ChangeID] = brief.Outcomes.Revision
 		}
@@ -407,7 +418,9 @@ func (c *ControlPlane) readProjectChanges(
 		}
 	}
 	raw, err := json.Marshal(struct {
+		Adoption           string                                  `json:"adoption,omitempty"`
 		Designing          []*genhighbay.DesigningChange           `json:"designing"`
+		Deliveries         map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
 		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
 		Changes            []*genhighbay.ChangeSummary             `json:"changes"`
 		Builds             []string                                `json:"builds"`
@@ -428,7 +441,7 @@ func (c *ControlPlane) readProjectChanges(
 		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{adoption, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
@@ -437,6 +450,9 @@ func (c *ControlPlane) readProjectChanges(
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
+	for _, pending := range designing {
+		pending.Delivery = deliveries[pending.ChangeID].result()
+	}
 	list := &genhighbay.ChangeList{
 		Changes:           items,
 		Designing:         designing,

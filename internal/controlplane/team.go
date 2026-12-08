@@ -52,7 +52,7 @@ type (
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
-		WakeArchitect(context.Context, string) error
+		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
 		// WakeDesignUpdate tells the Architect which change has a pending Design update.
 		WakeDesignUpdate(context.Context, string) error
 		// PrepareAgentChoices validates preferences against installed clients.

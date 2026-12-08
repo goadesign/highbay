@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 type (
@@ -105,19 +105,22 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 	}
 	if statusOK && len(statusOut) > 0 {
 		snap.Baseline.Dirty = true
-		targetGoMod := "go.mod"
-		if prefix != "" {
-			targetGoMod = prefix + "/go.mod"
-		}
-		for _, rec := range bytes.Split([]byte(statusOut), []byte{0}) {
+		for rec := range strings.SplitSeq(statusOut, "\x00") {
 			if len(rec) < 4 {
 				continue
 			}
 			// Porcelain -z format: "XY <path>".
-			p := string(rec[3:])
-			if p == targetGoMod {
+			p := rec[3:]
+			if prefix != "" {
+				var inside bool
+				p, inside = strings.CutPrefix(p, prefix+"/")
+				if !inside {
+					continue
+				}
+			}
+			snap.Baseline.ChangedPaths = append(snap.Baseline.ChangedPaths, p)
+			if p == "go.mod" {
 				snap.Baseline.UncommittedGoMod = true
-				break
 			}
 		}
 	}
@@ -241,7 +244,7 @@ func readGitBlobs(
 
 	gitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := newGitCommand(gitCtx, gitRoot, "cat-file", "--batch")
+	cmd := gitread.Command(gitCtx, gitRoot, "cat-file", "--batch")
 	var stdin bytes.Buffer
 	for _, id := range unique {
 		stdin.WriteString(id)
@@ -318,7 +321,7 @@ func gitStdout(
 ) (string, bool, error) {
 	gitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := newGitCommand(gitCtx, dir, args...)
+	cmd := gitread.Command(gitCtx, dir, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -337,30 +340,6 @@ func gitStdout(
 		return "", false, nil
 	}
 	return "", false, fmt.Errorf("run git %s in %s: %w", strings.Join(args, " "), dir, err)
-}
-
-// newGitCommand builds a non-interactive read-only Git command with GIT_*
-// overrides stripped and hooks/fsmonitor disabled so repository config cannot
-// execute host commands or hijack discovery.
-func newGitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	baseArgs := []string{
-		"-C", dir,
-		"--no-optional-locks",
-		"--no-replace-objects",
-		"--no-lazy-fetch",
-		"--literal-pathspecs",
-		"-c", "core.hooksPath=/dev/null",
-		"-c", "core.fsmonitor=false",
-	}
-	cmd := exec.CommandContext(ctx, "git", append(baseArgs, args...)...)
-	env := make([]string, 0, len(os.Environ())+3)
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") {
-			env = append(env, kv)
-		}
-	}
-	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=C")
-	return cmd
 }
 
 // parseLsTreeZ decodes NUL-delimited `git ls-tree -z` records into gitEntry values.
