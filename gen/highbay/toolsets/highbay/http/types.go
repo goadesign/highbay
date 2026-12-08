@@ -2671,6 +2671,8 @@ type (
 	DesignUpdateObstacleOpenedQuestionTransport struct {
 		// Identifier of the question on this change.
 		QuestionID *string `json:"question_id"`
+		// Plain-English question the person needs to answer.
+		Prompt *string `json:"prompt"`
 	}
 	// DesignUpdatePendingTransport is the internal JSON transport type for DesignUpdatePendingTransport.
 	// It lives in the toolset-local http package and is used only for JSON

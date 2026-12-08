@@ -110,21 +110,29 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	if err := p.Attention.Validate(); err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	var attention genhighbay.DesignUpdateObstacle
-	if question, ok := p.Attention.AsOpenedQuestion(); ok {
-		attention = genhighbay.NewDesignUpdateObstacleOpenedQuestion(&genhighbay.DesignUpdateObstacleBranchOpenedQuestion{QuestionID: question.QuestionID})
-	} else {
-		refusal, _ := p.Attention.AsCannotApply()
-		attention = genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{Reason: refusal.Reason})
-	}
 	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision storedRevision) error {
 		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
 			update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 			return genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
 		}
-		if question, ok := attention.AsOpenedQuestion(); ok &&
-			(revision.systemEval == nil || findDecision(revision.systemEval.Decisions, question.QuestionID) == nil) {
-			return genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
+		var attention genhighbay.DesignUpdateObstacle
+		if question, ok := p.Attention.AsOpenedQuestion(); ok {
+			var found *genhighbay.StudioDecision
+			if revision.systemEval != nil {
+				found = findDecision(revision.systemEval.Decisions, question.QuestionID)
+			}
+			if found == nil {
+				return genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
+			}
+			attention = genhighbay.NewDesignUpdateObstacleOpenedQuestion(&genhighbay.DesignUpdateObstacleBranchOpenedQuestion{
+				QuestionID: found.Key,
+				Prompt:     found.Prompt,
+			})
+		} else {
+			refusal, _ := p.Attention.AsCannotApply()
+			attention = genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
+				Reason: refusal.Reason,
+			})
 		}
 		update.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{Attention: attention})
 		return nil

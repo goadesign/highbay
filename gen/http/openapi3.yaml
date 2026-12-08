@@ -14514,7 +14514,8 @@ paths:
                                 status:
                                     attention:
                                         kind: opened_question
-                                        question_id: Numquam molestiae quia.
+                                        prompt: f
+                                        question_id: y07
                                     state: needs_attention
                                 update_id: Sed ea aut sequi.
                 "403":
@@ -54944,15 +54945,23 @@ components:
                                             type: string
                                             enum:
                                                 - opened_question
+                                        prompt:
+                                            type: string
+                                            description: Plain-English question the person needs to answer.
+                                            example: "393"
+                                            minLength: 1
                                         question_id:
                                             type: string
                                             description: Identifier of the question on this change.
-                                            example: Ipsa cum dignissimos.
+                                            example: a
+                                            minLength: 1
                                       description: The Architect opened a question the person must answer before the edit can proceed.
                                       example:
-                                        question_id: Ipsa cum dignissimos.
+                                        prompt: "393"
+                                        question_id: a
                                       required:
                                         - question_id
+                                        - prompt
                                         - kind
                                     - type: object
                                       properties:

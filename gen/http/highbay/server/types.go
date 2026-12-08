@@ -9681,6 +9681,8 @@ type DesignUpdateObstacleConflictResponseBody struct {
 type DesignUpdateObstacleOpenedQuestionResponseBody struct {
 	// Identifier of the question on this change.
 	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 }
 
 // DesignUpdateObstacleCannotApplyResponseBody is used to define fields on

@@ -15397,12 +15397,19 @@ definitions:
                                         type: string
                                         enum:
                                             - opened_question
+                                    prompt:
+                                        type: string
+                                        description: Plain-English question the person needs to answer.
+                                        example: "393"
+                                        minLength: 1
                                     question_id:
                                         type: string
                                         description: Identifier of the question on this change.
-                                        example: Ipsa cum dignissimos.
+                                        example: a
+                                        minLength: 1
                                   required:
                                     - question_id
+                                    - prompt
                                     - kind
                                 - type: object
                                   properties:

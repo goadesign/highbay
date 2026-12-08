@@ -9681,6 +9681,8 @@ type DesignUpdateObstacleConflictResponseBody struct {
 type DesignUpdateObstacleOpenedQuestionResponseBody struct {
 	// Identifier of the question on this change.
 	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
 }
 
 // DesignUpdateObstacleCannotApplyResponseBody is used to define fields on
@@ -43269,6 +43271,19 @@ func ValidateDesignUpdateObstacleOpenedQuestionResponseBody(body *DesignUpdateOb
 	if body.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
 	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Prompt != nil {
+		if utf8.RuneCountInString(*body.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *body.Prompt, utf8.RuneCountInString(*body.Prompt), 1, true))
+		}
+	}
 	return
 }
 
@@ -43278,6 +43293,19 @@ func ValidateDesignUpdateObstacleOpenedQuestionResponseBody(body *DesignUpdateOb
 func validateDesignUpdateObstacleOpenedQuestionResponseBody(body *DesignUpdateObstacleOpenedQuestionResponseBody, path string) (err error) {
 	if body.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
+	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", path))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Prompt != nil {
+		if utf8.RuneCountInString(*body.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".prompt", *body.Prompt, utf8.RuneCountInString(*body.Prompt), 1, true))
+		}
 	}
 	return
 }

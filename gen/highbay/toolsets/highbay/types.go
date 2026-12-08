@@ -2254,6 +2254,8 @@ type (
 	DesignUpdateObstacleOpenedQuestion = struct {
 		// Identifier of the question on this change.
 		QuestionID string
+		// Plain-English question the person needs to answer.
+		Prompt string
 	}
 	// DesignUpdatePending is a nested type used by the generated JSON contract.
 	DesignUpdatePending = struct {

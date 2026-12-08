@@ -1668,7 +1668,9 @@ accepted input and exact assignment. It evaluates the result with
 `refresh_story` and publishes through `revise_change` with the assignment's
 `update_id` as `design_update_id`. When an existing Decision or a constraint
 blocks the edit, `report_design_update_attention` keeps that update at the
-head of the queue until the person responds or cancels it.
+head of the queue until the person responds or cancels it, storing the
+decision's `question_id` and plain-English `prompt` (or the constraint's
+`reason`) on the saved update row.
 
 #### `submit_design_review`
 
