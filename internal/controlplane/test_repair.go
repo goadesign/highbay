@@ -362,7 +362,7 @@ func (c *ControlPlane) readTestRepairOverview(ctx context.Context) (*genhighbay.
 func (c *ControlPlane) repairWorkerAction(
 	ctx context.Context, repair testRepairRecord,
 ) (genhighbay.RepairWorkerAction, error) {
-	action := c.repositoryWorkerAction(CallerTestRepair, repair.workerHandle(), repair.State)
+	action := c.repositoryWorkerAction(CallerTestRepair, repair.workerHandle(), string(repair.State))
 	if action == "none" {
 		return "none", nil
 	}
