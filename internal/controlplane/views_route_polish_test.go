@@ -161,8 +161,8 @@ page.$("#highbay-workspace-view").scrollTop = 180;
 page.$("main").scrollTop = 140;
 
 await control(origin, "act", { key: "propose" });
-const cta = await until(() => page.$$("main button").find((btn) => btn.textContent.trim() === "Answer 1 question"),
-  "the first proposal did not expose the primary Answer 1 question button");
+const cta = await until(() => page.$$("main button").find((btn) => btn.textContent.trim() === "Answer"),
+  "the first proposal did not expose the primary Answer button");
 expect(page.doc.documentElement.scrollTop === 0 &&
   page.$("#highbay-workspace-view").scrollTop === 0 &&
   page.$("main").scrollTop === 0,
