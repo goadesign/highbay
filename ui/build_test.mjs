@@ -878,4 +878,43 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(nonGoHtml.includes("Unsupported folder"));
   assert.ok(nonGoHtml.includes("Check again"));
   assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+
+  // When an inline service picker is visible, AdoptionPanel omits the duplicate
+  // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
+  const compactPanelHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: commitA,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/orders"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
+      },
+      next: "run_baseline",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    hideServiceNotice: true,
+    placement: "below",
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
+  assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
+  assert.ok(compactPanelHtml.includes("Not checked"));
+
+  const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
+    mainPackages: ["cmd/orders"],
+    value: undefined,
+    disabled: false,
+    omitHeading: true,
+    embedded: true,
+    onChange: () => {},
+  }));
+  assert.equal(embeddedPickerHtml.includes("Choose what Highbay should design"), false, "omitHeading must not repeat the page heading");
+  assert.ok(embeddedPickerHtml.includes('data-embedded="true"'));
 });

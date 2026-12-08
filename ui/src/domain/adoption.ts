@@ -153,7 +153,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary {
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? "Create an initial Git commit before running baseline tests."
-        : `Highbay runs GOWORK=off go test ./... on commit ${currentShort} before the Architect starts designing.`,
+        : `Highbay runs GOWORK=off go test ./... on commit ${currentShort} when you start designing, or you can check it now.`,
       stale: false,
     };
   }
@@ -173,7 +173,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary {
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? prior
-        : `${prior} Run baseline tests on current commit ${currentShort} before starting.`,
+        : `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`,
       stale: true,
     };
   }

@@ -21,8 +21,8 @@ import {
   renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
-  isUnblockedNewWorkspace, isUnsupportedRepository, needsServiceChoice,
-  resolveServiceSelection, type AdoptionService,
+  canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
+  needsServiceChoice, resolveServiceSelection, type AdoptionService,
 } from "./domain/adoption";
 import type { AgentRole } from "./domain/roles";
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
@@ -162,7 +162,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const { team, waiting } = workspace;
   const workspaceAdoption = workspace.adoption;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
-  const renderAdoptionPanel = (primaryBaselineAction: boolean) =>
+  const adoptionLeadsHome = workspaceAdoption !== undefined &&
+    (workspaceAdoption.next === "resolve_findings" || workspaceAdoption.next === "fix_tests");
+  const renderAdoptionPanel = (
+    primaryBaselineAction: boolean,
+    options?: { hideServiceNotice?: boolean; placement?: "above" | "below" },
+  ) =>
     showAdoptionPanel ? (
       <AdoptionPanel
         adoption={workspaceAdoption}
@@ -170,6 +175,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         startingBaseline={adoption.state.startingBaseline}
         baselineError={adoption.state.baselineError}
         primaryBaselineAction={primaryBaselineAction}
+        hideServiceNotice={options?.hideServiceNotice}
+        placement={options?.placement}
         onRunBaseline={(commit) => void adoption.runBaseline(commit)}
         onOpenOutput={(opID) => adoption.openOutput(opID)}
         onRefresh={onRefresh}
@@ -245,11 +252,17 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       run: () => onUpdateBuild({ operation: "run_checks_again", payload: { target_id: merge.id } }),
       disabled: buildBusy || missingAgreementTitle,
     }));
+    const homeShowsServiceChoice = !adoptionLeadsHome &&
+      canStartRepositoryBrief(workspaceAdoption) && needsServiceChoice(workspaceAdoption);
     return (
       <ProjectHome
         projectName={projectName}
         workspace={workspace}
-        adoptionPanel={renderAdoptionPanel(false)}
+        adoptionFirst={adoptionLeadsHome}
+        adoptionPanel={renderAdoptionPanel(false, {
+          hideServiceNotice: homeShowsServiceChoice,
+          placement: adoptionLeadsHome ? "above" : "below",
+        })}
         composer={isUnsupportedRepository(workspaceAdoption) ? null : composer}
         onNavigate={onNavigate}
         build={build}
@@ -899,17 +912,24 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
       : undefined;
     const canStartSaved = briefRecord.action === "start" && currentCommit !== undefined;
+    const staleSavedBrief = briefRecord.delivery !== undefined && currentCommit !== undefined &&
+      briefRecord.delivery.commit !== currentCommit;
     return (
       <BriefView
         key={changeID}
         brief={briefRecord}
         adoption={workspaceAdoption}
-        adoptionPanel={renderAdoptionPanel(!canStartSaved)}
+        adoptionPanel={renderAdoptionPanel(!canStartSaved, {
+          hideServiceNotice: showSavedService,
+          placement: canStartSaved ? "below" : "above",
+        })}
         savedServiceSelector={showSavedService && workspaceAdoption !== undefined ? (
           <ServiceChoiceSection
             mainPackages={workspaceAdoption.repository.main_packages}
             value={chosenSavedService}
             disabled={disabled || subjectError !== null || startingSavedBrief}
+            omitHeading={!staleSavedBrief}
+            embedded
             onChange={(service) => onChangeSavedService(changeID, service)}
           />
         ) : undefined}

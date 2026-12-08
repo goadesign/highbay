@@ -182,16 +182,16 @@ export function BriefView({
             <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
           </p>
         ) : null}
-        {waitingOnAdoption ? adoptionPanel : null}
+        {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
-            <p>
-              {staleDelivery
-                ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
-                : needsServiceChoice(adoption)
-                  ? <>Choose what Highbay should design for commit <code>{currentCommitShort}</code>, then start design.</>
+            {savedServiceSelector === undefined ? (
+              <p>
+                {staleDelivery
+                  ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
                   : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
-            </p>
+              </p>
+            ) : null}
             {savedServiceSelector}
             <Button
               variant="primary"
@@ -203,6 +203,7 @@ export function BriefView({
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
         ) : null}
+        {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
         {offline || waitingOnAdoption ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {direction !== undefined && !canStartSaved ? (
           <>

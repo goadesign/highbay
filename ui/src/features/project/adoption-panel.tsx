@@ -16,6 +16,8 @@ interface AdoptionPanelProps {
   startingBaseline: boolean;
   baselineError: string | null;
   primaryBaselineAction?: boolean;
+  hideServiceNotice?: boolean;
+  placement?: "above" | "below";
   onRunBaseline: (commit: string) => void;
   onOpenOutput: (opID: string) => void;
   onRefresh: () => void;
@@ -29,6 +31,8 @@ export function AdoptionPanel({
   startingBaseline,
   baselineError,
   primaryBaselineAction = false,
+  hideServiceNotice = false,
+  placement = "above",
   onRunBaseline,
   onOpenOutput,
   onRefresh,
@@ -38,6 +42,9 @@ export function AdoptionPanel({
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
+  const findings = hideServiceNotice
+    ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint")
+    : repository.findings;
   const summary = showBaseline ? baselineSummary(adoption) : null;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
   const baselineButtonLabel = startingBaseline
@@ -50,7 +57,11 @@ export function AdoptionPanel({
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "";
 
   return (
-    <section className="adoption-card" aria-label="Repository readiness">
+    <section
+      className="adoption-card"
+      data-placement={placement === "below" ? "below" : undefined}
+      aria-label="Repository readiness"
+    >
       <header className="adoption-head">
         <div className="adoption-title">
           <h2>{repositoryClassLabel(repository.class)}</h2>
@@ -60,12 +71,12 @@ export function AdoptionPanel({
             {repository.dirty ? <span>Uncommitted changes</span> : null}
           </div>
         </div>
-        <Badge variant={headBadge.variant}>{headBadge.label}</Badge>
+        {showBaseline ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>
 
-      {repository.findings.length > 0 ? (
+      {findings.length > 0 ? (
         <ul className="adoption-findings" aria-label="Repository findings">
-          {repository.findings.map((finding) => {
+          {findings.map((finding) => {
             const badge = findingBadge(finding.severity);
             return (
               <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
@@ -129,6 +140,8 @@ interface ServiceChoiceSectionProps {
   mainPackages: readonly string[];
   value: AdoptionService | undefined;
   disabled: boolean;
+  omitHeading?: boolean;
+  embedded?: boolean;
   onChange: (next: AdoptionService) => void;
 }
 
@@ -136,13 +149,15 @@ interface ServiceChoiceSectionProps {
 // package or adding a new Goa service when no serving entrypoint was detected.
 // A pure library with zero main packages shows the direct new-service scope
 // with no empty dropdown or dead second option.
-export function ServiceChoiceSection({ mainPackages, value, disabled, onChange }: ServiceChoiceSectionProps) {
+export function ServiceChoiceSection({
+  mainPackages, value, disabled, omitHeading = false, embedded = false, onChange,
+}: ServiceChoiceSectionProps) {
   const pickerID = useId();
   if (mainPackages.length === 0) {
     return (
-      <div className="adoption-service" role="region" aria-label="Service target">
+      <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Service target">
         <div className="adoption-service-head">
-          <strong>Add a new service around this module</strong>
+          {omitHeading ? null : <strong>Add a new service around this module</strong>}
           <p>No existing server or worker entrypoint was detected in this Go module. Highbay will add a new Goa service for your request.</p>
         </div>
       </div>
@@ -157,9 +172,9 @@ export function ServiceChoiceSection({ mainPackages, value, disabled, onChange }
   }));
 
   return (
-    <div className="adoption-service" role="region" aria-label="Service target">
+    <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Service target">
       <div className="adoption-service-head">
-        <strong>Choose what Highbay should design</strong>
+        {omitHeading ? null : <strong>Choose what Highbay should design</strong>}
         <p>No server or worker entrypoint was detected automatically. Pick an existing main package to adopt, or add a new Goa service.</p>
       </div>
       <PillSwitch

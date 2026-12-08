@@ -71,6 +71,7 @@ interface ProjectHomeProps {
   projectName: string;
   workspace: WorkspaceOverview;
   adoptionPanel?: React.ReactNode;
+  adoptionFirst?: boolean;
   composer: React.ReactNode;
   build: React.ReactNode;
   setAside: React.ReactNode;
@@ -93,15 +94,16 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
 ];
 
 // ProjectHome shows bands only when they contain real work.
-export function ProjectHome({ projectName, workspace, adoptionPanel, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
+export function ProjectHome({ projectName, workspace, adoptionPanel, adoptionFirst = true, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
   if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
     workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
     return (
       <WorkspaceStage layout="solo" view="start">
         <div className="workspace-first">
           {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
-          {adoptionPanel}
+          {adoptionFirst ? adoptionPanel : null}
           {composer}
+          {adoptionFirst ? null : adoptionPanel}
         </div>
       </WorkspaceStage>
     );
@@ -120,7 +122,7 @@ export function ProjectHome({ projectName, workspace, adoptionPanel, composer, b
           </nav>
         )}
       </header>
-      {adoptionPanel}
+      {adoptionFirst ? adoptionPanel : null}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>
@@ -135,6 +137,7 @@ export function ProjectHome({ projectName, workspace, adoptionPanel, composer, b
       </section>}
       {build}
       {composer === null ? null : <section className="project-composer-card">{composer}</section>}
+      {adoptionFirst ? null : adoptionPanel}
       {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section className="project-band" aria-label="Merged">
         <h2>Merged</h2>
         {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}
