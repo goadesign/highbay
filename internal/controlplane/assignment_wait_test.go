@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -17,8 +18,7 @@ import (
 
 // TestAssignmentWaitReturnsTheListAndItsVersion follows both roles' waits
 // through an open build: the first call returns the list at once with the
-// hash of its encoding, an unchanged list ends the bounded wait with the same
-// version, and dropping the build ends an open wait with the empty list.
+// hash of its encoding, and dropping the build ends a wait with the empty list.
 func TestAssignmentWaitReturnsTheListAndItsVersion(t *testing.T) {
 	type wait struct {
 		// assignments is how many assignments the wait returned.
@@ -96,16 +96,7 @@ func TestAssignmentWaitReturnsTheListAndItsVersion(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, first, again)
 
-			// An unchanged list ends the bounded wait with the same version.
-			cp.assignmentWait = 40 * time.Millisecond
-			begun := time.Now()
-			unchanged, err := role.wait(cp, t.Context(), &first.version)
-			require.NoError(t, err)
-			assert.Equal(t, first, unchanged)
-			assert.GreaterOrEqual(t, time.Since(begun), 40*time.Millisecond)
-
 			// A caller that goes away ends its wait with its context's error.
-			cp.assignmentWait = time.Minute
 			gone, cancel := context.WithCancel(t.Context())
 			cancel()
 			_, err = role.wait(cp, gone, &first.version)
@@ -180,56 +171,67 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 	}
 }
 
-// TestAssignmentWaitBoundsASlowRead holds the workspace so the list read
-// cannot finish, as a long operation on the workspace does: a wait that
-// already has a list returns it unchanged when its bounded wait ends, and a
-// wait whose first read never finishes fails then, instead of either
-// waiting for the workspace.
+// TestAssignmentWaitBoundsASlowRead verifies the deadline shared by both
+// assignment waits. When a read is still running at the deadline, the waiter
+// cancels it and returns the previous list if available, or a retryable error
+// if the first read never finished.
 func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
-	cp := newBuildControlPlane(t, Options{})
-	agreed := confirmAgreedTerms(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, agreed)
-	makeBuildFixtureBuilderCopy(t, cp)
-	cp.assignmentWait, cp.assignmentPoll = time.Minute, 5*time.Millisecond
-	first, err := cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{})
-	require.NoError(t, err)
-
-	cp.assignmentWait = 400 * time.Millisecond
-	done := make(chan *genhighbay.BuilderAssignmentWait, 1)
-	failed := make(chan error, 1)
-	go func() {
-		got, err := cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{SinceVersion: &first.Version})
-		if err != nil {
-			failed <- err
-			return
-		}
-		done <- got
-	}()
-	time.Sleep(100 * time.Millisecond)
-	cp.workspaceMu.Lock()
-	held := true
-	defer func() {
-		if held {
-			cp.workspaceMu.Unlock()
-		}
-	}()
-	select {
-	case got := <-done:
-		assert.Equal(t, first.Version, got.Version, "the list read before the workspace was taken")
-	case err := <-failed:
-		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("the wait waited for the workspace past its bound")
+	const wait = 40 * time.Millisecond
+	const assignment = "the current assignment list"
+	sum := sha256.Sum256([]byte(assignment))
+	since := hex.EncodeToString(sum[:])
+	for _, scenario := range []struct {
+		// name describes whether there is a list to return at the deadline.
+		name string
+		// firstRead lets the first read finish before holding the next one open.
+		firstRead bool
+		// readCount is the number of reads started by the deadline.
+		readCount int
+	}{
+		{name: "first read finishes", firstRead: true, readCount: 2},
+		{name: "first read stalls", readCount: 1},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cp := &ControlPlane{
+					serverCtx:      t.Context(),
+					assignmentWait: wait,
+					assignmentPoll: 5 * time.Millisecond,
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), 2*wait)
+				defer cancel()
+				reads := 0
+				var readErr error
+				begun := time.Now()
+				list, version, changed, err := waitForAssignments(ctx, cp, &since,
+					func(ctx context.Context) (string, error) {
+						reads++
+						if scenario.firstRead && reads == 1 {
+							return assignment, nil
+						}
+						<-ctx.Done()
+						readErr = ctx.Err()
+						return "", readErr
+					},
+					func(list string) ([]byte, error) { return []byte(list), nil },
+				)
+				assert.Equal(t, wait, time.Since(begun))
+				assert.False(t, changed)
+				synctest.Wait()
+				assert.Equal(t, scenario.readCount, reads)
+				assert.ErrorIs(t, readErr, context.Canceled)
+				if scenario.firstRead {
+					require.NoError(t, err)
+					assert.Equal(t, assignment, list)
+					assert.Equal(t, since, version)
+					return
+				}
+				require.ErrorContains(t, err, "the read did not finish in time")
+				assert.Empty(t, list)
+				assert.Empty(t, version)
+			})
+		})
 	}
-
-	// A first read that cannot finish fails at the bound.
-	cp.assignmentWait = 100 * time.Millisecond
-	begun := time.Now()
-	_, err = cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{})
-	require.ErrorContains(t, err, "the read did not finish in time")
-	assert.Less(t, time.Since(begun), 5*time.Second)
-	cp.workspaceMu.Unlock()
-	held = false
 }
 
 // TestTestWriterWaitEndsOnEachVerdict follows a test writer's wait through
