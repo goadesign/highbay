@@ -125,7 +125,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (chat.ok) {
       state.conversation = chat.result;
       state.readConversationVersion = observed;
-      state.channelReadError = state.conversation.chorus_status === "unavailable" ? "Project channel is offline." : null;
+      state.channelReadError = state.conversation.chorus_status === "unavailable"
+        ? "Project channel is offline. Run highbay up in your terminal. Your unsent message is kept."
+        : null;
     } else {
       state.channelReadError = chat.message;
     }

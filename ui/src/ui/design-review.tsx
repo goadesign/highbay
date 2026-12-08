@@ -88,7 +88,7 @@ export function QuestionCard({
     }}>
       {progress !== undefined
         ? <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
-        : answer === undefined ? <p className="ui-question-turn">Decision needed</p> : null}
+        : null}
       <h2 id={id}>{question}</h2>
       {explanation ? <p className="ui-question-sub">{explanation}</p> : null}
       {answer === undefined ? null : <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>}

@@ -133,7 +133,7 @@ export function createSessionController(host: SessionControllerHost) {
         state.updateProgress = {
           kind: "restart_failed",
           targetVersion: target,
-          message: "Highbay is still restarting. Check again in a moment.",
+          message: `Highbay ${target.startsWith("v") ? target : `v${target}`} was installed. The server did not answer before the restart check timed out.`,
         };
       }
     } finally {

@@ -50,7 +50,6 @@ export function ProposalView({
   const [checksOpen, setChecksOpen] = useState(false);
   const [answersOpen, setAnswersOpen] = useState(false);
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
-  const [allQuestionsOpen, setAllQuestionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
   const decision = snapshot.decisions.find((item) => item.key === decisionKey);
   const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
@@ -153,7 +152,7 @@ export function ProposalView({
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>Continue with the design you already agreed to.</p>
     </ModalDialog>
-    <ModalDialog id="workspace-review-record" open={reviewOpen} title="Review record" onClose={() => setReviewOpen(false)}>
+    <ModalDialog id="workspace-review-record" open={reviewOpen} title="Independent review" onClose={() => setReviewOpen(false)}>
       {findings.length > 0 ? (
         <Ledger label="Review record">
           {findings.map((item) => (
@@ -178,7 +177,8 @@ export function ProposalView({
       ) : snapshot.skeptic_status === "reviewed" ? <p>The Skeptic reviewed this proposal and found no issues.</p>
         : <p>The independent review has yet to report on this proposal.</p>}
     </ModalDialog>
-    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title="Answers" onClose={() => setAnswersOpen(false)}>
+    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title="Your answers" onClose={() => setAnswersOpen(false)}>
+      <p className="overview-status">Changing an answer updates the proposal.</p>
       <Ledger label="Recorded answers">
         {answered.map((item) => (
           <LedgerRow key={item.key} correction={{ label: "Edit answer: " + item.text, disabled, onClick: () => {
@@ -191,7 +191,10 @@ export function ProposalView({
         ))}
       </Ledger>
     </ModalDialog>
-    <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="Assumptions" onClose={() => setAssumptionsOpen(false)}>
+    <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="What the Architect assumed" onClose={() => setAssumptionsOpen(false)}>
+      <p className="overview-status">
+        {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your brief leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
+      </p>
       <Ledger label="Design assumptions">
         {assumptions.map((item) => (
           <LedgerRow key={item.key} correction={{ label: "Correct " + item.text, disabled, onClick: () => {
@@ -267,13 +270,16 @@ export function ProposalView({
   }
 
   const walkLeads = canAgree && readyToWalk && !agreement.prominent;
+  const agreementReassurance = !canAgree
+    ? undefined
+    : replacingBuild
+      ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again."
+      : walkFlows.length === 0
+        ? "Agrees to this proposal and its design doc. You can pause the build at any time. Building deploys nothing."
+        : "Agreeing starts the build from this proposal and its design doc (deploys nothing).";
   const agreementBlock = (
     <ProposalAgreement {...agreement}
-      reassurance={canAgree
-        ? walkLeads
-          ? "Walk the flows first, or agree and build now. You can pause the build at any time. Building deploys nothing."
-          : "Agrees to the proposal as shown. You can pause the build at any time. Building deploys nothing."
-        : undefined}
+      reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
@@ -344,7 +350,7 @@ export function ProposalView({
           <section className="proposal-section">
             <h2>Design questions</h2>
             <Ledger label="Design questions">
-              {(allQuestionsOpen || unanswered.length <= 5 ? unanswered : unanswered.slice(0, 5)).map((item, index) => (
+              {unanswered.map((item, index) => (
                 <LedgerRow key={item.key} index={index + 1}>
                   <div className="proposal-question-row">
                     <LinkButton variant="quiet" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
@@ -353,13 +359,6 @@ export function ProposalView({
                 </LedgerRow>
               ))}
             </Ledger>
-            {unanswered.length > 5 ? (
-              <div>
-                <Button variant="ghost" onClick={() => setAllQuestionsOpen(!allQuestionsOpen)}>
-                  {allQuestionsOpen ? "Show fewer questions" : `Show all ${unanswered.length} questions`}
-                </Button>
-              </div>
-            ) : null}
           </section>
         ) : null}
         {architectPending.length > 0 ? (
@@ -428,7 +427,7 @@ export function ProposalView({
           </section>
         )}
       </StageLead>
-      <StageRail label="Submitted brief">
+      <StageRail title="Your brief" label="Submitted brief">
         {original}
       </StageRail>
       {modals}
@@ -466,7 +465,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
           <section className="proposal-section" aria-label="Cases to check">
             <div className="walk-section-head">
               <h2>Cases to check</h2>
-              <p>Examples from the proposal where a branch or an assumption changes what happens.</p>
+              <p>The Architect chose examples from the proposal where a branch or an assumption changes what happens.</p>
             </div>
             <div className="walk-cases-list">
               {caseFlows.map((item) => {
@@ -508,7 +507,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
         )}
         <section className="proposal-section" aria-label="Flows">
           <div className="walk-section-head">
-            <h2>Flows <small>{flows.length}</small></h2>
+            <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
           </div>
           <div className="overview-lanes" aria-label="Flows">
             {flows.map((item) => (
@@ -524,7 +523,11 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
           </div>
           {unchanged.length === 0 ? null : <div className="walk-unchanged">
             <Button variant="ghost" aria-controls="proposal-unchanged-flows" aria-expanded={showUnchanged}
-              onClick={() => setShowUnchanged(!showUnchanged)}>{showUnchanged ? "Hide unchanged" : "Show unchanged"}</Button>
+              onClick={() => setShowUnchanged(!showUnchanged)}>
+              {showUnchanged
+                ? "Hide unchanged"
+                : `${unchanged.length} unchanged ${unchanged.length === 1 ? "flow" : "flows"} · Show unchanged`}
+            </Button>
             <div hidden={!showUnchanged} id="proposal-unchanged-flows">
               <Ledger label="Unchanged flows">
                 {unchanged.map(({ key, title }) => <LedgerRow key={key}>
@@ -599,7 +602,12 @@ function ProposalFlow({ flow, disabled, onCorrect }: {
 // formatChangedDocTitle turns raw design markdown paths into plain document titles.
 function formatChangedDocTitle(title: string): string {
   if (!title.startsWith("docs/design/") || !title.endsWith(".md")) return title;
-  const stem = title.slice(title.lastIndexOf("/") + 1, -".md".length).replace(/[-_]+/g, " ").trim();
-  if (stem === "" || stem === "index") return "Design doc";
-  return stem.charAt(0).toUpperCase() + stem.slice(1);
+  const relative = title.slice("docs/design/".length, -".md".length)
+    .split("/")
+    .filter((part) => part !== "" && part !== "index")
+    .join(" ")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  if (relative === "") return "Design doc";
+  return relative.charAt(0).toUpperCase() + relative.slice(1);
 }

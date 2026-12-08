@@ -46,7 +46,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
     { label: "Contracts", view: { kind: "contracts" } },
     { label: "Design doc", view: { kind: "document" } },
   ];
-  if (snapshot.compared_with !== "none") navigation.push({ label: "Before & after", view: { kind: "changes" } });
+  if (snapshot.compared_with !== "none") navigation.push({ label: "Before and after", view: { kind: "changes" } });
   const selectedFlow = position.kind === "overview" ? snapshot.flows.find((flow) => flow.key === position.flowKey) : undefined;
   const path = selectedFlow === undefined ? undefined : designPath(selectedFlow, snapshot.trace_ticks);
   return <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
@@ -118,7 +118,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
           <div className="overview-pane">
             <div className="overview-pane-head">
               <h2>{selectedFlow === undefined ? "Architecture" : selectedFlow.title}</h2>
-              <WorkspaceLink variant="quiet" address={address({ kind: "architecture" })} onNavigate={onNavigate}>Open architecture <Icon name="arrow" /></WorkspaceLink>
+              <WorkspaceLink variant="quiet" address={address({ kind: "architecture" })} onNavigate={onNavigate}>Inspect in Architecture <Icon name="arrow" /></WorkspaceLink>
             </div>
             {selectedFlow?.description === undefined ? null : <p className="overview-status">{selectedFlow.description}</p>}
             <InspectArchitecture snapshot={snapshot} position={{ kind: "architecture", viewKey: selectedFlow === undefined ? undefined : snapshot.services_views[0]?.view_key }}
@@ -221,7 +221,7 @@ function layoutToDraw(saved: string, viewKey: string, draft: string | null): str
 // DesignChanges reads the bounded excerpts and comparison base supplied by Highbay.
 function DesignChanges({ changes, base }: { changes: StudioChange[]; base: string }) {
   return <section className="inspect-record">
-    <h2>Before &amp; after</h2>
+    <h2>Before and after</h2>
     {base === "" ? null : <p className="overview-status">Compared with {base}</p>}
     <Ledger label="Design changes">{changes.map((change) => <LedgerRow key={JSON.stringify([change.kind, change.parent_key, change.key])}>
       <strong>{change.title}</strong> · {change.change}

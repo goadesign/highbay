@@ -199,7 +199,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
               onNavigate={onNavigate}>Markdown</WorkspaceLink>
           )}
           {sources.length === 0 ? null : (
-            <WorkspaceLink address={view(goSource ? file : undefined, undefined, "go")} current={goSource} onNavigate={onNavigate}>Go source</WorkspaceLink>
+            <WorkspaceLink address={view(goSource ? file : undefined, undefined, "go")} current={goSource} onNavigate={onNavigate}>Goa source</WorkspaceLink>
           )}
         </nav>
         {goSource || !agreed || editing === undefined || active !== undefined ? null : (
@@ -209,7 +209,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
         )}
       </div>
       {file === undefined ? null : <div className="document-file">
-        <code>{file}</code>{editor?.actions(file)}
+        <code>{goSource ? file : file.slice(file.lastIndexOf("/") + 1)}</code>{editor?.actions(file)}
       </div>}
       {file === undefined ? null : editor?.feedback(file, jumpToEdit)}
       {text === undefined ? <p>{position.file === undefined ? "There is no design document in this evaluation." : "This file is unavailable in the selected design."}</p> : null}

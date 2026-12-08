@@ -364,15 +364,10 @@ export function bootstrapViewsPage() {
     const updated = await request(operation, payload);
     const add = action.operation === "add_to_build" ? action.payload : undefined;
     const acceptedTarget = updated.ok && "target" in updated.result ? updated.result.target : undefined;
-    let navigatedBeforeRefresh = false;
     if (owner === sessionCtrl.state.session && acceptedTarget !== undefined) {
       acceptedBuildTarget = acceptedTarget;
       acceptedBuildEpoch = refreshEpoch + 1;
       buildStartFailure = undefined;
-      if (address === before && (add !== undefined || operation === "run_checks_again")) {
-        navigate(addressForBuildTarget(acceptedTarget.agreements), null, true);
-        navigatedBeforeRefresh = true;
-      }
     }
     const refreshed = updated.ok || updated.status === 409 || (add !== undefined && updated.kind !== "session")
       ? await refresh() : false;
@@ -399,7 +394,7 @@ export function bootstrapViewsPage() {
     if (refreshed && updated.ok && operation === "set_aside_change" && hadBuild && workspace?.open_build === undefined) {
       buildOutcome = "The build ended.";
       if (address === before) navigate({ kind: "project" });
-    } else if (!navigatedBeforeRefresh && liveTarget !== undefined && address === before &&
+    } else if (liveTarget !== undefined && address === before &&
       (additionAccepted || (updated.ok && operation === "run_checks_again"))) {
       const next = addressForBuildTarget(liveTarget.agreements);
       if (workspaceURL(next) !== workspaceURL(address) || selected !== null) navigate(next);

@@ -227,7 +227,7 @@ const page = await openPage(origin, { link: input.link });
 const link = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the proposal was not listed");
 link.click();
 await until(() => page.text("main").includes("The carrier reports arrivals."), "the selected proposal's boundary report did not open");
-const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree before review finishes"),
+const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree before the review finishes"),
   "the proposal did not offer early agreement");
 early.click();
 const dialog = () => page.$('#workspace-agree-early[open]');
@@ -751,7 +751,7 @@ expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to A
   "healthy brief startup exposed a premature resend button");
 
 await control(origin, "act", { key: "record-outcomes" });
-await until(() => page.text("main h1") === "What the design should deliver", "the recorded outcomes did not appear");
+await until(() => page.text("main h1") === "What the proposal will cover", "the recorded outcomes did not appear");
 expect(page.text(".brief-activity").includes("Architect is drafting the proposal"),
   "the brief view hid who acts next after outcomes arrived");
 

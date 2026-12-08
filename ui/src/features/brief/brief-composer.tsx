@@ -54,7 +54,9 @@ export function BriefComposer({
           name="brief"
           value={draft.words}
           readOnly={disallowEditing}
-          placeholder={"Describe what it should do, who uses it, and the rules it follows. You can drop files here.\n\nFor example, email Finance a weekly list of invoices overdue by 30 days. Use the invoice rules in docs/billing.md."}
+          placeholder={first
+            ? "Describe what it should do, who uses it, and the rules it must follow. For existing systems, point the Architect to folders, docs, diagrams, or a command to run. You can drop files here.\n\nFor example, an overdue-invoice digest for our finance team. Every Monday, email unpaid invoices over 30 days past due. Never email customers directly. Invoice records live in ~/src/billing."
+            : "Describe the addition or change, and any rules it must follow. You can drop files here."}
           onChange={(event) => onWords(event.currentTarget.value)}
         />
         {filesNeedReattaching && !pending ? (

@@ -118,18 +118,20 @@ export function LaunchChoicesBox({
     const effect = installedClient(agents, choices[role])?.yolo_effect;
     if (effect !== undefined) effects.add(effect);
   }
+  const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
+  const groupPrefix = isDesignGroup ? "Design agents:" : roles.length === 1 && roles[0] === "builder" ? "Build agent:" : "Build agents:";
   const summaries = roles.flatMap((role) => {
     const choice = choices[role];
     return choice === undefined ? [] : [{
       role,
-      text: `${role === "builder" ? "Builders" : ROLE_TITLES[role]} · ${describeChoice(choice, agents)}`,
+      text: `${role === "builder" ? roles.length === 1 ? "Builder" : "Builders" : ROLE_TITLES[role]} (${describeChoice(choice, agents)})`,
     }];
   });
   return (
     <div className="model-launch">
-      {summaries.length > 0 ? summaries.map(({ role, text }) => (
-        <span className="model-launch-summary" key={role}>{text}</span>
-      )) : <span className="model-launch-summary">Coding agents</span>}
+      <span className="model-launch-summary">
+        {summaries.length > 0 ? `${groupPrefix} ${summaries.map((item) => item.text).join(" and ")}` : groupPrefix.slice(0, -1)}
+      </span>
       <Popover label="Change">
         {roles.map((role) => <AgentChoiceFields key={role} role={role} choice={choices[role]} agents={agents}
           onChange={(choice) => onChoice(role, choice)} />)}
@@ -142,7 +144,7 @@ export function LaunchChoicesBox({
         ) : null}
         {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
         <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
-          {refreshing ? "Checking installed agents…" : "Refresh installed"}
+          {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
         </Button>
       </Popover>
     </div>

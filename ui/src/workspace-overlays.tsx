@@ -207,13 +207,14 @@ export function WorkspaceOverlays({
             form="workspace-design-note-form"
             disabled={disabled || companionState.sendingDesignNote || (designNote?.words.trim() ?? "") === ""}
           >
-            {companionState.sendingDesignNote ? "Sending…" : designNote?.context.kind === "document" ? "Send question" : "Send correction"}
+            {companionState.sendingDesignNote ? "Sending…" : "Send to Architect"}
           </Button>
         }
       >
         {designNote === null ? null : (
           <>
             <blockquote>{designNote.subject}</blockquote>
+            <p className="overview-status">Sends your note to the Architect; a revised proposal comes back for review.</p>
             <form
               id="workspace-design-note-form"
               onSubmit={(event) => {

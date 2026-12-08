@@ -15,51 +15,50 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
     <div className="workspace-reference">
       <section>
         <h2>Mapping what happens (Event Storming)</h2>
-        <p>You are the domain expert (SME). You set the goals and rules. The agents work through
-          <strong> Outcomes</strong>, <strong>Flows</strong>, <strong>Backward check</strong>,
-          <strong> System boundary</strong>, and <strong>Architecture</strong> before offering a proposal.</p>
+        <p>You are the domain expert (SME): you set the goals and domain rules, while the agents work through five stages—
+          <strong>Outcomes</strong>, <strong>Flows</strong>, <strong>Backward check</strong>,
+          <strong> System boundary</strong>, and <strong>Architecture</strong>—before offering a proposal.</p>
         <dl>
           <div><dt>Outcome</dt><dd>A goal from your brief. Every complete path through a flow leads to one.
-            {outcome === undefined ? null : <em className="reference-example">In this project · {outcome.summary}</em>}
+            {outcome === undefined ? null : <em className="reference-example">In this project: “{outcome.summary}”</em>}
           </dd></div>
-          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, with named branches when conditions differ.
-            {step === undefined ? null : <em className="reference-example">In this project · {step.summary}</em>}
+          <div><dt>Flow</dt><dd>Past-tense events from trigger to outcome, plus named branches when conditions differ.
+            {step === undefined ? null : <em className="reference-example">In this project: “{step.summary}”</em>}
           </dd></div>
           <div><dt>Walk the design</dt><dd>Rehearse each flow and its cases beside the diagram before agreeing.</dd></div>
-          <div><dt>Backward check</dt><dd>Trace each condition an outcome requires to the step that covers it.</dd></div>
-          <div><dt>System boundary</dt><dd>Decide what this project handles and what other systems provide.</dd></div>
-          <div><dt>Example</dt><dd>Concrete inputs and expected results that the Tester can use to check the build.
-            {example === undefined ? null : <em className="reference-example">In this project · {example.input} → {example.expect}</em>}
+          <div><dt>Backward check</dt><dd>Every condition an outcome requires—and what covers it—so missing steps surface before building.</dd></div>
+          <div><dt>System boundary</dt><dd>What belongs inside this project versus outside systems you already run or leave out.</dd></div>
+          <div><dt>Example</dt><dd>A concrete case with inputs and expected results, used to test the build.
+            {example === undefined ? null : <em className="reference-example">In this project: “{example.input} → {example.expect}”</em>}
           </dd></div>
         </dl>
       </section>
       <section>
         <h2>Keeping boundaries clean (Domain-Driven Design)</h2>
-        <p>Architecture uses C4 diagrams to show the project as one system and the services within it.</p>
+        <p>Each project is one system (<strong>Architecture</strong>, in C4 views), split into focused services with strict boundaries.</p>
         <dl>
-          <div><dt>Data ownership</dt><dd>Each service owns its stored data. Other services use its API or event stream.
-            {service === undefined ? null : <em className="reference-example">In this project · <code>{service.service_key}</code> · {service.description}</em>}
+          <div><dt>Data ownership</dt><dd>Each service owns its stored data; others use its API or event stream instead of sharing a database.
+            {service === undefined ? null : <em className="reference-example">In this project: <code>{service.service_key}</code> · “{service.description}”</em>}
           </dd></div>
-          <div><dt>Same words everywhere</dt><dd>Terms from the brief carry through to flows, APIs, code, and tests.</dd></div>
+          <div><dt>Same words everywhere</dt><dd>Terms from your brief carry straight into flows, APIs, code, and tests.</dd></div>
         </dl>
       </section>
       <section>
-        <h2>When Highbay needs you</h2>
+        <h2>When Highbay asks you vs. handles it</h2>
         <dl>
-          <div><dt>Question</dt><dd>A choice about behavior, access, or cost. Agreement waits for your answer.</dd></div>
-          <div><dt>Assumption</dt><dd>A reversible default that lets the design proceed. You can change it before agreeing.</dd></div>
-          <div><dt>Issue</dt><dd>A bug or gap found in review or testing. Agents repair and recheck implementation issues. You decide changes to requirements.</dd></div>
+          <div><dt>Question</dt><dd>A choice your brief leaves open (behavior, access, or cost). Agreement waits until you decide.</dd></div>
+          <div><dt>Assumption</dt><dd>A safe, reversible default picked so you aren’t slowed down. Change any before agreeing.</dd></div>
+          <div><dt>Issue</dt><dd>A bug or gap caught by review or testing. Agents repair and recheck implementation issues. Anything that changes your requirements comes back to you.</dd></div>
         </dl>
       </section>
       <section>
-        <h2>What each agent does</h2>
-        <p>Open <strong>Agents</strong> to read Project channel, <code>@mention</code> an agent, or select an agent
-          with a managed terminal to open it.</p>
+        <h2>Agents (separation of duties)</h2>
+        <p>Agents coordinate in <strong>Project channel</strong>—open <strong>Agents</strong> to read along, <code>@mention</code> an agent, or open <strong>Terminals</strong>.</p>
         <dl>
-          <div><dt>Architect</dt><dd>Drafts flows, architecture, and contracts from your brief.</dd></div>
-          <div><dt>Skeptic</dt><dd>Reviews the proposal independently and reports findings to the Architect.</dd></div>
-          <div><dt>Builders</dt><dd>Each implements one service using the agreed contracts.</dd></div>
-          <div><dt>Tester</dt><dd>Writes tests independently of the Builders. Highbay runs verification.</dd></div>
+          <div><dt>Architect (A)</dt><dd>Drafts flows, architecture, and contracts from your brief.</dd></div>
+          <div><dt>Skeptic (S)</dt><dd>Reviews the proposal independently; never edits it.</dd></div>
+          <div><dt>Builders (B)</dt><dd>Implement one service each against the agreed contracts.</dd></div>
+          <div><dt>Tester (T)</dt><dd>Writes tests independently of Builders; Highbay runs verification.</dd></div>
         </dl>
       </section>
     </div>
@@ -120,8 +119,14 @@ export function ProjectHome({ projectName, workspace, composer, build, setAside,
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>
-        <ul className="workspace-rows">{workspace.designing.map((change) => <ProjectChangeRow key={change.change_id}
-          change={change} state={changeStates[change.state]} onNavigate={onNavigate} />)}</ul>
+        <ul className="workspace-rows">{workspace.designing.map((change) => {
+          const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
+          const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
+          const rowState = change.state !== "proposal"
+            ? changeStates[change.state]
+            : hasQuestion ? "Question open" : isReady ? "Ready to agree" : "Proposal";
+          return <ProjectChangeRow key={change.change_id} change={change} state={rowState} onNavigate={onNavigate} />;
+        })}</ul>
       </section>}
       {build}
       <section className="project-composer-card">{composer}</section>
@@ -219,7 +224,7 @@ export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onO
                 <strong>{request.value.summary}</strong>
                 <span className="workspace-request-detail">
                   {request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt :
-                    request.type === "verdict" ? "Verification passed" : "Awaiting review"}
+                    request.type === "verdict" ? "Verification passed" : "Ready to agree."}
                 </span>
                 <Icon name="chevron" />
               </WorkspaceLink>
@@ -263,10 +268,10 @@ function UnreadableChanges({ changes, onNavigate, onRetry }: {
     <section className="project-band" aria-label="Unreadable changes">
       <ul className="workspace-rows">
         {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
-          ? <li className="workspace-unreadable" key={index}>An unreadable change may have requests for you.</li>
+          ? <li className="workspace-unreadable" key={index}>Nothing else needs you; an unreadable change may have waiting items.</li>
           : <ProjectChangeRow key={change.change_id}
               change={{ change_id: change.change_id, summary: change.summary }}
-              state="Could not read this change" onNavigate={onNavigate} />)}
+              state="Could not read this change right now." onNavigate={onNavigate} />)}
       </ul>
       <Button variant="ghost" onClick={onRetry}>Retry now</Button>
     </section>

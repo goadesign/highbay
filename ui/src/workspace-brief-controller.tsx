@@ -55,7 +55,7 @@ export function createBriefController(host: BriefControllerHost) {
     state.draft = restoreBriefDraft();
     state.files = [];
     state.draftMessage = null;
-    host.announceStatus("Added to Designing.");
+    host.announceStatus("Sent to the Architect — now in Designing.");
     host.onBriefAccepted(brief);
   }
 
@@ -168,8 +168,8 @@ export function createBriefController(host: BriefControllerHost) {
           />
         ) : missingArchitect ? (
           <div className="model-install" role="status">
-            <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Checking installed coding agents…" : agentsState.optionsError ??
-              "No supported coding agent was found. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode."}</p>
+            <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
+              "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed."}</p>
             {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
               <Button variant="ghost" onClick={() => void host.agents.refreshOptions()}>
                 {agentsState.optionsError === null ? "Refresh installed" : "Retry"}

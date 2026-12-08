@@ -479,7 +479,7 @@ export function TerminalPane({
             : !canStart
             ? `${ROLE_TITLES[role]} is connected from your editor session.`
             : role === "guide"
-            ? "Send a message in the Architect chat to start planning, or open an interactive session below."
+            ? "Architect has no terminal yet."
             : shouldOfferManualStart
             ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`
             : `${ROLE_TITLES[role]} starts automatically when a build needs it.`}
@@ -505,7 +505,7 @@ export function TerminalPane({
         ? `${describeClosedReason(closedDetails.reason)}${
             closedDetails.exitCode !== undefined ? ` (exit ${closedDetails.exitCode})` : ""
           }.`
-        : "Terminal stream disconnected."
+        : "Terminal connection lost."
       : null;
 
   return (
@@ -549,7 +549,7 @@ export function TerminalPane({
           role="status"
         >
           <span>
-            <strong>View only</strong> — running in your editor terminal; reply in that window.
+            <strong>View only.</strong> The agent is running in your own terminal.
           </span>
         </div>
       ) : null}

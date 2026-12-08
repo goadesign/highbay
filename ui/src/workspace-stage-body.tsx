@@ -641,7 +641,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             )}
             {pending?.source === "outside_file" ? (
               <div className="workspace-actions">
-                <p role="status">This file changed on disk.</p>
+                <p role="status">{file.slice(file.lastIndexOf("/") + 1)} changed on disk.</p>
                 {jump === undefined ? null : <Button variant="ghost" onClick={jump}>Jump to change</Button>}
               </div>
             ) : draft.sending ? <p role="status">Saving…</p> : null}
@@ -690,8 +690,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       />
     ) : (
       <div className="model-install" role="status">
-        <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Checking installed coding agents…" : agentsState.optionsError ??
-          "Install a supported coding agent, then refresh."}</p>
+        <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
+          "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed."}</p>
         {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
           <Button variant="ghost" onClick={() => void agents.refreshOptions()}>Refresh installed</Button>
         ) : null}
