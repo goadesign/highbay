@@ -713,7 +713,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 }
 
 // TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal verifies:
-// - Day-2 1-service Small Change (docs/design/alpha.md + Example) derives S = ["alpha"] (|S| == 1);
+// - A change to one service and a finished flow assigns a Builder and a Tester even with a committed suite;
 // - Flow/Example-only change (|S| == 0) starts a TestWriterOnly build with 0 Builders and AssembledCommit == g0;
 // - Unchanged Studio design + flows/examples refuses StartBuild cleanly.
 func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
@@ -826,7 +826,14 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	// 3. Day-2 Small Change updating docs/design/alpha.md + alpha's Example derives S = ["alpha"] (|S| == 1)!
+	// Commit an evaluator as an existing project would have before its next build.
+	const suite = "eval/gen/cmd/studiobuild-evals/main.go"
+	writeWorkspaceFiles(t, repo, map[string]string{suite: "package main\nfunc main() {}\n"})
+	productionBuildGit(t, repo, "add", suite)
+	productionBuildGit(t, repo, "commit", "-m", "Commit the existing evaluator")
+	suiteBase := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	// A changed example still needs a Tester when starting a numbered build.
 	smallFiles := maps.Clone(flowOnlyFiles)
 	smallFiles["docs/design/alpha.md"] = smallFiles["docs/design/alpha.md"] + "\nEnforces strict idempotency window.\n"
 	smallFiles["design/stories/flows.go"] = strings.Replace(
@@ -837,7 +844,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	)
 	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), smallFiles, baseManifests)
 	require.NoError(t, err)
-	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", updated.Target.ProjectCommit, smallFiles, goMod, twoDeps, smallEval)
+	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", suiteBase, smallFiles, goMod, twoDeps, smallEval)
 
 	smallRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        smallCard.ChangeID,
@@ -847,6 +854,10 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.Len(t, smallRes.Build.Slices, 1)
 	assert.Equal(t, "alpha", smallRes.Build.Slices[0].ServiceKey)
 	assert.Equal(t, "active", smallRes.Build.Slices[0].State)
+	twList, err = cp.ListTestWriterAssignments(testsCtx)
+	require.NoError(t, err)
+	require.Len(t, twList.Assignments, 1, "a changed flow needs new tests despite the committed suite")
+	assert.Equal(t, smallCard.ChangeID, twList.Assignments[0].ChangeID)
 
 	// A specification-only change uses the committed suite in its generated
 	// base, even though there is a service for the Builder to check.
@@ -854,16 +865,11 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		ChangeID: smallCard.ChangeID, StartedAt: smallRes.Build.StartedAt,
 	})
 	require.NoError(t, err)
-	const suite = "eval/gen/cmd/studiobuild-evals/main.go"
-	writeWorkspaceFiles(t, repo, map[string]string{suite: "package main\nfunc main() {}\n"})
-	productionBuildGit(t, repo, "add", suite)
-	productionBuildGit(t, repo, "commit", "-m", "Commit the existing evaluator")
-	specBase := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	specFiles := maps.Clone(twoFiles)
 	specFiles["docs/design/alpha.md"] += "\nUse the same status rule throughout the service.\n"
 	specEval, err := cp.evaluator.EvaluateSystem(t.Context(), specFiles, baseManifests)
 	require.NoError(t, err)
-	spec := confirmStudioChange(t, cp, "chg-specification-only", specBase, specFiles, goMod, twoDeps, specEval)
+	spec := confirmStudioChange(t, cp, "chg-specification-only", suiteBase, specFiles, goMod, twoDeps, specEval)
 	specRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID: spec.ChangeID, RequestRevision: spec.RequestRevision,
 	})
@@ -896,7 +902,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	)
 	nextEval, err := cp.evaluator.EvaluateSystem(t.Context(), nextFiles, baseManifests)
 	require.NoError(t, err)
-	next := confirmStudioChange(t, cp, "chg-example-update", specBase, nextFiles, goMod, twoDeps, nextEval)
+	next := confirmStudioChange(t, cp, "chg-example-update", suiteBase, nextFiles, goMod, twoDeps, nextEval)
 	nextTarget, err := cp.AddToBuild(userCtx, &genhighbay.AddToBuildPayload{
 		Agreements: []*genhighbay.BuildAgreement{{ChangeID: next.ChangeID, RequestRevision: next.RequestRevision}},
 		Base:       genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{TargetID: specRes.Progress.Target.ID}),
