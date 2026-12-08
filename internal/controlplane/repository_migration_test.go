@@ -48,6 +48,11 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
+	begin := &genhighbay.BeginMigrationChangePayload{
+		Brief: "Preserve behavior of the service at its existing entry point.",
+	}
+	_, err := cp.BeginMigrationChange(guide, begin)
+	require.ErrorContains(t, err, "no saved migrate-first decision")
 	request := &genhighbay.StartRepositoryBriefPayload{
 		SubmissionKey: "ed29bde1-6540-4e91-b861-ba7ce8a623ba",
 		Commit:        commit, Brief: "Add a report after migration.",
@@ -56,7 +61,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 			Name: "notes.txt", MediaType: "text/plain", Data: []byte("The original feature constraints."),
 		}},
 	}
-	_, err := cp.StartRepositoryBrief(user, request)
+	_, err = cp.StartRepositoryBrief(user, request)
 	require.ErrorContains(t, err, "choose an adoption strategy")
 	request.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
 	feature, err := cp.StartRepositoryBrief(user, request)
@@ -66,14 +71,15 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("the baseline did not start for the queued feature")
 	}
-	begin := &genhighbay.BeginMigrationChangePayload{
-		QueuedChangeID: feature.ChangeID, Brief: "Preserve behavior of the service at its existing entry point.",
-	}
+	second := *request
+	second.SubmissionKey = "70a9ec31-f407-4409-b4b7-36eb45867d9b"
+	_, err = cp.StartRepositoryBrief(user, &second)
+	require.ErrorContains(t, err, "already has a saved migration")
 	_, err = cp.BeginMigrationChange(guide, begin)
 	require.ErrorContains(t, err, "needs a passing baseline")
 	unblock()
 	cp.checkOps.Wait()
-	assert.Contains(t, fixture.calls, "wake-migration:"+feature.ChangeID)
+	assert.Contains(t, fixture.calls, "wake-migration")
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "retry")
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: feature.ChangeID})
@@ -100,7 +106,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	fixture.calls = nil
 	require.NoError(t, cp.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: feature.ChangeID}))
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
-	assert.Contains(t, fixture.calls, "wake-migration:"+feature.ChangeID)
+	assert.Contains(t, fixture.calls, "wake-migration")
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	migration, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)

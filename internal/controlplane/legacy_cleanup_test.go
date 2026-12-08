@@ -247,6 +247,11 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, feature.Brief, released.Brief)
 	cp.checkOps.Wait()
 	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
+	replayed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: scope.Brief})
+	require.NoError(t, err)
+	assert.Equal(t, migrationID, replayed.ChangeID)
 }
 
 // writePassedCleanupStory records the evaluator verdict at the existing run-store seam.

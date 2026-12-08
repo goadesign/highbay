@@ -171,11 +171,11 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 	return f.wakeErr
 }
 
-// WakeRepositoryMigration records a migration-only notice for the named feature.
-func (f *teamServiceFixture) WakeRepositoryMigration(_ context.Context, featureID string) error {
+// WakeRepositoryMigration records a migration-only notice.
+func (f *teamServiceFixture) WakeRepositoryMigration(context.Context) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "wake-migration:"+featureID)
+	f.calls = append(f.calls, "wake-migration")
 	return f.wakeErr
 }
 

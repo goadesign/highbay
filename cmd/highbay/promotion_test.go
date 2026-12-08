@@ -222,7 +222,7 @@ func (f *workflowTeamFixture) WakeArchitect(context.Context, string, *genhighbay
 }
 
 // WakeRepositoryMigration refuses because this fixture has no agent to notify.
-func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context, string) error {
+func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context) error {
 	return errors.New("the test host runs no agents")
 }
 

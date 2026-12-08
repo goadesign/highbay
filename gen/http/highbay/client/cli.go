@@ -1819,10 +1819,7 @@ func BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayBeginMigrationChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brief\": \"\U00033967\",\n      \"queued_change_id\": \"p\"\n   }'")
-		}
-		if utf8.RuneCountInString(body.QueuedChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.queued_change_id", body.QueuedChangeID, utf8.RuneCountInString(body.QueuedChangeID), 1, true))
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brief\": \"\U00033967\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if err != nil {
@@ -1830,8 +1827,7 @@ func BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBody *string) (
 		}
 	}
 	v := &highbay.BeginMigrationChangePayload{
-		QueuedChangeID: body.QueuedChangeID,
-		Brief:          body.Brief,
+		Brief: body.Brief,
 	}
 
 	return v, nil

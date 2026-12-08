@@ -2806,7 +2806,7 @@ func highbayBeginMigrationChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay begin-migration-change --body '{\n      \"brief\": \"\U00033967\",\n      \"queued_change_id\": \"p\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay begin-migration-change --body '{\n      \"brief\": \"\U00033967\"\n   }'")
 }
 
 func highbaySkipLegacyCleanupUsage() {

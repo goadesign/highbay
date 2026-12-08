@@ -71,7 +71,8 @@ func (c *ControlPlane) checkedLegacyCleanup(
 }
 
 // protectedCleanupPath keeps the accepted design, generated system, tests,
-// manifests, and operator rules. Top-level legacy cmd paths can be retired.
+// manifests, and repository rules. Legacy entry points and their docs and
+// workflows can be retired.
 func protectedCleanupPath(name string) bool {
 	root, _, _ := strings.Cut(name, "/")
 	switch root {
@@ -82,5 +83,5 @@ func protectedCleanupPath(name string) bool {
 	case "go.mod", "go.sum", "go.work", "go.work.sum", "AGENTS.md":
 		return true
 	}
-	return false
+	return name == ".gitignore" || root == name && strings.HasPrefix(name, "LICENSE")
 }

@@ -4172,11 +4172,6 @@ var beginMigrationChangePayloadFields = []tools.FieldMetadata{
 		JSONType: "object",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("queued_change_id")},
-		JSONType:    "string",
-		Description: "The feature identified in the migration notice.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("brief")},
 		JSONType:    "string",
 		Description: "Describe the existing behavior this migration must preserve.",
@@ -34428,8 +34423,7 @@ func MarshalBeginMigrationChangePayload(v *BeginMigrationChangePayload) ([]byte,
 	_ = in
 	var out *toolhttp.BeginMigrationChangePayloadTransport
 	out = &toolhttp.BeginMigrationChangePayloadTransport{
-		QueuedChangeID: &in.QueuedChangeID,
-		Brief:          &in.Brief,
+		Brief: &in.Brief,
 	}
 	return json.Marshal(out)
 }
@@ -34455,8 +34449,7 @@ func UnmarshalBeginMigrationChangePayload(data []byte) (*BeginMigrationChangePay
 	_ = in
 	var out *BeginMigrationChangePayload
 	out = &BeginMigrationChangePayload{
-		QueuedChangeID: *in.QueuedChangeID,
-		Brief:          *in.Brief,
+		Brief: *in.Brief,
 	}
 	return out, nil
 }
@@ -50265,17 +50258,9 @@ func validateBeginMigrationChangePayloadJSONValue(path string, value any, descri
 			); err != nil {
 				return err
 			}
-		case "queued_change_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The feature identified in the migration notice.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"brief",
-				"queued_change_id",
 			})
 		}
 	}

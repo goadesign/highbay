@@ -44,15 +44,12 @@ func (c *ControlPlane) BeginMigrationChange(
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	feature, found, err := c.cards.loadBrief(p.QueuedChangeID)
+	feature, found, err := c.savedRepositoryMigration()
 	if err != nil {
 		return nil, err
 	}
-	if !found || feature.Owner != principal.ID {
-		return nil, genhighbay.MakeNotFound(errors.New("there is no saved feature for that change ID"))
-	}
-	if feature.Delivery == nil || feature.Delivery.Migration == nil {
-		return nil, genhighbay.MakeUnprocessable(errors.New("the owner has not chosen to migrate this repository before the feature"))
+	if !found {
+		return nil, genhighbay.MakeNotFound(errors.New("the project has no saved migrate-first decision"))
 	}
 	changeID := migrationChangeID(feature)
 	if _, found, err := c.cards.loadBrief(changeID); err != nil {
@@ -91,14 +88,10 @@ func (c *ControlPlane) admitRepositoryStrategy(
 	if delivery.Strategy == nil || *delivery.Strategy != "migrate_first" {
 		return nil
 	}
-	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
-	if err != nil {
+	if _, exists, err := c.savedRepositoryMigration(); err != nil {
 		return err
-	}
-	for _, feature := range briefs.pending {
-		if briefNeedsMigration(feature) {
-			return genhighbay.MakeConflict(errors.New("this project already has a queued migration; open its saved feature in Discover"))
-		}
+	} else if exists {
+		return genhighbay.MakeConflict(errors.New("this project already has a saved migration; open its feature in Discover"))
 	}
 	ref, err := existingStarterBranch(ctx, insp.GitRoot)
 	if err != nil {
@@ -108,6 +101,27 @@ func (c *ControlPlane) admitRepositoryStrategy(
 		Repo: insp.GitRoot, Prefix: insp.ModulePrefix, Ref: ref, Target: target, Notice: "queued",
 	}
 	return nil
+}
+
+// savedRepositoryMigration finds this project's one first-use migration.
+// Its identity survives the feature's release so the Architect can replay.
+// The caller holds the card lock.
+func (c *ControlPlane) savedRepositoryMigration() (briefRecord, bool, error) {
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
+	if err != nil {
+		return briefRecord{}, false, err
+	}
+	var saved briefRecord
+	for _, brief := range briefs.pending {
+		if brief.Delivery == nil || brief.Delivery.Migration == nil {
+			continue
+		}
+		if saved.ChangeID != "" {
+			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the project records more than one saved migration"))
+		}
+		saved = brief
+	}
+	return saved, saved.ChangeID != "", nil
 }
 
 // migrationStartingPoint returns readiness only for the saved module and
@@ -145,7 +159,7 @@ func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID str
 	if err != nil || !claimed {
 		return err
 	}
-	noticeErr := c.team.Service.WakeRepositoryMigration(ctx, featureID)
+	noticeErr := c.team.Service.WakeRepositoryMigration(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	feature, found, err := c.cards.loadBrief(featureID)

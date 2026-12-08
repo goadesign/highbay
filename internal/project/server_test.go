@@ -585,7 +585,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"read_submitted_brief", http.MethodGet, "/changes/briefs/" + card.ChangeID, ""},
 		{"send_brief_to_architect", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/send", ""},
 		{"begin_change", http.MethodPost, "/changes/begin", `{"brief":"Keep refunds bounded"}`},
-		{"begin_migration_change", http.MethodPost, "/changes/migration", `{"queued_change_id":"change","brief":"Preserve existing refunds"}`},
+		{"begin_migration_change", http.MethodPost, "/changes/migration", `{"brief":"Preserve existing refunds"}`},
 		{"skip_legacy_cleanup", http.MethodPost, "/workspace/adoption/migrations/change/skip-cleanup", ""},
 		{"start_legacy_cleanup", http.MethodPost, "/workspace/adoption/migrations/change/cleanup", ""},
 		{"approve_legacy_cleanup", http.MethodPost, "/workspace/adoption/cleanups/0123456789abcdef0123456789abcdef/approve", fmt.Sprintf(`{"candidate_commit":%q}`, commit)},

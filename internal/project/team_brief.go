@@ -15,13 +15,9 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *g
 	return s.wakeArchitect(ctx, architectBriefMessage(changeID, adoption))
 }
 
-// WakeRepositoryMigration starts or contacts the Architect using a pointer to the
-// queued feature. The notice owns only the migration's next action.
-func (s *Server) WakeRepositoryMigration(ctx context.Context, featureID string) error {
-	return s.wakeArchitect(ctx, fmt.Sprintf(
-		"The owner chose to migrate this repository before feature %q. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with queued_change_id %q and describe the existing behavior to preserve. Open the returned migration change to design it.",
-		featureID, featureID,
-	))
+// WakeRepositoryMigration asks the Architect to frame the saved migration.
+func (s *Server) WakeRepositoryMigration(ctx context.Context) error {
+	return s.wakeArchitect(ctx, "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it.")
 }
 
 // WakeDesignUpdate delivers a pointer to the saved update without publishing

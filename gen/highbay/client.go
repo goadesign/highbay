@@ -1151,9 +1151,9 @@ func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomes
 // BeginMigrationChange calls the "begin_migration_change" endpoint of the
 // "highbay" service.
 // BeginMigrationChange may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The named queued feature does not exist for this project.
-//   - "conflict" (type *goa.ServiceError): This repository already has a different migration or the selected branch moved.
-//   - "unprocessable" (type *goa.ServiceError): The owner did not choose migrate first for that feature or its baseline has not passed.
+//   - "not_found" (type *goa.ServiceError): The project has no saved migrate-first decision.
+//   - "conflict" (type *goa.ServiceError): The project records more than one migration or the selected branch moved.
+//   - "unprocessable" (type *goa.ServiceError): The migration's starting baseline has not passed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) BeginMigrationChange(ctx context.Context, p *BeginMigrationChangePayload) (res *BegunChange, err error) {

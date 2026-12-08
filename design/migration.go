@@ -27,15 +27,14 @@ func migrationMethods() {
 	Method("begin_migration_change", func() {
 		Description("Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.")
 		Payload(func() {
-			Attribute("queued_change_id", String, "The feature identified in the migration notice.", func() { MinLength(1) })
 			Attribute("brief", String, "Describe the existing behavior this migration must preserve.", func() { Pattern(nonBlank) })
-			Required("queued_change_id", "brief")
+			Required("brief")
 		})
 		Result(BegunChange)
-		Error("not_found", ErrorResult, "The named queued feature does not exist for this project.")
-		Error("conflict", ErrorResult, "This repository already has a different migration or the selected branch moved.")
-		Error("unprocessable", ErrorResult, "The owner did not choose migrate first for that feature or its baseline has not passed.")
-		Tool("begin_migration_change", "Open the migration the owner requested before the saved feature. Pass the queued change ID from the notice and describe the existing behavior to preserve. Returns the migration change_id.")
+		Error("not_found", ErrorResult, "The project has no saved migrate-first decision.")
+		Error("conflict", ErrorResult, "The project records more than one migration or the selected branch moved.")
+		Error("unprocessable", ErrorResult, "The migration's starting baseline has not passed.")
+		Tool("begin_migration_change", "Open the migration the owner requested before the saved feature. Describe the existing behavior to preserve. Returns the same migration change_id on replay.")
 		HTTP(func() {
 			POST("/changes/migration")
 			Response(StatusCreated)

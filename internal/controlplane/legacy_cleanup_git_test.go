@@ -3,6 +3,7 @@ package controlplane
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -15,7 +16,9 @@ import (
 func TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles(t *testing.T) {
 	repo := realTempDir(t)
 	files := []string{"backend/cmd/old/main.go", "backend/design/contract.go",
-		"backend/internal/adapter.go", "backend/go.mod", "outside.txt"}
+		"backend/internal/adapter.go", "backend/go.mod", "outside.txt",
+		"backend/.gitignore", "backend/LICENSE.md", "backend/README-legacy.md", "backend/.github/workflows/legacy.yml",
+	}
 	for _, name := range files {
 		file := filepath.Join(repo, name)
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
@@ -40,6 +43,10 @@ func TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles(t *testing.T) {
 		{"migrated path outside protected roots", "backend/internal/adapter.go", "is protected", false},
 		{"protected design", "backend/design/contract.go", "is protected", false},
 		{"module manifest", "backend/go.mod", "is protected", false},
+		{"module ignore rules", "backend/.gitignore", "is protected", false},
+		{"module license", "backend/LICENSE.md", "is protected", false},
+		{"retired command documentation", "backend/README-legacy.md", "", false},
+		{"retired command workflow", "backend/.github/workflows/legacy.yml", "", false},
 		{"path outside the selected module", "outside.txt", "outside the selected module", false},
 		{"edited legacy command", "backend/cmd/old/main.go", "can only delete", true},
 	} {
@@ -62,7 +69,7 @@ func TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, adoptionTestGit(t, worktree.Directory, "rev-parse", "HEAD"), string(commit))
-			assert.Equal(t, []string{"cmd/old/main.go"}, retired)
+			assert.Equal(t, []string{strings.TrimPrefix(tc.path, "backend/")}, retired)
 		})
 	}
 }

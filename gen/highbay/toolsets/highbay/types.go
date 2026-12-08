@@ -131,8 +131,6 @@ type (
 	}
 	// BeginMigrationChangePayload defines the JSON payload for the highbay.begin_migration_change tool.
 	BeginMigrationChangePayload = struct {
-		// The feature identified in the migration notice.
-		QueuedChangeID string
 		// Describe the existing behavior this migration must preserve.
 		Brief string
 	}

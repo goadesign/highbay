@@ -436,8 +436,6 @@ type RecordBriefOutcomesRequestBody struct {
 // BeginMigrationChangeRequestBody is the type of the "highbay" service
 // "begin_migration_change" endpoint HTTP request body.
 type BeginMigrationChangeRequestBody struct {
-	// The feature identified in the migration notice.
-	QueuedChangeID string `form:"queued_change_id" json:"queued_change_id" xml:"queued_change_id"`
 	// Describe the existing behavior this migration must preserve.
 	Brief string `form:"brief" json:"brief" xml:"brief"`
 }
@@ -21933,8 +21931,7 @@ func NewRecordBriefOutcomesRequestBody(p *highbay.RecordBriefOutcomesPayload) *R
 // payload of the "begin_migration_change" endpoint of the "highbay" service.
 func NewBeginMigrationChangeRequestBody(p *highbay.BeginMigrationChangePayload) *BeginMigrationChangeRequestBody {
 	body := &BeginMigrationChangeRequestBody{
-		QueuedChangeID: p.QueuedChangeID,
-		Brief:          p.Brief,
+		Brief: p.Brief,
 	}
 	return body
 }

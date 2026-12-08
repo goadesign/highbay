@@ -436,8 +436,6 @@ type RecordBriefOutcomesRequestBody struct {
 // BeginMigrationChangeRequestBody is the type of the "highbay" service
 // "begin_migration_change" endpoint HTTP request body.
 type BeginMigrationChangeRequestBody struct {
-	// The feature identified in the migration notice.
-	QueuedChangeID *string `form:"queued_change_id,omitempty" json:"queued_change_id,omitempty" xml:"queued_change_id,omitempty"`
 	// Describe the existing behavior this migration must preserve.
 	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
 }
@@ -33095,8 +33093,7 @@ func NewRecordBriefOutcomesPayload(body *RecordBriefOutcomesRequestBody, changeI
 // begin_migration_change endpoint payload.
 func NewBeginMigrationChangePayload(body *BeginMigrationChangeRequestBody) *highbay.BeginMigrationChangePayload {
 	v := &highbay.BeginMigrationChangePayload{
-		QueuedChangeID: *body.QueuedChangeID,
-		Brief:          *body.Brief,
+		Brief: *body.Brief,
 	}
 
 	return v
@@ -34474,16 +34471,8 @@ func ValidateRecordBriefOutcomesRequestBody(body *RecordBriefOutcomesRequestBody
 // ValidateBeginMigrationChangeRequestBody runs the validations defined on
 // BeginMigrationChangeRequestBody
 func ValidateBeginMigrationChangeRequestBody(body *BeginMigrationChangeRequestBody) (err error) {
-	if body.QueuedChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("queued_change_id", "body"))
-	}
 	if body.Brief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
-	}
-	if body.QueuedChangeID != nil {
-		if utf8.RuneCountInString(*body.QueuedChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.queued_change_id", *body.QueuedChangeID, utf8.RuneCountInString(*body.QueuedChangeID), 1, true))
-		}
 	}
 	if body.Brief != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))

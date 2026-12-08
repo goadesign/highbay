@@ -175,16 +175,8 @@ func ValidateBeginChangeResultTransport(body *BeginChangeResultTransport) (err e
 
 // ValidateBeginMigrationChangePayloadTransport runs the validations defined on BeginMigrationChangePayloadTransport.
 func ValidateBeginMigrationChangePayloadTransport(body *BeginMigrationChangePayloadTransport) (err error) {
-	if body.QueuedChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("queued_change_id", "body"))
-	}
 	if body.Brief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
-	}
-	if body.QueuedChangeID != nil {
-		if utf8.RuneCountInString(*body.QueuedChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.queued_change_id", *body.QueuedChangeID, utf8.RuneCountInString(*body.QueuedChangeID), 1, true))
-		}
 	}
 	if body.Brief != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))

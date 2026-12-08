@@ -2070,8 +2070,6 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 
 // BeginMigrationChangePayloadTransport stores JSON fields until they have been validated.
 type BeginMigrationChangePayloadTransport struct {
-	// The feature identified in the migration notice.
-	QueuedChangeID *string `json:"queued_change_id"`
 	// Describe the existing behavior this migration must preserve.
 	Brief *string `json:"brief"`
 }
@@ -2081,16 +2079,8 @@ func ValidateBeginMigrationChangePayloadTransport(value *BeginMigrationChangePay
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.QueuedChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("queued_change_id", "body"))
-	}
 	if value.Brief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
-	}
-	if value.QueuedChangeID != nil {
-		if utf8.RuneCountInString(*value.QueuedChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.queued_change_id", *value.QueuedChangeID, utf8.RuneCountInString(*value.QueuedChangeID), 1, true))
-		}
 	}
 	if value.Brief != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *value.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
@@ -35866,8 +35856,7 @@ func DecodeBeginMigrationChangePayload(data []byte) (out *highbay.BeginMigration
 	}
 	{
 		out = &highbay.BeginMigrationChangePayload{
-			QueuedChangeID: *body.QueuedChangeID,
-			Brief:          *body.Brief,
+			Brief: *body.Brief,
 		}
 	}
 	return out, nil

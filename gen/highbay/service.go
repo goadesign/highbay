@@ -1128,8 +1128,6 @@ type BeginChangePayload struct {
 // BeginMigrationChangePayload is the payload type of the highbay service
 // begin_migration_change method.
 type BeginMigrationChangePayload struct {
-	// The feature identified in the migration notice.
-	QueuedChangeID string
 	// Describe the existing behavior this migration must preserve.
 	Brief string
 }

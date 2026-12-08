@@ -146,8 +146,6 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BeginMigrationChangePayloadTransport struct {
-		// The feature identified in the migration notice.
-		QueuedChangeID *string `json:"queued_change_id"`
 		// Describe the existing behavior this migration must preserve.
 		Brief *string `json:"brief"`
 	}

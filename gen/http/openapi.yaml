@@ -3562,7 +3562,6 @@ paths:
                   schema:
                     $ref: '#/definitions/HighbayBeginMigrationChangeRequestBody'
                     required:
-                        - queued_change_id
                         - brief
             responses:
                 "201":
@@ -3584,7 +3583,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The named queued feature does not exist for this project.'
+                    description: 'not_found: The project has no saved migrate-first decision.'
                     schema:
                         $ref: '#/definitions/HighbayBeginMigrationChangeNotFoundResponseBody'
                     examples:
@@ -3596,7 +3595,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: This repository already has a different migration or the selected branch moved.'
+                    description: 'conflict: The project records more than one migration or the selected branch moved.'
                     schema:
                         $ref: '#/definitions/HighbayBeginMigrationChangeConflictResponseBody'
                     examples:
@@ -3608,7 +3607,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The owner did not choose migrate first for that feature or its baseline has not passed.'
+                    description: 'unprocessable: The migration''s starting baseline has not passed.'
                     schema:
                         $ref: '#/definitions/HighbayBeginMigrationChangeUnprocessableResponseBody'
                     examples:
@@ -20350,16 +20349,9 @@ definitions:
                 description: Describe the existing behavior this migration must preserve.
                 example: "\U00033967"
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-            queued_change_id:
-                type: string
-                description: The feature identified in the migration notice.
-                example: p
-                minLength: 1
         example:
             brief: "\U00033967"
-            queued_change_id: p
         required:
-            - queued_change_id
             - brief
     HighbayBeginMigrationChangeUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
