@@ -57,6 +57,8 @@ type (
 		WakeDesignUpdate(context.Context, string) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
 		StartTestRepairWorker(ctx context.Context, handle, folder string) error
+		// TestRepairWorkerNeedsResume observes whether this exact worker stopped.
+		TestRepairWorkerNeedsResume(handle string) bool
 		// StopTestRepairWorker removes only the terminal and credential for this repair.
 		StopTestRepairWorker(ctx context.Context, handle string) error
 		// PrepareAgentChoices validates preferences against installed clients.

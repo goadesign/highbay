@@ -18,6 +18,12 @@ var TestRepairState = Type("TestRepairState", String, func() {
 	Enum("preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed")
 })
 
+// RepairWorkerAction identifies what the owner can do to start the same worker again.
+var RepairWorkerAction = Type("RepairWorkerAction", String, func() {
+	Description("Resume an interrupted or ended repair worker, retry failed preparation, or wait when neither action is available.")
+	Enum("none", "resume", "retry")
+})
+
 // RepairFileChange describes the path an owner can inspect in the candidate diff.
 var RepairFileChange = Type("RepairFileChange", func() {
 	Description("A changed path in the selected module, relative to its root at the starting commit.")
@@ -88,6 +94,7 @@ var TestRepair = Type("TestRepair", func() {
 	Attribute("base_commit", RepositoryCommit, "Starting commit with the failed baseline.")
 	Attribute("target_branch", String, "Local branch checked out when the owner started the repair.")
 	Attribute("state", TestRepairState, "Progress of the isolated repair.")
+	Attribute("worker_action", RepairWorkerAction, "Action available now for this repair using Start test repair with its starting commit.")
 	Attribute("message", String, "Current detail or recovery instruction when Highbay cannot continue.")
 	Attribute("candidate", RepairCandidate, "The latest candidate and its test evidence, once checked.")
 	OneOf("approval", "Whether the owner can approve the checked candidate now.", func() {
@@ -95,7 +102,7 @@ var TestRepair = Type("TestRepair", func() {
 		Attribute("available", RepairApprovalAvailable)
 		Attribute("unavailable", RepairApprovalUnavailable)
 	})
-	Required("repair_id", "base_commit", "target_branch", "state", "approval")
+	Required("repair_id", "base_commit", "target_branch", "state", "worker_action", "approval")
 })
 
 // RepairDiffPage contains one page of the exact candidate diff being reviewed.

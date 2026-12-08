@@ -124,16 +124,15 @@ func (c *ControlPlane) admitTestRepair(
 		if current.Target.Commit != commit {
 			return testRepairRecord{}, genhighbay.MakeConflict(errors.New("another repair is active; finish or discard it before starting a new repair"))
 		}
-		if c.testRepairTask != nil ||
-			(current.State != "preparing" && current.State != "working" &&
-				current.State != "interrupted" && current.State != "setup_failed") {
+		action, err := c.repairWorkerAction(ctx, current)
+		if err != nil {
+			return testRepairRecord{}, err
+		}
+		if action == "none" {
 			return current, nil
 		}
 		// A repeat Start when the worker stopped resumes the same credential,
 		// branch and working copy, preserving any candidate already checked.
-		if err := c.requireCurrentAdoption(ctx, current.Target); err != nil {
-			return testRepairRecord{}, err
-		}
 		current.State, current.Message = "preparing", ""
 		if err := c.cards.saveTestRepair(current); err != nil {
 			return testRepairRecord{}, err
@@ -295,7 +294,12 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 	}
 	c.mu.RLock()
 	approvalErr := c.requireRepairApproval(ctx, repair)
+	workerAction, workerErr := c.repairWorkerAction(ctx, repair)
 	c.mu.RUnlock()
+	result.WorkerAction = workerAction
+	if workerErr != nil && result.Message == nil {
+		result.Message = new(workerErr.Error())
+	}
 	if approvalErr != nil {
 		result.Approval.SetUnavailable(&genhighbay.RepairApprovalUnavailable{Reason: approvalErr.Error()})
 	} else {
@@ -307,17 +311,51 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 // readTestRepairOverview makes the saved repair and current approval gate part
 // of the same workspace version that the browser waits on.
 func (c *ControlPlane) readTestRepairOverview(ctx context.Context) (*genhighbay.TestRepair, error) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	repair, found, err := c.cards.loadTestRepair()
 	c.mu.RUnlock()
 	if err != nil || !found {
 		return nil, err
 	}
-	if repair.State == "ready_for_approval" {
-		c.workspaceMu.RLock()
-		defer c.workspaceMu.RUnlock()
-	}
 	return c.testRepairResult(ctx, repair), nil
+}
+
+// repairWorkerAction is shared by Discover and repeat Start. The caller holds
+// the workspace and card locks through the read or admission.
+func (c *ControlPlane) repairWorkerAction(
+	ctx context.Context, repair testRepairRecord,
+) (genhighbay.RepairWorkerAction, error) {
+	if c.testRepairTask != nil || c.serverCtx.Err() != nil {
+		return "none", nil
+	}
+	var action genhighbay.RepairWorkerAction
+	switch repair.State {
+	case "setup_failed":
+		action = "retry"
+	case "preparing", "interrupted":
+		action = "resume"
+	case "working":
+		if !c.team.Service.TestRepairWorkerNeedsResume(repair.workerHandle()) {
+			return "none", nil
+		}
+		action = "resume"
+	default:
+		return "none", nil
+	}
+	if c.activeWorkspaceDir != repair.Target.Directory ||
+		c.boundWorkspaceDev != repair.Target.Device || c.boundWorkspaceIno != repair.Target.Inode {
+		return "none", genhighbay.MakeConflict(errors.New("the selected workspace changed since this repair started"))
+	}
+	if err := c.requireCurrentAdoption(ctx, repair.Target); err != nil {
+		return "none", err
+	}
+	ref, err := existingStarterBranch(ctx, repair.Repo)
+	if err != nil || ref != repair.TargetRef {
+		return "none", genhighbay.MakeConflict(errors.New("check out the branch where this repair started before resuming"))
+	}
+	return action, nil
 }
 
 // progress gives the worker status and check IDs without the owner's full diff.

@@ -59,6 +59,8 @@ type teamServiceFixture struct {
 	restartErr error
 	// wakeErr is returned when a saved brief cannot reach the Architect.
 	wakeErr error
+	// stoppedRepair identifies the repair worker whose terminal ended.
+	stoppedRepair string
 	// saveChoicesErr is returned before an explicit preference takes effect.
 	saveChoicesErr error
 	// validateChoices allows a test to hold the installed-client probe open.
@@ -174,7 +176,17 @@ func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, fo
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)
+	if f.stoppedRepair == handle {
+		f.stoppedRepair = ""
+	}
 	return nil
+}
+
+// TestRepairWorkerNeedsResume reports the stopped worker without opening a terminal.
+func (f *teamServiceFixture) TestRepairWorkerNeedsResume(handle string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stoppedRepair == handle
 }
 
 // StopTestRepairWorker records revocation of this repair worker.
@@ -551,7 +563,7 @@ func TestTeamUserTransport(t *testing.T) {
 		{"POST", "/team/messages", `{"to":"builder","text":"Please rerun the checks."}`},
 		{"POST", "/team/agents", `{}`},
 		{"POST", "/team/roles/builder/restart", `{}`},
-		{"POST", "/team/roles/builder/terminal-ticket", ""},
+		{"POST", "/team/roles/builder/terminal-ticket?agent_handle=builder-fixture", ""},
 		{"GET", "/team/agent-options", ""},
 		{"POST", "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 	}

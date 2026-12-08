@@ -16918,6 +16918,7 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 		BaseCommit:   highbay.RepositoryCommit(*v.BaseCommit),
 		TargetBranch: *v.TargetBranch,
 		State:        highbay.TestRepairState(*v.State),
+		WorkerAction: highbay.RepairWorkerAction(*v.WorkerAction),
 		Message:      v.Message,
 	}
 	if v.Candidate != nil {

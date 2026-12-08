@@ -1980,6 +1980,9 @@ type StartTestRepairResponseBody struct {
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
 	// Progress of the isolated repair.
 	State string `form:"state" json:"state" xml:"state"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -1999,6 +2002,9 @@ type ApproveTestRepairResponseBody struct {
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
 	// Progress of the isolated repair.
 	State string `form:"state" json:"state" xml:"state"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -2018,6 +2024,9 @@ type DiscardTestRepairResponseBody struct {
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
 	// Progress of the isolated repair.
 	State string `form:"state" json:"state" xml:"state"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -11677,6 +11686,9 @@ type TestRepairResponseBody struct {
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
 	// Progress of the isolated repair.
 	State string `form:"state" json:"state" xml:"state"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction string `form:"worker_action" json:"worker_action" xml:"worker_action"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -22488,6 +22500,7 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 		BaseCommit:   string(res.BaseCommit),
 		TargetBranch: res.TargetBranch,
 		State:        string(res.State),
+		WorkerAction: string(res.WorkerAction),
 		Message:      res.Message,
 	}
 	if res.Candidate != nil {
@@ -22526,6 +22539,7 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 		BaseCommit:   string(res.BaseCommit),
 		TargetBranch: res.TargetBranch,
 		State:        string(res.State),
+		WorkerAction: string(res.WorkerAction),
 		Message:      res.Message,
 	}
 	if res.Candidate != nil {
@@ -22564,6 +22578,7 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 		BaseCommit:   string(res.BaseCommit),
 		TargetBranch: res.TargetBranch,
 		State:        string(res.State),
+		WorkerAction: string(res.WorkerAction),
 		Message:      res.Message,
 	}
 	if res.Candidate != nil {

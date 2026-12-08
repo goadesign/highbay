@@ -1980,6 +1980,9 @@ type StartTestRepairResponseBody struct {
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
 	// Progress of the isolated repair.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -1999,6 +2002,9 @@ type ApproveTestRepairResponseBody struct {
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
 	// Progress of the isolated repair.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -2018,6 +2024,9 @@ type DiscardTestRepairResponseBody struct {
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
 	// Progress of the isolated repair.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -11677,6 +11686,9 @@ type TestRepairResponseBody struct {
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
 	// Progress of the isolated repair.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Action available now for this repair using Start test repair with its
+	// starting commit.
+	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
 	// Current detail or recovery instruction when Highbay cannot continue.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
@@ -26361,6 +26373,7 @@ func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *hi
 		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch: *body.TargetBranch,
 		State:        highbay.TestRepairState(*body.State),
+		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
 		Message:      body.Message,
 	}
 	if body.Candidate != nil {
@@ -26473,6 +26486,7 @@ func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *high
 		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch: *body.TargetBranch,
 		State:        highbay.TestRepairState(*body.State),
+		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
 		Message:      body.Message,
 	}
 	if body.Candidate != nil {
@@ -26585,6 +26599,7 @@ func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *high
 		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch: *body.TargetBranch,
 		State:        highbay.TestRepairState(*body.State),
+		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
 		Message:      body.Message,
 	}
 	if body.Candidate != nil {
@@ -33453,6 +33468,9 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
@@ -33465,6 +33483,11 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
 		}
 	}
 	if body.Candidate != nil {
@@ -33507,6 +33530,9 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
@@ -33519,6 +33545,11 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
 		}
 	}
 	if body.Candidate != nil {
@@ -33561,6 +33592,9 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
@@ -33573,6 +33607,11 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
 		}
 	}
 	if body.Candidate != nil {
@@ -51254,6 +51293,9 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", "body"))
+	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
@@ -51266,6 +51308,11 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
 		}
 	}
 	if body.Candidate != nil {
@@ -51308,6 +51355,9 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
+	if body.WorkerAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_action", path))
+	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
 	}
@@ -51320,6 +51370,11 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "ready_for_approval" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded" || *body.State == "setup_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"preparing", "working", "checking", "ready_for_approval", "interrupted", "merging", "merged", "discarding", "discarded", "setup_failed"}))
+		}
+	}
+	if body.WorkerAction != nil {
+		if !(*body.WorkerAction == "none" || *body.WorkerAction == "resume" || *body.WorkerAction == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".worker_action", *body.WorkerAction, []any{"none", "resume", "retry"}))
 		}
 	}
 	if body.Candidate != nil {

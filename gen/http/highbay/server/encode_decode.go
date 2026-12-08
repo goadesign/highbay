@@ -13036,6 +13036,7 @@ func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *Te
 		BaseCommit:   string(v.BaseCommit),
 		TargetBranch: v.TargetBranch,
 		State:        string(v.State),
+		WorkerAction: string(v.WorkerAction),
 		Message:      v.Message,
 	}
 	if v.Candidate != nil {

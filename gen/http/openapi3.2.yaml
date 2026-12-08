@@ -3475,6 +3475,7 @@ paths:
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -4159,6 +4160,7 @@ paths:
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -14037,6 +14039,7 @@ paths:
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -42579,6 +42582,7 @@ paths:
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Odit qui quis sequi consectetur.
+                                worker_action: resume
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -42734,6 +42738,7 @@ paths:
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Nostrum voluptatem in dolore est commodi accusantium.
+                                worker_action: resume
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -42971,6 +42976,7 @@ paths:
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
+                                worker_action: resume
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -44069,6 +44075,7 @@ paths:
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
+                                    worker_action: resume
                                 unreadable:
                                     - change_id: Voluptas vel quia perferendis provident.
                                       summary: Iste provident pariatur.
@@ -63570,6 +63577,14 @@ components:
                 - path
                 - change
                 - category
+        RepairWorkerAction:
+            type: string
+            description: Resume an interrupted or ended repair worker, retry failed preparation, or wait when neither action is available.
+            example: resume
+            enum:
+                - none
+                - resume
+                - retry
         ReportDesignUpdateAttentionRequestBody:
             type: object
             properties:
@@ -82757,6 +82772,8 @@ components:
                     type: string
                     description: Local branch checked out when the owner started the repair.
                     example: Occaecati distinctio nihil quod.
+                worker_action:
+                    $ref: '#/components/schemas/RepairWorkerAction'
             description: One isolated attempt to fix the selected module's failing baseline tests.
             example:
                 approval:
@@ -82814,11 +82831,13 @@ components:
                 repair_id: 7704542efcce2b9fb23190347d0a500a
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
+                worker_action: resume
             required:
                 - repair_id
                 - base_commit
                 - target_branch
                 - state
+                - worker_action
                 - approval
         TestRepairAssignment:
             type: object
@@ -95577,6 +95596,7 @@ components:
                     repair_id: 7704542efcce2b9fb23190347d0a500a
                     state: ready_for_approval
                     target_branch: Occaecati distinctio nihil quod.
+                    worker_action: resume
                 unreadable:
                     - change_id: Voluptas vel quia perferendis provident.
                       summary: Iste provident pariatur.

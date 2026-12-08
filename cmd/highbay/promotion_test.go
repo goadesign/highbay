@@ -282,6 +282,9 @@ func (f *workflowTeamFixture) StartTestRepairWorker(context.Context, string, str
 	return errors.New("the test host does not launch agents")
 }
 
+// TestRepairWorkerNeedsResume reports no observed worker in this fixture.
+func (f *workflowTeamFixture) TestRepairWorkerNeedsResume(string) bool { return false }
+
 // StopTestRepairWorker completes immediately because the fixture owns no agents.
 func (f *workflowTeamFixture) StopTestRepairWorker(context.Context, string) error { return nil }
 

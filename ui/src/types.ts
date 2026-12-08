@@ -1221,6 +1221,7 @@ export interface TestRepair {
   repair_id: string;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
+  worker_action: "none" | "resume" | "retry";
 }
 
 export interface TestWriterProgress {
@@ -8729,6 +8730,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "base_commit",
       "target_branch",
       "state",
+      "worker_action",
       "approval"
     ],
     "properties": {
@@ -8804,6 +8806,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "target_branch": {
         "type": "string"
+      },
+      "worker_action": {
+        "type": "string",
+        "enum": [
+          "none",
+          "resume",
+          "retry"
+        ]
       }
     },
     "additionalProperties": false

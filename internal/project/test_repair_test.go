@@ -62,6 +62,13 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	open := &genhighbay.CreateTerminalTicketPayload{Role: role, AgentHandle: handle}
 	firstTicket, err := server.CreateTerminalTicket(owner, open)
 	require.NoError(t, err)
+	assert.False(t, server.TestRepairWorkerNeedsResume(handle))
+	_, err = fakes.core.Kill(t.Context(), "t1")
+	require.NoError(t, err)
+	terminals, err = fakes.core.List(t.Context(), hc.ListRequest{})
+	require.NoError(t, err)
+	server.team.observed.replaceTerminals(terminals)
+	assert.True(t, server.TestRepairWorkerNeedsResume(handle))
 
 	require.NoError(t, server.StopTestRepairWorker(t.Context(), handle))
 	assert.NotContains(t, fakes.core.removes, "other-repair")

@@ -58,6 +58,14 @@ func (s *Server) StartTestRepairWorker(ctx context.Context, handle, folder strin
 	return s.startRole(ctx, client, record, role, choice)
 }
 
+// TestRepairWorkerNeedsResume uses the same terminal observation as the
+// project's roster. An unknown terminal state does not authorize a restart.
+func (s *Server) TestRepairWorkerNeedsResume(handle string) bool {
+	role := teamRole{Role: string(controlplane.CallerTestRepair), Handle: handle}
+	state := s.team.observed.roleState(s.now(), role, s.team.dependencies.Shell)
+	return state.State == "ended" || state.State == "error" || state.State == "not_started"
+}
+
 // StopTestRepairWorker stops the exact role before withdrawing its credential.
 // A partial credential removal can be repeated after a server restart.
 func (s *Server) StopTestRepairWorker(ctx context.Context, handle string) error {

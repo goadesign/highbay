@@ -6453,6 +6453,7 @@ paths:
                             - base_commit
                             - target_branch
                             - state
+                            - worker_action
                             - approval
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -6547,6 +6548,7 @@ paths:
                             - base_commit
                             - target_branch
                             - state
+                            - worker_action
                             - approval
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -6712,6 +6714,7 @@ paths:
                             - base_commit
                             - target_branch
                             - state
+                            - worker_action
                             - approval
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -59647,6 +59650,14 @@ definitions:
                 type: string
                 description: Local branch checked out when the owner started the repair.
                 example: Occaecati distinctio nihil quod.
+            worker_action:
+                type: string
+                description: Action available now for this repair using Start test repair with its starting commit.
+                example: resume
+                enum:
+                    - none
+                    - resume
+                    - retry
         description: One isolated attempt to fix the selected module's failing baseline tests.
         example:
             approval:
@@ -59704,11 +59715,13 @@ definitions:
             repair_id: 7704542efcce2b9fb23190347d0a500a
             state: ready_for_approval
             target_branch: Occaecati distinctio nihil quod.
+            worker_action: resume
         required:
             - repair_id
             - base_commit
             - target_branch
             - state
+            - worker_action
             - approval
     TestRepairAssignment:
         title: TestRepairAssignment
@@ -70132,6 +70145,7 @@ definitions:
                 repair_id: 7704542efcce2b9fb23190347d0a500a
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
+                worker_action: resume
             unreadable:
                 - change_id: Voluptas vel quia perferendis provident.
                   summary: Iste provident pariatur.
