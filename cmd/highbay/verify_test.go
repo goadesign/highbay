@@ -368,6 +368,7 @@ func TestRunPrintsHelpAndDispatchesCommands(t *testing.T) {
 			var out bytes.Buffer
 			var err error
 			if tc.args == nil {
+				t.Chdir(t.TempDir())
 				err = runWithRuntime(tc.args, &out, projectDispatchRuntime(t))
 			} else {
 				err = run(tc.args, &out)

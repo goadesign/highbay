@@ -138,7 +138,11 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 	if err := runtime.preflight(openBrowser); err != nil {
 		return err
 	}
-	state, err := runtime.discover()
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	state, err := runtime.admitAndDiscover(context.Background(), cwd)
 	if err != nil {
 		return err
 	}
