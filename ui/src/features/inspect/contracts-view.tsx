@@ -1,287 +1,847 @@
-// Contracts shows the evaluated service, the chosen exposure, and its declared wire behavior.
+// Contracts shows every evaluated service, event stream, job pool, exposure, and
+// named type using DDD's rail-and-pane layout (assets/contracts.css).
 import React, { useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import { Button, Ledger, LedgerRow, Select, TextInput, WorkspaceLink } from "../../ui";
+import { Badge, Select, TextInput, WorkspaceLink } from "../../ui";
 import type {
-  StudioContractValue, StudioMethod, StudioServiceContract, StudioSnapshot, StudioWireField, ToolContract,
+  StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
+  StudioServiceContract, StudioSnapshot,
 } from "../../types";
+import {
+  ContractValue, ToolRecord, TypeDetailPanel, WireFields,
+  exposureLabels, grpcStatuses, methodWireSummary, type TypeResolver,
+} from "./contracts-value";
 
 interface ContractLinks {
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
-const exposureLabels: Record<StudioMethod["kind"], string> = {
-  http: "HTTP", http_sse: "HTTP event stream", http_websocket: "HTTP WebSocket", grpc: "gRPC",
-  grpc_stream: "gRPC stream", mcp_tool: "MCP tool", mcp_resource: "MCP resource",
-};
-
-// gRPC publishes stable names for its numbered response statuses.
-const grpcStatuses = [
-  "OK", "Canceled", "Unknown", "InvalidArgument", "DeadlineExceeded", "NotFound", "AlreadyExists", "PermissionDenied",
-  "ResourceExhausted", "FailedPrecondition", "Aborted", "OutOfRange", "Unimplemented", "Internal", "Unavailable", "DataLoss", "Unauthenticated",
-];
-
-// ContractsView links a service, then an exact exposure or named type within it.
+// ContractsView renders a searchable Services / Event streams / Job pools rail
+// beside a single focused overview, exposure, or type pane.
 export function ContractsView({ snapshot, position, address, onNavigate }: ContractLinks & {
   snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "contracts" }>;
 }) {
   const [search, setSearch] = useState("");
   const term = search.trim().toLowerCase();
-  const services = snapshot.service_contracts.filter((service) => [service.title, service.service_key,
-    ...service.methods.map((method) => method.name), ...service.publishes.map((event) => event.topic),
-    ...service.subscribes.map((event) => event.topic),
-  ].some((label) => label.toLowerCase().includes(term)));
-  const service = position.serviceKey === undefined ? services[0] : snapshot.service_contracts.find((item) => item.service_key === position.serviceKey);
+
+  const matchingServices = snapshot.service_contracts.filter((service) =>
+    term === "" ||
+    service.title.toLowerCase().includes(term) ||
+    service.service_key.toLowerCase().includes(term) ||
+    service.methods.some((method) => method.name.toLowerCase().includes(term) || exposureLabels[method.kind].toLowerCase().includes(term)) ||
+    service.publishes.some((event) => `${event.stream_key}.${event.topic}`.toLowerCase().includes(term)) ||
+    service.subscribes.some((event) => `${event.stream_key}.${event.topic}`.toLowerCase().includes(term)),
+  );
+  const matchingStreams = snapshot.pulse_streams.filter((stream) =>
+    term === "" ||
+    stream.key.toLowerCase().includes(term) ||
+    Object.keys(stream.topics).some((topic) => `${stream.key}.${topic}`.toLowerCase().includes(term)),
+  );
+  const matchingPools = snapshot.pulse_pools.filter((pool) =>
+    term === "" ||
+    pool.key.toLowerCase().includes(term) ||
+    Object.keys(pool.jobs).some((job) => `${pool.key}.${job}`.toLowerCase().includes(term)),
+  );
+  const nothingMatched = term !== "" && matchingServices.length === 0 && matchingStreams.length === 0 && matchingPools.length === 0;
+
+  // Keep the open contract pane stable even when a search query matches nothing.
+  const isStreamKey = position.serviceKey?.startsWith("stream:") === true;
+  const isPoolKey = position.serviceKey?.startsWith("pool:") === true;
+  const selectedStream = isStreamKey
+    ? snapshot.pulse_streams.find((item) => item.key === position.serviceKey?.slice("stream:".length))
+    : undefined;
+  const selectedPool = isPoolKey
+    ? snapshot.pulse_pools.find((item) => item.key === position.serviceKey?.slice("pool:".length))
+    : undefined;
+  const service = isStreamKey || isPoolKey
+    ? undefined
+    : position.serviceKey === undefined
+      ? snapshot.service_contracts[0]
+      : snapshot.service_contracts.find((item) => item.service_key === position.serviceKey);
   const method = service?.methods.find((item) => item.exposure_key === position.exposure);
-  const type = service?.types.find((item) => item.type_key === position.typeKey);
+  const selectedType = service?.types.find((item) => item.type_key === position.typeKey);
+
   const openType = (key: string, label: string) => (
-    <WorkspaceLink address={address({ kind: "contracts", serviceKey: service?.service_key, typeKey: key })} onNavigate={onNavigate}>
+    <WorkspaceLink
+      address={address({ kind: "contracts", serviceKey: service?.service_key, exposure: method?.exposure_key, typeKey: key })}
+      onNavigate={onNavigate}
+    >
       <code>{label}</code>
     </WorkspaceLink>
   );
-  return <div className="inspect-reading">
-    <aside className="inspect-list" aria-label="Services">
-      <label>Search contracts<TextInput type="search" placeholder="Find a service, method, or topic…" value={search}
-        autoCorrect="off" autoCapitalize="none" spellCheck={false}
-        onChange={(event) => setSearch(event.currentTarget.value)} /></label>
-      {services.length === 0 ? null : <>
-        <label className="contract-picker">Service<Select
-          aria-label="Service"
-          value={service?.service_key ?? ""}
-          options={[
-            { value: "", label: "Choose a service" },
-            ...services.map((item) => ({ value: item.service_key, label: item.title })),
-          ]}
-          onValueChange={(next) =>
-            onNavigate(address({ kind: "contracts", serviceKey: next || undefined }))}
-        /></label>
-        <div className="contract-menu"><Ledger label="Services">
-          {services.map((item) => <LedgerRow key={item.service_key}>
-            <WorkspaceLink address={address({ kind: "contracts", serviceKey: item.service_key })}
-              current={service?.service_key === item.service_key} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-          </LedgerRow>)}
-        </Ledger></div>
-      </>}
-      {services.length === 0 && term !== "" ? <p>No matching service.</p> : null}
-    </aside>
-    <section className="inspect-record" aria-label="Selected contract">
-      {service === undefined ? <p>{position.serviceKey === undefined ? "The design has no evaluated service contracts." : "This service is unavailable in the selected design."}</p> : <>
-        <h2>{service.title}</h2>
-        {service.description === undefined ? null : <p>{service.description}</p>}
-        {service.doc_file === undefined ? null : <WorkspaceLink address={address({ kind: "document", file: service.doc_file })}
-          onNavigate={onNavigate}>Read in Design doc</WorkspaceLink>}
-        {service.methods.length === 0 ? null : <>
-          <label className="contract-picker">Method<Select
-            aria-label="Method"
-            value={method?.exposure_key ?? ""}
-            options={[
-              { value: "", label: "Service overview" },
-              ...service.methods.map((item) => ({
-                value: item.exposure_key,
-                label: `${item.name} · ${exposureLabels[item.kind]}`,
-              })),
-            ]}
-            onValueChange={(next) =>
-              onNavigate(address({ kind: "contracts", serviceKey: service.service_key, exposure: next || undefined }))}
-          /></label>
-          <div className="contract-menu"><Ledger label="Methods">
-            {service.methods.map((item) => <LedgerRow key={item.exposure_key}>
-              <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key, exposure: item.exposure_key })}
-                current={item.exposure_key === method?.exposure_key} onNavigate={onNavigate}>
-                {item.name} · {exposureLabels[item.kind]}
+
+  const hasAnyContracts = snapshot.service_contracts.length > 0 || snapshot.pulse_streams.length > 0 || snapshot.pulse_pools.length > 0;
+
+  return (
+    <div className="ct-body">
+      <aside className="ct-rail" aria-label="Services">
+        <div className="ct-find-wrap">
+          <TextInput
+            type="search"
+            aria-label="Search contracts"
+            placeholder="Filter contracts…"
+            value={search}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && search !== "") {
+                event.preventDefault();
+                setSearch("");
+              }
+            }}
+          />
+        </div>
+        {nothingMatched ? <p className="ct-none">No matching service, method, or topic.</p> : null}
+        {matchingServices.length === 0 ? null : (
+          <section className="ct-group" aria-label="Services">
+            <h2>Services</h2>
+            <ul>
+              {matchingServices.map((item) => {
+                const isOpen = service?.service_key === item.service_key;
+                const filteredMethods = term === ""
+                  ? item.methods
+                  : item.methods.filter((m) => m.name.toLowerCase().includes(term) || exposureLabels[m.kind].toLowerCase().includes(term));
+                const showChildren = (isOpen && item.methods.length > 0) || (term !== "" && filteredMethods.length > 0);
+                const listedMethods = term !== "" && filteredMethods.length > 0 ? filteredMethods : item.methods;
+                return (
+                  <li key={item.service_key} className="ct-item" data-open={isOpen || undefined}>
+                    <div className="ct-svc">
+                      <WorkspaceLink
+                        address={address({ kind: "contracts", serviceKey: item.service_key })}
+                        current={isOpen && method === undefined && selectedType === undefined}
+                        onNavigate={onNavigate}
+                      >
+                        <code>{item.service_key}</code>
+                        <span className="ct-count">{item.methods.length} {item.methods.length === 1 ? "method" : "methods"}</span>
+                      </WorkspaceLink>
+                    </div>
+                    {showChildren ? (
+                      <ul className="ct-children">
+                        {listedMethods.map((m) => (
+                          <li key={m.exposure_key} className="ct-sub">
+                            <WorkspaceLink
+                              address={address({ kind: "contracts", serviceKey: item.service_key, exposure: m.exposure_key })}
+                              current={isOpen && m.exposure_key === method?.exposure_key}
+                              onNavigate={onNavigate}
+                            >
+                              <code>{m.name}</code>
+                              {item.methods.filter((other) => other.name === m.name).length > 1 ? (
+                                <span className="ct-count">{exposureLabels[m.kind]}</span>
+                              ) : null}
+                            </WorkspaceLink>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        {matchingStreams.length === 0 ? null : (
+          <section className="ct-group" aria-label="Event streams">
+            <h2>Event streams</h2>
+            <ul>
+              {matchingStreams.map((stream) => {
+                const isOpen = selectedStream?.key === stream.key;
+                const topics = Object.keys(stream.topics);
+                const matchedTopics = term === "" ? topics : topics.filter((t) => `${stream.key}.${t}`.toLowerCase().includes(term));
+                const showChildren = (isOpen && topics.length > 0) || (term !== "" && matchedTopics.length > 0);
+                const listedTopics = term !== "" && matchedTopics.length > 0 ? matchedTopics : topics;
+                return (
+                  <li key={stream.key} className="ct-item" data-open={isOpen || undefined}>
+                    <div className="ct-svc">
+                      <WorkspaceLink
+                        address={address({ kind: "contracts", serviceKey: `stream:${stream.key}` })}
+                        current={isOpen && position.exposure === undefined}
+                        onNavigate={onNavigate}
+                      >
+                        <code>{stream.key}</code>
+                        <span className="ct-count">{topics.length} {topics.length === 1 ? "topic" : "topics"}</span>
+                      </WorkspaceLink>
+                    </div>
+                    {showChildren ? (
+                      <ul className="ct-children">
+                        {listedTopics.map((topic) => (
+                          <li key={topic} className="ct-sub">
+                            <WorkspaceLink
+                              address={address({ kind: "contracts", serviceKey: `stream:${stream.key}`, exposure: topic })}
+                              current={isOpen && position.exposure === topic}
+                              onNavigate={onNavigate}
+                            >
+                              <code>{topic}</code>
+                            </WorkspaceLink>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        {matchingPools.length === 0 ? null : (
+          <section className="ct-group" aria-label="Job pools">
+            <h2>Job pools</h2>
+            <ul>
+              {matchingPools.map((pool) => {
+                const isOpen = selectedPool?.key === pool.key;
+                const jobs = Object.keys(pool.jobs);
+                const matchedJobs = term === "" ? jobs : jobs.filter((j) => `${pool.key}.${j}`.toLowerCase().includes(term));
+                const showChildren = (isOpen && jobs.length > 0) || (term !== "" && matchedJobs.length > 0);
+                const listedJobs = term !== "" && matchedJobs.length > 0 ? matchedJobs : jobs;
+                return (
+                  <li key={pool.key} className="ct-item" data-open={isOpen || undefined}>
+                    <div className="ct-svc">
+                      <WorkspaceLink
+                        address={address({ kind: "contracts", serviceKey: `pool:${pool.key}` })}
+                        current={isOpen && position.exposure === undefined}
+                        onNavigate={onNavigate}
+                      >
+                        <code>{pool.key}</code>
+                        <span className="ct-count">{jobs.length} {jobs.length === 1 ? "job" : "jobs"}</span>
+                      </WorkspaceLink>
+                    </div>
+                    {showChildren ? (
+                      <ul className="ct-children">
+                        {listedJobs.map((job) => (
+                          <li key={job} className="ct-sub">
+                            <WorkspaceLink
+                              address={address({ kind: "contracts", serviceKey: `pool:${pool.key}`, exposure: job })}
+                              current={isOpen && position.exposure === job}
+                              onNavigate={onNavigate}
+                            >
+                              <code>{job}</code>
+                            </WorkspaceLink>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </aside>
+
+      <section className="ct-pane" aria-label="Selected contract">
+        {hasAnyContracts ? (
+          <div className="ct-pick">
+            <label className="ct-pick-row">
+              Search contracts
+              <TextInput
+                type="search"
+                placeholder="Find a service, method, or topic…"
+                value={search}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+              />
+            </label>
+            <label className="ct-pick-row">
+              Service or stream
+              <Select
+                aria-label="Service"
+                value={position.serviceKey ?? service?.service_key ?? ""}
+                options={[
+                  ...snapshot.service_contracts.map((item) => ({ value: item.service_key, label: item.title })),
+                  ...snapshot.pulse_streams.map((stream) => ({ value: `stream:${stream.key}`, label: `Stream · ${stream.key}` })),
+                  ...snapshot.pulse_pools.map((pool) => ({ value: `pool:${pool.key}`, label: `Pool · ${pool.key}` })),
+                ]}
+                onValueChange={(next) => onNavigate(address({ kind: "contracts", serviceKey: next || undefined }))}
+              />
+            </label>
+            {service !== undefined && service.methods.length > 0 ? (
+              <label className="ct-pick-row">
+                Method
+                <Select
+                  aria-label="Method"
+                  value={method?.exposure_key ?? ""}
+                  options={[
+                    { value: "", label: "Service overview" },
+                    ...service.methods.map((item) => ({
+                      value: item.exposure_key,
+                      label: `${item.name} · ${exposureLabels[item.kind]}`,
+                    })),
+                  ]}
+                  onValueChange={(next) =>
+                    onNavigate(address({ kind: "contracts", serviceKey: service.service_key, exposure: next || undefined }))}
+                />
+              </label>
+            ) : null}
+          </div>
+        ) : null}
+
+        {selectedStream !== undefined ? (
+          <StreamContract stream={selectedStream} selectedTopic={position.exposure} snapshot={snapshot} address={address} onNavigate={onNavigate} />
+        ) : selectedPool !== undefined ? (
+          <PoolContract pool={selectedPool} selectedJob={position.exposure} snapshot={snapshot} address={address} onNavigate={onNavigate} />
+        ) : service === undefined ? (
+          <p>{position.serviceKey === undefined ? "The design has no evaluated service contracts." : "This service is unavailable in the selected design."}</p>
+        ) : method !== undefined ? (
+          <div className="ct-view">
+            <div className="ct-back">
+              <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key })} onNavigate={onNavigate}>
+                ‹ <code>{service.service_key}</code>
               </WorkspaceLink>
-            </LedgerRow>)}
-          </Ledger></div>
-        </>}
-        {position.exposure !== undefined && method === undefined ? <p>This operation is unavailable in the selected design.</p> : null}
-        {position.typeKey !== undefined && type === undefined ? <p>This type is unavailable in the selected design.</p> : null}
-        {method === undefined ? null : <MethodContract method={method} openType={openType} address={address} onNavigate={onNavigate} />}
-        {type === undefined ? null : <section>
-          <h3>{type.name}</h3>
-          {type.media_type === undefined ? null : <p><code>{type.media_type}</code></p>}
-          <ContractValue value={type.value} openType={openType} />
-        </section>}
-        {method !== undefined || type !== undefined ? null : <ServiceRecords service={service} snapshot={snapshot}
-          openType={openType} address={address} onNavigate={onNavigate} />}
-      </>}
-    </section>
-  </div>;
+            </div>
+            <MethodContract
+              service={service}
+              method={method}
+              selectedType={selectedType}
+              snapshot={snapshot}
+              resolver={{ types: service.types, openType }}
+              address={address}
+              onNavigate={onNavigate}
+            />
+          </div>
+        ) : selectedType !== undefined ? (
+          <div className="ct-view">
+            <div className="ct-back">
+              <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key })} onNavigate={onNavigate}>
+                ‹ <code>{service.service_key}</code>
+              </WorkspaceLink>
+            </div>
+            <TypeDetailPanel type={selectedType} resolver={{ types: service.types, openType }} />
+          </div>
+        ) : (
+          <div className="ct-view">
+            <div className="ct-head">
+              <h2><code>{service.service_key}</code>{service.title !== service.service_key ? <Badge>{service.title}</Badge> : null}</h2>
+              {service.doc_file === undefined ? null : (
+                <span className="ct-doc">
+                  <WorkspaceLink address={address({ kind: "document", file: service.doc_file })} onNavigate={onNavigate}>
+                    Read in Design doc
+                  </WorkspaceLink>
+                </span>
+              )}
+            </div>
+            {service.transports.length === 0 ? null : (
+              <p className="ct-meta">{service.transports.map((t) => t.toUpperCase()).join(" · ")}</p>
+            )}
+            {service.description === undefined ? null : <p className="ct-sum">{service.description}</p>}
+            {service.owned_state.length > 0 || service.area_keys.length > 0 ? (
+              <dl className="ct-facts">
+                {service.owned_state.length === 0 ? null : (
+                  <div><dt>Owns</dt><dd>{service.owned_state.join(", ")}</dd></div>
+                )}
+                {service.area_keys.length === 0 ? null : (
+                  <div>
+                    <dt>Areas</dt>
+                    <dd>{service.area_keys.map((key) => snapshot.areas.find((a) => a.key === key)?.title ?? key).join(", ")}</dd>
+                  </div>
+                )}
+              </dl>
+            ) : null}
+            {position.exposure !== undefined ? <p>This operation is unavailable in the selected design.</p> : null}
+            {position.typeKey !== undefined ? <p>This type is unavailable in the selected design.</p> : null}
+            {service.methods.length === 0 ? null : (
+              <section className="ct-sec">
+                <h3>Methods</h3>
+                <ul className="ct-list">
+                  {service.methods.map((item) => (
+                    <li key={item.exposure_key} className="ct-row">
+                      <WorkspaceLink
+                        address={address({ kind: "contracts", serviceKey: service.service_key, exposure: item.exposure_key })}
+                        onNavigate={onNavigate}
+                      >
+                        <span className="ct-row-name">
+                          <code>{item.name}</code>{" "}
+                          <span className="ct-cue">· {exposureLabels[item.kind]}</span>
+                        </span>
+                        <span className="ct-row-desc">{item.description ?? methodWireSummary(item) ?? ""}</span>
+                        <span className="ct-row-arrow" aria-hidden="true">→</span>
+                      </WorkspaceLink>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <ServiceRecords
+              service={service}
+              snapshot={snapshot}
+              resolver={{ types: service.types, openType }}
+              address={address}
+              onNavigate={onNavigate}
+            />
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
 
-// MethodContract presents the declared data separately from its wire mapping.
-function MethodContract({ method, openType, address, onNavigate }: ContractLinks & {
+// MethodContract presents one exact exposure cleanly: heading, wire summary,
+// auth & callers, side-by-side Takes/Returns field cards, errors, and flow links.
+function MethodContract({ service, method, selectedType, snapshot, resolver, address, onNavigate }: ContractLinks & {
+  service: StudioServiceContract;
   method: StudioMethod;
-  openType: (key: string, label: string) => React.ReactNode;
+  selectedType?: StudioContractType;
+  snapshot: StudioSnapshot;
+  resolver: TypeResolver;
 }) {
   const grpc = method.kind === "grpc" || method.kind === "grpc_stream";
-  const values = [
-    { label: "Takes", value: method.payload }, { label: "Returns", value: method.result },
-    { label: "Stream input", value: method.streaming_payload }, { label: "Stream output", value: method.streaming_result },
-    { label: "Wire request body", value: method.wire.request }, { label: "Wire stream request", value: method.wire.stream_request },
-  ];
-  return <section aria-label={`${method.name} · ${exposureLabels[method.kind]}`}>
-    {method.description === undefined ? null : <p>{method.description}</p>}
-    {method.wire.protocol_method === undefined ? null : <p><code>{method.wire.protocol_method}</code></p>}
-    {method.wire.routes?.map(({ verb, path }) => <p key={verb + path}><code>{verb} {path}</code></p>)}
-    {method.wire.resource_uri === undefined ? null : <p><code>{method.wire.resource_uri}</code></p>}
-    {method.wire.resource_mime_type === undefined ? null : <p>Media type <code>{method.wire.resource_mime_type}</code></p>}
-    {method.wire.request_encoding === undefined ? null : <p>Request encoding <code>{method.wire.request_encoding}</code></p>}
-    {method.wire.body_attribute === undefined ? null : <p>Body uses <code>{method.wire.body_attribute}</code></p>}
-    {method.wire.query_map_attribute === undefined ? null : <p>Query map uses <code>{method.wire.query_map_attribute}</code></p>}
-    {method.access.length === 0 ? null : <section>
-      <h3>Who may call it</h3>
-      <ul>{method.access.map((rule, index) => <li key={index}>
-        {rule.schemes.map((scheme, ordinal) => <p key={ordinal}>
-          {scheme.name ?? scheme.kind}{scheme.name === undefined ? "" : ` (${scheme.kind})`}
-          {scheme.wire_name === undefined ? "" : ` · ${scheme.wire_name}`}{scheme.location === undefined ? "" : ` in ${scheme.location}`}
-        </p>)}
-        {rule.scopes.length === 0 ? null : <p>Scopes {rule.scopes.join(", ")}</p>}
-      </li>)}</ul>
-    </section>}
-    {method.callers.length === 0 ? null : <section>
-      <h3>Declared callers</h3>
-      <ul>{method.callers.map((caller) => <li key={caller.relationship_key}>
-        <WorkspaceLink address={address({ kind: "architecture", selection: caller.relationship_key })} onNavigate={onNavigate}>
-          {caller.service_key ?? caller.caller_key}
-        </WorkspaceLink>
-      </li>)}</ul>
-    </section>}
-    {values.map(({ label, value }) => value === undefined ? null : <section key={label}>
-      <h3>{label}</h3><ContractValue value={value} openType={openType} />
-    </section>)}
-    {method.wire.request_fields.length === 0 ? null : <section>
-      <h3>Request fields on the wire</h3><WireFields fields={method.wire.request_fields} openType={openType} />
-    </section>}
-    {method.wire.responses.length === 0 ? null : <section>
-      <h3>Responses on the wire</h3>
-      <ul>{method.wire.responses.map((response, index) => <li key={index}>
-        {response.code === undefined ? null : <strong>{grpc ? `${grpcStatuses[response.code] ?? "Status"} (${response.code})` : response.code}</strong>}
-        {response.error_name === undefined && response.description === undefined ? null : ` ${response.error_name ?? response.description}`}
-        {response.error_name === undefined || response.description === undefined ? null : <p>{response.description}</p>}
-        {response.attribute === undefined ? null : <p>Body uses <code>{response.attribute}</code></p>}
-        {response.content_type === undefined ? null : <p><code>{response.content_type}</code></p>}
-        {response.when_attribute === undefined ? null : <p>When <code>{response.when_attribute} = {response.when_value}</code></p>}
-        {response.body === undefined ? null : <ContractValue value={response.body} openType={openType} />}
-        {response.fields.length === 0 ? null : <WireFields fields={response.fields} openType={openType} />}
-      </li>)}</ul>
-    </section>}
-    {method.errors.length === 0 ? null : <section>
-      <h3>Errors</h3>
-      <ul>{method.errors.map((error) => <li key={error.name}>
-        <strong>{error.name}</strong>{error.description === undefined ? null : <p>{error.description}</p>}
-        <ContractValue value={error.value} openType={openType} />
-      </li>)}</ul>
-    </section>}
-  </section>;
+  const wireLine = methodWireSummary(method);
+  const usingFlows = snapshot.flows.filter((flow) =>
+    flow.steps.some((step) => step.calls.some((call) => call.service_key === service.service_key && call.operation === method.name)),
+  );
+  const extraInputs = [
+    { label: "Stream input", value: method.streaming_payload },
+    { label: "Stream output", value: method.streaming_result },
+    { label: "Wire request body", value: method.wire.request },
+    { label: "Wire stream request", value: method.wire.stream_request },
+  ].filter((entry): entry is { label: string; value: StudioContractValue } => entry.value !== undefined);
+
+  return (
+    <section className="ct-view" aria-label={`${method.name} · ${exposureLabels[method.kind]}`}>
+      <div className="ct-head">
+        <h2>
+          <code>{method.name}</code>
+          <Badge>{exposureLabels[method.kind]}</Badge>
+        </h2>
+        {service.doc_file === undefined ? null : (
+          <span className="ct-doc">
+            <WorkspaceLink address={address({ kind: "document", file: service.doc_file })} onNavigate={onNavigate}>
+              Read in Design doc
+            </WorkspaceLink>
+          </span>
+        )}
+      </div>
+      {wireLine === undefined ? null : <p className="ct-meta"><code>{wireLine}</code></p>}
+      {method.description === undefined ? null : <p className="ct-sum">{method.description}</p>}
+      {method.wire.body_attribute === undefined && method.wire.query_map_attribute === undefined ? null : (
+        <p className="ct-note">
+          {method.wire.body_attribute === undefined ? null : <>Body uses <code>{method.wire.body_attribute}</code>. </>}
+          {method.wire.query_map_attribute === undefined ? null : <>Query map uses <code>{method.wire.query_map_attribute}</code>.</>}
+        </p>
+      )}
+
+      {selectedType === undefined ? null : (
+        <div className="ct-type-panel">
+          <div className="ct-head">
+            <h3><code>{selectedType.name}</code></h3>
+            <WorkspaceLink
+              address={address({ kind: "contracts", serviceKey: service.service_key, exposure: method.exposure_key })}
+              onNavigate={onNavigate}
+            >
+              Close type
+            </WorkspaceLink>
+          </div>
+          {selectedType.media_type === undefined ? null : <p className="ct-note"><code>{selectedType.media_type}</code></p>}
+          <ContractValue value={selectedType.value} resolver={resolver} />
+        </div>
+      )}
+
+      {method.access.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Who may call it</h3>
+          <dl className="ct-fields">
+            {method.access.map((rule, index) => (
+              <div key={index}>
+                <dt>
+                  {rule.schemes.map((scheme, ordinal) => (
+                    <span key={ordinal}>
+                      <strong>{scheme.name ?? scheme.kind}</strong>
+                      {scheme.name === undefined ? "" : ` (${scheme.kind})`}
+                      {scheme.wire_name === undefined ? "" : ` · ${scheme.wire_name}`}
+                      {scheme.location === undefined ? "" : ` in ${scheme.location}`}
+                    </span>
+                  ))}
+                </dt>
+                {rule.scopes.length === 0 ? null : <dd>Scopes: <code>{rule.scopes.join(", ")}</code></dd>}
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {method.payload !== undefined || method.result !== undefined ? (
+        <div className="ct-io">
+          {method.payload === undefined ? null : (
+            <section className="ct-sec">
+              <h3>Takes</h3>
+              <ContractValue value={method.payload} resolver={resolver} />
+            </section>
+          )}
+          {method.result === undefined ? null : (
+            <section className="ct-sec">
+              <h3>Returns</h3>
+              <ContractValue value={method.result} resolver={resolver} />
+            </section>
+          )}
+        </div>
+      ) : null}
+
+      {extraInputs.map(({ label, value }) => (
+        <section className="ct-sec" key={label}>
+          <h3>{label}</h3>
+          <ContractValue value={value} resolver={resolver} />
+        </section>
+      ))}
+
+      {method.wire.request_fields.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Request fields on the wire</h3>
+          <WireFields fields={method.wire.request_fields} resolver={resolver} />
+        </section>
+      )}
+
+      {method.errors.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Errors</h3>
+          <dl className="ct-fields">
+            {method.errors.map((error) => {
+              const matchingResponse = method.wire.responses.find((r) => r.error_name === error.name);
+              const statusLabel = matchingResponse?.code === undefined ? undefined : grpc
+                ? `${grpcStatuses[matchingResponse.code] ?? "Status"} (${matchingResponse.code})`
+                : `${matchingResponse.code}`;
+              return (
+                <div key={error.name}>
+                  <dt>
+                    <code>{error.name}</code>
+                    {statusLabel === undefined ? null : <span className="ct-type">{statusLabel}</span>}
+                  </dt>
+                  {error.description === undefined ? null : <dd>{error.description}</dd>}
+                  <dd><ContractValue value={error.value} resolver={resolver} inlineSummary /></dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
+
+      {method.wire.responses.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Responses on the wire</h3>
+          <dl className="ct-fields">
+            {method.wire.responses.map((response, index) => (
+              <div key={index}>
+                <dt>
+                  {response.code === undefined ? null : (
+                    <strong>{grpc ? `${grpcStatuses[response.code] ?? "Status"} (${response.code})` : response.code}</strong>
+                  )}
+                  {response.error_name === undefined ? null : <code>{response.error_name}</code>}
+                  {response.content_type === undefined ? null : <span className="ct-type"><code>{response.content_type}</code></span>}
+                </dt>
+                {response.description === undefined ? null : <dd>{response.description}</dd>}
+                {response.attribute === undefined ? null : <dd className="ct-note">Body uses <code>{response.attribute}</code></dd>}
+                {response.when_attribute === undefined ? null : (
+                  <dd className="ct-note">When <code>{response.when_attribute} = {response.when_value}</code></dd>
+                )}
+                {response.body === undefined ? null : <dd><ContractValue value={response.body} resolver={resolver} /></dd>}
+                {response.fields.length === 0 ? null : <dd><WireFields fields={response.fields} resolver={resolver} /></dd>}
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {method.callers.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Declared callers</h3>
+          <ul className="ct-inline-links">
+            {method.callers.map((caller) => (
+              <li key={caller.relationship_key}>
+                <WorkspaceLink address={address({ kind: "architecture", selection: caller.relationship_key })} onNavigate={onNavigate}>
+                  {caller.service_key ?? caller.caller_key}
+                </WorkspaceLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {usingFlows.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Used in flows</h3>
+          <ul className="ct-flows">
+            {usingFlows.map((flow) => (
+              <li key={flow.key}>
+                <WorkspaceLink address={address({ kind: "overview", flowKey: flow.key })} onNavigate={onNavigate}>
+                  {flow.title}
+                </WorkspaceLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </section>
+  );
 }
 
-// ServiceRecords lists modeled state, named types, clients, event payloads, and agents.
-function ServiceRecords({ service, snapshot, openType, address, onNavigate }: ContractLinks & {
+// StreamContract displays a Pulse event stream and its declared topics and payloads.
+function StreamContract({ stream, selectedTopic, snapshot, address, onNavigate }: ContractLinks & {
+  stream: StudioPulseStream;
+  selectedTopic?: string;
+  snapshot: StudioSnapshot;
+}) {
+  const topics = Object.entries(stream.topics);
+  const shown = selectedTopic !== undefined && Object.hasOwn(stream.topics, selectedTopic)
+    ? [[selectedTopic, stream.topics[selectedTopic]] as const]
+    : topics;
+  const publishers = snapshot.service_contracts.filter((s) => s.publishes.some((e) => e.stream_key === stream.key));
+  const subscribers = snapshot.service_contracts.filter((s) => s.subscribes.some((e) => e.stream_key === stream.key));
+  return (
+    <div className="ct-view">
+      {selectedTopic === undefined ? null : (
+        <div className="ct-back">
+          <WorkspaceLink address={address({ kind: "contracts", serviceKey: `stream:${stream.key}` })} onNavigate={onNavigate}>
+            ‹ <code>{stream.key}</code>
+          </WorkspaceLink>
+        </div>
+      )}
+      <div className="ct-head">
+        <h2><code>{selectedTopic ?? stream.key}</code><Badge>Event stream</Badge></h2>
+      </div>
+      <p className="ct-meta">{stream.unbounded ? "Unbounded stream" : `Max length ${stream.max_len.toLocaleString()} events`}</p>
+      {stream.description === undefined ? null : <p className="ct-sum">{stream.description}</p>}
+      {publishers.length > 0 || subscribers.length > 0 ? (
+        <dl className="ct-facts">
+          {publishers.length === 0 ? null : (
+            <div><dt>Published by</dt><dd>{publishers.map((s) => s.service_key).join(", ")}</dd></div>
+          )}
+          {subscribers.length === 0 ? null : (
+            <div><dt>Subscribed by</dt><dd>{subscribers.map((s) => s.service_key).join(", ")}</dd></div>
+          )}
+        </dl>
+      ) : null}
+      <section className="ct-sec">
+        <h3>{selectedTopic === undefined ? "Topics" : "Payload"}</h3>
+        <dl className="ct-fields">
+          {shown.map(([topic, payload]) => {
+            const type = stream.types.find((item) => item.type_key === payload.type_key);
+            return (
+              <div key={topic}>
+                <dt>
+                  <code>{topic}</code>
+                  <span className="ct-type"><code>{payload.type_name}</code></span>
+                </dt>
+                {payload.description === undefined ? null : <dd>{payload.description}</dd>}
+                {type === undefined ? null : <dd><ContractValue value={type.value} resolver={{ types: stream.types }} /></dd>}
+              </div>
+            );
+          })}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+// PoolContract displays a Pulse worker pool and its declared job payloads.
+function PoolContract({ pool, selectedJob, snapshot, address, onNavigate }: ContractLinks & {
+  pool: StudioPulsePool;
+  selectedJob?: string;
+  snapshot: StudioSnapshot;
+}) {
+  const jobs = Object.entries(pool.jobs);
+  const shown = selectedJob !== undefined && Object.hasOwn(pool.jobs, selectedJob)
+    ? [[selectedJob, pool.jobs[selectedJob]] as const]
+    : jobs;
+  const dispatchers = snapshot.service_contracts.filter((s) => s.dispatches.some((j) => j.pool_key === pool.key));
+  const processors = snapshot.service_contracts.filter((s) => s.processes.some((j) => j.pool_key === pool.key));
+  return (
+    <div className="ct-view">
+      {selectedJob === undefined ? null : (
+        <div className="ct-back">
+          <WorkspaceLink address={address({ kind: "contracts", serviceKey: `pool:${pool.key}` })} onNavigate={onNavigate}>
+            ‹ <code>{pool.key}</code>
+          </WorkspaceLink>
+        </div>
+      )}
+      <div className="ct-head">
+        <h2><code>{selectedJob ?? pool.key}</code><Badge>Job pool</Badge></h2>
+      </div>
+      <p className="ct-meta">
+        Max queued jobs: {pool.max_queued_jobs.toLocaleString()}
+        {pool.recovery_grace === undefined ? "" : ` · Recovery grace ${pool.recovery_grace}`}
+      </p>
+      {pool.description === undefined ? null : <p className="ct-sum">{pool.description}</p>}
+      {dispatchers.length > 0 || processors.length > 0 ? (
+        <dl className="ct-facts">
+          {dispatchers.length === 0 ? null : (
+            <div><dt>Dispatched by</dt><dd>{dispatchers.map((s) => s.service_key).join(", ")}</dd></div>
+          )}
+          {processors.length === 0 ? null : (
+            <div><dt>Processed by</dt><dd>{processors.map((s) => s.service_key).join(", ")}</dd></div>
+          )}
+        </dl>
+      ) : null}
+      <section className="ct-sec">
+        <h3>{selectedJob === undefined ? "Jobs" : "Payload"}</h3>
+        <dl className="ct-fields">
+          {shown.map(([job, payload]) => {
+            const type = pool.types.find((item) => item.type_key === payload.type_key);
+            return (
+              <div key={job}>
+                <dt>
+                  <code>{job}</code>
+                  <span className="ct-type"><code>{payload.type_name}</code></span>
+                </dt>
+                {payload.description === undefined ? null : <dd>{payload.description}</dd>}
+                {type === undefined ? null : <dd><ContractValue value={type.value} resolver={{ types: pool.types }} /></dd>}
+              </div>
+            );
+          })}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+// ServiceRecords lists named types, clients, events, jobs, agents, and agent tools cleanly.
+function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: ContractLinks & {
   service: StudioServiceContract;
   snapshot: StudioSnapshot;
-  openType: (key: string, label: string) => React.ReactNode;
+  resolver: TypeResolver;
 }) {
-  const events = [...service.publishes.map((event) => ({ ...event, action: "Publishes" })),
-    ...service.subscribes.map((event) => ({ ...event, action: "Subscribes to" }))];
-  const jobs = [...service.dispatches.map((job) => ({ ...job, action: "Dispatches" })),
-    ...service.processes.map((job) => ({ ...job, action: "Processes" }))];
-  return <>
-    {service.owned_state.length === 0 ? null : <section><h3>Owns</h3><ul>{service.owned_state.map((name) => <li key={name}>{name}</li>)}</ul></section>}
-    {service.types.length === 0 ? null : <section><h3>Types</h3><ul>{service.types.map((type) => <li key={type.type_key}>{openType(type.type_key, type.name)}</li>)}</ul></section>}
-    {service.clients.length === 0 ? null : <section>
-      <h3>Clients it uses</h3>
-      <ul>{service.clients.map((client) => <li key={client.doc_symbol}>
-        <code>{client.package_name}</code> · {client.kind}
-        <ul>{client.operations.map((operation) => {
-          const target = snapshot.service_contracts.find((item) => item.service_key === client.target_key);
-          const method = target?.methods.find((item) => item.name === operation &&
-            (item.kind === client.kind || item.kind.startsWith(client.kind + "_")));
-          return <li key={operation}>{method === undefined || target === undefined ? operation : (
-            <WorkspaceLink address={address({ kind: "contracts", serviceKey: target.service_key, exposure: method.exposure_key })}
-              onNavigate={onNavigate}>{operation}</WorkspaceLink>
-          )}</li>;
-        })}</ul>
-      </li>)}</ul>
-    </section>}
-    {events.length === 0 ? null : <section><h3>Events</h3><ul>{events.map((event) => {
-      const stream = snapshot.pulse_streams.find((item) => item.key === event.stream_key);
-      const payload = stream?.topics[event.topic];
-      const type = stream?.types.find((item) => item.type_key === payload?.type_key);
-      return <li key={`${event.action}/${event.stream_key}/${event.topic}`}>
-        {event.action} <code>{event.stream_key}/{event.topic}</code>
-        {payload === undefined ? null : <p>{payload.type_name}{payload.description === undefined ? "" : ` · ${payload.description}`}</p>}
-        {type === undefined ? null : <ContractValue value={type.value} />}
-      </li>;
-    })}</ul></section>}
-    {jobs.length === 0 ? null : <section><h3>Jobs</h3><ul>{jobs.map((job) => {
-      const pool = snapshot.pulse_pools.find((item) => item.key === job.pool_key);
-      const payload = pool?.jobs[job.job_type];
-      const type = pool?.types.find((item) => item.type_key === payload?.type_key);
-      return <li key={`${job.action}/${job.pool_key}/${job.job_type}`}>
-        {job.action} <code>{job.pool_key}/{job.job_type}</code>
-        {payload === undefined ? null : <p>{payload.type_name}{payload.description === undefined ? "" : ` · ${payload.description}`}</p>}
-        {type === undefined ? null : <ContractValue value={type.value} />}
-      </li>;
-    })}</ul></section>}
-    {service.agents.length === 0 ? null : <section><h3>Agents</h3><ul>{service.agents.map((agent) => <li key={agent.agent_id}>{agent.agent_id}</li>)}</ul></section>}
-    {service.agent_tools.length === 0 ? null : <section><h3>Agent tools</h3><ul>{service.agent_tools.map((tool) => <ToolRecord key={tool.id} tool={tool} />)}</ul></section>}
-  </>;
-}
-
-// ToolRecord opens a tool's declarations only when the reader asks to see them.
-function ToolRecord({ tool }: { tool: ToolContract }) {
-  const [open, setOpen] = useState(false);
-  return <li>
-    <strong>{tool.name}</strong> · {tool.toolset}<p>{tool.description}</p>
-    {tool.requires_confirmation ? <p>Waits for a person’s approval</p> : null}
-    <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide schemas" : "View schemas"}</Button>
-    {open ? <><pre><code>{tool.args_schema}</code></pre><pre><code>{tool.return_schema}</code></pre></> : null}
-  </li>;
-}
-
-// WireFields distinguishes the declared attribute from the serialized field name.
-function WireFields({ fields, openType }: { fields: StudioWireField[]; openType: (key: string, label: string) => React.ReactNode }) {
-  return <ul>{fields.map((field) => <li key={`${field.location}/${field.wire_name}`}>
-    <code>{field.attribute}</code> → {field.location} <code>{field.wire_name}</code> · {field.required ? "Required" : "Optional"}
-    <ContractValue value={field.value} openType={openType} />
-  </li>)}</ul>;
-}
-
-// ContractValue displays the declared shape and preserves nested collection rules.
-function ContractValue({ value, openType }: { value: StudioContractValue; openType?: (key: string, label: string) => React.ReactNode }) {
-  const rules = value.validation;
-  const checks = [
-    ["Minimum", rules?.minimum], ["Greater than", rules?.exclusive_minimum],
-    ["Maximum", rules?.maximum], ["Less than", rules?.exclusive_maximum],
-    ["Minimum length", rules?.min_length], ["Maximum length", rules?.max_length],
-    ["Format", rules?.format], ["Pattern", rules?.pattern], ["Default", value.default_json],
-    ["Allowed values", rules?.enum_json?.join(", ")], ["Required fields", rules?.required_fields?.join(", ")],
-  ].filter(([, item]) => item !== undefined);
-  return <div className="contract-value">
-    <p>{value.type_key !== undefined && openType !== undefined ? openType(value.type_key, value.type) : <code>{value.type}</code>}
-      {value.description === undefined ? null : ` · ${value.description}`}
-    </p>
-    {checks.length === 0 ? null : <dl>{checks.map(([label, item]) => <React.Fragment key={label}><dt>{label}</dt><dd><code>{item}</code></dd></React.Fragment>)}</dl>}
-    {value.non_nullable_items ? <p>Items cannot be null.</p> : null}
-    {value.fields === undefined ? null : <ul>{value.fields.map((field) => <li key={field.name}>
-      <strong>{field.name}</strong> · {field.required ? "Required" : "Optional"}
-      {field.number === undefined ? null : ` · Field ${field.number}`}
-      <ContractValue value={field.value} openType={openType} />
-    </li>)}</ul>}
-    {value.union === undefined ? null : <p>
-      {value.union.untagged ? "Untagged variants" : "Tagged variants"}{value.union.flatten ? " · Flattened" : ""}
-      {value.union.type_field === undefined ? "" : ` · Type field ${value.union.type_field}`}
-      {value.union.value_field === undefined ? "" : ` · Value field ${value.union.value_field}`}
-    </p>}
-    {value.item === undefined ? null : <section><strong>Array item</strong><ContractValue value={value.item} openType={openType} /></section>}
-    {value.key === undefined ? null : <section><strong>Map key</strong><ContractValue value={value.key} openType={openType} /></section>}
-    {value.value === undefined ? null : <section><strong>Map value</strong><ContractValue value={value.value} openType={openType} /></section>}
-    {value.examples?.map((example, index) => <figure key={index}>
-      <figcaption>{example.summary ?? "Example"}</figcaption>
-      {example.description === undefined ? null : <p>{example.description}</p>}
-      <pre><code>{example.value_json}</code></pre>
-    </figure>)}
-  </div>;
+  const events = [
+    ...service.publishes.map((event) => ({ ...event, action: "Publishes" })),
+    ...service.subscribes.map((event) => ({ ...event, action: "Subscribes to" })),
+  ];
+  const jobs = [
+    ...service.dispatches.map((job) => ({ ...job, action: "Dispatches" })),
+    ...service.processes.map((job) => ({ ...job, action: "Processes" })),
+  ];
+  return (
+    <>
+      {events.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Events</h3>
+          <dl className="ct-fields">
+            {events.map((event) => {
+              const stream = snapshot.pulse_streams.find((item) => item.key === event.stream_key);
+              const payload = stream?.topics[event.topic];
+              return (
+                <div key={`${event.action}/${event.stream_key}/${event.topic}`}>
+                  <dt>
+                    <span>{event.action}</span>
+                    <WorkspaceLink
+                      address={address({ kind: "contracts", serviceKey: `stream:${event.stream_key}`, exposure: event.topic })}
+                      onNavigate={onNavigate}
+                    >
+                      <code>{event.stream_key}/{event.topic}</code>
+                    </WorkspaceLink>
+                    {payload === undefined ? null : <span className="ct-type"><code>{payload.type_name}</code></span>}
+                  </dt>
+                  {payload?.description === undefined ? null : <dd>{payload.description}</dd>}
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
+      {jobs.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Jobs</h3>
+          <dl className="ct-fields">
+            {jobs.map((job) => {
+              const pool = snapshot.pulse_pools.find((item) => item.key === job.pool_key);
+              const payload = pool?.jobs[job.job_type];
+              return (
+                <div key={`${job.action}/${job.pool_key}/${job.job_type}`}>
+                  <dt>
+                    <span>{job.action}</span>
+                    <WorkspaceLink
+                      address={address({ kind: "contracts", serviceKey: `pool:${job.pool_key}`, exposure: job.job_type })}
+                      onNavigate={onNavigate}
+                    >
+                      <code>{job.pool_key}/{job.job_type}</code>
+                    </WorkspaceLink>
+                    {payload === undefined ? null : <span className="ct-type"><code>{payload.type_name}</code></span>}
+                  </dt>
+                  {payload?.description === undefined ? null : <dd>{payload.description}</dd>}
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
+      {service.clients.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Clients it uses</h3>
+          <dl className="ct-clients">
+            {service.clients.map((client) => {
+              // Match Model container_key first, then service_key so renamed containers still resolve.
+              const target = snapshot.service_contracts.find(
+                (item) => item.container_key === client.target_key || item.service_key === client.target_key,
+              );
+              return (
+                <div key={client.doc_symbol}>
+                  <dt>
+                    {target === undefined ? <code>{client.target_key}</code> : (
+                      <WorkspaceLink address={address({ kind: "contracts", serviceKey: target.service_key })} onNavigate={onNavigate}>
+                        <code>{target.service_key}</code>
+                      </WorkspaceLink>
+                    )}
+                    <span className="ct-note">{client.kind} · <code>{client.package_name}</code></span>
+                  </dt>
+                  <dd>
+                    {client.operations.map((operation) => {
+                      const targetMethod = target?.methods.find(
+                        (item) => item.name === operation && (item.kind === client.kind || item.kind.startsWith(client.kind + "_")),
+                      );
+                      return targetMethod === undefined || target === undefined ? (
+                        <code key={operation}>{operation}</code>
+                      ) : (
+                        <WorkspaceLink
+                          key={operation}
+                          address={address({ kind: "contracts", serviceKey: target.service_key, exposure: targetMethod.exposure_key })}
+                          onNavigate={onNavigate}
+                        >
+                          <code>{target.service_key}.{operation}</code>
+                        </WorkspaceLink>
+                      );
+                    })}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
+      {service.types.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Types</h3>
+          <ul className="ct-inline-links">
+            {service.types.map((type) => (
+              <li key={type.type_key}>{resolver.openType?.(type.type_key, type.name) ?? <code>{type.name}</code>}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {service.agents.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Agents</h3>
+          <dl className="ct-fields">
+            {service.agents.map((agent) => (
+              <div key={agent.agent_id}>
+                <dt>
+                  <code>{agent.agent_id}</code>
+                  <span className="ct-type">
+                    Max {agent.max_tool_calls} tool calls · {agent.max_execution_seconds}s budget · {agent.max_recovery_turns} recovery turns
+                  </span>
+                </dt>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {service.agent_tools.length === 0 ? null : (
+        <section className="ct-sec">
+          <h3>Agent tools</h3>
+          <dl className="ct-fields">
+            {service.agent_tools.map((tool) => <ToolRecord key={tool.id} tool={tool} />)}
+          </dl>
+        </section>
+      )}
+    </>
+  );
 }

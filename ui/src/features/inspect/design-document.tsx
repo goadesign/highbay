@@ -1,10 +1,12 @@
-// DesignDocument reads files from the evaluated design in view.
+// DesignDocument reads files from the evaluated design in view, renders generated
+// blocks with provenance, resolves @symbol design cross-references, and preserves
+// exact source ranges for inline edits.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Button, Icon, Textarea, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 import type { StudioSnapshot } from "../../types";
-import { DesignParagraph } from "./design-paragraph";
+import { DesignParagraph, type DocumentReference } from "./design-paragraph";
 
 type DocumentPosition = Extract<DesignPosition, { kind: "document" }>;
 
@@ -29,7 +31,7 @@ interface ActiveParagraph {
   finish: () => void;
 }
 
-// DesignDocument opens a section of the saved Markdown or reads its exact source.
+// DesignDocument opens a section of the saved Markdown or reads its exact Goa source.
 export function DesignDocument({ snapshot, position, address, onNavigate, editing, onAsk }: {
   snapshot: StudioSnapshot;
   position: DocumentPosition;
@@ -41,11 +43,19 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
   const [activeParagraph, setActiveParagraph] = useState<ActiveParagraph>();
   const [editingAgreement, setEditingAgreement] = useState(false);
   const [passage, setPassage] = useState<{ key: string; words: string }>();
+  const lastMarkdownRef = useRef<{ file?: string; section?: string }>({});
   const article = useRef<HTMLElement | null>(null);
   const docs = snapshot.design_docs;
   const goSource = position.format === "go";
   const sources = Object.keys(docs.source_files);
   const firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0];
+
+  useEffect(() => {
+    if (!goSource && position.file !== undefined) {
+      lastMarkdownRef.current = { file: position.file, section: position.section };
+    }
+  }, [goSource, position.file, position.section]);
+
   const file = position.file ?? (goSource ? sources[0] : firstDocument);
   const evaluated = file === undefined ? undefined : (goSource ? docs.source_files[file] : docs.markdown_files[file]);
   const agreed = snapshot.subject_kind === "confirmed";
@@ -58,82 +68,154 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
   const changedAt = evaluated === undefined || text === undefined || evaluated === text ? undefined : firstChangedCharacter(evaluated, text);
   const checkedGenerated = evaluated === undefined || display === evaluated ? [] : generatedParts(evaluated);
   let generatedIndex = 0;
+
   const jumpToEdit = changedAt === undefined ? undefined : () => {
     const targets = Array.from(article.current?.querySelectorAll<HTMLElement>("[data-document-offset]") ?? []);
     const target = targets.filter((item) => Number(item.dataset.documentOffset) <= changedAt).at(-1) ?? targets[0];
     target?.focus();
     target?.scrollIntoView({ block: "center" });
   };
-  const headings: { id: string; label: string }[] = [];
-  const view = (file?: string, section?: string, format?: DocumentPosition["format"]): WorkspaceAddress =>
-    address({ kind: "document", file, section, format });
+
+  const headings: { id: string; label: string; level: number }[] = [];
+  const view = (targetFile?: string, section?: string, format?: DocumentPosition["format"]): WorkspaceAddress =>
+    address({ kind: "document", file: targetFile, section, format });
+
+  const returnMarkdownFile = goSource ? (lastMarkdownRef.current.file ?? firstDocument) : file;
+  const returnMarkdownSection = goSource ? lastMarkdownRef.current.section : position.section;
+
   const link = (label: string, destination: string, key: string) => {
     const target = file === undefined ? undefined : documentLink(file, destination, docs.markdown_files, docs.source_files);
-    return target === undefined ? undefined : <WorkspaceLink key={key} address={view(target.file, target.section, target.source ? "go" : undefined)}
-      onNavigate={onNavigate}>{label}</WorkspaceLink>;
+    return target === undefined ? undefined : (
+      <WorkspaceLink key={key} address={view(target.file, target.section, target.source ? "go" : undefined)}
+        onNavigate={onNavigate}>{label}</WorkspaceLink>
+    );
   };
+
+  const symbol = (kind: "service" | "method" | "flow" | "event" | "client", target: string, key: string) => {
+    const resolved = resolveDesignSymbol(snapshot, kind, target, address);
+    if (resolved.target === undefined) {
+      return <span key={key} className="doc-chip">{resolved.mono ? <code>{resolved.label}</code> : resolved.label}</span>;
+    }
+    return (
+      <span key={key} className="doc-chip">
+        <WorkspaceLink address={resolved.target} onNavigate={onNavigate}>
+          {resolved.mono ? <code>{resolved.label}</code> : resolved.label}
+        </WorkspaceLink>
+      </span>
+    );
+  };
+
   const referenceFile = active?.file;
   const references = useMemo(() => referenceFile === undefined ? [] : documentReferences(snapshot, referenceFile), [snapshot, referenceFile]);
+
   const paragraphEditor = (key?: string) => active === undefined || editor === undefined ? null : (
     <React.Fragment key={key}>
       {pending ? <small className="document-pending" role="status">Pending update</small> : null}
-      <DesignParagraph words={active.words} label={active.kind === "section" ? "New section" : undefined}
-        references={references} preview={renderMessageMarkdown(active.words, { link })}
-        disabled={editor.disabled} onChange={(words) => {
+      <DesignParagraph
+        words={active.words}
+        label={active.kind === "section" ? "New section" : undefined}
+        references={references}
+        preview={renderMessageMarkdown(active.words, { link, symbol, softBreak: "space", stripHtmlComments: true })}
+        disabled={editor.disabled}
+        onChange={(words) => {
           setActiveParagraph({ ...active, words });
           if (active.kind === "section") {
-            const title = words.trim().replace(/^#{1,4}\s*/, "");
-            if (title === "") return;
+            const title = words.trim().replace(/^#{1,6}\s*/, "");
+            if (title === "") {
+              active.write(active.source);
+              return;
+            }
             const gap = active.source.endsWith("\n\n") ? "" : active.source.endsWith("\n") ? "\n" : "\n\n";
-            const section = /^#{1,4}\s/.test(words.trimStart()) ? words : "## " + words;
+            const section = /^#{1,6}\s/.test(words.trimStart()) ? words : "## " + words;
             active.write(active.source + gap + section + "\n");
-          } else active.write(active.source.slice(0, active.start) + words + active.source.slice(active.end));
+          } else {
+            active.write(active.source.slice(0, active.start) + words + active.source.slice(active.end));
+          }
         }}
-        onDone={() => { active.finish(); setActiveParagraph(undefined); }} />
+        onDone={() => { active.finish(); setActiveParagraph(undefined); }}
+      />
     </React.Fragment>
   );
+
+  const renderDocHeading = (label: string, level: number, key: string, content: React.ReactNode) => {
+    const base = headingID(label);
+    let id = base;
+    for (let suffix = 1; headings.some((heading) => heading.id === id); suffix++) id = `${base}-${suffix}`;
+    headings.push({ id, label, level });
+    if (level === 1) {
+      return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1}>{content}</h2>;
+    }
+    return React.createElement(`h${Math.min(level, 6)}`, { id: sectionID(id), key, tabIndex: -1 }, content);
+  };
+
   const rendered = display !== undefined && position.format === undefined ? documentParts(display).map((part) => {
     const authored = part.kind === "authored";
     const checked = authored ? undefined : checkedGenerated[generatedIndex++];
     const content = authored ? display.slice(part.start, part.end) : checked === undefined || evaluated === undefined ?
       display.slice(part.contentStart, part.contentEnd) : evaluated.slice(checked.contentStart, checked.contentEnd);
     const lines = authored && editor !== undefined ? documentLines(content) : [];
-    return <React.Fragment key={part.start}>{renderMessageMarkdown(content, {
-      heading: (label, level, key, content) => {
-        const base = headingID(label);
-        let id = base;
-        for (let suffix = 1; headings.some((heading) => heading.id === id); suffix++) id = `${base}-${suffix}`;
-        headings.push({ id, label });
-        return React.createElement(`h${Math.min(level + 1, 6)}`, { id: sectionID(id), key, tabIndex: -1 }, content);
-      },
+    const body = renderMessageMarkdown(content, {
+      softBreak: "space",
+      stripHtmlComments: true,
+      heading: renderDocHeading,
       link,
-      paragraph: !authored || (editor === undefined && onAsk === undefined) || file === undefined ? undefined : (firstLine, pastLastLine, key, body) => {
+      symbol,
+      paragraph: !authored || (editor === undefined && onAsk === undefined) || file === undefined ? undefined : (firstLine, pastLastLine, key, pBody) => {
         const paragraph = `${part.start}-${firstLine}`;
         const canEdit = editor !== undefined && !editor.disabled;
         const start = editor === undefined ? undefined : part.start + lines[firstLine].start;
         const end = editor === undefined ? undefined : part.start + lines[pastLastLine - 1].end;
         if (active?.kind === "paragraph" && active.start === start) return paragraphEditor(key);
-        return <div className="document-paragraph" key={key}>
-          <p data-document-paragraph={paragraph} data-document-offset={start} tabIndex={start === undefined ? undefined : -1}>{body}</p>
-          {canEdit && editable !== undefined && start !== undefined && end !== undefined ? (
-            <Button variant="ghost" aria-label="Edit paragraph"
-              onClick={() => setActiveParagraph({ kind: "paragraph", file, start, end, source: display,
-                words: display.slice(start, end), write: editable.write, finish: editable.finish })}><Icon name="edit" /></Button>
-          ) : null}
-          {pending && active === undefined && start !== undefined && end !== undefined && changedAt !== undefined &&
-            changedAt >= start && changedAt <= end ? <small className="document-pending" role="status">Pending update</small> : null}
-          {passage?.key !== paragraph || onAsk === undefined ? null : (
-            <div className="document-question">
-              <Button variant="secondary" onPointerDown={(event) => event.preventDefault()}
-                onClick={() => onAsk(file, passage.words)}>Ask Architect</Button>
-            </div>
-          )}
-        </div>;
+        return (
+          <div className="document-paragraph" key={key}>
+            <p data-document-paragraph={paragraph} data-document-offset={start} tabIndex={start === undefined ? undefined : -1}>{pBody}</p>
+            {canEdit && editable !== undefined && start !== undefined && end !== undefined ? (
+              <Button variant="ghost" aria-label="Edit paragraph"
+                onClick={() => setActiveParagraph({
+                  kind: "paragraph", file, start, end, source: display,
+                  words: display.slice(start, end), write: editable.write, finish: editable.finish,
+                })}><Icon name="edit" /></Button>
+            ) : null}
+            {pending && active === undefined && start !== undefined && end !== undefined && changedAt !== undefined &&
+              changedAt >= start && changedAt <= end ? <small className="document-pending" role="status">Pending update</small> : null}
+            {passage?.key !== paragraph || onAsk === undefined ? null : (
+              <div className="document-question">
+                <Button variant="secondary" onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => onAsk(file, passage.words)}>Ask Architect</Button>
+              </div>
+            )}
+          </div>
+        );
       },
-    })}</React.Fragment>;
+    });
+    if (!authored) {
+      return (
+        <div className="doc-derived" key={part.start}>
+          <span className="doc-source">Generated</span>
+          {body}
+        </div>
+      );
+    }
+    return <React.Fragment key={part.start}>{body}</React.Fragment>;
   }) : undefined;
-  const servicePaths = new Set(Object.values(docs.service_docs));
-  const remaining = docs.files.filter((item) => item !== firstDocument && !servicePaths.has(item));
+
+  // Exclude only files actually rendered under evaluated Services or Decision log so
+  // non-service top-level docs like docs/design/flows.md always remain navigable.
+  const serviceEntries = snapshot.service_contracts.flatMap((service) => {
+    const serviceFile = docs.service_docs[service.service_key];
+    return serviceFile !== undefined && Object.hasOwn(docs.markdown_files, serviceFile)
+      ? [{ key: service.service_key, title: service.title, file: serviceFile }]
+      : [];
+  });
+  const renderedServicePaths = new Set(serviceEntries.map((entry) => entry.file));
+  const decisionEntries = Object.entries(docs.decision_docs)
+    .filter(([, decisionFile]) => Object.hasOwn(docs.markdown_files, decisionFile))
+    .map(([key, decisionFile]) => ({ key, title: documentTitle(decisionFile), file: decisionFile }));
+  const renderedDecisionPaths = new Set(decisionEntries.map((entry) => entry.file));
+  const generalDocs = docs.files.filter(
+    (item) => item !== firstDocument && !renderedServicePaths.has(item) && !renderedDecisionPaths.has(item),
+  );
+  const outlineHeadings = headings.filter((heading) => heading.level >= 2 || headings.length > 1);
 
   useEffect(() => {
     if (position.section === undefined || position.format !== undefined) return;
@@ -167,128 +249,276 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
     return () => document.removeEventListener("selectionchange", rememberSelection);
   }, [onAsk, position.format]);
 
-  return <div className="inspect-reading">
-    <nav className="inspect-list" aria-label={goSource ? "Go sources" : "Design documents"}>
-      {goSource ? sources.map((source) => (
-        <WorkspaceLink key={source} address={view(source, undefined, "go")} current={source === file} onNavigate={onNavigate}>{source}</WorkspaceLink>
-      )) : <>
-        {firstDocument === undefined ? null : <WorkspaceLink address={view(firstDocument)} current={firstDocument === file}
-          onNavigate={onNavigate}>System</WorkspaceLink>}
-        {remaining.map((item) => <WorkspaceLink key={item} address={view(item)} current={item === file} onNavigate={onNavigate}>
-          {documentTitle(item)}
-        </WorkspaceLink>)}
-        {snapshot.service_contracts.flatMap((service) => {
-          const serviceFile = docs.service_docs[service.service_key];
-          return serviceFile === undefined ? [] : <WorkspaceLink key={service.service_key} address={view(serviceFile)}
-            current={serviceFile === file} onNavigate={onNavigate}>{service.title}</WorkspaceLink>;
-        })}
-        {headings.length < 2 ? null : <>
-          <h3>In this document</h3>
-          {headings.map((heading) => <WorkspaceLink key={heading.id} address={view(file, heading.id)}
-            current={heading.id === position.section} onNavigate={onNavigate}>{heading.label}</WorkspaceLink>)}
-        </>}
-      </>}
-    </nav>
-    <article className="inspect-record" aria-label="Selected design document" ref={article}>
-      <div className="workspace-actions">
-        <nav className="walk-paths" aria-label="Document format">
-          <WorkspaceLink address={view(goSource ? undefined : file, position.section)} current={position.format === undefined}
-            onNavigate={onNavigate}>Document</WorkspaceLink>
-          {firstDocument === undefined ? null : (
-            <WorkspaceLink address={view(goSource ? undefined : file, position.section, "markdown")} current={position.format === "markdown"}
-              onNavigate={onNavigate}>Markdown</WorkspaceLink>
-          )}
-          {sources.length === 0 ? null : (
-            <WorkspaceLink address={view(goSource ? file : undefined, undefined, "go")} current={goSource} onNavigate={onNavigate}>Goa source</WorkspaceLink>
-          )}
-        </nav>
-        {goSource || !agreed || editing === undefined || active !== undefined ? null : (
-          <Button variant="ghost" disabled={editing.disabled} onClick={() => setEditingAgreement(!editingAgreement)}>
-            {editingAgreement ? "Read agreed design" : "Edit document"}
-          </Button>
+  return (
+    <div className="doc-stage">
+      <nav className="doc-nav" aria-label={goSource ? "Design documents and Go sources" : "Design documents"}>
+        {firstDocument === undefined ? null : (
+          <WorkspaceLink address={view(firstDocument)} current={!goSource && firstDocument === file} onNavigate={onNavigate}>
+            System
+          </WorkspaceLink>
         )}
-      </div>
-      {file === undefined ? null : <div className="document-file">
-        <code>{goSource ? file : file.slice(file.lastIndexOf("/") + 1)}</code>{editor?.actions(file)}
-      </div>}
-      {file === undefined ? null : editor?.feedback(file, jumpToEdit)}
-      {text === undefined ? <p>{position.file === undefined ? "There is no design document in this evaluation." : "This file is unavailable in the selected design."}</p> : null}
-      {text === undefined || position.format === undefined ? rendered : editor === undefined || editable === undefined ? (
-        <pre tabIndex={0}><code>{text}</code></pre>
-      ) : (
-        <div className="document-source">
-          {documentParts(text).map((part, index) => {
-            const checked = part.kind === "authored" ? undefined : checkedGenerated[generatedIndex++];
-            const content = checked === undefined || evaluated === undefined ? text.slice(part.start, part.end) :
-              evaluated.slice(checked.start, checked.end);
-            return part.kind === "generated" ? <pre key={index} tabIndex={0} data-document-offset={part.start}><code>{content}</code></pre> : (
-              <React.Fragment key={index}>
-                {pending && changedAt !== undefined && changedAt >= part.start && changedAt <= part.end ?
-                  <small className="document-pending" role="status">Pending update</small> : null}
-                <Textarea aria-label="Authored Markdown" data-document-offset={part.start} value={content} readOnly={editor.disabled}
-                  rows={Math.max(3, content.split("\n").length)}
-                  onBlur={editable.finish}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                      event.preventDefault();
-                      event.currentTarget.blur();
-                    }
-                  }}
-                  onChange={(event) => editable.write(text.slice(0, part.start) + event.currentTarget.value + text.slice(part.end))} />
-              </React.Fragment>
-            );
-          })}
+        {generalDocs.map((item) => (
+          <WorkspaceLink key={item} address={view(item)} current={!goSource && item === file} onNavigate={onNavigate}>
+            {documentTitle(item)}
+          </WorkspaceLink>
+        ))}
+        {serviceEntries.length === 0 ? null : (
+          <div className="doc-service-nav">
+            <h2>Services</h2>
+            <div className="doc-service-links">
+              {serviceEntries.map((entry) => (
+                <WorkspaceLink key={entry.key} address={view(entry.file)} current={!goSource && entry.file === file} onNavigate={onNavigate}>
+                  {entry.title}
+                </WorkspaceLink>
+              ))}
+            </div>
+          </div>
+        )}
+        {decisionEntries.length === 0 ? null : (
+          <div className="doc-service-nav">
+            <h2>Decision log</h2>
+            <div className="doc-service-links">
+              {decisionEntries.map((entry) => (
+                <WorkspaceLink key={entry.key} address={view(entry.file)} current={!goSource && entry.file === file} onNavigate={onNavigate}>
+                  {entry.title}
+                </WorkspaceLink>
+              ))}
+            </div>
+          </div>
+        )}
+        {!goSource && outlineHeadings.length >= 2 ? (
+          <div className="doc-outline">
+            <h2>In this document</h2>
+            <div className="doc-outline-links">
+              {outlineHeadings.map((heading) => (
+                <WorkspaceLink key={heading.id} address={view(file, heading.id)}
+                  current={heading.id === position.section} onNavigate={onNavigate}>{heading.label}</WorkspaceLink>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {sources.length === 0 ? null : (
+          <div className="doc-outline">
+            <h2>Goa source (read-only)</h2>
+            <div className="doc-source-links">
+              {sources.map((source) => (
+                <WorkspaceLink key={source} address={view(source, undefined, "go")} current={goSource && source === file} onNavigate={onNavigate}>
+                  <span title={source}>{source.replace(/^design\//, "")}</span>
+                </WorkspaceLink>
+              ))}
+            </div>
+          </div>
+        )}
+      </nav>
+      <article className="doc-paper" aria-label="Selected design document" ref={article}>
+        <div className="doc-filebar">
+          <div className="doc-filebar-info">
+            {file === undefined ? null : (
+              <>
+                <code>{goSource ? file : file.slice(file.lastIndexOf("/") + 1)}</code>
+                {editor?.actions(file)}
+              </>
+            )}
+            {goSource || !agreed || editing === undefined || active !== undefined ? null : (
+              <Button variant="ghost" disabled={editing.disabled} onClick={() => setEditingAgreement(!editingAgreement)}>
+                {editingAgreement ? "Read agreed design" : "Edit document"}
+              </Button>
+            )}
+          </div>
+          <nav className="doc-mode" aria-label="Document format">
+            <WorkspaceLink address={view(returnMarkdownFile, returnMarkdownSection)} current={position.format === undefined}
+              onNavigate={onNavigate}>Document</WorkspaceLink>
+            {firstDocument === undefined ? null : (
+              <WorkspaceLink address={view(returnMarkdownFile, returnMarkdownSection, "markdown")} current={position.format === "markdown"}
+                onNavigate={onNavigate}>Markdown</WorkspaceLink>
+            )}
+            {sources.length === 0 ? null : (
+              <WorkspaceLink address={view(goSource ? file : sources[0], undefined, "go")} current={goSource}
+                onNavigate={onNavigate}>Goa source</WorkspaceLink>
+            )}
+          </nav>
         </div>
-      )}
-      {active?.kind === "section" ? paragraphEditor() :
-        file === undefined || text === undefined || position.format !== undefined || editor === undefined || editor.disabled ||
-        editable === undefined || active !== undefined ? null : (
-          <Button variant="ghost" onClick={() => setActiveParagraph({
-            kind: "section", file, start: text.length, end: text.length, source: text, words: "## ", write: editable.write, finish: editable.finish,
-          })}>Add section</Button>
+        {file === undefined ? null : editor?.feedback(file, jumpToEdit)}
+        {text === undefined ? (
+          <p>{position.file === undefined ? "There is no design document in this evaluation." : "This file is unavailable in the selected design."}</p>
+        ) : null}
+        {text === undefined || position.format === undefined ? rendered : goSource ? (
+          <pre className="doc-go-source" tabIndex={0}><code>{text}</code></pre>
+        ) : editor === undefined || editable === undefined ? (
+          <pre className="doc-go-source" tabIndex={0}><code>{text}</code></pre>
+        ) : (
+          <div className="document-source">
+            {documentParts(text).map((part, index) => {
+              const checked = part.kind === "authored" ? undefined : checkedGenerated[generatedIndex++];
+              const content = checked === undefined || evaluated === undefined ? text.slice(part.start, part.end) :
+                evaluated.slice(checked.start, checked.end);
+              return part.kind === "generated" ? (
+                <div className="doc-source-lock" key={index} data-document-offset={part.start}>
+                  <span className="doc-source">Generated · Read-only</span>
+                  <pre tabIndex={0}><code>{content}</code></pre>
+                </div>
+              ) : (
+                <React.Fragment key={index}>
+                  {pending && changedAt !== undefined && changedAt >= part.start && changedAt <= part.end ?
+                    <small className="document-pending" role="status">Pending update</small> : null}
+                  <Textarea aria-label="Authored Markdown" data-document-offset={part.start} value={content} readOnly={editor.disabled}
+                    rows={Math.max(3, content.split("\n").length)}
+                    onBlur={editable.finish}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      }
+                    }}
+                    onChange={(event) => editable.write(text.slice(0, part.start) + event.currentTarget.value + text.slice(part.end))} />
+                </React.Fragment>
+              );
+            })}
+          </div>
         )}
-    </article>
-  </div>;
+        {active?.kind === "section" ? paragraphEditor() :
+          file === undefined || text === undefined || position.format !== undefined || editor === undefined || editor.disabled ||
+          editable === undefined || active !== undefined ? null : (
+            <div className="doc-add-section">
+              <Button variant="ghost" onClick={() => setActiveParagraph({
+                kind: "section", file, start: text.length, end: text.length, source: text, words: "## ", write: editable.write, finish: editable.finish,
+              })}>Add section</Button>
+            </div>
+          )}
+      </article>
+    </div>
+  );
 }
 
-/** documentReferences offers links only to files and headings in this evaluated design. */
-function documentReferences(snapshot: StudioSnapshot, from: string) {
+// resolveDesignSymbol maps @service:, @method:, @flow:, @event:, and @client: tokens
+// to exact evaluated snapshot routes without guessing across ambiguous exposures.
+function resolveDesignSymbol(
+  snapshot: StudioSnapshot,
+  kind: "service" | "method" | "flow" | "event" | "client",
+  target: string,
+  address: (position: DesignPosition) => WorkspaceAddress,
+): { label: string; mono: boolean; target?: WorkspaceAddress } {
   const docs = snapshot.design_docs;
-  const references: { title: string; destination: string }[] = [];
-  const add = (title: string, file: string, section?: string) => {
-    if (file === from && section === undefined) return;
-    const href = file === from ? "" : relativeDocumentPath(from, file);
-    const destination = section === undefined ? href : href + "#" + section;
-    if (!references.some((item) => item.destination === destination)) references.push({ title, destination });
-  };
-  const headings = (file: string) => {
-    const names = new Set<string>();
-    renderMessageMarkdown(docs.markdown_files[file], { heading: (title) => {
-      names.add(headingID(title));
-      return null;
-    } });
-    return names;
-  };
-  for (const service of snapshot.service_contracts) {
-    const file = docs.service_docs[service.service_key];
-    if (file === undefined || !Object.hasOwn(docs.markdown_files, file)) continue;
-    add(service.title, file);
-    const anchors = headings(file);
-    for (const method of service.methods) {
-      const section = [method.name, method.doc_symbol.split(".").at(-1) ?? method.name]
-        .map(headingID).find((candidate) => anchors.has(candidate));
-      if (section !== undefined) add(service.title + " · " + method.name, file, section);
+  switch (kind) {
+    case "service": {
+      const service = snapshot.service_contracts.find((item) => item.service_key === target);
+      if (service === undefined) return { label: target, mono: true };
+      const docFile = docs.service_docs[service.service_key];
+      const dest: DesignPosition = docFile !== undefined && Object.hasOwn(docs.markdown_files, docFile)
+        ? { kind: "document", file: docFile }
+        : { kind: "contracts", serviceKey: service.service_key };
+      return { label: service.title, mono: false, target: address(dest) };
+    }
+    case "method": {
+      for (const service of snapshot.service_contracts) {
+        const matches = service.methods.filter(
+          (item) => item.doc_symbol === target || `${service.service_key}.${item.name}` === target,
+        );
+        if (matches.length === 1) {
+          return {
+            label: target,
+            mono: true,
+            target: address({ kind: "contracts", serviceKey: service.service_key, exposure: matches[0].exposure_key }),
+          };
+        }
+        if (matches.length > 1) {
+          // Do not guess one transport when a method has multiple exposures.
+          return {
+            label: target,
+            mono: true,
+            target: address({ kind: "contracts", serviceKey: service.service_key }),
+          };
+        }
+      }
+      return { label: target, mono: true };
+    }
+    case "flow": {
+      const flow = snapshot.flows.find((item) => item.key === target);
+      if (flow === undefined) return { label: target, mono: true };
+      return { label: flow.title, mono: false, target: address({ kind: "overview", flowKey: flow.key }) };
+    }
+    case "event": {
+      for (const stream of snapshot.pulse_streams) {
+        const prefix = stream.key + ".";
+        if (target.startsWith(prefix)) {
+          const topic = target.slice(prefix.length);
+          if (Object.hasOwn(stream.topics, topic)) {
+            return {
+              label: target,
+              mono: true,
+              target: address({ kind: "contracts", serviceKey: `stream:${stream.key}`, exposure: topic }),
+            };
+          }
+        }
+      }
+      for (const pool of snapshot.pulse_pools) {
+        const prefix = pool.key + ".";
+        if (target.startsWith(prefix)) {
+          const job = target.slice(prefix.length);
+          if (Object.hasOwn(pool.jobs, job)) {
+            return {
+              label: target,
+              mono: true,
+              target: address({ kind: "contracts", serviceKey: `pool:${pool.key}`, exposure: job }),
+            };
+          }
+        }
+      }
+      return { label: target, mono: true };
+    }
+    case "client": {
+      for (const service of snapshot.service_contracts) {
+        const client = service.clients.find((item) => item.doc_symbol === target);
+        if (client !== undefined) {
+          const destService = snapshot.service_contracts.find(
+            (item) => item.container_key === client.target_key || item.service_key === client.target_key,
+          );
+          return {
+            label: target,
+            mono: true,
+            target: address({ kind: "contracts", serviceKey: destService?.service_key ?? service.service_key }),
+          };
+        }
+      }
+      return { label: target, mono: true };
     }
   }
-  const flows = "docs/design/flows.md";
-  const flowSections = Object.hasOwn(docs.markdown_files, flows) ? headings(flows) : new Set<string>();
-  for (const flow of snapshot.flows) {
-    const path = "docs/design/flows/" + flow.key + ".md";
-    if (Object.hasOwn(docs.markdown_files, path)) add(flow.title, path);
-    else {
-      const section = [flow.title, flow.key].map(headingID).find((candidate) => flowSections.has(candidate));
-      if (section !== undefined) add(flow.title, flows, section);
+}
+
+/** documentReferences builds the shared autocomplete index of real symbols and documents. */
+function documentReferences(snapshot: StudioSnapshot, from: string): DocumentReference[] {
+  const docs = snapshot.design_docs;
+  const references: DocumentReference[] = [];
+  const seen = new Set<string>();
+  const add = (title: string, kind: string, insertText: string) => {
+    if (seen.has(insertText)) return;
+    seen.add(insertText);
+    references.push({ title, kind, insertText });
+  };
+  for (const service of snapshot.service_contracts) {
+    add(service.title, "service", `@service:${service.service_key}`);
+    const seenSymbols = new Set<string>();
+    for (const method of service.methods) {
+      if (seenSymbols.has(method.doc_symbol)) continue;
+      seenSymbols.add(method.doc_symbol);
+      add(method.doc_symbol, "method", `@method:${method.doc_symbol}`);
     }
+    for (const client of service.clients) {
+      add(client.doc_symbol, "client", `@client:${client.doc_symbol}`);
+    }
+  }
+  for (const flow of snapshot.flows) {
+    add(flow.title, "flow", `@flow:${flow.key}`);
+  }
+  for (const stream of snapshot.pulse_streams) {
+    for (const topic of Object.keys(stream.topics)) {
+      add(`${stream.key}.${topic}`, "event", `@event:${stream.key}.${topic}`);
+    }
+  }
+  for (const file of docs.files) {
+    if (file === from || !Object.hasOwn(docs.markdown_files, file)) continue;
+    const href = relativeDocumentPath(from, file);
+    add(documentTitle(file), "document", `[${documentTitle(file)}](${href})`);
   }
   return references;
 }

@@ -1,0 +1,631 @@
+/* Design document stage, navigation rail, sticky file bar, generated sections,
+   symbol chips, inline editor, and design updates drawer (ported from DDD design-doc.css). */
+
+.doc-stage {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 770px);
+  column-gap: clamp(24px, 4.5vw, 72px);
+  row-gap: var(--s3);
+  padding: 20px clamp(16px, 3vw, 40px) 48px;
+  align-items: start;
+}
+
+.doc-nav {
+  position: sticky;
+  inset-block-start: calc(var(--topbar-h) + 16px);
+  max-block-size: calc(100dvh - var(--topbar-h) - 32px);
+  overflow-y: auto;
+  display: grid;
+  min-inline-size: 0;
+  gap: 2px;
+  padding-block-start: 4px;
+  color: var(--muted);
+  align-content: start;
+  scrollbar-width: thin;
+}
+
+.doc-nav .workspace-link {
+  display: block;
+  border-radius: var(--r-sm);
+  padding: 5px 8px;
+  font-size: 14px;
+  line-height: 1.38;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.doc-nav .workspace-link:hover,
+.doc-nav .workspace-link[aria-current] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.doc-nav .workspace-link[aria-current] {
+  font-weight: 600;
+}
+
+.doc-nav h2 {
+  margin: 12px 8px 4px;
+  color: var(--text);
+  font: 650 13px/1.3 var(--font);
+}
+
+.doc-service-nav,
+.doc-outline {
+  display: grid;
+  min-inline-size: 0;
+  gap: 2px;
+}
+
+.doc-service-links {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 10px;
+}
+
+.doc-outline {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 8px;
+  padding-block-start: 4px;
+}
+
+.doc-outline-links {
+  display: grid;
+  gap: 1px;
+  padding-inline-start: 10px;
+}
+
+.doc-outline-links .workspace-link {
+  padding-block: 3px;
+  font-size: 13px;
+}
+
+.doc-source-links {
+  display: grid;
+  min-inline-size: 0;
+  gap: 1px;
+  padding-inline-start: 10px;
+}
+
+.doc-source-links .workspace-link {
+  padding-block: 3px;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-paper {
+  min-inline-size: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.doc-paper [id^="design-section-"] {
+  scroll-margin-block-start: calc(var(--topbar-h) + 56px);
+}
+
+.doc-filebar {
+  position: sticky;
+  inset-block-start: var(--topbar-h);
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 6px 0 10px;
+  margin-block-end: 14px;
+  border-block-end: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.doc-filebar-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-inline-size: 0;
+}
+
+.doc-filebar-info code {
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.doc-filebar-info .ui-button {
+  min-block-size: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.doc-filebar-info .ui-button:hover {
+  color: var(--text);
+}
+
+.doc-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.doc-mode .workspace-link {
+  padding: 3px 9px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 450;
+  text-decoration: none;
+}
+
+.doc-mode .workspace-link:hover {
+  color: var(--text);
+  background: transparent;
+}
+
+.doc-mode .workspace-link[aria-current] {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.doc-paper .doc-h1 {
+  font: 650 30px/1.22 var(--font);
+  letter-spacing: -0.025em;
+  margin: 10px 0 14px;
+}
+
+.doc-paper h2 {
+  font: 620 19px/1.3 var(--font);
+  letter-spacing: -0.015em;
+  margin: 26px 0 8px;
+}
+
+.doc-paper h3 {
+  font: 600 15.5px/1.4 var(--font);
+  margin: 18px 0 6px;
+}
+
+.doc-paper h4,
+.doc-paper h5,
+.doc-paper h6 {
+  font: 600 14px/1.4 var(--font);
+  margin: 14px 0 4px;
+}
+
+.doc-paper p {
+  margin: 0.55em 0;
+}
+
+.doc-paper ul,
+.doc-paper ol {
+  margin: 0.55em 0;
+  padding-inline-start: 22px;
+}
+
+.doc-paper li {
+  margin-block: 4px;
+}
+
+.doc-paper li > ul,
+.doc-paper li > ol {
+  margin-block: 4px 2px;
+}
+
+.doc-paper hr {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  margin-block: 22px;
+}
+
+.doc-paper .message-table {
+  margin-block: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.doc-paper th[data-align="right"],
+.doc-paper td[data-align="right"] {
+  text-align: end;
+}
+
+.doc-paper th[data-align="center"],
+.doc-paper td[data-align="center"] {
+  text-align: center;
+}
+
+.doc-paper th[data-align="left"],
+.doc-paper td[data-align="left"] {
+  text-align: start;
+}
+
+/* Generated blocks in Document view: clearly distinct read-only surface with provenance label. */
+.doc-derived {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.doc-derived > :first-child + * {
+  margin-block-start: 4px;
+}
+
+.doc-derived > :last-child {
+  margin-block-end: 0;
+}
+
+.doc-source {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font: 500 12px/1.3 var(--font);
+}
+
+/* Design cross-reference chips (@service, @method, @flow, @event, @client). */
+.doc-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-sm);
+  padding: 0 6px;
+  line-height: 1.48;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 0.93em;
+  vertical-align: baseline;
+}
+
+.doc-chip .workspace-link {
+  display: inline;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.doc-chip:has(.workspace-link):hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.doc-chip code {
+  background: transparent;
+  padding: 0;
+  font-size: 0.88em;
+  color: inherit;
+}
+
+/* Inline paragraph hover, edit control, and Ask Architect selection popup. */
+.document-paragraph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s2);
+  padding: 5px 8px;
+  margin-inline: -8px;
+  border-radius: var(--r-sm);
+}
+
+.document-paragraph p {
+  margin: 0;
+}
+
+.document-paragraph:hover {
+  background: var(--hover);
+}
+
+.document-paragraph > .ui-button {
+  opacity: 0;
+  min-block-size: 28px;
+  padding: 0 6px;
+}
+
+.document-paragraph:hover > .ui-button,
+.document-paragraph:focus-within > .ui-button {
+  opacity: 1;
+}
+
+.document-question {
+  grid-column: 1 / -1;
+  margin-block-start: 4px;
+}
+
+.document-paragraph-editor {
+  display: grid;
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.doc-preview {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.document-edit-shortcut {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.document-references {
+  display: grid;
+  gap: 2px;
+  max-inline-size: 420px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.document-references [role="option"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.document-references [role="option"] small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.document-references [role="option"] kbd {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font: 500 11px/1 var(--mono);
+  visibility: hidden;
+}
+
+.document-references [aria-selected="true"] kbd {
+  visibility: visible;
+}
+
+.document-references [aria-selected="true"],
+.document-references [role="option"]:hover {
+  background: var(--accent-soft);
+}
+
+/* Seamless Markdown editing and read-only generated source bands (DDD doc--source.html). */
+.document-source {
+  display: grid;
+  gap: 6px;
+}
+
+.document-source .ui-textarea {
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  padding: 8px 10px;
+  font: 13.5px/1.55 var(--mono);
+  color: var(--text);
+  resize: vertical;
+}
+
+.document-source .ui-textarea:hover {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.document-source .ui-textarea:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.doc-source-lock {
+  padding: 10px 12px;
+  border-block: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.doc-source-lock pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 13px/1.55 var(--mono);
+}
+
+.doc-go-source {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font: 13px/1.55 var(--mono);
+}
+
+.doc-add-section {
+  margin-block-start: 14px;
+}
+
+.document-update-feedback > :first-child {
+  margin-block-start: var(--s2);
+}
+
+.document-pending {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Design updates side sheet (ported from DDD doc--updates.html). */
+.document-update-history {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 16px;
+}
+
+.document-update-history > h3 {
+  margin: 0;
+  font: 650 14px/1.3 var(--font);
+  color: var(--text);
+}
+
+.request-list {
+  display: grid;
+}
+
+.request-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.request-card:last-child {
+  border-block-end: 0;
+}
+
+.request-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.request-card-head:focus {
+  outline: none;
+}
+
+.request-card-head strong {
+  font: 620 14.5px/1.35 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.conflict-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--warning);
+}
+
+.conflict-label::before {
+  content: "";
+  display: inline-block;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.document-update-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.request-answer-quote {
+  margin: 2px 0;
+  padding: 6px 10px;
+  border-inline-start: 2px solid var(--border-strong);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.request-comparison {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.request-comparison p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-block-start: 2px;
+}
+
+.request-actions .ui-button {
+  min-block-size: 32px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.request-action-end {
+  margin-inline-start: auto;
+}
+
+.document-update-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+
+#highbay-workspace-design-updates pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--s2);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+}
+
+@media (hover: none) {
+  .document-paragraph > .ui-button {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .doc-stage {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px var(--s3) 36px;
+  }
+
+  .doc-nav {
+    position: static;
+    max-block-size: 30dvh;
+    padding-block-end: 10px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .doc-filebar {
+    position: static;
+  }
+
+  .doc-paper .doc-h1 {
+    font-size: 24px;
+  }
+}

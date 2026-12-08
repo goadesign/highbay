@@ -176,7 +176,10 @@ waiting.close();
 const agreedContracts = await openPage(origin, { search: base + input.agreed + "&view=contracts&service=intake", storage: page.win.localStorage });
 await until(() => agreedContracts.$('main[data-section="contracts"]') || agreedContracts.$('main [role="alert"]'), "the page did not resolve the agreement");
 expect(agreedContracts.$('main[data-section="contracts"]'), "the agreement did not open: " + agreedContracts.text("main"));
-const grpc = await until(() => agreedContracts.$$("main a").find((entry) => entry.textContent.trim() === "Ingest · gRPC"),
+const grpc = await until(() => agreedContracts.$$("main a").find((entry) => {
+  const label = entry.querySelector(".ct-row-name");
+  return (label ? label.textContent : entry.textContent).trim() === "Ingest · gRPC";
+}),
   "the earlier agreement lost its gRPC exposure while a proposal waited");
 grpc.click();
 await until(() => agreedContracts.text("main").includes("IncidentIntake/Ingest"), "the gRPC operation did not open");
@@ -401,4 +404,211 @@ page.close();
 	value, err := os.ReadFile(filepath.Join(workspace, "diagram", "layout.json"))
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"containers":{"intake":{"x":140,"y":280}}}`, string(value))
+}
+
+// TestViewsPageDesignDocsAndContractsDetails exercises Design Doc navigation
+// (including non-service docs, generated blocks, @symbol chips, and soft-wrapped
+// paragraph edits) and Contracts details (named type resolution, context-preserving
+// type panel, container_key client links, Pulse streams/pools, and empty search).
+func TestViewsPageDesignDocsAndContractsDetails(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = nil
+
+	summaryTypeKey := "intake.IncidentSummary"
+	topicTypeKey := "incident_events.OpenedPayload"
+	jobTypeKey := "diag_jobs.DiffPayload"
+
+	intake := evaluation.ServiceContracts[0]
+	intake.ServiceKey = "intake"
+	intake.ContainerKey = new("intake_edge")
+	intake.Title = "Incident Intake"
+	intake.DocFile = new("docs/design/intake.md")
+	intake.Transports = []string{"http", "grpc"}
+	intake.Publishes = []*genhighbay.StudioFlowStreamEvent{{StreamKey: "incident_events", Topic: "incident.opened"}}
+	intake.Dispatches = []*genhighbay.StudioFlowPoolJob{{PoolKey: "diag_jobs", JobType: "diff_deploy"}}
+	intake.Types = []*genhighbay.StudioContractType{{
+		TypeKey: summaryTypeKey,
+		Name:    "IncidentSummary",
+		Value: &genhighbay.StudioContractValue{
+			Type: "object",
+			Fields: []*genhighbay.StudioContractField{{
+				Name: "id", Required: true,
+				Value: &genhighbay.StudioContractValue{Type: "string", Description: new("Canonical incident identifier.")},
+			}},
+		},
+	}}
+	intake.Methods = []*genhighbay.StudioMethod{
+		{
+			Name: "Ingest", Kind: "http", ExposureKey: "http/Ingest", DocSymbol: "intake.Ingest",
+			Description: new("Receives alert webhooks."),
+			Result:      &genhighbay.StudioContractValue{Type: "named", TypeKey: new(summaryTypeKey)},
+			Access:      []*genhighbay.StudioContractAccess{}, Callers: []*genhighbay.StudioMethodCaller{}, Errors: []*genhighbay.StudioContractError{},
+			Wire: &genhighbay.StudioMethodWire{
+				Routes:        []*genhighbay.StudioMethodRoute{{Verb: "POST", Path: "/v1/alerts"}},
+				RequestFields: []*genhighbay.StudioWireField{}, Responses: []*genhighbay.StudioWireResponse{},
+			},
+		},
+		{
+			Name: "Ingest", Kind: "grpc", ExposureKey: "grpc/Ingest", DocSymbol: "intake.Ingest",
+			Description: new("gRPC alert ingestion."),
+			Access:      []*genhighbay.StudioContractAccess{}, Callers: []*genhighbay.StudioMethodCaller{}, Errors: []*genhighbay.StudioContractError{},
+			Wire: &genhighbay.StudioMethodWire{
+				ProtocolMethod: new("IncidentIntake/Ingest"),
+				RequestFields:  []*genhighbay.StudioWireField{}, Responses: []*genhighbay.StudioWireResponse{},
+			},
+		},
+		{
+			Name: "Timeline", Kind: "http_sse", ExposureKey: "http_sse/Timeline", DocSymbol: "intake.Timeline",
+			Description: new("Streams live incident updates."),
+			Access:      []*genhighbay.StudioContractAccess{}, Callers: []*genhighbay.StudioMethodCaller{}, Errors: []*genhighbay.StudioContractError{},
+			Wire: &genhighbay.StudioMethodWire{
+				Routes:        []*genhighbay.StudioMethodRoute{{Verb: "GET", Path: "/v1/timeline"}},
+				RequestFields: []*genhighbay.StudioWireField{}, Responses: []*genhighbay.StudioWireResponse{},
+			},
+		},
+	}
+
+	commander := &genhighbay.StudioServiceContract{
+		ServiceKey:  "commander",
+		Title:       "Incident Commander",
+		Description: new("Coordinates automated triage."),
+		Transports:  []string{"grpc"},
+		AreaKeys:    []string{},
+		OwnedState:  []string{},
+		Methods:     []*genhighbay.StudioMethod{},
+		Types:       []*genhighbay.StudioContractType{},
+		Agents:      []*genhighbay.AgentPolicy{},
+		AgentTools:  []*genhighbay.ToolContract{},
+		Publishes:   []*genhighbay.StudioFlowStreamEvent{},
+		Subscribes:  []*genhighbay.StudioFlowStreamEvent{{StreamKey: "incident_events", Topic: "incident.opened"}},
+		Dispatches:  []*genhighbay.StudioFlowPoolJob{},
+		Processes:   []*genhighbay.StudioFlowPoolJob{{PoolKey: "diag_jobs", JobType: "diff_deploy"}},
+		Clients: []*genhighbay.StudioClientPackage{{
+			CallerService: "commander",
+			PackageName:   "intakecli",
+			TargetKey:     "intake_edge",
+			Kind:          "http",
+			Operations:    []string{"Ingest"},
+			DocSymbol:     "commander.intakecli",
+		}},
+	}
+	evaluation.ServiceContracts = []*genhighbay.StudioServiceContract{intake, commander}
+	evaluation.PulseStreams = []*genhighbay.StudioPulseStream{{
+		Key: "incident_events", MaxLen: 1000, Description: new("Durable incident lifecycle events."),
+		Topics: map[string]*genhighbay.StudioPulsePayload{
+			"incident.opened": {TypeName: "OpenedPayload", TypeKey: new(topicTypeKey), Description: new("Emitted on new incident.")},
+		},
+		Types: []*genhighbay.StudioContractType{{
+			TypeKey: topicTypeKey, Name: "OpenedPayload",
+			Value: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{}},
+		}},
+	}}
+	evaluation.PulsePools = []*genhighbay.StudioPulsePool{{
+		Key: "diag_jobs", MaxQueuedJobs: 50, Description: new("Diagnostic correlation worker pool."),
+		Jobs: map[string]*genhighbay.StudioPulsePayload{
+			"diff_deploy": {TypeName: "DiffPayload", TypeKey: new(jobTypeKey), Description: new("Diffs recent deploys.")},
+		},
+		Types: []*genhighbay.StudioContractType{{
+			TypeKey: jobTypeKey, Name: "DiffPayload",
+			Value: &genhighbay.StudioContractValue{Type: "object", Fields: []*genhighbay.StudioContractField{}},
+		}},
+	}}
+
+	authored := map[string]string{
+		"docs/design/index.md": strings.Join([]string{
+			"# System Design",
+			"",
+			"Wrapped overview line",
+			"continues cleanly with @service:intake, @method:intake.Timeline, @method:intake.Ingest,",
+			"@event:incident_events.incident.opened, and @client:commander.intakecli.",
+			"",
+			"<!-- highbay:generated assumptions -->",
+			"## Assumptions",
+			"",
+			"- Generated assumption line.",
+			"<!-- /highbay:generated -->",
+		}, "\n") + "\n",
+		"docs/design/flows.md":          "# Flows\n\nCustom flow architecture prose.\n",
+		"docs/design/intake.md":         "# Incident Intake\n\nOwns alert deduplication.\n",
+		"docs/design/decisions/gate.md": "# Gate ADR\n\nRequire responder sign-off.\n",
+	}
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "docs-contracts", evaluation, authored)
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID: "docs-contracts", Prompt: "Verify docs and contracts UX.", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+const docSearch = "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "document" });
+const page = await openPage(origin, { link: input.link, search: docSearch });
+
+// 1. Sidebar retains non-service docs (flows.md) alongside Services and Decision log.
+await until(() => page.$(".doc-nav"), "the design document rail did not render");
+const navText = page.text(".doc-nav");
+expect(navText.includes("Flows") && navText.includes("Incident Intake") && navText.includes("Gate"),
+  "the design doc rail hid flows.md, services, or decision log: " + navText);
+
+// 2. Generated block renders in .doc-derived; soft-wrapped paragraph joins without <br>.
+expect(page.text(".doc-derived").includes("Generated assumption line."), "the generated block did not render in .doc-derived");
+const firstPara = page.$("article p");
+expect(!firstPara.querySelector("br"), "soft-wrapped document prose inserted a hard <br>");
+
+// 3. @symbol chips resolve accurately: single-exposure method -> exposure; multi-exposure -> service; dotted event -> stream topic; client -> container_key target.
+const chips = page.$$("article .doc-chip a");
+const byText = (label) => chips.find((el) => el.textContent.trim() === label);
+const timelineChip = byText("intake.Timeline");
+const ingestChip = byText("intake.Ingest");
+const eventChip = byText("incident_events.incident.opened");
+const clientChip = byText("commander.intakecli");
+expect(timelineChip && ingestChip && eventChip && clientChip, "expected all @symbol chips to render");
+expect(timelineChip.search.includes("exposure=http_sse%2FTimeline"), "single-exposure @method chip lost its exposure: " + timelineChip.search);
+expect(ingestChip.search.includes("service=intake") && !ingestChip.search.includes("exposure="),
+  "multi-exposure @method chip guessed a transport instead of opening service overview: " + ingestChip.search);
+expect(eventChip.search.includes("service=stream%3Aincident_events") && eventChip.search.includes("exposure=incident.opened"),
+  "dotted @event chip lost its stream/topic address: " + eventChip.search);
+expect(clientChip.search.includes("service=intake"), "renamed container_key @client chip did not resolve to intake: " + clientChip.search);
+
+// 4. Contracts view resolves "named" type -> IncidentSummary and preserves method context when opening the type panel.
+const contractsSearch = "?" + new URLSearchParams({
+  change: input.change, revision: input.revision, view: "contracts", service: "intake", exposure: "http/Ingest",
+});
+const ct = await openPage(origin, { search: contractsSearch, storage: page.win.localStorage });
+await until(() => ct.text(".ct-pane").includes("IncidentSummary"), "named return type did not resolve to IncidentSummary");
+expect(!ct.text(".ct-pane").includes("\nnamed\n") && !ct.text(".ct-pane").includes("Returns\nnamed"),
+  "Contracts still displayed placeholder 'named' type");
+const typeLink = ct.$$(".ct-pane a").find((el) => el.textContent.trim() === "IncidentSummary");
+expect(typeLink, "IncidentSummary link missing");
+typeLink.click();
+await until(() => ct.$(".ct-type-panel"), "clicking IncidentSummary did not open the inline type panel");
+expect(ct.text(".ct-pane").includes("POST /v1/alerts") && ct.text(".ct-type-panel").includes("Canonical incident identifier."),
+  "opening the type panel lost the enclosing method view");
+ct.$$(".ct-type-panel a").find((el) => el.textContent.trim() === "Close type").click();
+await until(() => !ct.$(".ct-type-panel"), "Close type did not dismiss the type panel");
+expect(ct.text(".ct-pane").includes("POST /v1/alerts"), "closing the type panel left the method view");
+
+// 5. Search filters dotted Pulse topics and empty search preserves the open pane.
+const filter = ct.$('.ct-rail input[type="search"]');
+ct.type(filter, "incident.opened");
+await until(() => ct.text(".ct-rail").includes("incident.opened") && !ct.text(".ct-rail").includes("diag_jobs"),
+  "dotted topic search did not filter the contracts rail");
+ct.type(filter, "nonexistent-xyz-contract");
+await until(() => ct.text(".ct-rail").includes("No matching service"), "empty search message missing");
+expect(ct.text(".ct-pane").includes("POST /v1/alerts"), "empty search wiped the open contract pane");
+
+// 6. Clients it uses links container_key ("intake_edge") to service "intake".
+const cmdr = await openPage(origin, {
+  search: "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "contracts", service: "commander" }),
+  storage: page.win.localStorage,
+});
+await until(() => cmdr.text(".ct-pane").includes("Clients it uses"), "commander clients section missing");
+const clientTarget = cmdr.$$(".ct-clients a").find((el) => el.textContent.trim() === "intake");
+expect(clientTarget && clientTarget.search.includes("service=intake"), "container_key client target did not link to intake");
+cmdr.close();
+ct.close();
+page.close();
+`)
 }
