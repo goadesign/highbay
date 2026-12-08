@@ -45,8 +45,9 @@ var DesignUpdateAttention = Type("DesignUpdateAttention", func() {
 		})
 		Attribute("opened_question", func() {
 			Description("The Architect opened a question the person must answer before the edit can proceed.")
-			Attribute("question_id", String, "Identifier of the question on this change.")
-			Required("question_id")
+			Attribute("question_id", String, "Identifier of the question on this change.", func() { MinLength(1) })
+			Attribute("prompt", String, "Plain-English question the person needs to answer.", func() { MinLength(1) })
+			Required("question_id", "prompt")
 		})
 		Attribute("cannot_apply", func() {
 			Description("The Architect found a constraint that prevents applying the edit as supplied.")

@@ -307,6 +307,16 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.NoError(t, err)
 	assert.NoDirExists(t, work.InputDirectory)
+	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	needsAttention, ok := saved.DesignUpdates.Items[2].Status.AsNeedsAttention()
+	require.True(t, ok)
+	openedQuestion, ok := needsAttention.Attention.AsOpenedQuestion()
+	require.True(t, ok)
+	assert.Equal(t, &genhighbay.DesignUpdateObstacleBranchOpenedQuestion{
+		QuestionID: decision,
+		Prompt:     "Where should we send a receipt?",
+	}, openedQuestion)
 
 	const reply = "Also notify the requester's supervisor."
 	answer.RequestRevision = applied.RequestRevision

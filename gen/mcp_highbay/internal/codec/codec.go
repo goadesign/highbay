@@ -590,6 +590,8 @@ func ValidateApproveMergeResultDesignUpdateObstacleConflictTransport(value *Appr
 type ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // ValidateApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -599,6 +601,19 @@ func ValidateApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport(value
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -2549,6 +2564,8 @@ func ValidateConfirmIntentResultDesignUpdateObstacleConflictTransport(value *Con
 type ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // ValidateConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -2558,6 +2575,19 @@ func ValidateConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport(valu
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -4309,6 +4339,8 @@ func ValidateDeclineRevisionResultDesignUpdateObstacleConflictTransport(value *D
 type DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // ValidateDeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -4318,6 +4350,19 @@ func ValidateDeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport(va
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -8266,6 +8311,8 @@ func ValidateGetChangeResultDesignUpdateObstacleConflictTransport(value *GetChan
 type GetChangeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // ValidateGetChangeResultDesignUpdateObstacleOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -8275,6 +8322,19 @@ func ValidateGetChangeResultDesignUpdateObstacleOpenedQuestionTransport(value *G
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -17110,6 +17170,8 @@ func ValidateProposeChangeResultDesignUpdateObstacleConflictTransport(value *Pro
 type ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // ValidateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -17119,6 +17181,19 @@ func ValidateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport(valu
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -21992,6 +22067,8 @@ func ValidateReviseChangeResultDesignUpdateObstacleConflictTransport(value *Revi
 type ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // ValidateReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -22001,6 +22078,19 @@ func ValidateReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport(value
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -39629,6 +39719,7 @@ func encodeDesignUpdateObstacleConflictToReviseChangeResultDesignUpdateObstacleC
 func encodeDesignUpdateObstacleOpenedQuestionToApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res
@@ -39637,6 +39728,7 @@ func encodeDesignUpdateObstacleOpenedQuestionToApproveMergeResultDesignUpdateObs
 func encodeDesignUpdateObstacleOpenedQuestionToConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res
@@ -39645,6 +39737,7 @@ func encodeDesignUpdateObstacleOpenedQuestionToConfirmIntentResultDesignUpdateOb
 func encodeDesignUpdateObstacleOpenedQuestionToDeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res
@@ -39653,6 +39746,7 @@ func encodeDesignUpdateObstacleOpenedQuestionToDeclineRevisionResultDesignUpdate
 func encodeDesignUpdateObstacleOpenedQuestionToGetChangeResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *GetChangeResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &GetChangeResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res
@@ -39661,6 +39755,7 @@ func encodeDesignUpdateObstacleOpenedQuestionToGetChangeResultDesignUpdateObstac
 func encodeDesignUpdateObstacleOpenedQuestionToProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res
@@ -39669,6 +39764,7 @@ func encodeDesignUpdateObstacleOpenedQuestionToProposeChangeResultDesignUpdateOb
 func encodeDesignUpdateObstacleOpenedQuestionToReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res

@@ -3617,6 +3617,21 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English question the person needs to answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
@@ -5675,6 +5690,21 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English question the person needs to answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
@@ -7582,6 +7612,21 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
 		JSONType:    "string",
 		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English question the person needs to answer.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -11933,6 +11978,21 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
 		JSONType:    "string",
 		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English question the person needs to answer.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -21717,6 +21777,21 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English question the person needs to answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
@@ -26847,6 +26922,21 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
 		JSONType:    "string",
 		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Plain-English question the person needs to answer.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -41401,6 +41491,13 @@ func validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONV
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "prompt":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English question the person needs to answer.",
+			); err != nil {
+				return err
+			}
 		case "question_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -41410,6 +41507,7 @@ func validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONV
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"prompt",
 				"question_id",
 			})
 		}
@@ -56021,6 +56119,7 @@ func decodeDesignUpdateObstacleConflictTransportToDesignUpdateObstacleConflict(v
 func decodeDesignUpdateObstacleOpenedQuestionTransportToDesignUpdateObstacleOpenedQuestion(v *toolhttp.DesignUpdateObstacleOpenedQuestionTransport) *DesignUpdateObstacleOpenedQuestion {
 	res := &DesignUpdateObstacleOpenedQuestion{
 		QuestionID: *v.QuestionID,
+		Prompt:     *v.Prompt,
 	}
 
 	return res
@@ -56674,6 +56773,7 @@ func encodeDesignUpdateObstacleConflictToDesignUpdateObstacleConflictTransport(v
 func encodeDesignUpdateObstacleOpenedQuestionToDesignUpdateObstacleOpenedQuestionTransport(v *DesignUpdateObstacleOpenedQuestion) *toolhttp.DesignUpdateObstacleOpenedQuestionTransport {
 	res := &toolhttp.DesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res

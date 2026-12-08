@@ -234,7 +234,15 @@ func TestViewsPageKeepsDocumentEdits(t *testing.T) {
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
 	guide := asCaller(pageOwner, CallerGuide)
 	evaluation := baseStudioSystemEval()
-	evaluation.Decisions = nil
+	const questionPrompt = "When should customers receive delivery updates?"
+	evaluation.Decisions = []*genhighbay.StudioDecision{{
+		Key:     "notify_delay",
+		FlowKey: evaluation.Flows[0].Key,
+		Prompt:  questionPrompt,
+		Options: []*genhighbay.StudioDecisionOption{{
+			Label: "After 15 minutes", NoStructuralChange: true, Commitment: new("Notify after 15 minutes."),
+		}},
+	}}
 	const file = "docs/design/index.md"
 	const generated = "<!-- highbay:generated services -->\nShipping service\n<!-- /highbay:generated -->\n"
 	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "editable", evaluation, map[string]string{
@@ -246,7 +254,26 @@ func TestViewsPageKeepsDocumentEdits(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
-	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "file": file, "generated": generated}, `
+	ps.act("open-question", func() {
+		assigned, takeErr := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		if !assert.NoError(t, takeErr) {
+			return
+		}
+		applying, applyingOK := assigned.Work.AsApplying()
+		if !assert.True(t, applyingOK) {
+			return
+		}
+		_, reportErr := cp.ReportDesignUpdateAttention(guide, &genhighbay.ReportDesignUpdateAttentionPayload{
+			ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: applying.RequestRevision,
+			Attention: genhighbay.NewReportedDesignUpdateObstacleOpenedQuestion(
+				&genhighbay.ReportedDesignUpdateObstacleBranchOpenedQuestion{QuestionID: "notify_delay"},
+			),
+		})
+		assert.NoError(t, reportErr)
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": card.ChangeID, "revision": card.RequestRevision, "file": file, "generated": generated, "prompt": questionPrompt,
+	}, `
 const route = "/changes/" + input.change + "/design-updates";
 const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "document", file: input.file });
 const page = await openPage(origin, { link: input.link, search });
@@ -269,11 +296,15 @@ await until(() => reopened.$('textarea[aria-label="Authored Markdown"]')?.value.
 expect(reopened.text(".document-source pre").includes("Shipping service") &&
   !reopened.$('textarea[aria-label="Authored Markdown"]').value.includes("Shipping service"), "the generated block became editable");
 reopened.$$("main button").find((button) => button.textContent === "Design updates · 2 pending").click();
-const cancel = await until(() => reopened.$$('dialog[open] button').find((button) => button.textContent === "Cancel update"),
+const cancel = await until(() => reopened.$$('dialog[open] button').filter((button) => button.textContent === "Cancel update").at(-1),
   "a pending edit could not be cancelled");
 cancel.click();
 await until(() => reopened.text("dialog[open]").includes("Cancelled") && reopened.text("main").includes("Design updates · 1 pending"),
   "the cancelled edit did not appear in history");
+await control(origin, "act", { key: "open-question" });
+await until(() => reopened.text("dialog[open]").includes("Question opened: " + input.prompt) &&
+  reopened.text("dialog[open]").includes("Answer →"),
+  "the opened-question design update did not render its server-owned prompt");
 reopened.$("#highbay-workspace-design-updates-close").click();
 await until(() => !reopened.$("dialog[open]"), "the design update history stayed open");
 const words = await until(() => reopened.$('textarea[aria-label="Authored Markdown"]'), "the editable text did not reopen");

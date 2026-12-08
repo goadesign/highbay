@@ -287,7 +287,7 @@ export interface DesignUpdate {
   base: DesignTextOrigin;
   input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "answer": string; "decision_key": string; "kind": "answer"; "selection": "selected_option" | "custom_answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
-  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
+  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
 
@@ -3911,6 +3911,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                     "type": "object",
                     "required": [
                       "question_id",
+                      "prompt",
                       "kind"
                     ],
                     "properties": {
@@ -3919,6 +3920,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                         "enum": [
                           "opened_question"
                         ]
+                      },
+                      "prompt": {
+                        "type": "string"
                       },
                       "question_id": {
                         "type": "string"

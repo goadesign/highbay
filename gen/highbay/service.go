@@ -2070,6 +2070,8 @@ type DesignUpdateObstacleBranchConflict struct {
 type DesignUpdateObstacleBranchOpenedQuestion struct {
 	// Identifier of the question on this change.
 	QuestionID string
+	// Plain-English question the person needs to answer.
+	Prompt string
 }
 
 // The edit is saved and waiting for its turn.
@@ -9281,6 +9283,8 @@ func validatejsonDesignUpdateObstacleBranchConflictTransport(value *jsonDesignUp
 type jsonDesignUpdateObstacleBranchOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
 	QuestionID *string `json:"question_id"`
+	// Plain-English question the person needs to answer.
+	Prompt *string `json:"prompt"`
 }
 
 // validatejsonDesignUpdateObstacleBranchOpenedQuestionTransport checks decoded JSON before it becomes a service value.
@@ -9290,6 +9294,19 @@ func validatejsonDesignUpdateObstacleBranchOpenedQuestionTransport(value *jsonDe
 	}
 	if value.QuestionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Prompt != nil {
+		if utf8.RuneCountInString(*value.Prompt) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt", *value.Prompt, utf8.RuneCountInString(*value.Prompt), 1, true))
+		}
 	}
 	return err
 }
@@ -20759,8 +20776,29 @@ func validateDesignUpdateAttentionOriginal(value *DesignUpdateAttention) (err er
 
 	if err2 := value.Attention.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Attention.Kind()) {
+		case "opened_question":
+			actual, _ := value.Attention.AsOpenedQuestion()
+			if actual != nil {
+				if err2 := validateDesignUpdateObstacleBranchOpenedQuestionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
 	}
 
+	return err
+}
+
+// validateDesignUpdateObstacleBranchOpenedQuestionOriginal checks the original typed value before JSON conversion.
+func validateDesignUpdateObstacleBranchOpenedQuestionOriginal(value *DesignUpdateObstacleBranchOpenedQuestion) (err error) {
+	if utf8.RuneCountInString(value.QuestionID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question_id", value.QuestionID, utf8.RuneCountInString(value.QuestionID), 1, true))
+	}
+	if utf8.RuneCountInString(value.Prompt) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.prompt", value.Prompt, utf8.RuneCountInString(value.Prompt), 1, true))
+	}
 	return err
 }
 
@@ -61128,6 +61166,7 @@ func decodeDesignUpdateObstacleConflictTransportToDesignUpdateObstacleConflict(v
 func decodeDesignUpdateObstacleOpenedQuestionTransportToDesignUpdateObstacleOpenedQuestion(v *jsonDesignUpdateObstacleBranchOpenedQuestionTransport) *DesignUpdateObstacleBranchOpenedQuestion {
 	res := &DesignUpdateObstacleBranchOpenedQuestion{
 		QuestionID: *v.QuestionID,
+		Prompt:     *v.Prompt,
 	}
 
 	return res
@@ -64865,6 +64904,7 @@ func encodeDesignUpdateObstacleConflictToDesignUpdateObstacleConflictTransport(v
 func encodeDesignUpdateObstacleOpenedQuestionToDesignUpdateObstacleOpenedQuestionTransport(v *DesignUpdateObstacleBranchOpenedQuestion) *jsonDesignUpdateObstacleBranchOpenedQuestionTransport {
 	res := &jsonDesignUpdateObstacleBranchOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
 	}
 
 	return res
@@ -76355,6 +76395,13 @@ func validateChangeCardJSONValue20(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "prompt":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English question the person needs to answer.",
+			); err != nil {
+				return err
+			}
 		case "question_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -76364,6 +76411,7 @@ func validateChangeCardJSONValue20(path string, value any, description string) e
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"prompt",
 				"question_id",
 			})
 		}
@@ -96390,6 +96438,9 @@ func checkChangeCardDesignUpdateObstacleOpenedQuestionValue(in *DesignUpdateObst
 	if in != nil {
 		if !utf8.ValidString(string(in.QuestionID)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question_id", false))
+		}
+		if !utf8.ValidString(string(in.Prompt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "prompt", false))
 		}
 	}
 	return nil

@@ -10377,6 +10377,7 @@ func marshalHighbayDesignUpdateObstacleConflictToDesignUpdateObstacleConflictRes
 func marshalHighbayDesignUpdateObstacleOpenedQuestionToDesignUpdateObstacleOpenedQuestionResponseBody(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *DesignUpdateObstacleOpenedQuestionResponseBody {
 	res := &DesignUpdateObstacleOpenedQuestionResponseBody{
 		QuestionID: v.QuestionID,
+		Prompt:     v.Prompt,
 	}
 
 	return res
