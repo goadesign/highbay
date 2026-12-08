@@ -206,13 +206,18 @@ func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairR
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
 		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder)
 	}
+	if ctx.Err() != nil {
+		// Shutdown keeps the accepted preparation for the next server.
+		// Discard owns its own saved state after canceling this task.
+		return
+	}
 	c.updateTestRepair(repair.ID, "preparing", func(current *testRepairRecord) {
 		current.State = "working"
 		if err != nil {
 			current.State, current.Message = "setup_failed", "Highbay could not prepare the repair worker. Start the same repair again to retry."
 		}
 	})
-	if err != nil && ctx.Err() == nil {
+	if err != nil {
 		otel.Handle(err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,11 +37,15 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 
 	// The fake engine distinguishes the old baseline, candidate, and hybrid
 	// trees. A wrong test or fixture in a mounted snapshot cannot pass this proof.
+	var originalProof atomic.Int32
 	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
 		switch container.Args[0] {
 		case "mod":
 			return "", "", 0
 		case "list":
+			if originalProof.Load() == 1 && filepath.Base(container.WorkDir) == "hybrid" {
+				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, container.WorkDir) + "\n", "", 0
+			}
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
 				container.WorkDir) + "\n", "", 0
 		case "test":
@@ -58,6 +63,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 				if err != nil || string(fixture) != "starting fixture" || infoErr != nil ||
 					info.Mode().Perm()&0o100 == 0 || originalErr != nil || !os.IsNotExist(addedErr) {
 					return "wrong original test snapshot", "", 1
+				}
+				if originalProof.Load() == 2 {
+					return "{\"Action\":\"pass\",\"Package\":\"example.com/another\"}\n", "", 0
 				}
 				return begin + "{\"Action\":\"fail\",\"Package\":\"example.com/service\",\"Test\":\"TestStartingBehavior\"}\n" +
 					"{\"Action\":\"fail\",\"Package\":\"example.com/service\"}\n", "", 1
@@ -84,6 +92,23 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: base})
 	require.NoError(t, err)
 	cp.checkOps.Wait()
+	cp.mu.RLock()
+	baseline, loadErr := cp.cards.loadAdoption()
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.NotNil(t, baseline.Baseline)
+	passed := *baseline.Baseline
+	passed.State = "passed"
+	cp.mu.Lock()
+	saveErr := cp.cards.saveAdoption(savedAdoption{BaselineTarget: baseline.BaselineTarget, Baseline: &passed})
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+	_, err = cp.StartTestRepair(user, request)
+	require.ErrorContains(t, err, "run the current commit's baseline")
+	cp.mu.Lock()
+	saveErr = cp.cards.saveAdoption(baseline)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
 
 	browser, cancel := context.WithCancel(user)
 	started, err := cp.StartTestRepair(browser, request)
@@ -122,6 +147,29 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		[]byte(long+"// End of the large reviewed diff.\n"), 0o600))
 	adoptionTestGit(t, worktree, "add", "backend/candidate_test.go", "backend/service.go", "backend/zz_service.go")
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair module")
+	for _, failed := range []struct {
+		fault   int32
+		message string
+	}{
+		{1, "no longer discovers an original test package"},
+		{2, "did not report a result for every original test package"},
+	} {
+		originalProof.Store(failed.fault)
+		_, err = cp.CheckTestRepair(worker)
+		require.NoError(t, err)
+		cp.checkOps.Wait()
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		require.NotNil(t, view.TestRepair)
+		require.Equal(t, genhighbay.TestRepairState("working"), view.TestRepair.State)
+		require.NotNil(t, view.TestRepair.Candidate.OriginalTestProof)
+		assert.Equal(t, "setup_failed", view.TestRepair.Candidate.OriginalTestProof.State)
+		require.NotNil(t, view.TestRepair.Candidate.OriginalTestProof.Message)
+		assert.Contains(t, *view.TestRepair.Candidate.OriginalTestProof.Message, failed.message)
+		_, available := view.TestRepair.Approval.AsAvailable()
+		assert.False(t, available)
+	}
+	originalProof.Store(0)
 	initialCheck, err := cp.CheckTestRepair(worker)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("checking"), initialCheck.State)
@@ -176,6 +224,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "service.go"), []byte(long+"// Reviewed candidate.\n"), 0o600))
 	adoptionTestGit(t, worktree, "add", "backend/service.go")
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Refine repair")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "repair branch has a newer commit")
 	_, err = cp.CheckTestRepair(worker)
 	require.NoError(t, err)
 	cp.checkOps.Wait()
@@ -186,10 +236,15 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "candidate changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+	notes := filepath.Join(repo, "notes.txt")
+	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
 	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	note, err := os.ReadFile(notes)
+	require.NoError(t, err)
+	assert.Equal(t, "untracked project notes", string(note))
 	_, err = os.Stat(worktree)
 	require.ErrorIs(t, err, os.ErrNotExist)
 	_, err = cp.GetTestRepairAssignment(worker)

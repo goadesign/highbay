@@ -191,9 +191,13 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"submit_design_update", "open_design_document", "cancel_design_update",
 		"resolve_design_update", "undo_design_update", "restore_design_revision",
 		"submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect"}
-	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly))
+	repairOnly := []string{"get_test_repair_assignment", "check_test_repair"}
+	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly)-len(repairOnly))
 	for _, operation := range httpOnly {
 		assert.False(t, toolNames[operation], "%s stays HTTP-only", operation)
+	}
+	for _, operation := range repairOnly {
+		assert.False(t, toolNames[operation], "%s is reserved for the repair worker", operation)
 	}
 
 	gpRead := s1.call("4", "resources/read", map[string]any{"uri": "highbay://golden-path"})

@@ -29,11 +29,16 @@ func (c *ControlPlane) resumeTestRepair() {
 		return
 	}
 	switch repair.State {
-	case "preparing":
+	case "working", "preparing":
+		repair.State, repair.Message = "preparing", ""
+		if err := c.cards.saveTestRepair(repair); err != nil {
+			otel.Handle(err)
+			return
+		}
 		c.startTestRepairTask(c.serverCtx, func(ctx context.Context) { c.prepareTestRepair(ctx, repair) })
 	case "checking":
 		repair.State = "interrupted"
-		repair.Message = "The repair check was interrupted. Ask the repair worker to check the same candidate again."
+		repair.Message = "The repair check was interrupted. Start the same repair again to resume checking this candidate."
 		for _, check := range []*genhighbay.RepairCheck{repair.Candidate.CandidateCheck, repair.Candidate.OriginalTestProof} {
 			if check != nil && check.State == "running" {
 				check.State, check.Message = "interrupted", &repair.Message

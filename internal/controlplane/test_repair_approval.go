@@ -310,7 +310,7 @@ func (c *ControlPlane) requireRepairProjectTip(
 	if err := checkMergeWorktree(ctx, repo); err != nil {
 		return genhighbay.MakeUnprocessable(err)
 	}
-	return requireCleanRepairWorktree(ctx, repo)
+	return nil
 }
 
 // requireCleanRepairWorktree refuses local files the repair did not review.
