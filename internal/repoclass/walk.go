@@ -209,6 +209,29 @@ func readBoundedRegularFile(
 	return data, nil
 }
 
+// readRegularFilePrefix reads at most prefixBytes from regular file relPath
+// inside root without following symlinks or rejecting files larger than
+// MaxFileBytes. Used for checking leading generated-file headers under gen/.
+func readRegularFilePrefix(
+	root *os.Root, relPath string, prefixBytes int64,
+) (data []byte, err error) {
+	info, err := root.Lstat(relPath)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errFileNotRegular
+	}
+	f, err := root.Open(relPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, f.Close())
+	}()
+	return io.ReadAll(io.LimitReader(f, prefixBytes))
+}
+
 // shouldSkipRelPath reports whether any directory segment of relPath is skipped.
 // Dot-directories other than VCS/venv/Highbay working copies stay visible so
 // repository manifests and docs remain inspectable.
