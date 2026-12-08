@@ -263,11 +263,7 @@ func bindStdioGuide(
 	if err := runtime.preflight(false); err != nil {
 		return nil, err
 	}
-	root, err := runtime.operatorRoot(dir)
-	if err != nil {
-		return nil, err
-	}
-	state, err := project.Discover(root, dir)
+	state, err := runtime.admitAndDiscover(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
