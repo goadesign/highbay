@@ -18,6 +18,8 @@ export function checkWorkspaceArchitecture(directory, shell) {
   const classesUsed = new Set();
   const classesDefined = new Set();
   const classOwners = new Map();
+  const tokensDefined = new Set();
+  const tokensUsed = [];
   const stylesheets = new Set();
   let indexImports = null;
   const docs = fs.readFileSync(path.join(directory, "AGENTS.md"), "utf8");
@@ -42,7 +44,7 @@ export function checkWorkspaceArchitecture(directory, shell) {
       if (path.posix.dirname(relative) === "styles" && relative !== "styles/index.css") {
         stylesheets.add(path.posix.basename(relative));
       }
-      const imported = checkCSS(relative, cssSource, classesDefined, classOwners, errors);
+      const imported = checkCSS(relative, cssSource, classesDefined, classOwners, tokensDefined, tokensUsed, errors);
       if (relative === "styles/index.css") indexImports = imported;
     } else if (/\.tsx?$/.test(relative) && relative !== "types.ts" && !relative.startsWith("model-viewer/")) {
       checkTypeScript(relative, fs.readFileSync(file, "utf8"), classesUsed, docs, errors);
@@ -61,13 +63,18 @@ export function checkWorkspaceArchitecture(directory, shell) {
   for (const name of classesDefined) {
     if (!classesUsed.has(name)) errors.push(`No workspace element uses .${name}`);
   }
+  for (const usage of tokensUsed) {
+    if (!tokensDefined.has(usage.token) && !usage.token.startsWith("--radix-") && !usage.token.startsWith("--mdl-")) {
+      errors.push(`${usage.file}:${usage.line}: define ${usage.token} in styles/tokens.css`);
+    }
+  }
   if (errors.length > 0) {
     throw new Error("Browser workspace architecture:\n" + errors.sort().join("\n"));
   }
 }
 
 // checkCSS uses parsed rules so classes in comments and values never count as selectors.
-function checkCSS(file, source, classes, classOwners, errors) {
+function checkCSS(file, source, classes, classOwners, tokensDefined, tokensUsed, errors) {
   if (path.posix.dirname(file) !== "styles") errors.push(`${file}: put all CSS in src/styles`);
   const lineCount = source.split("\n").length;
   if (lineCount > maxStylesheetLines) {
@@ -100,10 +107,17 @@ function checkCSS(file, source, classes, classOwners, errors) {
       }
     }
   });
-  if (file !== "styles/tokens.css") {
+  if (file === "styles/tokens.css") {
+    stylesheet.walkDecls((declaration) => {
+      if (declaration.prop.startsWith("--")) tokensDefined.add(declaration.prop);
+    });
+  } else {
     stylesheet.walkDecls((declaration) => {
       if (colorLiteral.test(declaration.value)) {
         errors.push(`${file}:${declaration.source.start.line}: use a color token from tokens.css`);
+      }
+      for (const match of declaration.value.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+        tokensUsed.push({ file, line: declaration.source.start.line, token: match[1] });
       }
     });
   }
@@ -166,18 +180,29 @@ function checkTypeScript(file, source, classes, docs, errors) {
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
-      if (feature && controls.has(tag)) report(node, `render ${tag} through a shared control`);
+      if (tag === "select") report(node, "use Radix Select in src/ui instead of native <select>");
+      else if (feature && controls.has(tag)) report(node, `render ${tag} through a shared control`);
+      let hasClassName = false;
+      let isFileInput = false;
       for (const attribute of node.attributes.properties) {
         if (!ts.isJsxAttribute(attribute)) continue;
         const name = attribute.name.getText(ast);
+        if (name === "type" && attribute.initializer && ts.isStringLiteral(attribute.initializer) &&
+          attribute.initializer.text === "file") {
+          isFileInput = true;
+        }
         if (name === "style" && feature) report(attribute, "use a layout or a typed variant instead of inline styles");
         if (name !== "className") continue;
+        hasClassName = true;
         if (feature && /^[A-Z]/.test(tag)) report(attribute, "choose a typed variant instead of passing classes to a component");
         if (attribute.initializer && ts.isStringLiteral(attribute.initializer)) {
           addClasses(classes, attribute.initializer.text);
         } else {
           report(attribute, "use a static class with data attributes for its variants");
         }
+      }
+      if (!feature && !hasClassName && (tag === "textarea" || tag === "button" || (tag === "input" && !isFileInput))) {
+        report(node, `declare a static className on shared ${tag} controls`);
       }
     }
     ts.forEachChild(node, visit);

@@ -1,97 +1,438 @@
-// Briefs, proposals, and Models use the installed client's catalog to show
-// the available options and the current launch selection.
-import React, { useId, useState } from "react";
-import { describeChoice, effortLabel, installedClient, type AgentChoices } from "../domain/launch-choices";
+// Launch choices and Models controls use the installed coding-agent catalogs
+// to render DDD's unified grouped Client · Model picker, inline Effort select,
+// custom Model ID editing, and segmented Parallel Builders pills.
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Popover as RadixPopover, RadioGroup } from "radix-ui";
+import {
+  CLIENT_NAMES,
+  ROLE_DUTIES,
+  describeClientAndModel,
+  effortLabel,
+  installedClient,
+  uninstalledClientTitles,
+  type AgentChoices,
+} from "../domain/launch-choices";
 import { ROLE_TITLES, type AgentRole } from "../domain/roles";
 import type { InstalledAgentOption, RoleAgentChoice } from "../types";
-import { Button, Checkbox, Select, TextInput } from "./primitives";
+import { useDialogPortalContainer } from "./dialog";
+import { Icon } from "./icon";
 import { Popover } from "./popover";
+import { Button, Checkbox, TextInput } from "./primitives";
+import { Select, type SelectOption } from "./select";
+import { RoleAvatar } from "./team-activity";
+
+interface PickerEntry {
+  key: string;
+  client: InstalledAgentOption["client"];
+  program: string;
+  model: string | undefined;
+  custom: boolean;
+  label: string;
+  resolved?: string;
+  disabled: boolean;
+}
 
 interface AgentChoiceFieldsProps {
   role: AgentRole;
   choice: RoleAgentChoice | undefined;
   agents: readonly InstalledAgentOption[];
+  launch?: boolean;
+  statusLabel?: string;
+  running?: boolean;
+  disabled?: boolean;
+  parallelBuilders?: {
+    value: number;
+    onChange: (limit: number) => void;
+  };
+  pendingContent?: React.ReactNode;
   onChange: (choice: RoleAgentChoice) => void;
 }
 
-// AgentChoiceFields edits one role using the client's reported capabilities.
-export function AgentChoiceFields({ role, choice, agents, onChange }: AgentChoiceFieldsProps) {
-  const id = useId();
-  const [editingID, setEditingID] = useState(false);
+// AgentChoiceFields renders one DDD role row in either ModelsView or the launch Change popover.
+export function AgentChoiceFields({
+  role,
+  choice,
+  agents,
+  launch = false,
+  statusLabel,
+  running = false,
+  disabled = false,
+  parallelBuilders,
+  pendingContent,
+  onChange,
+}: AgentChoiceFieldsProps) {
+  const portalContainer = useDialogPortalContainer();
+  const staleNoteID = useId();
+  const listID = useId();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const customInputRef = useRef<HTMLInputElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editingCustomClient, setEditingCustomClient] = useState<InstalledAgentOption | null>(null);
+  const [customDraft, setCustomDraft] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const title = role === "builder" ? "Builders" : ROLE_TITLES[role];
   const agent = installedClient(agents, choice);
   const model = agent?.models.find((entry) => entry.id === choice?.model);
   const efforts = model?.efforts ?? agent?.default_efforts ?? [];
   const selectedModel = choice?.model;
-  const unlisted = agent?.catalog_status === "reported" && selectedModel !== undefined && model === undefined;
-  const showCustom = editingID || selectedModel !== undefined && model === undefined;
-  const title = role === "builder" ? "Builders" : ROLE_TITLES[role];
+  const isCustomOrUnlisted = selectedModel !== undefined && model === undefined;
+  const isStaleCatalogChoice =
+    editingCustomClient === null &&
+    agent?.catalog_status === "reported" &&
+    selectedModel !== undefined &&
+    model === undefined;
+
+  useEffect(() => {
+    if (editingCustomClient !== null) {
+      customInputRef.current?.focus();
+    }
+  }, [editingCustomClient]);
+
+  const groups = agents.map((client) => {
+    const entries: PickerEntry[] = [];
+    const hasExplicitDefault = client.models.some((item) => item.id === "default");
+    if (!hasExplicitDefault) {
+      entries.push({
+        key: `${client.program}::default`,
+        client: client.client,
+        program: client.program,
+        model: undefined,
+        custom: false,
+        label: client.models.length > 0 ? "Default (recommended)" : "Default model",
+        resolved: client.models[0]?.resolved_model,
+        disabled: false,
+      });
+    }
+    for (const item of client.models) {
+      entries.push({
+        key: `${client.program}::model:${item.id}`,
+        client: client.client,
+        program: client.program,
+        model: item.id,
+        custom: false,
+        label: item.display_name,
+        resolved: item.resolved_model,
+        disabled: false,
+      });
+    }
+    if (client.model_supported) {
+      entries.push({
+        key: `${client.program}::custom`,
+        client: client.client,
+        program: client.program,
+        model: undefined,
+        custom: true,
+        label: "Custom model ID…",
+        disabled: false,
+      });
+    }
+    return { client, entries };
+  });
+
+  const flatEntries = groups.flatMap((group) => group.entries);
+  const selectedKey = choice === undefined
+    ? undefined
+    : isCustomOrUnlisted && agent?.model_supported
+      ? `${choice.program}::custom`
+      : model !== undefined
+        ? `${choice.program}::model:${model.id}`
+        : `${choice.program}::default`;
+
+  const triggerText = choice === undefined
+    ? agents.length === 0 ? "No coding agent found" : "Choose a coding agent"
+    : agent === undefined
+      ? `${describeClientAndModel(choice, agents)} (unavailable)`
+      : describeClientAndModel(choice, agents);
+
+  function selectModelChoice(targetClient: InstalledAgentOption, nextModel: string | undefined) {
+    const nextDescriptor = targetClient.models.find((item) => item.id === nextModel);
+    const allowedEfforts = nextDescriptor?.efforts ?? targetClient.default_efforts;
+    const sameClient = choice?.client === targetClient.client && choice?.program === targetClient.program;
+    const keepThinking = sameClient &&
+      choice?.thinking !== undefined &&
+      targetClient.thinking_supported &&
+      allowedEfforts.includes(choice.thinking)
+      ? choice.thinking
+      : undefined;
+    onChange({
+      client: targetClient.client,
+      program: targetClient.program,
+      model: nextModel,
+      thinking: keepThinking,
+      yolo: choice?.yolo ?? false,
+    });
+  }
+
+  function handlePickEntry(entry: PickerEntry) {
+    const targetClient = agents.find((item) => item.client === entry.client && item.program === entry.program);
+    if (targetClient === undefined) return;
+    setMenuOpen(false);
+    if (entry.custom) {
+      const existing = choice?.client === targetClient.client && isCustomOrUnlisted ? (choice.model ?? "") : "";
+      setCustomDraft(existing);
+      setEditingCustomClient(targetClient);
+      return;
+    }
+    setEditingCustomClient(null);
+    selectModelChoice(targetClient, entry.model);
+  }
+
+  function commitCustomModel() {
+    if (editingCustomClient === null) return;
+    const targetClient = editingCustomClient;
+    const trimmed = customDraft.trim();
+    setEditingCustomClient(null);
+    selectModelChoice(targetClient, trimmed === "" ? undefined : trimmed);
+  }
+
+  const defaultEffortText = model?.default_effort === undefined
+    ? "Default"
+    : `Default (${effortLabel(model.default_effort)})`;
+  const effortOptions: SelectOption[] = [
+    { value: "", label: defaultEffortText },
+    ...(choice?.thinking !== undefined && !efforts.includes(choice.thinking)
+      ? [{ value: choice.thinking, label: `${effortLabel(choice.thinking)} · unlisted` }]
+      : []),
+    ...efforts.map((effort) => ({ value: effort, label: effortLabel(effort) })),
+  ];
+  const uninstalled = uninstalledClientTitles(agents);
+
   return (
-    <fieldset className="model-control-row">
-      <legend>{title}</legend>
-      <div className="model-action-fields">
-        <label className="model-field">
-          Coding agent
-          <Select aria-label={title + " coding agent"} value={choice?.program ?? ""} onChange={(event) => {
-            const next = agents.find((item) => item.program === event.currentTarget.value);
-            if (next === undefined) return;
-            setEditingID(false);
-            onChange({ client: next.client, program: next.program, yolo: false });
-          }}>
-            {agents.length === 0 ? <option value="">No coding agent found</option> : null}
-            {choice === undefined && agents.length > 0 ? <option value="">Choose a coding agent</option> : null}
-            {choice !== undefined && agent === undefined ? (
-              <option value={choice.program}>{describeChoice(choice, agents)} · unavailable</option>
-            ) : null}
-            {agents.map((item) => <option value={item.program} key={item.program}>{item.title}</option>)}
-          </Select>
-        </label>
-        {choice !== undefined && agent?.model_supported ? (
-          <label className="model-field">
-            Model
-            <Select aria-label={title + " model"} aria-describedby={unlisted ? id : undefined}
-              value={showCustom ? "custom" : model === undefined ? "" : "model:" + model.id}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                setEditingID(value === "custom");
-                onChange({ ...choice, model: value.startsWith("model:") ? value.slice(6) : undefined, thinking: undefined });
-              }}>
-              <option value="">Default model</option>
-              {agent.models.map((entry) => (
-                <option value={"model:" + entry.id} key={entry.id}>
-                  {entry.display_name}{entry.resolved_model === undefined ? "" : " · " + entry.resolved_model}
-                </option>
-              ))}
-              <option value="custom">Custom model ID</option>
-            </Select>
-          </label>
+    <section className="model-control-row" data-launch={launch || undefined} aria-label={title}>
+      <div className="model-identity">
+        <RoleAvatar role={role} />
+        <h3>{title}</h3>
+        {!launch && statusLabel !== undefined ? (
+          <span className="model-status" data-running={running || undefined}>{statusLabel}</span>
         ) : null}
-        {choice !== undefined && agent?.model_supported && showCustom ? (
-          <label className="model-field">
-            Model ID
-            <TextInput value={choice.model ?? ""} spellCheck={false}
-              onChange={(event) => onChange({ ...choice, model: event.currentTarget.value || undefined })} />
-          </label>
-        ) : null}
-        {choice !== undefined && agent?.thinking_supported && (efforts.length > 0 || choice.thinking !== undefined) ? (
-          <label className="model-field">
-            Effort
-            <Select aria-label={title + " effort"} value={choice.thinking ?? ""} onChange={(event) => {
-              onChange({ ...choice, thinking: event.currentTarget.value || undefined });
-            }}>
-              <option value="">Default{model?.default_effort === undefined ? "" : " · " + effortLabel(model.default_effort)}</option>
-              {choice.thinking !== undefined && !efforts.includes(choice.thinking) ?
-                <option value={choice.thinking}>{effortLabel(choice.thinking)} · unlisted</option> : null}
-              {efforts.map((effort) => <option key={effort} value={effort}>{effortLabel(effort)}</option>)}
-            </Select>
-          </label>
-        ) : null}
+        {!launch ? <p className="model-duty">{ROLE_DUTIES[role]}</p> : null}
       </div>
-      {unlisted ? <p className="model-status" id={id}>This model is outside the current catalog.</p> : null}
-      {agent?.sign_in_status === "signed_out" ? (
-        <p className="model-status">{agent.title} is signed out.{agent.login_command === undefined ? null :
-          <> Run <code>{agent.login_command}</code> in your terminal.</>}</p>
-      ) : null}
-    </fieldset>
+
+      <div className="model-action-fields">
+        <div className="model-picker">
+          <RadixPopover.Root
+            open={menuOpen}
+            onOpenChange={(nextOpen) => {
+              if (disabled || agents.length === 0) return;
+              if (nextOpen) {
+                const currentIdx = flatEntries.findIndex((item) => item.key === selectedKey);
+                setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
+              }
+              setMenuOpen(nextOpen);
+            }}
+          >
+            <RadixPopover.Trigger
+              ref={triggerRef}
+              type="button"
+              className="ui-select"
+              disabled={disabled || agents.length === 0}
+              aria-label={`${title} model, ${triggerText}`}
+              aria-haspopup="listbox"
+              aria-controls={menuOpen ? listID : undefined}
+              aria-describedby={isStaleCatalogChoice ? staleNoteID : undefined}
+            >
+              <span className="ui-select-value">{triggerText}</span>
+              <span className="ui-select-icon"><Icon name="caret" /></span>
+            </RadixPopover.Trigger>
+            <RadixPopover.Portal container={portalContainer}>
+              <RadixPopover.Content
+                className="ui-select-content model-choice-menu"
+                align="start"
+                sideOffset={5}
+                collisionPadding={12}
+                onKeyDown={(event) => {
+                  if (flatEntries.length === 0) return;
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setActiveIndex((prev) => (prev + 1) % flatEntries.length);
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    setActiveIndex((prev) => (prev + flatEntries.length - 1) % flatEntries.length);
+                  } else if (event.key === "Home") {
+                    event.preventDefault();
+                    setActiveIndex(0);
+                  } else if (event.key === "End") {
+                    event.preventDefault();
+                    setActiveIndex(flatEntries.length - 1);
+                  } else if (event.key === "Enter" || event.key === " ") {
+                    const current = flatEntries[activeIndex];
+                    if (current !== undefined && !current.disabled) {
+                      event.preventDefault();
+                      handlePickEntry(current);
+                    }
+                  }
+                }}
+              >
+                <div
+                  id={listID}
+                  className="model-choice-list"
+                  role="listbox"
+                  aria-label={`${title} client and model`}
+                >
+                  {groups.map(({ client, entries }) => (
+                    <div
+                      key={client.program}
+                      className="model-choice-group"
+                      role="group"
+                      aria-label={client.title}
+                    >
+                      <div className="model-choice-client" aria-hidden="true">{client.title}</div>
+                      {client.sign_in_status === "signed_out" ? (
+                        <p className="model-login-hint">
+                          Not signed in{client.login_command === undefined ? null : (
+                            <> · Run <code>{client.login_command}</code> in your terminal</>
+                          )}
+                        </p>
+                      ) : null}
+                      {entries.map((entry) => {
+                        const flatIdx = flatEntries.findIndex((candidate) => candidate.key === entry.key);
+                        const isSelected = entry.key === selectedKey;
+                        const isHighlighted = flatIdx === activeIndex;
+                        return (
+                          <button
+                            key={entry.key}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            data-highlighted={isHighlighted || undefined}
+                            disabled={entry.disabled}
+                            className="model-choice-option"
+                            onMouseEnter={() => setActiveIndex(flatIdx)}
+                            onClick={() => handlePickEntry(entry)}
+                          >
+                            <span className="model-choice-title">{entry.label}</span>
+                            {entry.resolved === undefined ? null : (
+                              <code className="model-resolved">{entry.resolved}</code>
+                            )}
+                            <span className="ui-select-check" data-checked={isSelected || undefined}>
+                              <Icon name="check" />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+                {uninstalled.length === 0 ? null : (
+                  <p className="model-uninstalled">
+                    Not installed on this computer: {uninstalled.join(", ")}
+                  </p>
+                )}
+              </RadixPopover.Content>
+            </RadixPopover.Portal>
+          </RadixPopover.Root>
+        </div>
+
+        {choice !== undefined && agent?.model_supported && isCustomOrUnlisted && editingCustomClient === null ? (
+          <button
+            type="button"
+            className="model-edit-id"
+            disabled={disabled}
+            onClick={() => {
+              setCustomDraft(choice.model ?? "");
+              setEditingCustomClient(agent);
+            }}
+          >
+            Edit ID
+          </button>
+        ) : null}
+
+        {choice !== undefined && agent?.thinking_supported && (efforts.length > 0 || choice.thinking !== undefined) ? (
+          <div className="model-effort-row">
+            <span>Effort</span>
+            <Select
+              aria-label={`${title} effort`}
+              value={choice.thinking ?? ""}
+              options={effortOptions}
+              disabled={disabled}
+              onValueChange={(nextEffort) => {
+                onChange({ ...choice, thinking: nextEffort === "" ? undefined : nextEffort });
+              }}
+            />
+          </div>
+        ) : null}
+
+        {editingCustomClient !== null ? (
+          <label className="model-id-field">
+            Model ID
+            <TextInput
+              ref={customInputRef}
+              value={customDraft}
+              placeholder="Enter model ID"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={disabled}
+              onChange={(event) => setCustomDraft(event.currentTarget.value)}
+              onBlur={commitCustomModel}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  commitCustomModel();
+                  triggerRef.current?.focus();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setEditingCustomClient(null);
+                  triggerRef.current?.focus();
+                }
+              }}
+            />
+          </label>
+        ) : null}
+
+        {isStaleCatalogChoice && agent !== undefined ? (
+          <div className="model-stale-choice" id={staleNoteID}>
+            <span>Saved model {choice?.model} is outside {agent.title}’s current catalog.</span>
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => selectModelChoice(agent, undefined)}
+            >
+              Use default model
+            </Button>
+          </div>
+        ) : null}
+
+        {agent?.sign_in_status === "signed_out" ? (
+          <p className="model-login-notice">
+            {agent.title} is signed out.
+            {agent.login_command === undefined ? null : (
+              <> Run <code>{agent.login_command}</code> in your terminal.</>
+            )}
+          </p>
+        ) : null}
+
+        {parallelBuilders === undefined ? null : (
+          <div className="model-segment-line">
+            <span>Up to</span>
+            <RadioGroup.Root
+              className="model-segments"
+              aria-label="Parallel Builders"
+              value={String(parallelBuilders.value)}
+              disabled={disabled}
+              onValueChange={(next) => parallelBuilders.onChange(Number(next))}
+            >
+              {[1, 2, 3, 4].map((limit) => (
+                <RadioGroup.Item
+                  key={limit}
+                  value={String(limit)}
+                  className="model-segment"
+                >
+                  {limit}
+                </RadioGroup.Item>
+              ))}
+            </RadioGroup.Root>
+            <span>Builders in parallel</span>
+          </div>
+        )}
+      </div>
+
+      {pendingContent}
+    </section>
   );
 }
 
@@ -113,39 +454,71 @@ export function LaunchChoicesBox({
   roles, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
   if (roles.length === 0) return null;
-  const effects = new Set<string>();
+  const effects: string[] = [];
+  let supportedCount = 0;
   for (const role of roles) {
     const effect = installedClient(agents, choices[role])?.yolo_effect;
-    if (effect !== undefined) effects.add(effect);
+    if (effect !== undefined) {
+      supportedCount++;
+      if (!effects.includes(effect)) effects.push(effect);
+    }
   }
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
-  const groupPrefix = isDesignGroup ? "Design agents:" : roles.length === 1 && roles[0] === "builder" ? "Build agent:" : "Build agents:";
+  const groupPrefix = isDesignGroup ? "Design team:" : roles.length === 1 && roles[0] === "builder" ? "Build agent:" : "Build team:";
   const summaries = roles.flatMap((role) => {
     const choice = choices[role];
     return choice === undefined ? [] : [{
       role,
-      text: `${role === "builder" ? roles.length === 1 ? "Builder" : "Builders" : ROLE_TITLES[role]} (${describeChoice(choice, agents)})`,
+      text: `${role === "builder" ? roles.length === 1 ? "Builder" : "Builders" : ROLE_TITLES[role]} (${describeClientAndModel(choice, agents)})`,
     }];
   });
+  let permissionSummary = "";
+  if (effects.length > 0) {
+    permissionSummary = skipPermissions ? ", skipping permission prompts" : ", asking for permissions";
+    if (supportedCount < roles.length) permissionSummary += " where supported";
+  }
+
   return (
     <div className="model-launch">
       <span className="model-launch-summary">
-        {summaries.length > 0 ? `${groupPrefix} ${summaries.map((item) => item.text).join(" and ")}` : groupPrefix.slice(0, -1)}
+        {summaries.length > 0
+          ? `${groupPrefix} ${summaries.map((item) => item.text).join(" and ")}${permissionSummary}`
+          : groupPrefix.slice(0, -1)}
       </span>
+      <span className="model-launch-sep" aria-hidden="true">·</span>
       <Popover label="Change">
-        {roles.map((role) => <AgentChoiceFields key={role} role={role} choice={choices[role]} agents={agents}
-          onChange={(choice) => onChoice(role, choice)} />)}
-        {effects.size > 0 ? (
-          <div className="model-permissions">
-            <label><Checkbox checked={skipPermissions}
-              onChange={(event) => onPermissions(event.currentTarget.checked)} /> Skip permission prompts</label>
-            {Array.from(effects, (effect) => <p key={effect}>{effect}</p>)}
+        <div className="models-controls">
+          {roles.map((role) => (
+            <AgentChoiceFields
+              key={role}
+              role={role}
+              launch
+              choice={choices[role]}
+              agents={agents}
+              onChange={(choice) => onChoice(role, choice)}
+            />
+          ))}
+          {effects.length > 0 ? (
+            <div className="model-permissions">
+              <label className="model-permission-label">
+                <Checkbox
+                  checked={skipPermissions}
+                  onChange={(event) => onPermissions(event.currentTarget.checked)}
+                />
+                <span>Skip permission prompts</span>
+              </label>
+              <div className="model-permission-effect">
+                {effects.map((effect) => <p key={effect}>{effect}</p>)}
+              </div>
+            </div>
+          ) : null}
+          {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
+          <div className="model-popover-foot">
+            <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
+              {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
+            </Button>
           </div>
-        ) : null}
-        {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
-        <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
-          {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
-        </Button>
+        </div>
       </Popover>
     </div>
   );

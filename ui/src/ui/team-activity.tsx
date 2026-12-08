@@ -1,10 +1,18 @@
-// Shared team avatars and live channel cards keep agent identity, terminal links,
-// @mention formatting, and working heartbeats consistent across every stage.
-import React from "react";
-import { channelMessageContent, splitProseMentions } from "../domain/conversation";
+// Shared team avatars, @You callouts, and newest-first expandable live channel
+// cards keep agent identity, terminal links, @mention formatting, and working
+// heartbeats consistent across every stage.
+import React, { useState } from "react";
+import {
+  channelMessageContent,
+  messageAddressesYou,
+  rewriteTeamMentions,
+  splitProseMentions,
+} from "../domain/conversation";
 import { ROLE_TITLES, SENDER_INITIALS, formatRelativeTime, formatSenderName } from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
-import { LinkButton } from "./primitives";
+import { Icon } from "./icon";
+import { renderMessageMarkdown } from "./message-markdown";
+import { Button, LinkButton } from "./primitives";
 
 // RoleAvatar renders the circular colored initial badge for one team role or sender.
 export function RoleAvatar({ role, initial }: {
@@ -17,18 +25,109 @@ export function RoleAvatar({ role, initial }: {
   );
 }
 
-// renderProseWithMentions highlights server-resolved @Role mentions inside plain channel prose.
+// renderInlineFormattedText renders inline **bold**, `code`, and [link](url)
+// tokens without raw Markdown asterisks inside compact two-line activity summaries.
+function renderInlineFormattedText(text: string, keyPrefix: string): React.ReactNode {
+  const nodes: React.ReactNode[] = [];
+  const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > cursor) {
+      nodes.push(text.slice(cursor, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(<code key={`${keyPrefix}-c-${match.index}`}>{token.slice(1, -1)}</code>);
+    } else if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push(<strong key={`${keyPrefix}-b-${match.index}`}>{token.slice(2, -2)}</strong>);
+    } else if (match[2] !== undefined) {
+      nodes.push(match[2]);
+    } else {
+      nodes.push(token);
+    }
+    cursor = match.index + token.length;
+  }
+  if (cursor < text.length) {
+    nodes.push(text.slice(cursor));
+  }
+  return nodes.length === 1 ? nodes[0] : nodes;
+}
+
+// renderProseWithMentions highlights server-resolved @Role mentions and formats
+// inline Markdown tokens inside compact channel activity rows.
 export function renderProseWithMentions(
   prose: string,
   mentions: readonly TeamMessageMention[],
   serviceTitles?: ReadonlyMap<string, string>,
   singleServiceKey?: string,
 ): React.ReactNode {
-  const segments = splitProseMentions(prose, mentions, serviceTitles, singleServiceKey);
+  const collapsed = prose.replace(/\s*\n+\s*/g, " ").trim();
+  const segments = splitProseMentions(collapsed, mentions, serviceTitles, singleServiceKey);
   if (segments.length === 0) return "";
-  if (segments.length === 1 && !segments[0].mention) return segments[0].text;
   return segments.map((segment, index) =>
-    segment.mention ? <span key={index} className="mention-tag">{segment.text}</span> : segment.text);
+    segment.mention
+      ? <span key={index} className="mention-tag">{segment.text}</span>
+      : <React.Fragment key={index}>{renderInlineFormattedText(segment.text, String(index))}</React.Fragment>);
+}
+
+export interface AgentMessageCalloutProps {
+  message: TeamMessage;
+  roles: readonly TeamRoleState[];
+  serviceTitles?: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
+  onReply: (message: TeamMessage) => void;
+  onDismiss: (messageID: string) => void;
+  onOpenTerminal?: (role: TeamRoleState) => void;
+}
+
+// AgentMessageCallout surfaces an unanswered @You agent message at the top of
+// the stage so the user never misses a question or status note from an agent.
+export function AgentMessageCallout({
+  message,
+  roles,
+  serviceTitles,
+  singleServiceKey,
+  onReply,
+  onDismiss,
+  onOpenTerminal,
+}: AgentMessageCalloutProps) {
+  const sender = roles.find((role) => role.handle === message.sender);
+  const name = formatSenderName(message.sender_role, sender?.service_key, serviceTitles, singleServiceKey);
+  const content = channelMessageContent(message.text);
+  const prose = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
+  const when = formatRelativeTime(message.sent_at_ms);
+  const asksQuestion = prose.includes("?");
+
+  return (
+    <aside className="agent-you-callout" role="region" aria-label={`Message from ${name}`}>
+      <div className="agent-you-head">
+        <RoleAvatar role={message.sender_role} />
+        <div className="agent-you-title">
+          {sender?.has_terminal && onOpenTerminal !== undefined ? (
+            <LinkButton variant="quiet" onClick={() => onOpenTerminal(sender)}>
+              {name}
+            </LinkButton>
+          ) : (
+            <strong>{name}</strong>
+          )}
+          <span>{asksQuestion ? "asked you a question" : "messaged you"}</span>
+          {when === "" ? null : <time className="agent-you-when">{when}</time>}
+        </div>
+        <div className="agent-you-actions">
+          <Button variant="primary" onClick={() => onReply(message)}>
+            Reply
+          </Button>
+          <Button variant="ghost" onClick={() => onDismiss(message.id)} aria-label="Dismiss message notice">
+            Dismiss
+          </Button>
+        </div>
+      </div>
+      <div className="agent-you-body">
+        {prose === "" ? <p>Attached a file in Project channel.</p> : renderMessageMarkdown(prose)}
+      </div>
+    </aside>
+  );
 }
 
 interface LiveTeamCardProps {
@@ -40,18 +139,46 @@ interface LiveTeamCardProps {
   heartbeat?: React.ReactNode;
   heartbeatActive?: boolean;
   actionLabel?: string;
+  terminalAction?: { label: string; onClick: () => void };
   onOpenChannel?: () => void;
   onOpenTerminal?: (role: TeamRoleState) => void;
+  onReplyMessage?: (message: TeamMessage) => void;
 }
 
-// LiveTeamCard shows the latest non-service team messages and a live working heartbeat footer.
+// LiveTeamCard shows the latest non-service team messages ordered newest-first
+// (most recent at top) with click-to-expand full Markdown and a live heartbeat footer.
 export function LiveTeamCard({
-  label, messages, roles, serviceTitles, singleServiceKey, heartbeat, heartbeatActive = false,
-  actionLabel, onOpenChannel, onOpenTerminal,
+  label,
+  messages,
+  roles,
+  serviceTitles,
+  singleServiceKey,
+  heartbeat,
+  heartbeatActive = false,
+  actionLabel,
+  terminalAction,
+  onOpenChannel,
+  onOpenTerminal,
+  onReplyMessage,
 }: LiveTeamCardProps) {
-  const visible = messages.filter((item) => item.sender_role !== "service").slice(-4);
+  const [expandedIDs, setExpandedIDs] = useState<ReadonlySet<string>>(() => new Set());
+  // Newest-first ordering so the latest agent update is always right at the top.
+  const visible = messages
+    .filter((item) => item.sender_role !== "service")
+    .slice(-5)
+    .reverse();
   if (visible.length === 0 && heartbeat === undefined) return null;
   const agents = new Map(roles.map((role) => [role.handle, role]));
+
+  function toggleExpanded(id: string) {
+    setExpandedIDs((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   return (
     <section className="live-team-card" aria-label={label}>
       {visible.length === 0 ? null : (
@@ -60,34 +187,98 @@ export function LiveTeamCard({
             const sender = agents.get(message.sender);
             const name = formatSenderName(message.sender_role, sender?.service_key, serviceTitles, singleServiceKey);
             const content = channelMessageContent(message.text);
+            const fullProse = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
             const when = formatRelativeTime(message.sent_at_ms);
-            const older = visible.length > 2 && index < visible.length - 2;
+            const older = visible.length > 3 && index >= 3;
+            const mentionsYou = messageAddressesYou(message);
+            const expandable = content.prose.includes("\n") || content.prose.length > 105 || content.files.length > 0;
+            const isExpanded = expandedIDs.has(message.id);
+
             return (
-              <li key={message.id} className="live-team-line" data-old={older || undefined}>
+              <li
+                key={message.id}
+                className="live-team-line"
+                data-old={older && !isExpanded && !mentionsYou || undefined}
+                data-mentions-you={mentionsYou || undefined}
+                data-expanded={isExpanded || undefined}
+              >
                 <RoleAvatar role={message.sender_role} />
-                <p className="live-team-said">
-                  {sender?.has_terminal && onOpenTerminal !== undefined ? (
-                    <LinkButton variant="quiet" aria-label={`Open ${name} terminal`}
-                      onClick={() => onOpenTerminal(sender)}>{name}</LinkButton>
-                  ) : <strong>{name}</strong>}
-                  <span aria-hidden="true"> · </span>
-                  <span>{content.prose !== ""
-                    ? renderProseWithMentions(content.prose, message.mentions, serviceTitles, singleServiceKey)
-                    : "Attachment"}</span>
-                </p>
-                {when === "" ? null : <span className="live-team-when">{when}</span>}
+                <div className="live-team-main">
+                  {isExpanded ? (
+                    <div className="live-team-expanded">
+                      <div className="live-team-expanded-head">
+                        {sender?.has_terminal && onOpenTerminal !== undefined ? (
+                          <LinkButton variant="quiet" aria-label={`Open ${name} terminal`}
+                            onClick={() => onOpenTerminal(sender)}>{name}</LinkButton>
+                        ) : <strong>{name}</strong>}
+                        {onReplyMessage === undefined ? null : (
+                          <Button variant="ghost" onClick={() => onReplyMessage(message)}>
+                            Reply
+                          </Button>
+                        )}
+                      </div>
+                      <div className="live-team-markdown">
+                        {fullProse !== "" ? renderMessageMarkdown(fullProse) : <p>Attachment</p>}
+                      </div>
+                    </div>
+                  ) : (
+                    <p
+                      className="live-team-said"
+                      onClick={expandable ? () => toggleExpanded(message.id) : undefined}
+                      data-expandable={expandable || undefined}
+                    >
+                      {sender?.has_terminal && onOpenTerminal !== undefined ? (
+                        <LinkButton
+                          variant="quiet"
+                          aria-label={`Open ${name} terminal`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onOpenTerminal(sender);
+                          }}
+                        >
+                          {name}
+                        </LinkButton>
+                      ) : <strong>{name}</strong>}
+                      <span aria-hidden="true"> · </span>
+                      <span>
+                        {content.prose !== ""
+                          ? renderProseWithMentions(content.prose, message.mentions, serviceTitles, singleServiceKey)
+                          : "Attachment"}
+                      </span>
+                    </p>
+                  )}
+                </div>
+                <div className="live-team-end">
+                  {when === "" ? null : <span className="live-team-when">{when}</span>}
+                  {expandable ? (
+                    <button
+                      type="button"
+                      className="live-team-toggle"
+                      aria-expanded={isExpanded}
+                      aria-label={isExpanded ? `Collapse message from ${name}` : `Expand message from ${name}`}
+                      onClick={() => toggleExpanded(message.id)}
+                    >
+                      <Icon name="caret" />
+                    </button>
+                  ) : null}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
-      {heartbeat === undefined && onOpenChannel === undefined ? null : (
+      {heartbeat === undefined && onOpenChannel === undefined && terminalAction === undefined ? null : (
         <div className="live-team-foot" data-foot-only={visible.length === 0 || undefined}>
           {heartbeatActive ? <span className="live-team-pip" aria-hidden="true" /> : null}
           {heartbeat === undefined ? null : <div className="live-team-status">{heartbeat}</div>}
-          {onOpenChannel === undefined || actionLabel === undefined ? null : (
+          {terminalAction === undefined && (onOpenChannel === undefined || actionLabel === undefined) ? null : (
             <div className="workspace-channel-note">
-              <LinkButton variant="text" onClick={onOpenChannel}>{actionLabel}</LinkButton>
+              {terminalAction === undefined ? null : (
+                <LinkButton variant="text" onClick={terminalAction.onClick}>{terminalAction.label}</LinkButton>
+              )}
+              {onOpenChannel === undefined || actionLabel === undefined ? null : (
+                <LinkButton variant="text" onClick={onOpenChannel}>{actionLabel}</LinkButton>
+              )}
             </div>
           )}
         </div>

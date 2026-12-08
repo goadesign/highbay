@@ -6,7 +6,7 @@ import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { CrewFace } from "../domain/roles";
 
-const stages = ["Brief", "Proposal", "Build", "Verdict"] as const;
+const stages = ["Request", "Proposal", "Build", "Verdict"] as const;
 
 export interface WorkspaceBarProps {
   project: string;
@@ -22,6 +22,7 @@ export interface WorkspaceBarProps {
   pauseBuildDisabled?: boolean;
   pausedBuild?: WorkspaceAddress;
   showAgents: boolean;
+  agentsAttention?: boolean;
   activeFaces?: readonly CrewFace[];
   inspectAddress?: WorkspaceAddress;
   agentsOpen: boolean;
@@ -34,7 +35,7 @@ export interface WorkspaceBarProps {
 
 export function WorkspaceBar({
   project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
-  showAgents, activeFaces = [], inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
+  showAgents, agentsAttention, activeFaces = [], inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
   return (
@@ -87,8 +88,16 @@ export function WorkspaceBar({
           ) : null}
         </WorkspaceLink>
         {showAgents ? (
-          <button className="workspace-crew" id="highbay-agents-toggle" type="button" data-open={agentsOpen || undefined}
-            aria-expanded={agentsOpen} aria-controls={agentsOpen ? "highbay-agents" : undefined} onClick={onAgents}>
+          <button
+            className="workspace-crew"
+            id="highbay-agents-toggle"
+            type="button"
+            data-open={agentsOpen || undefined}
+            data-attention={agentsAttention || undefined}
+            aria-expanded={agentsOpen}
+            aria-controls={agentsOpen ? "highbay-agents" : undefined}
+            onClick={onAgents}
+          >
             {activeFaces.length === 0 ? null : (
               <span className="workspace-crew-faces" aria-hidden="true">
                 {activeFaces.map((face) => (
@@ -97,6 +106,7 @@ export function WorkspaceBar({
               </span>
             )}
             Agents
+            {agentsAttention ? <span className="workspace-crew-attention" aria-hidden="true" /> : null}
             <Icon name="caret" />
           </button>
         ) : null}

@@ -2,27 +2,32 @@
 import React, { useState } from "react";
 import {
   Badge, Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, QuestionCard, StageLead, StageRail, WorkspaceLink, WorkspaceStage, type QuestionDraft,
+  PillSwitch, QuestionCard, RowRequest, StageLead, StageRail, WorkspaceLink, WorkspaceStage, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
   AnswerDecisionPayload, ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
+import type { DesignNoteDraft } from "../../workspace-route";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 
 interface ProposalViewProps {
+  changeID: string;
   revision: ChangeCard | ProposedRevision;
   snapshot: StudioSnapshot;
   decisionKey: string | undefined;
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
+  activity?: React.ReactNode;
   updateNotice?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
   disabled: boolean;
   error: string | null;
   draft: QuestionDraft;
+  activeNote: DesignNoteDraft | null;
+  sendingNote: boolean;
   onDraft: (draft: QuestionDraft) => void;
   onOpenCurrent?: () => void;
   onOpenAgreed?: () => void;
@@ -37,13 +42,18 @@ interface ProposalViewProps {
   replacingBuild: boolean;
   onDecline?: () => void;
   onCorrect: (subject: string) => void;
+  onDraftNote: (words: string) => void;
+  onCancelNote: () => void;
+  onSendNote: () => void;
 }
 
 // ProposalView presents the owner's evaluated facts and gate without recomputing readiness.
 export function ProposalView({
-  revision, snapshot, decisionKey, questionsToAnswer, original, updateNotice, boundary, privateSources, disabled, error, draft, onDraft, onOpenCurrent, onOpenAgreed,
+  changeID, revision, snapshot, decisionKey, questionsToAnswer, original, activity, updateNotice, boundary, privateSources,
+  disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
-  onDecision, onAnswer, onDefer, replacingBuild, onDecline, onCorrect,
+  onDecision, onAnswer, onDefer, replacingBuild, onDecline,
+  onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
   const [declining, setDeclining] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -113,6 +123,36 @@ export function ProposalView({
     }
     return [];
   }) ?? [];
+
+  function rowNoteFor(subject: string): DesignNoteDraft | null {
+    return activeNote !== null &&
+      activeNote.context.kind === "correction" &&
+      activeNote.changeID === changeID &&
+      activeNote.subject === subject
+      ? activeNote
+      : null;
+  }
+
+  function toggleCorrection(subject: string) {
+    if (rowNoteFor(subject) !== null) onCancelNote();
+    else onCorrect(subject);
+  }
+
+  function renderCorrectionBox(subject: string): React.ReactNode | undefined {
+    const current = rowNoteFor(subject);
+    if (current === null) return undefined;
+    return (
+      <RowRequest
+        words={current.words}
+        saving={sendingNote}
+        disabled={disabled}
+        error={current.error}
+        onWords={onDraftNote}
+        onCancel={onCancelNote}
+        onSend={onSendNote}
+      />
+    );
+  }
 
   const metadataItems: React.ReactNode[] = [];
   if (hasDesignDoc) {
@@ -193,18 +233,27 @@ export function ProposalView({
     </ModalDialog>
     <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="What the Architect assumed" onClose={() => setAssumptionsOpen(false)}>
       <p className="overview-status">
-        {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your brief leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
+        {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
       </p>
       <Ledger label="Design assumptions">
-        {assumptions.map((item) => (
-          <LedgerRow key={item.key} correction={{ label: "Correct " + item.text, disabled, onClick: () => {
-            setAssumptionsOpen(false);
-            onCorrect(item.flow + " · " + item.step + "\n" + item.text);
-          } }}>
-            <strong>{item.text}</strong>
-            <p>{item.flow} · {item.step}</p>
-          </LedgerRow>
-        ))}
+        {assumptions.map((item) => {
+          const subject = `${item.flow} · ${item.step}\n${item.text}`;
+          return (
+            <LedgerRow
+              key={item.key}
+              correction={{
+                label: "Correct " + item.text,
+                expanded: rowNoteFor(subject) !== null,
+                disabled,
+                onClick: () => toggleCorrection(subject),
+              }}
+              request={renderCorrectionBox(subject)}
+            >
+              <strong>{item.text}</strong>
+              <p>{item.flow} · {item.step}</p>
+            </LedgerRow>
+          );
+        })}
       </Ledger>
     </ModalDialog>
     <ModalDialog id="workspace-design-checks" open={checksOpen} title="Design checks" onClose={() => setChecksOpen(false)}>
@@ -255,7 +304,7 @@ export function ProposalView({
           )}
         </StageLead>
         <StageRail title={questionFlow !== undefined ? "This is about" : undefined}
-          label={questionFlow !== undefined ? "This is about" : "Submitted brief"}>
+          label={questionFlow !== undefined ? "This is about" : "Submitted request"}>
           {questionFlow !== undefined ? (
             <>
               <FlowTimeline flow={questionFlow} activeStepKey={decision?.step_key} />
@@ -320,9 +369,21 @@ export function ProposalView({
             {agreementBlock}
           </div>
         </header>
-        <ProposalPreview snapshot={snapshot} flows={walkFlows} disabled={disabled} onWalk={onWalk}
-          designAddress={designAddress} onNavigate={onNavigate} onCorrect={onCorrect}
-          metadata={metadataItems} boundary={boundary} original={original} />
+        <ProposalPreview
+          snapshot={snapshot}
+          flows={walkFlows}
+          disabled={disabled}
+          onWalk={onWalk}
+          designAddress={designAddress}
+          onNavigate={onNavigate}
+          isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+          onToggleCorrection={toggleCorrection}
+          renderCorrectionBox={renderCorrectionBox}
+          metadata={metadataItems}
+          activity={activity}
+          boundary={boundary}
+          original={original}
+        />
         {modals}
       </WorkspaceStage>
     );
@@ -402,7 +463,16 @@ export function ProposalView({
             {flow === undefined ? (
               <Ledger label="Flows">
                 {snapshot.flows.map((item) => (
-                  <LedgerRow key={item.key}>
+                  <LedgerRow
+                    key={item.key}
+                    correction={{
+                      label: "Correct " + item.title,
+                      expanded: rowNoteFor(item.title) !== null,
+                      disabled,
+                      onClick: () => toggleCorrection(item.title),
+                    }}
+                    request={renderCorrectionBox(item.title)}
+                  >
                     <LinkButton variant="text" onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
                     {item.description === undefined ? null : <p>{item.description}</p>}
                   </LedgerRow>
@@ -411,11 +481,18 @@ export function ProposalView({
             ) : (
               <>
                 <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
-                <ProposalFlow flow={flow} onCorrect={onCorrect} disabled={disabled} />
+                <ProposalFlow
+                  flow={flow}
+                  disabled={disabled}
+                  isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+                  onToggleCorrection={toggleCorrection}
+                  renderCorrectionBox={renderCorrectionBox}
+                />
               </>
             )}
           </section>
         ) : null}
+        {activity}
         {boundary === undefined ? null : (
           <section className="proposal-section">
             <h2>System boundary</h2>
@@ -423,7 +500,7 @@ export function ProposalView({
           </section>
         )}
       </StageLead>
-      <StageRail title="Your brief" label="Submitted brief">
+      <StageRail title="Your request" label="Submitted request">
         {original}
       </StageRail>
       {modals}
@@ -432,15 +509,22 @@ export function ProposalView({
 }
 
 // ProposalPreview renders DDD's walk-ready split: cases to check and flow rows beside sticky C4 architecture.
-function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onNavigate, onCorrect, metadata, boundary, original }: {
+function ProposalPreview({
+  snapshot, flows, disabled, onWalk, designAddress, onNavigate,
+  isSubjectOpen, onToggleCorrection, renderCorrectionBox,
+  metadata, activity, boundary, original,
+}: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
   disabled: boolean;
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
-  onCorrect: (subject: string) => void;
+  isSubjectOpen: (subject: string) => boolean;
+  onToggleCorrection: (subject: string) => void;
+  renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
   metadata: readonly React.ReactNode[];
+  activity?: React.ReactNode;
   boundary?: React.ReactNode;
   original: React.ReactNode;
 }) {
@@ -468,6 +552,8 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
                 const show = item.key === activeFlow?.key && activeExample !== undefined ? activeExample : item.examples[0];
                 if (show === undefined) return null;
                 const flowAssumptions = item.steps.flatMap((step) => step.assumptions);
+                const caseSubject = `${item.title} · ${show.title}`;
+                const caseBox = renderCorrectionBox(caseSubject);
                 return (
                   <article key={item.key} className="walk-case-card" data-lit={item.key === activeFlow?.key || undefined}>
                     <div className="walk-case-head">
@@ -488,13 +574,19 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
                       <p className="walk-assumed"><strong>Assumed:</strong> {flowAssumptions[0]}</p>
                     )}
                     <div className="walk-card-actions">
-                      <LinkButton variant="text" disabled={disabled} onClick={() => onCorrect(`${item.title} · ${show.title}`)}>
+                      <LinkButton
+                        variant="text"
+                        aria-expanded={isSubjectOpen(caseSubject)}
+                        disabled={disabled}
+                        onClick={() => onToggleCorrection(caseSubject)}
+                      >
                         Change what happens
                       </LinkButton>
                       <LinkButton variant="text" onClick={() => onWalk({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}>
                         Walk this flow <Icon name="arrow" />
                       </LinkButton>
                     </div>
+                    {caseBox === undefined ? null : <div className="row-request-slot">{caseBox}</div>}
                   </article>
                 );
               })}
@@ -513,6 +605,13 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
                 snapshot={snapshot}
                 heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>}
                 contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
+                correction={{
+                  label: "Correct " + item.title,
+                  expanded: isSubjectOpen(item.title),
+                  disabled,
+                  onClick: () => onToggleCorrection(item.title),
+                }}
+                request={renderCorrectionBox(item.title)}
                 onNavigate={onNavigate}
               />
             ))}
@@ -534,6 +633,7 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
             </div>
           </div>}
         </section>
+        {activity}
         {metadata.length === 0 ? null : (
           <nav className="walk-foot" aria-label="Proposal details">{metadata}</nav>
         )}
@@ -562,18 +662,29 @@ function ProposalPreview({ snapshot, flows, disabled, onWalk, designAddress, onN
 }
 
 // ProposalFlow preserves the actual causal predecessors and authored branch labels.
-function ProposalFlow({ flow, disabled, onCorrect }: {
+function ProposalFlow({ flow, disabled, isSubjectOpen, onToggleCorrection, renderCorrectionBox }: {
   flow: StudioFlow;
   disabled: boolean;
-  onCorrect: (subject: string) => void;
+  isSubjectOpen: (subject: string) => boolean;
+  onToggleCorrection: (subject: string) => void;
+  renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
 }) {
   const stepNames = new Map(flow.steps.map((step) => [step.key, step.summary]));
   return (
     <>
       <Ledger label={flow.title}>
         {flow.steps.map((step, index) => (
-          <LedgerRow key={step.key} index={index + 1}
-            correction={{ label: "Correct " + step.summary, disabled, onClick: () => onCorrect(step.summary) }}>
+          <LedgerRow
+            key={step.key}
+            index={index + 1}
+            correction={{
+              label: "Correct " + step.summary,
+              expanded: isSubjectOpen(step.summary),
+              disabled,
+              onClick: () => onToggleCorrection(step.summary),
+            }}
+            request={renderCorrectionBox(step.summary)}
+          >
             <strong>{step.summary}</strong>
             {step.branch_label === undefined ? null : <p>{step.branch_label}</p>}
             {step.after.length === 0 ? null : (

@@ -1,7 +1,8 @@
-// Channel display keeps attachment metadata visible without showing saved paths
-// and formats server-resolved role mentions into plain product role labels.
+// Channel display keeps attachment metadata visible without showing saved paths,
+// formats server-resolved role mentions into plain product role labels, and
+// identifies unanswered @You messages from agents.
 
-import type { TeamMessageMention } from "../types";
+import type { TeamMessage, TeamMessageMention } from "../types";
 import { formatSenderName } from "./roles";
 
 interface ChannelAttachment {
@@ -30,7 +31,7 @@ export function channelMessageContent(text: string): { prose: string; files: Cha
 }
 
 // splitProseMentions splits prose into plain text and server-resolved @handle
-// role mentions without inferring handle syntax or service-title casing.
+// role mentions (plus plain @You / @all tokens) without inferring handle syntax.
 export function splitProseMentions(
   prose: string,
   mentions: readonly TeamMessageMention[],
@@ -38,7 +39,7 @@ export function splitProseMentions(
   singleServiceKey?: string,
 ): ProseSegment[] {
   if (prose === "") return [];
-  if (mentions.length === 0 || !prose.includes("@")) {
+  if (!prose.includes("@")) {
     return [{ text: prose, mention: false }];
   }
   const byHandle = new Map<string, string>();
@@ -51,7 +52,8 @@ export function splitProseMentions(
   for (let match = pattern.exec(prose); match !== null; match = pattern.exec(prose)) {
     const prefix = match[1];
     const handle = match[2];
-    const label = byHandle.get(handle);
+    const lower = handle.toLowerCase();
+    const label = byHandle.get(handle) ?? (lower === "you" ? "@You" : lower === "all" ? "@all" : undefined);
     if (label === undefined) continue;
     const mentionStart = match.index + prefix.length;
     if (mentionStart > cursor) {
@@ -73,8 +75,32 @@ export function rewriteTeamMentions(
   serviceTitles?: ReadonlyMap<string, string>,
   singleServiceKey?: string,
 ): string {
-  if (mentions.length === 0 || !prose.includes("@")) return prose;
+  if (!prose.includes("@")) return prose;
   return splitProseMentions(prose, mentions, serviceTitles, singleServiceKey)
     .map((segment) => segment.text)
     .join("");
+}
+
+// messageAddressesYou reports whether an agent message directly mentions or messages the user.
+export function messageAddressesYou(message: TeamMessage): boolean {
+  if (message.sender_role === "you" || message.sender_role === "service") return false;
+  if (message.target.startsWith("@")) return true;
+  if (message.mentions.some((mention) => mention.role === "you")) return true;
+  return /(?:^|[^a-zA-Z0-9_-])@you\b/i.test(message.text);
+}
+
+// latestUnansweredMessageForYou returns the most recent agent message to @You
+// that has not yet been followed by a user reply or dismissed.
+export function latestUnansweredMessageForYou(
+  messages: readonly TeamMessage[],
+  dismissedID: string | null,
+): TeamMessage | undefined {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const item = messages[index];
+    if (item.sender_role === "you") return undefined;
+    if (messageAddressesYou(item)) {
+      return item.id === dismissedID ? undefined : item;
+    }
+  }
+  return undefined;
 }

@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  color: var(--fg-default);
+  color: var(--text);
 }
 
 .walk-bar {
@@ -16,14 +16,14 @@
   gap: 6px 14px;
   min-block-size: 48px;
   padding: 7px var(--s6);
-  border-block-end: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  border-block-end: 1px solid var(--border);
+  background: var(--bg);
 }
 
 .walk-where {
   margin: 0;
   font: 650 13.5px/1.3 var(--font);
-  color: var(--fg-default);
+  color: var(--text);
 }
 
 .walk-step-pills {
@@ -41,11 +41,11 @@
   padding: 0 10px;
   border-radius: var(--r-pill);
   font: 500 13px/1 var(--font);
-  color: var(--fg-muted);
+  color: var(--muted);
 }
 .walk-step-pills .workspace-link[aria-current] {
-  background: var(--bg-muted);
-  color: var(--fg-default);
+  background: var(--surface-3);
+  color: var(--text);
   font-weight: 650;
 }
 
@@ -55,7 +55,7 @@
 
 .walk-status {
   margin: var(--s4) var(--s6);
-  color: var(--fg-muted);
+  color: var(--muted);
 }
 
 .walk-reading {
@@ -96,7 +96,7 @@
 }
 
 .walk-story-head > p {
-  color: var(--fg-muted);
+  color: var(--muted);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -107,18 +107,18 @@
   display: grid;
   gap: 4px;
   padding: 12px 15px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: var(--bg-surface);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
   font-size: 14.5px;
   line-height: 1.5;
 }
 .walk-case p:first-child {
-  color: var(--fg-muted);
+  color: var(--muted);
 }
 .walk-case strong {
-  color: var(--fg-default);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -148,7 +148,7 @@
   inset-block: 26px 0;
   inset-inline-start: 12.5px;
   inline-size: 1px;
-  background: var(--bg-muted);
+  background: var(--surface-3);
 }
 
 .walk-tick ul {
@@ -166,7 +166,7 @@
 
 .walk-tick ul li > strong {
   font: 550 15px/1.42 var(--font);
-  color: var(--fg-default);
+  color: var(--text);
 }
 
 .walk-step-meta {
@@ -175,14 +175,14 @@
   align-items: center;
   gap: 4px 8px;
   font-size: 13px;
-  color: var(--fg-muted);
+  color: var(--muted);
 }
 
 .walk-tag {
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--bg-subtle);
-  color: var(--fg-muted);
+  background: var(--surface-2);
+  color: var(--muted);
   font: 550 11.5px/1.3 var(--font);
 }
 
@@ -192,9 +192,9 @@
   inline-size: 100%;
   max-inline-size: 620px;
   padding: 12px 15px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: var(--bg-surface);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 .walk-note label {
@@ -204,21 +204,7 @@
 }
 .walk-note label small {
   font-weight: 450;
-  color: var(--fg-muted);
-}
-.walk-note textarea {
-  inline-size: 100%;
-  resize: vertical;
-  font: inherit;
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--border-control);
-  border-radius: var(--r-sm);
-  background: var(--bg-surface);
-  color: var(--fg-default);
-}
-.walk-note textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  color: var(--muted);
 }
 
 .walk-flow-nav {
@@ -243,7 +229,7 @@
   text-align: end;
 }
 .walk-nav-item small {
-  color: var(--fg-muted);
+  color: var(--muted);
   font-size: 12.5px;
   line-height: 1.35;
   max-inline-size: 30ch;
@@ -252,8 +238,8 @@
 .walk-architecture {
   display: flex;
   flex-direction: column;
-  border-inline-start: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .walk-doc-pane {
@@ -268,7 +254,7 @@
   gap: 8px 14px;
   min-block-size: 48px;
   padding: 8px 18px;
-  border-block-end: 1px solid var(--border-subtle);
+  border-block-end: 1px solid var(--border);
 }
 .walk-pane-head h2 {
   margin: 0;
@@ -279,7 +265,7 @@
   display: inline-flex;
   padding: 2px;
   border-radius: var(--r-sm);
-  background: var(--bg-subtle);
+  background: var(--surface-2);
 }
 .walk-view-toggle .ui-button {
   min-block-size: 28px;
@@ -287,8 +273,8 @@
   font-size: 13px;
 }
 .walk-view-toggle .ui-button[aria-pressed="true"] {
-  background: var(--bg-surface);
-  color: var(--fg-default);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 600;
   box-shadow: var(--shadow-card);
 }
@@ -315,7 +301,7 @@
   }
   .walk-architecture {
     border-inline-start: 0;
-    border-block-start: 1px solid var(--border-subtle);
+    border-block-start: 1px solid var(--border);
   }
   .walk-pane-link {
     display: inline-block;

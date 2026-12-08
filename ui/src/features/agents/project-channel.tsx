@@ -1,10 +1,21 @@
-// The channel keeps the reader’s place and shows terminal access beside its agents.
-import React, { useLayoutEffect, useRef, useState } from "react";
-import { Button, FileInput, LinkButton, RoleAvatar, Textarea, renderMessageMarkdown } from "../../ui";
+// The channel keeps the reader’s place, offers Chorus-style @mention autocomplete
+// and Cmd/Ctrl+Enter sending, and exposes terminal access beside its agents.
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Button, FileInput, LinkButton, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import { channelMessageContent, rewriteTeamMentions } from "../../domain/conversation";
 import { ROLE_TITLES, SENDER_TITLES, formatRelativeTime, formatSenderName } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
+import type { ChannelRecipientTarget } from "../../workspace-agents-controller";
+
+interface MentionCandidate {
+  key: string;
+  role: TeamMessage["sender_role"];
+  recipient: ChannelRecipientTarget;
+  label: string;
+  insert: string;
+  detail: string;
+}
 
 interface ProjectChannelProps {
   conversation: TeamConversation | null;
@@ -13,13 +24,15 @@ interface ProjectChannelProps {
   singleServiceKey?: string;
   words: string;
   files: File[];
-  recipient: "team" | "guide";
+  recipient: ChannelRecipientTarget;
+  focusSeq: number;
   busy: boolean;
   disabled: boolean;
   message: string | null;
   readError: string | null;
   replyTo: number | undefined;
   onReply: (seq: number | undefined) => void;
+  onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState) => void;
   onWords: (words: string) => void;
@@ -27,17 +40,42 @@ interface ProjectChannelProps {
   onSend: () => void;
 }
 
-// ProjectChannel keeps channel context attached to messages and exposes a terminal
-// from the agent it belongs to.
+function encodeRecipient(target: ChannelRecipientTarget): string {
+  if (target.to === "builder") {
+    return target.serviceKey === undefined ? "builder" : `builder:${target.serviceKey}`;
+  }
+  if (target.to === "team") {
+    return target.broadcast ? "all" : "team";
+  }
+  return target.to;
+}
+
+function decodeRecipient(encoded: string): ChannelRecipientTarget {
+  if (encoded === "all") return { to: "team", broadcast: true };
+  if (encoded === "team") return { to: "team" };
+  if (encoded === "guide") return { to: "guide" };
+  if (encoded === "skeptic") return { to: "skeptic" };
+  if (encoded === "test_writer") return { to: "test_writer" };
+  if (encoded === "builder") return { to: "builder" };
+  if (encoded.startsWith("builder:")) return { to: "builder", serviceKey: encoded.slice("builder:".length) };
+  return { to: "team" };
+}
+
+// ProjectChannel keeps channel context attached to messages, supports @mention
+// autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
-  conversation, team, serviceTitles, singleServiceKey, words, files, recipient, busy, disabled,
-  message, readError, replyTo, onReply, onRefresh, onTerminal, onWords, onFiles, onSend,
+  conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq, busy, disabled,
+  message, readError, replyTo, onReply, onRecipient, onRefresh, onTerminal, onWords, onFiles, onSend,
 }: ProjectChannelProps) {
+  const mentionListID = useId();
   const roles = team?.roles ?? [];
   const allMessages = conversation?.messages.filter((item) => item.sender_role !== "service") ?? [];
   const [firstVisibleID, setFirstVisibleID] = useState<string | null>(null);
   const [seenID, setSeenID] = useState<string | undefined>();
   const [fileError, setFileError] = useState<string | null>(null);
+  const [caret, setCaret] = useState(words.length);
+  const [activeMention, setActiveMention] = useState(0);
+  const [dismissedMentionAt, setDismissedMentionAt] = useState<number>();
   const picker = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -50,6 +88,17 @@ export function ProjectChannel({
   const reply = allMessages.find((item) => item.target === conversation?.channel && item.seq === replyTo);
   const messagesByID = new Map(allMessages.map((item) => [item.id, item]));
   const roleBySender = new Map(roles.map((role) => [role.handle, role]));
+  const builders = roles.filter((role) => role.role === "builder");
+  const tester = roles.find((role) => role.role === "test_writer");
+  const canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0);
+  const isApple = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+  useEffect(() => {
+    if (focusSeq > 0) {
+      composer.current?.focus();
+    }
+  }, [focusSeq]);
+
   useLayoutEffect(() => {
     const pane = scroller.current;
     if (pane === null) return;
@@ -63,6 +112,85 @@ export function ProjectChannel({
       setSeenID(latest);
     }
   }, [latest, start]);
+
+  // Build recipient picker options and @mention autocomplete candidates from live team state.
+  const recipientOptions: SelectOption[] = [
+    { value: "team", label: "Auto (@Architect)", detail: "Routes typed @mentions, or @Architect by default" },
+    { value: "guide", label: "@Architect", detail: "Always notify Architect" },
+    { value: "skeptic", label: "@Skeptic", detail: "Independent design review" },
+    ...builders.map((builder) => {
+      const display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
+      const value = builders.length === 1 && builder.service_key === undefined
+        ? "builder"
+        : builder.service_key === undefined ? "builder" : `builder:${builder.service_key}`;
+      return { value, label: `@${display}`, detail: "Implements service" };
+    }),
+    ...(tester === undefined ? [] : [{ value: "test_writer", label: "@Tester", detail: "Writes verification tests" }]),
+    { value: "all", label: "@all", detail: "Notify every active agent" },
+  ];
+
+  const allCandidates: MentionCandidate[] = [
+    { key: "guide", role: "guide", recipient: { to: "guide" }, label: "@Architect", insert: "@Architect", detail: "Designs flows and architecture" },
+    { key: "skeptic", role: "skeptic", recipient: { to: "skeptic" }, label: "@Skeptic", insert: "@Skeptic", detail: "Independent design review" },
+    ...builders.map((builder) => {
+      const display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
+      const insert = builders.length > 1 && builder.service_key !== undefined
+        ? `@Builder · ${builder.service_key}`
+        : "@Builder";
+      const target: ChannelRecipientTarget = builders.length === 1 && builder.service_key === undefined
+        ? { to: "builder" }
+        : { to: "builder", serviceKey: builder.service_key };
+      return {
+        key: builder.handle,
+        role: "builder" as const,
+        recipient: target,
+        label: `@${display}`,
+        insert,
+        detail: builder.service_key !== undefined && builders.length > 1 ? builder.service_key : "Implements service",
+      };
+    }),
+    ...(tester === undefined ? [] : [{
+      key: tester.handle,
+      role: "test_writer" as const,
+      recipient: { to: "test_writer" } as const,
+      label: "@Tester",
+      insert: "@Tester",
+      detail: "Writes verification tests",
+    }]),
+    { key: "all", role: "service", recipient: { to: "team", broadcast: true }, label: "@all", insert: "@all", detail: "Notify every active agent" },
+  ];
+
+  const textBeforeCaret = words.slice(0, Math.min(caret, words.length));
+  const mentionMatch = /(?:^|[\s([{"'])@([a-zA-Z0-9_·.-]*)$/.exec(textBeforeCaret);
+  const mentionAt = mentionMatch === null ? undefined : textBeforeCaret.length - mentionMatch[1].length - 1;
+  const mentionQuery = mentionMatch?.[1].toLowerCase().trim();
+  const matchingMentions = busy || disabled || mentionQuery === undefined || dismissedMentionAt === mentionAt
+    ? []
+    : allCandidates.filter((candidate) =>
+        candidate.label.toLowerCase().includes(mentionQuery) ||
+        candidate.insert.toLowerCase().includes(mentionQuery) ||
+        candidate.detail.toLowerCase().includes(mentionQuery));
+  const selectedMentionIndex = matchingMentions.length === 0 ? -1 : Math.min(activeMention, matchingMentions.length - 1);
+
+  function insertMention(candidate: MentionCandidate) {
+    if (mentionAt === undefined) return;
+    const before = words.slice(0, mentionAt);
+    const after = words.slice(Math.min(caret, words.length));
+    const spacer = after.startsWith(" ") ? "" : " ";
+    const nextWords = `${before}${candidate.insert}${spacer}${after}`;
+    const nextCaret = before.length + candidate.insert.length + spacer.length;
+    if (mentionAt === 0 && replyTo === undefined) {
+      onRecipient(candidate.recipient);
+    }
+    onWords(nextWords);
+    setCaret(nextCaret);
+    setActiveMention(0);
+    setDismissedMentionAt(undefined);
+    window.requestAnimationFrame(() => {
+      composer.current?.focus();
+      composer.current?.setSelectionRange(nextCaret, nextCaret);
+    });
+  }
 
   function showEarlier() {
     following.current = false;
@@ -166,6 +294,7 @@ export function ProjectChannel({
                     <span className="channel-reply-action">
                       <Button variant="ghost" disabled={busy} onClick={() => {
                         onReply(entry.seq);
+                        onRecipient({ to: "team" });
                         composer.current?.focus();
                       }} aria-label={`Reply to ${sender}`}>Reply</Button>
                     </span>
@@ -176,31 +305,107 @@ export function ProjectChannel({
           })}
         </ol>
       </div>
-      <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); onSend(); }}>
+      <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}>
         {replyTo === undefined ? null : (
           <div className="channel-reply-draft">
             <span>Replying to {reply === undefined ? "an earlier message" : SENDER_TITLES[reply.sender_role]}</span>
-            <Button variant="ghost" onClick={() => onReply(undefined)} disabled={busy}>Cancel reply</Button>
+            <Button variant="ghost" onClick={() => { onReply(undefined); onRecipient({ to: "team" }); }} disabled={busy}>Cancel reply</Button>
           </div>
         )}
-        <div className="channel-compose-bar">
-          <span className="channel-recipient-pill">{recipient === "guide" ? "Architect" : "Project channel"}</span>
-          <Textarea ref={composer} value={words} onChange={(event) => onWords(event.currentTarget.value)}
-            aria-label={recipient === "guide" ? "Message the Architect" : "Message the agents"}
-            placeholder={recipient === "guide" ? "Message the Architect…" : "Message the channel"}
-            maxLength={3500} rows={1} readOnly={busy} />
-          <div className="workspace-channel-compose-actions">
-            <FileInput ref={picker} hidden multiple onChange={(event) => {
-              const added = Array.from(event.currentTarget.files ?? []);
-              const problem = attachmentError(files, added);
-              setFileError(problem);
-              if (problem === null) onFiles([...files, ...added]);
-              event.currentTarget.value = "";
-            }} />
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current?.click()}>Attach files</Button>
-            <Button type="submit" variant="primary" disabled={busy || disabled || (words.trim() === "" && files.length === 0)}>
-              {busy ? "Sending…" : "Send"}
-            </Button>
+        <div className="channel-compose-wrap">
+          {matchingMentions.length === 0 ? null : (
+            <ul
+              id={mentionListID}
+              className="channel-mention-menu"
+              role="listbox"
+              aria-label="Mention an agent"
+            >
+              {matchingMentions.map((candidate, index) => (
+                <li
+                  key={candidate.key}
+                  id={`${mentionListID}-${index}`}
+                  role="option"
+                  aria-selected={index === selectedMentionIndex}
+                  className="channel-mention-option"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveMention(index)}
+                  onClick={() => insertMention(candidate)}
+                >
+                  <RoleAvatar role={candidate.role} initial={candidate.key === "all" ? "@" : undefined} />
+                  <span className="channel-mention-name">{candidate.label}</span>
+                  <span className="channel-mention-detail">{candidate.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="channel-compose-bar">
+            <div className="channel-recipient-select">
+              <Select
+                size="sm"
+                aria-label="Notify agent"
+                value={encodeRecipient(recipient)}
+                options={recipientOptions}
+                disabled={busy || disabled}
+                onValueChange={(next) => onRecipient(decodeRecipient(next))}
+              />
+            </div>
+            <Textarea
+              ref={composer}
+              value={words}
+              aria-label="Message the agents"
+              aria-controls={matchingMentions.length === 0 ? undefined : mentionListID}
+              aria-activedescendant={selectedMentionIndex < 0 ? undefined : `${mentionListID}-${selectedMentionIndex}`}
+              placeholder="Message or type @ to mention an agent…"
+              maxLength={3500}
+              rows={1}
+              readOnly={busy}
+              onChange={(event) => {
+                setCaret(event.currentTarget.selectionStart);
+                setActiveMention(0);
+                setDismissedMentionAt(undefined);
+                onWords(event.currentTarget.value);
+              }}
+              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                  event.preventDefault();
+                  if (canSend) onSend();
+                  return;
+                }
+                if (selectedMentionIndex < 0) return;
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setActiveMention(
+                    (selectedMentionIndex + (event.key === "ArrowDown" ? 1 : matchingMentions.length - 1)) %
+                    matchingMentions.length,
+                  );
+                } else if (event.key === "Enter" || event.key === "Tab") {
+                  event.preventDefault();
+                  insertMention(matchingMentions[selectedMentionIndex]);
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDismissedMentionAt(mentionAt);
+                }
+              }}
+            />
+            <div className="workspace-channel-compose-actions">
+              <FileInput ref={picker} hidden multiple onChange={(event) => {
+                const added = Array.from(event.currentTarget.files ?? []);
+                const problem = attachmentError(files, added);
+                setFileError(problem);
+                if (problem === null) onFiles([...files, ...added]);
+                event.currentTarget.value = "";
+              }} />
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current?.click()}>Attach files</Button>
+              <Button type="submit" variant="primary" disabled={!canSend}>
+                {busy ? "Sending…" : "Send"}
+                <span className="channel-send-hint" aria-hidden="true">
+                  <kbd>{isApple ? "⌘" : "Ctrl"}</kbd><kbd>↵</kbd>
+                </span>
+              </Button>
+            </div>
           </div>
         </div>
         {files.length > 0 ? (

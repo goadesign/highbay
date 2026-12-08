@@ -45,14 +45,9 @@ export function FileInput(props: Omit<React.ComponentPropsWithRef<"input">, "cla
   return <input type="file" {...props} />;
 }
 
-// Textarea keeps native editing, labeling, and keyboard behavior.
+// Textarea keeps native editing, labeling, and keyboard behavior with workspace field styling.
 export function Textarea(props: Omit<React.ComponentPropsWithRef<"textarea">, "className">) {
-  return <textarea {...props} />;
-}
-
-// Select keeps select and optgroup behavior native while applying the workspace field style.
-export function Select(props: Omit<React.ComponentPropsWithRef<"select">, "className">) {
-  return <select className="ui-select" {...props} />;
+  return <textarea className="ui-textarea" {...props} />;
 }
 
 // TextInput edits a single text value with its ordinary browser controls.

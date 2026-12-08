@@ -9,7 +9,7 @@ import { LiveTrialDialog } from "./features/verdict/live-trial-dialog";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
-import { Button, Dock, Icon, ModalDialog, TerminalPane, Textarea, TextInput } from "./ui";
+import { Button, Dock, Icon, ModalDialog, RoleAvatar, TerminalPane, Textarea, TextInput } from "./ui";
 import { ROLE_TITLES, formatSenderName } from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
@@ -119,9 +119,12 @@ export function WorkspaceOverlays({
   const selectedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
   const terminalRole = team.roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
   const terminals = team.roles.filter((item) => item.has_terminal || item.state === "ended" || item.state === "error");
+  const builderServices = team.roles.flatMap((item) =>
+    item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
   const referenceSnapshot = address.kind === "project-design"
     ? mergedDesign ?? undefined
     : selected?.earlierDesign ?? selected?.design?.snapshot;
+  const canSendDocumentQuestion = !disabled && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
 
   return (
     <>
@@ -137,15 +140,24 @@ export function WorkspaceOverlays({
           checking={trialChecking}
           live={companionState.trialLive}
           nextModel={companionState.trialModel}
-          recentMessages={team.recent_messages}
+          builderServices={builderServices}
           error={companionState.trialError}
           notice={companionState.trialNotice}
           pending={companionState.trialPending || disabled}
           onClose={companion.closeLiveTrial}
           onOpenChannel={() => { companion.closeLiveTrial(); agents.openChannel(); }}
-          onAsk={(text, service) => companion.updateLiveTrial("send_team_message", {
-            to: "builder", text, context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
-          }, "Request sent to the Builder.")}
+          onAsk={(text, service) => {
+            const targetBuilderService = builderServices.length > 1 ? service : undefined;
+            if (builderServices.length > 1 && (targetBuilderService === undefined || !builderServices.includes(targetBuilderService))) {
+              return Promise.resolve(false);
+            }
+            return companion.updateLiveTrial("send_team_message", {
+              to: "builder",
+              service_key: targetBuilderService,
+              text,
+              context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
+            }, "Request sent to the Builder.");
+          }}
           onStop={(candidate_commit) => void companion.updateLiveTrial("stop_live_target", { candidate_commit })}
           onConfigure={(model) => void companion.updateLiveTrial("configure_model", model, "Model saved for the next start.")}
         />
@@ -196,8 +208,8 @@ export function WorkspaceOverlays({
       )}
       <ModalDialog
         id="workspace-design-note"
-        open={designNote !== null && designNote.context.kind !== "walk"}
-        title={designNote?.context.kind === "document" ? "Ask the Architect" : "Tell the Architect what should change"}
+        open={designNote !== null && designNote.context.kind === "document"}
+        title="Ask the Architect"
         dismissible={!companionState.sendingDesignNote}
         onClose={companion.closeDesignNote}
         footer={
@@ -205,7 +217,7 @@ export function WorkspaceOverlays({
             variant="primary"
             type="submit"
             form="workspace-design-note-form"
-            disabled={disabled || companionState.sendingDesignNote || (designNote?.words.trim() ?? "") === ""}
+            disabled={!canSendDocumentQuestion}
           >
             {companionState.sendingDesignNote ? "Sending…" : "Send to Architect"}
           </Button>
@@ -214,21 +226,28 @@ export function WorkspaceOverlays({
         {designNote === null ? null : (
           <>
             <blockquote>{designNote.subject}</blockquote>
-            <p className="overview-status">Sends your note to the Architect; a revised proposal comes back for review.</p>
+            <p className="overview-status">Sends your question to the Architect; any revised proposal comes back for review.</p>
             <form
               id="workspace-design-note-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                void companion.sendDesignNote();
+                if (canSendDocumentQuestion) void companion.sendDesignNote();
               }}
             >
               <Textarea
-                aria-label={designNote.context.kind === "document" ? "Question" : "Correction"}
+                aria-label="Question"
                 value={designNote.words}
                 rows={4}
                 maxLength={3000}
                 readOnly={companionState.sendingDesignNote}
                 onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendDocumentQuestion) {
+                    event.preventDefault();
+                    void companion.sendDesignNote();
+                  }
+                }}
               />
             </form>
             {designNote.error === null ? null : <p role="alert" className="workspace-error">{designNote.error}</p>}
@@ -237,6 +256,7 @@ export function WorkspaceOverlays({
       </ModalDialog>
       <ModalDialog
         id="workspace-reference"
+        variant="sheet"
         open={companionState.referenceOpen}
         title="How Highbay designs your system"
         onClose={() => { companionState.referenceOpen = false; onRender(); }}
@@ -281,6 +301,7 @@ export function WorkspaceOverlays({
                   onTerminal={agents.openTerminal}
                   words={agentsState.channelWords}
                   files={agentsState.channelFiles}
+                  focusSeq={agentsState.focusComposerSeq}
                   busy={agentsState.sendingMessage}
                   disabled={disabled || agentsState.channelReadError !== null}
                   message={agentsState.channelError}
@@ -289,6 +310,7 @@ export function WorkspaceOverlays({
                   replyTo={agentsState.channelReply}
                   onReply={agents.setChannelReply}
                   recipient={agentsState.channelRecipient}
+                  onRecipient={agents.setChannelRecipient}
                   onFiles={agents.setChannelFiles}
                   onWords={agents.setChannelWords}
                   onSend={() => void agents.sendChannelMessage()}
@@ -307,6 +329,7 @@ export function WorkspaceOverlays({
                       {terminals.map((item) => (
                         <li key={item.handle}>
                           <Button variant="ghost" onClick={() => agents.openTerminal(item)}>
+                            <RoleAvatar role={item.role} />
                             {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
                           </Button>
                         </li>
@@ -316,10 +339,31 @@ export function WorkspaceOverlays({
                 ) : (
                   <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
                     <div className="workspace-terminal-actions">
-                      {agentsState.terminalError === null ? null : <p role="alert">{agentsState.terminalError}</p>}
-                      <Button id="highbay-terminal-close" variant="ghost" onClick={agents.closeTerminal}>
-                        Close terminal
-                      </Button>
+                      {terminals.length > 1 ? (
+                        <ul className="terminal-switcher" aria-label="Switch terminal">
+                          {terminals.map((item) => (
+                            <li key={item.handle}>
+                              <Button
+                                variant="ghost"
+                                aria-pressed={item.handle === terminalRole.handle}
+                                onClick={() => agents.openTerminal(item)}
+                              >
+                                <RoleAvatar role={item.role} />
+                                {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <span />}
+                      <div className="terminal-toolbar-end">
+                        {agentsState.terminalError === null ? null : <p role="alert">{agentsState.terminalError}</p>}
+                        <span className="terminal-escape-hint" aria-hidden="true">
+                          <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd> returns focus to the page
+                        </span>
+                        <Button id="highbay-terminal-close" variant="ghost" onClick={agents.closeTerminal}>
+                          Close terminal
+                        </Button>
+                      </div>
                     </div>
                     <TerminalPane
                       key={terminalRole.handle}
@@ -352,6 +396,8 @@ export function WorkspaceOverlays({
                   actionError={agentsState.teamActionError}
                   refreshing={agentsState.refreshingOptions}
                   working={disabled || agentsState.teamActionPending || agentsState.restartRole}
+                  serviceTitles={serviceTitles}
+                  singleServiceKey={singleServiceKey}
                   onRefresh={() => void agents.refreshOptions()}
                   onChoice={agents.setModelDraftChoice}
                   onSave={agents.saveModelChoice}

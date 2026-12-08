@@ -27,6 +27,7 @@ type verificationPageFixture struct {
 	merged   *genhighbay.MergedBranch
 	live     genhighbay.LiveTargetLifecycle
 	model    *genhighbay.ModelConnection
+	roles    []*genhighbay.TeamRoleState
 }
 
 // TestViewsPageKeepsApprovalOnTheExactRun selects an earlier report, then
@@ -66,9 +67,12 @@ let page = await openPage(origin, {link: input.link, search});
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
 expect(page.text("main h1") === "1 test passed", "the verdict did not show the current result");
 link(page, "See verification evidence").click();
-const picker = await until(() => page.$('main[data-view="verification-evidence"] select'), "the run picker did not open");
-picker.value = input.earlier;
-picker.dispatchEvent(new page.win.Event("change", {bubbles: true}));
+const picker = await until(() => page.$('main[data-view="verification-evidence"] [role="combobox"]'), "the run picker did not open");
+picker.focus();
+picker.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+const earlierOption = await until(() => page.$$('[role="option"]').find(el => el.getAttribute("aria-selected") === "false"), "the earlier run option did not open");
+earlierOption.focus();
+earlierOption.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 await until(() => page.text("main").includes("1 test failed"), "the earlier report did not reopen");
 expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("run=" + input.earlier),
   "the evidence address lost the originating verdict or the selected check");
@@ -163,9 +167,12 @@ expect(request.body.to === "builder" && request.body.context.type === "live_targ
   "the trial request did not name the selected build and candidate");
 await until(() => page.text(panel).includes("http://127.0.0.1:8101") && page.text(panel).includes("chat-assist") &&
   page.text(panel).includes("rev-two") && page.text(panel).includes("test-model"), "the observed result's service, prompt and active model did not appear");
-const service = await until(() => page.$(panel + " .trial-form select"), "the running services could not be selected");
-service.value = "receipts";
-service.dispatchEvent(new page.win.Event("change", {bubbles: true}));
+const service = await until(() => page.$(panel + ' .trial-form [role="combobox"][aria-label="Service"]'), "the running services could not be selected");
+service.focus();
+service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+const receiptsOption = await until(() => page.$$(panel + ' [role="option"]').find(el => el.textContent.trim() === "receipts"), "the receipts service option did not open inside the modal dialog");
+receiptsOption.focus();
+receiptsOption.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 const message = page.$(panel + " textarea");
 const setWords = Object.getOwnPropertyDescriptor(page.win.HTMLTextAreaElement.prototype, "value").set;
 setWords.call(message, "Try sending a receipt.");
@@ -196,6 +203,72 @@ expect(new page.win.URLSearchParams(requestStop.search).get("candidate_commit") 
   "Stop did not name the observed candidate");
 await until(() => !page.text(panel).includes("http://127.0.0.1:8101") && button("Ask a Builder to start it", panel),
   "the stopped candidate remained visible as running");
+page.close();
+`)
+}
+
+// TestViewsPageLiveTrialRefusesUnassignedBuilderService verifies that when
+// multiple service-scoped Builders exist, Live Trial never guesses a fallback
+// Builder for a running service that has no assigned Builder, and routes
+// directly to the chosen service's own Builder when one is assigned.
+func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	fixture.roles = []*genhighbay.TeamRoleState{
+		{Role: "guide", Handle: "guide-1", State: "waiting", Attention: "none", Assignment: "no_work"},
+		{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+		{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+	}
+	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
+		CandidateCommit: fixture.current.CandidateCommit,
+		URL:             "http://127.0.0.1:8101",
+		StartedAt:       fixture.current.AcceptedAt,
+		Prompts:         []*genhighbay.LivePrompt{},
+		ActiveModel:     fixture.model,
+		Services: []*genhighbay.LiveServiceTarget{
+			{ServiceKey: "intake", URL: "http://127.0.0.1:8101", AvailablePrompts: []string{}},
+			{ServiceKey: "correlator", URL: "http://127.0.0.1:8102", AvailablePrompts: []string{}},
+			{ServiceKey: "commander", URL: "http://127.0.0.1:8103", AvailablePrompts: []string{}},
+		},
+	})
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.current.ChangeID,
+		"run":    fixture.current.RunID,
+	}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
+const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
+const panel = '#live-trial[open]';
+(await until(() => button("Try it first"), "Try it first button missing")).click();
+const service = await until(() => page.$(panel + ' .trial-form [role="combobox"][aria-label="Service"]'), "Service selector missing");
+service.focus();
+service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+const commanderOpt = await until(() => page.$$(panel + ' [role="option"]').find(el => el.textContent.trim() === "commander"), "commander option missing");
+commanderOpt.focus();
+commanderOpt.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+await until(() => page.text(panel).includes("No Builder is assigned to commander in this build.") &&
+  page.text(panel).includes("Ask in Project channel"), "unassigned service did not explain missing Builder or offer Project channel");
+expect(button("Ask Builder", panel) === undefined, "Ask Builder stayed enabled for a service with no assigned Builder");
+expect(page.sent("POST", "/team/messages").length === 0, "selecting an unassigned service must not send a message");
+
+// Selecting an assigned Builder service enables Ask Builder and targets its exact service_key.
+service.focus();
+service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+const correlatorOpt = await until(() => page.$$(panel + ' [role="option"]').find(el => el.textContent.trim() === "correlator"), "correlator option missing");
+correlatorOpt.focus();
+correlatorOpt.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+const words = await until(() => {
+  const el = page.$(panel + " textarea");
+  return el && !el.disabled ? el : null;
+}, "textarea stayed disabled for an assigned Builder service");
+const setWords = Object.getOwnPropertyDescriptor(page.win.HTMLTextAreaElement.prototype, "value").set;
+setWords.call(words, "Check correlation bundle latency.");
+words.dispatchEvent(new page.win.Event("input", {bubbles: true}));
+(await until(() => button("Ask Builder", panel), "Ask Builder did not enable for correlator")).click();
+const sent = await until(() => page.sent("POST", "/team/messages")[0], "correlator Builder request did not send");
+expect(sent.body.to === "builder" && sent.body.service_key === "correlator" &&
+  sent.body.context.value.service_key === "correlator",
+  "Live Trial did not target the exact assigned Builder service");
 page.close();
 `)
 }
@@ -379,6 +452,9 @@ func (fixture *verificationPageFixture) GetWorkspace(ctx context.Context) (*genh
 	workspace.TargetBranch, workspace.TargetBranchCommit = new("main"), new(fixture.tip)
 	workspace.AgreementSummaries = run.Agreements
 	workspace.ReadyAgreements, workspace.WaitingAgreements = nil, nil
+	if len(fixture.roles) > 0 {
+		workspace.Team.Roles = fixture.roles
+	}
 	if fixture.merged != nil {
 		if fixture.merged.RunID == fixture.earlier.RunID {
 			run = fixture.earlier

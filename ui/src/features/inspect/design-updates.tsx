@@ -41,7 +41,7 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     status.state === "applying" || status.state === "needs_attention");
   const history = props.updates.items.filter(({ status }) => status.state === "applied" ||
     status.state === "not_applied" || status.state === "cancelled").reverse();
-  return <ModalDialog id="highbay-workspace-design-updates" open={props.open} title="Design updates"
+  return <ModalDialog id="highbay-workspace-design-updates" variant="sheet" open={props.open} title="Design updates"
     onClose={props.onClose}>
     {props.error === null ? null : <p role="alert">{props.error}</p>}
     {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
@@ -54,7 +54,7 @@ export function DesignUpdates(props: DesignUpdatesProps) {
       </Ledger>
     </section>}
     {history.length === 0 ? null : <section className="document-update-history">
-      <h3>Applied</h3>
+      <h3>Earlier</h3>
       <Ledger label="Update history">{history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}</Ledger>
     </section>}
   </ModalDialog>;

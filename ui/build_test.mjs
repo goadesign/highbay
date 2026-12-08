@@ -296,12 +296,15 @@ test("the workspace architecture check rejects broken imports, controls, and sty
   for (const [name, source, error] of [
     ["src/invalid.css", "", /put all CSS in src\/styles/],
     ["src/styles/invalid.css", ".panel { color: #fff; }", /use a color token/],
+    ["src/styles/invalid.css", ".panel { color: var(--fg-default); }", /define --fg-default in styles\/tokens\.css/],
     ["src/styles/second.css", ".panel { margin: 0; }", /is already owned by styles\/index\.css/],
     ["src/styles/unlayered.css", "/* orphan sheet */", /import \.\/unlayered\.css with an explicit layer/],
     ["src/styles/bloated.css", "\n".repeat(760), /split stylesheets before 750 lines/],
     ["src/bloated.tsx", "\n".repeat(1005), /split TypeScript modules before 1000 lines/],
     [feature, "const view = <button />;", /render button through a shared control/],
     [feature, "const view = <main />;", /render main through a shared control/],
+    ["src/ui/bad_select.tsx", "export const Bad = () => <select />;", /use Radix Select in src\/ui/],
+    ["src/ui/bad_textarea.tsx", "export const Bad = () => <textarea />;", /declare a static className/],
     [feature, 'const view = <Button className="panel" />;', /choose a typed variant/],
     [feature, 'const view = <div style={{ display: "grid" }} />;', /instead of inline styles/],
     [feature, 'import { Other } from "../project/view";', /compose features in app/],
@@ -350,8 +353,8 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   assert.equal(showsOpenBuild({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { change_id: "chg-1", request_revision: "r1" }), false);
   assert.equal(showsOpenBuild({ kind: "change", id: "chg-2" }, { change_id: "chg-1", request_revision: "r1" }), false);
 
-  // Brief -> Proposal at the same ?change=chg-1 URL changes the scroll key, while ticks inside one flow walk do not.
-  const briefKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Brief", false);
+  // Request -> Proposal at the same ?change=chg-1 URL changes the scroll key, while ticks inside one flow walk do not.
+  const briefKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Request", false);
   const proposalKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Proposal", false);
   const buildKey = stageScrollKey({ kind: "change", id: "chg-1" }, "Build", true);
   assert.notEqual(briefKey, proposalKey);
@@ -361,4 +364,67 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   const walkOther = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f2", tick: 0 } } }, "Proposal", false);
   assert.equal(walkTick0, walkTick2);
   assert.notEqual(walkTick0, walkOther);
+});
+
+test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
+  const source = fs.readFileSync(path.join(dirname, "src/ui/terminal.tsx"), "utf8");
+  assert.equal(source.includes("execCommand"), false, "terminal clipboard must not bypass browser clipboard guards with execCommand");
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/terminal.tsx")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    write: false,
+    external: ["react", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: () => ({}),
+    atob,
+    TextDecoder,
+  });
+  const { decodeOsc52Text, canAcceptTerminalOsc52 } = module.exports;
+
+  assert.equal(decodeOsc52Text("c;SGVsbG8g8J+agA=="), "Hello 🚀");
+  assert.equal(decodeOsc52Text("p;U2VsZWN0ZWQ=\n"), "Selected");
+  assert.equal(decodeOsc52Text("c;?"), null, "OSC 52 read query must be rejected");
+  assert.equal(decodeOsc52Text("SGVsbG8="), null, "OSC 52 without selection parameter must be rejected");
+  assert.equal(decodeOsc52Text("?"), null, "malformed OSC 52 query must be rejected");
+  assert.equal(decodeOsc52Text("c;"), null);
+  assert.equal(decodeOsc52Text("c;%%%not-base64%%%"), null);
+  assert.equal(canAcceptTerminalOsc52(true, true), true);
+  assert.equal(canAcceptTerminalOsc52(false, true), false, "unfocused document must ignore OSC 52");
+  assert.equal(canAcceptTerminalOsc52(true, false), false, "unfocused terminal must ignore OSC 52");
+});
+
+test("unanswered @You detection surfaces agent questions and clears on user reply or dismissal", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/domain/conversation.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+  const { latestUnansweredMessageForYou, messageAddressesYou } = module.exports;
+
+  const msg = (id, seq, sender_role, text, mentions = [], target = "#proj") => ({
+    id, seq, sender: `${sender_role}-1`, sender_role, target, text, mentions, sent_at_ms: seq * 1000,
+  });
+  const agentPeer = msg("m1", 1, "guide", "@skeptic-1 please review the flows", [{ handle: "skeptic-1", role: "skeptic" }]);
+  const askYou = msg("m2", 2, "guide", "@You should canary rollback require approval?", []);
+  const userReply = msg("m3", 3, "you", "@guide-1 Yes, always require responder approval.", [{ handle: "guide-1", role: "guide" }]);
+  const secondAsk = msg("m4", 4, "skeptic", "Checking one edge case with you.", [{ handle: "you", role: "you" }]);
+
+  assert.equal(messageAddressesYou(agentPeer), false);
+  assert.equal(messageAddressesYou(askYou), true);
+  assert.equal(messageAddressesYou(userReply), false);
+  assert.equal(latestUnansweredMessageForYou([agentPeer], null), undefined);
+  assert.equal(latestUnansweredMessageForYou([agentPeer, askYou], null)?.id, "m2");
+  assert.equal(latestUnansweredMessageForYou([agentPeer, askYou], "m2"), undefined);
+  assert.equal(latestUnansweredMessageForYou([agentPeer, askYou, userReply], null), undefined);
+  assert.equal(latestUnansweredMessageForYou([agentPeer, askYou, userReply, secondAsk], "m2")?.id, "m4");
 });

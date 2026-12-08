@@ -154,14 +154,17 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const latestRun = targetProgress?.latest_run;
   const assembledCommit = targetProgress?.assembled_commit;
   const agreementNames = new Intl.ListFormat("en");
+  const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
   const channelActivity = (
     <BuildChannelActivity
       messages={team.recent_messages}
       roles={team.roles}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
+      agentsChannelOpen={agentsChannelOpen}
       onOpenChannel={agents.openChannel}
       onOpenTerminal={agents.openTerminal}
+      onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
     />
   );
 
@@ -326,6 +329,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       address: { kind: "change", id: proposal.change_id, proposal: { revision: proposal.request_revision } } satisfies WorkspaceAddress,
       replacement: activeTarget.agreements.some((item) => item.change_id === proposal.change_id),
     }));
+    const usesTester = currentDetails !== null
+      ? currentDetails.test_writer.tests.state !== "not_used"
+      : team.roles.some((role) => role.role === "test_writer");
     return (
       <BuildView
         heading={heading}
@@ -334,6 +340,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         included={included}
         waiting={waitingAgreements}
         onNavigate={onNavigate}
+        usesTester={usesTester}
         busy={buildBusy}
         verdict={buildVerdict}
         onTry={assembledCommit === undefined ? undefined : () => companion.openLiveTrial({
@@ -784,6 +791,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <ProposalView
         key={requestRevision}
+        changeID={changeID}
         revision={design.revision}
         snapshot={design.snapshot}
         updateNotice={updateBlocker === undefined ? undefined : (
@@ -795,6 +803,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         decisionKey={address.proposal?.decision}
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
+        activity={channelActivity}
         boundary={boundary === undefined ? undefined : renderMessageMarkdown(boundary)}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
@@ -805,6 +814,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         disabled={proposalDisabled}
         error={subjectError ?? proposalError}
         draft={questionDraft}
+        activeNote={companionState.designNote}
+        sendingNote={companionState.sendingDesignNote}
         onDraft={onDraftAnswer}
         onOpenCurrent={!disabled && (subjectError !== null || (savedCard?.proposed_revision !== undefined &&
           requestRevision !== savedCard.proposed_revision.request_revision)) ? () => onNavigate({ kind: "change", id: changeID }) : undefined}
@@ -839,6 +850,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } },
           )}
         onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
+        onDraftNote={companion.draftDesignNote}
+        onCancelNote={companion.closeDesignNote}
+        onSendNote={() => void companion.sendDesignNote()}
       />
     );
   }
@@ -853,10 +867,17 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         disabled={disabled || subjectError !== null}
         sending={waking}
         message={wakeMessage}
+        activeNote={companionState.designNote}
+        sendingNote={companionState.sendingDesignNote}
+        agentsChannelOpen={agentsChannelOpen}
         onSend={() => onSendBrief(changeID)}
         onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
+        onDraftNote={companion.draftDesignNote}
+        onCancelNote={companion.closeDesignNote}
+        onSendNote={() => void companion.sendDesignNote()}
         onOpenChannel={agents.openChannel}
         onOpenTerminal={agents.openTerminal}
+        onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
       />
     );
   }

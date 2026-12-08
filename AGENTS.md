@@ -315,13 +315,17 @@ evidence.
   transports; narrow external `unknown` immediately. Port approved design-board
   tokens and component styles directly into `ui/src/styles/` and compose
   `WorkspaceStage` (`StageLead`, `StageRail`) and shared controls from
-  `ui/src/ui`—never render raw `<main>` or native controls inside
-  `ui/src/features/**`, redefine classes across stylesheets, or exceed the
+  `ui/src/ui`—never render raw `<main>`, native `<select>` anywhere in
+  `ui/src/**`, classless form primitives in `ui/src/ui`, or raw controls inside
+  `ui/src/features/**`; never redefine classes across stylesheets or exceed the
   per-stylesheet ceiling enforced by `ui/arch_check.mjs`. Give each view one
   clear primary action, preserve unsaved drafts across conflicts/refreshes,
   maintain semantic keyboard accessibility (including explicit focus escape from
-  terminal widgets), and verify rendered desktop and phone screenshots in both
-  light and dark themes within WCAG AA and Core Web Vitals budgets.
+  terminal widgets), align docked panels
+  across wide (`1920×1080`+), desktop (`1440×900`, `1280×820`), and phone
+  (`390×844`) viewports, and visually inspect opened tabs, dropdowns, popovers,
+  and inline editors side by side with design-board captures in both light and
+  dark themes within WCAG AA and Core Web Vitals budgets.
 - **OpenTelemetry observability:** Emit spans per meaningful operation with
   parent/child links, bounded attributes, and state/result events. Record actual
   operation failures with both `span.RecordError(err)` and `codes.Error` status;

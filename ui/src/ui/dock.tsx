@@ -24,12 +24,13 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
   const drag = useRef<{ y: number; height: number } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [height, setHeight] = useState<number>();
-  const maxHeight = () => Math.max(180, Math.floor(window.innerHeight * 0.75));
+  const maxHeight = () => Math.max(180, Math.floor(window.innerHeight * 0.78));
+  const defaultHeight = value === "models" ? Math.min(maxHeight(), 520) : Math.min(maxHeight(), 364);
   const resize = (pixels: number) => setHeight(Math.min(maxHeight(), Math.max(180, pixels)));
 
   return (
     <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
-      data-expanded={expanded} style={expanded ? undefined : { height }}
+      data-tab={value} data-expanded={expanded} style={expanded ? undefined : { height }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         if (event.target instanceof Element && event.target.closest("[data-terminal-input]") !== null) return;
@@ -38,7 +39,7 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
       {!expanded ? (
         <div className="ui-dock-grip" tabIndex={0} role="separator" aria-label={`Resize ${label}`}
           aria-orientation="horizontal" aria-valuemin={180} aria-valuemax={maxHeight()}
-          aria-valuenow={height ?? Math.min(maxHeight(), 348)}
+          aria-valuenow={height ?? defaultHeight}
           onPointerDown={(event) => {
             if (event.button !== 0 || pane.current === null) return;
             drag.current = { y: event.clientY, height: pane.current.clientHeight };
@@ -51,7 +52,7 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
           onKeyDown={(event) => {
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
-            resize((pane.current?.clientHeight ?? 348) + (event.key === "ArrowUp" ? 24 : -24));
+            resize((pane.current?.clientHeight ?? defaultHeight) + (event.key === "ArrowUp" ? 24 : -24));
           }} />
       ) : null}
       <Tabs.Root value={value} className="ui-dock-tabs" onValueChange={(next) => {

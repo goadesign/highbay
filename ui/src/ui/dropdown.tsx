@@ -1,6 +1,7 @@
 // Radix supplies the project's menu keyboard navigation and focus return.
 import React from "react";
 import { DropdownMenu as Menu } from "radix-ui";
+import { useDialogPortalContainer } from "./dialog";
 
 // DropdownMenu displays actions and can open a follow-up after focus returns to its trigger.
 export function DropdownMenu({ label, trigger, children, onClosed }: {
@@ -9,10 +10,11 @@ export function DropdownMenu({ label, trigger, children, onClosed }: {
   children: React.ReactNode;
   onClosed?: () => void;
 }) {
+  const portalContainer = useDialogPortalContainer();
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger className="workspace-link" aria-label={label}>{trigger}</Menu.Trigger>
-      <Menu.Portal>
+      <Menu.Portal container={portalContainer}>
         <Menu.Content className="workspace-options-panel" sideOffset={5} align="end"
           onCloseAutoFocus={onClosed === undefined ? undefined : () => queueMicrotask(onClosed)}>
           {children}

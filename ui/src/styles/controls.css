@@ -1,0 +1,254 @@
+/* Form primitives, Radix Select popovers (ported directly from DDD assets/popovers.css),
+   and inline row-request correction boxes (ported directly from DDD assets/row-request.css). */
+
+.ui-textarea,
+.ui-text-input {
+  min-block-size: 36px;
+  max-inline-size: 100%;
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.48;
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.ui-textarea {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 76px;
+  resize: vertical;
+}
+
+.ui-textarea::placeholder,
+.ui-text-input::placeholder {
+  color: var(--muted);
+}
+
+.ui-textarea:not(:disabled):not(:read-only):hover,
+.ui-text-input:not(:disabled):not(:read-only):hover {
+  border-color: var(--border-input);
+}
+
+.ui-textarea:focus-visible,
+.ui-text-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ui-textarea:disabled,
+.ui-text-input:disabled {
+  background: var(--surface-2);
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.ui-checkbox {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ui-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Branded Radix Select (DDD .hb-select + .hb-popover + .hb-popover-option) */
+.ui-select {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 34px;
+  padding: 5px 10px 5px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: 500 13.5px/1.25 var(--font);
+  text-align: start;
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.ui-select[data-size="sm"] {
+  min-block-size: 30px;
+  padding: 3px 8px 3px 10px;
+  font-size: 12.5px;
+}
+
+.ui-select:not(:disabled):hover {
+  border-color: var(--border-input);
+}
+
+.ui-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ui-select[data-state="open"],
+.ui-select[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ui-select:disabled {
+  background: var(--surface-2);
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.ui-select-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.ui-select-icon .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.ui-select-content {
+  z-index: 45;
+  min-inline-size: var(--radix-select-trigger-width, 160px);
+  max-inline-size: min(380px, calc(100vw - 16px));
+  max-block-size: min(380px, var(--radix-select-content-available-height, calc(100dvh - 24px)), var(--radix-popover-content-available-height, calc(100dvh - 24px)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.ui-select-viewport {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-select-item {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: start;
+  gap: 2px 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: 500 13.5px/1.3 var(--font);
+  text-align: start;
+}
+
+.ui-select-item[data-state="checked"] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.ui-select-item[data-highlighted] {
+  outline: none;
+  background: var(--hover);
+}
+
+.ui-select-item[data-state="checked"][data-highlighted] {
+  background: color-mix(in srgb, var(--accent-soft) 75%, var(--hover));
+}
+
+.ui-select-item[data-disabled] {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.ui-select-item-copy {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-select-item-detail {
+  color: var(--muted);
+  font: 400 12px/1.35 var(--font);
+}
+
+.ui-select-check {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 15px;
+  block-size: 15px;
+  color: var(--accent);
+}
+
+.ui-select-check:not([data-checked="true"]):where(.model-choice-option *) {
+  visibility: hidden;
+}
+
+.ui-select-check .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+/* Inline Row Correction Box (DDD assets/row-request.css) */
+.row-request-slot {
+  flex: 1 1 100%;
+  grid-column: 2 / -1;
+  min-inline-size: 0;
+  margin-block-start: var(--s2);
+  padding-block-start: var(--s2);
+  overflow-wrap: anywhere;
+}
+
+.row-request {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14.5px;
+}
+
+.row-request-label {
+  font: 600 13.5px/1.35 var(--font);
+  color: var(--text);
+}
+
+.row-request-help {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.row-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-block-start: 2px;
+}

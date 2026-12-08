@@ -1,5 +1,5 @@
 // Walk the evaluated design one flow at a time, including parallel steps and joins.
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -226,14 +226,45 @@ export function WalkCorrection({ subject, words, saving, disabled, error, onWord
   onCancel: () => void;
   onSend: () => void;
 }) {
-  return <form className="walk-note" onSubmit={(event) => { event.preventDefault(); onSend(); }}>
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const canSend = !disabled && !saving && words.trim() !== "";
+
+  useEffect(() => {
+    textareaRef.current?.focus();
+    textareaRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+
+  return <form className="walk-note"
+    onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}
+    onKeyDown={(event) => {
+      if (event.nativeEvent.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!saving) onCancel();
+      }
+    }}>
     <label>Tell the Architect what should happen instead
       <small>Applies to “{subject}”. Sends your note to the Architect. Any revised proposal comes back for review.</small>
-      <Textarea value={words} rows={3} maxLength={3000} readOnly={saving} onChange={(event) => onWords(event.currentTarget.value)} />
+      <Textarea
+        ref={textareaRef}
+        value={words}
+        rows={3}
+        maxLength={3000}
+        readOnly={saving}
+        onChange={(event) => onWords(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            if (canSend) onSend();
+          }
+        }}
+      />
     </label>
     {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
     <div className="workspace-actions">
-      <Button variant="primary" type="submit" disabled={disabled || saving || words.trim() === ""}>
+      <Button variant="primary" type="submit" disabled={!canSend}>
         {saving ? "Sending…" : "Send to Architect"}
       </Button>
       <Button variant="ghost" disabled={saving} onClick={onCancel}>Cancel</Button>

@@ -1,19 +1,21 @@
-/* Highbay workspace color, spacing, elevation, and typography tokens (light and dark). */
+/* Highbay workspace color, spacing, elevation, and typography tokens (light and dark),
+   using the exact canonical token vocabulary from DDD theme.css. */
 :root {
   color-scheme: light dark;
-  --bg-canvas: light-dark(#f8fafc, #090d16);
-  --bg-surface: light-dark(#ffffff, #111827);
-  --bg-subtle: light-dark(#f1f5f9, #162032);
-  --bg-muted: light-dark(#e2e8f0, #1e293b);
-  --bg-hover: light-dark(rgba(15, 23, 42, 0.04), rgba(248, 250, 252, 0.05));
-  --fg-default: light-dark(#0f172a, #f8fafc);
-  --fg-muted: light-dark(#475569, #94a3b8);
-  --fg-faint: light-dark(#64748b, #64748b);
-  --fg-on-accent: light-dark(#ffffff, #090d16);
-  --border-subtle: light-dark(#e2e8f0, #232f43);
-  --border-control: light-dark(#cbd5e1, #334155);
+  --bg: light-dark(#f8fafc, #090d16);
+  --surface: light-dark(#ffffff, #111827);
+  --surface-2: light-dark(#f1f5f9, #162032);
+  --surface-3: light-dark(#e2e8f0, #1e293b);
+  --hover: light-dark(rgba(15, 23, 42, 0.04), rgba(248, 250, 252, 0.05));
+  --text: light-dark(#0f172a, #f8fafc);
+  --muted: light-dark(#475569, #94a3b8);
+  /* --faint uses #5e6e82 light / #7a8ba0 dark (>= 4.6:1 on --bg, --surface, and --surface-2) for WCAG AA contrast. */
+  --faint: light-dark(#5e6e82, #7a8ba0);
+  --border: light-dark(#e2e8f0, #232f43);
+  --border-strong: light-dark(#cbd5e1, #334155);
   --border-input: light-dark(#94a3b8, #475569);
   --accent: light-dark(#1d4ed8, #60a5fa);
+  --accent-text: light-dark(#ffffff, #090d16);
   --accent-soft: light-dark(#e9effd, #15243f);
   --accent-border: light-dark(rgba(29, 78, 216, 0.42), rgba(96, 165, 250, 0.45));
   --success: light-dark(#166534, #4ade80);
@@ -23,37 +25,34 @@
   --danger-soft: light-dark(#f8e6e6, #331a1c);
   --warning: light-dark(#92400e, #fbbf24);
   --warning-soft: light-dark(#f8eedf, #2e2410);
-  --role-architect: light-dark(#1d4ed8, #60a5fa);
-  --role-architect-soft: light-dark(#e9effd, #15243f);
-  --role-builder: light-dark(#92400e, #fbbf24);
-  --role-builder-soft: light-dark(#f8eedf, #2e2410);
-  --role-skeptic: light-dark(#6d28d9, #c4b5fd);
-  --role-skeptic-soft: light-dark(#efe8fc, #231d3d);
-  --role-tester: light-dark(#166534, #4ade80);
-  --role-tester-soft: light-dark(#e4f2e9, #11291d);
-  --terminal-bg: #0b1220;
-  --terminal-fg: #dbe4f0;
-  --terminal-cursor: #38bdf8;
-  --terminal-selection: rgba(56, 189, 248, 0.28);
-  --terminal-heading-fg: #f8fafc;
-  --terminal-heading-bg: #0d1526;
-  --terminal-border: #1e293b;
-  --terminal-muted: #94a3b8;
-  --terminal-notice: #cbd5e1;
-  --terminal-notice-bg: #111c33;
-  --terminal-attention: #fef3c7;
-  --terminal-attention-bg: rgba(180, 83, 9, 0.26);
-  --terminal-attention-border: rgba(245, 158, 11, 0.35);
-  --terminal-warning: #fde68a;
-  --terminal-warning-bg: rgba(146, 64, 14, 0.24);
-  --terminal-error: #fecaca;
-  --terminal-error-bg: rgba(153, 27, 27, 0.28);
-  --dialog-backdrop: light-dark(rgba(15, 23, 42, 0.38), rgba(0, 0, 0, 0.6));
+  --l1: light-dark(#1d4ed8, #60a5fa);
+  --l1-soft: light-dark(#e9effd, #15243f);
+  --l2: light-dark(#92400e, #fbbf24);
+  --l2-soft: light-dark(#f8eedf, #2e2410);
+  --l3: light-dark(#6d28d9, #c4b5fd);
+  --l3-soft: light-dark(#efe8fc, #231d3d);
+  --term-bg: #0b1220;
+  --term-text: #dbe4f0;
+  --term-dim: #94a3b8;
+  --term-cursor: #38bdf8;
+  --term-selection: rgba(56, 189, 248, 0.28);
+  --term-heading-fg: #f8fafc;
+  --term-heading-bg: #0d1526;
+  --term-border: #1e293b;
+  --term-notice: #cbd5e1;
+  --term-notice-bg: #111c33;
+  --term-attention: #fef3c7;
+  --term-attention-bg: rgba(180, 83, 9, 0.26);
+  --term-attention-border: rgba(245, 158, 11, 0.35);
+  --term-warning: #fde68a;
+  --term-warning-bg: rgba(146, 64, 14, 0.24);
+  --term-error: #fecaca;
+  --term-error-bg: rgba(153, 27, 27, 0.28);
+  --scrim: light-dark(rgba(15, 23, 42, 0.38), rgba(0, 0, 0, 0.6));
   --shadow-card: 0 1px 2px light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.4));
-  --shadow-elevated: 0 10px 28px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.45));
+  --shadow: 0 1px 2px light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.4)), 0 10px 28px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.45));
   --shadow-dock: 0 -10px 30px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.45));
-  --menu-shadow: 0 18px 54px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.6));
-  --radius: 0.625rem;
+  --shadow-lg: 0 18px 54px light-dark(rgba(15, 23, 42, 0.18), rgba(0, 0, 0, 0.6));
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -67,16 +66,17 @@
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
+  --r-xl: 20px;
   --r-pill: 9999px;
   --topbar-h: 56px;
 
   font: 400 15px/1.55 var(--font);
   letter-spacing: -0.005em;
-  background-color: var(--bg-canvas);
-  color: var(--fg-default);
+  background-color: var(--bg);
+  color: var(--text);
   accent-color: var(--accent);
   scrollbar-width: thin;
-  scrollbar-color: var(--border-control) transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 :root[data-theme="light"] { color-scheme: light; }

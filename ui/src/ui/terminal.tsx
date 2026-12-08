@@ -1,9 +1,7 @@
-// terminal-drawer.tsx renders Surface 3's docked Live Agent Terminal with
-// Architect / Builder / Tester tabs scoped to relevant roles, smooth top-edge
-// drag + keyboard resizing, optional side-by-side Split view on wide viewports,
-// interactive FitAddon + ResizeObserver sizing, live bottom tailing with wheel
-// scrollback + "Jump to live output", and Ctrl+Shift+Esc keyboard focus escape—
-// without exposing confusing process-management controls in the toolbar.
+// terminal.tsx renders the docked interactive xterm.js terminal with
+// FitAddon + ResizeObserver sizing, live bottom tailing with wheel scrollback +
+// "Jump to live output", focused OSC 52 + copy-shortcut clipboard writes, and
+// Ctrl+Shift+Esc keyboard focus escape.
 
 import React, { useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
@@ -45,14 +43,14 @@ function clampRows(rows: number): number {
 function currentTerminalTheme() {
   const style = getComputedStyle(document.documentElement);
   return {
-    background: style.getPropertyValue("--terminal-bg").trim(),
-    foreground: style.getPropertyValue("--terminal-fg").trim(),
-    cursor: style.getPropertyValue("--terminal-cursor").trim(),
-    selectionBackground: style.getPropertyValue("--terminal-selection").trim(),
+    background: style.getPropertyValue("--term-bg").trim(),
+    foreground: style.getPropertyValue("--term-text").trim(),
+    cursor: style.getPropertyValue("--term-cursor").trim(),
+    selectionBackground: style.getPropertyValue("--term-selection").trim(),
   };
 }
 
-// base64ToBytes decodes base64 PTY output frames from TerminalServerFrame.
+// base64ToBytes decodes base64 PTY output frames and OSC 52 clipboard payloads.
 export function base64ToBytes(encoded: string): Uint8Array {
   const binary = atob(encoded);
   const bytes = new Uint8Array(binary.length);
@@ -68,6 +66,40 @@ function binaryStringToBytes(raw: string): Uint8Array {
     bytes[i] = raw.charCodeAt(i) & 0xff;
   }
   return bytes;
+}
+
+// decodeOsc52Text parses an OSC 52 write payload ("<selection>;<base64>") and
+// ignores clipboard read queries ("?") so programs in the PTY can never read
+// the user's clipboard.
+export function decodeOsc52Text(data: string): string | null {
+  const separator = data.indexOf(";");
+  if (separator < 0) return null;
+  const payload = data.slice(separator + 1).replace(/\s+/g, "");
+  if (payload === "" || payload === "?") return null;
+  try {
+    return new TextDecoder().decode(base64ToBytes(payload));
+  } catch {
+    return null;
+  }
+}
+
+// canAcceptTerminalOsc52 reports whether a terminal may write an OSC 52
+// clipboard sequence. Only the actively focused terminal in a focused document
+// is allowed so unfocused background PTY output cannot replace the user's
+// clipboard.
+export function canAcceptTerminalOsc52(documentFocused: boolean, terminalContainsActiveElement: boolean): boolean {
+  return documentFocused && terminalContainsActiveElement;
+}
+
+// writeTerminalClipboard writes copied terminal text using the browser's
+// Clipboard API without bypassing focus or user-gesture checks.
+export function writeTerminalClipboard(text: string): void {
+  if (text === "") return;
+  if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    void navigator.clipboard.writeText(text).catch(() => {
+      // Respect browser clipboard permission and focus boundaries.
+    });
+  }
 }
 
 function describeClosedReason(reason: string): string {
@@ -100,7 +132,8 @@ interface TerminalPaneProps {
 }
 
 // TerminalPane attaches one interactive xterm.js session with FitAddon, bottom
-// tailing, scrollback detection, and a "Jump to live output" overlay pill.
+// tailing, scrollback detection, focused OSC 52 + copy-shortcut clipboard writes,
+// and a "Jump to live output" pill.
 export function TerminalPane({
   role,
   roleState,
@@ -196,6 +229,21 @@ export function TerminalPane({
       termRef.current = term;
       fitAddon = new FitAddon();
       term.loadAddon(fitAddon);
+
+      // Register write-only OSC 52 handler gated on terminal focus so mouse-tracking
+      // TUIs (Claude Code, Codex, OpenCode) copy selected text only while the user
+      // is actively focused in this terminal.
+      term.parser.registerOscHandler(52, (data) => {
+        if (!canAcceptTerminalOsc52(document.hasFocus(), host.contains(document.activeElement))) {
+          return true;
+        }
+        const decoded = decodeOsc52Text(data);
+        if (decoded !== null) {
+          writeTerminalClipboard(decoded);
+        }
+        return true;
+      });
+
       term.open(host);
 
       try {
@@ -214,6 +262,20 @@ export function TerminalPane({
           event.stopPropagation();
           onFocusEscapeRef.current();
           return false;
+        }
+        if (
+          event.type === "keydown" &&
+          term !== null &&
+          term.hasSelection() &&
+          ((event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === "c") ||
+            (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "c"))
+        ) {
+          const selected = term.getSelection();
+          if (selected !== "") {
+            event.preventDefault();
+            writeTerminalClipboard(selected);
+            return false;
+          }
         }
         return true;
       });

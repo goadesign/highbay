@@ -60,7 +60,7 @@ export function SupportInfo({ open, session, workspace, changes, buildStatus, tr
     }
   }
 
-  return <ModalDialog id="workspace-support" open={open} title="Support info" onClose={() => {
+  return <ModalDialog id="workspace-support" variant="sheet" open={open} title="Support info" onClose={() => {
     setCopyResult(undefined);
     onClose();
   }}>

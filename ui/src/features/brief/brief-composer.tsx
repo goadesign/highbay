@@ -1,4 +1,4 @@
-// The same form saves the first brief and later changes.
+// The same form saves the first request and later changes.
 import React, { useId, useRef, useState } from "react";
 import { Button, FileInput, Textarea } from "../../ui";
 import { attachmentError, formatBytes } from "../../domain/attachments";
@@ -18,7 +18,7 @@ interface BriefComposerProps {
   onSubmit: () => void;
 }
 
-// BriefComposer uses the same form for the first brief and a later request.
+// BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   first, draft, files, saving, disabled, message, architect, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
@@ -28,6 +28,7 @@ export function BriefComposer({
   const pending = draft.attempted;
   const disallowEditing = saving || pending;
   const filesNeedReattaching = files.length < draft.fileNames.length;
+  const canSubmit = !disabled && !saving && (pending || draft.words.trim() !== "");
 
   function addFiles(picked: File[]) {
     if (disallowEditing) return;
@@ -39,7 +40,7 @@ export function BriefComposer({
   return (
     <form data-brief-form="" onSubmit={(event) => {
       event.preventDefault();
-      onSubmit();
+      if (canSubmit) onSubmit();
     }}>
       {first
         ? <h1><label htmlFor={field}>What do you want to build?</label></h1>
@@ -58,6 +59,13 @@ export function BriefComposer({
             ? "Describe what it should do, who uses it, and the rules it must follow. For existing systems, point the Architect to folders, docs, diagrams, or a command to run. You can drop files here.\n\nFor example, an overdue-invoice digest for our finance team. Every Monday, email unpaid invoices over 30 days past due. Never email customers directly. Invoice records live in ~/src/billing."
             : "Describe the addition or change, and any rules it must follow. You can drop files here."}
           onChange={(event) => onWords(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+              event.preventDefault();
+              if (canSubmit) onSubmit();
+            }
+          }}
         />
         {filesNeedReattaching && !pending ? (
           <div className="brief-file-message">
@@ -93,9 +101,8 @@ export function BriefComposer({
       {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
       <div className="brief-submit">
         {architect !== undefined ? <span>{architect}</span> : null}
-        <Button type="submit" variant="primary"
-          disabled={disabled || saving || (!pending && draft.words.trim() === "")}>
-          {saving ? "Saving brief…" : pending ? "Check saved brief" : "Start designing"}
+        <Button type="submit" variant="primary" disabled={!canSubmit}>
+          {saving ? "Starting…" : pending ? "Check saved request" : "Start designing"}
         </Button>
       </div>
       {pending ? null : launchOptions}
