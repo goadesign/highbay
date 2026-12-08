@@ -16,6 +16,39 @@ export interface ProseSegment {
   mention: boolean;
 }
 
+// ChannelRecipientTarget describes the recipient selected in the composer.
+export type ChannelRecipientTarget =
+  | { to: "guide" }
+  | { to: "skeptic" }
+  | { to: "builder"; serviceKey?: string }
+  | { to: "test_writer" }
+  | { to: "team"; broadcast?: boolean };
+
+// encodeRecipient uses the same value for the picker and the saved draft.
+export function encodeRecipient(target: ChannelRecipientTarget): string {
+  if (target.to === "builder" && target.serviceKey !== undefined) {
+    return `builder:${target.serviceKey}`;
+  }
+  return target.to === "team" && target.broadcast ? "all" : target.to;
+}
+
+// decodeRecipient recognizes a picker value before the composer uses it.
+export function decodeRecipient(value: string | null): ChannelRecipientTarget | undefined {
+  switch (value) {
+    case "all": return { to: "team", broadcast: true };
+    case "team": return { to: "team" };
+    case "guide": return { to: "guide" };
+    case "skeptic": return { to: "skeptic" };
+    case "test_writer": return { to: "test_writer" };
+    case "builder": return { to: "builder" };
+  }
+  const prefix = "builder:";
+  if (value !== null && value.startsWith(prefix) && value.length > prefix.length) {
+    return { to: "builder", serviceKey: value.slice(prefix.length) };
+  }
+  return undefined;
+}
+
 // channelMessageContent recognizes the final attachment list Highbay appends
 // to an uploaded message. It keeps unrelated text intact.
 export function channelMessageContent(text: string): { prose: string; files: ChannelAttachment[] } {
