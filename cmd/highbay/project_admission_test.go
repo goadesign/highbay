@@ -82,6 +82,15 @@ func TestAdmitRefusesShadowingNonGoParentForNestedGoModule(t *testing.T) {
 	require.ErrorIs(t, err, repoclass.ErrUnsupportedRepository)
 	assert.Contains(t, err.Error(), parentState.Record.Directory)
 	assert.Contains(t, err.Error(), parentState.Dir)
+
+	// An inspection failure on the parent record is returned rather than
+	// silently disabling the shadowing check.
+	fakeBin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(fakeBin, "git"), []byte("#!/bin/sh\nprintf 'unknown option: --no-lazy-fetch\\n' >&2\nexit 129\n"), 0o700))
+	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	_, err = runtime.admitAndDiscover(t.Context(), backend)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--no-lazy-fetch")
 }
 
 // TestAdmitAllowsNewAndExistingGoFolders verifies that empty folders and valid

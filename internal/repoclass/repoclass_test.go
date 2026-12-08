@@ -275,6 +275,75 @@ func TestInspectScanBoundsAndSymlinkSafety(t *testing.T) {
 		assert.True(t, insp.HasFinding(FindingUnreadableGoMod))
 		assert.Nil(t, insp.Module)
 	})
+
+	t.Run("syntax error after imports in goa design reports scan_incomplete with unreadable_go_file", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{
+			"go.mod": "module example.com/broken\n\ngo 1.24\n\nrequire goa.design/goa/v3 v3.20.0\n",
+			"design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var _ = API("broken", func(
+`,
+		})
+		initGitCommit(t, dir)
+
+		insp, err := Inspect(t.Context(), dir)
+		require.NoError(t, err)
+		assert.Equal(t, ClassScanIncomplete, insp.Class)
+		assert.False(t, insp.ScanComplete)
+		assert.Equal(t, "design/design.go", insp.IncompleteAt)
+		f, ok := insp.FindingByCode(FindingUnreadableGoFile)
+		require.True(t, ok)
+		assert.Equal(t, SeverityBlocker, f.Severity)
+		assert.Contains(t, f.Detail, "design/design.go")
+		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
+		assert.Contains(t, insp.UnsupportedError().Error(), "design/design.go")
+	})
+
+	t.Run("symlinked go file in working tree reports scan_incomplete with unreadable_go_file", func(t *testing.T) {
+		outside := t.TempDir()
+		writeFiles(t, outside, map[string]string{
+			"ext.go": "package ext\n",
+		})
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{
+			"go.mod":  "module example.com/sym\n\ngo 1.24\n",
+			"main.go": "package main\nfunc main() {}\n",
+		})
+		require.NoError(t, os.Symlink(filepath.Join(outside, "ext.go"), filepath.Join(dir, "linked.go")))
+
+		insp, err := Inspect(t.Context(), dir)
+		require.NoError(t, err)
+		assert.Equal(t, ClassScanIncomplete, insp.Class)
+		assert.False(t, insp.ScanComplete)
+		f, ok := insp.FindingByCode(FindingUnreadableGoFile)
+		require.True(t, ok)
+		assert.Equal(t, SeverityBlocker, f.Severity)
+		assert.Contains(t, f.Detail, "linked.go")
+		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
+	})
+
+	t.Run("exceeding MaxGoParseFiles on a goa repo reports scan_incomplete instead of guessing class", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{
+			"go.mod":           "module example.com/big\n\ngo 1.24\n",
+			"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"big\", func() {})\nvar _ = Service(\"orders\", func() {})\n",
+			"cmd/api/main.go":  "package main\nfunc main() {}\n",
+		})
+		initGitCommit(t, dir)
+
+		limits := DefaultLimits()
+		limits.MaxGoParseFiles = 1
+		insp, err := InspectWithLimits(t.Context(), dir, limits)
+		require.NoError(t, err)
+		assert.Equal(t, ClassScanIncomplete, insp.Class)
+		assert.False(t, insp.ScanComplete)
+		assert.Equal(t, "cmd/api/main.go", insp.IncompleteAt)
+		f, ok := insp.FindingByCode(FindingScanIncomplete)
+		require.True(t, ok)
+		assert.Equal(t, SeverityBlocker, f.Severity)
+		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
+	})
 }
 
 func TestInspectGoWithoutGoa(t *testing.T) {

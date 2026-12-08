@@ -64,11 +64,17 @@ func checkShadowingParentProject(ctx context.Context, state *project.State, phys
 		return nil
 	}
 	parentInsp, err := repoclass.Inspect(ctx, state.Record.Directory)
-	if err != nil || parentInsp.Class.Admissible() {
+	if err != nil {
+		return fmt.Errorf("inspect parent project folder %s: %w", state.Record.Directory, err)
+	}
+	if parentInsp.Class.Admissible() {
 		return nil
 	}
 	childInsp, err := repoclass.Inspect(ctx, physDir)
-	if err != nil || !childInsp.Class.IsGo() {
+	if err != nil {
+		return fmt.Errorf("inspect workspace %s: %w", physDir, err)
+	}
+	if !childInsp.Class.IsGo() {
 		return nil
 	}
 	return fmt.Errorf(

@@ -46,171 +46,172 @@ type (
 	// folder or Go module before starting a project or opening Discover.
 	Inspection struct {
 		// Directory is the symlink-resolved physical path of the inspected folder.
-		Directory string `json:"directory"`
+		Directory string
 		// GitRoot is the physical Git repository root when Directory is inside
 		// a Git repository, or empty when no Git repository encloses Directory.
-		GitRoot string `json:"git_root,omitempty"`
+		GitRoot string
 		// ModulePrefix is Directory's slash-separated path relative to GitRoot,
 		// or empty when Directory is the Git root or not in Git.
-		ModulePrefix string `json:"module_prefix,omitempty"`
+		ModulePrefix string
 		// Class is the deterministic classification of Directory.
-		Class Class `json:"class"`
+		Class Class
 		// Source reports whether Class was derived from HEAD or the working tree.
-		Source InspectionSource `json:"source"`
-		// ScanComplete is true only when traversal stayed within every configured
-		// bound. ClassNotGo is only emitted when ScanComplete is true.
-		ScanComplete bool `json:"scan_complete"`
-		// IncompleteAt names the relative path where traversal stopped when
-		// ScanComplete is false.
-		IncompleteAt string `json:"incomplete_at,omitempty"`
+		Source InspectionSource
+		// ScanComplete is true only when traversal and source parsing stayed
+		// within every configured bound without unreadable or unparsable Go files.
+		// Any incomplete scan reports ClassScanIncomplete.
+		ScanComplete bool
+		// IncompleteAt names the relative path where traversal or parsing stopped
+		// or failed when ScanComplete is false.
+		IncompleteAt string
 		// Git summarizes repository baseline and working-tree cleanliness facts.
-		Git GitBaseline `json:"git"`
+		Git GitBaseline
 		// Module summarizes the root go.mod when one exists at Directory.
-		Module *ModuleFacts `json:"module,omitempty"`
+		Module *ModuleFacts
 		// Goa summarizes authored Goa v3 and legacy Goa v1/v2 contract evidence.
-		Goa GoaFacts `json:"goa"`
+		Goa GoaFacts
 		// Backend summarizes Go entrypoints, serving signals, and non-Go siblings.
-		Backend BackendSignals `json:"backend"`
+		Backend BackendSignals
 		// GoldenPath summarizes Highbay Golden Path asset presence and wiring.
-		GoldenPath GoldenPathAssets `json:"golden_path"`
+		GoldenPath GoldenPathAssets
 		// NonGoEcosystems names detected non-Go project ecosystems at Directory
 		// (for example "hugo", "node", "python", "rust").
-		NonGoEcosystems []string `json:"non_go_ecosystems,omitempty"`
+		NonGoEcosystems []string
 		// CandidateModules lists nested Go modules with non-test Go source files
 		// found under Directory when Directory itself is not a Go module root.
-		CandidateModules []CandidateModule `json:"candidate_modules,omitempty"`
+		CandidateModules []CandidateModule
 		// EnclosingModuleDir is the physical path of the nearest ancestor directory
 		// inside GitRoot holding a committed go.mod when Directory contains Go
 		// source files without its own root go.mod.
-		EnclosingModuleDir string `json:"enclosing_module_dir,omitempty"`
+		EnclosingModuleDir string
 		// Findings lists orthogonal readiness facts, blockers, and warnings that
 		// do not alter Class.
-		Findings []ReadinessFinding `json:"findings,omitempty"`
+		Findings []ReadinessFinding
 	}
 
 	// GitBaseline captures Git repository and working-tree state at Directory.
 	GitBaseline struct {
 		// HasRepo is true when Directory lies inside a Git work tree.
-		HasRepo bool `json:"has_repo"`
+		HasRepo bool
 		// HasHead is true when HEAD resolves to an existing commit.
-		HasHead bool `json:"has_head"`
+		HasHead bool
 		// HeadCommit is the full 40-hex commit ID of HEAD when HasHead is true.
-		HeadCommit string `json:"head_commit,omitempty"`
+		HeadCommit string
 		// Dirty is true when tracked or untracked changes exist in the working tree.
-		Dirty bool `json:"dirty"`
+		Dirty bool
 		// UncommittedGoMod is true when the working tree has an added or modified
 		// go.mod at Directory relative to HEAD.
-		UncommittedGoMod bool `json:"uncommitted_go_mod"`
+		UncommittedGoMod bool
 	}
 
 	// ModuleFacts describes the Go module declared by Directory/go.mod.
 	ModuleFacts struct {
 		// Path is the Go module path declared in go.mod.
-		Path string `json:"path"`
+		Path string
 		// GoVersion is the Go language version declared in go.mod, if present.
-		GoVersion string `json:"go_version,omitempty"`
+		GoVersion string
 		// RootGoFileCount is the count of non-test .go files belonging to this
 		// module (excluding gen/ and nested modules with their own go.mod).
-		RootGoFileCount int `json:"root_go_file_count"`
+		RootGoFileCount int
 		// DirectGoaV3Version is the direct goa.design/goa/v3 version in go.mod,
 		// if declared directly (non-indirect).
-		DirectGoaV3Version string `json:"direct_goa_v3_version,omitempty"`
+		DirectGoaV3Version string
 		// LocalReplaces lists go.mod replace directives pointing to local paths.
-		LocalReplaces []string `json:"local_replaces,omitempty"`
+		LocalReplaces []string
 		// GoWorkPaths lists committed or local go.work / go.work.sum paths found
 		// in Directory or ancestor directories up to GitRoot.
-		GoWorkPaths []string `json:"go_work_paths,omitempty"`
+		GoWorkPaths []string
 		// NestedModules lists relative directories of nested non-eval Go modules
 		// under Directory.
-		NestedModules []string `json:"nested_modules,omitempty"`
+		NestedModules []string
 	}
 
 	// GoaFacts captures authored Goa DSL and generated-tree facts in the target module.
 	GoaFacts struct {
 		// V3DesignPackages lists relative package directories importing
 		// goa.design/goa/v3/dsl or goa.design/goa-ai/dsl and declaring API/Service.
-		V3DesignPackages []string `json:"v3_design_packages,omitempty"`
+		V3DesignPackages []string
 		// RootDeclaresAPI is true when top-level design/ declares a Goa API.
-		RootDeclaresAPI bool `json:"root_declares_api"`
+		RootDeclaresAPI bool
 		// ServiceDesignKeys lists service directory names under services/<key>/design
 		// that declare Goa v3 services.
-		ServiceDesignKeys []string `json:"service_design_keys,omitempty"`
+		ServiceDesignKeys []string
 		// OutsideServiceDesignPackages lists package directories outside
 		// services/<key>/design that declare Goa v3 Service(...) definitions.
-		OutsideServiceDesignPackages []string `json:"outside_service_design_packages,omitempty"`
+		OutsideServiceDesignPackages []string
 		// LegacyV1V2Packages lists package directories importing Goa v1 or v2 DSL.
-		LegacyV1V2Packages []string `json:"legacy_v1_v2_packages,omitempty"`
+		LegacyV1V2Packages []string
 		// CustomProtocCmd is true when any Goa v3 design sets Meta("protoc:cmd", ...).
-		CustomProtocCmd bool `json:"custom_protoc_cmd"`
+		CustomProtocCmd bool
 		// ThirdPartyPlugins lists third-party Goa v3 plugin imports found in designs.
-		ThirdPartyPlugins []string `json:"third_party_plugins,omitempty"`
+		ThirdPartyPlugins []string
 		// HasGenDir is true when a gen/ directory exists in the target module.
-		HasGenDir bool `json:"has_gen_dir"`
+		HasGenDir bool
 		// UnmarkedGenFiles lists .go files inside gen/ lacking a generated header.
-		UnmarkedGenFiles []string `json:"unmarked_gen_files,omitempty"`
+		UnmarkedGenFiles []string
 	}
 
 	// BackendSignals summarizes Go entrypoints and polyglot repository context.
 	BackendSignals struct {
 		// MainPackages lists relative package directories declaring package main.
-		MainPackages []string `json:"main_packages,omitempty"`
+		MainPackages []string
 		// ServingPackages lists relative package directories with concrete HTTP,
 		// gRPC, MCP, or worker serving signals.
-		ServingPackages []string `json:"serving_packages,omitempty"`
+		ServingPackages []string
 		// NonGoServices lists subdirectories of services/ that contain no .go files
 		// (for example Python or Node companion services preserved untouched).
-		NonGoServices []string `json:"non_go_services,omitempty"`
+		NonGoServices []string
 		// UnadoptedGoServices lists subdirectories of services/ that contain .go
 		// files but have no services/<key>/design/ Goa v3 package.
-		UnadoptedGoServices []string `json:"unadopted_go_services,omitempty"`
+		UnadoptedGoServices []string
 		// NonGoSiblings lists top-level non-Go directories such as ui/ or npm/.
-		NonGoSiblings []string `json:"non_go_siblings,omitempty"`
+		NonGoSiblings []string
 	}
 
 	// GoldenPathAssets reports which Highbay Golden Path files are present.
 	GoldenPathAssets struct {
 		// HasStories is true when design/stories/ imports highbay/story/dsl.
-		HasStories bool `json:"has_stories"`
+		HasStories bool
 		// HasDiagramModel is true when diagram/ imports goa.design/model/dsl.
-		HasDiagramModel bool `json:"has_diagram_model"`
+		HasDiagramModel bool
 		// HasDiagramJSON is true when diagram/design.json exists.
-		HasDiagramJSON bool `json:"has_diagram_json"`
+		HasDiagramJSON bool
 		// HasDesignDocs is true when docs/design/index.md exists.
-		HasDesignDocs bool `json:"has_design_docs"`
+		HasDesignDocs bool
 		// HasEvalModule is true when eval/go.mod declares <module>/eval.
-		HasEvalModule bool `json:"has_eval_module"`
+		HasEvalModule bool
 		// HasNonHighbayEvalDir is true when eval/ contains files without a
 		// matching <module>/eval go.mod.
-		HasNonHighbayEvalDir bool `json:"has_non_highbay_eval_dir"`
+		HasNonHighbayEvalDir bool
 		// HasGeneratedServiceWiring is true when at least one Goa service under
 		// services/<key>/ has Highbay-generated dependencies_gen.go or main.go.
-		HasGeneratedServiceWiring bool `json:"has_generated_service_wiring"`
+		HasGeneratedServiceWiring bool
 		// MissingAssets lists human-readable names of missing Golden Path assets.
-		MissingAssets []string `json:"missing_assets,omitempty"`
+		MissingAssets []string
 	}
 
 	// CandidateModule describes one nested Go module discovered under a non-Go root.
 	CandidateModule struct {
 		// RelDir is the module directory relative to the inspected root.
-		RelDir string `json:"rel_dir"`
+		RelDir string
 		// ModulePath is the module path parsed from RelDir/go.mod.
-		ModulePath string `json:"module_path"`
+		ModulePath string
 		// GoFileCount is the number of non-test .go files in this nested module.
-		GoFileCount int `json:"go_file_count"`
+		GoFileCount int
 		// HasServingSignal is true when concrete server/worker signals were found.
-		HasServingSignal bool `json:"has_serving_signal"`
+		HasServingSignal bool
 	}
 
 	// ReadinessFinding is one concrete orthogonal observation surfaced in Discover.
 	ReadinessFinding struct {
 		// Code identifies the finding category deterministically.
-		Code FindingCode `json:"code"`
+		Code FindingCode
 		// Severity distinguishes hard blockers, warnings, and informational notes.
-		Severity Severity `json:"severity"`
+		Severity Severity
 		// Title is a short plain-English summary of the finding.
-		Title string `json:"title"`
+		Title string
 		// Detail explains the observed paths and operational impact.
-		Detail string `json:"detail"`
+		Detail string
 	}
 )
 
@@ -286,6 +287,9 @@ const (
 	FindingUnreadableGoMod FindingCode = "unreadable_go_mod"
 	// FindingMissingGoMod flags Go source files present without a root go.mod.
 	FindingMissingGoMod FindingCode = "missing_go_mod"
+	// FindingUnreadableGoFile flags a Go source file that could not be read or
+	// parsed during inspection, preventing a complete classification.
+	FindingUnreadableGoFile FindingCode = "unreadable_go_file"
 	// FindingScanIncomplete flags a bounded scan that stopped before completion.
 	FindingScanIncomplete FindingCode = "scan_incomplete"
 )
@@ -299,10 +303,10 @@ var (
 // DefaultLimits returns the standard bounded inspection limits.
 func DefaultLimits() Limits {
 	return Limits{
-		MaxEntries:      50_000,
+		MaxEntries:      100_000,
 		MaxDepth:        12,
 		MaxFileBytes:    1 << 20,
-		MaxGoParseFiles: 4_000,
+		MaxGoParseFiles: 20_000,
 		GitTimeout:      10 * time.Second,
 	}
 }
@@ -358,11 +362,15 @@ func (insp Inspection) UnsupportedError() error {
 	var out strings.Builder
 	switch insp.Class {
 	case ClassScanIncomplete:
-		fmt.Fprintf(&out, "stopped inspecting %s before completing scan", insp.Directory)
-		if insp.IncompleteAt != "" {
-			fmt.Fprintf(&out, " (limit reached at %s)", insp.IncompleteAt)
+		if f, ok := insp.FindingByCode(FindingUnreadableGoFile); ok {
+			fmt.Fprintf(&out, "could not finish inspecting %s: %s", insp.Directory, f.Detail)
+		} else {
+			fmt.Fprintf(&out, "stopped inspecting %s before completing scan", insp.Directory)
+			if insp.IncompleteAt != "" {
+				fmt.Fprintf(&out, " (limit reached at %s)", insp.IncompleteAt)
+			}
+			out.WriteString("; open Highbay directly in your Go module folder")
 		}
-		out.WriteString("; open Highbay directly in your Go module folder")
 	case ClassNotGo:
 		fmt.Fprintf(&out, "%s is not a Go backend project", insp.Directory)
 		switch {
