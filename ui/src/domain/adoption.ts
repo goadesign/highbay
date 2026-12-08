@@ -184,7 +184,7 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeLabel: "Running",
         heading: "Baseline tests",
         detail: requestSaved
-          ? `Running GOWORK=off go test ./... on commit ${checkedShort}. Highbay will notify the Architect automatically once checks pass.`
+          ? `Running GOWORK=off go test ./... on commit ${checkedShort}.`
           : `Running GOWORK=off go test ./... on commit ${checkedShort}. You can write and save your request while checks finish.`,
         stale: false,
       };

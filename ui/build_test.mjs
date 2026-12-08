@@ -943,5 +943,6 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
   assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
-  assert.ok(runningSavedHtml.includes("notify the Architect automatically"));
+  assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
+  assert.ok(runningSavedHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
 });
