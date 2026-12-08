@@ -10,6 +10,7 @@ import type {
 export const sessionKey = "highbay.session";
 export const channelDraftKey = "highbay.channel-draft";
 export const channelReplyKey = "highbay.channel-reply";
+export const channelRecipientKey = "highbay.channel-recipient";
 export const dismissedYouMessageKey = "highbay.dismissed-you-message";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";

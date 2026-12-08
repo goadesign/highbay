@@ -1,0 +1,118 @@
+// This file exercises saved Project channel drafts through the workspace page.
+package controlplane
+
+import (
+	"testing"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// TestViewsPageRestoresChannelDraft verifies that switching from a channel
+// reply to a direct reply drops the old parent, and that reopening the page
+// restores both the text and who will receive it. A reply chosen during a
+// send is still selected when the sent content clears.
+func TestViewsPageRestoresChannelDraft(t *testing.T) {
+	t.Parallel()
+	messages := []*genhighbay.TeamMessage{
+		{
+			ID: "channel-7", Seq: 7, Sender: "guide-1", SenderRole: "guide",
+			Target: fixtureTeamChannel, Text: "Review the payment flow.",
+			Mentions: []*genhighbay.TeamMessageMention{}, SentAtMs: 1,
+		},
+		{
+			ID: "direct-2", Seq: 2, Sender: "skeptic-1", SenderRole: "skeptic",
+			Target: "@you", Text: "How should failed receipts be retried?",
+			Mentions: []*genhighbay.TeamMessageMention{}, SentAtMs: 2,
+		},
+	}
+	team := &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{
+			ChorusStatus: "connected", RecentMessages: messages,
+			Roles: []*genhighbay.TeamRoleState{
+				{Role: "guide", Handle: "guide-1", State: "working", Attention: "none", Assignment: "nothing_owed"},
+				{Role: "skeptic", Handle: "skeptic-1", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+				{Role: "test_writer", Handle: "tester-1", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+			},
+		},
+		conversation: genhighbay.TeamConversation{Messages: messages},
+	}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+	ps := startPageServer(t, cp)
+
+	runPageScript(t, ps, nil, `
+const composer = (page) => page.$(".workspace-channel textarea");
+const recipient = '.channel-recipient-select button[role="combobox"]';
+const openChannel = async (page) => {
+  const button = await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear");
+  button.click();
+  return await until(() => composer(page), "Project channel did not open");
+};
+const reopen = async (page) => {
+  const reopened = await openPage(origin, { storage: page.win.localStorage });
+  page.close();
+  return reopened;
+};
+const replyToSkeptic = async (page) => {
+  page.$("#highbay-agents-toggle").click();
+  const directReply = await until(() => page.$$(".agent-you-callout button").find(btn => btn.textContent.trim() === "Reply"),
+    "the Skeptic's direct message did not offer Reply");
+  directReply.click();
+  await until(() => composer(page) && page.text(recipient).includes("@Skeptic"), "the direct reply did not select the Skeptic");
+};
+
+let page = await openPage(origin, { link: input.link });
+const initial = await openChannel(page);
+const channelReply = await until(() => page.$('#channel-message-channel-7 button[aria-label="Reply to Architect"]'),
+  "the Architect's channel message did not offer Reply");
+channelReply.click();
+page.type(initial, "Retry the receipt after an hour.");
+page = await reopen(page);
+const draft = await openChannel(page);
+expect(draft.value === "Retry the receipt after an hour.", "reopening lost the channel reply's words");
+await until(() => page.text(".channel-reply-draft").includes("Replying to Architect"),
+  "reopening lost the channel reply's parent");
+
+await replyToSkeptic(page);
+expect(!page.$(".channel-reply-draft"), "the direct reply retained the unrelated channel parent");
+
+const picker = page.$(recipient);
+picker.focus();
+picker.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+const tester = await until(() => page.$$('[role="option"]').find(option => option.textContent.includes("@Tester")),
+  "the Tester recipient did not appear");
+tester.focus();
+tester.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await until(() => page.text(recipient).includes("@Tester"), "the Tester recipient was not selected");
+
+page = await reopen(page);
+const restored = await openChannel(page);
+expect(restored.value === "Retry the receipt after an hour.", "reopening lost the draft text");
+expect(page.text(recipient).includes("@Tester"), "reopening lost the selected recipient");
+expect(!page.$(".channel-reply-draft"), "reopening restored the unrelated channel parent");
+const attachment = "receipts.txt";
+const inputFile = page.$('.workspace-channel input[type="file"]');
+Object.defineProperty(inputFile, "files", { value: [new page.win.File(["retry interval"], attachment, { type: "text/plain" })] });
+inputFile.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+await until(() => page.text(".workspace-channel .brief-files").includes(attachment), "the draft did not attach the file");
+const send = { key: "POST /team/messages" };
+await control(origin, "hold", send);
+restored.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+await control(origin, "wait-held", send);
+const request = page.sent("POST", "/team/messages")[0];
+expect(request.body.to === "test_writer" && request.body.reply_to === undefined
+  && request.body.text === "Retry the receipt after an hour.", "the restored draft sent with the wrong recipient or parent");
+expect(request.body.attachments[0]?.name === attachment, "the sent draft lost its attachment");
+await replyToSkeptic(page);
+expect(composer(page).readOnly, "reopening the composer ended the pending send");
+await control(origin, "release", send);
+await until(() => composer(page)?.readOnly === false, "sending did not finish");
+expect(composer(page).value === "", "changing the reply during a send kept the sent text");
+expect(!page.$(".workspace-channel .brief-files"), "changing the reply during a send kept the sent attachment");
+expect(page.text(recipient).includes("@Skeptic"), "sending cleared the recipient of the next reply");
+
+page = await reopen(page);
+expect((await openChannel(page)).value === "" && page.text(recipient).includes("@Skeptic"),
+  "reopening changed the next reply or brought back the sent text");
+page.close();
+`)
+}
