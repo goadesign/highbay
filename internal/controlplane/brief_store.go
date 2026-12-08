@@ -31,6 +31,7 @@ type (
 		SubmittedAt     time.Time                 `json:"submitted_at"`
 		ArchitectReadAt *time.Time                `json:"architect_read_at,omitempty"`
 		Outcomes        *genhighbay.BriefOutcomes `json:"outcomes,omitempty"`
+		Delivery        *genhighbay.BriefDelivery `json:"delivery,omitempty"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.
@@ -119,6 +120,11 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 	if brief.Outcomes != nil {
 		if err := genhighbay.ValidateBriefOutcomesValue(brief.Outcomes); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief outcomes: %w", err)
+		}
+	}
+	if brief.Delivery != nil {
+		if err := genhighbay.ValidateBriefDeliveryValue(brief.Delivery); err != nil {
+			return briefRecord{}, false, fmt.Errorf("decode brief notification: %w", err)
 		}
 	}
 	return brief, true, nil

@@ -500,16 +500,21 @@ type Service interface {
 	// with the same words and files returns the original brief without writing
 	// role preferences again.
 	SubmitBrief(context.Context, *SubmitBriefPayload) (res *SubmittedBrief, err error)
+	// Save the owner's brief and attachments together with authorization to notify
+	// the Architect after the observed Go commit passes its baseline. The project
+	// server starts or joins the check and completes delivery after the request
+	// ends. A repeated submission key with the same input returns the saved brief.
+	StartRepositoryBrief(context.Context, *StartRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Find the brief the browser saved with this draft key. After a lost reply the
 	// browser can reopen the accepted change without uploading its files again.
 	RecoverBriefSubmission(context.Context, *RecoverBriefSubmissionPayload) (res *BriefSubmissionRecord, err error)
 	// Reopen the original brief for a change in the user's workspace. Reading this
 	// way does not mark it as opened by the Architect.
 	ReadSubmittedBrief(context.Context, *ReadSubmittedBriefPayload) (res *SubmittedBrief, err error)
-	// Wake the Architect for a change the user already saved. Highbay starts a
-	// missing managed Architect with the current project preference or notifies
-	// the existing Architect. Repeating this action can send another notice for
-	// the same change without changing its brief or its project preferences.
+	// Wake the Architect for a change the user already saved, or retry an
+	// unconfirmed wake. For a request queued during repository setup, Highbay
+	// sends only after the current baseline passes. A confirmed or active
+	// notification for that request is reused.
 	SendBriefToArchitect(context.Context, *SendBriefToArchitectPayload) (err error)
 	// Save the user's request directly from an Architect coding session and return
 	// the state of first-use repository setup. Reusing the same words in the same
@@ -754,7 +759,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [94]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "configure_workspace_adoption", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [95]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "configure_workspace_adoption", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1082,6 +1087,15 @@ type BriefAttachmentInfo struct {
 	MediaType string
 	// Number of bytes saved for the file.
 	SizeBytes int64
+}
+
+// Highbay's notification of the Architect for a saved request made against an
+// existing repository.
+type BriefDelivery struct {
+	// Observed repository commit for which the owner requested design.
+	Commit RepositoryCommit
+	// Notification progress. Retry means the server could not confirm delivery.
+	State string
 }
 
 // The Architect's initial scope and outcomes for a submitted brief. The person
@@ -2160,6 +2174,8 @@ type DesigningChange struct {
 	SubmittedAt string
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string
+	// Notification state when design was requested after a repository baseline.
+	Delivery *BriefDelivery
 }
 
 // DiffPayload is the payload type of the highbay service diff method.
@@ -3187,8 +3203,6 @@ type RepositoryFinding struct {
 type RepositoryInspection struct {
 	// Kind of workspace Highbay observed.
 	Class string
-	// Physical workspace directory the server inspected.
-	Directory string
 	// Tree from which the observed class was determined.
 	Source string
 	// Commit inspected when the repository has a committed HEAD.
@@ -3542,6 +3556,25 @@ type StartLiveTargetPayload struct {
 	ChangeID string
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit string
+}
+
+// StartRepositoryBriefPayload is the payload type of the highbay service
+// start_repository_brief method.
+type StartRepositoryBriefPayload struct {
+	// Browser-generated UUID kept with the draft until the save is confirmed.
+	SubmissionKey string
+	// The person's words describing the change.
+	Brief string
+	// Files supplied with the brief, or an empty list.
+	Attachments []*TeamMessageAttachment
+	// Launch settings for a missing managed Architect. Omit to use the project's
+	// current choice.
+	ArchitectChoice *RoleAgentChoice
+	// Settings for the Skeptic's next launch. Omit to keep the project's current
+	// choice.
+	SkepticChoice *RoleAgentChoice
+	// Exact Go commit shown in the browser workspace.
+	Commit RepositoryCommit
 }
 
 // StartTeamAgentsPayload is the payload type of the highbay service
@@ -4508,17 +4541,17 @@ type StudioWireResponse struct {
 // SubmitBriefPayload is the payload type of the highbay service submit_brief
 // method.
 type SubmitBriefPayload struct {
-	// Browser-generated UUID kept with this draft until the save is confirmed.
+	// Browser-generated UUID kept with the draft until the save is confirmed.
 	SubmissionKey string
 	// The person's words describing the change.
 	Brief string
-	// Files supplied with the brief, or an empty list when there are none.
+	// Files supplied with the brief, or an empty list.
 	Attachments []*TeamMessageAttachment
 	// Launch settings for a missing managed Architect. Omit to use the project's
-	// current choice. An already running Architect keeps its settings.
+	// current choice.
 	ArchitectChoice *RoleAgentChoice
-	// Settings for Highbay to use on the Skeptic's next launch when there is a
-	// proposal to review. Omit to keep the project's current choice.
+	// Settings for the Skeptic's next launch. Omit to keep the project's current
+	// choice.
 	SkepticChoice *RoleAgentChoice
 }
 
@@ -4579,6 +4612,9 @@ type SubmittedBrief struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomes
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *BriefDelivery
 }
 
 // TakeDesignUpdatePayload is the payload type of the highbay service
@@ -5449,6 +5485,8 @@ type WorkspaceChange struct {
 	Summary string
 	// Current stage of the saved change.
 	State string
+	// Notification state for a request saved during repository setup.
+	Delivery *BriefDelivery
 }
 
 // A saved Design update awaiting the person's input on the current proposal.
@@ -6790,6 +6828,36 @@ func validatejsonBriefAttachmentInfoTransport(value *jsonBriefAttachmentInfoTran
 	}
 	if value.SizeBytes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", "body"))
+	}
+	return err
+}
+
+// jsonBriefDeliveryTransport stores JSON fields until they have been validated.
+type jsonBriefDeliveryTransport struct {
+	// Observed repository commit for which the owner requested design.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Notification progress. Retry means the server could not confirm delivery.
+	State *string `json:"state"`
+}
+
+// validatejsonBriefDeliveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefDeliveryTransport(value *jsonBriefDeliveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"queued", "sending", "sent", "retry"}))
+		}
 	}
 	return err
 }
@@ -9773,6 +9841,8 @@ type jsonDesigningChangeTransport struct {
 	SubmittedAt *string `json:"submitted_at"`
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string `json:"architect_read_at,omitempty"`
+	// Notification state when design was requested after a repository baseline.
+	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
 }
 
 // validatejsonDesigningChangeTransport checks decoded JSON before it becomes a service value.
@@ -9794,6 +9864,11 @@ func validatejsonDesigningChangeTransport(value *jsonDesigningChangeTransport) (
 	}
 	if value.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *value.ArchitectReadAt, goa.FormatDateTime))
+	}
+	if value.Delivery != nil {
+		if err2 := validatejsonBriefDeliveryTransport(value.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -12189,8 +12264,6 @@ func validatejsonRepositoryFindingTransport(value *jsonRepositoryFindingTranspor
 type jsonRepositoryInspectionTransport struct {
 	// Kind of workspace Highbay observed.
 	Class *string `json:"class"`
-	// Physical workspace directory the server inspected.
-	Directory *string `json:"directory"`
 	// Tree from which the observed class was determined.
 	Source *string `json:"source"`
 	// Commit inspected when the repository has a committed HEAD.
@@ -12213,9 +12286,6 @@ func validatejsonRepositoryInspectionTransport(value *jsonRepositoryInspectionTr
 	}
 	if value.Class == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
-	}
-	if value.Directory == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("directory", "body"))
 	}
 	if value.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
@@ -15994,6 +16064,9 @@ type jsonSubmittedBriefTransport struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *jsonBriefOutcomesTransport `json:"outcomes,omitempty"`
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
 }
 
 // validatejsonSubmittedBriefTransport checks decoded JSON before it becomes a service value.
@@ -16028,6 +16101,11 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 	}
 	if value.Outcomes != nil {
 		if err2 := validatejsonBriefOutcomesTransport(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Delivery != nil {
+		if err2 := validatejsonBriefDeliveryTransport(value.Delivery); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -18660,6 +18738,8 @@ type jsonWorkspaceChangeTransport struct {
 	Summary *string `json:"summary"`
 	// Current stage of the saved change.
 	State *string `json:"state"`
+	// Notification state for a request saved during repository setup.
+	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
 }
 
 // validatejsonWorkspaceChangeTransport checks decoded JSON before it becomes a service value.
@@ -18679,6 +18759,11 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 	if value.State != nil {
 		if !(*value.State == "brief_saved" || *value.State == "reading" || *value.State == "proposal") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"brief_saved", "reading", "proposal"}))
+		}
+	}
+	if value.Delivery != nil {
+		if err2 := validatejsonBriefDeliveryTransport(value.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -19845,6 +19930,15 @@ func validateBranchCommitOriginal(value *BranchCommit) (err error) {
 	return err
 }
 
+// validateBriefDeliveryOriginal checks the original typed value before JSON conversion.
+func validateBriefDeliveryOriginal(value *BriefDelivery) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if !(value.State == "queued" || value.State == "sending" || value.State == "sent" || value.State == "retry") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"queued", "sending", "sent", "retry"}))
+	}
+	return err
+}
+
 // validateBriefSubmissionRecordOriginal checks the original typed value before JSON conversion.
 func validateBriefSubmissionRecordOriginal(value *BriefSubmissionRecord) (err error) {
 	if value.Submission.Kind() == "" {
@@ -19879,6 +19973,11 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 	}
 	if value.Outcomes != nil {
 		if err2 := validateBriefOutcomesOriginal(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Delivery != nil {
+		if err2 := validateBriefDeliveryOriginal(value.Delivery); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -21454,6 +21553,11 @@ func validateDesigningChangeOriginal(value *DesigningChange) (err error) {
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.submitted_at", value.SubmittedAt, goa.FormatDateTime))
 	if value.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("value.architect_read_at", *value.ArchitectReadAt, goa.FormatDateTime))
+	}
+	if value.Delivery != nil {
+		if err2 := validateBriefDeliveryOriginal(value.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -24370,6 +24474,11 @@ func validateWorkspaceVerdictOriginal(value *WorkspaceVerdict) (err error) {
 func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 	if !(value.State == "brief_saved" || value.State == "reading" || value.State == "proposal") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"brief_saved", "reading", "proposal"}))
+	}
+	if value.Delivery != nil {
+		if err2 := validateBriefDeliveryOriginal(value.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -31707,6 +31816,94 @@ func DecodeBriefAttachmentInfo(data []byte) (out *BriefAttachmentInfo, err error
 	return out, nil
 }
 
+// EncodeBriefDelivery turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefDelivery(in *BriefDelivery) ([]byte, error) {
+	if err := checkBriefDeliveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefDelivery JSON: %w", err)
+	}
+	if err := validateBriefDeliveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefDelivery value: %w", err)
+	}
+	var body *jsonBriefDeliveryTransport
+	{
+		body = &jsonBriefDeliveryTransport{
+			State: &in.State,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonBriefDeliveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefDelivery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefDelivery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefDeliveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefDeliveryValue(in *BriefDelivery) error {
+	if err := checkBriefDeliveryValue(in); err != nil {
+		return fmt.Errorf("validate BriefDelivery value: %w", err)
+	}
+	if err := validateBriefDeliveryOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefDelivery value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefDelivery")
+	}
+
+	var body *jsonBriefDeliveryTransport
+	{
+		body = &jsonBriefDeliveryTransport{
+			State: &in.State,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonBriefDeliveryTransport(body); err != nil {
+		return fmt.Errorf("validate BriefDelivery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefDelivery checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefDelivery(data []byte) (out *BriefDelivery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefDelivery JSON: %w", err)
+	}
+	if err := validateBriefDeliveryJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefDelivery JSON: %w", err)
+	}
+	var body *jsonBriefDeliveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefDelivery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefDelivery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefDelivery JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefDeliveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefDelivery JSON: %w", err)
+	}
+	{
+		out = &BriefDelivery{
+			Commit: RepositoryCommit(*body.Commit),
+			State:  *body.State,
+		}
+	}
+	return out, nil
+}
+
 // EncodeBriefDesignDirection turns a service value into JSON using the field names in the Goa design.
 func EncodeBriefDesignDirection(in *BriefDesignDirection) ([]byte, error) {
 	if err := checkBriefDesignDirectionValue(in); err != nil {
@@ -38722,6 +38919,9 @@ func EncodeDesigningChange(in *DesigningChange) ([]byte, error) {
 			SubmittedAt:     &in.SubmittedAt,
 			ArchitectReadAt: in.ArchitectReadAt,
 		}
+		if in.Delivery != nil {
+			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport2(in.Delivery)
+		}
 	}
 	if err := validatejsonDesigningChangeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate DesigningChange JSON: %w", err)
@@ -38755,6 +38955,9 @@ func ValidateDesigningChangeValue(in *DesigningChange) error {
 			Summary:         &in.Summary,
 			SubmittedAt:     &in.SubmittedAt,
 			ArchitectReadAt: in.ArchitectReadAt,
+		}
+		if in.Delivery != nil {
+			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport2(in.Delivery)
 		}
 	}
 	if err := validatejsonDesigningChangeTransport(body); err != nil {
@@ -38793,6 +38996,9 @@ func DecodeDesigningChange(data []byte) (out *DesigningChange, err error) {
 			Summary:         *body.Summary,
 			SubmittedAt:     *body.SubmittedAt,
 			ArchitectReadAt: body.ArchitectReadAt,
+		}
+		if body.Delivery != nil {
+			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
 		}
 	}
 	return out, nil
@@ -45179,7 +45385,6 @@ func EncodeRepositoryInspection(in *RepositoryInspection) ([]byte, error) {
 	{
 		body = &jsonRepositoryInspectionTransport{
 			Class:      &in.Class,
-			Directory:  &in.Directory,
 			Source:     &in.Source,
 			Dirty:      &in.Dirty,
 			ModulePath: in.ModulePath,
@@ -45230,7 +45435,6 @@ func ValidateRepositoryInspectionValue(in *RepositoryInspection) error {
 	{
 		body = &jsonRepositoryInspectionTransport{
 			Class:      &in.Class,
-			Directory:  &in.Directory,
 			Source:     &in.Source,
 			Dirty:      &in.Dirty,
 			ModulePath: in.ModulePath,
@@ -45285,7 +45489,6 @@ func DecodeRepositoryInspection(data []byte) (out *RepositoryInspection, err err
 	{
 		out = &RepositoryInspection{
 			Class:      *body.Class,
-			Directory:  *body.Directory,
 			Source:     *body.Source,
 			Dirty:      *body.Dirty,
 			ModulePath: body.ModulePath,
@@ -54051,6 +54254,9 @@ func EncodeSubmittedBrief(in *SubmittedBrief) ([]byte, error) {
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport2(in.Outcomes)
 		}
+		if in.Delivery != nil {
+			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
+		}
 	}
 	if err := validatejsonSubmittedBriefTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SubmittedBrief JSON: %w", err)
@@ -54095,6 +54301,9 @@ func ValidateSubmittedBriefValue(in *SubmittedBrief) error {
 		}
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport2(in.Outcomes)
+		}
+		if in.Delivery != nil {
+			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
 		}
 	}
 	if err := validatejsonSubmittedBriefTransport(body); err != nil {
@@ -54144,6 +54353,9 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 		}
 		if body.Outcomes != nil {
 			out.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(body.Outcomes)
+		}
+		if body.Delivery != nil {
+			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
 		}
 	}
 	return out, nil
@@ -60873,6 +61085,9 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 			Summary:  &in.Summary,
 			State:    &in.State,
 		}
+		if in.Delivery != nil {
+			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(in.Delivery)
+		}
 	}
 	if err := validatejsonWorkspaceChangeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate WorkspaceChange JSON: %w", err)
@@ -60905,6 +61120,9 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 			ChangeID: &in.ChangeID,
 			Summary:  &in.Summary,
 			State:    &in.State,
+		}
+		if in.Delivery != nil {
+			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(in.Delivery)
 		}
 	}
 	if err := validatejsonWorkspaceChangeTransport(body); err != nil {
@@ -60942,6 +61160,9 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 			ChangeID: *body.ChangeID,
 			Summary:  *body.Summary,
 			State:    *body.State,
+		}
+		if body.Delivery != nil {
+			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
 		}
 	}
 	return out, nil
@@ -62050,6 +62271,15 @@ func decodeBriefAttachmentInfoTransportToBriefAttachmentInfo(v *jsonBriefAttachm
 	return res
 }
 
+func decodeBriefDeliveryTransportToBriefDelivery(v *jsonBriefDeliveryTransport) *BriefDelivery {
+	res := &BriefDelivery{
+		Commit: RepositoryCommit(*v.Commit),
+		State:  *v.State,
+	}
+
+	return res
+}
+
 func decodeBriefDesignDirectionTransportToBriefDesignDirection(v *jsonBriefDesignDirectionTransport) *BriefDesignDirection {
 	res := &BriefDesignDirection{
 		SystemScope: *v.SystemScope,
@@ -62923,6 +63153,9 @@ func decodeDesigningChangeTransportToDesigningChange(v *jsonDesigningChangeTrans
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
+	}
 
 	return res
 }
@@ -63465,7 +63698,6 @@ func decodeRepositoryFindingTransportToRepositoryFinding(v *jsonRepositoryFindin
 func decodeRepositoryInspectionTransportToRepositoryInspection(v *jsonRepositoryInspectionTransport) *RepositoryInspection {
 	res := &RepositoryInspection{
 		Class:      *v.Class,
-		Directory:  *v.Directory,
 		Source:     *v.Source,
 		Dirty:      *v.Dirty,
 		ModulePath: v.ModulePath,
@@ -64723,6 +64955,9 @@ func decodeSubmittedBriefTransportToSubmittedBrief(v *jsonSubmittedBriefTranspor
 	if v.Outcomes != nil {
 		res.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(v.Outcomes)
 	}
+	if v.Delivery != nil {
+		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
+	}
 
 	return res
 }
@@ -65491,6 +65726,9 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 		Summary:  *v.Summary,
 		State:    *v.State,
 	}
+	if v.Delivery != nil {
+		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
+	}
 
 	return res
 }
@@ -65715,6 +65953,36 @@ func encodeBriefAttachmentInfoToBriefAttachmentInfoTransport(v *BriefAttachmentI
 	}
 	sizeBytes := briefAttachmentInfoInt64Transport(v.SizeBytes)
 	res.SizeBytes = &sizeBytes
+
+	return res
+}
+
+func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *jsonBriefDeliveryTransport {
+	res := &jsonBriefDeliveryTransport{
+		State: &v.State,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBriefDeliveryToBriefDeliveryTransport2(v *BriefDelivery) *jsonBriefDeliveryTransport {
+	res := &jsonBriefDeliveryTransport{
+		State: &v.State,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBriefDeliveryToBriefDeliveryTransport3(v *BriefDelivery) *jsonBriefDeliveryTransport {
+	res := &jsonBriefDeliveryTransport{
+		State: &v.State,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -66777,6 +67045,9 @@ func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *jsonDe
 		SubmittedAt:     &v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport2(v.Delivery)
+	}
 
 	return res
 }
@@ -67476,7 +67747,6 @@ func encodeRepositoryFindingToRepositoryFindingTransport(v *RepositoryFinding) *
 func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInspection) *jsonRepositoryInspectionTransport {
 	res := &jsonRepositoryInspectionTransport{
 		Class:      &v.Class,
-		Directory:  &v.Directory,
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
@@ -69667,6 +69937,9 @@ func encodeSubmittedBriefToSubmittedBriefTransport(v *SubmittedBrief) *jsonSubmi
 	if v.Outcomes != nil {
 		res.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport2(v.Outcomes)
 	}
+	if v.Delivery != nil {
+		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(v.Delivery)
+	}
 
 	return res
 }
@@ -70611,6 +70884,9 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 		ChangeID: &v.ChangeID,
 		Summary:  &v.Summary,
 		State:    &v.State,
+	}
+	if v.Delivery != nil {
+		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(v.Delivery)
 	}
 
 	return res
@@ -71746,13 +72022,6 @@ func validateArchitectBriefJSONValue9(path string, value any, description string
 			); err != nil {
 				return err
 			}
-		case "directory":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Physical workspace directory the server inspected.",
-			); err != nil {
-				return err
-			}
 		case "dirty":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -71792,7 +72061,6 @@ func validateArchitectBriefJSONValue9(path string, value any, description string
 			return unknownJSONFieldError(path, key, []string{
 				"class",
 				"commit",
-				"directory",
 				"dirty",
 				"findings",
 				"main_packages",
@@ -72961,6 +73229,50 @@ func validateBriefAttachmentInfoJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateBriefDeliveryJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefDeliveryJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Observed repository commit for which the owner requested design.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Notification progress. Retry means the server could not confirm delivery.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
 // validateBriefSubmissionRecordJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBriefSubmissionRecordJSONValue(path string, value any, description string) error {
 	field := path
@@ -73081,6 +73393,13 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 			); err != nil {
 				return err
 			}
+		case "delivery":
+			if err := validateBriefDeliveryJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Notification state when the owner asked Highbay to start design after a repository baseline.",
+			); err != nil {
+				return err
+			}
 		case "outcomes":
 			if err := validateArchitectBriefJSONValue15(
 				generatedJSONChildPath(path, key, false),
@@ -73101,6 +73420,7 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 				"attachments",
 				"brief",
 				"change_id",
+				"delivery",
 				"outcomes",
 				"submitted_at",
 			})
@@ -80294,6 +80614,13 @@ func validateChangeListJSONValue5(path string, value any, description string) er
 			); err != nil {
 				return err
 			}
+		case "delivery":
+			if err := validateBriefDeliveryJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Notification state when design was requested after a repository baseline.",
+			); err != nil {
+				return err
+			}
 		case "submitted_at":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -80312,6 +80639,7 @@ func validateChangeListJSONValue5(path string, value any, description string) er
 			return unknownJSONFieldError(path, key, []string{
 				"architect_read_at",
 				"change_id",
+				"delivery",
 				"submitted_at",
 				"summary",
 			})
@@ -93963,6 +94291,13 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "delivery":
+			if err := validateBriefDeliveryJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Notification state for a request saved during repository setup.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -93980,6 +94315,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"delivery",
 				"state",
 				"summary",
 			})
@@ -95284,9 +95620,6 @@ func checkArchitectBriefRepositoryInspectionValue(in *RepositoryInspection, fiel
 		if !utf8.ValidString(string(in.Class)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "class", false))
 		}
-		if !utf8.ValidString(string(in.Directory)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "directory", false))
-		}
 		if !utf8.ValidString(string(in.Source)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "source", false))
 		}
@@ -95826,6 +96159,39 @@ func checkBriefAttachmentInfoBriefAttachmentInfoValue(in *BriefAttachmentInfo, f
 	return nil
 }
 
+// checkBriefDeliveryValue checks text and cycles before conversion.
+func checkBriefDeliveryValue(in *BriefDelivery) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkBriefDeliveryBriefDeliveryValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkBriefDeliveryBriefDeliveryValue checks one generated value on the active path.
+func checkBriefDeliveryBriefDeliveryValue(in *BriefDelivery, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if err := checkAdoptionChoiceRepositoryCommitValue(in.Commit, generatedJSONChildPath(field, "commit", false), active); err != nil {
+			return err
+		}
+		if !utf8.ValidString(string(in.State)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
+		}
+	}
+	return nil
+}
+
 // checkBriefDesignDirectionValue checks text and cycles before conversion.
 func checkBriefDesignDirectionValue(in *BriefDesignDirection) error {
 	if in == nil {
@@ -95934,6 +96300,9 @@ func checkBriefSubmissionRecordSubmittedBriefValue(in *SubmittedBrief, field str
 			}
 		}
 		if err := checkArchitectBriefBriefOutcomesValue(in.Outcomes, generatedJSONChildPath(field, "outcomes", false), active); err != nil {
+			return err
+		}
+		if err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, generatedJSONChildPath(field, "delivery", false), active); err != nil {
 			return err
 		}
 	}
@@ -99215,6 +99584,9 @@ func checkChangeListDesigningChangeValue(in *DesigningChange, field string, acti
 			if !utf8.ValidString(string(*in.ArchitectReadAt)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "architect_read_at", false))
 			}
+		}
+		if err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, generatedJSONChildPath(field, "delivery", false), active); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -107033,6 +107405,9 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, field string,
 		}
 		if !utf8.ValidString(string(in.State)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
+		}
+		if err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, generatedJSONChildPath(field, "delivery", false), active); err != nil {
+			return err
 		}
 	}
 	return nil

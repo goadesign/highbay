@@ -30,6 +30,13 @@ func (c *ControlPlane) RunBaselineCheck(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
+	return c.runBaselineCheck(ctx, p.Commit)
+}
+
+// runBaselineCheck starts or reuses a check for an authorized repository commit.
+func (c *ControlPlane) runBaselineCheck(
+	ctx context.Context, commit genhighbay.RepositoryCommit,
+) (*genhighbay.BaselineCheck, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	if c.checker == nil || c.checkWorkDir == "" {
@@ -42,7 +49,7 @@ func (c *ControlPlane) RunBaselineCheck(
 	if err != nil {
 		return nil, err
 	}
-	if err := validateAdoptionCommit(insp, target, p.Commit); err != nil {
+	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return nil, err
 	}
 	c.mu.Lock()
@@ -55,9 +62,11 @@ func (c *ControlPlane) RunBaselineCheck(
 		return nil, err
 	}
 	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
-	if saved.BaselineTarget == target && (state.Next == "wait_for_baseline" ||
-		state.Next == "send_request" || state.Next == "fix_tests") {
-		return state.Baseline, nil
+	if saved.BaselineTarget == target && state.Baseline != nil {
+		switch state.Baseline.State {
+		case "running", "passed", "tests_failed":
+			return state.Baseline, nil
+		}
 	}
 	if state.Next != "run_baseline" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
@@ -87,6 +96,7 @@ func (c *ControlPlane) finishBaselineCheck(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) {
 	defer c.checkOps.Done()
+	deliveryCtx := ctx
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.run_baseline_check",
@@ -99,23 +109,30 @@ func (c *ControlPlane) finishBaselineCheck(
 			outcome.State = "interrupted"
 		}
 	}
+	if err := c.saveBaselineOutcome(accepted, outcome); err != nil {
+		otel.Handle(err)
+		return
+	}
+	if outcome.State == "passed" {
+		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
+	}
+}
+
+// saveBaselineOutcome settles the check before any Architect can be notified.
+func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, outcome *baselineOutcome) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	defer func() { c.activeAdoptionBaseline = "" }()
-	saved, readErr := c.cards.loadAdoption()
-	if readErr != nil {
-		otel.Handle(readErr)
-		return
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
 	}
 	if saved.Baseline == nil || saved.Baseline.OpID != accepted.OpID {
-		otel.Handle(errors.New("baseline operation lost its saved identity"))
-		return
+		return errors.New("baseline operation lost its saved identity")
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	saved.Baseline = &accepted
-	if err := c.cards.saveAdoption(saved); err != nil {
-		otel.Handle(err)
-	}
+	return c.cards.saveAdoption(saved)
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.

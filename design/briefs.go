@@ -51,7 +51,18 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
 	Attribute("architect_read_at", String, "When the Architect first opened the brief. Absent until that read succeeds.", func() { Format(FormatDateTime) })
 	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
+	Attribute("delivery", BriefDelivery, "Notification state when the owner asked Highbay to start design after a repository baseline.")
 	Required("change_id", "brief", "attachments", "submitted_at")
+})
+
+// BriefDelivery reports whether the Architect was notified about a queued request.
+var BriefDelivery = Type("BriefDelivery", func() {
+	Description("Highbay's notification of the Architect for a saved request made against an existing repository.")
+	Attribute("commit", RepositoryCommit, "Observed repository commit for which the owner requested design.")
+	Attribute("state", String, "Notification progress. Retry means the server could not confirm delivery.", func() {
+		Enum("queued", "sending", "sent", "retry")
+	})
+	Required("commit", "state")
 })
 
 // DesigningChange reports a saved brief that has no evaluated proposal yet.
@@ -61,6 +72,7 @@ var DesigningChange = Type("DesigningChange", func() {
 	Attribute("summary", String, "An excerpt of the submitted brief for choosing a change from the list.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
 	Attribute("architect_read_at", String, "When the Architect first opened the brief. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("delivery", BriefDelivery, "Notification state when design was requested after a repository baseline.")
 	Required("change_id", "summary", "submitted_at")
 })
 
@@ -112,12 +124,7 @@ func briefMethods() {
 	Method("submit_brief", func() {
 		Description("Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.")
 		Payload(func() {
-			Attribute("submission_key", String, "Browser-generated UUID kept with this draft until the save is confirmed.", func() { Format(FormatUUID) })
-			Attribute("brief", String, "The person's words describing the change.", func() { Pattern(nonBlank) })
-			Attribute("attachments", ArrayOf(TeamMessageAttachment), "Files supplied with the brief, or an empty list when there are none.", func() { MaxLength(5) })
-			Attribute("architect_choice", RoleAgentChoice, "Launch settings for a missing managed Architect. Omit to use the project's current choice. An already running Architect keeps its settings.")
-			Attribute("skeptic_choice", RoleAgentChoice, "Settings for Highbay to use on the Skeptic's next launch when there is a proposal to review. Omit to keep the project's current choice.")
-			Required("submission_key", "brief", "attachments")
+			briefSubmissionFields()
 		})
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "This submission key already saved different words or files.")
@@ -129,6 +136,29 @@ func briefMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("start_repository_brief", func() {
+		Description("Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.")
+		Payload(func() {
+			briefSubmissionFields()
+			Attribute("commit", RepositoryCommit, "Exact Go commit shown in the browser workspace.")
+			Required("commit")
+		})
+		Result(SubmittedBrief)
+		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
+		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design.")
+		Error("team_unavailable", ErrorResult, "Highbay could not save the supplied design role preferences.")
+		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/briefs")
+			Response(StatusAccepted)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
+			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("recover_brief_submission", func() {
@@ -158,7 +188,7 @@ func briefMethods() {
 		})
 	})
 	Method("send_brief_to_architect", func() {
-		Description("Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.")
+		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.")
 		Payload(func() {
 			Attribute("change_id", String, "Server-issued change identifier.", func() { MinLength(1) })
 			Required("change_id")
@@ -221,4 +251,19 @@ func briefMethods() {
 			Response("conflict", StatusConflict)
 		})
 	})
+}
+
+// briefSubmissionFields defines the original words, files, and role choices
+// accepted when the browser submits a brief in either workspace workflow.
+func briefSubmissionFields() {
+	Attribute("submission_key", String, "Browser-generated UUID kept with the draft until the save is confirmed.", func() {
+		Format(FormatUUID)
+	})
+	Attribute("brief", String, "The person's words describing the change.", func() { Pattern(nonBlank) })
+	Attribute("attachments", ArrayOf(TeamMessageAttachment), "Files supplied with the brief, or an empty list.", func() {
+		MaxLength(5)
+	})
+	Attribute("architect_choice", RoleAgentChoice, "Launch settings for a missing managed Architect. Omit to use the project's current choice.")
+	Attribute("skeptic_choice", RoleAgentChoice, "Settings for the Skeptic's next launch. Omit to keep the project's current choice.")
+	Required("submission_key", "brief", "attachments")
 }

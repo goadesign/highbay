@@ -1737,6 +1737,13 @@ type (
 		// Result or recovery instructions after the operation ends.
 		Message *string
 	}
+	// BriefDelivery is a nested type used by the generated JSON contract.
+	BriefDelivery = struct {
+		// Observed repository commit for which the owner requested design.
+		Commit RepositoryCommit
+		// Notification progress. Retry means the server could not confirm delivery.
+		State string
+	}
 	// BriefDesignDirection is a nested type used by the generated JSON contract.
 	BriefDesignDirection = struct {
 		// One sentence about what the system in this project is responsible for.
@@ -2327,6 +2334,8 @@ type (
 		SubmittedAt string
 		// When the Architect first opened the brief. Absent until that read succeeds.
 		ArchitectReadAt *string
+		// Notification state when design was requested after a repository baseline.
+		Delivery *BriefDelivery
 	}
 	// DraftCorrection is a nested type used by the generated JSON contract.
 	DraftCorrection = struct {
@@ -2622,8 +2631,6 @@ type (
 	RepositoryInspection = struct {
 		// Kind of workspace Highbay observed.
 		Class string
-		// Physical workspace directory the server inspected.
-		Directory string
 		// Tree from which the observed class was determined.
 		Source string
 		// Commit inspected when the repository has a committed HEAD.

@@ -3862,11 +3862,6 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Kind of workspace Highbay observed.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("directory")},
-		JSONType:    "string",
-		Description: "Physical workspace directory the server inspected.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("source")},
 		JSONType:    "string",
 		Description: "Tree from which the observed class was determined.",
@@ -8239,11 +8234,6 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("class")},
 		JSONType:    "string",
 		Description: "Kind of workspace Highbay observed.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("directory")},
-		JSONType:    "string",
-		Description: "Physical workspace directory the server inspected.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("source")},
@@ -19143,6 +19133,21 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("architect_read_at")},
 		JSONType:    "string",
 		Description: "When the Architect first opened the brief. Absent until that read succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery")},
+		JSONType:    "object",
+		Description: "Notification state when design was requested after a repository baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Observed repository commit for which the owner requested design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Notification progress. Retry means the server could not confirm delivery.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
@@ -47533,6 +47538,13 @@ func validateListChangesResultDesigningChangeTransportJSONValue(path string, val
 			); err != nil {
 				return err
 			}
+		case "delivery":
+			if err := validateListChangesResultBriefDeliveryTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Notification state when design was requested after a repository baseline.",
+			); err != nil {
+				return err
+			}
 		case "submitted_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -47551,8 +47563,53 @@ func validateListChangesResultDesigningChangeTransportJSONValue(path string, val
 			return unknownJSONFieldError(path, key, []string{
 				"architect_read_at",
 				"change_id",
+				"delivery",
 				"submitted_at",
 				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultBriefDeliveryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Observed repository commit for which the owner requested design.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Notification progress. Retry means the server could not confirm delivery.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"state",
 			})
 		}
 	}
@@ -47970,13 +48027,6 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
-		case "directory":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Physical workspace directory the server inspected.",
-			); err != nil {
-				return err
-			}
 		case "dirty":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48016,7 +48066,6 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			return unknownJSONFieldError(path, key, []string{
 				"class",
 				"commit",
-				"directory",
 				"dirty",
 				"findings",
 				"main_packages",
@@ -57632,7 +57681,6 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.RepositoryInspectionTransport) *RepositoryInspection {
 	res := &RepositoryInspection{
 		Class:      *v.Class,
-		Directory:  *v.Directory,
 		Source:     *v.Source,
 		Dirty:      *v.Dirty,
 		ModulePath: v.ModulePath,
@@ -57733,7 +57781,6 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInspection) *toolhttp.RepositoryInspectionTransport {
 	res := &toolhttp.RepositoryInspectionTransport{
 		Class:      &v.Class,
-		Directory:  &v.Directory,
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
@@ -61259,6 +61306,17 @@ func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChange
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
+	}
+
+	return res
+}
+func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransport) *BriefDelivery {
+	res := &BriefDelivery{
+		Commit: RepositoryCommit(*v.Commit),
+		State:  *v.State,
+	}
 
 	return res
 }
@@ -61293,6 +61351,18 @@ func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *toolht
 		SubmittedAt:     &v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(v.Delivery)
+	}
+
+	return res
+}
+func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.BriefDeliveryTransport {
+	res := &toolhttp.BriefDeliveryTransport{
+		State: &v.State,
+	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }

@@ -614,6 +614,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_workspace", http.MethodGet, "/workspace/overview", ""},
 		{"configure_workspace_adoption", http.MethodPut, "/workspace/adoption", fmt.Sprintf(`{"commit":%q,"service":{"type":"new_service","value":{}}}`, commit)},
 		{"run_baseline_check", http.MethodPost, "/workspace/adoption/baseline", fmt.Sprintf(`{"commit":%q}`, commit)},
+		{"start_repository_brief", http.MethodPost, "/workspace/adoption/briefs", fmt.Sprintf(`{"commit":%q,"submission_key":"f9b87caf-a561-4d87-ae8b-881ecd819368","brief":"Add a history page","attachments":[]}`, commit)},
 		{"wait_for_changes", "GET", "/change-updates?since=version", ""},
 		{"get_build", "GET", "/changes/change/build", ""},
 		{"get_test_findings", "GET", "/changes/change/build/findings", ""},

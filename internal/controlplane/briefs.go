@@ -29,7 +29,7 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 	}
 	key := strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(principal.ID, "browser", key, 0)
-	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p)
+	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +81,19 @@ func (c *ControlPlane) SendBriefToArchitect(
 	brief, err := c.readOwnedBrief(ctx, p.ChangeID)
 	if err != nil {
 		return err
+	}
+	if brief.Delivery != nil {
+		if brief.Delivery.State == "sent" || brief.Delivery.State == "sending" {
+			return nil
+		}
+		adoption, err := c.readWorkspaceAdoption(ctx)
+		if err != nil {
+			return err
+		}
+		if !adoptionReady(adoption) {
+			return adoptionNotReady()
+		}
+		return c.deliverRepositoryBrief(ctx, brief.ChangeID, adoption, true)
 	}
 	return c.wakeArchitect(ctx, brief.ChangeID)
 }
@@ -233,6 +246,7 @@ func (c *ControlPlane) RecordBriefOutcomes(
 // acceptBrowserBrief validates a replay against the immutable request under the store lock.
 func (c *ControlPlane) acceptBrowserBrief(
 	ctx context.Context, owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
+	delivery *genhighbay.BriefDelivery, admit func() error,
 ) (briefRecord, bool, error) {
 	attachments := briefAttachmentInfo(p.Attachments)
 	choices := make(map[string]*genhighbay.RoleAgentChoice, 2)
@@ -251,14 +265,20 @@ func (c *ControlPlane) acceptBrowserBrief(
 	}
 	if found {
 		if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != p.Brief ||
-			!slices.Equal(brief.Attachments, attachments) {
+			!slices.Equal(brief.Attachments, attachments) || !sameDeliveryCommit(brief.Delivery, delivery) {
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
 		}
 		return brief, false, nil
 	}
+	if admit != nil {
+		if err := admit(); err != nil {
+			return briefRecord{}, false, err
+		}
+	}
 	brief = briefRecord{
 		ChangeID: changeID, Owner: owner, SubmissionKey: key,
 		Brief: p.Brief, Attachments: attachments, SubmittedAt: time.Now().UTC(),
+		Delivery: delivery,
 	}
 	// An accepted brief proves the preferences have been saved. A repeated
 	// submission already returned above and cannot overwrite a newer choice.
@@ -332,8 +352,7 @@ func (c *ControlPlane) checkProposalSourcePrivacy(changeID string, authored map[
 
 // wakeArchitect records delivery separately from the already committed brief.
 func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
+	if _, err := c.ownedTeam(ctx); err != nil {
 		return err
 	}
 	adoption, err := c.readWorkspaceAdoption(ctx)
@@ -343,10 +362,17 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error
 	if !adoptionReady(adoption) {
 		return adoptionNotReady()
 	}
+	return c.notifyArchitect(ctx, changeID, adoption)
+}
+
+// notifyArchitect passes the saved brief ID to the team after the caller authorizes its delivery.
+func (c *ControlPlane) notifyArchitect(
+	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+) error {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
 		trace.WithAttributes(attribute.String("highbay.change_id", changeID)))
 	defer span.End()
-	if err := team.WakeArchitect(ctx, changeID, adoption); err != nil {
+	if err := c.team.Service.WakeArchitect(ctx, changeID, adoption); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
 			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))
@@ -369,7 +395,7 @@ func submittedBrief(brief briefRecord) *genhighbay.SubmittedBrief {
 	return &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
-		Outcomes: brief.Outcomes,
+		Outcomes: brief.Outcomes, Delivery: brief.Delivery,
 	}
 }
 

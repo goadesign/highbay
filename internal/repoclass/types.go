@@ -102,6 +102,9 @@ type (
 		// UncommittedGoMod is true when the working tree has an added or modified
 		// go.mod at Directory relative to HEAD.
 		UncommittedGoMod bool
+		// ChangedPaths lists working-tree changes inside the selected module,
+		// using module-relative slash paths.
+		ChangedPaths []string
 	}
 
 	// ModuleFacts describes the Go module declared by Directory/go.mod.

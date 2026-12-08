@@ -101,6 +101,11 @@ export interface BriefAttachmentInfo {
   size_bytes: number;
 }
 
+export interface BriefDelivery {
+  commit: string;
+  state: "queued" | "sending" | "sent" | "retry";
+}
+
 export interface BriefDesignDirection {
   outcomes: string[];
   source_reads?: BriefSourceRead[];
@@ -503,7 +508,6 @@ export interface RepositoryFinding {
 export interface RepositoryInspection {
   class: "new" | "not_go" | "scan_incomplete" | "go" | "goa_off_path" | "goa_golden_path";
   commit?: string;
-  directory: string;
   dirty: boolean;
   findings: RepositoryFinding[];
   main_packages: string[];
@@ -607,6 +611,15 @@ export interface SkepticRecheck {
   observation: string;
   outcome: "passed" | "failed";
   reviewed_revision: string;
+}
+
+export interface StartRepositoryBriefRequestBody {
+  architect_choice?: RoleAgentChoice;
+  attachments: TeamMessageAttachment[];
+  brief: string;
+  commit: string;
+  skeptic_choice?: RoleAgentChoice;
+  submission_key: string;
 }
 
 export interface StartTeamRoleRequestBody {
@@ -1060,6 +1073,7 @@ export interface SubmittedBrief {
   attachments: BriefAttachmentInfo[];
   brief: string;
   change_id: string;
+  delivery?: BriefDelivery;
   outcomes?: BriefOutcomes;
   submitted_at: string;
 }
@@ -1355,6 +1369,7 @@ export interface WorkspaceAttention {
 
 export interface WorkspaceChange {
   change_id: string;
+  delivery?: BriefDelivery;
   state: "brief_saved" | "reading" | "proposal";
   summary: string;
 }
@@ -1440,6 +1455,8 @@ export type GetWorkspaceRequest = Record<string, never>;
 export type ConfigureWorkspaceAdoptionRequest = AdoptionChoice;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
+
+export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type ReadCheckOutputRequest = ReadCheckOutputPayload;
 
@@ -1607,6 +1624,7 @@ export interface Operations {
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   configure_workspace_adoption: { request: ConfigureWorkspaceAdoptionRequest; result: WorkspaceAdoption; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
@@ -1732,6 +1750,10 @@ function encodeConfigureWorkspaceAdoption(request: ConfigureWorkspaceAdoptionReq
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
+}
+
+function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): EncodedRequest {
+  return { path: "/workspace/adoption/briefs", body: JSON.stringify(request) };
 }
 
 function encodeReadCheckOutput(request: ReadCheckOutputRequest): EncodedRequest {
@@ -2033,6 +2055,10 @@ function decodeRunBaselineCheckFailure(_status: number, value: unknown): value i
   return isServerError(value);
 }
 
+function decodeStartRepositoryBriefFailure(_status: number, value: unknown): value is Operations["start_repository_brief"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeReadCheckOutputFailure(_status: number, value: unknown): value is Operations["read_check_output"]["failure"] {
   return isServerError(value);
 }
@@ -2254,6 +2280,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   configure_workspace_adoption: { method: "PUT", success: 200, encode: encodeConfigureWorkspaceAdoption, decode: isWorkspaceAdoption, decodeFailure: decodeConfigureWorkspaceAdoptionFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+  start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
@@ -2780,6 +2807,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "size_bytes": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefDelivery": {
+    "type": "object",
+    "required": [
+      "commit",
+      "state"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "sending",
+          "sent",
+          "retry"
+        ]
       }
     },
     "additionalProperties": false
@@ -5257,7 +5306,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "class",
-      "directory",
       "source",
       "dirty",
       "main_packages",
@@ -5276,9 +5324,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "commit": {
-        "type": "string"
-      },
-      "directory": {
         "type": "string"
       },
       "dirty": {
@@ -5802,6 +5847,40 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "reviewed_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartRepositoryBriefRequestBody": {
+    "type": "object",
+    "required": [
+      "submission_key",
+      "brief",
+      "attachments",
+      "commit"
+    ],
+    "properties": {
+      "architect_choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
+      },
+      "attachments": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TeamMessageAttachment"
+        }
+      },
+      "brief": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "skeptic_choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
+      },
+      "submission_key": {
+        "type": "string",
+        "format": "uuid"
       }
     },
     "additionalProperties": false
@@ -7681,6 +7760,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "change_id": {
         "type": "string"
+      },
+      "delivery": {
+        "$ref": "#/$defs/BriefDelivery"
       },
       "outcomes": {
         "$ref": "#/$defs/BriefOutcomes"
@@ -9788,6 +9870,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "change_id": {
         "type": "string"
+      },
+      "delivery": {
+        "$ref": "#/$defs/BriefDelivery"
       },
       "state": {
         "type": "string",

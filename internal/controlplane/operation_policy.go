@@ -74,6 +74,7 @@ var operationRoles = map[string][]CallerKind{
 	"wait_for_changes":             {CallerUser},
 	"configure_workspace_adoption": {CallerUser},
 	"run_baseline_check":           {CallerUser},
+	"start_repository_brief":       {CallerUser},
 	"get_team":                     {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
@@ -200,6 +201,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.ConfigureWorkspaceAdoption = wrap("configure_workspace_adoption", e.ConfigureWorkspaceAdoption)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
+	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)
 	e.GetTeam = wrap("get_team", e.GetTeam)
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
 	e.SendTeamMessage = wrap("send_team_message", e.SendTeamMessage)

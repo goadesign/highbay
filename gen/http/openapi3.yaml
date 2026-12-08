@@ -3036,7 +3036,6 @@ paths:
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        directory: Illum officia modi.
                                         dirty: true
                                         findings:
                                             - code: unreadable_go_file
@@ -3109,15 +3108,27 @@ paths:
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 initializing_phase: Ut nulla qui at.
@@ -3671,7 +3682,6 @@ paths:
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        directory: Illum officia modi.
                                         dirty: true
                                         findings:
                                             - code: unreadable_go_file
@@ -3747,9 +3757,15 @@ paths:
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 initializing_phase: Eum soluta architecto facere.
@@ -5763,10 +5779,16 @@ paths:
                                 designing:
                                     - architect_read_at: "2010-05-21T10:00:56Z"
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       submitted_at: "1983-04-13T03:00:13Z"
                                       summary: Et cupiditate.
                                     - architect_read_at: "2010-05-21T10:00:56Z"
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       submitted_at: "1983-04-13T03:00:13Z"
                                       summary: Et cupiditate.
                                 draft_state: story_failed
@@ -13483,7 +13505,6 @@ paths:
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        directory: Illum officia modi.
                                         dirty: true
                                         findings:
                                             - code: unreadable_go_file
@@ -13559,9 +13580,15 @@ paths:
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 initializing_phase: Repudiandae dolor ea.
@@ -19742,7 +19769,6 @@ paths:
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        directory: Illum officia modi.
                                         dirty: true
                                         findings:
                                             - code: unreadable_go_file
@@ -19881,6 +19907,9 @@ paths:
                                       size_bytes: 8133259718293808961
                                 brief: Omnis quo sunt.
                                 change_id: Consequatur sed perspiciatis.
+                                delivery:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    state: retry
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -19989,6 +20018,9 @@ paths:
                                       size_bytes: 8133259718293808961
                                 brief: Sed voluptas in.
                                 change_id: Et porro sint nihil quia eaque cupiditate.
+                                delivery:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    state: retry
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -20078,7 +20110,6 @@ paths:
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        directory: Illum officia modi.
                                         dirty: true
                                         findings:
                                             - code: unreadable_go_file
@@ -20268,7 +20299,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.
+            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -41733,7 +41764,6 @@ paths:
                                 repository:
                                     class: not_go
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    directory: Illum officia modi.
                                     dirty: true
                                     findings:
                                         - code: unreadable_go_file
@@ -41886,6 +41916,171 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/briefs:
+        post:
+            tags:
+                - highbay
+            summary: start_repository_brief highbay
+            description: Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.
+            operationId: highbay#start_repository_brief
+            requestBody:
+                description: Request body for start_repository_brief.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartRepositoryBriefRequestBody'
+                        example:
+                            architect_choice:
+                                client: antigravity
+                                model: Et voluptates occaecati consequatur eos.
+                                program: f
+                                thinking: Sapiente vero ut impedit.
+                                yolo: true
+                            attachments:
+                                - data: djZ4
+                                  media_type: xj9
+                                  name: i76
+                                - data: djZ4
+                                  media_type: xj9
+                                  name: i76
+                                - data: djZ4
+                                  media_type: xj9
+                                  name: i76
+                            brief: "\U0004BB0D"
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            skeptic_choice:
+                                client: antigravity
+                                model: Et voluptates occaecati consequatur eos.
+                                program: f
+                                thinking: Sapiente vero ut impedit.
+                                yolo: true
+                            submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SubmittedBrief'
+                            example:
+                                architect_read_at: "1998-06-26T16:37:37Z"
+                                attachments:
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                brief: Ab magni.
+                                change_id: Fugit sit totam eum repellat.
+                                delivery:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    state: retry
+                                outcomes:
+                                    direction:
+                                        outcomes:
+                                            - 2la
+                                        source_reads:
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                        system_scope: foo
+                                    revision: 9195167714726826265
+                                submitted_at: "1985-08-22T07:11:24Z"
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The observed commit has changed or the submission key already saved different input.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The repository or a supplied agent choice is not ready to begin design.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: |-
+                        team_unavailable: Highbay could not save the supplied design role preferences.
+
+                        unavailable: The project server is shutting down.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                team_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: team_unavailable
+                                        temporary: false
+                                        timeout: false
+                                unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: unavailable
+                                        temporary: false
+                                        timeout: false
     /workspace/check:
         post:
             tags:
@@ -42570,7 +42765,6 @@ paths:
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        directory: Illum officia modi.
                                         dirty: true
                                         findings:
                                             - code: unreadable_go_file
@@ -42623,9 +42817,15 @@ paths:
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - change_id: Amet vitae.
+                                      delivery:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 initializing_phase: Suscipit odit dicta repellendus laborum.
@@ -46656,7 +46856,6 @@ components:
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        directory: Illum officia modi.
                         dirty: true
                         findings:
                             - code: unreadable_go_file
@@ -47212,7 +47411,6 @@ components:
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        directory: Illum officia modi.
                         dirty: true
                         findings:
                             - code: unreadable_go_file
@@ -47280,6 +47478,30 @@ components:
                 - name
                 - media_type
                 - size_bytes
+        BriefDelivery:
+            type: object
+            properties:
+                commit:
+                    type: string
+                    description: Observed repository commit for which the owner requested design.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                state:
+                    type: string
+                    description: Notification progress. Retry means the server could not confirm delivery.
+                    example: retry
+                    enum:
+                        - queued
+                        - sending
+                        - sent
+                        - retry
+            description: Highbay's notification of the Architect for a saved request made against an existing repository.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                state: retry
+            required:
+                - commit
+                - state
         BriefDesignDirection:
             type: object
             properties:
@@ -54737,10 +54959,16 @@ components:
                     example:
                         - architect_read_at: "2010-05-21T10:00:56Z"
                           change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                          delivery:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            state: retry
                           submitted_at: "1983-04-13T03:00:13Z"
                           summary: Et cupiditate.
                         - architect_read_at: "2010-05-21T10:00:56Z"
                           change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                          delivery:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            state: retry
                           submitted_at: "1983-04-13T03:00:13Z"
                           summary: Et cupiditate.
                 draft_state:
@@ -54818,10 +55046,16 @@ components:
                 designing:
                     - architect_read_at: "2010-05-21T10:00:56Z"
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                      delivery:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        state: retry
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
                     - architect_read_at: "2010-05-21T10:00:56Z"
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                      delivery:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        state: retry
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
                 draft_state: story_failed
@@ -55884,6 +56118,8 @@ components:
                     type: string
                     description: The change to open, or to name in get_brief before making its first proposal.
                     example: Nulla provident voluptas ut recusandae est voluptatem.
+                delivery:
+                    $ref: '#/components/schemas/BriefDelivery'
                 submitted_at:
                     type: string
                     description: When Highbay first committed the brief.
@@ -55897,6 +56133,9 @@ components:
             example:
                 architect_read_at: "2010-05-21T10:00:56Z"
                 change_id: Nulla provident voluptas ut recusandae est voluptatem.
+                delivery:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    state: retry
                 submitted_at: "1983-04-13T03:00:13Z"
                 summary: Et cupiditate.
             required:
@@ -62391,10 +62630,6 @@ components:
                     description: Commit inspected when the repository has a committed HEAD.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                directory:
-                    type: string
-                    description: Physical workspace directory the server inspected.
-                    example: Illum officia modi.
                 dirty:
                     type: boolean
                     description: Whether the workspace has uncommitted files or changes.
@@ -62441,7 +62676,6 @@ components:
             example:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                directory: Illum officia modi.
                 dirty: true
                 findings:
                     - code: unreadable_go_file
@@ -62463,7 +62697,6 @@ components:
                 source: committed_tree
             required:
                 - class
-                - directory
                 - source
                 - dirty
                 - main_packages
@@ -63136,6 +63369,76 @@ components:
             required:
                 - change_id
                 - candidate_commit
+        StartRepositoryBriefRequestBody:
+            type: object
+            properties:
+                architect_choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
+                attachments:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/TeamMessageAttachment'
+                    description: Files supplied with the brief, or an empty list.
+                    example:
+                        - data: djZ4
+                          media_type: xj9
+                          name: i76
+                        - data: djZ4
+                          media_type: xj9
+                          name: i76
+                        - data: djZ4
+                          media_type: xj9
+                          name: i76
+                    maxItems: 5
+                brief:
+                    type: string
+                    description: The person's words describing the change.
+                    example: "\U0004BB0D"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                commit:
+                    type: string
+                    description: Exact Go commit shown in the browser workspace.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                skeptic_choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
+                submission_key:
+                    type: string
+                    description: Browser-generated UUID kept with the draft until the save is confirmed.
+                    example: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
+                    format: uuid
+            description: Request body for start_repository_brief.
+            example:
+                architect_choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+                attachments:
+                    - data: djZ4
+                      media_type: xj9
+                      name: i76
+                    - data: djZ4
+                      media_type: xj9
+                      name: i76
+                    - data: djZ4
+                      media_type: xj9
+                      name: i76
+                brief: "\U0004BB0D"
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                skeptic_choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+                submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
+            required:
+                - submission_key
+                - brief
+                - attachments
+                - commit
         StartTeamAgentsRequestBody:
             type: object
             properties:
@@ -79443,7 +79746,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/TeamMessageAttachment'
-                    description: Files supplied with the brief, or an empty list when there are none.
+                    description: Files supplied with the brief, or an empty list.
                     example:
                         - data: djZ4
                           media_type: xj9
@@ -79464,7 +79767,7 @@ components:
                     $ref: '#/components/schemas/RoleAgentChoice'
                 submission_key:
                     type: string
-                    description: Browser-generated UUID kept with this draft until the save is confirmed.
+                    description: Browser-generated UUID kept with the draft until the save is confirmed.
                     example: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
                     format: uuid
             description: Request body for submit_brief.
@@ -79741,6 +80044,8 @@ components:
                     type: string
                     description: Stable identifier the server assigned when it accepted the brief.
                     example: Consequatur sed perspiciatis.
+                delivery:
+                    $ref: '#/components/schemas/BriefDelivery'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
                 submitted_at:
@@ -79766,6 +80071,9 @@ components:
                       size_bytes: 8133259718293808961
                 brief: Omnis quo sunt.
                 change_id: Consequatur sed perspiciatis.
+                delivery:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    state: retry
                 outcomes:
                     direction:
                         outcomes:
@@ -92467,7 +92775,6 @@ components:
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    directory: Illum officia modi.
                     dirty: true
                     findings:
                         - code: unreadable_go_file
@@ -92757,6 +93064,8 @@ components:
                     type: string
                     description: Server-issued identifier used to open the brief or evaluated Change Card.
                     example: Amet vitae.
+                delivery:
+                    $ref: '#/components/schemas/BriefDelivery'
                 state:
                     type: string
                     description: Current stage of the saved change.
@@ -92772,6 +93081,9 @@ components:
             description: One saved change as seen from the project workspace.
             example:
                 change_id: Amet vitae.
+                delivery:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    state: retry
                 state: reading
                 summary: Nesciunt odit rerum molestias quos temporibus.
             required:
@@ -92955,9 +93267,15 @@ components:
                     description: Accepted briefs and changes whose first agreement is still being designed or reviewed.
                     example:
                         - change_id: Amet vitae.
+                          delivery:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            state: retry
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - change_id: Amet vitae.
+                          delivery:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            state: retry
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 initializing_phase:
@@ -93332,7 +93650,6 @@ components:
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        directory: Illum officia modi.
                         dirty: true
                         findings:
                             - code: unreadable_go_file
@@ -93385,9 +93702,15 @@ components:
                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                 designing:
                     - change_id: Amet vitae.
+                      delivery:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        state: retry
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - change_id: Amet vitae.
+                      delivery:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        state: retry
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                 initializing_phase: Suscipit odit dicta repellendus laborum.

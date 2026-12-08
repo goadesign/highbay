@@ -275,7 +275,10 @@ func (c *ControlPlane) finishExistingStarter(
 		return err
 	}
 	if branch != pending.Branch || (head != pending.Base && head != pending.Commit) {
-		return genhighbay.MakeConflict(errors.New("the Git branch changed while Highbay prepared the starter"))
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"the Git branch changed while Highbay prepared the starter; keep the branch changes and move the pending project state from %s before restarting Highbay",
+			c.cards.dir,
+		))
 	}
 	if err := checkMergeWorktree(ctx, repo); err != nil {
 		return genhighbay.MakeConflict(err)

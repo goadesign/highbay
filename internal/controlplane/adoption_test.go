@@ -117,6 +117,10 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	input := &genhighbay.SendBriefToArchitectPayload{ChangeID: brief.ChangeID}
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
+	_, err = cp.UpdateDraft(guide)
+	require.ErrorContains(t, err, "finish repository setup")
+	_, err = cp.RefreshStory(guide)
+	require.ErrorContains(t, err, "finish repository setup")
 	running, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, "wait_for_baseline", running.Adoption.Next)
@@ -178,16 +182,60 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, saved, recovered)
 
+	draftInput := filepath.Join(node, "go.sum")
+	require.NoError(t, os.WriteFile(draftInput, nil, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(node, "notes.md"), nil, 0o600))
 	latest, err := reopened.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: current})
 	require.NoError(t, err)
 	assert.NotEqual(t, started.OpID, latest.OpID)
 	reopened.checkOps.Wait()
+	blocked, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, "passed", blocked.Adoption.Baseline.State)
+	assert.Equal(t, "resolve_findings", blocked.Adoption.Next)
+	assert.Condition(t, func() bool {
+		return slices.ContainsFunc(blocked.Adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
+			return f.Severity == "blocker" && strings.Contains(f.Detail, "go.sum")
+		})
+	})
+	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
+	require.NoError(t, os.Remove(draftInput))
 	require.NoError(t, reopened.SendBriefToArchitect(user, input))
 	fixture := team.Service.(*teamServiceFixture)
 	fixture.mu.Lock()
 	wakes := slicesCount(fixture.calls, "wake:"+brief.ChangeID)
 	fixture.mu.Unlock()
 	assert.Equal(t, 1, wakes)
+}
+
+// TestIntentAndDamagedCardsLeaveRepositorySetupAvailable checks that an old
+// request and an unreadable sibling neither complete nor hide first-use setup.
+func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
+	t.Parallel()
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+	dir := realTempDir(t)
+	cp := newControlPlane(t, Options{WorkspaceDir: dir, Team: team, ObserveWorkspace: ObserveLocalWorkspace})
+	intent := mustPropose(t, cp, guide, "original-request", "Add a service", refundAnalysis("Add a service"))
+	require.NoError(t, os.WriteFile(cp.cards.path("damaged"), []byte("{"), 0o600))
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/app\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	adoptionTestGit(t, dir, "init", "--initial-branch=main")
+	adoptionTestGit(t, dir, "add", "go.mod", "main.go")
+	adoptionTestGit(t, dir, "commit", "-m", "Existing Go app")
+
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	require.Len(t, view.Unreadable, 1)
+	assert.Equal(t, "choose_service", view.Adoption.Next)
+	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
+		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
+	})
+	_, err = cp.UpdateDraft(guide)
+	require.ErrorContains(t, err, "finish repository setup")
 }
 
 // TestInitOnCommittedDocumentation preserves the branch, Git metadata, and
@@ -197,6 +245,7 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 	for _, point := range []string{"after_wal", "after_existing_fast_forward"} {
 		t.Run(point, func(t *testing.T) {
 			opts := inPlaceInitOptions(t)
+			opts.ObserveWorkspace = ObserveLocalWorkspace
 			opts.InitRunner = func(ctx context.Context, dir, logPath string, args ...string) error {
 				if args[0] != "git" {
 					return fakeInitRunner(ctx, dir, logPath, args...)
@@ -217,7 +266,17 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			original := adoptionTestGit(t, root, "rev-parse", "HEAD")
 			cp := newControlPlane(t, opts)
 			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Dirty"), 0o600))
-			_, err := initInPlaceForTest(cp)
+			user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, view.Adoption)
+			assert.Equal(t, "resolve_findings", view.Adoption.Next)
+			assert.Condition(t, func() bool {
+				return slices.ContainsFunc(view.Adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
+					return f.Severity == "blocker" && strings.Contains(f.Detail, "before initializing")
+				})
+			})
+			_, err = initInPlaceForTest(cp)
 			require.ErrorContains(t, err, "commit the working tree changes")
 			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))

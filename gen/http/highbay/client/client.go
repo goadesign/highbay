@@ -216,6 +216,10 @@ type Client struct {
 	// submit_brief endpoint.
 	SubmitBriefDoer goahttp.Doer
 
+	// StartRepositoryBrief Doer is the HTTP client used to make requests to the
+	// start_repository_brief endpoint.
+	StartRepositoryBriefDoer goahttp.Doer
+
 	// RecoverBriefSubmission Doer is the HTTP client used to make requests to the
 	// recover_brief_submission endpoint.
 	RecoverBriefSubmissionDoer goahttp.Doer
@@ -469,6 +473,7 @@ func NewClient(
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
 		SubmitBriefDoer:                 doer,
+		StartRepositoryBriefDoer:        doer,
 		RecoverBriefSubmissionDoer:      doer,
 		ReadSubmittedBriefDoer:          doer,
 		SendBriefToArchitectDoer:        doer,
@@ -1635,6 +1640,30 @@ func (c *Client) SubmitBrief() goa.Endpoint {
 		resp, err := c.SubmitBriefDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "submit_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartRepositoryBrief returns an endpoint that makes HTTP requests to the
+// highbay service start_repository_brief server.
+func (c *Client) StartRepositoryBrief() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartRepositoryBriefRequest(c.encoder)
+		decodeResponse = DecodeStartRepositoryBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartRepositoryBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartRepositoryBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_repository_brief", err)
 		}
 		return decodeResponse(resp)
 	}

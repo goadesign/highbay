@@ -2025,6 +2025,16 @@ type (
 		// Result or recovery instructions after the operation ends.
 		Message *string `json:"message,omitempty"`
 	}
+	// BriefDeliveryTransport is the internal JSON transport type for BriefDeliveryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefDeliveryTransport struct {
+		// Observed repository commit for which the owner requested design.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Notification progress. Retry means the server could not confirm delivery.
+		State *string `json:"state"`
+	}
 	// BriefDesignDirectionTransport is the internal JSON transport type for BriefDesignDirectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2783,6 +2793,8 @@ type (
 		SubmittedAt *string `json:"submitted_at"`
 		// When the Architect first opened the brief. Absent until that read succeeds.
 		ArchitectReadAt *string `json:"architect_read_at,omitempty"`
+		// Notification state when design was requested after a repository baseline.
+		Delivery *BriefDeliveryTransport `json:"delivery,omitempty"`
 	}
 	// DraftCorrectionTransport is the internal JSON transport type for DraftCorrectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3159,8 +3171,6 @@ type (
 	RepositoryInspectionTransport struct {
 		// Kind of workspace Highbay observed.
 		Class *string `json:"class"`
-		// Physical workspace directory the server inspected.
-		Directory *string `json:"directory"`
 		// Tree from which the observed class was determined.
 		Source *string `json:"source"`
 		// Commit inspected when the repository has a committed HEAD.

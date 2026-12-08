@@ -2898,6 +2898,25 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 	return
 }
 
+// ValidateBriefDeliveryTransport runs the validations defined on BriefDeliveryTransport.
+func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
+		}
+	}
+	return
+}
+
 // ValidateBriefDesignDirectionTransport runs the validations defined on BriefDesignDirectionTransport.
 func ValidateBriefDesignDirectionTransport(body *BriefDesignDirectionTransport) (err error) {
 	if body.SystemScope == nil {
@@ -4174,6 +4193,11 @@ func ValidateDesigningChangeTransport(body *DesigningChangeTransport) (err error
 	if body.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
 	}
+	if body.Delivery != nil {
+		if err2 := ValidateBriefDeliveryTransport(body.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4804,9 +4828,6 @@ func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err e
 func ValidateRepositoryInspectionTransport(body *RepositoryInspectionTransport) (err error) {
 	if body.Class == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
-	}
-	if body.Directory == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("directory", "body"))
 	}
 	if body.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))

@@ -65,6 +65,7 @@ type Client struct {
 	ListChangesEndpoint                 goa.Endpoint
 	WaitForChangesEndpoint              goa.Endpoint
 	SubmitBriefEndpoint                 goa.Endpoint
+	StartRepositoryBriefEndpoint        goa.Endpoint
 	RecoverBriefSubmissionEndpoint      goa.Endpoint
 	ReadSubmittedBriefEndpoint          goa.Endpoint
 	SendBriefToArchitectEndpoint        goa.Endpoint
@@ -112,7 +113,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, configureWorkspaceAdoption, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, configureWorkspaceAdoption, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -164,6 +165,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ListChangesEndpoint:                 listChanges,
 		WaitForChangesEndpoint:              waitForChanges,
 		SubmitBriefEndpoint:                 submitBrief,
+		StartRepositoryBriefEndpoint:        startRepositoryBrief,
 		RecoverBriefSubmissionEndpoint:      recoverBriefSubmission,
 		ReadSubmittedBriefEndpoint:          readSubmittedBrief,
 		SendBriefToArchitectEndpoint:        sendBriefToArchitect,
@@ -1003,6 +1005,25 @@ func (c *Client) WaitForChanges(ctx context.Context, p *WaitForChangesPayload) (
 func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *SubmittedBrief, err error) {
 	var ires any
 	ires, err = c.SubmitBriefEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SubmittedBrief), nil
+}
+
+// StartRepositoryBrief calls the "start_repository_brief" endpoint of the
+// "highbay" service.
+// StartRepositoryBrief may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The observed commit has changed or the submission key already saved different input.
+//   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not save the supplied design role preferences.
+//   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartRepositoryBrief(ctx context.Context, p *StartRepositoryBriefPayload) (res *SubmittedBrief, err error) {
+	var ires any
+	ires, err = c.StartRepositoryBriefEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

@@ -865,6 +865,7 @@ func newWithWorkspaceGitTimeout(
 	}
 	cp.designUpdateWake = make(chan struct{}, 1)
 	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
+	cp.resumeRepositoryBriefs()
 	return cp, nil
 }
 

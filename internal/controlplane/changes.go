@@ -287,7 +287,7 @@ func (c *ControlPlane) readProjectChanges(
 		draftState *string
 	)
 	if initializing == nil {
-		if len(records) == 0 && len(unreadable) == 0 {
+		if !hasSavedWorkspaceDesign(records) {
 			adoption, err = c.adoptionVersion(ctx)
 			if err != nil {
 				return nil, err
@@ -360,6 +360,7 @@ func (c *ControlPlane) readProjectChanges(
 		designing = append(designing, &genhighbay.DesigningChange{
 			ChangeID: brief.ChangeID, Summary: briefSummary(brief.Brief),
 			SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
+			Delivery: brief.Delivery,
 		})
 		if brief.Outcomes != nil {
 			briefOutcomes[brief.ChangeID] = brief.Outcomes.Revision

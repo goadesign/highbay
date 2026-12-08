@@ -2027,8 +2027,6 @@ func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResul
 type BeginChangeResultRepositoryInspectionTransport struct {
 	// Kind of workspace Highbay observed.
 	Class *string `json:"class"`
-	// Physical workspace directory the server inspected.
-	Directory *string `json:"directory"`
 	// Tree from which the observed class was determined.
 	Source *string `json:"source"`
 	// Commit inspected when the repository has a committed HEAD.
@@ -2051,9 +2049,6 @@ func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeRe
 	}
 	if value.Class == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
-	}
-	if value.Directory == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("directory", "body"))
 	}
 	if value.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
@@ -6418,8 +6413,6 @@ func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepos
 type GetBriefResultRepositoryInspectionTransport struct {
 	// Kind of workspace Highbay observed.
 	Class *string `json:"class"`
-	// Physical workspace directory the server inspected.
-	Directory *string `json:"directory"`
 	// Tree from which the observed class was determined.
 	Source *string `json:"source"`
 	// Commit inspected when the repository has a committed HEAD.
@@ -6442,9 +6435,6 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 	}
 	if value.Class == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
-	}
-	if value.Directory == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("directory", "body"))
 	}
 	if value.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
@@ -15421,6 +15411,36 @@ func ValidateListBuilderAssignmentsResultTransport(value *ListBuilderAssignments
 	return err
 }
 
+// ListChangesResultBriefDeliveryTransport stores JSON fields until they have been validated.
+type ListChangesResultBriefDeliveryTransport struct {
+	// Observed repository commit for which the owner requested design.
+	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
+	// Notification progress. Retry means the server could not confirm delivery.
+	State *string `json:"state"`
+}
+
+// ValidateListChangesResultBriefDeliveryTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBriefDeliveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"queued", "sending", "sent", "retry"}))
+		}
+	}
+	return err
+}
+
 // ListChangesResultChangeSummaryTransport stores JSON fields until they have been validated.
 type ListChangesResultChangeSummaryTransport struct {
 	// Change Card identifier; get_change takes it.
@@ -15488,6 +15508,8 @@ type ListChangesResultDesigningChangeTransport struct {
 	SubmittedAt *string `json:"submitted_at"`
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string `json:"architect_read_at,omitempty"`
+	// Notification state when design was requested after a repository baseline.
+	Delivery *ListChangesResultBriefDeliveryTransport `json:"delivery,omitempty"`
 }
 
 // ValidateListChangesResultDesigningChangeTransport checks decoded JSON before it becomes a service value.
@@ -15509,6 +15531,11 @@ func ValidateListChangesResultDesigningChangeTransport(value *ListChangesResultD
 	}
 	if value.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *value.ArchitectReadAt, goa.FormatDateTime))
+	}
+	if value.Delivery != nil {
+		if err2 := ValidateListChangesResultBriefDeliveryTransport(value.Delivery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -15540,6 +15567,15 @@ func ValidateListChangesResultOpenBuildSummaryTransport(value *ListChangesResult
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
 	}
+	return err
+}
+
+// ListChangesResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ListChangesResultRepositoryCommitTransport string
+
+// ValidateListChangesResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultRepositoryCommitTransport(value ListChangesResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -38884,6 +38920,16 @@ func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.Baseli
 	return res
 }
 
+func encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v *highbay.BriefDelivery) *ListChangesResultBriefDeliveryTransport {
+	res := &ListChangesResultBriefDeliveryTransport{
+		State: &v.State,
+	}
+	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *GetBriefResultBriefDesignDirectionTransport {
 	res := &GetBriefResultBriefDesignDirectionTransport{
 		SystemScope: &v.SystemScope,
@@ -41557,6 +41603,9 @@ func encodeDesigningChangeToListChangesResultDesigningChangeTransport(v *highbay
 		SubmittedAt:     &v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v.Delivery)
+	}
 
 	return res
 }
@@ -43321,7 +43370,6 @@ func encodeRepositoryFindingToGetBriefResultRepositoryFindingTransport(v *highba
 func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(v *highbay.RepositoryInspection) *BeginChangeResultRepositoryInspectionTransport {
 	res := &BeginChangeResultRepositoryInspectionTransport{
 		Class:      &v.Class,
-		Directory:  &v.Directory,
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
@@ -43349,7 +43397,6 @@ func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(
 func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *highbay.RepositoryInspection) *GetBriefResultRepositoryInspectionTransport {
 	res := &GetBriefResultRepositoryInspectionTransport{
 		Class:      &v.Class,
-		Directory:  &v.Directory,
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,

@@ -36,7 +36,6 @@ var RepositoryInspection = Type("RepositoryInspection", func() {
 	Attribute("class", String, "Kind of workspace Highbay observed.", func() {
 		Enum("new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path")
 	})
-	Attribute("directory", String, "Physical workspace directory the server inspected.")
 	Attribute("source", String, "Tree from which the observed class was determined.", func() {
 		Enum("committed_tree", "working_tree")
 	})
@@ -45,7 +44,7 @@ var RepositoryInspection = Type("RepositoryInspection", func() {
 	Attribute("module_path", String, "Go module import path when the observed workspace has a readable go.mod.")
 	Attribute("main_packages", ArrayOf(String), "Directories of main packages in this module that the owner can select, relative to the module.")
 	Attribute("findings", ArrayOf(RepositoryFinding), "Observed findings that affect the next step, in inspection order.")
-	Required("class", "directory", "source", "dirty", "main_packages", "findings")
+	Required("class", "source", "dirty", "main_packages", "findings")
 })
 
 // ExistingService names a main package found in the selected committed module.

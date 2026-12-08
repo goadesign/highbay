@@ -6926,6 +6926,189 @@ func DecodeSubmitBriefResponse(decoder func(*http.Response) goahttp.Decoder, res
 	}
 }
 
+// BuildStartRepositoryBriefRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "start_repository_brief"
+// endpoint
+func (c *Client) BuildStartRepositoryBriefRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartRepositoryBriefHighbayPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "start_repository_brief", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStartRepositoryBriefRequest returns an encoder for requests sent to
+// the highbay start_repository_brief server.
+func EncodeStartRepositoryBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.StartRepositoryBriefPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "start_repository_brief", "*highbay.StartRepositoryBriefPayload", v)
+		}
+		body := NewStartRepositoryBriefRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "start_repository_brief", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStartRepositoryBriefResponse returns a decoder for responses returned
+// by the highbay start_repository_brief endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeStartRepositoryBriefResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeStartRepositoryBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "start_repository_brief", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			var (
+				body StartRepositoryBriefResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			err = ValidateStartRepositoryBriefResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+			}
+			res := NewStartRepositoryBriefSubmittedBriefAccepted(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body StartRepositoryBriefConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			err = ValidateStartRepositoryBriefConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+			}
+			return nil, NewStartRepositoryBriefConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body StartRepositoryBriefUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			err = ValidateStartRepositoryBriefUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+			}
+			return nil, NewStartRepositoryBriefUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "team_unavailable":
+				var (
+					body StartRepositoryBriefTeamUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+				}
+				err = ValidateStartRepositoryBriefTeamUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+				}
+				return nil, NewStartRepositoryBriefTeamUnavailable(&body)
+			case "unavailable":
+				var (
+					body StartRepositoryBriefUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+				}
+				err = ValidateStartRepositoryBriefUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+				}
+				return nil, NewStartRepositoryBriefUnavailable(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "start_repository_brief", resp.StatusCode, string(body))
+			}
+		case http.StatusNotImplemented:
+			var (
+				body StartRepositoryBriefNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			err = ValidateStartRepositoryBriefNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+			}
+			return nil, NewStartRepositoryBriefNotImplemented(&body)
+		case http.StatusForbidden:
+			var (
+				body StartRepositoryBriefForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			err = ValidateStartRepositoryBriefForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
+			}
+			return nil, NewStartRepositoryBriefForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "start_repository_brief", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildRecoverBriefSubmissionRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "recover_brief_submission"
 // endpoint
@@ -15341,7 +15524,6 @@ func marshalNewServiceRequestBodyToHighbayNewService(v *NewServiceRequestBody) *
 func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *RepositoryInspectionResponseBody) *highbay.RepositoryInspection {
 	res := &highbay.RepositoryInspection{
 		Class:      *v.Class,
-		Directory:  *v.Directory,
 		Source:     *v.Source,
 		Dirty:      *v.Dirty,
 		ModulePath: v.ModulePath,
@@ -15495,6 +15677,20 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 		ChangeID: *v.ChangeID,
 		Summary:  *v.Summary,
 		State:    *v.State,
+	}
+	if v.Delivery != nil {
+		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
+	}
+
+	return res
+}
+
+// unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery builds a value of
+// type *highbay.BriefDelivery from a value of type *BriefDeliveryResponseBody.
+func unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v *BriefDeliveryResponseBody) *highbay.BriefDelivery {
+	res := &highbay.BriefDelivery{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+		State:  *v.State,
 	}
 
 	return res
@@ -15903,6 +16099,9 @@ func unmarshalDesigningChangeResponseBodyToHighbayDesigningChange(v *DesigningCh
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 	}
+	if v.Delivery != nil {
+		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
+	}
 
 	return res
 }
@@ -16003,6 +16202,9 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 	}
 	if v.Outcomes != nil {
 		res.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(v.Outcomes)
+	}
+	if v.Delivery != nil {
+		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
 	}
 
 	return res

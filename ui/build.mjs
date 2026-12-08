@@ -34,6 +34,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_workspace",
   "highbay#configure_workspace_adoption",
   "highbay#run_baseline_check",
+  "highbay#start_repository_brief",
   "highbay#read_check_output",
   "highbay#wait_for_changes",
   "highbay#submit_brief",

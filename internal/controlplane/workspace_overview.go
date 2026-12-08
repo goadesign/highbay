@@ -31,7 +31,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		span.SetStatus(codes.Error, "read saved changes")
 	}
 	overview := c.workspaceOverview(ctx, state)
-	if state.list.InitializingPhase == nil && len(state.records) == 0 && len(state.unreadableCards) == 0 {
+	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		defer c.initGate.RUnlock()
 		if c.initPhase.Load() == nil {
@@ -57,6 +57,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	}
 	for _, brief := range list.Designing {
 		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
+		row.Delivery = brief.Delivery
 		if brief.ArchitectReadAt != nil {
 			row.State = "reading"
 		}

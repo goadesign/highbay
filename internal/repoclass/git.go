@@ -105,19 +105,22 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 	}
 	if statusOK && len(statusOut) > 0 {
 		snap.Baseline.Dirty = true
-		targetGoMod := "go.mod"
-		if prefix != "" {
-			targetGoMod = prefix + "/go.mod"
-		}
-		for _, rec := range bytes.Split([]byte(statusOut), []byte{0}) {
+		for rec := range strings.SplitSeq(statusOut, "\x00") {
 			if len(rec) < 4 {
 				continue
 			}
 			// Porcelain -z format: "XY <path>".
-			p := string(rec[3:])
-			if p == targetGoMod {
+			p := rec[3:]
+			if prefix != "" {
+				var inside bool
+				p, inside = strings.CutPrefix(p, prefix+"/")
+				if !inside {
+					continue
+				}
+			}
+			snap.Baseline.ChangedPaths = append(snap.Baseline.ChangedPaths, p)
+			if p == "go.mod" {
 				snap.Baseline.UncommittedGoMod = true
-				break
 			}
 		}
 	}

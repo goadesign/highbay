@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|configure-workspace-adoption|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|configure-workspace-adoption|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|answer-decision|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -245,6 +245,9 @@ func ParseEndpoint(
 		highbaySubmitBriefFlags    = flag.NewFlagSet("submit-brief", flag.ExitOnError)
 		highbaySubmitBriefBodyFlag = new(cliStringFlag)
 
+		highbayStartRepositoryBriefFlags    = flag.NewFlagSet("start-repository-brief", flag.ExitOnError)
+		highbayStartRepositoryBriefBodyFlag = new(cliStringFlag)
+
 		highbayRecoverBriefSubmissionFlags             = flag.NewFlagSet("recover-brief-submission", flag.ExitOnError)
 		highbayRecoverBriefSubmissionSubmissionKeyFlag = new(cliStringFlag)
 
@@ -442,6 +445,7 @@ func ParseEndpoint(
 	highbayRunBaselineCheckFlags.Var(highbayRunBaselineCheckBodyFlag, "body", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
+	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
 	highbayRecoverBriefSubmissionFlags.Var(highbayRecoverBriefSubmissionSubmissionKeyFlag, "submission-key", "The UUID kept with the submitted browser draft.")
 	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefChangeIDFlag, "change-id", "Server-issued change identifier.")
 	highbaySendBriefToArchitectFlags.Var(highbaySendBriefToArchitectChangeIDFlag, "change-id", "Server-issued change identifier.")
@@ -566,6 +570,7 @@ func ParseEndpoint(
 	highbayListChangesFlags.Usage = highbayListChangesUsage
 	highbayWaitForChangesFlags.Usage = highbayWaitForChangesUsage
 	highbaySubmitBriefFlags.Usage = highbaySubmitBriefUsage
+	highbayStartRepositoryBriefFlags.Usage = highbayStartRepositoryBriefUsage
 	highbayRecoverBriefSubmissionFlags.Usage = highbayRecoverBriefSubmissionUsage
 	highbayReadSubmittedBriefFlags.Usage = highbayReadSubmittedBriefUsage
 	highbaySendBriefToArchitectFlags.Usage = highbaySendBriefToArchitectUsage
@@ -830,6 +835,9 @@ func ParseEndpoint(
 
 			case "submit-brief":
 				epf = highbaySubmitBriefFlags
+
+			case "start-repository-brief":
+				epf = highbayStartRepositoryBriefFlags
 
 			case "recover-brief-submission":
 				epf = highbayRecoverBriefSubmissionFlags
@@ -1150,6 +1158,9 @@ func ParseEndpoint(
 			case "submit-brief":
 				endpoint = c.SubmitBrief()
 				data, err = highbayc.BuildSubmitBriefPayload(highbaySubmitBriefBodyFlag.value)
+			case "start-repository-brief":
+				endpoint = c.StartRepositoryBrief()
+				data, err = highbayc.BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBodyFlag.value)
 			case "recover-brief-submission":
 				endpoint = c.RecoverBriefSubmission()
 				data, err = highbayc.BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKeyFlag.value)
@@ -1529,9 +1540,10 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
+	fmt.Fprintln(os.Stderr, `    start-repository-brief: Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.`)
 	fmt.Fprintln(os.Stderr, `    recover-brief-submission: Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
 	fmt.Fprintln(os.Stderr, `    read-submitted-brief: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
-	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.`)
+	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.`)
 	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.`)
 	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
@@ -2479,6 +2491,24 @@ func highbaySubmitBriefUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
 }
 
+func highbayStartRepositoryBriefUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-repository-brief", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+}
+
 func highbayRecoverBriefSubmissionUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay recover-brief-submission", os.Args[0])
@@ -2523,7 +2553,7 @@ func highbaySendBriefToArchitectUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.`)
+	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)

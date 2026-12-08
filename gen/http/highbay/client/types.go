@@ -375,18 +375,37 @@ type RunBaselineCheckRequestBody struct {
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
 // endpoint HTTP request body.
 type SubmitBriefRequestBody struct {
-	// Browser-generated UUID kept with this draft until the save is confirmed.
+	// Browser-generated UUID kept with the draft until the save is confirmed.
 	SubmissionKey string `form:"submission_key" json:"submission_key" xml:"submission_key"`
 	// The person's words describing the change.
 	Brief string `form:"brief" json:"brief" xml:"brief"`
-	// Files supplied with the brief, or an empty list when there are none.
+	// Files supplied with the brief, or an empty list.
 	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments" json:"attachments" xml:"attachments"`
 	// Launch settings for a missing managed Architect. Omit to use the project's
-	// current choice. An already running Architect keeps its settings.
+	// current choice.
 	ArchitectChoice *RoleAgentChoiceRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
-	// Settings for Highbay to use on the Skeptic's next launch when there is a
-	// proposal to review. Omit to keep the project's current choice.
+	// Settings for the Skeptic's next launch. Omit to keep the project's current
+	// choice.
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+}
+
+// StartRepositoryBriefRequestBody is the type of the "highbay" service
+// "start_repository_brief" endpoint HTTP request body.
+type StartRepositoryBriefRequestBody struct {
+	// Browser-generated UUID kept with the draft until the save is confirmed.
+	SubmissionKey string `form:"submission_key" json:"submission_key" xml:"submission_key"`
+	// The person's words describing the change.
+	Brief string `form:"brief" json:"brief" xml:"brief"`
+	// Files supplied with the brief, or an empty list.
+	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments" json:"attachments" xml:"attachments"`
+	// Launch settings for a missing managed Architect. Omit to use the project's
+	// current choice.
+	ArchitectChoice *RoleAgentChoiceRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
+	// Settings for the Skeptic's next launch. Omit to keep the project's current
+	// choice.
+	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Exact Go commit shown in the browser workspace.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
 // BeginChangeRequestBody is the type of the "highbay" service "begin_change"
@@ -1822,6 +1841,30 @@ type SubmitBriefResponseBody struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+}
+
+// StartRepositoryBriefResponseBody is the type of the "highbay" service
+// "start_repository_brief" endpoint HTTP response body.
+type StartRepositoryBriefResponseBody struct {
+	// Stable identifier the server assigned when it accepted the brief.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The person's submitted words.
+	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
+	// The files saved with these words, in attachment order.
+	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
+	// When Highbay first committed the brief.
+	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
+	// When the Architect first opened the brief. Absent until that read succeeds.
+	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// The Architect's saved direction, once it has reported what the proposed
+	// design should deliver.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 }
 
 // RecoverBriefSubmissionResponseBody is the type of the "highbay" service
@@ -1847,6 +1890,9 @@ type ReadSubmittedBriefResponseBody struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 }
 
 // BeginChangeResponseBody is the type of the "highbay" service "begin_change"
@@ -6421,6 +6467,120 @@ type SubmitBriefForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartRepositoryBriefConflictResponseBody is the type of the "highbay"
+// service "start_repository_brief" endpoint HTTP response body for the
+// "conflict" error.
+type StartRepositoryBriefConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryBriefUnprocessableResponseBody is the type of the "highbay"
+// service "start_repository_brief" endpoint HTTP response body for the
+// "unprocessable" error.
+type StartRepositoryBriefUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryBriefTeamUnavailableResponseBody is the type of the "highbay"
+// service "start_repository_brief" endpoint HTTP response body for the
+// "team_unavailable" error.
+type StartRepositoryBriefTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryBriefUnavailableResponseBody is the type of the "highbay"
+// service "start_repository_brief" endpoint HTTP response body for the
+// "unavailable" error.
+type StartRepositoryBriefUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryBriefNotImplementedResponseBody is the type of the "highbay"
+// service "start_repository_brief" endpoint HTTP response body for the
+// "not_implemented" error.
+type StartRepositoryBriefNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryBriefForbiddenResponseBody is the type of the "highbay"
+// service "start_repository_brief" endpoint HTTP response body for the
+// "forbidden" error.
+type StartRepositoryBriefForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // RecoverBriefSubmissionForbiddenResponseBody is the type of the "highbay"
 // service "recover_brief_submission" endpoint HTTP response body for the
 // "forbidden" error.
@@ -10541,8 +10701,6 @@ type InstalledAgentModelResponseBody struct {
 type RepositoryInspectionResponseBody struct {
 	// Kind of workspace Highbay observed.
 	Class *string `form:"class,omitempty" json:"class,omitempty" xml:"class,omitempty"`
-	// Physical workspace directory the server inspected.
-	Directory *string `form:"directory,omitempty" json:"directory,omitempty" xml:"directory,omitempty"`
 	// Tree from which the observed class was determined.
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// Commit inspected when the repository has a committed HEAD.
@@ -10635,6 +10793,16 @@ type WorkspaceChangeResponseBody struct {
 	// The brief's first line or the evaluated change's plain-English summary.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// Current stage of the saved change.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Notification state for a request saved during repository setup.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+}
+
+// BriefDeliveryResponseBody is used to define fields on response body types.
+type BriefDeliveryResponseBody struct {
+	// Observed repository commit for which the owner requested design.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -10915,6 +11083,8 @@ type DesigningChangeResponseBody struct {
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// Notification state when design was requested after a repository baseline.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 }
 
 // OpenBuildSummaryResponseBody is used to define fields on response body types.
@@ -10985,6 +11155,9 @@ type SubmittedBriefResponseBody struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 }
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
@@ -19822,6 +19995,35 @@ func NewSubmitBriefRequestBody(p *highbay.SubmitBriefPayload) *SubmitBriefReques
 	return body
 }
 
+// NewStartRepositoryBriefRequestBody builds the HTTP request body from the
+// payload of the "start_repository_brief" endpoint of the "highbay" service.
+func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) *StartRepositoryBriefRequestBody {
+	body := &StartRepositoryBriefRequestBody{
+		SubmissionKey: p.SubmissionKey,
+		Brief:         p.Brief,
+		Commit:        string(p.Commit),
+	}
+	if p.Attachments != nil {
+		body.Attachments = make([]*TeamMessageAttachmentRequestBody, len(p.Attachments))
+		for i, val := range p.Attachments {
+			if val == nil {
+				body.Attachments[i] = nil
+				continue
+			}
+			body.Attachments[i] = marshalHighbayTeamMessageAttachmentToTeamMessageAttachmentRequestBody(val)
+		}
+	} else {
+		body.Attachments = []*TeamMessageAttachmentRequestBody{}
+	}
+	if p.ArchitectChoice != nil {
+		body.ArchitectChoice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(p.ArchitectChoice)
+	}
+	if p.SkepticChoice != nil {
+		body.SkepticChoice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(p.SkepticChoice)
+	}
+	return body
+}
+
 // NewBeginChangeRequestBody builds the HTTP request body from the payload of
 // the "begin_change" endpoint of the "highbay" service.
 func NewBeginChangeRequestBody(p *highbay.BeginChangePayload) *BeginChangeRequestBody {
@@ -24672,6 +24874,9 @@ func NewSubmitBriefSubmittedBriefCreated(body *SubmitBriefResponseBody) *highbay
 	if body.Outcomes != nil {
 		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
 	}
+	if body.Delivery != nil {
+		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
+	}
 
 	return v
 }
@@ -24724,6 +24929,123 @@ func NewSubmitBriefTeamUnavailable(body *SubmitBriefTeamUnavailableResponseBody)
 // NewSubmitBriefForbidden builds a highbay service submit_brief endpoint
 // forbidden error.
 func NewSubmitBriefForbidden(body *SubmitBriefForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefSubmittedBriefAccepted builds a "highbay" service
+// "start_repository_brief" endpoint result from a HTTP "Accepted" response.
+func NewStartRepositoryBriefSubmittedBriefAccepted(body *StartRepositoryBriefResponseBody) *highbay.SubmittedBrief {
+	v := &highbay.SubmittedBrief{
+		ChangeID:        *body.ChangeID,
+		Brief:           *body.Brief,
+		SubmittedAt:     *body.SubmittedAt,
+		ArchitectReadAt: body.ArchitectReadAt,
+	}
+	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
+	for i, val := range body.Attachments {
+		if val == nil {
+			v.Attachments[i] = nil
+			continue
+		}
+		v.Attachments[i] = unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo(val)
+	}
+	if body.Outcomes != nil {
+		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
+	}
+	if body.Delivery != nil {
+		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefConflict builds a highbay service
+// start_repository_brief endpoint conflict error.
+func NewStartRepositoryBriefConflict(body *StartRepositoryBriefConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefUnprocessable builds a highbay service
+// start_repository_brief endpoint unprocessable error.
+func NewStartRepositoryBriefUnprocessable(body *StartRepositoryBriefUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefTeamUnavailable builds a highbay service
+// start_repository_brief endpoint team_unavailable error.
+func NewStartRepositoryBriefTeamUnavailable(body *StartRepositoryBriefTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefUnavailable builds a highbay service
+// start_repository_brief endpoint unavailable error.
+func NewStartRepositoryBriefUnavailable(body *StartRepositoryBriefUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefNotImplemented builds a highbay service
+// start_repository_brief endpoint not_implemented error.
+func NewStartRepositoryBriefNotImplemented(body *StartRepositoryBriefNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryBriefForbidden builds a highbay service
+// start_repository_brief endpoint forbidden error.
+func NewStartRepositoryBriefForbidden(body *StartRepositoryBriefForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -24798,6 +25120,9 @@ func NewReadSubmittedBriefSubmittedBriefOK(body *ReadSubmittedBriefResponseBody)
 	}
 	if body.Outcomes != nil {
 		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
+	}
+	if body.Delivery != nil {
+		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
 	}
 
 	return v
@@ -31372,6 +31697,52 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefResponseBody runs the validations defined on
+// StartRepositoryBriefResponseBody
+func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if body.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	if body.SubmittedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
+	}
+	for _, e := range body.Attachments {
+		if e != nil {
+			if err2 := validateBriefAttachmentInfoResponseBody(e, "body.attachments[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.SubmittedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submitted_at", *body.SubmittedAt, goa.FormatDateTime))
+	}
+	if body.ArchitectReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
+	}
+	if body.Outcomes != nil {
+		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, "body.outcomes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -31431,6 +31802,11 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 	}
 	if body.Outcomes != nil {
 		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, "body.outcomes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -38689,6 +39065,150 @@ func ValidateSubmitBriefTeamUnavailableResponseBody(body *SubmitBriefTeamUnavail
 // ValidateSubmitBriefForbiddenResponseBody runs the validations defined on
 // SubmitBriefForbiddenResponseBody
 func ValidateSubmitBriefForbiddenResponseBody(body *SubmitBriefForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefConflictResponseBody runs the validations
+// defined on StartRepositoryBriefConflictResponseBody
+func ValidateStartRepositoryBriefConflictResponseBody(body *StartRepositoryBriefConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefUnprocessableResponseBody runs the validations
+// defined on StartRepositoryBriefUnprocessableResponseBody
+func ValidateStartRepositoryBriefUnprocessableResponseBody(body *StartRepositoryBriefUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefTeamUnavailableResponseBody runs the validations
+// defined on StartRepositoryBriefTeamUnavailableResponseBody
+func ValidateStartRepositoryBriefTeamUnavailableResponseBody(body *StartRepositoryBriefTeamUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefUnavailableResponseBody runs the validations
+// defined on StartRepositoryBriefUnavailableResponseBody
+func ValidateStartRepositoryBriefUnavailableResponseBody(body *StartRepositoryBriefUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefNotImplementedResponseBody runs the validations
+// defined on StartRepositoryBriefNotImplementedResponseBody
+func ValidateStartRepositoryBriefNotImplementedResponseBody(body *StartRepositoryBriefNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryBriefForbiddenResponseBody runs the validations
+// defined on StartRepositoryBriefForbiddenResponseBody
+func ValidateStartRepositoryBriefForbiddenResponseBody(body *StartRepositoryBriefForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -46727,9 +47247,6 @@ func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 	if body.Class == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
 	}
-	if body.Directory == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("directory", "body"))
-	}
 	if body.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
 	}
@@ -46770,9 +47287,6 @@ func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponseBody, path string) (err error) {
 	if body.Class == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("class", path))
-	}
-	if body.Directory == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("directory", path))
 	}
 	if body.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
@@ -47191,6 +47705,11 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -47209,6 +47728,51 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 	if body.State != nil {
 		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "proposal") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"brief_saved", "reading", "proposal"}))
+		}
+	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, path+".delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBriefDeliveryResponseBody runs the validations defined on
+// BriefDelivery
+func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
+		}
+	}
+	return
+}
+
+// validateBriefDeliveryResponseBody checks BriefDelivery and reports errors
+// using the path supplied by its caller
+func validateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"queued", "sending", "sent", "retry"}))
 		}
 	}
 	return
@@ -48364,6 +48928,11 @@ func ValidateDesigningChangeResponseBody(body *DesigningChangeResponseBody) (err
 	if body.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
 	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -48384,6 +48953,11 @@ func validateDesigningChangeResponseBody(body *DesigningChangeResponseBody, path
 	}
 	if body.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
+	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, path+".delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -48671,6 +49245,11 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -48704,6 +49283,11 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 	}
 	if body.Outcomes != nil {
 		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, path+".outcomes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, path+".delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

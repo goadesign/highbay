@@ -1489,6 +1489,76 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 	return v, nil
 }
 
+// BuildStartRepositoryBriefPayload builds the payload for the highbay
+// start_repository_brief endpoint from CLI flags.
+func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (*highbay.StartRepositoryBriefPayload, error) {
+	var err error
+	var body StartRepositoryBriefRequestBody
+	{
+		if highbayStartRepositoryBriefBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+		}
+		if body.Attachments == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submission_key", body.SubmissionKey, goa.FormatUUID))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if len(body.Attachments) > 5 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.attachments", body.Attachments, len(body.Attachments), 5, false))
+		}
+		for _, e := range body.Attachments {
+			if e != nil {
+				if err2 := validateTeamMessageAttachmentRequestBody(e, "body.attachments[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if body.ArchitectChoice != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if body.SkepticChoice != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartRepositoryBriefPayload{
+		SubmissionKey: body.SubmissionKey,
+		Brief:         body.Brief,
+		Commit:        highbay.RepositoryCommit(body.Commit),
+	}
+	if body.Attachments != nil {
+		v.Attachments = make([]*highbay.TeamMessageAttachment, len(body.Attachments))
+		for i, val := range body.Attachments {
+			if val == nil {
+				v.Attachments[i] = nil
+				continue
+			}
+			v.Attachments[i] = marshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(val)
+		}
+	} else {
+		v.Attachments = []*highbay.TeamMessageAttachment{}
+	}
+	if body.ArchitectChoice != nil {
+		v.ArchitectChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+	}
+	if body.SkepticChoice != nil {
+		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+	}
+
+	return v, nil
+}
+
 // BuildRecoverBriefSubmissionPayload builds the payload for the highbay
 // recover_brief_submission endpoint from CLI flags.
 func BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKey *string) (*highbay.RecoverBriefSubmissionPayload, error) {

@@ -13,8 +13,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"golang.org/x/sys/unix"
 )
@@ -179,7 +181,8 @@ func (c *ControlPlane) workspaceHasDesign() (bool, error) {
 	if err != nil || initialized {
 		return initialized, err
 	}
-	return c.cards.hasWorkspaceCardsWithFiles()
+	records, _, err := c.cards.scan()
+	return hasSavedWorkspaceDesign(records), err
 }
 
 // requirePendingAdoption keeps first-use mutations out of established projects.
@@ -240,7 +243,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir, dev, ino := c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno
+	dir := c.activeWorkspaceDir
 	ref, prefix, commit, err := currentProjectCommit(ctx, dir)
 	if err != nil {
 		return "", err
@@ -257,13 +260,11 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (string, error) {
 		return "", err
 	}
 	raw, err := json.Marshal(struct {
-		Directory            string
-		Device, Inode        uint64
-		Root, Prefix, Commit string
-		Status               []byte
-		Saved                savedAdoption
-		Active               string
-	}{dir, dev, ino, ref, prefix, commit, status, saved, active})
+		Prefix, Commit string
+		Status         []byte
+		Saved          savedAdoption
+		Active         string
+	}{prefix, commit, status, saved, active})
 	if err != nil {
 		return "", err
 	}
@@ -277,20 +278,23 @@ func workspaceAdoption(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
 	repo := &genhighbay.RepositoryInspection{
-		Class: string(insp.Class), Directory: insp.Directory, Source: string(insp.Source),
+		Class: string(insp.Class), Source: string(insp.Source),
 		Dirty: insp.Git.Dirty, MainPackages: adoptionPackages(insp),
 		Findings: make([]*genhighbay.RepositoryFinding, 0, len(insp.Findings)),
+	}
+	var uncommittedDraftFiles []string
+	for _, path := range insp.Git.ChangedPaths {
+		if path == "go.mod" || path == "go.sum" || path == "diagram/layout.json" ||
+			path == "design" || designeval.IsAuthoredDesignPath(path) ||
+			(strings.HasPrefix(path, "design/") && strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go")) {
+			uncommittedDraftFiles = append(uncommittedDraftFiles, path)
+		}
 	}
 	if target.Commit != "" {
 		repo.Commit = &target.Commit
 	}
 	if target.Module != "" {
 		repo.ModulePath = &target.Module
-	}
-	for _, f := range insp.Findings {
-		repo.Findings = append(repo.Findings, &genhighbay.RepositoryFinding{
-			Code: string(f.Code), Severity: string(f.Severity), Title: f.Title, Detail: f.Detail,
-		})
 	}
 	baseline := saved.Baseline
 	if baseline != nil && baseline.State == "running" && baseline.OpID != active {
@@ -300,11 +304,14 @@ func workspaceAdoption(
 		baseline = &interrupted
 	}
 	readiness := "resolve_findings"
+	var changesToCommit string
 	switch {
-	case insp.Git.Dirty, !insp.ScanComplete:
+	case !insp.ScanComplete:
 	case slices.ContainsFunc(insp.Findings, func(f repoclass.ReadinessFinding) bool {
 		return f.Severity == repoclass.SeverityBlocker
 	}):
+	case insp.Class == repoclass.ClassNew && insp.Git.Dirty:
+		changesToCommit = "Commit the working tree changes before initializing this Git repository."
 	case insp.Class == repoclass.ClassNew:
 		readiness = "write_request"
 	case !insp.Class.IsGo() || target.Commit == "":
@@ -317,12 +324,29 @@ func workspaceAdoption(
 		case "running":
 			readiness = "wait_for_baseline"
 		case "passed":
-			readiness = "send_request"
+			if len(uncommittedDraftFiles) == 0 {
+				readiness = "send_request"
+			} else {
+				files := strings.Join(uncommittedDraftFiles[:min(5, len(uncommittedDraftFiles))], ", ")
+				if more := len(uncommittedDraftFiles) - 5; more > 0 {
+					files += fmt.Sprintf(" and %d more", more)
+				}
+				changesToCommit = fmt.Sprintf("Commit the changed files the first draft reads (%s), then check the new commit.", files)
+			}
 		case "tests_failed":
 			readiness = "fix_tests"
 		default:
 			readiness = "run_baseline"
 		}
+	}
+	for _, f := range insp.Findings {
+		if f.Code == repoclass.FindingUncommittedChanges && changesToCommit != "" {
+			f.Severity = repoclass.SeverityBlocker
+			f.Detail = changesToCommit
+		}
+		repo.Findings = append(repo.Findings, &genhighbay.RepositoryFinding{
+			Code: string(f.Code), Severity: string(f.Severity), Title: f.Title, Detail: f.Detail,
+		})
 	}
 	return &genhighbay.WorkspaceAdoption{
 		Repository: repo, Choice: saved.Choice, Baseline: baseline, Next: readiness,

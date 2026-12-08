@@ -259,6 +259,11 @@ func SubmitBriefHighbayPath() string {
 	return "/changes/briefs"
 }
 
+// StartRepositoryBriefHighbayPath returns the URL path to the highbay service start_repository_brief HTTP endpoint.
+func StartRepositoryBriefHighbayPath() string {
+	return "/workspace/adoption/briefs"
+}
+
 // RecoverBriefSubmissionHighbayPath returns the URL path to the highbay service recover_brief_submission HTTP endpoint.
 func RecoverBriefSubmissionHighbayPath(submissionKey string) string {
 	return fmt.Sprintf("/changes/brief-submissions/%v", submissionKey)

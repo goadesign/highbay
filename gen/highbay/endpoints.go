@@ -65,6 +65,7 @@ type Endpoints struct {
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
 	SubmitBrief                 goa.Endpoint
+	StartRepositoryBrief        goa.Endpoint
 	RecoverBriefSubmission      goa.Endpoint
 	ReadSubmittedBrief          goa.Endpoint
 	SendBriefToArchitect        goa.Endpoint
@@ -174,6 +175,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
 		SubmitBrief:                 NewSubmitBriefEndpoint(s),
+		StartRepositoryBrief:        NewStartRepositoryBriefEndpoint(s),
 		RecoverBriefSubmission:      NewRecoverBriefSubmissionEndpoint(s),
 		ReadSubmittedBrief:          NewReadSubmittedBriefEndpoint(s),
 		SendBriefToArchitect:        NewSendBriefToArchitectEndpoint(s),
@@ -273,6 +275,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
 	e.SubmitBrief = m(e.SubmitBrief)
+	e.StartRepositoryBrief = m(e.StartRepositoryBrief)
 	e.RecoverBriefSubmission = m(e.RecoverBriefSubmission)
 	e.ReadSubmittedBrief = m(e.ReadSubmittedBrief)
 	e.SendBriefToArchitect = m(e.SendBriefToArchitect)
@@ -751,6 +754,15 @@ func NewSubmitBriefEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*SubmitBriefPayload)
 		return s.SubmitBrief(ctx, p)
+	}
+}
+
+// NewStartRepositoryBriefEndpoint returns an endpoint function that calls the
+// method "start_repository_brief" of service "highbay".
+func NewStartRepositoryBriefEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartRepositoryBriefPayload)
+		return s.StartRepositoryBrief(ctx, p)
 	}
 }
 
