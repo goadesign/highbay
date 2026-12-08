@@ -1,0 +1,243 @@
+// Discover summary, readiness findings, baseline test controls, per-request
+// service selector, and captured check-output dialog for existing repositories.
+import React, { useId } from "react";
+import { Badge, Button, ModalDialog, PillSwitch, Select } from "../../ui";
+import { formatBytes } from "../../domain/attachments";
+import type { WorkspaceAdoption } from "../../types";
+import {
+  adoptionReadinessBadge, baselineSummary, findingBadge, isGoRepositoryClass,
+  repositoryClassLabel, resolveServiceSelection, shortCommit,
+  type AdoptionService, type BaselineOutputState,
+} from "../../domain/adoption";
+
+interface AdoptionPanelProps {
+  adoption: WorkspaceAdoption;
+  disabled: boolean;
+  startingBaseline: boolean;
+  baselineError: string | null;
+  primaryBaselineAction?: boolean;
+  onRunBaseline: (commit: string) => void;
+  onOpenOutput: (opID: string) => void;
+  onRefresh: () => void;
+}
+
+// AdoptionPanel presents observed repository facts, readiness findings, and the
+// baseline check state driven strictly by the server's WorkspaceAdoption state.
+export function AdoptionPanel({
+  adoption,
+  disabled,
+  startingBaseline,
+  baselineError,
+  primaryBaselineAction = false,
+  onRunBaseline,
+  onOpenOutput,
+  onRefresh,
+}: AdoptionPanelProps) {
+  const { repository, baseline, next } = adoption;
+  const headBadge = adoptionReadinessBadge(adoption);
+  const currentCommit = repository.commit;
+  const commitShort = shortCommit(currentCommit);
+  const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
+  const summary = showBaseline ? baselineSummary(adoption) : null;
+  const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
+  const baselineButtonLabel = startingBaseline
+    ? "Starting check…"
+    : baseline !== undefined && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted")
+      ? "Retry baseline check"
+      : summary?.stale
+        ? `Check commit ${commitShort}`
+        : "Check baseline tests";
+  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "";
+
+  return (
+    <section className="adoption-card" aria-label="Repository readiness">
+      <header className="adoption-head">
+        <div className="adoption-title">
+          <h2>{repositoryClassLabel(repository.class)}</h2>
+          <div className="adoption-meta">
+            {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
+            {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
+            {repository.dirty ? <span>Uncommitted changes</span> : null}
+          </div>
+        </div>
+        <Badge variant={headBadge.variant}>{headBadge.label}</Badge>
+      </header>
+
+      {repository.findings.length > 0 ? (
+        <ul className="adoption-findings" aria-label="Repository findings">
+          {repository.findings.map((finding) => {
+            const badge = findingBadge(finding.severity);
+            return (
+              <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
+                <div className="adoption-finding-head">
+                  <Badge variant={badge.variant}>{badge.label}</Badge>
+                  <strong>{finding.title}</strong>
+                </div>
+                <p className="adoption-finding-detail">{finding.detail}</p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {showBaseline && summary !== null ? (
+        <div className="adoption-baseline">
+          <div className="adoption-baseline-head">
+            <strong>{summary.heading}</strong>
+            <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+          </div>
+          <p className="adoption-baseline-copy">{summary.detail}</p>
+          {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
+          <div className="adoption-actions">
+            {canRunBaseline && currentCommit !== undefined ? (
+              <Button
+                variant={primaryBaselineAction ? "primary" : "secondary"}
+                disabled={disabled || startingBaseline}
+                onClick={() => onRunBaseline(currentCommit)}
+              >
+                {baselineButtonLabel}
+              </Button>
+            ) : null}
+            {canViewOutput ? (
+              <Button
+                variant={next === "fix_tests" ? "secondary" : "ghost"}
+                disabled={disabled}
+                onClick={() => onOpenOutput(baseline.op_id)}
+              >
+                {baseline.state === "tests_failed" ? "View test output" : "View check output"}
+              </Button>
+            ) : null}
+            {next === "fix_tests" || next === "resolve_findings" ? (
+              <Button variant="ghost" disabled={disabled} onClick={onRefresh}>
+                Check again
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : next === "resolve_findings" ? (
+        <div className="adoption-actions">
+          <Button variant="secondary" disabled={disabled} onClick={onRefresh}>
+            Check again
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+interface ServiceChoiceSectionProps {
+  mainPackages: readonly string[];
+  value: AdoptionService | undefined;
+  disabled: boolean;
+  onChange: (next: AdoptionService) => void;
+}
+
+// ServiceChoiceSection lets the user choose between adopting a verified main
+// package or adding a new Goa service when no serving entrypoint was detected.
+// A pure library with zero main packages shows the direct new-service scope
+// with no empty dropdown or dead second option.
+export function ServiceChoiceSection({ mainPackages, value, disabled, onChange }: ServiceChoiceSectionProps) {
+  const pickerID = useId();
+  if (mainPackages.length === 0) {
+    return (
+      <div className="adoption-service" role="region" aria-label="Service target">
+        <div className="adoption-service-head">
+          <strong>Add a new service around this module</strong>
+          <p>No existing server or worker entrypoint was detected in this Go module. Highbay will add a new Goa service for your request.</p>
+        </div>
+      </div>
+    );
+  }
+  const resolved = resolveServiceSelection(mainPackages, value);
+  const currentMode = resolved.type;
+  const selectedDir = resolved.type === "existing" ? resolved.value.package_dir : mainPackages[0];
+  const options = mainPackages.map((pkg) => ({
+    value: pkg,
+    label: pkg === "." ? ". (module root)" : pkg,
+  }));
+
+  return (
+    <div className="adoption-service" role="region" aria-label="Service target">
+      <div className="adoption-service-head">
+        <strong>Choose what Highbay should design</strong>
+        <p>No server or worker entrypoint was detected automatically. Pick an existing main package to adopt, or add a new Goa service.</p>
+      </div>
+      <PillSwitch
+        label="Adoption target"
+        options={[
+          {
+            key: "existing",
+            label: "Adopt existing entrypoint",
+            selected: currentMode === "existing",
+            onSelect: () => {
+              if (!disabled) onChange({ type: "existing", value: { package_dir: selectedDir } });
+            },
+          },
+          {
+            key: "new_service",
+            label: "Add a new service",
+            selected: currentMode === "new_service",
+            onSelect: () => {
+              if (!disabled) onChange({ type: "new_service", value: {} });
+            },
+          },
+        ]}
+      />
+      {currentMode === "existing" ? (
+        <div className="adoption-service-picker">
+          <label htmlFor={pickerID}>Main package</label>
+          <Select
+            id={pickerID}
+            value={selectedDir}
+            options={options}
+            disabled={disabled}
+            aria-label="Main package to adopt"
+            onValueChange={(packageDir) => onChange({ type: "existing", value: { package_dir: packageDir } })}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface BaselineOutputDialogProps {
+  output: BaselineOutputState;
+  disabled: boolean;
+  onClose: () => void;
+  onLoadMore: () => void;
+}
+
+// BaselineOutputDialog displays bounded pages of captured baseline check output.
+export function BaselineOutputDialog({ output, disabled, onClose, onLoadMore }: BaselineOutputDialogProps) {
+  return (
+    <ModalDialog
+      id="workspace-baseline-output"
+      open={output.open}
+      title="Baseline check output"
+      variant="sheet"
+      onClose={onClose}
+    >
+      {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
+      {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
+        <p className="adoption-output-meta">
+          Captured {formatBytes(output.capturedBytes)}
+          {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
+        </p>
+      ) : null}
+      {output.loading && output.text === "" ? (
+        <p role="status">Loading check output…</p>
+      ) : output.text !== "" ? (
+        <pre className="adoption-output-pre">{output.text}</pre>
+      ) : output.error === null ? (
+        <p className="adoption-baseline-copy">No output was captured for this check.</p>
+      ) : null}
+      {output.nextCursor !== undefined ? (
+        <div className="adoption-actions">
+          <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
+            {output.loading ? "Loading…" : "Load more output"}
+          </Button>
+        </div>
+      ) : null}
+    </ModalDialog>
+  );
+}

@@ -2,10 +2,15 @@
 import React from "react";
 import { type BriefDraft, briefSubmission, clearBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
+import { ServiceChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
+import {
+  adoptionBlocksStart, canStartRepositoryBrief, needsServiceChoice,
+  resolveServiceSelection, shortCommit, type AdoptionService,
+} from "./domain/adoption";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import type { AgentRole } from "./domain/roles";
-import type { SubmittedBrief, TeamSnapshot } from "./types";
+import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -16,7 +21,9 @@ export interface BriefControllerHost {
   canAct: () => boolean;
   announceStatus: (text: string) => void;
   onBriefAccepted: (brief: SubmittedBrief) => void;
+  onBriefUpdated: (brief: SubmittedBrief) => void;
   getTeam: () => TeamSnapshot | undefined;
+  getAdoption: () => WorkspaceAdoption | undefined;
   agents: AgentsController;
 }
 
@@ -28,6 +35,9 @@ export function createBriefController(host: BriefControllerHost) {
     draftMessage: null as string | null,
     waking: false,
     wakeMessage: null as string | null,
+    startingSaved: false,
+    startSavedMessage: null as string | null,
+    savedServiceChoices: {} as Record<string, AdoptionService>,
   };
 
   function hasUnsavedDraft(): boolean {
@@ -42,6 +52,12 @@ export function createBriefController(host: BriefControllerHost) {
 
   function clearWakeMessage() {
     state.wakeMessage = null;
+    state.startSavedMessage = null;
+  }
+
+  function setSavedServiceChoice(changeID: string, service: AdoptionService) {
+    state.savedServiceChoices = { ...state.savedServiceChoices, [changeID]: service };
+    host.render();
   }
 
   function saveDraft(next: BriefDraft) {
@@ -55,7 +71,14 @@ export function createBriefController(host: BriefControllerHost) {
     state.draft = restoreBriefDraft();
     state.files = [];
     state.draftMessage = null;
-    host.announceStatus("Sent to the Architect — now in Designing.");
+    const adoption = host.getAdoption();
+    host.announceStatus(
+      brief.delivery?.state === "queued"
+        ? adoption?.next === "fix_tests"
+          ? "Request saved — fix the failing baseline tests and commit before starting design."
+          : "Request saved — running baseline checks before notifying the Architect."
+        : "Sent to the Architect — now in Designing.",
+    );
     host.onBriefAccepted(brief);
   }
 
@@ -87,6 +110,8 @@ export function createBriefController(host: BriefControllerHost) {
 
   async function submitDraft() {
     if (state.saving || !host.canAct()) return;
+    const adoption = host.getAdoption();
+    if (!state.draft.attempted && adoptionBlocksStart(adoption)) return;
     state.saving = true;
     state.draftMessage = null;
     host.render();
@@ -108,12 +133,22 @@ export function createBriefController(host: BriefControllerHost) {
         architect_choice: choices.guide,
         skeptic_choice: choices.skeptic,
       };
+      const repoCommit = adoption?.repository.commit;
+      const useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== undefined;
+      const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
+        ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service)
+        : undefined;
       saveDraft({ ...state.draft, attempted: true });
-      const result = await host.request("submit_brief", payload);
+      const result = useAdoptionStart
+        ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service })
+        : await host.request("submit_brief", payload);
       if (result.ok) acceptBrief(result.result);
       else {
         state.draftMessage = result.message;
-        if (result.status === 400 || result.status === 422) saveDraft({ ...state.draft, attempted: false });
+        if (result.status === 400 || result.status === 409 || result.status === 422) {
+          saveDraft({ ...state.draft, attempted: false });
+        }
+        if (result.status === 409) void host.refresh();
       }
     } catch {
       state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
@@ -121,6 +156,29 @@ export function createBriefController(host: BriefControllerHost) {
       state.saving = false;
       host.render();
     }
+  }
+
+  async function startSavedBrief(changeID: string, commit: string, service: AdoptionService | undefined) {
+    if (state.startingSaved || !host.canAct()) return;
+    state.startingSaved = true;
+    state.startSavedMessage = null;
+    host.render();
+    const result = await host.request("start_saved_repository_brief", {
+      change_id: changeID,
+      commit,
+      service,
+    });
+    state.startingSaved = false;
+    if (!result.ok) {
+      state.startSavedMessage = result.message;
+      host.render();
+      if (result.status === 409) void host.refresh();
+      return;
+    }
+    const short = shortCommit(commit) ?? commit;
+    host.announceStatus(`Started design for commit ${short}.`);
+    host.onBriefUpdated(result.result);
+    void host.refresh();
   }
 
   async function sendBrief(changeID: string) {
@@ -145,14 +203,38 @@ export function createBriefController(host: BriefControllerHost) {
     const missingArchitect = launch.roles.includes("guide") &&
       installedClient(launch.agents, launch.choices.guide) === undefined;
     const agentsState = host.agents.state;
+    const adoption = host.getAdoption();
+    const blocked = adoptionBlocksStart(adoption);
+    const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
+    const repoCommitShort = shortCommit(adoption?.repository.commit);
+    const submitHint = blocked
+      ? "Resolve the repository blocker above, then select Check again to start."
+      : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
+        ? adoption?.next === "wait_for_baseline"
+          ? `Saves your request and sends it once commit ${repoCommitShort}'s baseline passes.`
+          : adoption?.next === "run_baseline"
+            ? `Saves your request and runs baseline tests on commit ${repoCommitShort}.`
+            : adoption?.next === "fix_tests"
+              ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
+              : undefined
+        : undefined;
     return (
       <BriefComposer
         first={first}
         draft={state.draft}
         files={state.files}
         saving={state.saving}
-        disabled={disabled || (!state.draft.attempted && missingArchitect)}
+        disabled={disabled || (!state.draft.attempted && (missingArchitect || blocked))}
         architect={architect}
+        submitHint={submitHint}
+        serviceSelector={showServiceChoice && adoption !== undefined ? (
+          <ServiceChoiceSection
+            mainPackages={adoption.repository.main_packages}
+            value={state.draft.service}
+            disabled={disabled || state.saving || state.draft.attempted}
+            onChange={(service) => saveDraft({ ...state.draft, service })}
+          />
+        ) : undefined}
         launchOptions={agentsState.options !== null && launch.agents.length > 0 ? (
           <LaunchChoicesBox
             roles={launch.roles}
@@ -194,7 +276,9 @@ export function createBriefController(host: BriefControllerHost) {
     hasUnsavedDraft,
     discardDraft,
     clearWakeMessage,
+    setSavedServiceChoice,
     recoverDraft,
+    startSavedBrief,
     sendBrief,
     renderComposer,
   };

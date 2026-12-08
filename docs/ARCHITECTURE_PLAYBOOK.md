@@ -168,7 +168,8 @@ evaluated design and its agreement inputs.
 | The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, lazy stdio role binding, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
 | The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
-| The control plane | `internal/controlplane` | Briefs, Change Cards, agreements, build targets and assignments, test reports, verification plans, merging, live targets and diagnostics |
+| Repository classification | `internal/repoclass` | Read-only, bounded, symlink-safe classification of existing folders (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, `goa_golden_path`), enclosing Go module discovery, and readiness findings |
+| The control plane | `internal/controlplane` | Briefs, first-use repository adoption and baseline checks, Change Cards, agreements, build targets and assignments, test reports, verification plans, merging, live targets and diagnostics |
 | The design evaluator | `internal/designeval`, `internal/designeval/designdoc` | Evaluating the four design parts together, naming the tests a Story requires, and generating a system's code and its evaluation suite |
 | The import guard | `internal/importguard` | Which packages each service's code may import, checked against the generated `gen/highbay_imports.json` |
 | Design drafts and publication | `internal/designversion`, `internal/genpublish` | Reading a draft's authored design files and their versions; replacing a module's generated files safely |
@@ -182,6 +183,7 @@ These files own the design and build steps in the control plane and evaluator.
 
 | Concern | Source |
 | --- | --- |
+| First-use repository adoption, baseline tests, and per-request brief delivery | [`adoption.go`](../internal/controlplane/adoption.go), [`baseline_check.go`](../internal/controlplane/baseline_check.go), [`repository_briefs.go`](../internal/controlplane/repository_briefs.go), [`existing_starter.go`](../internal/controlplane/existing_starter.go) |
 | Evaluating a system: its four parts, outcome and diagnostics | [`designeval/system_contract.go`](../internal/designeval/system_contract.go) (`EvaluateSystem`, `AffectedServices`), [`designeval/studio_compile.go`](../internal/designeval/studio_compile.go), [`designeval/designdoc/doc.go`](../internal/designeval/designdoc/doc.go) |
 | The Agreement gate and evaluated design reads | [`studio_agreement.go`](../internal/controlplane/studio_agreement.go), [`studio_snapshot.go`](../internal/controlplane/studio_snapshot.go) |
 | The Skeptic: start, review notes carried across revisions, model family | [`studio_skeptic.go`](../internal/controlplane/studio_skeptic.go) |

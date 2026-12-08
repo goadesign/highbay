@@ -1,27 +1,34 @@
 // A submitted request stays readable beside its interpreted outcomes and live
 // Architect activity from second 0 (ported from DDD start--sent.html and start--understood.html),
-// showing manual recovery only when delivery or the Architect process actually stops.
+// driving Start and Retry actions strictly from the server's projected brief.action.
 import React, { useState } from "react";
 import {
   Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail, WorkspaceStage,
 } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
+import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
 import { agentIsRunning } from "../../domain/launch-choices";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { BriefSourceRead, SubmittedBrief, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
+import type { BriefSourceRead, SubmittedBrief, TeamMessage, TeamRoleState, TeamSnapshot, WorkspaceAdoption } from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
+  adoption?: WorkspaceAdoption;
+  adoptionPanel?: React.ReactNode;
+  savedServiceSelector?: React.ReactNode;
   team: TeamSnapshot | null;
   messages: readonly TeamMessage[];
   disabled: boolean;
   sending: boolean;
   message: string | null;
+  startingSaved: boolean;
+  startSavedMessage: string | null;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   agentsChannelOpen?: boolean;
   onSend: () => void;
+  onStartSaved?: () => void;
   onCorrect: (subject: string) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
@@ -31,19 +38,25 @@ interface BriefViewProps {
   onReplyMessage?: (message: TeamMessage) => void;
 }
 
-// BriefView shows live Architect startup and design progress immediately after
-// submission, offering manual Send to Architect recovery only when needed.
+// BriefView shows repository adoption/baseline state while first-use setup holds
+// a saved request, and live Architect startup and design progress once the real wake occurs.
 export function BriefView({
   brief,
+  adoption,
+  adoptionPanel,
+  savedServiceSelector,
   team,
   messages,
   disabled,
   sending,
   message,
+  startingSaved,
+  startSavedMessage,
   activeNote,
   sendingNote,
   agentsChannelOpen = false,
   onSend,
+  onStartSaved,
   onCorrect,
   onDraftNote,
   onCancelNote,
@@ -54,11 +67,28 @@ export function BriefView({
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
+  const delivery = brief.delivery;
+  const adoptionPending = adoption !== undefined && !isUnblockedNewWorkspace(adoption);
+  const currentCommit = adoption?.repository.commit;
+  const currentCommitShort = shortCommit(currentCommit);
+  const staleDelivery = delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
+  const canStartSaved = brief.action === "start" && adoption !== undefined && currentCommit !== undefined && onStartSaved !== undefined;
+  const waitingOnAdoption = adoptionPending && (
+    canStartSaved ||
+    (!read && (
+      delivery === undefined ||
+      delivery.state === "queued" ||
+      delivery.state === "retry" ||
+      staleDelivery
+    ))
+  );
   const architect = team?.roles.find((role) => role.role === "guide");
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const idleWithoutUnread = architect?.state === "waiting" && architect.assignment !== "unread";
-  const needsManualWake = offline || message !== null || (!read && (!running || idleWithoutUnread));
+  const showManualRetry = brief.action === "retry" && (
+    adoptionPending || offline || message !== null || !running || idleWithoutUnread
+  );
 
   const activity = team?.roles.filter((role) =>
     (role.active_change_id === brief.change_id ||
@@ -67,29 +97,55 @@ export function BriefView({
   const designMessages = messages.filter((item) =>
     item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you");
 
-  const heading = direction !== undefined
-    ? "What the proposal will cover"
-    : offline
-      ? "Project channel is offline"
-      : !read && !running
-        ? "Waiting to start the Architect"
-        : !read && architect?.state === "starting"
-          ? "Starting the Architect…"
-          : "Architect is reading your request";
+  const heading = canStartSaved
+    ? staleDelivery
+      ? "Repository moved to a newer commit"
+      : needsServiceChoice(adoption)
+        ? "Choose what Highbay should design"
+        : "Ready to start design"
+    : direction !== undefined
+      ? "What the proposal will cover"
+      : read
+        ? "Architect is reading your request"
+        : delivery?.state === "sending"
+          ? "Sending your request to the Architect…"
+          : delivery?.state === "sent" && !staleDelivery
+            ? "Request sent to the Architect"
+            : delivery?.state === "retry" && !staleDelivery
+              ? "Could not confirm delivery to the Architect"
+              : waitingOnAdoption && adoption !== undefined
+                ? adoption.next === "wait_for_baseline"
+                  ? "Checking baseline tests before starting"
+                  : adoption.next === "fix_tests"
+                    ? "Fix failing baseline tests before starting"
+                    : adoption.next === "run_baseline"
+                      ? "Run baseline tests before starting"
+                      : adoption.next === "resolve_findings"
+                        ? "Resolve repository blockers before starting"
+                        : "Sending your request to the Architect…"
+                : offline
+                  ? "Project channel is offline"
+                  : !running
+                    ? "Waiting to start the Architect"
+                    : architect?.state === "starting"
+                      ? "Starting the Architect…"
+                      : "Architect is reading your request";
 
   const statusText = activity.length > 0
     ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
-    : !running
-      ? direction === undefined
-        ? read ? "Architect opened your request" : "Architect is not running"
-        : "Architect saved these outcomes"
-      : architect?.state === "starting"
-        ? "Starting Architect terminal…"
-        : !read
-          ? "Architect is opening your request and inspecting the workspace…"
-          : direction === undefined
-            ? "Architect is mapping the outcomes from your request…"
-            : "Architect is drafting the proposal";
+    : delivery?.state === "sent" && !read
+      ? "Waiting for the Architect to open your request…"
+      : !running
+        ? direction === undefined
+          ? read ? "Architect opened your request" : "Architect is not running"
+          : "Architect saved these outcomes"
+        : architect?.state === "starting"
+          ? "Starting Architect terminal…"
+          : !read
+            ? "Architect is opening your request and inspecting the workspace…"
+            : direction === undefined
+              ? "Architect is mapping the outcomes from your request…"
+              : "Architect is drafting the proposal";
 
   function rowNoteFor(subject: string): DesignNoteDraft | null {
     return activeNote !== null &&
@@ -120,8 +176,35 @@ export function BriefView({
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
         <h1>{heading}</h1>
-        {offline ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
-        {direction !== undefined ? (
+        {staleDelivery && delivery !== undefined && currentCommitShort !== undefined ? (
+          <p className="stage-subtitle">
+            This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
+            <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
+          </p>
+        ) : null}
+        {waitingOnAdoption ? adoptionPanel : null}
+        {canStartSaved && currentCommitShort !== undefined ? (
+          <div className="brief-delivery">
+            <p>
+              {staleDelivery
+                ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
+                : needsServiceChoice(adoption)
+                  ? <>Choose what Highbay should design for commit <code>{currentCommitShort}</code>, then start design.</>
+                  : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
+            </p>
+            {savedServiceSelector}
+            <Button
+              variant="primary"
+              disabled={disabled || startingSaved}
+              onClick={onStartSaved}
+            >
+              {startingSaved ? "Starting…" : "Start designing"}
+            </Button>
+            {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
+          </div>
+        ) : null}
+        {offline || waitingOnAdoption ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
+        {direction !== undefined && !canStartSaved ? (
           <>
             <p className="stage-subtitle">
               Correct anything that misses what you meant.
@@ -156,8 +239,8 @@ export function BriefView({
             </Ledger>
           </>
         ) : null}
-        <BriefSources sources={direction?.source_reads} />
-        {offline ? null : (
+        {canStartSaved ? null : <BriefSources sources={direction?.source_reads} />}
+        {offline || waitingOnAdoption ? null : (
           <div className="brief-activity" data-channel-open={agentsChannelOpen || undefined}>
             <LiveTeamCard
               label="Agent activity"
@@ -177,14 +260,16 @@ export function BriefView({
             />
           </div>
         )}
-        {needsManualWake || sending ? (
+        {showManualRetry || sending ? (
           <div className="brief-delivery">
             <p>
               {offline
                 ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send your request to the Architect.</>
-                : !running
-                  ? "The Architect is not running yet."
-                  : "The Architect is idle and has not opened this request yet."}
+                : delivery?.state === "retry"
+                  ? "Highbay could not confirm that the Architect received this request. Send it again to continue."
+                  : !running
+                    ? "The Architect is not running yet."
+                    : "The Architect is idle and has not opened this request yet."}
             </p>
             <Button
               variant="primary"
@@ -206,6 +291,7 @@ export function BriefView({
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
 export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
+  const delivery = brief.delivery;
   return (
     <section className="brief-original" aria-label="Submitted request">
       <p>{brief.brief}</p>
@@ -217,6 +303,16 @@ export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {delivery !== undefined ? (
+        <div className="brief-scope">
+          <span>Commit <code>{shortCommit(delivery.commit)}</code></span>
+          {delivery.service?.type === "existing" ? (
+            <span>Adopting <code>{delivery.service.value.package_dir}</code></span>
+          ) : delivery.service?.type === "new_service" ? (
+            <span>Adding a new service</span>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );

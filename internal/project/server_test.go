@@ -31,8 +31,10 @@ import (
 
 // newControlPlaneFixture represents a project already past first-use setup.
 func newControlPlaneFixture(opts controlplane.Options) (*controlplane.ControlPlane, error) {
-	opts.ObserveWorkspace = func(context.Context, string) (controlplane.WorkspaceObservation, error) {
-		return controlplane.WorkspaceObservation{Established: true}, nil
+	if opts.ObserveWorkspace == nil {
+		opts.ObserveWorkspace = func(context.Context, string) (controlplane.WorkspaceObservation, error) {
+			return controlplane.WorkspaceObservation{Established: true}, nil
+		}
 	}
 	return controlplane.New(opts)
 }

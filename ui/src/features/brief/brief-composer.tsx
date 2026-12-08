@@ -12,6 +12,8 @@ interface BriefComposerProps {
   disabled: boolean;
   message: string | null;
   architect: string | undefined;
+  serviceSelector?: React.ReactNode;
+  submitHint?: string;
   launchOptions: React.ReactNode;
   onWords: (words: string) => void;
   onFiles: (files: File[], missingNames: string[]) => void;
@@ -20,7 +22,7 @@ interface BriefComposerProps {
 
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
-  first, draft, files, saving, disabled, message, architect, launchOptions, onWords, onFiles, onSubmit,
+  first, draft, files, saving, disabled, message, architect, serviceSelector, submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -97,10 +99,13 @@ export function BriefComposer({
           Attach files
         </Button>
       </div>
+      {serviceSelector}
       {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
       {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
       <div className="brief-submit">
-        {architect !== undefined ? <span>{architect}</span> : null}
+        {submitHint !== undefined || architect !== undefined ? (
+          <span>{[submitHint, architect].filter((part): part is string => part !== undefined).join(" · ")}</span>
+        ) : null}
         <Button type="submit" variant="primary" disabled={!canSubmit}>
           {saving ? "Starting…" : pending ? "Check saved request" : "Start designing"}
         </Button>

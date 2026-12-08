@@ -807,6 +807,7 @@ async function main() {
       },
     };
     if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);
     process.stdout.write(JSON.stringify(facts));
@@ -980,6 +981,175 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (reopened.timed_out) throw new Error("The outcomes and original brief did not reopen together");
   }
   facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// runRepositoryAdoptionScenario drives Discover on an existing Go repository
+// with two main packages through Radix service selection, standalone baseline
+// failure + output inspection, scoped request submission, commit-change
+// re-start, automatic server-side Architect notification, and Architect read.
+async function runRepositoryAdoptionScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+
+  const classShown = await until(tab,
+    `Boolean(document.querySelector('.adoption-card h2')?.textContent === 'Existing Go repository' &&
+      document.querySelector('.adoption-card')?.textContent.includes('example.com/orders') &&
+      document.querySelector('[aria-label="Main package to adopt"]'))`);
+  if (classShown.timed_out) {
+    throw new Error("Discover did not show existing Go repository card: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  // Select cmd/worker through the themed Radix Select popup via real keyboard navigation.
+  await evaluate(tab, `document.querySelector('[aria-label="Main package to adopt"]').focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40,
+  }, tab.sessionId);
+  const optionReady = await until(tab,
+    `Boolean(document.activeElement?.getAttribute('role') === 'option' &&
+      Array.from(document.querySelectorAll('[role=option]')).some((el) => el.textContent.trim() === 'cmd/worker'))`);
+  if (optionReady.timed_out) {
+    throw new Error("Radix Select did not open and focus an option: active=" +
+      await evaluate(tab, "document.activeElement?.outerHTML") + " options=" +
+      await evaluate(tab, "Array.from(document.querySelectorAll('[role=option]')).map(e => e.textContent)"));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40,
+  }, tab.sessionId);
+  const workerFocused = await until(tab, `document.activeElement?.textContent.trim() === 'cmd/worker'`);
+  if (workerFocused.timed_out) {
+    throw new Error("ArrowDown did not move focus to cmd/worker: active=" +
+      await evaluate(tab, "document.activeElement?.textContent"));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+  }, tab.sessionId);
+  const picked = await until(tab,
+    `document.querySelector('[aria-label="Main package to adopt"]')?.textContent.includes('cmd/worker') && !document.querySelector('[role=listbox]')`);
+  if (picked.timed_out) {
+    throw new Error("Enter did not select cmd/worker: trigger=" +
+      await evaluate(tab, "document.querySelector('[aria-label=\"Main package to adopt\"]')?.textContent"));
+  }
+  const serviceSelected = true;
+  await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+
+  // Trigger standalone baseline check and observe failure + captured check output sheet.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+  const baselineFailed = await until(tab,
+    `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'View test output'))`);
+  if (baselineFailed.timed_out) {
+    throw new Error("Standalone baseline check did not reach Tests failed: " +
+      await evaluate(tab, "document.querySelector('.adoption-card')?.innerText") +
+      " console=" + JSON.stringify(tab.console.slice(-5)));
+  }
+
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test output')?.click(), true`);
+  const dialog = await until(tab,
+    `Boolean(document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('FAIL: TestOrdersBaseline'))`);
+  if (dialog.timed_out) {
+    throw new Error("View test output dialog did not show failure output: " +
+      await evaluate(tab, "document.querySelector('#workspace-baseline-output')?.innerText"));
+  }
+  const outputOpened = true;
+  await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  await until(tab, `!document.querySelector('#workspace-baseline-output[open]')`);
+
+  // Save a request on the failing commit with the chosen cmd/worker scope.
+  await evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
+      "Adopt the worker package and expose a Goa health and job status API.");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  await until(tab, `!document.querySelector('[data-brief-form] button[type=submit]').disabled`);
+  await evaluate(tab, `document.querySelector('[data-brief-form] button[type=submit]').click(), true`);
+  const savedWithScope = await until(tab,
+    `Boolean(location.search.startsWith('?change=') &&
+      document.querySelector('main h1')?.textContent === 'Fix failing baseline tests before starting' &&
+      document.querySelector('.brief-scope')?.textContent.includes('cmd/worker'))`);
+  if (savedWithScope.timed_out) {
+    throw new Error("Start designing did not open scoped brief on failing commit: url=" +
+      await evaluate(tab, "location.href") + " text=" + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-brief-failed");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+
+  // Commit a fix in the repo; wait_for_changes refreshes the open brief with action: "start".
+  const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
+  if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+  const staleCommitOffered = await until(tab,
+    `Boolean(document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
+      Array.from(document.querySelectorAll('.brief-delivery button')).some((b) => b.textContent.trim() === 'Start designing'))`);
+  if (staleCommitOffered.timed_out) {
+    throw new Error("Commit fix did not offer Start designing on new commit: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-brief-stale");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+
+  // Start the saved request on the fixed commit; server runs passing baseline and wakes Architect.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
+  const autoSent = await until(tab,
+    `Boolean(document.querySelector('main h1')?.textContent === 'Request sent to the Architect')`);
+  if (autoSent.timed_out) {
+    throw new Error("Passing baseline did not notify Architect automatically: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  const manualSendShown = await evaluate(tab,
+    `Array.from(document.querySelectorAll('main button')).some((b) => b.textContent.trim() === 'Send to Architect')`);
+  const autoSentNoManual = !autoSent.timed_out && !manualSendShown;
+
+  // Architect opens the brief; UI transitions cleanly to reading.
+  const id = await evaluate(tab, `new URLSearchParams(location.search).get('change')`);
+  let opened = false;
+  if (id) {
+    const openResp = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/open", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + input.adoption_guide },
+    });
+    opened = openResp.ok;
+  }
+  const read = await until(tab, `document.querySelector('main h1')?.textContent === 'Architect is reading your request'`);
+
+  // Check responsive widths on the adoption view.
+  const responsive = [];
+  for (const width of [1440, 1280, 960, 390]) {
+    await setViewport(tab, width, 844, width < 1080);
+    const measured = await evaluate(tab, `({
+      width: ${width},
+      document_scroll_width: document.documentElement.scrollWidth,
+      viewport_width: document.documentElement.clientWidth
+    })`);
+    responsive.push(measured);
+  }
+  const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
+  facts.adoption = {
+    class_shown: !classShown.timed_out,
+    service_selected: serviceSelected,
+    baseline_failed: !baselineFailed.timed_out,
+    output_opened: outputOpened,
+    saved_with_scope: !savedWithScope.timed_out,
+    stale_commit_offered: !staleCommitOffered.timed_out,
+    auto_sent_no_manual: autoSentNoManual,
+    read: opened && !read.timed_out,
+    violations,
+    responsive,
+  };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

@@ -1,10 +1,12 @@
 // The browser keeps the brief draft until Highbay confirms its saved change.
 import { isPlainObject, isRoleAgentChoice, type RoleAgentChoice, type SubmitBriefRequestBody } from "../../types";
+import type { AdoptionService } from "../../domain/adoption";
 import { encodeAttachments } from "../../domain/attachments";
 
 const draftKey = "highbay.brief";
 
-// BriefDraft keeps the exact words and uploaded file names for a pending save.
+// BriefDraft keeps the exact words, uploaded file names, and optional per-request
+// service target for a pending save across browser reloads.
 export interface BriefDraft {
   key: string;
   words: string;
@@ -13,6 +15,17 @@ export interface BriefDraft {
   architectChoice?: RoleAgentChoice;
   skepticChoice?: RoleAgentChoice;
   skipPermissions: boolean;
+  service?: AdoptionService;
+}
+
+// parseServiceSelection narrows a stored draft service value without type casts.
+function parseServiceSelection(value: unknown): AdoptionService | undefined {
+  if (!isPlainObject(value) || typeof value.type !== "string" || !isPlainObject(value.value)) return undefined;
+  if (value.type === "new_service") return { type: "new_service", value: {} };
+  if (value.type === "existing" && typeof value.value.package_dir === "string" && value.value.package_dir.length > 0) {
+    return { type: "existing", value: { package_dir: value.value.package_dir } };
+  }
+  return undefined;
 }
 
 // restoreBriefDraft reads the current draft kept by this browser for this project.
@@ -30,6 +43,7 @@ export function restoreBriefDraft(): BriefDraft {
         architectChoice: isRoleAgentChoice(value.architectChoice) ? value.architectChoice : undefined,
         skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : undefined,
         skipPermissions: value.skipPermissions !== false,
+        service: parseServiceSelection(value.service),
       };
     }
   } catch {

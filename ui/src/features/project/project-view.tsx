@@ -1,6 +1,7 @@
 // This view presents the project changes, open requests, and workspace reference.
 import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink, WorkspaceStage } from "../../ui";
+import { deliveryRowLabel } from "../../domain/adoption";
 import { ROLE_TITLES } from "../../domain/roles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceAttention } from "../../types";
@@ -69,6 +70,7 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
 interface ProjectHomeProps {
   projectName: string;
   workspace: WorkspaceOverview;
+  adoptionPanel?: React.ReactNode;
   composer: React.ReactNode;
   build: React.ReactNode;
   setAside: React.ReactNode;
@@ -91,13 +93,14 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
 ];
 
 // ProjectHome shows bands only when they contain real work.
-export function ProjectHome({ projectName, workspace, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
+export function ProjectHome({ projectName, workspace, adoptionPanel, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
   if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
     workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
     return (
       <WorkspaceStage layout="solo" view="start">
         <div className="workspace-first">
           {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
+          {adoptionPanel}
           {composer}
         </div>
       </WorkspaceStage>
@@ -117,6 +120,7 @@ export function ProjectHome({ projectName, workspace, composer, build, setAside,
           </nav>
         )}
       </header>
+      {adoptionPanel}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>
@@ -124,13 +128,13 @@ export function ProjectHome({ projectName, workspace, composer, build, setAside,
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
           const rowState = change.state !== "proposal"
-            ? changeStates[change.state]
+            ? deliveryRowLabel(change, workspace.adoption) ?? changeStates[change.state]
             : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
           return <ProjectChangeRow key={change.change_id} change={change} state={rowState} onNavigate={onNavigate} />;
         })}</ul>
       </section>}
       {build}
-      <section className="project-composer-card">{composer}</section>
+      {composer === null ? null : <section className="project-composer-card">{composer}</section>}
       {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section className="project-band" aria-label="Merged">
         <h2>Merged</h2>
         {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}

@@ -563,3 +563,319 @@ test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, sym
   assert.ok(complexHtml.includes('<a href="https://goa.design/highbay/"'), "<https://...> autolink must render as anchor");
   assert.deepEqual(listParagraphs, [[12, 13]], "only the top-level prose paragraph must be offered for editing");
 });
+
+test("existing-repository adoption helpers preserve cold start, resolve per-request service targets, and track baseline states", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/domain/adoption.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+  const {
+    adoptionBlocksStart,
+    baselineSummary,
+    canStartRepositoryBrief,
+    deliveryRowLabel,
+    isUnblockedNewWorkspace,
+    isUnsupportedRepository,
+    needsServiceChoice,
+    resolveServiceSelection,
+  } = module.exports;
+
+  const commitA = "1111111111111111111111111111111111111111";
+  const commitB = "2222222222222222222222222222222222222222";
+  const blankNew = {
+    repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] },
+    next: "write_request",
+  };
+  assert.equal(isUnblockedNewWorkspace(undefined), true);
+  assert.equal(isUnblockedNewWorkspace(blankNew), true);
+  assert.equal(isUnsupportedRepository(blankNew), false);
+  assert.equal(canStartRepositoryBrief(blankNew), false);
+
+  const nonGo = {
+    repository: {
+      class: "not_go",
+      source: "working_tree",
+      dirty: false,
+      main_packages: [],
+      findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Not a Go repo." }],
+    },
+    next: "resolve_findings",
+  };
+  assert.equal(isUnblockedNewWorkspace(nonGo), false);
+  assert.equal(isUnsupportedRepository(nonGo), true);
+  assert.equal(adoptionBlocksStart(nonGo), true);
+  assert.equal(canStartRepositoryBrief(nonGo), false);
+
+  const ambiguousGo = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: commitA,
+      dirty: false,
+      module_path: "example.com/shop",
+      main_packages: ["cmd/api", "cmd/worker"],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No server found", detail: "Choose a service." }],
+    },
+    next: "run_baseline",
+  };
+  assert.equal(needsServiceChoice(ambiguousGo), true);
+  assert.equal(canStartRepositoryBrief(ambiguousGo), true);
+  assert.deepEqual(structuredClone(resolveServiceSelection([], undefined)), { type: "new_service", value: {} });
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api", "cmd/worker"], undefined)),
+    { type: "existing", value: { package_dir: "cmd/api" } },
+  );
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api", "cmd/worker"], { type: "existing", value: { package_dir: "cmd/worker" } })),
+    { type: "existing", value: { package_dir: "cmd/worker" } },
+  );
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api", "cmd/worker"], { type: "existing", value: { package_dir: "cmd/gone" } })),
+    { type: "existing", value: { package_dir: "cmd/api" } },
+  );
+  assert.deepEqual(
+    structuredClone(resolveServiceSelection(["cmd/api"], { type: "new_service", value: {} })),
+    { type: "new_service", value: {} },
+  );
+
+  assert.equal(baselineSummary(ambiguousGo).badgeLabel, "Not checked");
+  const staleBaseline = {
+    ...ambiguousGo,
+    repository: { ...ambiguousGo.repository, commit: commitB },
+    baseline: { op_id: "op1", commit: commitA, module_path: "example.com/shop", state: "passed" },
+  };
+  const staleSummary = baselineSummary(staleBaseline);
+  assert.equal(staleSummary.stale, true);
+  assert.equal(staleSummary.badgeLabel, "Outdated");
+  assert.ok(staleSummary.detail.includes("1111111") && staleSummary.detail.includes("2222222"));
+
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next: "fix_tests",
+      baseline: { op_id: "op2", commit: commitA, module_path: "example.com/shop", state: "tests_failed" },
+    }).badgeLabel,
+    "Tests failed",
+  );
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next: "run_baseline",
+      baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
+    }).badgeLabel,
+    "Setup failed",
+  );
+
+  // Designing-band labels follow the server-projected action before state.
+  assert.equal(
+    deliveryRowLabel(
+      { state: "reading", action: "start", delivery: { commit: commitA, state: "sent" } },
+      staleBaseline,
+    ),
+    "Commit changed",
+  );
+  assert.equal(
+    deliveryRowLabel({ state: "brief_saved", action: "start" }, ambiguousGo),
+    "Choose service",
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } },
+      { ...ambiguousGo, next: "fix_tests" },
+    ),
+    "Fix baseline tests",
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "sent" } },
+      { ...ambiguousGo, next: "send_request" },
+    ),
+    "Sent to Architect",
+  );
+  assert.equal(
+    deliveryRowLabel(
+      { state: "brief_saved", action: "retry", delivery: { commit: commitA, state: "retry" } },
+      { ...ambiguousGo, next: "send_request" },
+    ),
+    "Needs retry",
+  );
+});
+
+test("Discover views derive manual actions strictly from server brief.action and keep pure libraries dropdown-free", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleComponent = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      require: (id) => {
+        if (id === "react") return React;
+        if (id === "react/jsx-runtime") return jsxRuntime;
+        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+        return uiRequire(id);
+      },
+    });
+    return module.exports;
+  };
+  const { BriefView } = bundleComponent("src/features/brief/brief-view.tsx");
+  const { AdoptionPanel, ServiceChoiceSection } = bundleComponent("src/features/project/adoption-panel.tsx");
+
+  const commitA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const commitB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const passingAdoption = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: commitA,
+      dirty: false,
+      module_path: "example.com/orders",
+      main_packages: ["cmd/orders"],
+      findings: [],
+    },
+    baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "passed" },
+    next: "send_request",
+  };
+  const idleTeam = {
+    team: "orders",
+    channel: "#orders",
+    roles: [],
+    recent_messages: [],
+    saved_choices: {},
+    max_parallel_builders: 4,
+    chorus_status: "connected",
+    dismissed_notices: [],
+  };
+  const baseBriefProps = {
+    adoption: passingAdoption,
+    team: idleTeam,
+    messages: [],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    onSend: () => {},
+    onStartSaved: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onOpenChannel: () => {},
+  };
+
+  // Sent-before-read with no running Architect: action is "none" -> zero manual Send/Start buttons.
+  const sentHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: {
+      change_id: "chg-sent",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "none",
+      delivery: { commit: commitA, state: "sent", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+    },
+  }));
+  assert.ok(sentHtml.includes("Request sent to the Architect"));
+  assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
+  assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
+  assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
+
+  // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
+  const queuedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: {
+      change_id: "chg-queued",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "none",
+      delivery: { commit: commitA, state: "queued" },
+    },
+  }));
+  assert.equal(queuedHtml.includes("Send to Architect"), false, "queued state must never show manual Send");
+  assert.equal(queuedHtml.includes("Start designing"), false);
+
+  // Explicit retry: action is "retry" -> shows Send to Architect.
+  const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: {
+      change_id: "chg-retry",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "retry",
+      delivery: { commit: commitA, state: "retry" },
+    },
+  }));
+  assert.ok(retryHtml.includes("Send to Architect"), "retry action must show Send to Architect");
+
+  // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
+  const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, commit: commitB }, next: "run_baseline" },
+    brief: {
+      change_id: "chg-stale",
+      brief: "Add refund webhooks.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      architect_read_at: "2026-12-08T12:01:00Z",
+      action: "start",
+      delivery: { commit: commitA, state: "sent" },
+    },
+  }));
+  assert.ok(staleHtml.includes("Repository moved to a newer commit"));
+  assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
+  assert.equal(staleHtml.includes("Send to Architect"), false);
+
+  // Pure library with zero main packages shows direct new-service copy and zero dropdown.
+  const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
+    mainPackages: [],
+    value: undefined,
+    disabled: false,
+    onChange: () => {},
+  }));
+  assert.ok(libHtml.includes("Add a new service around this module"));
+  assert.equal(libHtml.includes("Adopt existing entrypoint"), false);
+  assert.equal(libHtml.includes("<select"), false);
+
+  // Non-Go folder notifies and stops without baseline controls.
+  const nonGoHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "not_go",
+        source: "working_tree",
+        dirty: false,
+        main_packages: [],
+        findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Highbay supports Go backends." }],
+      },
+      next: "resolve_findings",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(nonGoHtml.includes("Unsupported folder"));
+  assert.ok(nonGoHtml.includes("Check again"));
+  assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+});
