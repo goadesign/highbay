@@ -1078,7 +1078,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const savedWithScope = await until(tab,
     `Boolean(location.search.startsWith('?change=') &&
       document.querySelector('main h1')?.textContent === 'Fix failing baseline tests before starting' &&
-      document.querySelector('.brief-scope')?.textContent.includes('cmd/worker'))`);
+      document.querySelector('.brief-scope')?.textContent.includes('cmd/worker') &&
+      !document.querySelector('.adoption-card')?.textContent.includes('No serving entrypoint detected'))`);
   if (savedWithScope.timed_out) {
     throw new Error("Start designing did not open scoped brief on failing commit: url=" +
       await evaluate(tab, "location.href") + " text=" + await evaluate(tab, "document.querySelector('main')?.innerText"));

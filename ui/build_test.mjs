@@ -945,4 +945,139 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
   assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
   assert.ok(runningSavedHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
+
+  // WorkspaceStageBody itself decides whether to hide the no-serving-entrypoint
+  // notice and set saved-request baseline copy when rendering a saved request.
+  const { WorkspaceStageBody } = bundleComponent("src/workspace-stage-body.tsx");
+  const noop = () => {};
+  const stageAdoption = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: commitA,
+      dirty: false,
+      module_path: "example.com/orders",
+      main_packages: ["cmd/orders"],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service." }],
+    },
+    baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
+    next: "wait_for_baseline",
+  };
+  const stageProps = {
+    projectName: "orders",
+    address: { kind: "change", id: "chg-scoped" },
+    workspace: {
+      version: "v1",
+      team: idleTeam,
+      adoption: stageAdoption,
+      designing: [],
+      merged: [],
+      waiting: [],
+      unreadable: [],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      agreement_summaries: [],
+      checkable_merges: [],
+    },
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "build" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "", title: "", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: null,
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: noop,
+    onMergeVerdict: noop,
+    onCheckTargetAgain: noop,
+    selected: {
+      brief: {
+        change_id: "chg-scoped",
+        brief: "Add refund alerts.",
+        attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z",
+        action: "none",
+        delivery: { commit: commitA, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+      },
+    },
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: "chg-scoped",
+    questionDraft: { choice: "", words: "" },
+    unsentAnswer: "",
+    onDraftAnswer: noop,
+    historyButton: null,
+    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
+    documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: noop,
+    onChangeBuildLaunchPermissions: noop,
+    onAgreeProposal: noop,
+    onUpdateProposal: noop,
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    onChangeSavedService: noop,
+    onStartSavedBrief: noop,
+    onSendBrief: noop,
+    composer: null,
+    adoption: { state: { startingBaseline: false, baselineError: null, output: { open: false, opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null } }, runBaseline: noop, openOutput: noop, closeOutput: noop, loadMoreOutput: noop, resetSession: noop },
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
+    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    onNavigate: noop,
+    onRefresh: noop,
+    onRender: noop,
+    onUpdateBuild: noop,
+  };
+  const scopedStageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, stageProps));
+  assert.equal(scopedStageHtml.includes("No serving entry point found"), false,
+    "WorkspaceStageBody must suppress the no-entrypoint notice when the open saved request already has a service");
+  assert.equal(scopedStageHtml.includes("You can write and save your request"), false,
+    "WorkspaceStageBody must pass saved-request running copy to AdoptionPanel");
+  assert.ok(scopedStageHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
+  assert.ok(scopedStageHtml.includes("cmd/orders"));
+
+  const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...stageProps,
+    workspace: { ...stageProps.workspace, adoption: { ...stageAdoption, next: "resolve_findings" } },
+    selected: {
+      brief: {
+        change_id: "chg-unscoped",
+        brief: "Add refund alerts.",
+        attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z",
+        action: "none",
+      },
+    },
+  }));
+  assert.ok(unscopedBlockedHtml.includes("No serving entry point found"),
+    "WorkspaceStageBody must keep the no-entrypoint notice visible when no service picker or saved service is present");
 });
