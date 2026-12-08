@@ -31,7 +31,28 @@ type (
 		SubmittedAt     time.Time                 `json:"submitted_at"`
 		ArchitectReadAt *time.Time                `json:"architect_read_at,omitempty"`
 		Outcomes        *genhighbay.BriefOutcomes `json:"outcomes,omitempty"`
-		Delivery        *genhighbay.BriefDelivery `json:"delivery,omitempty"`
+		Delivery        *briefDelivery            `json:"delivery,omitempty"`
+		// OriginalSubmission keeps browser replay stable after the owner explicitly
+		// starts a saved request or replaces an earlier scope.
+		OriginalSubmission *briefSubmissionScope `json:"original_submission,omitempty"`
+	}
+
+	// briefRepositoryScope persists the authorized commit and the optional
+	// union only when the owner needed to choose a service.
+	briefRepositoryScope struct {
+		Commit  genhighbay.RepositoryCommit `json:"commit"`
+		Service *genhighbay.AdoptionService `json:"service,omitempty"`
+	}
+
+	// briefSubmissionScope records whether the browser originally supplied a scope.
+	briefSubmissionScope struct {
+		Scope *briefRepositoryScope `json:"scope,omitempty"`
+	}
+
+	// briefDelivery records the currently authorized scope and whether it was sent.
+	briefDelivery struct {
+		briefRepositoryScope
+		State string `json:"state"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.
@@ -123,8 +144,13 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 		}
 	}
 	if brief.Delivery != nil {
-		if err := genhighbay.ValidateBriefDeliveryValue(brief.Delivery); err != nil {
+		if err := genhighbay.ValidateBriefDeliveryValue(brief.Delivery.result()); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief notification: %w", err)
+		}
+	}
+	if brief.OriginalSubmission != nil && brief.OriginalSubmission.Scope != nil {
+		if err := genhighbay.ValidateRepositoryScopeValue(brief.OriginalSubmission.Scope.result()); err != nil {
+			return briefRecord{}, false, fmt.Errorf("decode original repository scope: %w", err)
 		}
 	}
 	return brief, true, nil

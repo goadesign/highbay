@@ -62,16 +62,16 @@ var NewService = Type("NewService", func() {
 	Description("Add a service alongside the existing code, without selecting an existing main package.")
 })
 
-// AdoptionChoice selects the service to design against and pins what the owner saw.
-var AdoptionChoice = Type("AdoptionChoice", func() {
-	Description("The owner's choice of what to adopt from one observed commit.")
-	Attribute("commit", RepositoryCommit, "Commit returned by get_workspace when the owner made this choice.")
+// RepositoryScope identifies the commit and service for one accepted request.
+var RepositoryScope = Type("RepositoryScope", func() {
+	Description("The observed commit and, when the repository has no serving entry point, the owner's service choice for one request.")
+	Attribute("commit", RepositoryCommit, "Commit shown in Discover when the owner requests design.")
 	OneOf("service", "Adopt an existing process or add a new service.", func() {
 		TypeName("AdoptionService")
 		Attribute("existing", ExistingService)
 		Attribute("new_service", NewService)
 	})
-	Required("commit", "service")
+	Required("commit")
 })
 
 // BaselineCheck reports what Highbay tested before beginning feature design.
@@ -89,31 +89,17 @@ var BaselineCheck = Type("BaselineCheck", func() {
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
-	Description("The repository inspection, owner choice, and baseline evidence before the project's first design.")
+	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
-	Attribute("choice", AdoptionChoice, "Last saved adoption choice, which can describe an earlier commit.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("next", String, "What the owner can do from the current workspace and saved evidence.", func() {
-		Enum("write_request", "resolve_findings", "choose_service", "run_baseline", "wait_for_baseline", "fix_tests", "send_request")
+		Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request")
 	})
 	Required("repository", "next")
 })
 
 // adoptionMethods declares the project owner's Discover operations.
 func adoptionMethods() {
-	Method("configure_workspace_adoption", func() {
-		Description("Save the project owner's choice for the exact observed commit. Highbay checks that a selected main package exists in the bound module at that commit.")
-		Payload(AdoptionChoice)
-		Result(WorkspaceAdoption)
-		Error("conflict", ErrorResult, "The workspace commit changed. Read the workspace again before choosing.")
-		Error("unprocessable", ErrorResult, "The selected repository or service cannot be adopted. The message explains how to proceed.")
-		HTTP(func() {
-			PUT("/workspace/adoption")
-			Response(StatusOK)
-			Response("conflict", StatusConflict)
-			Response("unprocessable", StatusUnprocessableEntity)
-		})
-	})
 	Method("run_baseline_check", func() {
 		Description("Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.")
 		Payload(func() {

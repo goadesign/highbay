@@ -60,29 +60,19 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{
-		GetWorkspaceEndpoint:               transport.GetWorkspace(),
-		ConfigureWorkspaceAdoptionEndpoint: transport.ConfigureWorkspaceAdoption(),
-		RunBaselineCheckEndpoint:           transport.RunBaselineCheck(),
-		SubmitBriefEndpoint:                transport.SubmitBrief(),
-		WaitForChangesEndpoint:             transport.WaitForChanges(),
+		GetWorkspaceEndpoint:     transport.GetWorkspace(),
+		RunBaselineCheckEndpoint: transport.RunBaselineCheck(),
+		SubmitBriefEndpoint:      transport.SubmitBrief(),
+		WaitForChangesEndpoint:   transport.WaitForChanges(),
 	}
 	start, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, start.Adoption)
-	assert.Equal(t, "choose_service", start.Adoption.Next)
+	assert.Equal(t, "run_baseline", start.Adoption.Next)
 	assert.Equal(t, []string{"."}, start.Adoption.Repository.MainPackages)
 	base := *start.Adoption.Repository.Commit
 	_, err = cp.RunBaselineCheck(guide, &genhighbay.RunBaselineCheckPayload{Commit: base})
 	require.ErrorContains(t, err, "only the project owner")
-	_, err = cp.ConfigureWorkspaceAdoption(user, &genhighbay.AdoptionChoice{
-		Commit: base, Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "missing"}),
-	})
-	require.ErrorContains(t, err, "select a main package")
-	configured, err := client.ConfigureWorkspaceAdoption(user, &genhighbay.AdoptionChoice{
-		Commit: base, Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "run_baseline", configured.Next)
 
 	entered, release := make(chan struct{}), make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
@@ -146,18 +136,9 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.Equal(t, "passed", after.Adoption.Baseline.State)
 	assert.Equal(t, base, after.Adoption.Baseline.Commit)
 	assert.NotEqual(t, base, *after.Adoption.Repository.Commit)
-	assert.Equal(t, "choose_service", after.Adoption.Next)
+	assert.Equal(t, "run_baseline", after.Adoption.Next, "the previous commit's pass does not count")
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
-	_, err = cp.ConfigureWorkspaceAdoption(user, &genhighbay.AdoptionChoice{
-		Commit: base, Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
-	})
-	require.ErrorContains(t, err, "workspace commit changed")
 	current := *after.Adoption.Repository.Commit
-	reconfirmed, err := cp.ConfigureWorkspaceAdoption(user, &genhighbay.AdoptionChoice{
-		Commit: current, Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "run_baseline", reconfirmed.Next, "the previous commit's pass does not count after reconfirming the service")
 	architect, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, "run_baseline", architect.Adoption.Next)
@@ -177,7 +158,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	reopened := newControlPlane(t, opts)
 	resumed, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Equal(t, reconfirmed, resumed.Adoption)
+	assert.Equal(t, after.Adoption, resumed.Adoption)
 	recovered, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, saved, recovered)
@@ -200,7 +181,14 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	})
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	require.NoError(t, os.Remove(draftInput))
-	require.NoError(t, reopened.SendBriefToArchitect(user, input))
+	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "choose the service")
+	accepted, err := reopened.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: brief.ChangeID, Commit: current,
+		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, brief.Attachments, accepted.Attachments)
+	reopened.checkOps.Wait()
 	fixture := team.Service.(*teamServiceFixture)
 	fixture.mu.Lock()
 	wakes := slicesCount(fixture.calls, "wake:"+brief.ChangeID)
@@ -230,7 +218,7 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	require.Len(t, view.Unreadable, 1)
-	assert.Equal(t, "choose_service", view.Adoption.Next)
+	assert.Equal(t, "run_baseline", view.Adoption.Next)
 	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
 		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
 	})

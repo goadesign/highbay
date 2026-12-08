@@ -513,6 +513,8 @@ type (
 		// Current repository facts and the permitted next step during first-use
 		// repository setup.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
+		// The repository commit and any service the owner selected for this request.
+		RepositoryScope *RepositoryScopeTransport `json:"repository_scope,omitempty"`
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
 	}
@@ -1922,16 +1924,6 @@ type (
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind *string `json:"verification_kind"`
 	}
-	// AdoptionChoiceTransport is the internal JSON transport type for AdoptionChoiceTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	AdoptionChoiceTransport struct {
-		// Commit returned by get_workspace when the owner made this choice.
-		Commit *RepositoryCommitTransport `json:"commit"`
-		// Adopt an existing process or add a new service.
-		Service *AdoptionService `json:"service"`
-	}
 	// AgentPolicyTransport is the internal JSON transport type for AgentPolicyTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2030,10 +2022,12 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BriefDeliveryTransport struct {
-		// Observed repository commit for which the owner requested design.
-		Commit *RepositoryCommitTransport `json:"commit"`
 		// Notification progress. Retry means the server could not confirm delivery.
 		State *string `json:"state"`
+		// Commit shown in Discover when the owner requests design.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Adopt an existing process or add a new service.
+		Service *AdoptionService `json:"service,omitempty"`
 	}
 	// BriefDesignDirectionTransport is the internal JSON transport type for BriefDesignDirectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2791,7 +2785,8 @@ type (
 		Summary *string `json:"summary"`
 		// When Highbay first committed the brief.
 		SubmittedAt *string `json:"submitted_at"`
-		// When the Architect first opened the brief. Absent until that read succeeds.
+		// When the Architect first opened the brief at its current scope. Absent until
+		// that read succeeds.
 		ArchitectReadAt *string `json:"architect_read_at,omitempty"`
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDeliveryTransport `json:"delivery,omitempty"`
@@ -3184,6 +3179,16 @@ type (
 		MainPackages []string `json:"main_packages"`
 		// Observed findings that affect the next step, in inspection order.
 		Findings []*RepositoryFindingTransport `json:"findings"`
+	}
+	// RepositoryScopeTransport is the internal JSON transport type for RepositoryScopeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryScopeTransport struct {
+		// Commit shown in Discover when the owner requests design.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Adopt an existing process or add a new service.
+		Service *AdoptionService `json:"service,omitempty"`
 	}
 	// RequiredTestTransport is the internal JSON transport type for RequiredTestTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4575,8 +4580,6 @@ type (
 	WorkspaceAdoptionTransport struct {
 		// Facts about the currently bound workspace.
 		Repository *RepositoryInspectionTransport `json:"repository"`
-		// Last saved adoption choice, which can describe an earlier commit.
-		Choice *AdoptionChoiceTransport `json:"choice,omitempty"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
 		// What the owner can do from the current workspace and saved evidence.

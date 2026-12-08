@@ -32,7 +32,7 @@ type (
 	// ObserveWorkspace supplies repository facts for the bound physical root.
 	ObserveWorkspace func(context.Context, string) (WorkspaceObservation, error)
 
-	// adoptionTarget is the immutable module a choice or check applies to.
+	// adoptionTarget is the immutable module a baseline check applies to.
 	adoptionTarget struct {
 		Directory string                      `json:"directory"`
 		Device    uint64                      `json:"device"`
@@ -42,12 +42,10 @@ type (
 		Module    string                      `json:"module"`
 	}
 
-	// savedAdoption keeps only the last choice and baseline for this project.
+	// savedAdoption keeps the last baseline for this project.
 	savedAdoption struct {
-		Choice         *genhighbay.AdoptionChoice `json:"choice,omitempty"`
-		ChoiceTarget   adoptionTarget             `json:"choice_target"`
-		Baseline       *genhighbay.BaselineCheck  `json:"baseline,omitempty"`
-		BaselineTarget adoptionTarget             `json:"baseline_target"`
+		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
+		BaselineTarget adoptionTarget            `json:"baseline_target"`
 	}
 )
 
@@ -58,51 +56,11 @@ const (
 	adoptionStaging = "workspace-adoption.json.tmp"
 )
 
-// ConfigureWorkspaceAdoption saves the owner-approved service choice for the
-// inspected commit. Choosing an existing main package names its actual
-// directory from that inspection.
-func (c *ControlPlane) ConfigureWorkspaceAdoption(
-	ctx context.Context, p *genhighbay.AdoptionChoice,
-) (*genhighbay.WorkspaceAdoption, error) {
-	if err := c.requireAdoptionOwner(ctx); err != nil {
-		return nil, err
-	}
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	insp, target, err := c.inspectAdoption(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateAdoptionCommit(insp, target, p.Commit); err != nil {
-		return nil, err
-	}
-	if service, ok := p.Service.AsExisting(); ok && !slices.Contains(adoptionPackages(insp), service.PackageDir) {
-		return nil, genhighbay.MakeUnprocessable(errors.New("select a main package from the current repository inspection"))
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := c.requirePendingAdoption(); err != nil {
-		return nil, err
-	}
-	saved, err := c.cards.loadAdoption()
-	if err != nil {
-		return nil, err
-	}
-	if err := c.requireCurrentAdoption(ctx, target); err != nil {
-		return nil, err
-	}
-	saved.Choice, saved.ChoiceTarget = p, target
-	if err := c.cards.saveAdoption(saved); err != nil {
-		return nil, err
-	}
-	return workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline), nil
-}
-
 // requireAdoptionOwner admits project-owner browser requests to mutate setup.
 func (c *ControlPlane) requireAdoptionOwner(ctx context.Context) error {
 	p, ok := PrincipalFromContext(ctx)
 	if !ok || p.ID != c.team.Owner || p.Kind != CallerUser {
-		return genhighbay.MakeForbidden(errors.New("only the project owner can configure repository adoption"))
+		return genhighbay.MakeForbidden(errors.New("only the project owner can start repository adoption"))
 	}
 	return nil
 }
@@ -156,8 +114,8 @@ func validateAdoptionCommit(
 	return nil
 }
 
-// requireCurrentAdoption rechecks the workspace before publishing a choice or
-// accepting a check. An external commit after this check leaves stale evidence,
+// requireCurrentAdoption rechecks the workspace before accepting a brief or
+// check. An external commit after this check leaves stale evidence,
 // whose target cannot authorize any later wake on the new commit.
 func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adoptionTarget) error {
 	_, root, err := openModuleRootWithIdentity(target.Directory, target.Device, target.Inode)
@@ -315,8 +273,6 @@ func workspaceAdoption(
 	case insp.Class == repoclass.ClassNew:
 		readiness = "write_request"
 	case !insp.Class.IsGo() || target.Commit == "":
-	case insp.HasFinding(repoclass.FindingNoServingEntrypoint) && (saved.Choice == nil || saved.ChoiceTarget != target):
-		readiness = "choose_service"
 	case baseline == nil || saved.BaselineTarget != target:
 		readiness = "run_baseline"
 	default:
@@ -349,7 +305,7 @@ func workspaceAdoption(
 		})
 	}
 	return &genhighbay.WorkspaceAdoption{
-		Repository: repo, Choice: saved.Choice, Baseline: baseline, Next: readiness,
+		Repository: repo, Baseline: baseline, Next: readiness,
 	}
 }
 

@@ -266,7 +266,7 @@ test("the recovery contract validates the saved brief or unsubmitted branch", ()
   const { decode, encode } = generated.ROUTES.recover_brief_submission;
   const brief = {
     change_id: "change-1", brief: "Track parcels.", attachments: [],
-    submitted_at: "2026-11-14T08:00:00Z",
+    submitted_at: "2026-11-14T08:00:00Z", action: "none",
   };
   assert.equal(decode({ submission: { type: "unsubmitted", value: {} } }), true);
   assert.equal(decode({ submission: { type: "saved", value: brief } }), true);

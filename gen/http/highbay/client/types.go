@@ -356,15 +356,6 @@ type ApproveAndMergeRequestBody struct {
 	ExpectedHeadCommit string `form:"expected_head_commit" json:"expected_head_commit" xml:"expected_head_commit"`
 }
 
-// ConfigureWorkspaceAdoptionRequestBody is the type of the "highbay" service
-// "configure_workspace_adoption" endpoint HTTP request body.
-type ConfigureWorkspaceAdoptionRequestBody struct {
-	// Commit returned by get_workspace when the owner made this choice.
-	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Adopt an existing process or add a new service.
-	Service AdoptionServiceRequestBody `form:"service" json:"service" xml:"service"`
-}
-
 // RunBaselineCheckRequestBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP request body.
 type RunBaselineCheckRequestBody struct {
@@ -404,8 +395,19 @@ type StartRepositoryBriefRequestBody struct {
 	// Settings for the Skeptic's next launch. Omit to keep the project's current
 	// choice.
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
-	// Exact Go commit shown in the browser workspace.
+	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// StartSavedRepositoryBriefRequestBody is the type of the "highbay" service
+// "start_saved_repository_brief" endpoint HTTP request body.
+type StartSavedRepositoryBriefRequestBody struct {
+	// Commit shown in Discover when the owner requests design.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
 
 // BeginChangeRequestBody is the type of the "highbay" service "begin_change"
@@ -1695,19 +1697,6 @@ type ApproveAndMergeResponseBody struct {
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 }
 
-// ConfigureWorkspaceAdoptionResponseBody is the type of the "highbay" service
-// "configure_workspace_adoption" endpoint HTTP response body.
-type ConfigureWorkspaceAdoptionResponseBody struct {
-	// Facts about the currently bound workspace.
-	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
-	// Last saved adoption choice, which can describe an earlier commit.
-	Choice *AdoptionChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
-	// Latest baseline attempt, which can describe an earlier commit.
-	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
-	// What the owner can do from the current workspace and saved evidence.
-	Next *string `form:"next,omitempty" json:"next,omitempty" xml:"next,omitempty"`
-}
-
 // RunBaselineCheckResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body.
 type RunBaselineCheckResponseBody struct {
@@ -1836,7 +1825,8 @@ type SubmitBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief. Absent until that read succeeds.
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
@@ -1844,6 +1834,8 @@ type SubmitBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+	// The action the workspace can offer for this request now.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // StartRepositoryBriefResponseBody is the type of the "highbay" service
@@ -1857,7 +1849,8 @@ type StartRepositoryBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief. Absent until that read succeeds.
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
@@ -1865,6 +1858,32 @@ type StartRepositoryBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+	// The action the workspace can offer for this request now.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// StartSavedRepositoryBriefResponseBody is the type of the "highbay" service
+// "start_saved_repository_brief" endpoint HTTP response body.
+type StartSavedRepositoryBriefResponseBody struct {
+	// Stable identifier the server assigned when it accepted the brief.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The person's submitted words.
+	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
+	// The files saved with these words, in attachment order.
+	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
+	// When Highbay first committed the brief.
+	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
+	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// The Architect's saved direction, once it has reported what the proposed
+	// design should deliver.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Notification state when the owner asked Highbay to start design after a
+	// repository baseline.
+	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+	// The action the workspace can offer for this request now.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // RecoverBriefSubmissionResponseBody is the type of the "highbay" service
@@ -1885,7 +1904,8 @@ type ReadSubmittedBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief. Absent until that read succeeds.
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
@@ -1893,6 +1913,8 @@ type ReadSubmittedBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+	// The action the workspace can offer for this request now.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // BeginChangeResponseBody is the type of the "highbay" service "begin_change"
@@ -1916,6 +1938,8 @@ type GetBriefResponseBody struct {
 	// Current repository facts and the permitted next step during first-use
 	// repository setup.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// The repository commit and any service the owner selected for this request.
+	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
@@ -6192,63 +6216,6 @@ type ApproveAndMergeForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// ConfigureWorkspaceAdoptionConflictResponseBody is the type of the "highbay"
-// service "configure_workspace_adoption" endpoint HTTP response body for the
-// "conflict" error.
-type ConfigureWorkspaceAdoptionConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// ConfigureWorkspaceAdoptionUnprocessableResponseBody is the type of the
-// "highbay" service "configure_workspace_adoption" endpoint HTTP response body
-// for the "unprocessable" error.
-type ConfigureWorkspaceAdoptionUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// ConfigureWorkspaceAdoptionForbiddenResponseBody is the type of the "highbay"
-// service "configure_workspace_adoption" endpoint HTTP response body for the
-// "forbidden" error.
-type ConfigureWorkspaceAdoptionForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
 // RunBaselineCheckConflictResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body for the "conflict" error.
 type RunBaselineCheckConflictResponseBody struct {
@@ -6566,6 +6533,120 @@ type StartRepositoryBriefNotImplementedResponseBody struct {
 // service "start_repository_brief" endpoint HTTP response body for the
 // "forbidden" error.
 type StartRepositoryBriefForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartSavedRepositoryBriefNotFoundResponseBody is the type of the "highbay"
+// service "start_saved_repository_brief" endpoint HTTP response body for the
+// "not_found" error.
+type StartSavedRepositoryBriefNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartSavedRepositoryBriefConflictResponseBody is the type of the "highbay"
+// service "start_saved_repository_brief" endpoint HTTP response body for the
+// "conflict" error.
+type StartSavedRepositoryBriefConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartSavedRepositoryBriefUnprocessableResponseBody is the type of the
+// "highbay" service "start_saved_repository_brief" endpoint HTTP response body
+// for the "unprocessable" error.
+type StartSavedRepositoryBriefUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartSavedRepositoryBriefNotImplementedResponseBody is the type of the
+// "highbay" service "start_saved_repository_brief" endpoint HTTP response body
+// for the "not_implemented" error.
+type StartSavedRepositoryBriefNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartSavedRepositoryBriefUnavailableResponseBody is the type of the
+// "highbay" service "start_saved_repository_brief" endpoint HTTP response body
+// for the "unavailable" error.
+type StartSavedRepositoryBriefUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartSavedRepositoryBriefForbiddenResponseBody is the type of the "highbay"
+// service "start_saved_repository_brief" endpoint HTTP response body for the
+// "forbidden" error.
+type StartSavedRepositoryBriefForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -10696,71 +10777,6 @@ type InstalledAgentModelResponseBody struct {
 	DefaultEffort *string `form:"default_effort,omitempty" json:"default_effort,omitempty" xml:"default_effort,omitempty"`
 }
 
-// RepositoryInspectionResponseBody is used to define fields on response body
-// types.
-type RepositoryInspectionResponseBody struct {
-	// Kind of workspace Highbay observed.
-	Class *string `form:"class,omitempty" json:"class,omitempty" xml:"class,omitempty"`
-	// Tree from which the observed class was determined.
-	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
-	// Commit inspected when the repository has a committed HEAD.
-	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Whether the workspace has uncommitted files or changes.
-	Dirty *bool `form:"dirty,omitempty" json:"dirty,omitempty" xml:"dirty,omitempty"`
-	// Go module import path when the observed workspace has a readable go.mod.
-	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
-	// Directories of main packages in this module that the owner can select,
-	// relative to the module.
-	MainPackages []string `form:"main_packages,omitempty" json:"main_packages,omitempty" xml:"main_packages,omitempty"`
-	// Observed findings that affect the next step, in inspection order.
-	Findings []*RepositoryFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
-}
-
-// RepositoryFindingResponseBody is used to define fields on response body
-// types.
-type RepositoryFindingResponseBody struct {
-	// Stable name of the observed condition.
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Effect of the finding on adoption.
-	Severity *string `form:"severity,omitempty" json:"severity,omitempty" xml:"severity,omitempty"`
-	// Short name of the condition.
-	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
-	// Observed evidence and what the owner can do.
-	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
-}
-
-// AdoptionChoiceResponseBody is used to define fields on response body types.
-type AdoptionChoiceResponseBody struct {
-	// Commit returned by get_workspace when the owner made this choice.
-	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Adopt an existing process or add a new service.
-	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
-}
-
-// ExistingServiceResponseBody is used to define fields on response body types.
-type ExistingServiceResponseBody struct {
-	// Module-relative directory of the main package from the repository inspection.
-	PackageDir *string `form:"package_dir,omitempty" json:"package_dir,omitempty" xml:"package_dir,omitempty"`
-}
-
-// NewServiceResponseBody is used to define fields on response body types.
-type NewServiceResponseBody struct {
-}
-
-// BaselineCheckResponseBody is used to define fields on response body types.
-type BaselineCheckResponseBody struct {
-	// Server-issued operation ID. Use it to open the check's recorded output.
-	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// Exact commit of the files used by the test runner.
-	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Import path of the selected Go module at that commit.
-	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
-	// Progress or outcome of the selected module's check.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
 // TeamSnapshotResponseBody is used to define fields on response body types.
 type TeamSnapshotResponseBody struct {
 	// Stable Chorus swarm name for this project.
@@ -10796,14 +10812,28 @@ type WorkspaceChangeResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+	// The action the workspace can offer for a saved brief. Absent on a proposal.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
 type BriefDeliveryResponseBody struct {
-	// Observed repository commit for which the owner requested design.
-	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Commit shown in Discover when the owner requests design.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Adopt an existing process or add a new service.
+	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// ExistingServiceResponseBody is used to define fields on response body types.
+type ExistingServiceResponseBody struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir *string `form:"package_dir,omitempty" json:"package_dir,omitempty" xml:"package_dir,omitempty"`
+}
+
+// NewServiceResponseBody is used to define fields on response body types.
+type NewServiceResponseBody struct {
 }
 
 // WorkspaceProposalResponseBody is used to define fields on response body
@@ -11044,12 +11074,57 @@ type VerificationRunSummaryResponseBody struct {
 type WorkspaceAdoptionResponseBody struct {
 	// Facts about the currently bound workspace.
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
-	// Last saved adoption choice, which can describe an earlier commit.
-	Choice *AdoptionChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
 	// What the owner can do from the current workspace and saved evidence.
 	Next *string `form:"next,omitempty" json:"next,omitempty" xml:"next,omitempty"`
+}
+
+// RepositoryInspectionResponseBody is used to define fields on response body
+// types.
+type RepositoryInspectionResponseBody struct {
+	// Kind of workspace Highbay observed.
+	Class *string `form:"class,omitempty" json:"class,omitempty" xml:"class,omitempty"`
+	// Tree from which the observed class was determined.
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Commit inspected when the repository has a committed HEAD.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether the workspace has uncommitted files or changes.
+	Dirty *bool `form:"dirty,omitempty" json:"dirty,omitempty" xml:"dirty,omitempty"`
+	// Go module import path when the observed workspace has a readable go.mod.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module.
+	MainPackages []string `form:"main_packages,omitempty" json:"main_packages,omitempty" xml:"main_packages,omitempty"`
+	// Observed findings that affect the next step, in inspection order.
+	Findings []*RepositoryFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+}
+
+// RepositoryFindingResponseBody is used to define fields on response body
+// types.
+type RepositoryFindingResponseBody struct {
+	// Stable name of the observed condition.
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Effect of the finding on adoption.
+	Severity *string `form:"severity,omitempty" json:"severity,omitempty" xml:"severity,omitempty"`
+	// Short name of the condition.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Observed evidence and what the owner can do.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// BaselineCheckResponseBody is used to define fields on response body types.
+type BaselineCheckResponseBody struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Exact commit of the files used by the test runner.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Import path of the selected Go module at that commit.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+	// Progress or outcome of the selected module's check.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
 // ChangeSummaryResponseBody is used to define fields on response body types.
@@ -11081,7 +11156,8 @@ type DesigningChangeResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief. Absent until that read succeeds.
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Notification state when design was requested after a repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
@@ -11150,7 +11226,8 @@ type SubmittedBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief. Absent until that read succeeds.
+	// When the Architect first opened the brief at its current scope. Absent until
+	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
@@ -11158,6 +11235,8 @@ type SubmittedBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+	// The action the workspace can offer for this request now.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
@@ -11171,6 +11250,14 @@ type ArchitectBriefFileResponseBody struct {
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// Absolute path to the saved file.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+}
+
+// RepositoryScopeResponseBody is used to define fields on response body types.
+type RepositoryScopeResponseBody struct {
+	// Commit shown in Discover when the owner requests design.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Adopt an existing process or add a new service.
+	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
 
 // BuildNotStartedResponseBody is used to define fields on response body types.
@@ -19926,38 +20013,6 @@ func NewApproveAndMergeRequestBody(p *highbay.ApproveAndMergePayload) *ApproveAn
 	return body
 }
 
-// NewConfigureWorkspaceAdoptionRequestBody builds the HTTP request body from
-// the payload of the "configure_workspace_adoption" endpoint of the "highbay"
-// service.
-func NewConfigureWorkspaceAdoptionRequestBody(p *highbay.AdoptionChoice) *ConfigureWorkspaceAdoptionRequestBody {
-	body := &ConfigureWorkspaceAdoptionRequestBody{
-		Commit: string(p.Commit),
-	}
-	if p.Service.Kind() != "" {
-		switch string(p.Service.Kind()) {
-		case "existing":
-			actual, _ := p.Service.AsExisting()
-			var obj *ExistingServiceRequestBody
-			if actual != nil {
-				obj = marshalHighbayExistingServiceToExistingServiceRequestBody(actual)
-			}
-			u := body.Service
-			u.SetExisting((*ExistingServiceRequestBody)(obj))
-			body.Service = u
-		case "new_service":
-			actual, _ := p.Service.AsNewService()
-			var obj *NewServiceRequestBody
-			if actual != nil {
-				obj = marshalHighbayNewServiceToNewServiceRequestBody(actual)
-			}
-			u := body.Service
-			u.SetNewService((*NewServiceRequestBody)(obj))
-			body.Service = u
-		}
-	}
-	return body
-}
-
 // NewRunBaselineCheckRequestBody builds the HTTP request body from the payload
 // of the "run_baseline_check" endpoint of the "highbay" service.
 func NewRunBaselineCheckRequestBody(p *highbay.RunBaselineCheckPayload) *RunBaselineCheckRequestBody {
@@ -20020,6 +20075,64 @@ func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) 
 	}
 	if p.SkepticChoice != nil {
 		body.SkepticChoice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(p.SkepticChoice)
+	}
+	if p.Service.Kind() != "" {
+		var serviceValue AdoptionServiceRequestBody
+		switch string(p.Service.Kind()) {
+		case "existing":
+			actual, _ := p.Service.AsExisting()
+			var obj *ExistingServiceRequestBody
+			if actual != nil {
+				obj = marshalHighbayExistingServiceToExistingServiceRequestBody(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*ExistingServiceRequestBody)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := p.Service.AsNewService()
+			var obj *NewServiceRequestBody
+			if actual != nil {
+				obj = marshalHighbayNewServiceToNewServiceRequestBody(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*NewServiceRequestBody)(obj))
+			serviceValue = u
+		}
+		body.Service = &serviceValue
+	}
+	return body
+}
+
+// NewStartSavedRepositoryBriefRequestBody builds the HTTP request body from
+// the payload of the "start_saved_repository_brief" endpoint of the "highbay"
+// service.
+func NewStartSavedRepositoryBriefRequestBody(p *highbay.StartSavedRepositoryBriefPayload) *StartSavedRepositoryBriefRequestBody {
+	body := &StartSavedRepositoryBriefRequestBody{
+		Commit: string(p.Commit),
+	}
+	if p.Service.Kind() != "" {
+		var serviceValue AdoptionServiceRequestBody
+		switch string(p.Service.Kind()) {
+		case "existing":
+			actual, _ := p.Service.AsExisting()
+			var obj *ExistingServiceRequestBody
+			if actual != nil {
+				obj = marshalHighbayExistingServiceToExistingServiceRequestBody(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*ExistingServiceRequestBody)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := p.Service.AsNewService()
+			var obj *NewServiceRequestBody
+			if actual != nil {
+				obj = marshalHighbayNewServiceToNewServiceRequestBody(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*NewServiceRequestBody)(obj))
+			serviceValue = u
+		}
+		body.Service = &serviceValue
 	}
 	return body
 }
@@ -24507,68 +24620,6 @@ func NewApproveAndMergeForbidden(body *ApproveAndMergeForbiddenResponseBody) *go
 	return v
 }
 
-// NewConfigureWorkspaceAdoptionWorkspaceAdoptionOK builds a "highbay" service
-// "configure_workspace_adoption" endpoint result from a HTTP "OK" response.
-func NewConfigureWorkspaceAdoptionWorkspaceAdoptionOK(body *ConfigureWorkspaceAdoptionResponseBody) *highbay.WorkspaceAdoption {
-	v := &highbay.WorkspaceAdoption{
-		Next: *body.Next,
-	}
-	v.Repository = unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(body.Repository)
-	if body.Choice != nil {
-		v.Choice = unmarshalAdoptionChoiceResponseBodyToHighbayAdoptionChoice(body.Choice)
-	}
-	if body.Baseline != nil {
-		v.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(body.Baseline)
-	}
-
-	return v
-}
-
-// NewConfigureWorkspaceAdoptionConflict builds a highbay service
-// configure_workspace_adoption endpoint conflict error.
-func NewConfigureWorkspaceAdoptionConflict(body *ConfigureWorkspaceAdoptionConflictResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewConfigureWorkspaceAdoptionUnprocessable builds a highbay service
-// configure_workspace_adoption endpoint unprocessable error.
-func NewConfigureWorkspaceAdoptionUnprocessable(body *ConfigureWorkspaceAdoptionUnprocessableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewConfigureWorkspaceAdoptionForbidden builds a highbay service
-// configure_workspace_adoption endpoint forbidden error.
-func NewConfigureWorkspaceAdoptionForbidden(body *ConfigureWorkspaceAdoptionForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
 // NewRunBaselineCheckBaselineCheckAccepted builds a "highbay" service
 // "run_baseline_check" endpoint result from a HTTP "Accepted" response.
 func NewRunBaselineCheckBaselineCheckAccepted(body *RunBaselineCheckResponseBody) *highbay.BaselineCheck {
@@ -24862,6 +24913,7 @@ func NewSubmitBriefSubmittedBriefCreated(body *SubmitBriefResponseBody) *highbay
 		Brief:           *body.Brief,
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
+		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -24949,6 +25001,7 @@ func NewStartRepositoryBriefSubmittedBriefAccepted(body *StartRepositoryBriefRes
 		Brief:           *body.Brief,
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
+		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -25058,6 +25111,125 @@ func NewStartRepositoryBriefForbidden(body *StartRepositoryBriefForbiddenRespons
 	return v
 }
 
+// NewStartSavedRepositoryBriefSubmittedBriefAccepted builds a "highbay"
+// service "start_saved_repository_brief" endpoint result from a HTTP
+// "Accepted" response.
+func NewStartSavedRepositoryBriefSubmittedBriefAccepted(body *StartSavedRepositoryBriefResponseBody) *highbay.SubmittedBrief {
+	v := &highbay.SubmittedBrief{
+		ChangeID:        *body.ChangeID,
+		Brief:           *body.Brief,
+		SubmittedAt:     *body.SubmittedAt,
+		ArchitectReadAt: body.ArchitectReadAt,
+		Action:          highbay.BriefAction(*body.Action),
+	}
+	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
+	for i, val := range body.Attachments {
+		if val == nil {
+			v.Attachments[i] = nil
+			continue
+		}
+		v.Attachments[i] = unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo(val)
+	}
+	if body.Outcomes != nil {
+		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
+	}
+	if body.Delivery != nil {
+		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
+	}
+
+	return v
+}
+
+// NewStartSavedRepositoryBriefNotFound builds a highbay service
+// start_saved_repository_brief endpoint not_found error.
+func NewStartSavedRepositoryBriefNotFound(body *StartSavedRepositoryBriefNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartSavedRepositoryBriefConflict builds a highbay service
+// start_saved_repository_brief endpoint conflict error.
+func NewStartSavedRepositoryBriefConflict(body *StartSavedRepositoryBriefConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartSavedRepositoryBriefUnprocessable builds a highbay service
+// start_saved_repository_brief endpoint unprocessable error.
+func NewStartSavedRepositoryBriefUnprocessable(body *StartSavedRepositoryBriefUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartSavedRepositoryBriefNotImplemented builds a highbay service
+// start_saved_repository_brief endpoint not_implemented error.
+func NewStartSavedRepositoryBriefNotImplemented(body *StartSavedRepositoryBriefNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartSavedRepositoryBriefUnavailable builds a highbay service
+// start_saved_repository_brief endpoint unavailable error.
+func NewStartSavedRepositoryBriefUnavailable(body *StartSavedRepositoryBriefUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartSavedRepositoryBriefForbidden builds a highbay service
+// start_saved_repository_brief endpoint forbidden error.
+func NewStartSavedRepositoryBriefForbidden(body *StartSavedRepositoryBriefForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewRecoverBriefSubmissionBriefSubmissionRecordOK builds a "highbay" service
 // "recover_brief_submission" endpoint result from a HTTP "OK" response.
 func NewRecoverBriefSubmissionBriefSubmissionRecordOK(body *RecoverBriefSubmissionResponseBody) *highbay.BriefSubmissionRecord {
@@ -25109,6 +25281,7 @@ func NewReadSubmittedBriefSubmittedBriefOK(body *ReadSubmittedBriefResponseBody)
 		Brief:           *body.Brief,
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
+		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -25263,6 +25436,9 @@ func NewGetBriefArchitectBriefOK(body *GetBriefResponseBody) *highbay.ArchitectB
 	}
 	if body.Adoption != nil {
 		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
+	}
+	if body.RepositoryScope != nil {
+		v.RepositoryScope = unmarshalRepositoryScopeResponseBodyToHighbayRepositoryScope(body.RepositoryScope)
 	}
 	if body.Outcomes != nil {
 		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
@@ -31422,38 +31598,6 @@ func ValidateApproveAndMergeResponseBody(body *ApproveAndMergeResponseBody) (err
 	return
 }
 
-// ValidateConfigureWorkspaceAdoptionResponseBody runs the validations defined
-// on ConfigureWorkspaceAdoptionResponseBody
-func ValidateConfigureWorkspaceAdoptionResponseBody(body *ConfigureWorkspaceAdoptionResponseBody) (err error) {
-	if body.Repository == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
-	}
-	if body.Next == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
-	}
-	if body.Repository != nil {
-		if err2 := validateRepositoryInspectionResponseBody(body.Repository, "body.repository"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Choice != nil {
-		if err2 := validateAdoptionChoiceResponseBody(body.Choice, "body.choice"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Baseline != nil {
-		if err2 := validateBaselineCheckResponseBody(body.Baseline, "body.baseline"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Next != nil {
-		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "choose_service" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "choose_service", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
-		}
-	}
-	return
-}
-
 // ValidateRunBaselineCheckResponseBody runs the validations defined on
 // RunBaselineCheckResponseBody
 func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (err error) {
@@ -31679,6 +31823,9 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 	if body.SubmittedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
 	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
 	for _, e := range body.Attachments {
 		if e != nil {
 			if err2 := validateBriefAttachmentInfoResponseBody(e, "body.attachments[*]"); err2 != nil {
@@ -31700,6 +31847,11 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 	if body.Delivery != nil {
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
 		}
 	}
 	return
@@ -31720,6 +31872,9 @@ func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponse
 	if body.SubmittedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
 	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
 	for _, e := range body.Attachments {
 		if e != nil {
 			if err2 := validateBriefAttachmentInfoResponseBody(e, "body.attachments[*]"); err2 != nil {
@@ -31741,6 +31896,60 @@ func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponse
 	if body.Delivery != nil {
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		}
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefResponseBody runs the validations defined
+// on StartSavedRepositoryBriefResponseBody
+func ValidateStartSavedRepositoryBriefResponseBody(body *StartSavedRepositoryBriefResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if body.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	if body.SubmittedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	for _, e := range body.Attachments {
+		if e != nil {
+			if err2 := validateBriefAttachmentInfoResponseBody(e, "body.attachments[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.SubmittedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submitted_at", *body.SubmittedAt, goa.FormatDateTime))
+	}
+	if body.ArchitectReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
+	}
+	if body.Outcomes != nil {
+		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, "body.outcomes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Delivery != nil {
+		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
 		}
 	}
 	return
@@ -31787,6 +31996,9 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 	if body.SubmittedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
 	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
 	for _, e := range body.Attachments {
 		if e != nil {
 			if err2 := validateBriefAttachmentInfoResponseBody(e, "body.attachments[*]"); err2 != nil {
@@ -31808,6 +32020,11 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 	if body.Delivery != nil {
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
 		}
 	}
 	return
@@ -31848,6 +32065,11 @@ func ValidateGetBriefResponseBody(body *GetBriefResponseBody) (err error) {
 	}
 	if body.Adoption != nil {
 		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, "body.adoption"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepositoryScope != nil {
+		if err2 := validateRepositoryScopeResponseBody(body.RepositoryScope, "body.repository_scope"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -38726,78 +38948,6 @@ func ValidateApproveAndMergeForbiddenResponseBody(body *ApproveAndMergeForbidden
 	return
 }
 
-// ValidateConfigureWorkspaceAdoptionConflictResponseBody runs the validations
-// defined on ConfigureWorkspaceAdoptionConflictResponseBody
-func ValidateConfigureWorkspaceAdoptionConflictResponseBody(body *ConfigureWorkspaceAdoptionConflictResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateConfigureWorkspaceAdoptionUnprocessableResponseBody runs the
-// validations defined on ConfigureWorkspaceAdoptionUnprocessableResponseBody
-func ValidateConfigureWorkspaceAdoptionUnprocessableResponseBody(body *ConfigureWorkspaceAdoptionUnprocessableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateConfigureWorkspaceAdoptionForbiddenResponseBody runs the validations
-// defined on ConfigureWorkspaceAdoptionForbiddenResponseBody
-func ValidateConfigureWorkspaceAdoptionForbiddenResponseBody(body *ConfigureWorkspaceAdoptionForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
 // ValidateRunBaselineCheckConflictResponseBody runs the validations defined on
 // RunBaselineCheckConflictResponseBody
 func ValidateRunBaselineCheckConflictResponseBody(body *RunBaselineCheckConflictResponseBody) (err error) {
@@ -39209,6 +39359,150 @@ func ValidateStartRepositoryBriefNotImplementedResponseBody(body *StartRepositor
 // ValidateStartRepositoryBriefForbiddenResponseBody runs the validations
 // defined on StartRepositoryBriefForbiddenResponseBody
 func ValidateStartRepositoryBriefForbiddenResponseBody(body *StartRepositoryBriefForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefNotFoundResponseBody runs the validations
+// defined on StartSavedRepositoryBriefNotFoundResponseBody
+func ValidateStartSavedRepositoryBriefNotFoundResponseBody(body *StartSavedRepositoryBriefNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefConflictResponseBody runs the validations
+// defined on StartSavedRepositoryBriefConflictResponseBody
+func ValidateStartSavedRepositoryBriefConflictResponseBody(body *StartSavedRepositoryBriefConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefUnprocessableResponseBody runs the
+// validations defined on StartSavedRepositoryBriefUnprocessableResponseBody
+func ValidateStartSavedRepositoryBriefUnprocessableResponseBody(body *StartSavedRepositoryBriefUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefNotImplementedResponseBody runs the
+// validations defined on StartSavedRepositoryBriefNotImplementedResponseBody
+func ValidateStartSavedRepositoryBriefNotImplementedResponseBody(body *StartSavedRepositoryBriefNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefUnavailableResponseBody runs the
+// validations defined on StartSavedRepositoryBriefUnavailableResponseBody
+func ValidateStartSavedRepositoryBriefUnavailableResponseBody(body *StartSavedRepositoryBriefUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartSavedRepositoryBriefForbiddenResponseBody runs the validations
+// defined on StartSavedRepositoryBriefForbiddenResponseBody
+func ValidateStartSavedRepositoryBriefForbiddenResponseBody(body *StartSavedRepositoryBriefForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -47241,294 +47535,6 @@ func validateInstalledAgentModelResponseBody(body *InstalledAgentModelResponseBo
 	return
 }
 
-// ValidateRepositoryInspectionResponseBody runs the validations defined on
-// RepositoryInspection
-func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponseBody) (err error) {
-	if body.Class == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
-	}
-	if body.Source == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
-	}
-	if body.Dirty == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", "body"))
-	}
-	if body.MainPackages == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
-	}
-	if body.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
-	}
-	if body.Class != nil {
-		if !(*body.Class == "new" || *body.Class == "not_go" || *body.Class == "scan_incomplete" || *body.Class == "go" || *body.Class == "goa_off_path" || *body.Class == "goa_golden_path") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.class", *body.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
-		}
-	}
-	if body.Source != nil {
-		if !(*body.Source == "committed_tree" || *body.Source == "working_tree") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"committed_tree", "working_tree"}))
-		}
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	for _, e := range body.Findings {
-		if e != nil {
-			if err2 := validateRepositoryFindingResponseBody(e, "body.findings[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// validateRepositoryInspectionResponseBody checks RepositoryInspection and
-// reports errors using the path supplied by its caller
-func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponseBody, path string) (err error) {
-	if body.Class == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("class", path))
-	}
-	if body.Source == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
-	}
-	if body.Dirty == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", path))
-	}
-	if body.MainPackages == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", path))
-	}
-	if body.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", path))
-	}
-	if body.Class != nil {
-		if !(*body.Class == "new" || *body.Class == "not_go" || *body.Class == "scan_incomplete" || *body.Class == "go" || *body.Class == "goa_off_path" || *body.Class == "goa_golden_path") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".class", *body.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
-		}
-	}
-	if body.Source != nil {
-		if !(*body.Source == "committed_tree" || *body.Source == "working_tree") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".source", *body.Source, []any{"committed_tree", "working_tree"}))
-		}
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	for _, e := range body.Findings {
-		if e != nil {
-			if err2 := validateRepositoryFindingResponseBody(e, path+".findings[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// ValidateRepositoryFindingResponseBody runs the validations defined on
-// RepositoryFinding
-func ValidateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Severity == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("severity", "body"))
-	}
-	if body.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
-	}
-	if body.Detail == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
-	}
-	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "nested_go_modules" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
-		}
-	}
-	if body.Severity != nil {
-		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *body.Severity, []any{"blocker", "warning", "info"}))
-		}
-	}
-	return
-}
-
-// validateRepositoryFindingResponseBody checks RepositoryFinding and reports
-// errors using the path supplied by its caller
-func validateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody, path string) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
-	}
-	if body.Severity == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("severity", path))
-	}
-	if body.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
-	}
-	if body.Detail == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("detail", path))
-	}
-	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "nested_go_modules" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
-		}
-	}
-	if body.Severity != nil {
-		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".severity", *body.Severity, []any{"blocker", "warning", "info"}))
-		}
-	}
-	return
-}
-
-// ValidateAdoptionChoiceResponseBody runs the validations defined on
-// AdoptionChoice
-func ValidateAdoptionChoiceResponseBody(body *AdoptionChoiceResponseBody) (err error) {
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if body.Service == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.Service != nil {
-
-		if err2 := body.Service.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Service.Kind()) {
-			case "existing":
-				actual, _ := body.Service.AsExisting()
-				if actual != nil {
-					if err2 := validateExistingServiceResponseBody(actual, "body.service.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// validateAdoptionChoiceResponseBody checks AdoptionChoice and reports errors
-// using the path supplied by its caller
-func validateAdoptionChoiceResponseBody(body *AdoptionChoiceResponseBody, path string) (err error) {
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
-	}
-	if body.Service == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service", path))
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.Service != nil {
-
-		if err2 := body.Service.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Service.Kind()) {
-			case "existing":
-				actual, _ := body.Service.AsExisting()
-				if actual != nil {
-					if err2 := validateExistingServiceResponseBody(actual, path+".service.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// ValidateExistingServiceResponseBody runs the validations defined on
-// ExistingService
-func ValidateExistingServiceResponseBody(body *ExistingServiceResponseBody) (err error) {
-	if body.PackageDir == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
-	}
-	if body.PackageDir != nil {
-		if utf8.RuneCountInString(*body.PackageDir) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
-		}
-		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
-		}
-	}
-	return
-}
-
-// validateExistingServiceResponseBody checks ExistingService and reports
-// errors using the path supplied by its caller
-func validateExistingServiceResponseBody(body *ExistingServiceResponseBody, path string) (err error) {
-	if body.PackageDir == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", path))
-	}
-	if body.PackageDir != nil {
-		if utf8.RuneCountInString(*body.PackageDir) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
-		}
-		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
-		}
-	}
-	return
-}
-
-// ValidateBaselineCheckResponseBody runs the validations defined on
-// BaselineCheck
-func ValidateBaselineCheckResponseBody(body *BaselineCheckResponseBody) (err error) {
-	if body.OpID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
-	}
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if body.ModulePath == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
-	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
-		}
-	}
-	return
-}
-
-// validateBaselineCheckResponseBody checks BaselineCheck and reports errors
-// using the path supplied by its caller
-func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path string) (err error) {
-	if body.OpID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
-	}
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
-	}
-	if body.ModulePath == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", path))
-	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
-		}
-	}
-	return
-}
-
 // ValidateTeamSnapshotResponseBody runs the validations defined on TeamSnapshot
 func ValidateTeamSnapshotResponseBody(body *TeamSnapshotResponseBody) (err error) {
 	if body.Team == nil {
@@ -47710,6 +47716,11 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		}
+	}
 	return
 }
 
@@ -47735,25 +47746,47 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "retry", "none"}))
+		}
+	}
 	return
 }
 
 // ValidateBriefDeliveryResponseBody runs the validations defined on
 // BriefDelivery
 func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err error) {
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
 	if body.State != nil {
 		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := validateExistingServiceResponseBody(actual, "body.service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -47761,18 +47794,69 @@ func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err err
 // validateBriefDeliveryResponseBody checks BriefDelivery and reports errors
 // using the path supplied by its caller
 func validateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody, path string) (err error) {
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
-	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
 	}
 	if body.State != nil {
 		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"queued", "sending", "sent", "retry"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := validateExistingServiceResponseBody(actual, path+".service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateExistingServiceResponseBody runs the validations defined on
+// ExistingService
+func ValidateExistingServiceResponseBody(body *ExistingServiceResponseBody) (err error) {
+	if body.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if body.PackageDir != nil {
+		if utf8.RuneCountInString(*body.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
+		}
+	}
+	return
+}
+
+// validateExistingServiceResponseBody checks ExistingService and reports
+// errors using the path supplied by its caller
+func validateExistingServiceResponseBody(body *ExistingServiceResponseBody, path string) (err error) {
+	if body.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", path))
+	}
+	if body.PackageDir != nil {
+		if utf8.RuneCountInString(*body.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
 		}
 	}
 	return
@@ -48792,19 +48876,14 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Choice != nil {
-		if err2 := validateAdoptionChoiceResponseBody(body.Choice, "body.choice"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.Baseline != nil {
 		if err2 := validateBaselineCheckResponseBody(body.Baseline, "body.baseline"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Next != nil {
-		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "choose_service" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "choose_service", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
 	}
 	return
@@ -48824,19 +48903,204 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Choice != nil {
-		if err2 := validateAdoptionChoiceResponseBody(body.Choice, path+".choice"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.Baseline != nil {
 		if err2 := validateBaselineCheckResponseBody(body.Baseline, path+".baseline"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Next != nil {
-		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "choose_service" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next", *body.Next, []any{"write_request", "resolve_findings", "choose_service", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next", *body.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryInspectionResponseBody runs the validations defined on
+// RepositoryInspection
+func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponseBody) (err error) {
+	if body.Class == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Dirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", "body"))
+	}
+	if body.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
+	}
+	if body.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if body.Class != nil {
+		if !(*body.Class == "new" || *body.Class == "not_go" || *body.Class == "scan_incomplete" || *body.Class == "go" || *body.Class == "goa_off_path" || *body.Class == "goa_golden_path") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.class", *body.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
+		}
+	}
+	if body.Source != nil {
+		if !(*body.Source == "committed_tree" || *body.Source == "working_tree") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"committed_tree", "working_tree"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Findings {
+		if e != nil {
+			if err2 := validateRepositoryFindingResponseBody(e, "body.findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateRepositoryInspectionResponseBody checks RepositoryInspection and
+// reports errors using the path supplied by its caller
+func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponseBody, path string) (err error) {
+	if body.Class == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("class", path))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
+	}
+	if body.Dirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", path))
+	}
+	if body.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", path))
+	}
+	if body.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", path))
+	}
+	if body.Class != nil {
+		if !(*body.Class == "new" || *body.Class == "not_go" || *body.Class == "scan_incomplete" || *body.Class == "go" || *body.Class == "goa_off_path" || *body.Class == "goa_golden_path") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".class", *body.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
+		}
+	}
+	if body.Source != nil {
+		if !(*body.Source == "committed_tree" || *body.Source == "working_tree") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".source", *body.Source, []any{"committed_tree", "working_tree"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Findings {
+		if e != nil {
+			if err2 := validateRepositoryFindingResponseBody(e, path+".findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateRepositoryFindingResponseBody runs the validations defined on
+// RepositoryFinding
+func ValidateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Severity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("severity", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if body.Code != nil {
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "nested_go_modules" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		}
+	}
+	if body.Severity != nil {
+		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *body.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return
+}
+
+// validateRepositoryFindingResponseBody checks RepositoryFinding and reports
+// errors using the path supplied by its caller
+func validateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody, path string) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
+	}
+	if body.Severity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("severity", path))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", path))
+	}
+	if body.Code != nil {
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "nested_go_modules" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		}
+	}
+	if body.Severity != nil {
+		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".severity", *body.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return
+}
+
+// ValidateBaselineCheckResponseBody runs the validations defined on
+// BaselineCheck
+func ValidateBaselineCheckResponseBody(body *BaselineCheckResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return
+}
+
+// validateBaselineCheckResponseBody checks BaselineCheck and reports errors
+// using the path supplied by its caller
+func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
 	return
@@ -49227,6 +49491,9 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 	if body.SubmittedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
 	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
 	for _, e := range body.Attachments {
 		if e != nil {
 			if err2 := validateBriefAttachmentInfoResponseBody(e, "body.attachments[*]"); err2 != nil {
@@ -49250,6 +49517,11 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		}
+	}
 	return
 }
 
@@ -49267,6 +49539,9 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 	}
 	if body.SubmittedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", path))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -49289,6 +49564,11 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 	if body.Delivery != nil {
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, path+".delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "retry", "none"}))
 		}
 	}
 	return
@@ -49314,6 +49594,64 @@ func validateArchitectBriefFileResponseBody(body *ArchitectBriefFileResponseBody
 	}
 	if body.Path == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	return
+}
+
+// ValidateRepositoryScopeResponseBody runs the validations defined on
+// RepositoryScope
+func ValidateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := validateExistingServiceResponseBody(actual, "body.service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateRepositoryScopeResponseBody checks RepositoryScope and reports
+// errors using the path supplied by its caller
+func validateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := validateExistingServiceResponseBody(actual, path+".service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }

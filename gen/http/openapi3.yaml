@@ -3026,13 +3026,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    choice:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        service:
-                                            type: existing
-                                            value:
-                                                package_dir: lp
-                                    next: send_request
+                                    next: resolve_findings
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -3107,27 +3101,47 @@ paths:
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -3672,13 +3686,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    choice:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        service:
-                                            type: existing
-                                            value:
-                                                package_dir: lp
-                                    next: send_request
+                                    next: resolve_findings
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -3756,15 +3764,25 @@ paths:
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -5781,6 +5799,10 @@ paths:
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       submitted_at: "1983-04-13T03:00:13Z"
                                       summary: Et cupiditate.
@@ -5788,6 +5810,10 @@ paths:
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       submitted_at: "1983-04-13T03:00:13Z"
                                       summary: Et cupiditate.
@@ -13495,13 +13521,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    choice:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        service:
-                                            type: existing
-                                            value:
-                                                package_dir: lp
-                                    next: send_request
+                                    next: resolve_findings
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -13579,15 +13599,25 @@ paths:
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -19759,13 +19789,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    choice:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        service:
-                                            type: existing
-                                            value:
-                                                package_dir: lp
-                                    next: send_request
+                                    next: resolve_findings
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -19891,6 +19915,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
+                                action: none
                                 architect_read_at: "1990-08-12T23:23:18Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -19909,6 +19934,10 @@ paths:
                                 change_id: Consequatur sed perspiciatis.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: existing
+                                        value:
+                                            package_dir: lp
                                     state: retry
                                 outcomes:
                                     direction:
@@ -20008,6 +20037,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
+                                action: none
                                 architect_read_at: "1972-08-09T15:24:38Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -20020,6 +20050,10 @@ paths:
                                 change_id: Et porro sint nihil quia eaque cupiditate.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: existing
+                                        value:
+                                            package_dir: lp
                                     state: retry
                                 outcomes:
                                     direction:
@@ -20100,13 +20134,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    choice:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        service:
-                                            type: existing
-                                            value:
-                                                package_dir: lp
-                                    next: send_request
+                                    next: resolve_findings
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -20159,6 +20187,11 @@ paths:
                                               read_at: "1978-02-20T04:06:01Z"
                                         system_scope: foo
                                     revision: 9195167714726826265
+                                repository_scope:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: new_service
+                                        value: {}
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -20299,7 +20332,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.
+            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -41720,108 +41753,6 @@ paths:
                                 name: forbidden
                                 temporary: false
                                 timeout: false
-    /workspace/adoption:
-        put:
-            tags:
-                - highbay
-            summary: configure_workspace_adoption highbay
-            description: Save the project owner's choice for the exact observed commit. Highbay checks that a selected main package exists in the bound module at that commit.
-            operationId: highbay#configure_workspace_adoption
-            requestBody:
-                description: Request body for configure_workspace_adoption.
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: '#/components/schemas/AdoptionChoice'
-                        example:
-                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                            service:
-                                type: existing
-                                value:
-                                    package_dir: lp
-            responses:
-                "200":
-                    description: OK response.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/WorkspaceAdoption'
-                            example:
-                                baseline:
-                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    message: Provident ullam consequatur quos non ullam.
-                                    module_path: A suscipit dolores minus.
-                                    op_id: Perferendis iste suscipit error et magni tenetur.
-                                    state: interrupted
-                                choice:
-                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    service:
-                                        type: existing
-                                        value:
-                                            package_dir: lp
-                                next: run_baseline
-                                repository:
-                                    class: not_go
-                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    dirty: true
-                                    findings:
-                                        - code: unreadable_go_file
-                                          detail: Dolores dolorem nesciunt dicta.
-                                          severity: info
-                                          title: Labore sed voluptatum et.
-                                        - code: unreadable_go_file
-                                          detail: Dolores dolorem nesciunt dicta.
-                                          severity: info
-                                          title: Labore sed voluptatum et.
-                                        - code: unreadable_go_file
-                                          detail: Dolores dolorem nesciunt dicta.
-                                          severity: info
-                                          title: Labore sed voluptatum et.
-                                    main_packages:
-                                        - Ex ea molestiae.
-                                        - Ducimus non quis.
-                                    module_path: Aut eos porro magni ullam suscipit.
-                                    source: committed_tree
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "409":
-                    description: 'conflict: The workspace commit changed. Read the workspace again before choosing.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: conflict
-                                temporary: false
-                                timeout: false
-                "422":
-                    description: 'unprocessable: The selected repository or service cannot be adopted. The message explains how to proceed.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: unprocessable
-                                temporary: false
-                                timeout: false
     /workspace/adoption/baseline:
         post:
             tags:
@@ -41921,7 +41852,7 @@ paths:
             tags:
                 - highbay
             summary: start_repository_brief highbay
-            description: Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.
+            description: Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.
             operationId: highbay#start_repository_brief
             requestBody:
                 description: Request body for start_repository_brief.
@@ -41949,6 +41880,10 @@ paths:
                                   name: i76
                             brief: "\U0004BB0D"
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            service:
+                                type: existing
+                                value:
+                                    package_dir: lp
                             skeptic_choice:
                                 client: antigravity
                                 model: Et voluptates occaecati consequatur eos.
@@ -41964,6 +41899,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
+                                action: none
                                 architect_read_at: "1998-06-26T16:37:37Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -41982,6 +41918,10 @@ paths:
                                 change_id: Fugit sit totam eum repellat.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: existing
+                                        value:
+                                            package_dir: lp
                                     state: retry
                                 outcomes:
                                     direction:
@@ -42081,6 +42021,167 @@ paths:
                                         name: unavailable
                                         temporary: false
                                         timeout: false
+    /workspace/adoption/briefs/{change_id}/start:
+        post:
+            tags:
+                - highbay
+            summary: start_saved_repository_brief highbay
+            description: Start design for an existing saved request, or start the same request again on a newer commit before the first proposal. Highbay saves the scope with that request, retains its words and files, and notifies the Architect after the selected commit passes its baseline.
+            operationId: highbay#start_saved_repository_brief
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved brief to start.
+                  required: true
+                  schema:
+                    type: string
+                    description: The saved brief to start.
+                    example: csk
+                    minLength: 1
+                  example: csk
+            requestBody:
+                description: Request body for start_saved_repository_brief.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartSavedRepositoryBriefRequestBody'
+                        example:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            service:
+                                type: existing
+                                value:
+                                    package_dir: lp
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SubmittedBrief'
+                            example:
+                                action: none
+                                architect_read_at: "2002-09-20T17:38:19Z"
+                                attachments:
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                    - media_type: Beatae omnis suscipit sapiente qui itaque.
+                                      name: Minima quo voluptate eum.
+                                      size_bytes: 8133259718293808961
+                                brief: Ab excepturi molestias error non autem laborum.
+                                change_id: Enim ipsa odit voluptatum omnis sed.
+                                delivery:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: existing
+                                        value:
+                                            package_dir: lp
+                                    state: retry
+                                outcomes:
+                                    direction:
+                                        outcomes:
+                                            - 2la
+                                        source_reads:
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                        system_scope: foo
+                                    revision: 9195167714726826265
+                                submitted_at: "2006-03-10T05:10:41Z"
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no saved brief with this identifier.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The repository or its service selection cannot be used for this request.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /workspace/check:
         post:
             tags:
@@ -42755,13 +42856,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    choice:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        service:
-                                            type: existing
-                                            value:
-                                                package_dir: lp
-                                    next: send_request
+                                    next: resolve_findings
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -42816,15 +42911,25 @@ paths:
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                                 designing:
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - change_id: Amet vitae.
+                                    - action: none
+                                      change_id: Amet vitae.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        service:
+                                            type: existing
+                                            value:
+                                                package_dir: lp
                                         state: retry
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -46432,54 +46537,6 @@ components:
             required:
                 - agreements
                 - base
-        AdoptionChoice:
-            type: object
-            properties:
-                commit:
-                    type: string
-                    description: Commit returned by get_workspace when the owner made this choice.
-                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                service:
-                    type: object
-                    description: Adopt an existing process or add a new service.
-                    example:
-                        type: existing
-                        value:
-                            package_dir: lp
-                    anyOf:
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - existing
-                            value:
-                                $ref: '#/components/schemas/ExistingService'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - new_service
-                            value:
-                                $ref: '#/components/schemas/NewService'
-                          required:
-                            - type
-                            - value
-            description: Request body for configure_workspace_adoption.
-            example:
-                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                service:
-                    type: existing
-                    value:
-                        package_dir: lp
-            required:
-                - commit
-                - service
         AgentPolicy:
             type: object
             properties:
@@ -46837,6 +46894,8 @@ components:
                     example: Reiciendis dicta ut nobis quidem.
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
+                repository_scope:
+                    $ref: '#/components/schemas/RepositoryScope'
             description: The submitted words and files for one change, available to its project's Architect and Skeptic.
             example:
                 adoption:
@@ -46846,13 +46905,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    choice:
-                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        service:
-                            type: existing
-                            value:
-                                package_dir: lp
-                    next: send_request
+                    next: resolve_findings
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -46905,6 +46958,11 @@ components:
                               read_at: "1978-02-20T04:06:01Z"
                         system_scope: foo
                     revision: 9195167714726826265
+                repository_scope:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: new_service
+                        value: {}
             required:
                 - change_id
                 - brief
@@ -47339,19 +47397,19 @@ components:
                 message:
                     type: string
                     description: Result or recovery instructions after the operation ends.
-                    example: Provident ullam consequatur quos non ullam.
+                    example: Quaerat et occaecati quasi iusto.
                 module_path:
                     type: string
                     description: Import path of the selected Go module at that commit.
-                    example: A suscipit dolores minus.
+                    example: Qui et quo et.
                 op_id:
                     type: string
                     description: Server-issued operation ID. Use it to open the check's recorded output.
-                    example: Perferendis iste suscipit error et magni tenetur.
+                    example: Est incidunt esse ut delectus ad reprehenderit.
                 state:
                     type: string
                     description: Progress or outcome of the selected module's check.
-                    example: interrupted
+                    example: passed
                     enum:
                         - running
                         - passed
@@ -47361,10 +47419,10 @@ components:
             description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                message: Provident ullam consequatur quos non ullam.
-                module_path: A suscipit dolores minus.
-                op_id: Perferendis iste suscipit error et magni tenetur.
-                state: interrupted
+                message: Quaerat et occaecati quasi iusto.
+                module_path: Qui et quo et.
+                op_id: Est incidunt esse ut delectus ad reprehenderit.
+                state: passed
             required:
                 - op_id
                 - commit
@@ -47401,13 +47459,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    choice:
-                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        service:
-                            type: existing
-                            value:
-                                package_dir: lp
-                    next: send_request
+                    next: resolve_findings
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -47483,9 +47535,39 @@ components:
             properties:
                 commit:
                     type: string
-                    description: Observed repository commit for which the owner requested design.
+                    description: Commit shown in Discover when the owner requests design.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                service:
+                    type: object
+                    description: Adopt an existing process or add a new service.
+                    example:
+                        type: existing
+                        value:
+                            package_dir: lp
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - existing
+                            value:
+                                $ref: '#/components/schemas/ExistingService'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - new_service
+                            value:
+                                $ref: '#/components/schemas/NewService'
+                          required:
+                            - type
+                            - value
                 state:
                     type: string
                     description: Notification progress. Retry means the server could not confirm delivery.
@@ -47498,10 +47580,14 @@ components:
             description: Highbay's notification of the Architect for a saved request made against an existing repository.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
                 state: retry
             required:
-                - commit
                 - state
+                - commit
         BriefDesignDirection:
             type: object
             properties:
@@ -54961,6 +55047,10 @@ components:
                           change_id: Nulla provident voluptas ut recusandae est voluptatem.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            service:
+                                type: existing
+                                value:
+                                    package_dir: lp
                             state: retry
                           submitted_at: "1983-04-13T03:00:13Z"
                           summary: Et cupiditate.
@@ -54968,6 +55058,10 @@ components:
                           change_id: Nulla provident voluptas ut recusandae est voluptatem.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            service:
+                                type: existing
+                                value:
+                                    package_dir: lp
                             state: retry
                           submitted_at: "1983-04-13T03:00:13Z"
                           summary: Et cupiditate.
@@ -55048,6 +55142,10 @@ components:
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
@@ -55055,6 +55153,10 @@ components:
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
@@ -56111,7 +56213,7 @@ components:
             properties:
                 architect_read_at:
                     type: string
-                    description: When the Architect first opened the brief. Absent until that read succeeds.
+                    description: When the Architect first opened the brief at its current scope. Absent until that read succeeds.
                     example: "2010-05-21T10:00:56Z"
                     format: date-time
                 change_id:
@@ -56135,6 +56237,10 @@ components:
                 change_id: Nulla provident voluptas ut recusandae est voluptatem.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                 submitted_at: "1983-04-13T03:00:13Z"
                 summary: Et cupiditate.
@@ -62701,6 +62807,51 @@ components:
                 - dirty
                 - main_packages
                 - findings
+        RepositoryScope:
+            type: object
+            properties:
+                commit:
+                    type: string
+                    description: Commit shown in Discover when the owner requests design.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                service:
+                    type: object
+                    description: Adopt an existing process or add a new service.
+                    example:
+                        type: new_service
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - existing
+                            value:
+                                $ref: '#/components/schemas/ExistingService'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - new_service
+                            value:
+                                $ref: '#/components/schemas/NewService'
+                          required:
+                            - type
+                            - value
+            description: The observed commit and, when the repository has no serving entry point, the owner's service choice for one request.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: new_service
+                    value: {}
+            required:
+                - commit
         RequiredTest:
             type: object
             properties:
@@ -63397,9 +63548,39 @@ components:
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 commit:
                     type: string
-                    description: Exact Go commit shown in the browser workspace.
+                    description: Commit shown in Discover when the owner requests design.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                service:
+                    type: object
+                    description: Adopt an existing process or add a new service.
+                    example:
+                        type: existing
+                        value:
+                            package_dir: lp
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - existing
+                            value:
+                                $ref: '#/components/schemas/ExistingService'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - new_service
+                            value:
+                                $ref: '#/components/schemas/NewService'
+                          required:
+                            - type
+                            - value
                 skeptic_choice:
                     $ref: '#/components/schemas/RoleAgentChoice'
                 submission_key:
@@ -63427,6 +63608,10 @@ components:
                       name: i76
                 brief: "\U0004BB0D"
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
                 skeptic_choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
@@ -63438,6 +63623,53 @@ components:
                 - submission_key
                 - brief
                 - attachments
+                - commit
+        StartSavedRepositoryBriefRequestBody:
+            type: object
+            properties:
+                commit:
+                    type: string
+                    description: Commit shown in Discover when the owner requests design.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                service:
+                    type: object
+                    description: Adopt an existing process or add a new service.
+                    example:
+                        type: existing
+                        value:
+                            package_dir: lp
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - existing
+                            value:
+                                $ref: '#/components/schemas/ExistingService'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - new_service
+                            value:
+                                $ref: '#/components/schemas/NewService'
+                          required:
+                            - type
+                            - value
+            description: Request body for start_saved_repository_brief.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
+            required:
                 - commit
         StartTeamAgentsRequestBody:
             type: object
@@ -80013,9 +80245,17 @@ components:
         SubmittedBrief:
             type: object
             properties:
+                action:
+                    type: string
+                    description: The action the workspace can offer for this request now.
+                    example: none
+                    enum:
+                        - start
+                        - retry
+                        - none
                 architect_read_at:
                     type: string
-                    description: When the Architect first opened the brief. Absent until that read succeeds.
+                    description: When the Architect first opened the brief at its current scope. Absent until that read succeeds.
                     example: "1990-08-12T23:23:18Z"
                     format: date-time
                 attachments:
@@ -80055,6 +80295,7 @@ components:
                     format: date-time
             description: The saved words and file metadata the workspace shows when a person reopens a brief.
             example:
+                action: none
                 architect_read_at: "1990-08-12T23:23:18Z"
                 attachments:
                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -80073,6 +80314,10 @@ components:
                 change_id: Consequatur sed perspiciatis.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                 outcomes:
                     direction:
@@ -80099,6 +80344,7 @@ components:
                 - brief
                 - attachments
                 - submitted_at
+                - action
         TeamConversation:
             type: object
             properties:
@@ -92741,23 +92987,20 @@ components:
             properties:
                 baseline:
                     $ref: '#/components/schemas/BaselineCheck'
-                choice:
-                    $ref: '#/components/schemas/AdoptionChoice'
                 next:
                     type: string
                     description: What the owner can do from the current workspace and saved evidence.
-                    example: run_baseline
+                    example: resolve_findings
                     enum:
                         - write_request
                         - resolve_findings
-                        - choose_service
                         - run_baseline
                         - wait_for_baseline
                         - fix_tests
                         - send_request
                 repository:
                     $ref: '#/components/schemas/RepositoryInspection'
-            description: The repository inspection, owner choice, and baseline evidence before the project's first design.
+            description: The repository inspection and baseline evidence before the project's first design.
             example:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -92765,13 +93008,7 @@ components:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                choice:
-                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    service:
-                        type: existing
-                        value:
-                            package_dir: lp
-                next: run_baseline
+                next: resolve_findings
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -93060,6 +93297,14 @@ components:
         WorkspaceChange:
             type: object
             properties:
+                action:
+                    type: string
+                    description: The action the workspace can offer for a saved brief. Absent on a proposal.
+                    example: none
+                    enum:
+                        - start
+                        - retry
+                        - none
                 change_id:
                     type: string
                     description: Server-issued identifier used to open the brief or evaluated Change Card.
@@ -93080,9 +93325,14 @@ components:
                     example: Nesciunt odit rerum molestias quos temporibus.
             description: One saved change as seen from the project workspace.
             example:
+                action: none
                 change_id: Amet vitae.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                 state: reading
                 summary: Nesciunt odit rerum molestias quos temporibus.
@@ -93266,15 +93516,25 @@ components:
                         $ref: '#/components/schemas/WorkspaceChange'
                     description: Accepted briefs and changes whose first agreement is still being designed or reviewed.
                     example:
-                        - change_id: Amet vitae.
+                        - action: none
+                          change_id: Amet vitae.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            service:
+                                type: existing
+                                value:
+                                    package_dir: lp
                             state: retry
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
-                        - change_id: Amet vitae.
+                        - action: none
+                          change_id: Amet vitae.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            service:
+                                type: existing
+                                value:
+                                    package_dir: lp
                             state: retry
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
@@ -93640,13 +93900,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    choice:
-                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        service:
-                            type: existing
-                            value:
-                                package_dir: lp
-                    next: send_request
+                    next: resolve_findings
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -93701,15 +93955,25 @@ components:
                       project_branch: o
                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
                 designing:
-                    - change_id: Amet vitae.
+                    - action: none
+                      change_id: Amet vitae.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
-                    - change_id: Amet vitae.
+                    - action: none
+                      change_id: Amet vitae.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.

@@ -3088,6 +3088,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -3162,6 +3163,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -3310,7 +3312,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.
+            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -6024,68 +6026,6 @@ paths:
                             timeout: false
             schemes:
                 - http
-    /workspace/adoption:
-        put:
-            tags:
-                - highbay
-            summary: configure_workspace_adoption highbay
-            description: Save the project owner's choice for the exact observed commit. Highbay checks that a selected main package exists in the bound module at that commit.
-            operationId: highbay#configure_workspace_adoption
-            parameters:
-                - name: configure_workspace_adoption_request_body
-                  in: body
-                  required: true
-                  schema:
-                    $ref: '#/definitions/AdoptionChoice2'
-                    required:
-                        - commit
-                        - service
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/WorkspaceAdoption'
-                        required:
-                            - repository
-                            - next
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayConfigureWorkspaceAdoptionForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-                "409":
-                    description: 'conflict: The workspace commit changed. Read the workspace again before choosing.'
-                    schema:
-                        $ref: '#/definitions/HighbayConfigureWorkspaceAdoptionConflictResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: conflict
-                            temporary: false
-                            timeout: false
-                "422":
-                    description: 'unprocessable: The selected repository or service cannot be adopted. The message explains how to proceed.'
-                    schema:
-                        $ref: '#/definitions/HighbayConfigureWorkspaceAdoptionUnprocessableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: unprocessable
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
     /workspace/adoption/baseline:
         post:
             tags:
@@ -6178,7 +6118,7 @@ paths:
             tags:
                 - highbay
             summary: start_repository_brief highbay
-            description: Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.
+            description: Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.
             operationId: highbay#start_repository_brief
             parameters:
                 - name: start_repository_brief_request_body
@@ -6201,6 +6141,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -6262,6 +6203,112 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/briefs/{change_id}/start:
+        post:
+            tags:
+                - highbay
+            summary: start_saved_repository_brief highbay
+            description: Start design for an existing saved request, or start the same request again on a newer commit before the first proposal. Highbay saves the scope with that request, retains its words and files, and notifies the Architect after the selected commit passes its baseline.
+            operationId: highbay#start_saved_repository_brief
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved brief to start.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: start_saved_repository_brief_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayStartSavedRepositoryBriefRequestBody'
+                    required:
+                        - commit
+            responses:
+                "202":
+                    description: Accepted response.
+                    schema:
+                        $ref: '#/definitions/SubmittedBrief'
+                        required:
+                            - change_id
+                            - brief
+                            - attachments
+                            - submitted_at
+                            - action
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The owner has no saved brief with this identifier.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The repository or its service selection cannot be used for this request.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefNotImplementedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_implemented
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -6884,103 +6931,6 @@ definitions:
             - input_summary
             - expected_outcome
             - verification_kind
-    AdoptionChoice:
-        title: AdoptionChoice
-        type: object
-        properties:
-            commit:
-                type: string
-                description: Commit returned by get_workspace when the owner made this choice.
-                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            service:
-                type: object
-                description: Adopt an existing process or add a new service.
-                example:
-                    type: existing
-                    value:
-                        package_dir: lp
-                anyOf:
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - existing
-                        value:
-                            $ref: '#/definitions/ExistingService'
-                      required:
-                        - type
-                        - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - new_service
-                        value:
-                            $ref: '#/definitions/NewService'
-                      required:
-                        - type
-                        - value
-        description: The owner's choice of what to adopt from one observed commit.
-        example:
-            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            service:
-                type: existing
-                value:
-                    package_dir: lp
-        required:
-            - commit
-            - service
-    AdoptionChoice2:
-        title: AdoptionChoice2
-        type: object
-        properties:
-            commit:
-                type: string
-                description: Commit returned by get_workspace when the owner made this choice.
-                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            service:
-                type: object
-                description: Adopt an existing process or add a new service.
-                example:
-                    type: existing
-                    value:
-                        package_dir: lp
-                anyOf:
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - existing
-                        value:
-                            $ref: '#/definitions/ExistingService'
-                      required:
-                        - type
-                        - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - new_service
-                        value:
-                            $ref: '#/definitions/NewService'
-                      required:
-                        - type
-                        - value
-        example:
-            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            service:
-                type: existing
-                value:
-                    package_dir: lp
-        required:
-            - commit
-            - service
     AgentPolicy:
         title: AgentPolicy
         type: object
@@ -7325,6 +7275,8 @@ definitions:
                 example: Reiciendis dicta ut nobis quidem.
             outcomes:
                 $ref: '#/definitions/BriefOutcomes'
+            repository_scope:
+                $ref: '#/definitions/RepositoryScope'
         description: The submitted words and files for one change, available to its project's Architect and Skeptic.
         example:
             adoption:
@@ -7334,13 +7286,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                choice:
-                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    service:
-                        type: existing
-                        value:
-                            package_dir: lp
-                next: send_request
+                next: resolve_findings
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -7393,6 +7339,11 @@ definitions:
                           read_at: "1978-02-20T04:06:01Z"
                     system_scope: foo
                 revision: 9195167714726826265
+            repository_scope:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: new_service
+                    value: {}
         required:
             - change_id
             - brief
@@ -7767,19 +7718,19 @@ definitions:
             message:
                 type: string
                 description: Result or recovery instructions after the operation ends.
-                example: Provident ullam consequatur quos non ullam.
+                example: Quaerat et occaecati quasi iusto.
             module_path:
                 type: string
                 description: Import path of the selected Go module at that commit.
-                example: A suscipit dolores minus.
+                example: Qui et quo et.
             op_id:
                 type: string
                 description: Server-issued operation ID. Use it to open the check's recorded output.
-                example: Perferendis iste suscipit error et magni tenetur.
+                example: Est incidunt esse ut delectus ad reprehenderit.
             state:
                 type: string
                 description: Progress or outcome of the selected module's check.
-                example: interrupted
+                example: passed
                 enum:
                     - running
                     - passed
@@ -7789,10 +7740,10 @@ definitions:
         description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            message: Provident ullam consequatur quos non ullam.
-            module_path: A suscipit dolores minus.
-            op_id: Perferendis iste suscipit error et magni tenetur.
-            state: interrupted
+            message: Quaerat et occaecati quasi iusto.
+            module_path: Qui et quo et.
+            op_id: Est incidunt esse ut delectus ad reprehenderit.
+            state: passed
         required:
             - op_id
             - commit
@@ -7817,13 +7768,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                choice:
-                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    service:
-                        type: existing
-                        value:
-                            package_dir: lp
-                next: send_request
+                next: resolve_findings
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -7902,9 +7847,39 @@ definitions:
         properties:
             commit:
                 type: string
-                description: Observed repository commit for which the owner requested design.
+                description: Commit shown in Discover when the owner requests design.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: existing
+                    value:
+                        package_dir: lp
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
             state:
                 type: string
                 description: Notification progress. Retry means the server could not confirm delivery.
@@ -7917,10 +7892,14 @@ definitions:
         description: Highbay's notification of the Architect for a saved request made against an existing repository.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            service:
+                type: existing
+                value:
+                    package_dir: lp
             state: retry
         required:
-            - commit
             - state
+            - commit
     BriefDesignDirection:
         title: BriefDesignDirection
         type: object
@@ -15105,6 +15084,10 @@ definitions:
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
@@ -15112,6 +15095,10 @@ definitions:
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
@@ -15192,6 +15179,10 @@ definitions:
                   change_id: Nulla provident voluptas ut recusandae est voluptatem.
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
@@ -15199,6 +15190,10 @@ definitions:
                   change_id: Nulla provident voluptas ut recusandae est voluptatem.
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
@@ -16200,7 +16195,7 @@ definitions:
         properties:
             architect_read_at:
                 type: string
-                description: When the Architect first opened the brief. Absent until that read succeeds.
+                description: When the Architect first opened the brief at its current scope. Absent until that read succeeds.
                 example: "2010-05-21T10:00:56Z"
                 format: date-time
             change_id:
@@ -16224,6 +16219,10 @@ definitions:
             change_id: Nulla provident voluptas ut recusandae est voluptatem.
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
                 state: retry
             submitted_at: "1983-04-13T03:00:13Z"
             summary: Et cupiditate.
@@ -19412,135 +19411,6 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayConfigureWorkspaceAdoptionConflictResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayConfigureWorkspaceAdoptionForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayConfigureWorkspaceAdoptionUnprocessableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
         required:
             - name
             - id
@@ -29558,9 +29428,39 @@ definitions:
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
             commit:
                 type: string
-                description: Exact Go commit shown in the browser workspace.
+                description: Commit shown in Discover when the owner requests design.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: existing
+                    value:
+                        package_dir: lp
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
             skeptic_choice:
                 $ref: '#/definitions/RoleAgentChoice'
             submission_key:
@@ -29587,6 +29487,10 @@ definitions:
                   name: i76
             brief: "\U0004BB0D"
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            service:
+                type: existing
+                value:
+                    package_dir: lp
             skeptic_choice:
                 client: antigravity
                 model: Et voluptates occaecati consequatur eos.
@@ -29721,6 +29625,311 @@ definitions:
             name: bad_request
             temporary: false
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartSavedRepositoryBriefConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartSavedRepositoryBriefForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartSavedRepositoryBriefNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartSavedRepositoryBriefNotImplementedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartSavedRepositoryBriefRequestBody:
+        title: HighbayStartSavedRepositoryBriefRequestBody
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit shown in Discover when the owner requests design.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: existing
+                    value:
+                        package_dir: lp
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            service:
+                type: existing
+                value:
+                    package_dir: lp
+        required:
+            - commit
+    HighbayStartSavedRepositoryBriefUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartSavedRepositoryBriefUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
         required:
             - name
             - id
@@ -39305,6 +39514,52 @@ definitions:
             - dirty
             - main_packages
             - findings
+    RepositoryScope:
+        title: RepositoryScope
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit shown in Discover when the owner requests design.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: new_service
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
+        description: The observed commit and, when the repository has no serving entry point, the owner's service choice for one request.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            service:
+                type: new_service
+                value: {}
+        required:
+            - commit
     RequiredTest:
         title: RequiredTest
         type: object
@@ -56312,9 +56567,17 @@ definitions:
         title: SubmittedBrief
         type: object
         properties:
+            action:
+                type: string
+                description: The action the workspace can offer for this request now.
+                example: none
+                enum:
+                    - start
+                    - retry
+                    - none
             architect_read_at:
                 type: string
-                description: When the Architect first opened the brief. Absent until that read succeeds.
+                description: When the Architect first opened the brief at its current scope. Absent until that read succeeds.
                 example: "1990-08-12T23:23:18Z"
                 format: date-time
             attachments:
@@ -56354,6 +56617,7 @@ definitions:
                 format: date-time
         description: The saved words and file metadata the workspace shows when a person reopens a brief.
         example:
+            action: none
             architect_read_at: "1990-08-12T23:23:18Z"
             attachments:
                 - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -56372,6 +56636,10 @@ definitions:
             change_id: Consequatur sed perspiciatis.
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
                 state: retry
             outcomes:
                 direction:
@@ -56398,6 +56666,7 @@ definitions:
             - brief
             - attachments
             - submitted_at
+            - action
     TeamConversation:
         title: TeamConversation
         type: object
@@ -66595,23 +66864,20 @@ definitions:
         properties:
             baseline:
                 $ref: '#/definitions/BaselineCheck'
-            choice:
-                $ref: '#/definitions/AdoptionChoice'
             next:
                 type: string
                 description: What the owner can do from the current workspace and saved evidence.
-                example: run_baseline
+                example: resolve_findings
                 enum:
                     - write_request
                     - resolve_findings
-                    - choose_service
                     - run_baseline
                     - wait_for_baseline
                     - fix_tests
                     - send_request
             repository:
                 $ref: '#/definitions/RepositoryInspection'
-        description: The repository inspection, owner choice, and baseline evidence before the project's first design.
+        description: The repository inspection and baseline evidence before the project's first design.
         example:
             baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -66619,13 +66885,7 @@ definitions:
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: interrupted
-            choice:
-                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                service:
-                    type: existing
-                    value:
-                        package_dir: lp
-            next: run_baseline
+            next: resolve_findings
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -66917,6 +67177,14 @@ definitions:
         title: WorkspaceChange
         type: object
         properties:
+            action:
+                type: string
+                description: The action the workspace can offer for a saved brief. Absent on a proposal.
+                example: none
+                enum:
+                    - start
+                    - retry
+                    - none
             change_id:
                 type: string
                 description: Server-issued identifier used to open the brief or evaluated Change Card.
@@ -66937,9 +67205,14 @@ definitions:
                 example: Nesciunt odit rerum molestias quos temporibus.
         description: One saved change as seen from the project workspace.
         example:
+            action: none
             change_id: Amet vitae.
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: existing
+                    value:
+                        package_dir: lp
                 state: retry
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
@@ -67126,15 +67399,25 @@ definitions:
                     $ref: '#/definitions/WorkspaceChange'
                 description: Accepted briefs and changes whose first agreement is still being designed or reviewed.
                 example:
-                    - change_id: Amet vitae.
+                    - action: none
+                      change_id: Amet vitae.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
-                    - change_id: Amet vitae.
+                    - action: none
+                      change_id: Amet vitae.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        service:
+                            type: existing
+                            value:
+                                package_dir: lp
                         state: retry
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -67500,13 +67783,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                choice:
-                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    service:
-                        type: existing
-                        value:
-                            package_dir: lp
-                next: send_request
+                next: resolve_findings
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -67561,15 +67838,25 @@ definitions:
                   project_branch: o
                   project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
             designing:
-                - change_id: Amet vitae.
+                - action: none
+                  change_id: Amet vitae.
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
-                - change_id: Amet vitae.
+                - action: none
+                  change_id: Amet vitae.
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: existing
+                        value:
+                            package_dir: lp
                     state: retry
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.

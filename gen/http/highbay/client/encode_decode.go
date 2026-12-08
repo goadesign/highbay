@@ -6241,134 +6241,6 @@ func DecodeApproveAndMergeResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
-// BuildConfigureWorkspaceAdoptionRequest instantiates a HTTP request object
-// with method and path set to call the "highbay" service
-// "configure_workspace_adoption" endpoint
-func (c *Client) BuildConfigureWorkspaceAdoptionRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ConfigureWorkspaceAdoptionHighbayPath()}
-	req, err := http.NewRequest("PUT", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "configure_workspace_adoption", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeConfigureWorkspaceAdoptionRequest returns an encoder for requests sent
-// to the highbay configure_workspace_adoption server.
-func EncodeConfigureWorkspaceAdoptionRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.AdoptionChoice)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "configure_workspace_adoption", "*highbay.AdoptionChoice", v)
-		}
-		body := NewConfigureWorkspaceAdoptionRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "configure_workspace_adoption", err)
-		}
-		return nil
-	}
-}
-
-// DecodeConfigureWorkspaceAdoptionResponse returns a decoder for responses
-// returned by the highbay configure_workspace_adoption endpoint. restoreBody
-// controls whether the response body should be restored after having been read.
-// DecodeConfigureWorkspaceAdoptionResponse may return the following errors:
-//   - "conflict" (type *goa.ServiceError): http.StatusConflict
-//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeConfigureWorkspaceAdoptionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body ConfigureWorkspaceAdoptionResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err)
-			}
-			err = ValidateConfigureWorkspaceAdoptionResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "configure_workspace_adoption", err)
-			}
-			res := NewConfigureWorkspaceAdoptionWorkspaceAdoptionOK(&body)
-			return res, nil
-		case http.StatusConflict:
-			var (
-				body ConfigureWorkspaceAdoptionConflictResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err)
-			}
-			err = ValidateConfigureWorkspaceAdoptionConflictResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "configure_workspace_adoption", err)
-			}
-			return nil, NewConfigureWorkspaceAdoptionConflict(&body)
-		case http.StatusUnprocessableEntity:
-			var (
-				body ConfigureWorkspaceAdoptionUnprocessableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err)
-			}
-			err = ValidateConfigureWorkspaceAdoptionUnprocessableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "configure_workspace_adoption", err)
-			}
-			return nil, NewConfigureWorkspaceAdoptionUnprocessable(&body)
-		case http.StatusForbidden:
-			var (
-				body ConfigureWorkspaceAdoptionForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err)
-			}
-			err = ValidateConfigureWorkspaceAdoptionForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "configure_workspace_adoption", err)
-			}
-			return nil, NewConfigureWorkspaceAdoptionForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "configure_workspace_adoption", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "configure_workspace_adoption", resp.StatusCode, string(body))
-		}
-	}
-}
-
 // BuildRunBaselineCheckRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "run_baseline_check" endpoint
 func (c *Client) BuildRunBaselineCheckRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -7105,6 +6977,191 @@ func DecodeStartRepositoryBriefResponse(decoder func(*http.Response) goahttp.Dec
 				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "start_repository_brief", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildStartSavedRepositoryBriefRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "start_saved_repository_brief" endpoint
+func (c *Client) BuildStartSavedRepositoryBriefRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.StartSavedRepositoryBriefPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "start_saved_repository_brief", "*highbay.StartSavedRepositoryBriefPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/briefs/%v/start", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartSavedRepositoryBriefHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "start_saved_repository_brief", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStartSavedRepositoryBriefRequest returns an encoder for requests sent
+// to the highbay start_saved_repository_brief server.
+func EncodeStartSavedRepositoryBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.StartSavedRepositoryBriefPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "start_saved_repository_brief", "*highbay.StartSavedRepositoryBriefPayload", v)
+		}
+		body := NewStartSavedRepositoryBriefRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "start_saved_repository_brief", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStartSavedRepositoryBriefResponse returns a decoder for responses
+// returned by the highbay start_saved_repository_brief endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeStartSavedRepositoryBriefResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeStartSavedRepositoryBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			var (
+				body StartSavedRepositoryBriefResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			res := NewStartSavedRepositoryBriefSubmittedBriefAccepted(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body StartSavedRepositoryBriefNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, NewStartSavedRepositoryBriefNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body StartSavedRepositoryBriefConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, NewStartSavedRepositoryBriefConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body StartSavedRepositoryBriefUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, NewStartSavedRepositoryBriefUnprocessable(&body)
+		case http.StatusNotImplemented:
+			var (
+				body StartSavedRepositoryBriefNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, NewStartSavedRepositoryBriefNotImplemented(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body StartSavedRepositoryBriefUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, NewStartSavedRepositoryBriefUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body StartSavedRepositoryBriefForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			err = ValidateStartSavedRepositoryBriefForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, NewStartSavedRepositoryBriefForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "start_saved_repository_brief", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -15480,152 +15537,6 @@ func unmarshalInstalledAgentModelResponseBodyToHighbayInstalledAgentModel(v *Ins
 	return res
 }
 
-// marshalHighbayExistingServiceToExistingServiceRequestBody builds a value of
-// type *ExistingServiceRequestBody from a value of type
-// *highbay.ExistingService.
-func marshalHighbayExistingServiceToExistingServiceRequestBody(v *highbay.ExistingService) *ExistingServiceRequestBody {
-	res := &ExistingServiceRequestBody{
-		PackageDir: v.PackageDir,
-	}
-
-	return res
-}
-
-// marshalHighbayNewServiceToNewServiceRequestBody builds a value of type
-// *NewServiceRequestBody from a value of type *highbay.NewService.
-func marshalHighbayNewServiceToNewServiceRequestBody(v *highbay.NewService) *NewServiceRequestBody {
-	res := &NewServiceRequestBody{}
-
-	return res
-}
-
-// marshalExistingServiceRequestBodyToHighbayExistingService builds a value of
-// type *highbay.ExistingService from a value of type
-// *ExistingServiceRequestBody.
-func marshalExistingServiceRequestBodyToHighbayExistingService(v *ExistingServiceRequestBody) *highbay.ExistingService {
-	res := &highbay.ExistingService{
-		PackageDir: v.PackageDir,
-	}
-
-	return res
-}
-
-// marshalNewServiceRequestBodyToHighbayNewService builds a value of type
-// *highbay.NewService from a value of type *NewServiceRequestBody.
-func marshalNewServiceRequestBodyToHighbayNewService(v *NewServiceRequestBody) *highbay.NewService {
-	res := &highbay.NewService{}
-
-	return res
-}
-
-// unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection
-// builds a value of type *highbay.RepositoryInspection from a value of type
-// *RepositoryInspectionResponseBody.
-func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *RepositoryInspectionResponseBody) *highbay.RepositoryInspection {
-	res := &highbay.RepositoryInspection{
-		Class:      *v.Class,
-		Source:     *v.Source,
-		Dirty:      *v.Dirty,
-		ModulePath: v.ModulePath,
-	}
-	if v.Commit != nil {
-		commit := highbay.RepositoryCommit(*v.Commit)
-		res.Commit = &commit
-	}
-	res.MainPackages = make([]string, len(v.MainPackages))
-	for i, val := range v.MainPackages {
-		res.MainPackages[i] = val
-	}
-	res.Findings = make([]*highbay.RepositoryFinding, len(v.Findings))
-	for i, val := range v.Findings {
-		if val == nil {
-			res.Findings[i] = nil
-			continue
-		}
-		res.Findings[i] = unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(val)
-	}
-
-	return res
-}
-
-// unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding builds a
-// value of type *highbay.RepositoryFinding from a value of type
-// *RepositoryFindingResponseBody.
-func unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(v *RepositoryFindingResponseBody) *highbay.RepositoryFinding {
-	res := &highbay.RepositoryFinding{
-		Code:     *v.Code,
-		Severity: *v.Severity,
-		Title:    *v.Title,
-		Detail:   *v.Detail,
-	}
-
-	return res
-}
-
-// unmarshalAdoptionChoiceResponseBodyToHighbayAdoptionChoice builds a value of
-// type *highbay.AdoptionChoice from a value of type
-// *AdoptionChoiceResponseBody.
-func unmarshalAdoptionChoiceResponseBodyToHighbayAdoptionChoice(v *AdoptionChoiceResponseBody) *highbay.AdoptionChoice {
-	res := &highbay.AdoptionChoice{
-		Commit: highbay.RepositoryCommit(*v.Commit),
-	}
-	switch string(v.Service.Kind()) {
-	case "existing":
-		actual, _ := v.Service.AsExisting()
-		var obj *highbay.ExistingService
-		if actual != nil {
-			obj = unmarshalExistingServiceResponseBodyToHighbayExistingService(actual)
-		}
-		u := res.Service
-		u.SetExisting((*highbay.ExistingService)(obj))
-		res.Service = u
-	case "new_service":
-		actual, _ := v.Service.AsNewService()
-		var obj *highbay.NewService
-		if actual != nil {
-			obj = unmarshalNewServiceResponseBodyToHighbayNewService(actual)
-		}
-		u := res.Service
-		u.SetNewService((*highbay.NewService)(obj))
-		res.Service = u
-	}
-
-	return res
-}
-
-// unmarshalExistingServiceResponseBodyToHighbayExistingService builds a value
-// of type *highbay.ExistingService from a value of type
-// *ExistingServiceResponseBody.
-func unmarshalExistingServiceResponseBodyToHighbayExistingService(v *ExistingServiceResponseBody) *highbay.ExistingService {
-	res := &highbay.ExistingService{
-		PackageDir: *v.PackageDir,
-	}
-
-	return res
-}
-
-// unmarshalNewServiceResponseBodyToHighbayNewService builds a value of type
-// *highbay.NewService from a value of type *NewServiceResponseBody.
-func unmarshalNewServiceResponseBodyToHighbayNewService(v *NewServiceResponseBody) *highbay.NewService {
-	res := &highbay.NewService{}
-
-	return res
-}
-
-// unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck builds a value of
-// type *highbay.BaselineCheck from a value of type *BaselineCheckResponseBody.
-func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckResponseBody) *highbay.BaselineCheck {
-	res := &highbay.BaselineCheck{
-		OpID:       *v.OpID,
-		Commit:     highbay.RepositoryCommit(*v.Commit),
-		ModulePath: *v.ModulePath,
-		State:      *v.State,
-		Message:    v.Message,
-	}
-
-	return res
-}
-
 // unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot builds a value of
 // type *highbay.TeamSnapshot from a value of type *TeamSnapshotResponseBody.
 func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotResponseBody) *highbay.TeamSnapshot {
@@ -15678,6 +15589,10 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 		Summary:  *v.Summary,
 		State:    *v.State,
 	}
+	if v.Action != nil {
+		action := highbay.BriefAction(*v.Action)
+		res.Action = &action
+	}
 	if v.Delivery != nil {
 		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
 	}
@@ -15689,9 +15604,50 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 // type *highbay.BriefDelivery from a value of type *BriefDeliveryResponseBody.
 func unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v *BriefDeliveryResponseBody) *highbay.BriefDelivery {
 	res := &highbay.BriefDelivery{
-		Commit: highbay.RepositoryCommit(*v.Commit),
 		State:  *v.State,
+		Commit: highbay.RepositoryCommit(*v.Commit),
 	}
+	if v.Service != nil {
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *highbay.ExistingService
+			if actual != nil {
+				obj = unmarshalExistingServiceResponseBodyToHighbayExistingService(actual)
+			}
+			u := res.Service
+			u.SetExisting((*highbay.ExistingService)(obj))
+			res.Service = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *highbay.NewService
+			if actual != nil {
+				obj = unmarshalNewServiceResponseBodyToHighbayNewService(actual)
+			}
+			u := res.Service
+			u.SetNewService((*highbay.NewService)(obj))
+			res.Service = u
+		}
+	}
+
+	return res
+}
+
+// unmarshalExistingServiceResponseBodyToHighbayExistingService builds a value
+// of type *highbay.ExistingService from a value of type
+// *ExistingServiceResponseBody.
+func unmarshalExistingServiceResponseBodyToHighbayExistingService(v *ExistingServiceResponseBody) *highbay.ExistingService {
+	res := &highbay.ExistingService{
+		PackageDir: *v.PackageDir,
+	}
+
+	return res
+}
+
+// unmarshalNewServiceResponseBodyToHighbayNewService builds a value of type
+// *highbay.NewService from a value of type *NewServiceResponseBody.
+func unmarshalNewServiceResponseBodyToHighbayNewService(v *NewServiceResponseBody) *highbay.NewService {
+	res := &highbay.NewService{}
 
 	return res
 }
@@ -16061,11 +16017,66 @@ func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *Workspa
 		Next: *v.Next,
 	}
 	res.Repository = unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v.Repository)
-	if v.Choice != nil {
-		res.Choice = unmarshalAdoptionChoiceResponseBodyToHighbayAdoptionChoice(v.Choice)
-	}
 	if v.Baseline != nil {
 		res.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.Baseline)
+	}
+
+	return res
+}
+
+// unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection
+// builds a value of type *highbay.RepositoryInspection from a value of type
+// *RepositoryInspectionResponseBody.
+func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *RepositoryInspectionResponseBody) *highbay.RepositoryInspection {
+	res := &highbay.RepositoryInspection{
+		Class:      *v.Class,
+		Source:     *v.Source,
+		Dirty:      *v.Dirty,
+		ModulePath: v.ModulePath,
+	}
+	if v.Commit != nil {
+		commit := highbay.RepositoryCommit(*v.Commit)
+		res.Commit = &commit
+	}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+	res.Findings = make([]*highbay.RepositoryFinding, len(v.Findings))
+	for i, val := range v.Findings {
+		if val == nil {
+			res.Findings[i] = nil
+			continue
+		}
+		res.Findings[i] = unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(val)
+	}
+
+	return res
+}
+
+// unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding builds a
+// value of type *highbay.RepositoryFinding from a value of type
+// *RepositoryFindingResponseBody.
+func unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(v *RepositoryFindingResponseBody) *highbay.RepositoryFinding {
+	res := &highbay.RepositoryFinding{
+		Code:     *v.Code,
+		Severity: *v.Severity,
+		Title:    *v.Title,
+		Detail:   *v.Detail,
+	}
+
+	return res
+}
+
+// unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck builds a value of
+// type *highbay.BaselineCheck from a value of type *BaselineCheckResponseBody.
+func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckResponseBody) *highbay.BaselineCheck {
+	res := &highbay.BaselineCheck{
+		OpID:       *v.OpID,
+		Commit:     highbay.RepositoryCommit(*v.Commit),
+		ModulePath: *v.ModulePath,
+		State:      *v.State,
+		Message:    v.Message,
 	}
 
 	return res
@@ -16182,6 +16193,44 @@ func unmarshalBriefSourceReadResponseBodyToHighbayBriefSourceRead(v *BriefSource
 	return res
 }
 
+// marshalHighbayExistingServiceToExistingServiceRequestBody builds a value of
+// type *ExistingServiceRequestBody from a value of type
+// *highbay.ExistingService.
+func marshalHighbayExistingServiceToExistingServiceRequestBody(v *highbay.ExistingService) *ExistingServiceRequestBody {
+	res := &ExistingServiceRequestBody{
+		PackageDir: v.PackageDir,
+	}
+
+	return res
+}
+
+// marshalHighbayNewServiceToNewServiceRequestBody builds a value of type
+// *NewServiceRequestBody from a value of type *highbay.NewService.
+func marshalHighbayNewServiceToNewServiceRequestBody(v *highbay.NewService) *NewServiceRequestBody {
+	res := &NewServiceRequestBody{}
+
+	return res
+}
+
+// marshalExistingServiceRequestBodyToHighbayExistingService builds a value of
+// type *highbay.ExistingService from a value of type
+// *ExistingServiceRequestBody.
+func marshalExistingServiceRequestBodyToHighbayExistingService(v *ExistingServiceRequestBody) *highbay.ExistingService {
+	res := &highbay.ExistingService{
+		PackageDir: v.PackageDir,
+	}
+
+	return res
+}
+
+// marshalNewServiceRequestBodyToHighbayNewService builds a value of type
+// *highbay.NewService from a value of type *NewServiceRequestBody.
+func marshalNewServiceRequestBodyToHighbayNewService(v *NewServiceRequestBody) *highbay.NewService {
+	res := &highbay.NewService{}
+
+	return res
+}
+
 // unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief builds a value of
 // type *highbay.SubmittedBrief from a value of type
 // *SubmittedBriefResponseBody.
@@ -16191,6 +16240,7 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 		Brief:           *v.Brief,
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
+		Action:          highbay.BriefAction(*v.Action),
 	}
 	res.Attachments = make([]*highbay.BriefAttachmentInfo, len(v.Attachments))
 	for i, val := range v.Attachments {
@@ -16226,6 +16276,39 @@ func unmarshalArchitectBriefFileResponseBodyToHighbayArchitectBriefFile(v *Archi
 	res := &highbay.ArchitectBriefFile{
 		Name: *v.Name,
 		Path: *v.Path,
+	}
+
+	return res
+}
+
+// unmarshalRepositoryScopeResponseBodyToHighbayRepositoryScope builds a value
+// of type *highbay.RepositoryScope from a value of type
+// *RepositoryScopeResponseBody.
+func unmarshalRepositoryScopeResponseBodyToHighbayRepositoryScope(v *RepositoryScopeResponseBody) *highbay.RepositoryScope {
+	res := &highbay.RepositoryScope{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+	}
+	if v.Service != nil {
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *highbay.ExistingService
+			if actual != nil {
+				obj = unmarshalExistingServiceResponseBodyToHighbayExistingService(actual)
+			}
+			u := res.Service
+			u.SetExisting((*highbay.ExistingService)(obj))
+			res.Service = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *highbay.NewService
+			if actual != nil {
+				obj = unmarshalNewServiceResponseBodyToHighbayNewService(actual)
+			}
+			u := res.Service
+			u.SetNewService((*highbay.NewService)(obj))
+			res.Service = u
+		}
 	}
 
 	return res

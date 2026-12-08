@@ -38,6 +38,16 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
 		}
 	}
+	for _, row := range overview.Designing {
+		if row.State == "proposal" {
+			continue
+		}
+		action := genhighbay.BriefAction("none")
+		if err == nil && c.initPhase.Load() == nil {
+			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption)
+		}
+		row.Action = &action
+	}
 	return overview, err
 }
 

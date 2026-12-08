@@ -229,11 +229,6 @@ func ApproveAndMergeHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/approve-and-merge", changeID)
 }
 
-// ConfigureWorkspaceAdoptionHighbayPath returns the URL path to the highbay service configure_workspace_adoption HTTP endpoint.
-func ConfigureWorkspaceAdoptionHighbayPath() string {
-	return "/workspace/adoption"
-}
-
 // RunBaselineCheckHighbayPath returns the URL path to the highbay service run_baseline_check HTTP endpoint.
 func RunBaselineCheckHighbayPath() string {
 	return "/workspace/adoption/baseline"
@@ -262,6 +257,11 @@ func SubmitBriefHighbayPath() string {
 // StartRepositoryBriefHighbayPath returns the URL path to the highbay service start_repository_brief HTTP endpoint.
 func StartRepositoryBriefHighbayPath() string {
 	return "/workspace/adoption/briefs"
+}
+
+// StartSavedRepositoryBriefHighbayPath returns the URL path to the highbay service start_saved_repository_brief HTTP endpoint.
+func StartSavedRepositoryBriefHighbayPath(changeID string) string {
+	return fmt.Sprintf("/workspace/adoption/briefs/%v/start", changeID)
 }
 
 // RecoverBriefSubmissionHighbayPath returns the URL path to the highbay service recover_brief_submission HTTP endpoint.

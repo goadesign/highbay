@@ -13,6 +13,7 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
+	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
 	Required("change_id", "summary", "state")
 })
 

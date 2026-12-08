@@ -49,20 +49,27 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(BriefAttachmentInfo), "The files saved with these words, in attachment order.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
-	Attribute("architect_read_at", String, "When the Architect first opened the brief. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("architect_read_at", String, "When the Architect first opened the brief at its current scope. Absent until that read succeeds.", func() { Format(FormatDateTime) })
 	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
 	Attribute("delivery", BriefDelivery, "Notification state when the owner asked Highbay to start design after a repository baseline.")
-	Required("change_id", "brief", "attachments", "submitted_at")
+	Attribute("action", BriefAction, "The action the workspace can offer for this request now.")
+	Required("change_id", "brief", "attachments", "submitted_at", "action")
+})
+
+// BriefAction tells the workspace which action can advance the saved request.
+var BriefAction = Type("BriefAction", String, func() {
+	Description("The next action the owner can take. Start selects scope for a current commit. Retry sends an unsent or unconfirmed notification.")
+	Enum("start", "retry", "none")
 })
 
 // BriefDelivery reports whether the Architect was notified about a queued request.
 var BriefDelivery = Type("BriefDelivery", func() {
 	Description("Highbay's notification of the Architect for a saved request made against an existing repository.")
-	Attribute("commit", RepositoryCommit, "Observed repository commit for which the owner requested design.")
+	Extend(RepositoryScope)
 	Attribute("state", String, "Notification progress. Retry means the server could not confirm delivery.", func() {
 		Enum("queued", "sending", "sent", "retry")
 	})
-	Required("commit", "state")
+	Required("state")
 })
 
 // DesigningChange reports a saved brief that has no evaluated proposal yet.
@@ -71,7 +78,7 @@ var DesigningChange = Type("DesigningChange", func() {
 	Attribute("change_id", String, "The change to open, or to name in get_brief before making its first proposal.")
 	Attribute("summary", String, "An excerpt of the submitted brief for choosing a change from the list.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
-	Attribute("architect_read_at", String, "When the Architect first opened the brief. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("architect_read_at", String, "When the Architect first opened the brief at its current scope. Absent until that read succeeds.", func() { Format(FormatDateTime) })
 	Attribute("delivery", BriefDelivery, "Notification state when design was requested after a repository baseline.")
 	Required("change_id", "summary", "submitted_at")
 })
@@ -107,6 +114,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
 	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
+	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")
 })
@@ -139,11 +147,10 @@ func briefMethods() {
 		})
 	})
 	Method("start_repository_brief", func() {
-		Description("Save the owner's brief and attachments together with authorization to notify the Architect after the observed Go commit passes its baseline. The project server starts or joins the check and completes delivery after the request ends. A repeated submission key with the same input returns the saved brief.")
+		Description("Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.")
 		Payload(func() {
 			briefSubmissionFields()
-			Attribute("commit", RepositoryCommit, "Exact Go commit shown in the browser workspace.")
-			Required("commit")
+			Extend(RepositoryScope)
 		})
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
@@ -157,6 +164,29 @@ func briefMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
+			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("start_saved_repository_brief", func() {
+		Description("Start design for an existing saved request, or start the same request again on a newer commit before the first proposal. Highbay saves the scope with that request, retains its words and files, and notifies the Architect after the selected commit passes its baseline.")
+		Payload(func() {
+			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
+			Extend(RepositoryScope)
+			Required("change_id")
+		})
+		Result(SubmittedBrief)
+		Error("not_found", ErrorResult, "The owner has no saved brief with this identifier.")
+		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.")
+		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request.")
+		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/briefs/{change_id}/start")
+			Response(StatusAccepted)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
 		})
@@ -188,7 +218,7 @@ func briefMethods() {
 		})
 	})
 	Method("send_brief_to_architect", func() {
-		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. For a request queued during repository setup, Highbay sends only after the current baseline passes. A confirmed or active notification for that request is reused.")
+		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.")
 		Payload(func() {
 			Attribute("change_id", String, "Server-issued change identifier.", func() { MinLength(1) })
 			Required("change_id")

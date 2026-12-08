@@ -505,7 +505,7 @@ type (
 		checkTimeout time.Duration
 		// goProxyEnv is Options.GoProxyEnv.
 		goProxyEnv []string
-		// checkOps counts running check operations so Close can wait for
+		// checkOps counts running checks and request delivery so Close can wait for
 		// their check helpers to finish.
 		checkOps sync.WaitGroup
 		// activeAdoptionBaseline identifies the check this server owns. A saved
@@ -1013,12 +1013,15 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.Prompt) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and prompt are required"))
 	}
-	_, found, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
+	brief, found, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change; call begin_change for a new request in this session"))
+	}
+	if err := c.requireProposalAdoption(ctx, brief); err != nil {
+		return nil, err
 	}
 	var snapshot refreshedSnapshot
 	if p.StoryRefreshOpID != nil {
@@ -1115,7 +1118,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		span.SetAttributes(attribute.String("highbay.public_summary", "This brief already has a Change Card. Read it with get_change and update it with revise_change."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
-	if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
+	if err := c.checkProposalBrief(brief, snapshot.madeFrom, authored); err != nil {
 		unlockLocks()
 		return nil, err
 	}

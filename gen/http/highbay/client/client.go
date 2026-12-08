@@ -192,10 +192,6 @@ type Client struct {
 	// approve_and_merge endpoint.
 	ApproveAndMergeDoer goahttp.Doer
 
-	// ConfigureWorkspaceAdoption Doer is the HTTP client used to make requests to
-	// the configure_workspace_adoption endpoint.
-	ConfigureWorkspaceAdoptionDoer goahttp.Doer
-
 	// RunBaselineCheck Doer is the HTTP client used to make requests to the
 	// run_baseline_check endpoint.
 	RunBaselineCheckDoer goahttp.Doer
@@ -219,6 +215,10 @@ type Client struct {
 	// StartRepositoryBrief Doer is the HTTP client used to make requests to the
 	// start_repository_brief endpoint.
 	StartRepositoryBriefDoer goahttp.Doer
+
+	// StartSavedRepositoryBrief Doer is the HTTP client used to make requests to
+	// the start_saved_repository_brief endpoint.
+	StartSavedRepositoryBriefDoer goahttp.Doer
 
 	// RecoverBriefSubmission Doer is the HTTP client used to make requests to the
 	// recover_brief_submission endpoint.
@@ -467,13 +467,13 @@ func NewClient(
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
-		ConfigureWorkspaceAdoptionDoer:  doer,
 		RunBaselineCheckDoer:            doer,
 		GetWorkspaceDoer:                doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
 		SubmitBriefDoer:                 doer,
 		StartRepositoryBriefDoer:        doer,
+		StartSavedRepositoryBriefDoer:   doer,
 		RecoverBriefSubmissionDoer:      doer,
 		ReadSubmittedBriefDoer:          doer,
 		SendBriefToArchitectDoer:        doer,
@@ -1511,30 +1511,6 @@ func (c *Client) ApproveAndMerge() goa.Endpoint {
 	}
 }
 
-// ConfigureWorkspaceAdoption returns an endpoint that makes HTTP requests to
-// the highbay service configure_workspace_adoption server.
-func (c *Client) ConfigureWorkspaceAdoption() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeConfigureWorkspaceAdoptionRequest(c.encoder)
-		decodeResponse = DecodeConfigureWorkspaceAdoptionResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildConfigureWorkspaceAdoptionRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.ConfigureWorkspaceAdoptionDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "configure_workspace_adoption", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
 // RunBaselineCheck returns an endpoint that makes HTTP requests to the highbay
 // service run_baseline_check server.
 func (c *Client) RunBaselineCheck() goa.Endpoint {
@@ -1664,6 +1640,30 @@ func (c *Client) StartRepositoryBrief() goa.Endpoint {
 		resp, err := c.StartRepositoryBriefDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "start_repository_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartSavedRepositoryBrief returns an endpoint that makes HTTP requests to
+// the highbay service start_saved_repository_brief server.
+func (c *Client) StartSavedRepositoryBrief() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartSavedRepositoryBriefRequest(c.encoder)
+		decodeResponse = DecodeStartSavedRepositoryBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartSavedRepositoryBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartSavedRepositoryBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_saved_repository_brief", err)
 		}
 		return decodeResponse(resp)
 	}

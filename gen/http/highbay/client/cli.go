@@ -1305,71 +1305,6 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 	return v, nil
 }
 
-// BuildConfigureWorkspaceAdoptionPayload builds the payload for the highbay
-// configure_workspace_adoption endpoint from CLI flags.
-func BuildConfigureWorkspaceAdoptionPayload(highbayConfigureWorkspaceAdoptionBody *string) (*highbay.AdoptionChoice, error) {
-	var err error
-	var body ConfigureWorkspaceAdoptionRequestBody
-	{
-		if highbayConfigureWorkspaceAdoptionBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayConfigureWorkspaceAdoptionBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      }\n   }'")
-		}
-		if body.Service.Kind() == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-
-		if err2 := body.Service.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Service.Kind()) {
-			case "existing":
-				actual, _ := body.Service.AsExisting()
-				if actual != nil {
-					if err2 := validateExistingServiceRequestBody(actual, "body.service.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.AdoptionChoice{
-		Commit: highbay.RepositoryCommit(body.Commit),
-	}
-	if body.Service.Kind() != "" {
-		switch string(body.Service.Kind()) {
-		case "existing":
-			actual, _ := body.Service.AsExisting()
-			var obj *highbay.ExistingService
-			if actual != nil {
-				obj = marshalExistingServiceRequestBodyToHighbayExistingService(actual)
-			}
-			u := v.Service
-			u.SetExisting((*highbay.ExistingService)(obj))
-			v.Service = u
-		case "new_service":
-			actual, _ := body.Service.AsNewService()
-			var obj *highbay.NewService
-			if actual != nil {
-				obj = marshalNewServiceRequestBodyToHighbayNewService(actual)
-			}
-			u := v.Service
-			u.SetNewService((*highbay.NewService)(obj))
-			v.Service = u
-		}
-	}
-
-	return v, nil
-}
-
 // BuildRunBaselineCheckPayload builds the payload for the highbay
 // run_baseline_check endpoint from CLI flags.
 func BuildRunBaselineCheckPayload(highbayRunBaselineCheckBody *string) (*highbay.RunBaselineCheckPayload, error) {
@@ -1500,7 +1435,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1528,6 +1463,23 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 			}
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if body.Service != nil {
+
+			if err2 := body.Service.Validate(); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			} else {
+				switch string(body.Service.Kind()) {
+				case "existing":
+					actual, _ := body.Service.AsExisting()
+					if actual != nil {
+						if err2 := validateExistingServiceRequestBody(actual, "body.service.value"); err2 != nil {
+							err = goa.MergeErrors(err, err2)
+						}
+					}
+				}
+			}
+
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1555,6 +1507,106 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 	if body.SkepticChoice != nil {
 		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
 	}
+	if body.Service != nil {
+		switch string(body.Service.Kind()) {
+		case "existing":
+			actual, _ := body.Service.AsExisting()
+			var obj *highbay.ExistingService
+			if actual != nil {
+				obj = marshalExistingServiceRequestBodyToHighbayExistingService(actual)
+			}
+			u := v.Service
+			u.SetExisting((*highbay.ExistingService)(obj))
+			v.Service = u
+		case "new_service":
+			actual, _ := body.Service.AsNewService()
+			var obj *highbay.NewService
+			if actual != nil {
+				obj = marshalNewServiceRequestBodyToHighbayNewService(actual)
+			}
+			u := v.Service
+			u.SetNewService((*highbay.NewService)(obj))
+			v.Service = u
+		}
+	}
+
+	return v, nil
+}
+
+// BuildStartSavedRepositoryBriefPayload builds the payload for the highbay
+// start_saved_repository_brief endpoint from CLI flags.
+func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody *string, highbayStartSavedRepositoryBriefChangeID *string) (*highbay.StartSavedRepositoryBriefPayload, error) {
+	var err error
+	var body StartSavedRepositoryBriefRequestBody
+	{
+		if highbayStartSavedRepositoryBriefBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartSavedRepositoryBriefBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      }\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if body.Service != nil {
+
+			if err2 := body.Service.Validate(); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			} else {
+				switch string(body.Service.Kind()) {
+				case "existing":
+					actual, _ := body.Service.AsExisting()
+					if actual != nil {
+						if err2 := validateExistingServiceRequestBody(actual, "body.service.value"); err2 != nil {
+							err = goa.MergeErrors(err, err2)
+						}
+					}
+				}
+			}
+
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayStartSavedRepositoryBriefChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayStartSavedRepositoryBriefChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartSavedRepositoryBriefPayload{
+		Commit: highbay.RepositoryCommit(body.Commit),
+	}
+	if body.Service != nil {
+		switch string(body.Service.Kind()) {
+		case "existing":
+			actual, _ := body.Service.AsExisting()
+			var obj *highbay.ExistingService
+			if actual != nil {
+				obj = marshalExistingServiceRequestBodyToHighbayExistingService(actual)
+			}
+			u := v.Service
+			u.SetExisting((*highbay.ExistingService)(obj))
+			v.Service = u
+		case "new_service":
+			actual, _ := body.Service.AsNewService()
+			var obj *highbay.NewService
+			if actual != nil {
+				obj = marshalNewServiceRequestBodyToHighbayNewService(actual)
+			}
+			u := v.Service
+			u.SetNewService((*highbay.NewService)(obj))
+			v.Service = u
+		}
+	}
+	v.ChangeID = changeID
 
 	return v, nil
 }

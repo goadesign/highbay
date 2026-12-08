@@ -3922,62 +3922,6 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Observed evidence and what the owner can do.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice")},
-		JSONType:    "object",
-		Description: "Last saved adoption choice, which can describe an earlier commit.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit returned by get_workspace when the owner made this choice.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service")},
-		JSONType:    "object",
-		Description: "Adopt an existing process or add a new service.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"existing",
-			"new_service",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("value")},
-		JSONType:    "object",
-		Description: "An existing process the owner wants Highbay to adopt.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-				Value:         "existing",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("value"), tools.FixedField("package_dir")},
-		JSONType:    "string",
-		Description: "Module-relative directory of the main package from the repository inspection.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-				Value:         "existing",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("value")},
-		JSONType:    "object",
-		Description: "Add a service alongside the existing code, without selecting an existing main package.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-				Value:         "new_service",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -8296,62 +8240,6 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Observed evidence and what the owner can do.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice")},
-		JSONType:    "object",
-		Description: "Last saved adoption choice, which can describe an earlier commit.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit returned by get_workspace when the owner made this choice.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service")},
-		JSONType:    "object",
-		Description: "Adopt an existing process or add a new service.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"existing",
-			"new_service",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("value")},
-		JSONType:    "object",
-		Description: "An existing process the owner wants Highbay to adopt.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-				Value:         "existing",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("value"), tools.FixedField("package_dir")},
-		JSONType:    "string",
-		Description: "Module-relative directory of the main package from the repository inspection.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-				Value:         "existing",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("value")},
-		JSONType:    "object",
-		Description: "Add a service alongside the existing code, without selecting an existing main package.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("choice"), tools.FixedField("service"), tools.FixedField("type")},
-				Value:         "new_service",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -8385,6 +8273,62 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next")},
 		JSONType:    "string",
 		Description: "What the owner can do from the current workspace and saved evidence.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope")},
+		JSONType:    "object",
+		Description: "The repository commit and any service the owner selected for this request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit shown in Discover when the owner requests design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service")},
+		JSONType:    "object",
+		Description: "Adopt an existing process or add a new service.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"existing",
+			"new_service",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "An existing process the owner wants Highbay to adopt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("type")},
+				Value:         "existing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("value"), tools.FixedField("package_dir")},
+		JSONType:    "string",
+		Description: "Module-relative directory of the main package from the repository inspection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("type")},
+				Value:         "existing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Add a service alongside the existing code, without selecting an existing main package.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service"), tools.FixedField("type")},
+				Value:         "new_service",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes")},
@@ -19132,7 +19076,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("architect_read_at")},
 		JSONType:    "string",
-		Description: "When the Architect first opened the brief. Absent until that read succeeds.",
+		Description: "When the Architect first opened the brief at its current scope. Absent until that read succeeds.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery")},
@@ -19140,14 +19084,60 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "Notification state when design was requested after a repository baseline.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Observed repository commit for which the owner requested design.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("state")},
 		JSONType:    "string",
 		Description: "Notification progress. Retry means the server could not confirm delivery.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit shown in Discover when the owner requests design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service")},
+		JSONType:    "object",
+		Description: "Adopt an existing process or add a new service.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"existing",
+			"new_service",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "An existing process the owner wants Highbay to adopt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("type")},
+				Value:         "existing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("value"), tools.FixedField("package_dir")},
+		JSONType:    "string",
+		Description: "Module-relative directory of the main package from the repository inspection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("type")},
+				Value:         "existing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Add a service alongside the existing code, without selecting an existing main package.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service"), tools.FixedField("type")},
+				Value:         "new_service",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
@@ -34352,6 +34342,9 @@ func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
 	if in.Adoption != nil {
 		out.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(in.Adoption)
 	}
+	if in.RepositoryScope != nil {
+		out.RepositoryScope = encodeRepositoryScopeToRepositoryScopeTransport(in.RepositoryScope)
+	}
 	if in.Outcomes != nil {
 		out.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport(in.Outcomes)
 	}
@@ -34392,6 +34385,9 @@ func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
 	}
 	if in.Adoption != nil {
 		out.Adoption = decodeWorkspaceAdoptionTransportToWorkspaceAdoption(in.Adoption)
+	}
+	if in.RepositoryScope != nil {
+		out.RepositoryScope = decodeRepositoryScopeTransportToRepositoryScope(in.RepositoryScope)
 	}
 	if in.Outcomes != nil {
 		out.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(in.Outcomes)
@@ -47527,7 +47523,7 @@ func validateListChangesResultDesigningChangeTransportJSONValue(path string, val
 		case "architect_read_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When the Architect first opened the brief. Absent until that read succeeds.",
+				typed[key], "When the Architect first opened the brief at its current scope. Absent until that read succeeds.",
 			); err != nil {
 				return err
 			}
@@ -47595,7 +47591,14 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed repository commit for which the owner requested design.",
+				typed[key], "Commit shown in Discover when the owner requests design.",
+			); err != nil {
+				return err
+			}
+		case "service":
+			if err := validateListChangesResultBriefDeliveryTransportServiceJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Adopt an existing process or add a new service.",
 			); err != nil {
 				return err
 			}
@@ -47609,7 +47612,81 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
+				"service",
 				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultBriefDeliveryTransportServiceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultBriefDeliveryTransportServiceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"existing", "new_service"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "existing":
+		return validateListChangesResultExistingServiceTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "new_service":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"existing", "new_service"})
+	}
+}
+
+// validateListChangesResultExistingServiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultExistingServiceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "package_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative directory of the main package from the repository inspection.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"package_dir",
 			})
 		}
 	}
@@ -47775,13 +47852,6 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
-		case "choice":
-			if err := validateBeginChangeResultAdoptionChoiceTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Last saved adoption choice, which can describe an earlier commit.",
-			); err != nil {
-				return err
-			}
 		case "next":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -47799,7 +47869,6 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
-				"choice",
 				"next",
 				"repository",
 			})
@@ -47870,123 +47939,6 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 				"module_path",
 				"op_id",
 				"state",
-			})
-		}
-	}
-	return nil
-}
-
-// validateBeginChangeResultAdoptionChoiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBeginChangeResultAdoptionChoiceTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "commit":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Commit returned by get_workspace when the owner made this choice.",
-			); err != nil {
-				return err
-			}
-		case "service":
-			if err := validateBeginChangeResultAdoptionChoiceTransportServiceJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Adopt an existing process or add a new service.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"commit",
-				"service",
-			})
-		}
-	}
-	return nil
-}
-
-// validateBeginChangeResultAdoptionChoiceTransportServiceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBeginChangeResultAdoptionChoiceTransportServiceJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	for key := range typed {
-		if key != "type" && key != "value" {
-			return unknownJSONFieldError(path, key, []string{"type", "value"})
-		}
-	}
-	rawDiscriminator, discriminatorPresent := typed["type"]
-	discriminator, ok := rawDiscriminator.(string)
-	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"existing", "new_service"})
-	}
-	branch, exists := typed["value"]
-	if !exists {
-		return missingJSONField(generatedJSONChildPath(path, "value", false))
-	}
-	switch discriminator {
-	case "existing":
-		return validateBeginChangeResultExistingServiceTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
-	case "new_service":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
-	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"existing", "new_service"})
-	}
-}
-
-// validateBeginChangeResultExistingServiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBeginChangeResultExistingServiceTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "package_dir":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Module-relative directory of the main package from the repository inspection.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"package_dir",
 			})
 		}
 	}
@@ -48252,6 +48204,13 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "repository_scope":
+			if err := validateGetBriefResultRepositoryScopeTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The repository commit and any service the owner selected for this request.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"adoption",
@@ -48259,6 +48218,7 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 				"brief",
 				"change_id",
 				"outcomes",
+				"repository_scope",
 			})
 		}
 	}
@@ -48507,6 +48467,50 @@ func validateGetBriefResultBriefSourceReadTransportJSONValue(path string, value 
 				"locator",
 				"observed",
 				"read_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRepositoryScopeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRepositoryScopeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit shown in Discover when the owner requests design.",
+			); err != nil {
+				return err
+			}
+		case "service":
+			if err := validateListChangesResultBriefDeliveryTransportServiceJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Adopt an existing process or add a new service.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"service",
 			})
 		}
 	}
@@ -57669,9 +57673,6 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 		Next: *v.Next,
 	}
 	res.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(v.Repository)
-	if v.Choice != nil {
-		res.Choice = decodeAdoptionChoiceTransportToAdoptionChoice(v.Choice)
-	}
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
 	}
@@ -57714,45 +57715,6 @@ func decodeRepositoryFindingTransportToRepositoryFinding(v *toolhttp.RepositoryF
 
 	return res
 }
-func decodeAdoptionChoiceTransportToAdoptionChoice(v *toolhttp.AdoptionChoiceTransport) *AdoptionChoice {
-	res := &AdoptionChoice{
-		Commit: RepositoryCommit(*v.Commit),
-	}
-	switch string(v.Service.Kind()) {
-	case "existing":
-		actual, _ := v.Service.AsExisting()
-		var obj *ExistingService
-		if actual != nil {
-			obj = decodeExistingServiceTransportToExistingService(actual)
-		}
-		u := res.Service
-		u.SetExisting((*ExistingService)(obj))
-		res.Service = u
-	case "new_service":
-		actual, _ := v.Service.AsNewService()
-		var obj *NewService
-		if actual != nil {
-			obj = decodeNewServiceTransportToNewService(actual)
-		}
-		u := res.Service
-		u.SetNewService((*NewService)(obj))
-		res.Service = u
-	}
-
-	return res
-}
-func decodeExistingServiceTransportToExistingService(v *toolhttp.ExistingServiceTransport) *ExistingService {
-	res := &ExistingService{
-		PackageDir: *v.PackageDir,
-	}
-
-	return res
-}
-func decodeNewServiceTransportToNewService(v *toolhttp.NewServiceTransport) *NewService {
-	res := &NewService{}
-
-	return res
-}
 func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransport) *BaselineCheck {
 	res := &BaselineCheck{
 		OpID:       *v.OpID,
@@ -57769,9 +57731,6 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 		Next: &v.Next,
 	}
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
-	if v.Choice != nil {
-		res.Choice = encodeAdoptionChoiceToAdoptionChoiceTransport(v.Choice)
-	}
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
@@ -57814,47 +57773,6 @@ func encodeRepositoryFindingToRepositoryFindingTransport(v *RepositoryFinding) *
 
 	return res
 }
-func encodeAdoptionChoiceToAdoptionChoiceTransport(v *AdoptionChoice) *toolhttp.AdoptionChoiceTransport {
-	res := &toolhttp.AdoptionChoiceTransport{}
-	commit := toolhttp.RepositoryCommitTransport(v.Commit)
-	res.Commit = &commit
-	var serviceValue toolhttp.AdoptionService
-	switch string(v.Service.Kind()) {
-	case "existing":
-		actual, _ := v.Service.AsExisting()
-		var obj *toolhttp.ExistingServiceTransport
-		if actual != nil {
-			obj = encodeExistingServiceToExistingServiceTransport(actual)
-		}
-		u := serviceValue
-		u.SetExisting((*toolhttp.ExistingServiceTransport)(obj))
-		serviceValue = u
-	case "new_service":
-		actual, _ := v.Service.AsNewService()
-		var obj *toolhttp.NewServiceTransport
-		if actual != nil {
-			obj = encodeNewServiceToNewServiceTransport(actual)
-		}
-		u := serviceValue
-		u.SetNewService((*toolhttp.NewServiceTransport)(obj))
-		serviceValue = u
-	}
-	res.Service = &serviceValue
-
-	return res
-}
-func encodeExistingServiceToExistingServiceTransport(v *ExistingService) *toolhttp.ExistingServiceTransport {
-	res := &toolhttp.ExistingServiceTransport{
-		PackageDir: &v.PackageDir,
-	}
-
-	return res
-}
-func encodeNewServiceToNewServiceTransport(v *NewService) *toolhttp.NewServiceTransport {
-	res := &toolhttp.NewServiceTransport{}
-
-	return res
-}
 func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.BaselineCheckTransport {
 	res := &toolhttp.BaselineCheckTransport{
 		OpID:       &v.OpID,
@@ -57894,6 +57812,47 @@ func decodeArchitectBriefFileTransportToArchitectBriefFile(v *toolhttp.Architect
 		Name: *v.Name,
 		Path: *v.Path,
 	}
+
+	return res
+}
+func decodeRepositoryScopeTransportToRepositoryScope(v *toolhttp.RepositoryScopeTransport) *RepositoryScope {
+	res := &RepositoryScope{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+	if v.Service != nil {
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *ExistingService
+			if actual != nil {
+				obj = decodeExistingServiceTransportToExistingService(actual)
+			}
+			u := res.Service
+			u.SetExisting((*ExistingService)(obj))
+			res.Service = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *NewService
+			if actual != nil {
+				obj = decodeNewServiceTransportToNewService(actual)
+			}
+			u := res.Service
+			u.SetNewService((*NewService)(obj))
+			res.Service = u
+		}
+	}
+
+	return res
+}
+func decodeExistingServiceTransportToExistingService(v *toolhttp.ExistingServiceTransport) *ExistingService {
+	res := &ExistingService{
+		PackageDir: *v.PackageDir,
+	}
+
+	return res
+}
+func decodeNewServiceTransportToNewService(v *toolhttp.NewServiceTransport) *NewService {
+	res := &NewService{}
 
 	return res
 }
@@ -57941,6 +57900,49 @@ func encodeArchitectBriefFileToArchitectBriefFileTransport(v *ArchitectBriefFile
 		Name: &v.Name,
 		Path: &v.Path,
 	}
+
+	return res
+}
+func encodeRepositoryScopeToRepositoryScopeTransport(v *RepositoryScope) *toolhttp.RepositoryScopeTransport {
+	res := &toolhttp.RepositoryScopeTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	if v.Service.Kind() != "" {
+		var serviceValue toolhttp.AdoptionService
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *toolhttp.ExistingServiceTransport
+			if actual != nil {
+				obj = encodeExistingServiceToExistingServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*toolhttp.ExistingServiceTransport)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *toolhttp.NewServiceTransport
+			if actual != nil {
+				obj = encodeNewServiceToNewServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*toolhttp.NewServiceTransport)(obj))
+			serviceValue = u
+		}
+		res.Service = &serviceValue
+	}
+
+	return res
+}
+func encodeExistingServiceToExistingServiceTransport(v *ExistingService) *toolhttp.ExistingServiceTransport {
+	res := &toolhttp.ExistingServiceTransport{
+		PackageDir: &v.PackageDir,
+	}
+
+	return res
+}
+func encodeNewServiceToNewServiceTransport(v *NewService) *toolhttp.NewServiceTransport {
+	res := &toolhttp.NewServiceTransport{}
 
 	return res
 }
@@ -61314,8 +61316,30 @@ func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChange
 }
 func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransport) *BriefDelivery {
 	res := &BriefDelivery{
-		Commit: RepositoryCommit(*v.Commit),
 		State:  *v.State,
+		Commit: RepositoryCommit(*v.Commit),
+	}
+	if v.Service != nil {
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *ExistingService
+			if actual != nil {
+				obj = decodeExistingServiceTransportToExistingService(actual)
+			}
+			u := res.Service
+			u.SetExisting((*ExistingService)(obj))
+			res.Service = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *NewService
+			if actual != nil {
+				obj = decodeNewServiceTransportToNewService(actual)
+			}
+			u := res.Service
+			u.SetNewService((*NewService)(obj))
+			res.Service = u
+		}
 	}
 
 	return res
@@ -61363,6 +61387,30 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.Bri
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Service.Kind() != "" {
+		var serviceValue toolhttp.AdoptionService
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *toolhttp.ExistingServiceTransport
+			if actual != nil {
+				obj = encodeExistingServiceToExistingServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*toolhttp.ExistingServiceTransport)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *toolhttp.NewServiceTransport
+			if actual != nil {
+				obj = encodeNewServiceToNewServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*toolhttp.NewServiceTransport)(obj))
+			serviceValue = u
+		}
+		res.Service = &serviceValue
+	}
 
 	return res
 }

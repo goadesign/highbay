@@ -19,11 +19,6 @@ export interface AddToBuildRequestBody {
   base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
 }
 
-export interface AdoptionChoice {
-  commit: string;
-  service: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-}
-
 export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
@@ -103,6 +98,7 @@ export interface BriefAttachmentInfo {
 
 export interface BriefDelivery {
   commit: string;
+  service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   state: "queued" | "sending" | "sent" | "retry";
 }
 
@@ -618,8 +614,14 @@ export interface StartRepositoryBriefRequestBody {
   attachments: TeamMessageAttachment[];
   brief: string;
   commit: string;
+  service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentChoice;
   submission_key: string;
+}
+
+export interface StartSavedRepositoryBriefRequestBody {
+  commit: string;
+  service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
 }
 
 export interface StartTeamRoleRequestBody {
@@ -1069,6 +1071,7 @@ export interface SubmitDesignUpdateRequestBody {
 }
 
 export interface SubmittedBrief {
+  action: "start" | "retry" | "none";
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
   brief: string;
@@ -1350,8 +1353,7 @@ export interface VerifiedBuildTarget {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  choice?: AdoptionChoice;
-  next: "write_request" | "resolve_findings" | "choose_service" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
+  next: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
   repository: RepositoryInspection;
 }
 
@@ -1368,6 +1370,7 @@ export interface WorkspaceAttention {
 }
 
 export interface WorkspaceChange {
+  action?: "start" | "retry" | "none";
   change_id: string;
   delivery?: BriefDelivery;
   state: "brief_saved" | "reading" | "proposal";
@@ -1452,11 +1455,11 @@ export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
 export type GetWorkspaceRequest = Record<string, never>;
 
-export type ConfigureWorkspaceAdoptionRequest = AdoptionChoice;
-
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
 export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
+
+export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
 
 export type ReadCheckOutputRequest = ReadCheckOutputPayload;
 
@@ -1622,9 +1625,9 @@ export interface Operations {
   get_update_status: { request: GetUpdateStatusRequest; result: UpdateStatusResult; failure: ServerError };
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
-  configure_workspace_adoption: { request: ConfigureWorkspaceAdoptionRequest; result: WorkspaceAdoption; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
+  start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
@@ -1744,16 +1747,17 @@ function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
   return { path: "/workspace/overview", body: undefined };
 }
 
-function encodeConfigureWorkspaceAdoption(request: ConfigureWorkspaceAdoptionRequest): EncodedRequest {
-  return { path: "/workspace/adoption", body: JSON.stringify(request) };
-}
-
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
 }
 
 function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): EncodedRequest {
   return { path: "/workspace/adoption/briefs", body: JSON.stringify(request) };
+}
+
+function encodeStartSavedRepositoryBrief(request: StartSavedRepositoryBriefRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/workspace/adoption/briefs/" + encodeURIComponent(String(request.change_id)) + "/start", body: JSON.stringify(payload) };
 }
 
 function encodeReadCheckOutput(request: ReadCheckOutputRequest): EncodedRequest {
@@ -2047,15 +2051,15 @@ function decodeGetWorkspaceFailure(_status: number, value: unknown): value is Op
   return isServerError(value);
 }
 
-function decodeConfigureWorkspaceAdoptionFailure(_status: number, value: unknown): value is Operations["configure_workspace_adoption"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeRunBaselineCheckFailure(_status: number, value: unknown): value is Operations["run_baseline_check"]["failure"] {
   return isServerError(value);
 }
 
 function decodeStartRepositoryBriefFailure(_status: number, value: unknown): value is Operations["start_repository_brief"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStartSavedRepositoryBriefFailure(_status: number, value: unknown): value is Operations["start_saved_repository_brief"]["failure"] {
   return isServerError(value);
 }
 
@@ -2278,9 +2282,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus, decode: isUpdateStatusResult, decodeFailure: decodeGetUpdateStatusFailure },
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
-  configure_workspace_adoption: { method: "PUT", success: 200, encode: encodeConfigureWorkspaceAdoption, decode: isWorkspaceAdoption, decodeFailure: decodeConfigureWorkspaceAdoptionFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
+  start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
   read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
@@ -2437,62 +2441,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "target_id": {
                 "type": "string"
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
-      }
-    },
-    "additionalProperties": false
-  },
-  "AdoptionChoice": {
-    "type": "object",
-    "required": [
-      "commit",
-      "service"
-    ],
-    "properties": {
-      "commit": {
-        "type": "string"
-      },
-      "service": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "existing"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/ExistingService"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "new_service"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/NewService"
               }
             },
             "additionalProperties": false
@@ -2814,12 +2762,55 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "BriefDelivery": {
     "type": "object",
     "required": [
-      "commit",
-      "state"
+      "state",
+      "commit"
     ],
     "properties": {
       "commit": {
         "type": "string"
+      },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "existing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ExistingService"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_service"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NewService"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "state": {
         "type": "string",
@@ -5875,12 +5866,110 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "existing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ExistingService"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_service"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NewService"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "skeptic_choice": {
         "$ref": "#/$defs/RoleAgentChoice"
       },
       "submission_key": {
         "type": "string",
         "format": "uuid"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartSavedRepositoryBriefRequestBody": {
+    "type": "object",
+    "required": [
+      "commit"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "existing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ExistingService"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_service"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NewService"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -7742,9 +7831,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "change_id",
       "brief",
       "attachments",
-      "submitted_at"
+      "submitted_at",
+      "action"
     ],
     "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "start",
+          "retry",
+          "none"
+        ]
+      },
       "architect_read_at": {
         "type": "string",
         "format": "date-time"
@@ -9692,15 +9790,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "baseline": {
         "$ref": "#/$defs/BaselineCheck"
       },
-      "choice": {
-        "$ref": "#/$defs/AdoptionChoice"
-      },
       "next": {
         "type": "string",
         "enum": [
           "write_request",
           "resolve_findings",
-          "choose_service",
           "run_baseline",
           "wait_for_baseline",
           "fix_tests",
@@ -9868,6 +9962,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "state"
     ],
     "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "start",
+          "retry",
+          "none"
+        ]
+      },
       "change_id": {
         "type": "string"
       },
@@ -10420,11 +10522,6 @@ export function isVerificationReviewResult(value: unknown): value is Verificatio
 // isVerificationRun validates a parsed answer against the generated VerificationRun schema.
 export function isVerificationRun(value: unknown): value is VerificationRun {
   return matchesSchema(value, { $ref: "#/$defs/VerificationRun" });
-}
-
-// isWorkspaceAdoption validates a parsed answer against the generated WorkspaceAdoption schema.
-export function isWorkspaceAdoption(value: unknown): value is WorkspaceAdoption {
-  return matchesSchema(value, { $ref: "#/$defs/WorkspaceAdoption" });
 }
 
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.

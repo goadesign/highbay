@@ -594,6 +594,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RepositoryScope != nil {
+		if err2 := ValidateRepositoryScopeTransport(body.RepositoryScope); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Outcomes != nil {
 		if err2 := ValidateBriefOutcomesTransport(body.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -2747,37 +2752,6 @@ func ValidateAcceptanceExampleTransport(body *AcceptanceExampleTransport) (err e
 	return
 }
 
-// ValidateAdoptionChoiceTransport runs the validations defined on AdoptionChoiceTransport.
-func ValidateAdoptionChoiceTransport(body *AdoptionChoiceTransport) (err error) {
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if body.Service == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
-	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.Service != nil {
-
-		if err2 := body.Service.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Service.Kind()) {
-			case "existing":
-				actual, _ := body.Service.AsExisting()
-				if actual != nil {
-					if err2 := ValidateExistingServiceTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
 // ValidateAgentPolicyTransport runs the validations defined on AgentPolicyTransport.
 func ValidateAgentPolicyTransport(body *AgentPolicyTransport) (err error) {
 	if body.AgentID == nil {
@@ -2900,19 +2874,36 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 
 // ValidateBriefDeliveryTransport runs the validations defined on BriefDeliveryTransport.
 func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
-	if body.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
 	if body.State != nil {
 		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -4860,6 +4851,34 @@ func ValidateRepositoryInspectionTransport(body *RepositoryInspectionTransport) 
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateRepositoryScopeTransport runs the validations defined on RepositoryScopeTransport.
+func ValidateRepositoryScopeTransport(body *RepositoryScopeTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "existing":
+				actual, _ := body.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -7349,19 +7368,14 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Choice != nil {
-		if err2 := ValidateAdoptionChoiceTransport(body.Choice); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.Baseline != nil {
 		if err2 := ValidateBaselineCheckTransport(body.Baseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Next != nil {
-		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "choose_service" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "choose_service", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
 	}
 	return

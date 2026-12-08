@@ -453,6 +453,8 @@ type (
 		// Current repository facts and the permitted next step during first-use
 		// repository setup.
 		Adoption *WorkspaceAdoption
+		// The repository commit and any service the owner selected for this request.
+		RepositoryScope *RepositoryScope
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomes
 	}
@@ -1655,13 +1657,6 @@ type (
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind string
 	}
-	// AdoptionChoice is a nested type used by the generated JSON contract.
-	AdoptionChoice = struct {
-		// Commit returned by get_workspace when the owner made this choice.
-		Commit RepositoryCommit
-		// Adopt an existing process or add a new service.
-		Service AdoptionService
-	}
 	// AgentPolicy is a nested type used by the generated JSON contract.
 	AgentPolicy = struct {
 		// Scoped agent container identifier.
@@ -1739,10 +1734,12 @@ type (
 	}
 	// BriefDelivery is a nested type used by the generated JSON contract.
 	BriefDelivery = struct {
-		// Observed repository commit for which the owner requested design.
-		Commit RepositoryCommit
 		// Notification progress. Retry means the server could not confirm delivery.
 		State string
+		// Commit shown in Discover when the owner requests design.
+		Commit RepositoryCommit
+		// Adopt an existing process or add a new service.
+		Service AdoptionService
 	}
 	// BriefDesignDirection is a nested type used by the generated JSON contract.
 	BriefDesignDirection = struct {
@@ -2332,7 +2329,8 @@ type (
 		Summary string
 		// When Highbay first committed the brief.
 		SubmittedAt string
-		// When the Architect first opened the brief. Absent until that read succeeds.
+		// When the Architect first opened the brief at its current scope. Absent until
+		// that read succeeds.
 		ArchitectReadAt *string
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDelivery
@@ -2644,6 +2642,13 @@ type (
 		MainPackages []string
 		// Observed findings that affect the next step, in inspection order.
 		Findings []*RepositoryFinding
+	}
+	// RepositoryScope is a nested type used by the generated JSON contract.
+	RepositoryScope = struct {
+		// Commit shown in Discover when the owner requests design.
+		Commit RepositoryCommit
+		// Adopt an existing process or add a new service.
+		Service AdoptionService
 	}
 	// RequiredTest is a nested type used by the generated JSON contract.
 	RequiredTest = struct {
@@ -3783,8 +3788,6 @@ type (
 	WorkspaceAdoption = struct {
 		// Facts about the currently bound workspace.
 		Repository *RepositoryInspection
-		// Last saved adoption choice, which can describe an earlier commit.
-		Choice *AdoptionChoice
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheck
 		// What the owner can do from the current workspace and saved evidence.
