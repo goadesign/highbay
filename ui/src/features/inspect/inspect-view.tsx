@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
-  Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
+  Badge, Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport,
 } from "../../ui";
 import type { StudioChange, StudioSnapshot } from "../../types";
@@ -31,6 +31,12 @@ interface LayoutEditor {
   error: string | null;
 }
 
+const changeLabels: Record<StudioChange["change"], { label: string; variant: "success" | "accent" | "destructive" }> = {
+  added: { label: "Added", variant: "success" },
+  changed: { label: "Changed", variant: "accent" },
+  removed: { label: "Removed", variant: "destructive" },
+};
+
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, position, subject, layout, onNavigate, onDocumentQuestion,
   documentEditing, documentHistory, historical, exportAgreed }: InspectViewProps) {
@@ -49,93 +55,121 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
   if (snapshot.compared_with !== "none") navigation.push({ label: "Before and after", view: { kind: "changes" } });
   const selectedFlow = position.kind === "overview" ? snapshot.flows.find((flow) => flow.key === position.flowKey) : undefined;
   const path = selectedFlow === undefined ? undefined : designPath(selectedFlow, snapshot.trace_ticks);
-  return <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
-    <header className="inspect-header">
-      <WorkspaceLink variant="quiet" address={back} onNavigate={onNavigate}>
-        {subject === undefined ? "‹ Project" : historical ? "‹ Current proposal" : "‹ The proposal"}
-      </WorkspaceLink>
-      <div className="inspect-heading">
-        <h1>{subject?.title ?? "The system as merged"}</h1>
-        {position.kind === "document" ? documentHistory : null}
-      </div>
-      <nav className="overview-tabs" aria-label="Evaluated design">
-        {navigation.map(({ label, view }) => <WorkspaceLink key={view.kind} address={address(view)}
-          onNavigate={onNavigate} current={view.kind === position.kind}>{label}</WorkspaceLink>)}
-      </nav>
-    </header>
-    {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
-    {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
-    {snapshot.refresh_state === "failed" && !snapshot.stale ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
-    {snapshot.diagnostics.length === 0 || position.kind !== "overview" ? null : (
-      <div className="inspect-status surface-card">
-        <h2>Design checks</h2>
-        <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
-      </div>
-    )}
-    {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate} /> : null}
-    {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
-      onNavigate={onNavigate} onAsk={onDocumentQuestion} editing={documentEditing} /> : null}
-    {position.kind === "changes" ? <DesignChanges changes={snapshot.changes} base={snapshot.compared_with === "confirmed_revision"
-      ? "The agreed design" : snapshot.base_commit === undefined ? "" : `Project commit ${snapshot.base_commit.slice(0, 8)}`} /> : null}
-    {position.kind === "overview" ? (
-      <div className="inspect-reading" data-flows={true}>
-        <section className="inspect-list" aria-label="Flows">
-          <div className="walk-section-head">
-            <h2>Flows <small>{snapshot.flows.length}</small></h2>
-          </div>
-          {snapshot.flows.length === 0 ? <p>The evaluation contains no flows.</p> : (
-            <div className="overview-lanes" aria-label="Flows">
-              {(selectedFlow === undefined ? snapshot.flows : [selectedFlow]).map((flow) => (
-                <FlowStepLane
-                  key={flow.key}
-                  flow={flow}
-                  snapshot={snapshot}
-                  heading={
-                    <WorkspaceLink address={address({ kind: "overview", flowKey: flow.key })} onNavigate={onNavigate}>
-                      {flow.title}
-                    </WorkspaceLink>
-                  }
-                  contractAddress={(serviceKey) => address({ kind: "contracts", serviceKey })}
-                  questionAddress={subject === undefined ? undefined : (decisionKey) => ({
-                    kind: "change",
-                    id: subject.changeID,
-                    proposal: { revision: subject.revision, decision: decisionKey },
-                  })}
-                  onNavigate={onNavigate}
-                />
-              ))}
+  const overviewViewKey = selectedFlow === undefined ? snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key : snapshot.services_views[0]?.view_key;
+  return (
+    <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
+      <header className="inspect-header">
+        <WorkspaceLink variant="quiet" address={back} onNavigate={onNavigate}>
+          {subject === undefined ? "‹ Project" : historical ? "‹ Current proposal" : "‹ The proposal"}
+        </WorkspaceLink>
+        <div className="inspect-heading">
+          <h1>{subject?.title ?? "The system as merged"}</h1>
+          {position.kind === "document" && documentHistory !== undefined ? (
+            <div className="doc-updates-slot">{documentHistory}</div>
+          ) : null}
+        </div>
+        <nav className="overview-tabs" aria-label="Evaluated design">
+          {navigation.map(({ label, view }) => (
+            <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === position.kind}>
+              {label}
+            </WorkspaceLink>
+          ))}
+        </nav>
+      </header>
+      {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
+      {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
+      {snapshot.refresh_state === "failed" && !snapshot.stale ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
+      {snapshot.diagnostics.length === 0 || position.kind !== "overview" ? null : (
+        <div className="inspect-status surface-card">
+          <h2>Design checks</h2>
+          <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
+        </div>
+      )}
+      {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate} /> : null}
+      {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
+        onNavigate={onNavigate} onAsk={onDocumentQuestion} editing={documentEditing} /> : null}
+      {position.kind === "changes" ? (
+        <DesignChanges
+          changes={snapshot.changes}
+          base={snapshot.compared_with === "confirmed_revision"
+            ? "the agreed design"
+            : snapshot.base_commit === undefined ? "" : `the checked-out commit (${snapshot.base_commit.slice(0, 7)})`}
+        />
+      ) : null}
+      {position.kind === "overview" ? (
+        <div className="inspect-reading" data-flows={true}>
+          <section className="inspect-list" aria-label="Flows">
+            <div className="walk-section-head">
+              <h2>Flows <small>{snapshot.flows.length}</small></h2>
             </div>
-          )}
-          <div className="workspace-actions">
-            {selectedFlow === undefined ? null : <WorkspaceLink address={address({ kind: "overview" })} onNavigate={onNavigate}>All flows</WorkspaceLink>}
-            {selectedFlow === undefined || subject === undefined ? null : (
-              <WorkspaceLink variant="accent" address={{ kind: "change", id: subject.changeID, proposal: { revision: subject.revision,
-                walk: { kind: "flow", flowKey: selectedFlow.key } } }} onNavigate={onNavigate}>Open numbered trace <Icon name="arrow" /></WorkspaceLink>
+            {snapshot.flows.length === 0 ? <p>The evaluation contains no flows.</p> : (
+              <div className="overview-lanes" aria-label="Flows">
+                {(selectedFlow === undefined ? snapshot.flows : [selectedFlow]).map((flow) => (
+                  <FlowStepLane
+                    key={flow.key}
+                    flow={flow}
+                    snapshot={snapshot}
+                    heading={
+                      <WorkspaceLink address={address({ kind: "overview", flowKey: flow.key })} onNavigate={onNavigate}>
+                        {flow.title}
+                      </WorkspaceLink>
+                    }
+                    contractAddress={(serviceKey) => address({ kind: "contracts", serviceKey })}
+                    questionAddress={subject === undefined ? undefined : (decisionKey) => ({
+                      kind: "change",
+                      id: subject.changeID,
+                      proposal: { revision: subject.revision, decision: decisionKey },
+                    })}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </div>
             )}
-          </div>
-        </section>
-        <section className="inspect-record" aria-label="Architecture">
-          <div className="overview-pane">
-            <div className="overview-pane-head">
-              <h2>{selectedFlow === undefined ? "Architecture" : selectedFlow.title}</h2>
-              <WorkspaceLink variant="quiet" address={address({ kind: "architecture" })} onNavigate={onNavigate}>Inspect in Architecture <Icon name="arrow" /></WorkspaceLink>
+            <div className="workspace-actions">
+              {selectedFlow === undefined ? null : <WorkspaceLink address={address({ kind: "overview" })} onNavigate={onNavigate}>All flows</WorkspaceLink>}
+              {selectedFlow === undefined || subject === undefined ? null : (
+                <WorkspaceLink variant="accent" address={{
+                  kind: "change", id: subject.changeID, proposal: {
+                    revision: subject.revision,
+                    walk: { kind: "flow", flowKey: selectedFlow.key },
+                  },
+                }} onNavigate={onNavigate}>Open numbered trace <Icon name="arrow" /></WorkspaceLink>
+              )}
             </div>
-            {selectedFlow?.description === undefined ? null : <p className="overview-status">{selectedFlow.description}</p>}
-            <InspectArchitecture snapshot={snapshot} position={{ kind: "architecture", viewKey: selectedFlow === undefined ? undefined : snapshot.services_views[0]?.view_key }}
-              address={address} onNavigate={onNavigate} exportAgreed={exportAgreed} embedded
-              highlighted={selectedFlow === undefined || path === undefined ? undefined : highlightedPath(selectedFlow, path.ticks)} />
-          </div>
-        </section>
-      </div>
-    ) : null}
-    {position.kind === "architecture" ? <div className="inspect-record">
-      <InspectArchitecture key={position.viewKey ?? "default"} snapshot={snapshot} position={position} address={address}
-        layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
-    </div> : null}
-  </WorkspaceStage>;
+          </section>
+          <section className="inspect-record" aria-label="Architecture">
+            <div className="overview-pane">
+              <div className="overview-pane-head">
+                <h2>{selectedFlow === undefined ? "Architecture" : selectedFlow.title}</h2>
+                <WorkspaceLink variant="quiet" address={address({ kind: "architecture", viewKey: overviewViewKey })} onNavigate={onNavigate}>
+                  Inspect in Architecture <Icon name="arrow" />
+                </WorkspaceLink>
+              </div>
+              {selectedFlow?.description === undefined ? null : <p className="overview-status">{selectedFlow.description}</p>}
+              <InspectArchitecture
+                snapshot={snapshot}
+                position={{ kind: "architecture", viewKey: overviewViewKey }}
+                address={address}
+                onNavigate={onNavigate}
+                exportAgreed={exportAgreed}
+                embedded
+                highlighted={selectedFlow === undefined || path === undefined ? undefined : highlightedPath(selectedFlow, path.ticks)}
+              />
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {position.kind === "architecture" ? (
+        <div className="inspect-record">
+          <InspectArchitecture key={position.viewKey ?? "default"} snapshot={snapshot} position={position} address={address}
+            layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
+        </div>
+      ) : null}
+    </WorkspaceStage>
+  );
 }
 
-// InspectArchitecture fits an authored view and lets the reader inspect the selected record.
+// InspectArchitecture fits an authored view and provides DDD's single-row View / Find / Arrange toolbar.
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = false }: {
   snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "architecture" }>;
@@ -158,61 +192,97 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
     [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }]);
   const views = [...primaryViews, ...flowViews];
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
-  const selectedFlowView = flowViews.some((entry) => entry.view_key === view?.view_key) ? view?.view_key ?? "" : "";
   const key = position.selection;
   const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
   const authored = view !== undefined && snapshot.subject_kind === "repository_head" &&
     [...snapshot.services_views, ...snapshot.system_context_views].some((entry) => entry.view_key === view.view_key);
   const editor = authored ? layout : undefined;
-  return <>
-    {views.length < 2 ? null : <nav className="walk-paths" aria-label="Architecture views">
-      {primaryViews.map((entry) => <WorkspaceLink key={entry.view_key} address={address({ kind: "architecture", viewKey: entry.view_key })}
-        current={entry.view_key === view?.view_key} onNavigate={onNavigate}>
-        {entry.title}
-      </WorkspaceLink>)}
-      {flowViews.length === 0 ? null : flowViews.length <= 2 && primaryViews.length <= 2 ? (
-        flowViews.map((entry) => <WorkspaceLink key={entry.view_key} address={address({ kind: "architecture", viewKey: entry.view_key })}
-          current={entry.view_key === view?.view_key} onNavigate={onNavigate}>
-          {entry.title}
-        </WorkspaceLink>)
+  const selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== undefined);
+
+  return (
+    <>
+      {embedded || (views.length < 2 && editor === undefined && selectableServices.length < 2) ? null : (
+        <div className="arch-toolbar">
+          {views.length < 2 ? null : (
+            <label className="arch-control">
+              <span>View</span>
+              <Select
+                size="sm"
+                aria-label="Architecture view"
+                value={view?.view_key ?? ""}
+                options={views.map((entry) => ({ value: entry.view_key, label: entry.title }))}
+                onValueChange={(nextKey) => {
+                  if (nextKey !== "") onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+                }}
+              />
+            </label>
+          )}
+          {selectableServices.length < 2 || view === undefined ? null : (
+            <label className="arch-control">
+              <span>Find a service</span>
+              <Select
+                size="sm"
+                aria-label="Find a service"
+                value={selectableServices.some((item) => item.container_key === key) ? key ?? "" : ""}
+                options={[
+                  { value: "", label: "Jump to service…" },
+                  ...selectableServices.map((item) => ({ value: item.container_key ?? item.service_key, label: item.title })),
+                ]}
+                onValueChange={(nextSelection) =>
+                  onNavigate(address({ kind: "architecture", viewKey: view.view_key, selection: nextSelection || undefined }))}
+              />
+            </label>
+          )}
+          {view === undefined || editor === undefined ? null : (
+            <div className="workspace-actions">
+              <Button variant="secondary" disabled={editor.saving} aria-pressed={editing} onClick={() => setEditing(!editing)}>
+                {editing ? "Finish arranging" : "Arrange layout"}
+              </Button>
+              {draft === null && !snapshot.baseline_layout_dirty ? null : (
+                <Button variant="primary" disabled={editor.saving} onClick={() => editor.onSave(view.view_key)}>
+                  {editor.saving ? "Saving…" : "Save layout"}
+                </Button>
+              )}
+              {editor.error === null ? null : <p role="alert">{editor.error}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {view === undefined ? (
+        <>
+          <p>{position.viewKey === undefined ? "Architecture is available after the design includes an evaluated diagram." : "This diagram is unavailable in the selected design."}</p>
+          {snapshot.service_contracts.length === 0 ? null : (
+            <Ledger label="Services">
+              {snapshot.service_contracts.map((item) => (
+                <LedgerRow key={item.service_key}>
+                  <WorkspaceLink address={address({ kind: "contracts", serviceKey: item.service_key })} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
+                </LedgerRow>
+              ))}
+            </Ledger>
+          )}
+        </>
       ) : (
-        <Select
-          size="sm"
-          aria-label="Flow diagram"
-          value={selectedFlowView}
-          options={[
-            { value: "", label: `Flow diagrams (${flowViews.length})…` },
-            ...flowViews.map((entry) => ({ value: entry.view_key, label: entry.title })),
-          ]}
-          onValueChange={(nextKey) => {
-            if (nextKey !== "") onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+        <DesignDiagram
+          scope={view.scope}
+          snapshot={snapshot}
+          viewKey={view.view_key}
+          embedded={embedded}
+          address={address}
+          onNavigate={onNavigate}
+          exportAgreed={exportAgreed}
+          arrangement={{
+            saved: layoutToDraw(snapshot.layout_json, view.view_key, draft),
+            editing,
+            onChange: editing && !editor?.saving ? editor?.onChange : undefined,
           }}
+          diffMarks={diagramChanges(snapshot)}
+          highlightedKeys={highlighted}
+          dimUnhighlighted={highlighted !== undefined}
+          selection={{ key, onChange: (selection) => onNavigate(address({ kind: "architecture", viewKey: view.view_key, selection })) }}
         />
       )}
-    </nav>}
-    {view === undefined || editor === undefined ? null : <div className="workspace-actions">
-      <Button variant="secondary" disabled={editor.saving} aria-pressed={editing} onClick={() => setEditing(!editing)}>
-        {editing ? "Finish arranging" : "Arrange layout"}
-      </Button>
-      {draft === null && !snapshot.baseline_layout_dirty ? null : (
-        <Button variant="primary" disabled={editor.saving} onClick={() => editor.onSave(view.view_key)}>
-          {editor.saving ? "Saving…" : "Save layout"}
-        </Button>
-      )}
-      {editor.error === null ? null : <p role="alert">{editor.error}</p>}
-    </div>}
-    {view === undefined ? <>
-      <p>{position.viewKey === undefined ? "Architecture is available after the design includes an evaluated diagram." : "This diagram is unavailable in the selected design."}</p>
-      {snapshot.service_contracts.length === 0 ? null : <Ledger label="Services">{snapshot.service_contracts.map((item) => <LedgerRow key={item.service_key}>
-        <WorkspaceLink address={address({ kind: "contracts", serviceKey: item.service_key })} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-      </LedgerRow>)}</Ledger>}
-    </> : <DesignDiagram scope={view.scope} snapshot={snapshot} viewKey={view.view_key} address={address} onNavigate={onNavigate}
-      exportAgreed={exportAgreed}
-      arrangement={{ saved: layoutToDraw(snapshot.layout_json, view.view_key, draft), editing,
-        onChange: editing && !editor?.saving ? editor?.onChange : undefined }}
-      diffMarks={diagramChanges(snapshot)} highlightedKeys={highlighted} dimUnhighlighted={highlighted !== undefined}
-      selection={{ key, onChange: (selection) => onNavigate(address({ kind: "architecture", viewKey: view.view_key, selection })) }} />}
-  </>;
+    </>
+  );
 }
 
 // layoutToDraw overlays an unfinished arrangement on the server's saved views.
@@ -223,19 +293,38 @@ function layoutToDraw(saved: string, viewKey: string, draft: string | null): str
   return JSON.stringify({ ...(isRecord(layouts) ? layouts : {}), [viewKey]: current });
 }
 
-// DesignChanges reads the bounded excerpts and comparison base supplied by Highbay.
+// DesignChanges renders DDD's centered Before-and-after diff cards (inspect--before-after.html).
 function DesignChanges({ changes, base }: { changes: StudioChange[]; base: string }) {
-  return <section className="inspect-record">
-    <h2>Before and after</h2>
-    {base === "" ? null : <p className="overview-status">Compared with {base}</p>}
-    <Ledger label="Design changes">{changes.map((change) => <LedgerRow key={JSON.stringify([change.kind, change.parent_key, change.key])}>
-      <strong>{change.title}</strong> · {change.change}
-      <div className="inspect-comparison">
-        {change.before === undefined ? null : <div><h3>Before</h3><p>{change.before}</p></div>}
-        {change.after === undefined ? null : <div><h3>After</h3><p>{change.after}</p></div>}
-      </div>
-    </LedgerRow>)}</Ledger>
-  </section>;
+  return (
+    <section className="record-column" aria-label="Before and after">
+      {base === "" ? null : <p className="overview-status">Compared with {base}.</p>}
+      {changes.length === 0 ? <p className="overview-status">No structural or document changes recorded.</p> : (
+        <div className="change-cards">
+          {changes.map((change) => {
+            const meta = changeLabels[change.change];
+            return (
+              <article className="change-card" key={JSON.stringify([change.kind, change.parent_key, change.key])}>
+                <div className="change-card-head">
+                  <Badge variant={meta.variant}>{meta.label}</Badge>
+                  <h3>{change.title}</h3>
+                </div>
+                {change.before !== undefined && change.after !== undefined ? (
+                  <dl className="change-diff">
+                    <div><dt>Before</dt><dd>{change.before}</dd></div>
+                    <div><dt>After</dt><dd>{change.after}</dd></div>
+                  </dl>
+                ) : change.after !== undefined ? (
+                  <p className="change-card-body">{change.after}</p>
+                ) : change.before !== undefined ? (
+                  <p className="change-card-body">{change.before}</p>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -8,6 +8,7 @@ import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
 import { generateTypesModule } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
@@ -427,4 +428,132 @@ test("unanswered @You detection surfaces agent questions and clears on user repl
   assert.equal(latestUnansweredMessageForYou([agentPeer, askYou], "m2"), undefined);
   assert.equal(latestUnansweredMessageForYou([agentPeer, askYou, userReply], null), undefined);
   assert.equal(latestUnansweredMessageForYou([agentPeer, askYou, userReply, secondAsk], "m2")?.id, "m4");
+});
+
+test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, symbol chips, and exact line ranges", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/message-markdown.tsx")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    write: false,
+    external: ["react", "react/jsx-runtime"],
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: (id) => {
+      if (id === "react") return React;
+      if (id === "react/jsx-runtime") return jsxRuntime;
+      throw new Error(`unexpected require(${id})`);
+    },
+  });
+  const { renderMessageMarkdown } = module.exports;
+
+  const symbols = [];
+  const paragraphs = [];
+  const sample = [
+    "<!-- internal comment -->",
+    "##### Deep heading",
+    "",
+    "Wrapped prose line",
+    "continues with *italic*, ***bold italic***, and snake_case_name.",
+    "",
+    "See @service:intake., @method:intake.ingest_alert, and @event:events.incident.opened).",
+    "",
+    "3. Third item",
+    "   - Nested bullet",
+    "",
+    "| Col A | Col B |",
+    "| :--- | ---: |",
+    "| left | right |",
+    "## Heading | With Pipe",
+  ].join("\n");
+
+  const docHtml = renderToStaticMarkup(
+    React.createElement("div", null, renderMessageMarkdown(sample, {
+      softBreak: "space",
+      stripHtmlComments: true,
+      heading: (_text, level, key, content) => React.createElement(`h${level}`, { key }, content),
+      symbol: (kind, target, key) => {
+        symbols.push(`${kind}:${target}`);
+        return React.createElement("span", { key, className: "doc-chip" }, target);
+      },
+      paragraph: (first, past, key, content) => {
+        paragraphs.push([first, past]);
+        return React.createElement("p", { key }, content);
+      },
+    })),
+  );
+
+  assert.equal(docHtml.includes("internal comment"), false, "HTML comments must be stripped in document mode");
+  assert.ok(docHtml.includes("<h5>Deep heading</h5>"), "h5 heading must render");
+  assert.equal(docHtml.includes("<br/>"), false, "softBreak: space must join wrapped lines without <br>");
+  assert.ok(docHtml.includes("Wrapped prose line continues with <em>italic</em>"), "wrapped prose and *italic* must render cleanly");
+  assert.ok(docHtml.includes("<strong><em>bold italic</em></strong>"), "***bold italic*** must render nested emphasis");
+  assert.ok(docHtml.includes("snake_case_name"), "underscores inside identifiers must stay literal");
+  assert.equal(docHtml.includes("<em>case</em>"), false, "snake_case must never italicize");
+  assert.deepEqual(symbols, [
+    "service:intake",
+    "method:intake.ingest_alert",
+    "event:events.incident.opened",
+  ], "@symbol references must stop before trailing punctuation");
+  assert.ok(docHtml.includes('<ol start="3">'), "ordered list start index must be preserved");
+  assert.ok(docHtml.includes("<ul><li>Nested bullet</li></ul>"), "nested lists must render inside parent list item");
+  assert.ok(docHtml.includes("<table>") && docHtml.includes("<h2>Heading | With Pipe</h2>"), "tables must terminate cleanly before headings containing |");
+  assert.deepEqual(paragraphs, [[3, 5], [6, 7]], "paragraph line ranges must remain exact for inline editing");
+
+  const chatHtml = renderToStaticMarkup(
+    React.createElement("div", null, renderMessageMarkdown("Line one\nLine two", { softBreak: "br" })),
+  );
+  assert.ok(chatHtml.includes("Line one<br/>Line two"), "channel chat softBreak: br must keep line breaks");
+
+  // Multi-block list items (continuation paragraphs & indented code fences after blank lines),
+  // 4-space indented code blocks, dedented fenced blocks, and <https://...> autolinks.
+  const listParagraphs = [];
+  const complexList = [
+    "1. first",
+    "",
+    "   more about first",
+    "2. second",
+    "",
+    "- step",
+    "",
+    "  ```sh",
+    "  go test",
+    "  ```",
+    "- next",
+    "",
+    "Visit <https://goa.design/highbay/>.",
+    "",
+    "    indentedCode()",
+    "",
+    "  ```go",
+    "  return nil",
+    "  ```",
+  ].join("\n");
+  const complexHtml = renderToStaticMarkup(
+    React.createElement("div", null, renderMessageMarkdown(complexList, {
+      softBreak: "space",
+      stripHtmlComments: true,
+      paragraph: (first, past, key, content) => {
+        listParagraphs.push([first, past]);
+        return React.createElement("p", { key }, content);
+      },
+    })),
+  );
+  assert.equal((complexHtml.match(/<ol>/g) ?? []).length, 1, "loose numbered list with continuation paragraph must remain one <ol>");
+  assert.ok(complexHtml.includes("<li><p>first</p><p>more about first</p></li><li><p>second</p></li>"),
+    "continuation paragraph after blank line must stay inside first <li>: " + complexHtml);
+  assert.equal((complexHtml.match(/<ul>/g) ?? []).length, 1, "bullet list with fenced code block must remain one <ul>");
+  assert.ok(complexHtml.includes("<code>go test</code>"), "indented code fence inside list item must strip item indent: " + complexHtml);
+  assert.ok(complexHtml.includes("<code>indentedCode()</code>"), "4-space indented code block must render as code: " + complexHtml);
+  assert.ok(complexHtml.includes("<code>return nil</code>"), "top-level indented code fence must strip fence indent");
+  assert.ok(complexHtml.includes('<a href="https://goa.design/highbay/"'), "<https://...> autolink must render as anchor");
+  assert.deepEqual(listParagraphs, [[12, 13]], "only the top-level prose paragraph must be offered for editing");
 });
