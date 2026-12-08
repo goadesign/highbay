@@ -1,12 +1,15 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BriefDelivery, RepositoryFinding, RepositoryInspection, TestRepair, WorkspaceAdoption, WorkspaceChange,
+  BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
+import { migrationRowLabel } from "./migration";
 import { repairRowLabel } from "./test-repair";
 
 export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
 
 export type AdoptionService = NonNullable<BriefDelivery["service"]>;
+
+export type AdoptionStrategy = NonNullable<BriefDelivery["strategy"]>;
 
 export interface BaselineSummary {
   badgeVariant: AdoptionBadgeVariant;
@@ -52,6 +55,20 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
 export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean {
   return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+
+// needsAdoptionStrategy reports whether the repository is an existing Go module
+// outside the Golden Path where the owner chooses between adopting with their
+// request or migrating existing behavior first.
+export function needsAdoptionStrategy(adoption: WorkspaceAdoption | undefined): boolean {
+  if (adoption === undefined) return false;
+  return adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
+}
+
+// resolveStrategySelection returns the explicit strategy sent to the server,
+// defaulting to adopt_with_request when no choice has been saved yet.
+export function resolveStrategySelection(choice: AdoptionStrategy | undefined): AdoptionStrategy {
+  return choice === "migrate_first" ? "migrate_first" : "adopt_with_request";
 }
 
 // needsServiceChoice reports whether the current repository inspection has no
@@ -231,11 +248,15 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
 // deliveryRowLabel returns the Designing-band row label for a saved brief
 // before it has a proposal, aligned with the server's projected action.
 export function deliveryRowLabel(
-  change: Pick<WorkspaceChange, "state" | "delivery" | "action">,
+  change: Pick<WorkspaceChange, "change_id" | "state" | "delivery" | "action">,
   adoption: WorkspaceAdoption | undefined,
   testRepair?: TestRepair,
+  migration?: RepositoryMigration,
 ): string | undefined {
   if (change.state === "proposal") return undefined;
+  if (migration !== undefined && migration.feature_change_id === change.change_id) {
+    return migrationRowLabel(migration, change.action, testRepair, adoption?.next === "fix_tests");
+  }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {
     if (change.delivery !== undefined && currentCommit !== undefined && change.delivery.commit !== currentCommit) {

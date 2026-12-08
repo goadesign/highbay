@@ -2,11 +2,12 @@
 import React from "react";
 import { type BriefDraft, briefSubmission, clearBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
-import { ServiceChoiceSection } from "./features/project/adoption-panel";
+import { ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, needsServiceChoice,
-  resolveServiceSelection, shortCommit, type AdoptionService,
+  adoptionBlocksStart, canStartRepositoryBrief, needsAdoptionStrategy,
+  needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
+  shortCommit, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import type { ConfigurableAgentRole } from "./domain/roles";
@@ -38,6 +39,7 @@ export function createBriefController(host: BriefControllerHost) {
     startingSaved: false,
     startSavedMessage: null as string | null,
     savedServiceChoices: {} as Record<string, AdoptionService>,
+    savedStrategyChoices: {} as Record<string, AdoptionStrategy>,
   };
 
   function hasUnsavedDraft(): boolean {
@@ -60,6 +62,11 @@ export function createBriefController(host: BriefControllerHost) {
     host.render();
   }
 
+  function setSavedStrategyChoice(changeID: string, strategy: AdoptionStrategy) {
+    state.savedStrategyChoices = { ...state.savedStrategyChoices, [changeID]: strategy };
+    host.render();
+  }
+
   function saveDraft(next: BriefDraft) {
     state.draft = next;
     storeBriefDraft(state.draft);
@@ -73,11 +80,13 @@ export function createBriefController(host: BriefControllerHost) {
     state.draftMessage = null;
     const adoption = host.getAdoption();
     host.announceStatus(
-      brief.delivery?.state === "queued"
-        ? adoption?.next === "fix_tests"
-          ? "Request saved — fix the failing baseline tests and commit before starting design."
-          : "Request saved — running baseline checks before notifying the Architect."
-        : "Sent to the Architect — now in Designing.",
+      brief.delivery?.strategy === "migrate_first"
+        ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
+        : brief.delivery?.state === "queued"
+          ? adoption?.next === "fix_tests"
+            ? "Request saved — fix the failing baseline tests and commit before starting design."
+            : "Request saved — running baseline checks before notifying the Architect."
+          : "Sent to the Architect — now in Designing.",
     );
     host.onBriefAccepted(brief);
   }
@@ -138,9 +147,12 @@ export function createBriefController(host: BriefControllerHost) {
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
         ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service)
         : undefined;
+      const strategy = useAdoptionStart && needsAdoptionStrategy(adoption)
+        ? resolveStrategySelection(state.draft.strategy)
+        : undefined;
       saveDraft({ ...state.draft, attempted: true });
       const result = useAdoptionStart
-        ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service })
+        ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy })
         : await host.request("submit_brief", payload);
       if (result.ok) acceptBrief(result.result);
       else {
@@ -158,7 +170,12 @@ export function createBriefController(host: BriefControllerHost) {
     }
   }
 
-  async function startSavedBrief(changeID: string, commit: string, service: AdoptionService | undefined) {
+  async function startSavedBrief(
+    changeID: string,
+    commit: string,
+    service: AdoptionService | undefined,
+    strategy: AdoptionStrategy | undefined,
+  ) {
     if (state.startingSaved || !host.canAct()) return;
     state.startingSaved = true;
     state.startSavedMessage = null;
@@ -167,6 +184,7 @@ export function createBriefController(host: BriefControllerHost) {
       change_id: changeID,
       commit,
       service,
+      strategy,
     });
     state.startingSaved = false;
     if (!result.ok) {
@@ -205,18 +223,24 @@ export function createBriefController(host: BriefControllerHost) {
     const agentsState = host.agents.state;
     const adoption = host.getAdoption();
     const blocked = adoptionBlocksStart(adoption);
+    const showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
+    const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
     const repoCommitShort = shortCommit(adoption?.repository.commit);
     const submitHint = blocked
       ? "Resolve the repository blocker above, then select Check again to start."
       : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
-        ? adoption?.next === "wait_for_baseline"
-          ? `Saves your request and sends it once commit ${repoCommitShort}'s baseline passes.`
-          : adoption?.next === "run_baseline"
-            ? `Saves your request and runs baseline tests on commit ${repoCommitShort}.`
-            : adoption?.next === "fix_tests"
-              ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
-              : undefined
+        ? selectedStrategy === "migrate_first"
+          ? adoption?.next === "fix_tests"
+            ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
+            : `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
+          : adoption?.next === "wait_for_baseline"
+            ? `Saves your request and sends it once commit ${repoCommitShort}'s baseline passes.`
+            : adoption?.next === "run_baseline"
+              ? `Saves your request and runs baseline tests on commit ${repoCommitShort}.`
+              : adoption?.next === "fix_tests"
+                ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
+                : undefined
         : undefined;
     return (
       <BriefComposer
@@ -226,7 +250,15 @@ export function createBriefController(host: BriefControllerHost) {
         saving={state.saving}
         disabled={disabled || (!state.draft.attempted && (missingArchitect || blocked))}
         architect={architect}
+        submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
         submitHint={submitHint}
+        strategySelector={showStrategyChoice ? (
+          <StrategyChoiceSection
+            value={state.draft.strategy}
+            disabled={disabled || state.saving || state.draft.attempted}
+            onChange={(strategy) => saveDraft({ ...state.draft, strategy })}
+          />
+        ) : undefined}
         serviceSelector={showServiceChoice && adoption !== undefined ? (
           <ServiceChoiceSection
             mainPackages={adoption.repository.main_packages}
@@ -277,6 +309,7 @@ export function createBriefController(host: BriefControllerHost) {
     discardDraft,
     clearWakeMessage,
     setSavedServiceChoice,
+    setSavedStrategyChoice,
     recoverDraft,
     startSavedBrief,
     sendBrief,

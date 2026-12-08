@@ -115,7 +115,8 @@
   background: var(--success-soft);
   color: var(--success);
 }
-.role-avatar[data-role="test_repair"] {
+.role-avatar[data-role="test_repair"],
+.role-avatar[data-role="legacy_cleanup"] {
   background: var(--warning-soft);
   color: var(--warning);
 }

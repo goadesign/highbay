@@ -57,7 +57,7 @@ function RepairFileList({ files }: { files: readonly RepairFileChange[] }) {
   );
 }
 
-function RepairCheckCard({
+export function RepairCheckCard({
   heading,
   kind,
   check,
@@ -380,11 +380,13 @@ export function RepairDiffDialog({
     latestCandidateCommit !== diff.candidateCommit;
   const stale = diff.staleCandidate || candidateMoved;
 
+  const title = diff.kind === "cleanup" ? "Legacy cleanup diff" : "Repair diff";
+
   return (
     <ModalDialog
       id="workspace-repair-diff"
       open={diff.open}
-      title="Repair diff"
+      title={title}
       variant="sheet"
       onClose={onClose}
     >

@@ -130,7 +130,7 @@ export function ProjectHome({ projectName, workspace, adoptionPanel, adoptionFir
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
           const rowState = change.state !== "proposal"
-            ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair) ?? changeStates[change.state]
+            ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
             : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
           return <ProjectChangeRow key={change.change_id} change={change} state={rowState} onNavigate={onNavigate} />;
         })}</ul>

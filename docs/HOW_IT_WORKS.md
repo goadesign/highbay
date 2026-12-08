@@ -66,6 +66,22 @@ observed repository class, module path, commit, and any readiness findings:
   tests** before writing a request (which wakes nothing), or write your request
   and select **Start designing** to save it, run or join that commit's baseline
   check, and have the server notify the Architect automatically once tests pass.
+- **Adoption approach (`Adopt with my request` vs. `Migrate first`):** For an
+  existing Go module or custom-layout Goa repository outside the Golden Path,
+  Discover lets you either adopt the module while designing your request or
+  choose **Migrate first** (**Start migration**). With **Migrate first**,
+  Highbay holds your feature request safely queued while the Architect frames a
+  separate migration change preserving existing behavior on the Golden Path
+  (if a baseline test repair lands a newer passing commit on that branch before
+  the migration opens, Discover offers **Restart migration** on the new commit
+  while keeping your request queued).
+  Once that migration merges onto your branch, Discover lets you either **Clean
+  up legacy code** in an isolated worktree (retiring only pre-migration files
+  outside protected Golden Path paths, root `.gitignore`, and `LICENSE*`,
+  verified against both Go module tests and a replay of the accepted migration
+  Story before owner approval, with explicit confirmation whenever legacy tests,
+  fixtures, workflows, or README files are removed) or **Keep legacy code**,
+  after which you start your saved feature request on the landed commit.
 - **Service target:** When no server or worker entrypoint is detected
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default

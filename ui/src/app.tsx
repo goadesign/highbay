@@ -866,8 +866,10 @@ export function bootstrapViewsPage() {
           startingSavedBrief={briefState.startingSaved}
           startSavedBriefMessage={briefState.startSavedMessage}
           savedServiceChoices={briefState.savedServiceChoices}
+          savedStrategyChoices={briefState.savedStrategyChoices}
           onChangeSavedService={(changeID, service) => brief.setSavedServiceChoice(changeID, service)}
-          onStartSavedBrief={(changeID, commit, service) => void brief.startSavedBrief(changeID, commit, service)}
+          onChangeSavedStrategy={(changeID, strategy) => brief.setSavedStrategyChoice(changeID, strategy)}
+          onStartSavedBrief={(changeID, commit, service, strategy) => void brief.startSavedBrief(changeID, commit, service, strategy)}
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
           composer={composer}
           adoption={adoption}

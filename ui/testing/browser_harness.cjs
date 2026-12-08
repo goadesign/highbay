@@ -807,6 +807,7 @@ async function main() {
       },
     };
     if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
@@ -1303,6 +1304,91 @@ async function runTestRepairScenario(dt, input, facts) {
     approve_gated: approveGated,
     approved_and_passed: !approvedAndPassed.timed_out,
     candidate_commit: candidateCommit,
+    violations,
+    responsive,
+  };
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+async function runMigrationScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900, false);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+
+  const strategyShown = await until(tab,
+    `Boolean(document.body.textContent.includes('How should Highbay adopt this repository?') &&
+      Array.from(document.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Migrate first') &&
+      Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start designing'))`);
+  if (strategyShown.timed_out) {
+    throw new Error("Discover did not render the Migrate first strategy picker: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  // Select Migrate first and confirm the composer button switches to Start migration.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Migrate first')?.click(), true`);
+  const startMigrationLabel = await until(tab,
+    `Boolean(Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start migration'))`);
+  if (startMigrationLabel.timed_out) {
+    throw new Error("Selecting Migrate first did not change submit label to Start migration: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  // Type and submit the feature request under migrate_first.
+  await evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name="brief"]');
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(field, 'Add overdue refund alerts for accounts payable.');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('button[type="submit"]')).find((b) => b.textContent.trim() === 'Start migration')?.click(), true`);
+
+  const holdingShown = await until(tab,
+    `Boolean(document.querySelector('.repair-card')?.textContent.includes('Migrate to Golden Path first') &&
+      document.querySelector('.repair-card')?.textContent.includes('Starting migration'))`);
+  if (holdingShown.timed_out) {
+    throw new Error("Migrate-first request did not transition to Starting migration hold: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  // Call the real Architect credential's brief-only begin_migration_change endpoint.
+  const migResp = await fetch(input.origin + "/__test/architect-begin-migration", { method: "POST" });
+  if (!migResp.ok) throw new Error("begin_migration_change failed: " + migResp.status + " " + await migResp.text());
+  const { change_id: migrationChangeID } = await migResp.json();
+
+  const designingLinkShown = await until(tab, `(() => {
+    const card = document.querySelector('.repair-card');
+    if (!card) return false;
+    const text = card.textContent || "";
+    const link = Array.from(card.querySelectorAll('a')).find((a) => a.textContent.trim() === 'Open migration change');
+    return text.includes('Migrating first') && Boolean(link && link.getAttribute('href')?.includes(${JSON.stringify(migrationChangeID)}));
+  })()`);
+  if (designingLinkShown.timed_out) {
+    throw new Error("Discover did not show Migrating first and Open migration change link: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+
+  const responsive = [];
+  for (const width of [1440, 1280, 960, 390]) {
+    await setViewport(tab, width, 844, width < 1080);
+    const measured = await evaluate(tab, `({
+      width: ${width},
+      document_scroll_width: document.documentElement.scrollWidth,
+      viewport_width: document.documentElement.clientWidth
+    })`);
+    responsive.push(measured);
+  }
+  await setViewport(tab, 1440, 900);
+
+  const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
+  facts.migration = {
+    strategy_shown: !strategyShown.timed_out,
+    start_migration_label: !startMigrationLabel.timed_out,
+    holding_shown: !holdingShown.timed_out,
+    designing_link_shown: !designingLinkShown.timed_out,
+    migration_change_id: migrationChangeID,
     violations,
     responsive,
   };

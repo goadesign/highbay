@@ -987,6 +987,14 @@ all act for that owner.
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
 | [`start_saved_repository_brief`](#start_saved_repository_brief) | ✓ |  | | | | | HTTP |
+| [`begin_migration_change`](#begin_migration_change) |  | ✓ | | | | | MCP tool and HTTP |
+| [`skip_legacy_cleanup`](#skip_legacy_cleanup) | ✓ |  | | | | | HTTP |
+| [`start_legacy_cleanup`](#start_legacy_cleanup) | ✓ |  | | | | | HTTP |
+| [`approve_legacy_cleanup`](#approve_legacy_cleanup) | ✓ |  | | | | | HTTP |
+| [`discard_legacy_cleanup`](#discard_legacy_cleanup) | ✓ |  | | | | | HTTP |
+| [`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff) | ✓ |  | | | | | HTTP |
+| [`get_legacy_cleanup_assignment`](#get_legacy_cleanup_assignment) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
+| [`check_legacy_cleanup`](#check_legacy_cleanup) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
 | [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
@@ -1241,27 +1249,109 @@ and `testdata/**` files against the candidate production code. Returns
 #### `start_repository_brief`
 
 `POST /workspace/adoption/briefs`, the browser user. Accepts the same brief
-fields as [`submit_brief`](#submit_brief) plus `commit` and, when the repository
+fields as [`submit_brief`](#submit_brief) plus `commit`, required `strategy`
+(`adopt_with_request` or `migrate_first`) for an existing Go module outside the
+Golden Path (omitted for Golden Path repositories), and, when the repository
 inspection reports `no_serving_entrypoint`, `service` (`existing` with a
 discovered `package_dir`, or `new_service`). Saves the request and scope
 atomically, starts or joins the baseline check for that exact commit, and
-notifies the Architect automatically once that commit's baseline passes. Returns
-`SubmittedBrief` (`202 Accepted`) including `delivery` (`commit`, optional
-`service`, and `state`: `queued`, `sending`, `sent`, or `retry`) and `action`.
-Replaying the same `submission_key` with the same words, files, `commit`, and
+notifies the Architect automatically once that commit's baseline passes. When
+`strategy` is `migrate_first`, the passing baseline delivers a migration-only
+notice so the Architect opens a separate migration change while the feature
+request stays held. Returns `SubmittedBrief` (`202 Accepted`) including
+`delivery` (`commit`, optional `strategy`, optional `service`, and `state`:
+`queued`, `sending`, `sent`, or `retry`) and `action`. Replaying the same
+`submission_key` with the same words, files, `commit`, `strategy`, and
 `service` returns the saved brief.
 
 #### `start_saved_repository_brief`
 
 `POST /workspace/adoption/briefs/{change_id}/start`, the browser user. Input is
-`change_id`, current `commit`, and optional `service`. Attaches or updates the
-repository scope on an existing unproposed brief (such as a request saved through
-`begin_change` in an attached coding session, or a previously started request
-after `HEAD` moved to a newer commit), clears any prior `architect_read_at` for
-the superseded commit, starts or joins the baseline check for `commit`, and
-notifies the Architect once it passes. Returns `SubmittedBrief` (`202 Accepted`),
-or `not_found` (`404`), `conflict` (`409`), `unprocessable` (`422`),
-`not_implemented` (`501`), or `unavailable` (`503`).
+`change_id`, current `commit`, optional `strategy`, and optional `service`.
+Attaches or updates the repository scope on an existing unproposed brief (such
+as a request saved through `begin_change` in an attached coding session, a
+previously started request after `HEAD` moved to a newer commit, a held
+`migrate_first` request whose baseline repair landed a newer passing commit
+before a separate migration card opened—where `strategy` is omitted and the
+server keeps `migrate_first` while delivering only the migration notice—or a
+held feature request after a `migrate_first` migration and cleanup settle,
+where both `strategy` and `service` are omitted), clears any prior
+`architect_read_at` for the superseded commit, starts or joins the baseline
+check for `commit`, and notifies the Architect once it passes. Returns
+`SubmittedBrief` (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`),
+`unprocessable` (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
+
+#### `begin_migration_change`
+
+`POST /changes/migration`, the Architect (`guide`, MCP tool and HTTP). Input is
+only `brief` describing the existing behavior to preserve. Resolves the
+project's saved `migrate_first` feature on the server, opens one separate
+migration change bound to the selected repository commit and branch, and
+replays idempotently to the same migration `change_id` even after the held
+feature later starts. Returns `BegunChange` (`201 Created`), or `not_found`
+(`404`), `conflict` (`409`), or `unprocessable` (`422`).
+
+#### `start_legacy_cleanup`
+
+`POST /workspace/adoption/migrations/{feature_change_id}/cleanup`, the browser
+user. Prepares an isolated worktree and branch from the landed migration commit
+and starts a dedicated `legacy_cleanup` worker credential scoped to retiring
+superseded pre-migration files outside protected Golden Path directories,
+manifests, root `.gitignore`, and `LICENSE*`. Repeating `start_legacy_cleanup`
+resumes an interrupted, ended-worker, or setup-failed attempt without losing
+checked evidence. Returns `LegacyCleanup` (`202 Accepted`) with `cleanup_id`,
+`state`, `base_commit`, `worker_action` (`none`, `resume`, or `retry`),
+optional `candidate`, and server-computed `approval`.
+
+#### `skip_legacy_cleanup`
+
+`POST /workspace/adoption/migrations/{feature_change_id}/skip-cleanup`, the
+browser user. Records the owner's decision to keep remaining pre-migration
+files after the migration lands on its target branch so the held feature
+request becomes ready to start on the landed commit. Returns
+`RepositoryMigration` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
+
+#### `approve_legacy_cleanup`
+
+`POST /workspace/adoption/cleanups/{cleanup_id}/approve`, the browser user.
+Input is `cleanup_id` and the exact reviewed `candidate_commit`. Verifies that
+only eligible pre-migration files were deleted, both Go module tests and a
+replay of the accepted migration Story passed on `candidate_commit`, and the
+target branch is still clean at `base_commit`, then fast-forwards the branch
+and unblocks the held feature request on `candidate_commit`. Returns
+`LegacyCleanup` (`200 OK`), or `not_found` (`404`), `conflict` (`409`), or
+`unprocessable` (`422`).
+
+#### `discard_legacy_cleanup`
+
+`POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
+Stops the cleanup worker and removes its isolated worktree and branch while
+leaving the landed migration intact and the feature waiting for a cleanup
+decision. Returns `LegacyCleanup` (`200 OK`), or `not_found` (`404`) or
+`conflict` (`409`).
+
+#### `get_legacy_cleanup_diff`
+
+`GET /workspace/adoption/cleanups/{cleanup_id}/diff?cursor=...`, the browser
+user. Returns one bounded `RepairDiffPage` of the saved diff for the latest
+checked cleanup candidate; cursors bind `cleanup_id` and `candidate_commit`.
+
+#### `get_legacy_cleanup_assignment`
+
+`GET /workspace/adoption/cleanup-assignment`, the authenticated
+`legacy_cleanup` worker (MCP tool and HTTP). Returns `LegacyCleanupAssignment`
+with the isolated module `folder`, `branch`, `starting_commit`,
+`migration_commit`, `state`, and latest `candidate` check status.
+
+#### `check_legacy_cleanup`
+
+`POST /workspace/adoption/cleanup-assignment/check`, the authenticated
+`legacy_cleanup` worker (MCP tool and HTTP). Validates that the isolated
+worktree is clean with one deletion-only commit of eligible pre-migration files
+on `migration_commit`, captures the diff, runs Go module tests, and then
+replays the accepted migration Story verification run (readable by the owner
+via [`get_verification`](#get_verification) and excluded from build-run
+history). Returns `LegacyCleanupAssignment` (`202 Accepted`).
 
 #### `recover_brief_submission`
 
@@ -1391,7 +1481,13 @@ baseline repair record, `test_repair` reports its `TestRepair` state,
 server-computed `worker_action` (`none`, `resume`, or `retry`), candidate
 evidence (`changed_files`, `candidate_check`, and `original_test_proof`), and
 live `approval` gate (`available` or `unavailable` with `reason`), even if the
-branch moved after the repair started. The open build
+branch moved after the repair started. When the owner chose `migrate_first`,
+`migration` reports the `RepositoryMigration` workflow (`feature_change_id`,
+optional `migration_change_id`, `starting_commit`, `target_branch`, optional
+`migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
+`waiting_for_baseline`, `waiting_for_architect`, `retry_architect`, `restart`,
+`designing`, `cleanup`, `checkout_changed`, or `ready`) even after `adoption`
+clears when the migration opens its design. The open build
 identifies its exact revision and start time and gives checked and total service
 slice counts when it has slices. The workspace shows setup progress and the
 checked-out target branch when available.
@@ -3759,7 +3855,16 @@ Highbay fix tests first** starts an isolated repair via
 [`start_test_repair`](#start_test_repair), **View diff** reads commit-bound diff
 pages via [`get_test_repair_diff`](#get_test_repair_diff), and **Approve and
 merge fix** / **Discard repair** use [`approve_test_repair`](#approve_test_repair)
-and [`discard_test_repair`](#discard_test_repair).
+and [`discard_test_repair`](#discard_test_repair). When adopting an off-path Go
+module with **Migrate first**, **Start migration** saves the request with
+`strategy: "migrate_first"`, **Clean up legacy code** / **Keep legacy code**
+call [`start_legacy_cleanup`](#start_legacy_cleanup) /
+[`skip_legacy_cleanup`](#skip_legacy_cleanup), **View diff** reads
+[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), **View Story verification
+report** reads [`get_verification`](#get_verification), and **Approve and apply
+cleanup** / **Discard cleanup** call
+[`approve_legacy_cleanup`](#approve_legacy_cleanup) and
+[`discard_legacy_cleanup`](#discard_legacy_cleanup).
 The workspace keeps the submission key with the draft until it knows the
 brief was saved. After a lost reply it can recover the brief with
 [`recover_brief_submission`](#recover_brief_submission).

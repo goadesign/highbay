@@ -543,6 +543,8 @@ export function TerminalPane({
             ? `${ROLE_TITLES[role]} is connected from your editor session.`
             : role === "test_repair"
             ? "Test repair starts from Discover when baseline tests fail."
+            : role === "legacy_cleanup"
+            ? "Legacy cleanup starts from Discover after a migration lands."
             : role === "guide"
             ? "Architect has no terminal yet."
             : shouldOfferManualStart

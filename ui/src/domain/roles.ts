@@ -10,11 +10,11 @@ export type AgentRole = TeamRoleState["role"];
 
 // ConfigurableAgentRole identifies a standard role whose client/model choice
 // and start/restart controls can be configured directly by the owner.
-export type ConfigurableAgentRole = Exclude<AgentRole, "test_repair">;
+export type ConfigurableAgentRole = Exclude<AgentRole, "test_repair" | "legacy_cleanup">;
 
 // isConfigurableAgentRole reports whether role supports Models choices and restart.
 export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAgentRole {
-  return role !== "test_repair";
+  return role !== "test_repair" && role !== "legacy_cleanup";
 }
 
 // ChangeTitle names a saved change for the role's activity text.
@@ -27,6 +27,7 @@ export const ROLE_TITLES: Readonly<Record<AgentRole, string>> = {
   builder: "Builder",
   test_writer: "Tester",
   test_repair: "Test repair",
+  legacy_cleanup: "Legacy cleanup",
 };
 
 // SENDER_TITLES maps conversation message sender roles to plain-English names.
@@ -37,6 +38,7 @@ export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>>
   builder: "Builder",
   test_writer: "Tester",
   test_repair: "Test repair",
+  legacy_cleanup: "Legacy cleanup",
   service: "Highbay",
   peer: "Teammate",
 };
@@ -49,6 +51,7 @@ export const SENDER_INITIALS: Readonly<Record<TeamMessage["sender_role"], string
   builder: "B",
   test_writer: "T",
   test_repair: "R",
+  legacy_cleanup: "L",
   service: "H",
   peer: "T",
 };
@@ -78,7 +81,7 @@ export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
   const active = roles.filter((role) =>
     role.state === "starting" || role.state === "working" || role.state === "needs_you");
   const faces: CrewFace[] = [];
-  for (const kind of ["guide", "skeptic", "builder", "test_writer", "test_repair"] as const) {
+  for (const kind of ["guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"] as const) {
     const matching = active.filter((role) => role.role === kind);
     if (matching.length === 0) continue;
     const base = SENDER_INITIALS[kind];

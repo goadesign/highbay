@@ -50,6 +50,7 @@ type (
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
+		Migration        bool     `json:"migration,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.
@@ -70,6 +71,18 @@ type (
 		Diagram      *diagramBrowserFacts    `json:"diagram,omitempty"`
 		Adoption     *adoptionBrowserFacts   `json:"adoption,omitempty"`
 		TestRepair   *testRepairBrowserFacts `json:"test_repair,omitempty"`
+		Migration    *migrationBrowserFacts  `json:"migration,omitempty"`
+	}
+
+	// migrationBrowserFacts records what Chromium observed across migrate-first adoption.
+	migrationBrowserFacts struct {
+		StrategyShown       bool                   `json:"strategy_shown"`
+		StartMigrationLabel bool                   `json:"start_migration_label"`
+		HoldingShown        bool                   `json:"holding_shown"`
+		DesigningLinkShown  bool                   `json:"designing_link_shown"`
+		MigrationChangeID   string                 `json:"migration_change_id"`
+		Violations          []violation            `json:"violations"`
+		Responsive          []responsiveWidthFacts `json:"responsive"`
 	}
 
 	// testRepairBrowserFacts records what Chromium observed across isolated baseline repair.
@@ -266,6 +279,7 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("diagram export", checkDiagramExportInBrowser)
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
 	t.Run("baseline test repair", checkTestRepairInBrowser)
+	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
 }
 
 // checkRepositoryAdoptionInBrowser verifies existing-Go repository inspection,

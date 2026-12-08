@@ -7,17 +7,23 @@ import {
 } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
+import { migrationHeadingForBrief } from "../../domain/migration";
 import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { BriefSourceRead, SubmittedBrief, TeamMessage, TeamRoleState, TeamSnapshot, TestRepair, WorkspaceAdoption } from "../../types";
+import type {
+  BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamMessage,
+  TeamRoleState, TeamSnapshot, TestRepair, WorkspaceAdoption,
+} from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
   adoption?: WorkspaceAdoption;
   testRepair?: TestRepair;
+  migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  savedStrategySelector?: React.ReactNode;
   savedServiceSelector?: React.ReactNode;
   team: TeamSnapshot | null;
   messages: readonly TeamMessage[];
@@ -25,6 +31,7 @@ interface BriefViewProps {
   sending: boolean;
   message: string | null;
   startingSaved: boolean;
+  startSavedLabel?: string;
   startSavedMessage: string | null;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
@@ -46,7 +53,9 @@ export function BriefView({
   brief,
   adoption,
   testRepair,
+  migration,
   adoptionPanel,
+  savedStrategySelector,
   savedServiceSelector,
   team,
   messages,
@@ -54,6 +63,7 @@ export function BriefView({
   sending,
   message,
   startingSaved,
+  startSavedLabel = "Start designing",
   startSavedMessage,
   activeNote,
   sendingNote,
@@ -71,13 +81,17 @@ export function BriefView({
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const delivery = brief.delivery;
+  const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
+  const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
+  const migrationRestart = heldByMigration && migration.state === "restart";
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
-  const currentCommit = adoption?.repository.commit;
+  const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
   const currentCommitShort = shortCommit(currentCommit);
-  const staleDelivery = delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
-  const canStartSaved = brief.action === "start" && adoption !== undefined && currentCommit !== undefined && onStartSaved !== undefined;
-  const waitingOnAdoption = adoptionPending && (
+  const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
+  const canStartSaved = brief.action === "start" && currentCommit !== undefined && onStartSaved !== undefined;
+  const waitingOnAdoption = (adoptionPending || heldByMigration) && (
     canStartSaved ||
+    heldByMigration ||
     (!read && (
       isActiveTestRepair(testRepair) ||
       delivery === undefined ||
@@ -91,7 +105,7 @@ export function BriefView({
   const running = agentIsRunning(architect);
   const idleWithoutUnread = architect?.state === "waiting" && architect.assignment !== "unread";
   const showManualRetry = brief.action === "retry" && (
-    adoptionPending || offline || message !== null || !running || idleWithoutUnread
+    adoptionPending || heldByMigration || offline || message !== null || !running || idleWithoutUnread
   );
 
   const activity = team?.roles.filter((role) =>
@@ -101,41 +115,43 @@ export function BriefView({
   const designMessages = messages.filter((item) =>
     item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you");
 
-  const heading = canStartSaved
-    ? staleDelivery
-      ? "Repository moved to a newer commit"
-      : needsServiceChoice(adoption)
-        ? "Choose what Highbay should design"
-        : "Ready to start design"
-    : direction !== undefined
-      ? "What the proposal will cover"
-      : read
-        ? "Architect is reading your request"
-        : delivery?.state === "sending"
-          ? "Sending your request to the Architect…"
-          : delivery?.state === "sent" && !staleDelivery
-            ? "Request sent to the Architect"
-            : delivery?.state === "retry" && !staleDelivery
-              ? "Could not confirm delivery to the Architect"
-              : waitingOnAdoption && isActiveTestRepair(testRepair)
-                ? repairHeadingForBrief(testRepair)
-                : waitingOnAdoption && adoption !== undefined
-                  ? adoption.next === "wait_for_baseline"
-                    ? "Checking baseline tests before starting"
-                    : adoption.next === "fix_tests"
-                      ? "Fix failing baseline tests before starting"
-                      : adoption.next === "run_baseline"
-                        ? "Run baseline tests before starting"
-                        : adoption.next === "resolve_findings"
-                          ? "Resolve repository blockers before starting"
-                          : "Sending your request to the Architect…"
-                  : offline
-                    ? "Project channel is offline"
-                    : !running
-                      ? "Waiting to start the Architect"
-                      : architect?.state === "starting"
-                        ? "Starting the Architect…"
-                        : "Architect is reading your request";
+  const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
+    ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
+    : canStartSaved
+      ? staleDelivery
+        ? "Repository moved to a newer commit"
+        : needsServiceChoice(adoption)
+          ? "Choose what Highbay should design"
+          : "Ready to start design"
+      : direction !== undefined
+        ? "What the proposal will cover"
+        : read
+          ? "Architect is reading your request"
+          : delivery?.state === "sending"
+            ? "Sending your request to the Architect…"
+            : delivery?.state === "sent" && !staleDelivery
+              ? "Request sent to the Architect"
+              : delivery?.state === "retry" && !staleDelivery
+                ? "Could not confirm delivery to the Architect"
+                : waitingOnAdoption && isActiveTestRepair(testRepair)
+                  ? repairHeadingForBrief(testRepair)
+                  : waitingOnAdoption && adoption !== undefined
+                    ? adoption.next === "wait_for_baseline"
+                      ? "Checking baseline tests before starting"
+                      : adoption.next === "fix_tests"
+                        ? "Fix failing baseline tests before starting"
+                        : adoption.next === "run_baseline"
+                          ? "Run baseline tests before starting"
+                          : adoption.next === "resolve_findings"
+                            ? "Resolve repository blockers before starting"
+                            : "Sending your request to the Architect…"
+                    : offline
+                      ? "Project channel is offline"
+                      : !running
+                        ? "Waiting to start the Architect"
+                        : architect?.state === "starting"
+                          ? "Starting the Architect…"
+                          : "Architect is reading your request";
 
   const statusText = activity.length > 0
     ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
@@ -182,7 +198,7 @@ export function BriefView({
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
         <h1>{heading}</h1>
-        {staleDelivery && delivery !== undefined && currentCommitShort !== undefined ? (
+        {staleDelivery && !migrationRestart && delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
             This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
             <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
@@ -191,20 +207,27 @@ export function BriefView({
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
-            {savedServiceSelector === undefined ? (
+            {migrationRestart ? (
               <p>
-                {staleDelivery
-                  ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
-                  : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
+                Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
+              </p>
+            ) : savedServiceSelector === undefined && savedStrategySelector === undefined ? (
+              <p>
+                {postMigrationReady
+                  ? <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>
+                  : staleDelivery
+                    ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
+                    : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
               </p>
             ) : null}
+            {savedStrategySelector}
             {savedServiceSelector}
             <Button
               variant="primary"
               disabled={disabled || startingSaved}
               onClick={onStartSaved}
             >
-              {startingSaved ? "Starting…" : "Start designing"}
+              {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
             </Button>
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
@@ -272,8 +295,10 @@ export function BriefView({
             <p>
               {offline
                 ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send your request to the Architect.</>
-                : delivery?.state === "retry"
-                  ? "Highbay could not confirm that the Architect received this request. Send it again to continue."
+                : heldByMigration && migration.state === "retry_architect"
+                  ? "Highbay could not confirm that the Architect received the migration notice. Send it again to continue."
+                  : delivery?.state === "retry"
+                    ? "Highbay could not confirm that the Architect received this request. Send it again to continue."
                   : !running
                     ? "The Architect is not running yet."
                     : "The Architect is idle and has not opened this request yet."}
@@ -314,6 +339,7 @@ export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
       {delivery !== undefined ? (
         <div className="brief-scope">
           <span>Commit <code>{shortCommit(delivery.commit)}</code></span>
+          {delivery.strategy === "migrate_first" ? <span>Migrate first</span> : null}
           {delivery.service?.type === "existing" ? (
             <span>Adopting <code>{delivery.service.value.package_dir}</code></span>
           ) : delivery.service?.type === "new_service" ? (
