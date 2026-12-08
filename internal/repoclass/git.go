@@ -220,10 +220,13 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 }
 
 // readGitBlobs reads the requested regular Git blob objects in one batched
-// `git cat-file --batch` call, returning only blobs whose size does not exceed
-// maxBytes and recording oversized object IDs separately.
+// `git cat-file --batch` call. Full-read blobs exceeding maxBytes are skipped
+// and recorded in oversized; headerOnly blobs read only up to headerBytes so
+// large generated files can still be checked for generated headers without
+// failing the scan.
 func readGitBlobs(
-	ctx context.Context, gitRoot string, timeout time.Duration, objectIDs []string, maxBytes int64,
+	ctx context.Context, gitRoot string, timeout time.Duration,
+	objectIDs []string, maxBytes int64, headerOnly map[string]bool, headerBytes int64,
 ) (blobs map[string][]byte, oversized map[string]bool, err error) {
 	blobs = make(map[string][]byte, len(objectIDs))
 	oversized = make(map[string]bool)
@@ -281,6 +284,20 @@ func readGitBlobs(
 		if err != nil || size < 0 {
 			parseErr = fmt.Errorf("parse git blob size in %q: %w", strings.TrimSpace(header), err)
 			break
+		}
+		if headerOnly[fields[0]] {
+			keep := min(size, headerBytes)
+			data := make([]byte, keep)
+			if _, err := io.ReadFull(reader, data); err != nil {
+				parseErr = fmt.Errorf("read git blob header prefix %s: %w", fields[0], err)
+				break
+			}
+			if _, err := io.CopyN(io.Discard, reader, size-keep+1); err != nil {
+				parseErr = fmt.Errorf("skip git blob remainder %s: %w", fields[0], err)
+				break
+			}
+			blobs[fields[0]] = data
+			continue
 		}
 		if size > maxBytes {
 			oversized[fields[0]] = true

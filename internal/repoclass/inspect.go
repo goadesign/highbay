@@ -136,8 +136,8 @@ func InspectWithLimits(
 	insp.GoldenPath.HasDiagramJSON = idx.hasDiagramJSON
 	insp.Backend.NonGoSiblings = sortedKeys(idx.nonGoSiblingSet)
 
-	// Step 3: Build bounded file reader over batched Git blobs or os.Root.
-	readFile, closeReader, err := openEntryReader(ctx, physDir, gitSnap, idx, limits)
+	// Step 3: Build bounded file readers over batched Git blobs or os.Root.
+	readFile, readHeader, closeReader, err := openEntryReader(ctx, physDir, gitSnap, idx, limits)
 	if err != nil {
 		return Inspection{}, err
 	}
@@ -159,7 +159,7 @@ func InspectWithLimits(
 	}
 
 	// Step 6: Parse root Go source and gen/ headers, refusing to guess on gaps.
-	analysis := analyzeRootGoSources(idx, readFile, limits, &insp)
+	analysis := analyzeRootGoSources(idx, readFile, readHeader, limits, &insp)
 
 	// Step 7: Determine immutable Class; any incomplete scan stays scan_incomplete.
 	switch {
@@ -327,47 +327,64 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 	return idx
 }
 
-// openEntryReader returns a bounded regular-file reader backed by one batched
+// openEntryReader returns bounded regular-file readers backed by one batched
 // `git cat-file --batch` call (for HEAD) or `os.OpenRoot` (for working trees).
+// readFile enforces MaxFileBytes for full source/manifest reads; readHeader
+// reads only the leading generatedHeaderReadBytes prefix for header checks.
 func openEntryReader(
 	ctx context.Context, physDir string, gitSnap gitSnapshot, idx workspaceIndex, limits Limits,
-) (func(fileEntry) ([]byte, error), func() error, error) {
+) (readFile, readHeader func(fileEntry) ([]byte, error), closeFn func() error, err error) {
 	if !gitSnap.Baseline.HasHead {
 		osRoot, err := os.OpenRoot(physDir)
 		if err != nil {
-			return nil, nil, fmt.Errorf("open workspace root %s: %w", physDir, err)
+			return nil, nil, nil, fmt.Errorf("open workspace root %s: %w", physDir, err)
 		}
-		readFile := func(entry fileEntry) ([]byte, error) {
+		readFile = func(entry fileEntry) ([]byte, error) {
 			if !entry.Regular {
 				return nil, errFileNotRegular
 			}
 			return readBoundedRegularFile(osRoot, entry.RelPath, limits.MaxFileBytes)
 		}
-		return readFile, osRoot.Close, nil
+		readHeader = func(entry fileEntry) ([]byte, error) {
+			if !entry.Regular {
+				return nil, errFileNotRegular
+			}
+			return readRegularFilePrefix(osRoot, entry.RelPath, generatedHeaderReadBytes)
+		}
+		return readFile, readHeader, osRoot.Close, nil
 	}
 
 	ids := make([]string, 0,
 		1+len(idx.nestedModDirs)+min(len(idx.rootNonTestGo), limits.MaxGoParseFiles)+min(len(idx.genGoFiles), limits.MaxGoParseFiles))
-	addBlob := func(e fileEntry) {
+	fullIDs := make(map[string]bool)
+	headerOnly := make(map[string]bool)
+	addFullBlob := func(e fileEntry) {
 		if e.Regular && e.GitObjectID != "" {
 			ids = append(ids, e.GitObjectID)
+			fullIDs[e.GitObjectID] = true
+			delete(headerOnly, e.GitObjectID)
+		}
+	}
+	addHeaderBlob := func(e fileEntry) {
+		if e.Regular && e.GitObjectID != "" {
+			ids = append(ids, e.GitObjectID)
+			if !fullIDs[e.GitObjectID] {
+				headerOnly[e.GitObjectID] = true
+			}
 		}
 	}
 	if idx.hasRootGoMod {
-		addBlob(idx.rootGoModEntry)
+		addFullBlob(idx.rootGoModEntry)
 	}
 	for _, modEntry := range idx.nestedModDirs {
-		addBlob(modEntry)
+		addFullBlob(modEntry)
 	}
 	for i := 0; i < len(idx.rootNonTestGo) && i < limits.MaxGoParseFiles; i++ {
-		addBlob(idx.rootNonTestGo[i])
-	}
-	for i := 0; i < len(idx.genGoFiles) && i < limits.MaxGoParseFiles; i++ {
-		addBlob(idx.genGoFiles[i])
+		addFullBlob(idx.rootNonTestGo[i])
 	}
 	for _, sf := range idx.serviceDirs {
 		if sf.hasMainEntry {
-			addBlob(sf.mainEntry)
+			addFullBlob(sf.mainEntry)
 		}
 	}
 	// Fetch nested module Go blobs only when root cannot be a valid Go module, so
@@ -375,15 +392,20 @@ func openEntryReader(
 	if !idx.hasRootGoMod || !idx.rootGoModEntry.Regular || len(idx.rootNonTestGo) == 0 {
 		for _, files := range idx.nestedGoFiles {
 			for i := 0; i < len(files) && i < limits.MaxGoParseFiles; i++ {
-				addBlob(files[i])
+				addFullBlob(files[i])
 			}
 		}
 	}
-	blobCache, oversized, err := readGitBlobs(ctx, gitSnap.GitRoot, limits.GitTimeout, ids, limits.MaxFileBytes)
-	if err != nil {
-		return nil, nil, err
+	for i := 0; i < len(idx.genGoFiles) && i < limits.MaxGoParseFiles; i++ {
+		addHeaderBlob(idx.genGoFiles[i])
 	}
-	readFile := func(entry fileEntry) ([]byte, error) {
+	blobCache, oversized, err := readGitBlobs(
+		ctx, gitSnap.GitRoot, limits.GitTimeout, ids, limits.MaxFileBytes, headerOnly, generatedHeaderReadBytes,
+	)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	readFile = func(entry fileEntry) ([]byte, error) {
 		if !entry.Regular {
 			return nil, errFileNotRegular
 		}
@@ -396,7 +418,7 @@ func openEntryReader(
 		}
 		return data, nil
 	}
-	return readFile, nil, nil
+	return readFile, readFile, nil, nil
 }
 
 // parseRootModule parses root go.mod (preserving replace directives), populates
@@ -577,15 +599,21 @@ func classifyNonGoOrNew(
 // read failure, parse failure, or file-budget truncation marks insp.ScanComplete
 // false so InspectWithLimits reports ClassScanIncomplete instead of guessing.
 func analyzeRootGoSources(
-	idx workspaceIndex, readFile func(fileEntry) ([]byte, error), limits Limits, insp *Inspection,
+	idx workspaceIndex, readFile, readHeader func(fileEntry) ([]byte, error), limits Limits, insp *Inspection,
 ) goAnalysisResult {
 	res := goAnalysisResult{v3DesignPkgs: make(map[string]bool)}
 	serviceDesignKeys := make(map[string]bool)
+	var serviceDesignCalls []goaServiceCall
+	var rootServiceCalls []goaServiceCall
 	outsideSvcDesignPkgs := make(map[string]bool)
 	legacyGoaPkgs := make(map[string]bool)
 	thirdPartyPlugins := make(map[string]bool)
 	mainPkgs := make(map[string]bool)
 	servingPkgs := make(map[string]bool)
+	modulePath := ""
+	if insp.Module != nil {
+		modulePath = insp.Module.Path
+	}
 
 	recordUnreadable := func(relPath string, err error) {
 		insp.ScanComplete = false
@@ -657,19 +685,22 @@ func analyzeRootGoSources(
 				continue
 			}
 			if importsGoaV3 {
-				declAPI, declService, customProtoc := inspectGoaDSLFile(fullFile)
-				if customProtoc {
+				facts := inspectGoaDSLFile(fullFile, pkgDir, modulePath)
+				if facts.customProtoc {
 					insp.Goa.CustomProtocCmd = true
 				}
-				if declAPI || declService {
+				if facts.declAPI || facts.declService {
 					res.v3DesignPkgs[pkgDir] = true
 				}
-				if declAPI && pkgDir == "design" {
+				if facts.declAPI && pkgDir == "design" {
 					insp.Goa.RootDeclaresAPI = true
 				}
-				if declService {
+				if facts.declService {
 					if svcKey, ok := serviceDesignKeyForPkg(pkgDir); ok {
 						serviceDesignKeys[svcKey] = true
+						serviceDesignCalls = append(serviceDesignCalls, facts.services...)
+					} else if pkgDir == "design" {
+						rootServiceCalls = append(rootServiceCalls, facts.services...)
 					} else {
 						outsideSvcDesignPkgs[pkgDir] = true
 					}
@@ -677,6 +708,22 @@ func analyzeRootGoSources(
 			}
 			if importsHTTPOrNet && fileHasHTTPServingSignal(fullFile) {
 				servingPkgs[pkgDir] = true
+			}
+		}
+	}
+	if len(rootServiceCalls) > 0 {
+		constCache := resolveReferencedStringConsts(fset, idx.rootNonTestGo, readFile, serviceDesignCalls, rootServiceCalls)
+		declaredServiceNames := make(map[string]bool, len(serviceDesignCalls))
+		for _, sc := range serviceDesignCalls {
+			if resolved := resolveServiceCallName(sc, constCache); resolved != "" {
+				declaredServiceNames[resolved] = true
+			}
+		}
+		for _, sc := range rootServiceCalls {
+			resolved := resolveServiceCallName(sc, constCache)
+			if !sc.annotationOnly || resolved == "" || !declaredServiceNames[resolved] {
+				outsideSvcDesignPkgs["design"] = true
+				break
 			}
 		}
 	}
@@ -691,7 +738,7 @@ func analyzeRootGoSources(
 			}
 			break
 		}
-		src, rErr := readFile(entry)
+		src, rErr := readHeader(entry)
 		if rErr != nil {
 			recordUnreadable(entry.RelPath, rErr)
 			continue

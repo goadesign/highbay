@@ -32,7 +32,10 @@ func TestReadGitBlobsPreservesContextError(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := readGitBlobs(ctx, t.TempDir(), 5*time.Second, []string{"1111111111111111111111111111111111111111"}, 1024)
+		_, _, err := readGitBlobs(
+			ctx, t.TempDir(), 5*time.Second,
+			[]string{"1111111111111111111111111111111111111111"}, 1024, nil, 0,
+		)
 		done <- err
 	}()
 	require.Eventually(t, func() bool {
