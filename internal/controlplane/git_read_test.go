@@ -29,6 +29,9 @@ func TestRunGitReadPreservesContextError(t *testing.T) {
 		"    fi\n" +
 		"  done\n" +
 		"fi\n" +
+		"if [ -n \"$HIGHBAY_TEST_GIT_EMIT_BLOB_THEN_BLOCK\" ]; then\n" +
+		"  printf '1111111111111111111111111111111111111111 blob 13\\npackage main\\n\\n'\n" +
+		"fi\n" +
 		": > \"$HIGHBAY_TEST_GIT_READY\"\n" +
 		"exec sleep 30\n"
 	require.NoError(t, os.WriteFile(stubPath, []byte(script), 0o700))
@@ -102,6 +105,31 @@ func TestRunGitReadPreservesContextError(t *testing.T) {
 			_, err := os.Stat(readyFile)
 			return err == nil
 		}, 5*time.Second, 5*time.Millisecond, "stub git cat-file must start before cancellation")
+		cancel()
+
+		err := <-done
+		assert.ErrorIs(t, err, context.Canceled)
+	})
+
+	t.Run("exportBaselineModule canceled after reading blobs", func(t *testing.T) {
+		t.Setenv("HIGHBAY_TEST_GIT_EMIT_BLOB_THEN_BLOCK", "1")
+		require.NoError(t, os.RemoveAll(readyFile))
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+
+		dest := t.TempDir()
+		done := make(chan error, 1)
+		go func() {
+			done <- exportBaselineModule(ctx, repoDir, "", "1111111111111111111111111111111111111111", dest)
+		}()
+		require.Eventually(t, func() bool {
+			data, err := os.ReadFile(filepath.Join(dest, "main.go"))
+			if err != nil || string(data) != "package main\n" {
+				return false
+			}
+			_, err = os.Stat(readyFile)
+			return err == nil
+		}, 5*time.Second, 5*time.Millisecond, "stub git cat-file must finish streaming blob before cancellation")
 		cancel()
 
 		err := <-done
