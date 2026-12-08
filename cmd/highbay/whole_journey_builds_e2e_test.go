@@ -268,8 +268,8 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 }
 
 // buildSecondChange has the guide bring the merged project folder into its
-// draft with update_draft—reconciling the merged Review and verification record
-// appended to docs/design/shop.md while keeping the second change's flow—and
+// draft with update_draft—taking the merged Review and verification record
+// appended to docs/design/index.md while keeping the second change's flow—and
 // verifies build 2, based on the project's branch as the merge left it. The
 // start moves neither working copy; each joins build 2's branch at that base
 // when its worker reads the assignment, with nothing committed on build 1's
@@ -279,21 +279,12 @@ func (j *wholeJourney) buildSecondChange(t *testing.T) {
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "update_draft", []byte(`{}`)))
 	require.NoError(t, err)
 	assert.Equal(t, j.draftFolder, updated.DraftFolder)
-	assert.Empty(t, updated.Taken)
+	assert.Equal(t, []string{"docs/design/index.md"}, updated.Taken,
+		"merging build 1 appended the generated review record to docs/design/index.md, which the draft did not edit")
 	assert.Empty(t, updated.Merged)
-	require.Len(t, updated.ToCorrect, 1,
-		"merging build 1 appended the generated review record at the end of docs/design/shop.md")
-	assert.Equal(t, "docs/design/shop.md", updated.ToCorrect[0].Path)
-	mergedDoc := journeyFile(t, filepath.Join(j.dir, "docs/design/shop.md"))
-	assert.Contains(t, mergedDoc, "## Review and verification")
-	require.NoError(t, os.WriteFile(filepath.Join(j.draftFolder, "docs/design/shop.md"),
-		[]byte(mergedDoc+"\n"+journeyMuffinProposal.summary+"\n"), 0o644))
-	reconciled, err := genhighbay.DecodeDraftUpdateResult(
-		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "update_draft", []byte(`{}`)))
-	require.NoError(t, err)
-	assert.Equal(t, &genhighbay.DraftUpdateResult{
-		DraftFolder: j.draftFolder, Taken: []string{}, Merged: []string{}, ToCorrect: []*genhighbay.DraftCorrection{},
-	}, reconciled, "reconciling docs/design/shop.md clears ToCorrect without disturbing the story draft")
+	assert.Empty(t, updated.ToCorrect)
+	assert.Contains(t, journeyFile(t, filepath.Join(j.draftFolder, "docs/design/index.md")),
+		"## Review and verification")
 	assert.Contains(t, journeyFile(t, filepath.Join(j.draftFolder, journeyStoryPath)), journeyMuffinFlow,
 		"the draft keeps the second change's flow")
 
