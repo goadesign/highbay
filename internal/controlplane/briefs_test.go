@@ -384,6 +384,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	assert.Equal(t, "Track arrivals.", first.Prompt)
 	stageReport("Looked at " + locator + " for the carrier's arrival scan.")
 	revised := revisionPayload(brief.ChangeID, first.RequestRevision, "Find late arrivals", first.Examples[0].ID)
+	revised.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
 	revised.StoryRefreshOpID = new(operationID)
 	_, err = cp.ReviseChange(guide, revised)
 	assertServiceError(t, err, "unprocessable")
