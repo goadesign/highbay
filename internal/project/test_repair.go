@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
@@ -54,9 +53,9 @@ func (s *Server) startRepositoryWorker(
 	if err != nil {
 		return err
 	}
-	choice := choices["builder"]
+	launch := choices["builder"]
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{role},
-		map[string]*genhighbay.RoleAgentChoice{role.Role: choice}, true); err != nil {
+		map[string]roleLaunch{role.Role: launch}, true); err != nil {
 		return err
 	}
 	if err := s.saveTeamName(ctx, record.Team); err != nil {
@@ -65,7 +64,7 @@ func (s *Server) startRepositoryWorker(
 	if _, err := s.registerSlotAgent(handle, false, agentRecord{Role: role.Role, Folder: folder}); err != nil {
 		return userTeamError(stateUnavailable(ctx, "register_repository_worker", err))
 	}
-	return s.startRole(ctx, client, record, role, choice)
+	return s.startRole(ctx, client, record, role, launch)
 }
 
 // RepositoryWorkerNeedsResume uses the same terminal observation as the

@@ -58,6 +58,13 @@ type (
 		View(context.Context, *genchorus.ViewPayload) (*genchorus.SwarmView, error)
 		PostMessage(context.Context, *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error)
 	}
+	// InstalledAgent pairs an installed coding client's public launch options
+	// with internal CLI switches discovered from the same help probe (such as
+	// Codex's --no-daemon isolation flag) so launch never re-probes the binary.
+	InstalledAgent struct {
+		Option     *genhighbay.InstalledAgentOption
+		LaunchArgs []string
+	}
 	// TeamDependencies binds every external team effect and the server's accepted-work lifetime.
 	TeamDependencies struct {
 		// Lifetime ends accepted work only when the owning server shuts down.
@@ -70,15 +77,16 @@ type (
 		// none runs. The team resolves it again after a failed call.
 		ConnectChorus func(context.Context) (TeamChorus, error)
 		// InstalledAgents checks executable paths and launch switches without reading catalogs.
-		InstalledAgents func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+		InstalledAgents func(context.Context) ([]InstalledAgent, error)
 		// DiscoverAgents reads models and sign-in only when the user opens or refreshes the picker.
 		DiscoverAgents func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 		// PrepareWorkerTrust pre-populates user-scoped folder trust and MCP tool
 		// approval outside git working copies before project roles launch.
 		PrepareWorkerTrust func(context.Context, []WorkerTrustTarget) error
 		// AgentCommand builds the command line that starts the chosen coding
-		// agent interactively with prompt as its first message.
-		AgentCommand func(ctx context.Context, choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error)
+		// agent interactively with any discovered launch switches and prompt as
+		// its first message.
+		AgentCommand func(choice *genhighbay.RoleAgentChoice, launchArgs []string, prompt string) ([]string, error)
 		// AgentEnv is the login environment each agent starts with, so its
 		// client finds the user's sign-in and model provider settings.
 		AgentEnv map[string]string

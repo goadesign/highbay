@@ -67,23 +67,31 @@ var (
 )
 
 // installedAgents reads only the facts that agent launch and review need.
-func (c teamCommands) installedAgents(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+func (c teamCommands) installedAgents(ctx context.Context) ([]project.InstalledAgent, error) {
 	return c.readInstalledAgents(ctx, nil)
 }
 
 // discoverAgents enriches the installed clients for an explicit picker read.
 func (c teamCommands) discoverAgents(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-	return c.readInstalledAgents(ctx, c.readAgentDiscovery)
+	agents, err := c.readInstalledAgents(ctx, c.readAgentDiscovery)
+	if err != nil {
+		return nil, err
+	}
+	options := make([]*genhighbay.InstalledAgentOption, len(agents))
+	for i, agent := range agents {
+		options[i] = agent.Option
+	}
+	return options, nil
 }
 
 // readInstalledAgents resolves each client once and reads them concurrently
 // under one deadline. The lightweight callers pass no catalog reader.
 func (c teamCommands) readInstalledAgents(
 	ctx context.Context, read func(context.Context, *genhighbay.InstalledAgentOption, string),
-) ([]*genhighbay.InstalledAgentOption, error) {
+) ([]project.InstalledAgent, error) {
 	bounded, cancel := context.WithTimeout(ctx, agentDiscoveryTimeout)
 	defer cancel()
-	options := make([]*genhighbay.InstalledAgentOption, len(codingClients))
+	agents := make([]project.InstalledAgent, len(codingClients))
 	var attempted int
 	var probes sync.WaitGroup
 	for index, client := range codingClients {
@@ -93,20 +101,20 @@ func (c teamCommands) readInstalledAgents(
 		}
 		attempted++
 		probes.Go(func() {
-			options[index] = c.readAgentFlags(bounded, client, program, read)
+			agents[index] = c.readAgentFlags(bounded, client, program, read)
 		})
 	}
 	probes.Wait()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	options = slices.DeleteFunc(options, func(option *genhighbay.InstalledAgentOption) bool {
-		return option == nil
+	agents = slices.DeleteFunc(agents, func(agent project.InstalledAgent) bool {
+		return agent.Option == nil
 	})
-	if len(options) == 0 && attempted > 0 {
+	if len(agents) == 0 && attempted > 0 {
 		return nil, errors.New("installed coding agents did not report their launch options")
 	}
-	return options, nil
+	return agents, nil
 }
 
 // installedAgentProgram picks the first absolute executable on PATH for a client.
@@ -119,15 +127,16 @@ func installedAgentProgram(names []string) string {
 	return ""
 }
 
-// readAgentFlags admits an executable with a usable help response, then lets
-// the picker read details that never affect launch admission.
+// readAgentFlags admits an executable with a usable help response, records any
+// internal isolation switches it advertises (such as Codex's --no-daemon), and
+// then lets the picker read details that never affect launch admission.
 func (c teamCommands) readAgentFlags(
 	ctx context.Context, client codingClient, program string,
 	read func(context.Context, *genhighbay.InstalledAgentOption, string),
-) *genhighbay.InstalledAgentOption {
+) project.InstalledAgent {
 	help, err := c.readAgentHelp(ctx, client.key, program, "--help")
 	if err != nil {
-		return nil
+		return project.InstalledAgent{}
 	}
 	if len(client.helpArgs) != 0 {
 		if commandHelp, err := c.readAgentHelp(ctx, client.key, program, client.helpArgs...); err == nil {
@@ -135,8 +144,12 @@ func (c teamCommands) readAgentFlags(
 		}
 	}
 	thinkingSupported := client.effortFlag != "" && helpContains(help, client.effortFlag)
+	var launchArgs []string
 	if client.key == "codex" {
 		thinkingSupported = thinkingSupported || helpContains(help, "-c")
+		if helpContains(help, "--no-daemon") {
+			launchArgs = []string{"--no-daemon"}
+		}
 	}
 	option := &genhighbay.InstalledAgentOption{
 		Client: client.key, Program: program, Title: client.title,
@@ -152,7 +165,7 @@ func (c teamCommands) readAgentFlags(
 	if read != nil {
 		read(ctx, option, help)
 	}
-	return option
+	return project.InstalledAgent{Option: option, LaunchArgs: launchArgs}
 }
 
 // readAgentHelp reads switches from the client or the command used for launch.

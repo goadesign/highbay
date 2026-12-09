@@ -22,6 +22,12 @@ type (
 		Thinking *string `json:"thinking,omitempty"`
 		Yolo     bool    `json:"yolo"`
 	}
+	// roleLaunch pairs a resolved role choice with the internal CLI switches
+	// observed for that executable during the same installed-agent probe.
+	roleLaunch struct {
+		choice     *genhighbay.RoleAgentChoice
+		launchArgs []string
+	}
 )
 
 // AntigravityModelSetsEffort reports whether the model ID specifies its own
@@ -63,10 +69,11 @@ func (s *Server) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgen
 // ListInstalledAgentClients reads only the client families needed to judge
 // whether independent roles can use different coding agents.
 func (s *Server) ListInstalledAgentClients(ctx context.Context) ([]string, error) {
-	options, err := s.installedAgents(ctx)
+	agents, err := s.installedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
+	options := installedOptions(agents)
 	clients := make([]string, 0, len(options))
 	for _, option := range options {
 		if !slices.Contains(clients, option.Client) {
@@ -82,11 +89,11 @@ func (s *Server) ListInstalledAgentClients(ctx context.Context) ([]string, error
 func (s *Server) PrepareAgentChoices(
 	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
 ) (func() error, error) {
-	options, err := s.installedAgents(ctx)
+	agents, err := s.installedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := validateAgentChoices(choices, options); err != nil {
+	if err := validateAgentChoices(choices, installedOptions(agents)); err != nil {
 		return nil, err
 	}
 	return func() error { return s.saveChoices(ctx, choices) }, nil
@@ -117,17 +124,19 @@ func (s *Server) DismissNotice(ctx context.Context, notice string) error {
 }
 
 // resolveChoices validates explicit requests against the current installed
-// inventory and fills each required role from its saved or installed default.
+// inventory, fills each required role from its saved or installed default, and
+// attaches the internal launch switches observed for each matched executable.
 func (s *Server) resolveChoices(
 	ctx context.Context, roster []teamRole, requested map[string]*genhighbay.RoleAgentChoice,
-) (map[string]*genhighbay.RoleAgentChoice, error) {
+) (map[string]roleLaunch, error) {
 	if len(roster) == 0 && len(requested) == 0 {
 		return nil, nil
 	}
-	options, err := s.installedAgents(ctx)
+	agents, err := s.installedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
+	options := installedOptions(agents)
 	if err := validateAgentChoices(requested, options); err != nil {
 		return nil, err
 	}
@@ -136,12 +145,22 @@ func (s *Server) resolveChoices(
 		roles = append(roles, role.Role)
 	}
 	choices := s.chooseInstalledRoles(roles, options, requested)
+	resolved := make(map[string]roleLaunch, len(roles))
 	for _, role := range roles {
-		if choices[role] == nil {
+		choice := choices[role]
+		if choice == nil {
 			return nil, genhighbay.MakeTeamUnavailable(errors.New("install a supported coding agent, then start the agents again"))
 		}
+		var launchArgs []string
+		for _, agent := range agents {
+			if agent.Option != nil && choice.Client == agent.Option.Client && choice.Program == agent.Option.Program {
+				launchArgs = slices.Clone(agent.LaunchArgs)
+				break
+			}
+		}
+		resolved[role] = roleLaunch{choice: choice, launchArgs: launchArgs}
 	}
-	return choices, nil
+	return resolved, nil
 }
 
 // chooseInstalledRoles shares the project's client preferences and independence
@@ -238,16 +257,28 @@ func cloneChoiceOption(value *string) *string {
 
 // installedAgents reads only launch facts. Model and account probes belong to
 // the picker and do not run during admission or independent review.
-func (s *Server) installedAgents(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+func (s *Server) installedAgents(ctx context.Context) ([]InstalledAgent, error) {
 	installed := s.team.dependencies.InstalledAgents
 	if installed == nil {
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("coding agent discovery is unavailable"))
 	}
-	options, err := installed(ctx)
+	agents, err := installed(ctx)
 	if err != nil {
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("could not read installed coding agents"))
 	}
-	return options, nil
+	return agents, nil
+}
+
+// installedOptions extracts the non-nil public option metadata from probed
+// installed agents so validation and role selection never observe nil entries.
+func installedOptions(agents []InstalledAgent) []*genhighbay.InstalledAgentOption {
+	options := make([]*genhighbay.InstalledAgentOption, 0, len(agents))
+	for _, agent := range agents {
+		if agent.Option != nil {
+			options = append(options, agent.Option)
+		}
+	}
+	return options
 }
 
 // installedChoice checks the executable and its launch switches. The client

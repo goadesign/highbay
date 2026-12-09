@@ -288,13 +288,13 @@ func starterTeam(t *testing.T, dir string) *project.Server {
 		ConnectChorus: func(context.Context) (project.TeamChorus, error) {
 			return nil, errors.New("the starter integration test has no Chorus")
 		},
-		InstalledAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return []*genhighbay.InstalledAgentOption{}, nil
+		InstalledAgents: func(context.Context) ([]project.InstalledAgent, error) {
+			return []project.InstalledAgent{}, nil
 		},
 		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 			return []*genhighbay.InstalledAgentOption{}, nil
 		},
-		AgentCommand: func(context.Context, *genhighbay.RoleAgentChoice, string) ([]string, error) {
+		AgentCommand: func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
 			return nil, errors.New("the starter integration test starts no agent")
 		},
 	})

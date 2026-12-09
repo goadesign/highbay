@@ -434,12 +434,13 @@ func (s *Server) restartTargetLocked(
 }
 
 // startRoles starts a terminal for each wanted role that has no running
-// agent. choices names the coding agent for each wanted role. With
-// refuseRunningGuide, a running guide is an error instead of being left
-// alone. The team lock is held.
+// agent. choices names the coding agent and launch switches for each wanted
+// role. With refuseRunningGuide, a running guide is an error instead of being
+// left alone. The team lock is held.
 func (s *Server) startRoles(
 	ctx context.Context, record Record, allRoles, wanted []teamRole,
-	choices, requested map[string]*genhighbay.RoleAgentChoice, refuseRunningGuide bool,
+	choices map[string]roleLaunch, requested map[string]*genhighbay.RoleAgentChoice,
+	refuseRunningGuide bool,
 ) error {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -477,7 +478,7 @@ func (s *Server) startRoles(
 // state have already been checked. The team operation lock is held.
 func (s *Server) launchRoles(
 	ctx context.Context, client TeamTerminals, record Record, missing []teamRole,
-	choices, requested map[string]*genhighbay.RoleAgentChoice,
+	choices map[string]roleLaunch, requested map[string]*genhighbay.RoleAgentChoice,
 ) error {
 	if err := s.prepareWorkerTrust(ctx, record, missing, choices, true); err != nil {
 		return err
@@ -543,7 +544,7 @@ func (s *Server) startableRole(
 // has no parent and outlives this server, so the agent keeps working across a
 // server restart.
 func (s *Server) startRole(
-	ctx context.Context, client TeamTerminals, record Record, role teamRole, choice *genhighbay.RoleAgentChoice,
+	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
 ) error {
 	if role.Role == "skeptic" {
 		if err := ensurePrivateSkepticFolder(role.Folder); err != nil {
@@ -557,11 +558,9 @@ func (s *Server) startRole(
 	if err := s.replaceWorkerTerminals(ctx, client, role, ""); err != nil {
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
-	argv, err := s.team.dependencies.AgentCommand(ctx, choice, roleFirstMessage(role, record.Team))
+	choice := launch.choice
+	argv, err := s.team.dependencies.AgentCommand(choice, launch.launchArgs, roleFirstMessage(role, record.Team))
 	if err != nil {
-		if ctx.Err() != nil || s.team.closed {
-			return userTeamError(teamUnavailable(ctx, "agent_command", "stopping"))
-		}
 		return invalidWorkerChoice()
 	}
 	labels := roleLabels(record, role)
@@ -745,7 +744,7 @@ func (s *Server) prepareWorkerTrust(
 	ctx context.Context,
 	record Record,
 	roles []teamRole,
-	choices map[string]*genhighbay.RoleAgentChoice,
+	choices map[string]roleLaunch,
 	requireChorus bool,
 ) error {
 	for _, role := range roles {
@@ -761,7 +760,7 @@ func (s *Server) prepareWorkerTrust(
 	}
 	var targets []WorkerTrustTarget
 	for _, role := range roles {
-		choice := choices[role.Role]
+		choice := choices[role.Role].choice
 		if choice == nil || choice.Client == "" || role.Folder == "" {
 			continue
 		}
