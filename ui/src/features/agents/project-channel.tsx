@@ -1,13 +1,16 @@
 // The channel keeps the reader’s place, offers Chorus-style @mention autocomplete
 // and Cmd/Ctrl+Enter sending, and exposes terminal access beside its agents.
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, FileInput, LinkButton, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption } from "../../ui";
+import {
+  Button, DropdownItem, DropdownMenu, FileInput, Icon, LinkButton, RoleAvatar, Select, Textarea,
+  renderMessageMarkdown, type SelectOption,
+} from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
   channelMessageContent, decodeRecipient, encodeRecipient, rewriteTeamMentions, type ChannelRecipientTarget,
 } from "../../domain/conversation";
 import {
-  ROLE_TITLES, formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
+  formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
 } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
@@ -55,7 +58,9 @@ export function ProjectChannel({
 }: ProjectChannelProps) {
   const mentionListID = useId();
   const roles = team?.roles ?? [];
+  const terminals = roles.filter((role) => role.has_terminal);
   const allMessages = conversation?.messages.filter((item) => item.sender_role !== "service") ?? [];
+  const showAudience = conversation !== null && allMessages.length === 0 && readError === null;
   const [firstVisibleID, setFirstVisibleID] = useState(readingPosition.firstVisibleID);
   const [seenID, setSeenID] = useState(readingPosition.seenID);
   const [following, setFollowing] = useState(readingPosition.following);
@@ -72,7 +77,8 @@ export function ProjectChannel({
   const start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) :
     Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID));
   const latest = allMessages.at(-1)?.id;
-  const unseen = seenID === undefined ? 0 : allMessages.slice(allMessages.findIndex((item) => item.id === seenID) + 1).length;
+  const seenIndex = seenID === undefined ? -1 : allMessages.findIndex((item) => item.id === seenID);
+  const unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1;
   const reply = allMessages.find((item) => item.target === conversation?.channel && item.seq === replyTo);
   const messagesByID = new Map(allMessages.map((item) => [item.id, item]));
   const roleBySender = new Map(roles.map((role) => [role.handle, role]));
@@ -112,18 +118,18 @@ export function ProjectChannel({
 
   // Build recipient picker options and @mention autocomplete candidates from live team state.
   const recipientOptions: SelectOption[] = [
-    { value: "team", label: "Auto (@Architect)", detail: "Routes typed @mentions, or @Architect by default" },
-    { value: "guide", label: "@Architect", detail: "Always notify Architect" },
-    { value: "skeptic", label: "@Skeptic", detail: "Independent design review" },
+    { value: "team", label: "Architect by default", detail: "Notify the Architect unless you mention another agent" },
+    { value: "guide", label: "Architect", detail: "Always notify the Architect" },
+    { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {
       const display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
       const value = builders.length === 1 && builder.service_key === undefined
         ? "builder"
         : builder.service_key === undefined ? "builder" : `builder:${builder.service_key}`;
-      return { value, label: `@${display}`, detail: "Implements service" };
+      return { value, label: display, detail: "Implements the service" };
     }),
-    ...(tester === undefined ? [] : [{ value: "test_writer", label: "@Tester", detail: "Writes verification tests" }]),
-    { value: "all", label: "@all", detail: "Notify every active agent" },
+    ...(tester === undefined ? [] : [{ value: "test_writer", label: "Tester", detail: "Writes verification tests" }]),
+    { value: "all", label: "Everyone", detail: "Notify every active agent" },
   ];
 
   const allCandidates: MentionCandidate[] = [
@@ -201,30 +207,14 @@ export function ProjectChannel({
     });
   }
 
-  const terminalRoles = team === null ? [] : roles.filter((role) => role.has_terminal);
   return (
     <div className="workspace-channel">
-      {terminalRoles.length === 0 && following ? null : (
-        <div className="channel-intro">
-          {terminalRoles.length === 0 ? null : (
-            <ul className="workspace-channel-agents" aria-label="Agent terminals">
-              {terminalRoles.map((role) => {
-                const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-                return (
-                  <li key={role.handle}>
-                    <Button variant="ghost" onClick={() => onTerminal(role)}
-                      title={`Open ${ROLE_TITLES[role.role]} terminal`}>
-                      <RoleAvatar role={role.role} />
-                      {title}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {!following ? (
+      {terminals.length === 0 && following && !showAudience ? null : (
+        <div className="channel-tools">
+          {showAudience ? <p className="channel-audience">Messages are visible to the project team.</p> : null}
+          {following ? null : (
             <div className="channel-jump">
-              <Button variant="secondary" onClick={() => {
+              <Button variant="ghost" onClick={() => {
                 const pane = scroller.current;
                 if (pane !== null) pane.scrollTop = pane.scrollHeight;
                 setFollowing(true);
@@ -234,7 +224,17 @@ export function ProjectChannel({
                 Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
               </Button>
             </div>
-          ) : null}
+          )}
+          {terminals.length === 0 ? null : (
+            <DropdownMenu label="Agent terminals" trigger={<>Agent terminals <Icon name="caret" /></>}>
+              {terminals.map((role) => (
+                <DropdownItem key={role.handle} onSelect={() => onTerminal(role)}>
+                  <RoleAvatar role={role.role} />
+                  {formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey)}
+                </DropdownItem>
+              ))}
+            </DropdownMenu>
+          )}
         </div>
       )}
       {readError === null ? null : (
@@ -260,42 +260,43 @@ export function ProjectChannel({
             const content = channelMessageContent(entry.text);
             const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
             return (
-              <li key={entry.id} id={"channel-message-" + entry.id} className="channel-line"
-                data-you={entry.sender_role === "you" || undefined}>
+              <li key={entry.id} id={"channel-message-" + entry.id} className="channel-line">
                 <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
-                <div className="channel-from" data-peer={entry.sender_role === "peer" || undefined}>
-                  {agent?.has_terminal ? <LinkButton variant="quiet" title={`Open ${sender} terminal`}
-                    onClick={() => onTerminal(agent)}>{sender}</LinkButton> : <strong title={sender}>{sender}</strong>}
-                </div>
-                <div className="channel-body">
-                  {entry.reply_to === undefined ? null : parent === undefined ? (
-                    <p className="channel-quote">Reply to an earlier message</p>
-                  ) : (
-                    <div className="channel-quote"><LinkButton variant="text" onClick={() => showReplyTarget(parent)}>
-                      {formatMessageSender(parent)} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, parent.mentions, serviceTitles, singleServiceKey) || "Attachment"}
-                    </LinkButton></div>
-                  )}
-                  {prose === "" ? null : renderMessageMarkdown(prose)}
-                  {content.files.length === 0 ? null : (
-                    <ul className="channel-attachments" aria-label="Attached files">
-                      {content.files.map((file, index) => (
-                        <li key={index} title={file.mediaType}>{file.name} · {file.size}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div className="channel-meta">
-                  {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
-                    {formatRelativeTime(entry.sent_at_ms)}
-                  </time> : null}
-                  {entry.target === conversation?.channel ? (
-                    <span className="channel-reply-action">
-                      <Button variant="ghost" disabled={busy} onClick={() => {
-                        onReply(entry.seq);
-                        composer.current?.focus();
-                      }} aria-label={`Reply to ${sender}`}>Reply</Button>
-                    </span>
-                  ) : null}
+                <div className="channel-message">
+                  <div className="channel-message-head">
+                    <div className="channel-from">
+                      {agent?.has_terminal ? <LinkButton variant="quiet" title={`Open ${sender} terminal`}
+                        onClick={() => onTerminal(agent)}>{sender}</LinkButton> : <strong>{sender}</strong>}
+                    </div>
+                    {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
+                      {formatRelativeTime(entry.sent_at_ms)}
+                    </time> : null}
+                    {entry.target === conversation?.channel ? (
+                      <span className="channel-reply-action">
+                        <Button variant="ghost" disabled={busy} onClick={() => {
+                          onReply(entry.seq);
+                          composer.current?.focus();
+                        }} aria-label={`Reply to ${sender}`}>Reply</Button>
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="channel-body">
+                    {entry.reply_to === undefined ? null : parent === undefined ? (
+                      <p className="channel-quote">Reply to an earlier message</p>
+                    ) : (
+                      <div className="channel-quote"><LinkButton variant="text" onClick={() => showReplyTarget(parent)}>
+                        {formatMessageSender(parent)} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, parent.mentions, serviceTitles, singleServiceKey) || "Attachment"}
+                      </LinkButton></div>
+                    )}
+                    {prose === "" ? null : renderMessageMarkdown(prose)}
+                    {content.files.length === 0 ? null : (
+                      <ul className="channel-attachments" aria-label="Attached files">
+                        {content.files.map((file, index) => (
+                          <li key={index} title={file.mediaType}>{file.name} · {file.size}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               </li>
             );
@@ -336,26 +337,13 @@ export function ProjectChannel({
             </ul>
           )}
           <div className="channel-compose-bar">
-            <div className="channel-recipient-select">
-              <Select
-                size="sm"
-                aria-label="Notify agent"
-                value={encodeRecipient(recipient)}
-                options={recipientOptions}
-                disabled={busy || disabled}
-                onValueChange={(next) => {
-                  const target = decodeRecipient(next);
-                  if (target !== undefined) onRecipient(target);
-                }}
-              />
-            </div>
             <Textarea
               ref={composer}
               value={words}
               aria-label="Message the agents"
               aria-controls={matchingMentions.length === 0 ? undefined : mentionListID}
               aria-activedescendant={selectedMentionIndex < 0 ? undefined : `${mentionListID}-${selectedMentionIndex}`}
-              placeholder="Message or type @ to mention an agent…"
+              placeholder="Write a message"
               maxLength={3500}
               rows={1}
               readOnly={busy}
@@ -390,21 +378,39 @@ export function ProjectChannel({
                 }
               }}
             />
-            <div className="workspace-channel-compose-actions">
-              <FileInput ref={picker} hidden multiple onChange={(event) => {
-                const added = Array.from(event.currentTarget.files ?? []);
-                const problem = attachmentError(files, added);
-                setFileError(problem);
-                if (problem === null) onFiles([...files, ...added]);
-                event.currentTarget.value = "";
-              }} />
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current?.click()}>Attach files</Button>
-              <Button type="submit" variant="primary" disabled={!canSend}>
-                {busy ? "Sending…" : "Send"}
-                <span className="channel-send-hint" aria-hidden="true">
-                  <kbd>{isApple ? "⌘" : "Ctrl"}</kbd><kbd>↵</kbd>
-                </span>
-              </Button>
+            <div className="channel-compose-tools">
+              <div className="channel-recipient-select">
+                <Select
+                  size="sm"
+                  aria-label="Notify agent"
+                  value={encodeRecipient(recipient)}
+                  options={recipientOptions}
+                  disabled={busy || disabled}
+                  onValueChange={(next) => {
+                    const target = decodeRecipient(next);
+                    if (target !== undefined) onRecipient(target);
+                  }}
+                />
+              </div>
+              <div className="workspace-channel-compose-actions">
+                <FileInput ref={picker} hidden multiple onChange={(event) => {
+                  const added = Array.from(event.currentTarget.files ?? []);
+                  const problem = attachmentError(files, added);
+                  setFileError(problem);
+                  if (problem === null) onFiles([...files, ...added]);
+                  event.currentTarget.value = "";
+                }} />
+                <Button type="button" variant="ghost" aria-label="Attach files" title="Attach files"
+                  disabled={busy} onClick={() => picker.current?.click()}>
+                  <Icon name="paperclip" /> <span>Attach files</span>
+                </Button>
+                <Button type="submit" variant="primary" disabled={!canSend}>
+                  {busy ? "Sending…" : "Send"}
+                  <span className="channel-send-hint" aria-hidden="true">
+                    <kbd>{isApple ? "⌘" : "Ctrl"}</kbd><kbd>↵</kbd>
+                  </span>
+                </Button>
+              </div>
             </div>
           </div>
         </div>

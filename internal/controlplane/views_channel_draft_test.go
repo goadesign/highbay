@@ -57,7 +57,7 @@ const replyToSkeptic = async (page) => {
   const directReply = await until(() => page.$$(".agent-you-callout button").find(btn => btn.textContent.trim() === "Reply"),
     "the Skeptic's direct message did not offer Reply");
   directReply.click();
-  await until(() => composer(page) && page.text(recipient).includes("@Skeptic"), "the direct reply did not select the Skeptic");
+  await until(() => composer(page) && page.text(recipient).trim() === "Skeptic", "the direct reply did not select the Skeptic");
 };
 
 let page = await openPage(origin, { link: input.link });
@@ -78,16 +78,16 @@ expect(!page.$(".channel-reply-draft"), "the direct reply retained the unrelated
 const picker = page.$(recipient);
 picker.focus();
 picker.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-const tester = await until(() => page.$$('[role="option"]').find(option => option.textContent.includes("@Tester")),
+const tester = await until(() => page.$$('[role="option"]').find(option => option.textContent.includes("Tester")),
   "the Tester recipient did not appear");
 tester.focus();
 tester.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-await until(() => page.text(recipient).includes("@Tester"), "the Tester recipient was not selected");
+await until(() => page.text(recipient).trim() === "Tester", "the Tester recipient was not selected");
 
 page = await reopen(page);
 const restored = await openChannel(page);
 expect(restored.value === "Retry the receipt after an hour.", "reopening lost the draft text");
-expect(page.text(recipient).includes("@Tester"), "reopening lost the selected recipient");
+expect(page.text(recipient).trim() === "Tester", "reopening lost the selected recipient");
 expect(!page.$(".channel-reply-draft"), "reopening restored the unrelated channel parent");
 const attachment = "receipts.txt";
 const inputFile = page.$('.workspace-channel input[type="file"]');
@@ -108,10 +108,10 @@ await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");
 expect(composer(page).value === "", "changing the reply during a send kept the sent text");
 expect(!page.$(".workspace-channel .brief-files"), "changing the reply during a send kept the sent attachment");
-expect(page.text(recipient).includes("@Skeptic"), "sending cleared the recipient of the next reply");
+expect(page.text(recipient).trim() === "Skeptic", "sending cleared the recipient of the next reply");
 
 page = await reopen(page);
-expect((await openChannel(page)).value === "" && page.text(recipient).includes("@Skeptic"),
+expect((await openChannel(page)).value === "" && page.text(recipient).trim() === "Skeptic",
   "reopening changed the next reply or brought back the sent text");
 page.close();
 `)

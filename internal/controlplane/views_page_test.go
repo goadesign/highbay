@@ -347,6 +347,9 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
 			Handle: "skeptic", Role: "skeptic", HasTerminal: true,
 			State: "working", Attention: "none", Assignment: "nothing_owed",
+		}, {
+			Handle: "billing-builder", Role: "builder", ServiceKey: new("billing"), HasTerminal: true,
+			State: "working", Attention: "none", Assignment: "nothing_owed",
 		}}
 	})
 	ps.act("new-message", func() {
@@ -357,6 +360,7 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 			"**Attached files** (read from disk if needed):\n" +
 			"- `policy.txt` (text/plain, 12 B) — saved at `/fixture/files/policy.txt`")
 		message.ID, message.Seq = fixtureTeamChannel+":241", 241
+		message.Sender, message.SenderRole = "skeptic", "skeptic"
 		team.conversation.Messages = append(team.conversation.Messages, message)
 	})
 	runPageScript(t, ps, nil, `
@@ -390,7 +394,17 @@ expect(page.$(".channel-jump button"), "the channel did not offer a way back to 
 const conversationReads = () => page.sent("GET", "/team/conversation").length;
 const originalReadCount = conversationReads();
 await control(origin, "act", { key: "role-started" });
-await until(() => page.$('.workspace-channel-agents button[title="Open Skeptic terminal"]'), "the updated agent did not appear");
+const terminals = await until(() => page.$('button[aria-label="Agent terminals"]'), "the terminal menu did not become available");
+terminals.focus();
+terminals.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+const terminalItem = (name) => page.$$('[role="menuitem"]').find((item) => item.textContent.trim() === name);
+const skepticTerminal = await until(() => terminalItem("Skeptic"), "the updated Skeptic did not appear in the terminal menu");
+expect(terminalItem("Builder · Billing"), "the terminal menu did not show the Builder's current service");
+skepticTerminal.focus();
+skepticTerminal.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+await until(() => !page.$('[role="menuitem"]') && page.win.document.activeElement === terminals,
+  "the terminal menu did not close and return focus");
+expect(page.$("#highbay-agents"), "closing the terminal menu closed the Agents dock");
 expect(conversationReads() === originalReadCount, "the unrelated workspace change reread the conversation");
 await control(origin, "act", { key: "new-message" });
 await until(() => page.$(".channel-jump button")?.textContent === "Jump to latest · 1 new",
@@ -405,8 +419,9 @@ expect(latest.querySelector("p strong") && latest.querySelector("pre code").text
   "the message did not render Markdown and code");
 expect(latest.querySelector(".channel-attachments").textContent.includes("policy.txt") &&
   !latest.textContent.includes("/fixture/files"), "the channel did not show cleaned attachment metadata");
-latest.querySelector("button[aria-label^='Reply']").click();
-await until(() => page.text(".workspace-channel-compose").includes("Replying to"), "reply context was not added to the composer");
+expect(latest.querySelector(".channel-message-head").textContent.includes("Skeptic"), "the review message did not identify the Skeptic");
+latest.querySelector('button[aria-label="Reply to Skeptic"]').click();
+await until(() => page.text(".workspace-channel-compose").includes("Replying to Skeptic"), "reply context did not identify the Skeptic");
 const picker = page.$(".workspace-channel input[type=file]");
 Object.defineProperty(picker, "files", { value: [new page.win.File(["limit"], "rule.txt", { type: "text/plain" })] });
 picker.dispatchEvent(new page.win.Event("change", { bubbles: true }));
@@ -927,8 +942,8 @@ expect(flowNote.body.to === "guide" && flowNote.body.text.includes("Also log the
 page.$("#highbay-agents-toggle").click();
 const composer = await until(() => page.$(".workspace-channel textarea"),
   "opening Agents did not open Project channel");
-expect(page.text(".channel-recipient-select").includes("Auto (@Architect)"),
-  "fresh Project channel composer did not start on Auto (@Architect)");
+expect(page.text(".channel-recipient-select").includes("Architect by default"),
+  "fresh Project channel composer did not start on Architect by default");
 page.type(composer, "@Skeptic double-check the error rate");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const freshReq = await until(() => page.sent("POST", "/team/messages")[1], "fresh composer manual @Skeptic message did not send");
@@ -944,8 +959,8 @@ const departedReply = await until(() => page.$('#channel-message-msg-0 button[ar
 departedReply.click();
 await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
   "clicking Reply on departed Builder did not show reply banner");
-expect(page.text(".channel-recipient-select").includes("Auto (@Architect)"),
-  "channel reply to departed Builder must keep Auto (@Architect) rather than an invalid builder target");
+expect(page.text(".channel-recipient-select").includes("Architect by default"),
+  "channel reply to departed Builder must keep Architect by default rather than an invalid builder target");
 page.type(composer, "Following up on that migration.");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const departedReq = await until(() => page.sent("POST", "/team/messages")[2], "departed Builder reply did not send");
@@ -963,8 +978,8 @@ const replyComposer = await until(() => page.$(".workspace-channel textarea"),
   "clicking Reply on @You callout did not reopen Project channel");
 await until(() => page.text(".channel-reply-draft").includes("Replying to Skeptic"),
   "clicking Reply on @You callout did not set reply banner for Skeptic");
-expect(page.text(".channel-recipient-select").includes("Auto (@Architect)"),
-  "@You channel reply must send through Auto (@Architect) so the server resolves reply_to");
+expect(page.text(".channel-recipient-select").includes("Architect by default"),
+  "@You channel reply must send through Architect by default so the server resolves reply_to");
 
 page.type(replyComposer, "Good catch @ar");
 replyComposer.selectionStart = replyComposer.value.length;

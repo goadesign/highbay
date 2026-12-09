@@ -2818,7 +2818,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   }));
 
   assert.equal(channelHtml.includes("Teammate"), false, "ProjectChannel must never render Teammate");
-  assert.ok(channelHtml.includes("Builder · Billing"), "Live agent terminal bar still shows the Builder's current slice");
+  assert.ok(channelHtml.includes('aria-label="Agent terminals"'), "ProjectChannel keeps the terminal chooser available");
   assert.ok(channelHtml.includes('title="Open Builder terminal"'), "Active Builder message keeps terminal access");
   assert.equal(channelHtml.includes('aria-label="Reply to Builder · Billing"'), false,
     "Historical Builder message must not be relabeled with the slot's later Billing slice");

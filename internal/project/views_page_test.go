@@ -496,7 +496,10 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => visibleTab.$(".workspace-bar"), "visible tab did not finish initial load");
   expect(visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 0, "a terminal opened without an explicit user action");
   Array.from(visibleTab.$$(".workspace-nav button")).find((button) => button.textContent === "Agents").click();
-  const builder = await until(() => visibleTab.$$(".workspace-channel-agents button").find((button) => button.textContent === "Builder"),
+  const terminals = await until(() => visibleTab.$('button[aria-label="Agent terminals"]'), "the terminal menu was unavailable");
+  terminals.focus();
+  terminals.dispatchEvent(new visibleTab.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  const builder = await until(() => visibleTab.$$('[role="menuitem"]').find((item) => item.textContent.trim() === "Builder"),
     "the project channel did not offer the Builder terminal");
   builder.click();
   const builderTickets = () => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket");

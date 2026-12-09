@@ -4,6 +4,7 @@ import React from "react";
 const paths = {
   more: "M4 12h.01M12 12h.01M20 12h.01",
   copy: "M8 8h12v12H8zM4 16V4h12",
+  paperclip: "m20 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9.3-9.3a3.5 3.5 0 0 1 4.9 5L9.2 18a2 2 0 0 1-2.8-2.8l8.5-8.5",
   edit: "m14 7 3 3M4 20l4-1 12-12-3-3L5 16l-1 4Z",
   check: "m5 12 4 4L19 6",
   chevron: "m9 6 6 6-6 6",
