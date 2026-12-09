@@ -202,6 +202,12 @@ func (f *workflowTeamFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapsho
 	}, nil
 }
 
+// ReadWorkspaceTeam returns the test host's empty team and no channel requests.
+func (f *workflowTeamFixture) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceTeam, error) {
+	snapshot, err := f.ReadTeam(ctx)
+	return controlplane.WorkspaceTeam{Snapshot: snapshot}, err
+}
+
 // ReadConversation returns this test host's empty conversation.
 func (f *workflowTeamFixture) ReadConversation(context.Context) (*genhighbay.TeamConversation, error) {
 	return &genhighbay.TeamConversation{

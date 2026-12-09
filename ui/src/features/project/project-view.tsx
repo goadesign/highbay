@@ -184,17 +184,18 @@ export function NeedsYou({
   disconnected: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenAgent: (role: TeamRoleState) => void;
-  onOpenChannel: () => void;
+  onOpenChannel: (messageID?: string) => void;
   onRetry: () => void;
 }) {
-  const { waiting, unreadable } = workspace;
+  const { waiting, unreadable, channel_history_incomplete } = workspace;
   const count = waiting.length;
   const reading = workspace.designing.filter((change) => change.state === "reading");
   const heading = count > 0
     ? count === 1 ? "One thing needs you." : `${smallCounts[count] ?? count} things need you.`
     : unreadable.length === 1 ? "One change could not be read."
       : unreadable.length > 1 ? `${unreadable.length} changes could not be read.`
-        : disconnected ? "Last checked, nothing needed you." : "Nothing needs you.";
+        : channel_history_incomplete ? "Some Project channel history is unavailable."
+          : disconnected ? "Last checked, nothing needed you." : "Nothing needs you.";
   const unreadableSubject = unreadable.length === 1
     ? unreadable[0]?.summary ?? "this change"
     : "these changes";
@@ -214,17 +215,23 @@ export function NeedsYou({
       {count === 0 && unreadable.length > 0 ? (
         <p className="stage-subtitle">Nothing else needs you; {unreadableSubject} may have waiting items.</p>
       ) : null}
+      {channel_history_incomplete ? (
+        <p className="stage-subtitle">
+          {count > 0 ? "Older Project channel messages are unavailable. " : null}
+          <LinkButton onClick={() => onOpenChannel()}>Open Project channel</LinkButton>
+        </p>
+      ) : null}
       {count > 0 ? (
         <ul className="workspace-rows workspace-waiting">
           {waiting.map(({ request }) => request.type === "agent" ? (
-            <li key={request.value.handle}>
+            <li key={request.value.message_id ?? request.value.handle}>
               <LinkButton onClick={() => {
                 const role = workspace.team.roles.find((item) => item.handle === request.value.handle);
-                if (role === undefined) onOpenChannel();
+                if (request.value.kind === "message") onOpenChannel(request.value.message_id);
+                else if (role === undefined) onOpenChannel();
                 else onOpenAgent(role);
               }}>
-                <Badge variant="warning">{request.value.kind === "auth" ? "Sign-in" :
-                  request.value.kind === "permission" ? "Permission" : "Question"}</Badge>
+                <Badge variant="warning">{agentRequestLabels[request.value.kind]}</Badge>
                 <strong>{ROLE_TITLES[request.value.role]}{request.value.service_key === undefined
                   ? null : " · " + request.value.service_key}</strong>
                 <span className="workspace-request-detail">{request.value.summary}</span>
@@ -278,6 +285,14 @@ export function NeedsYou({
 }
 
 const smallCounts = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+
+const agentRequestLabels = {
+  auth: "Sign-in",
+  permission: "Permission",
+  question: "Question",
+  error: "Recovery",
+  message: "Message",
+};
 
 // waitingKey distinguishes separate questions and results for the same change.
 function waitingKey(request: Exclude<WorkspaceAttention["request"], { type: "agent" }>) {

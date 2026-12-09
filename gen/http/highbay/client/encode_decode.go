@@ -18121,6 +18121,7 @@ func unmarshalWorkspaceAgentRequestResponseBodyToHighbayWorkspaceAgentRequest(v 
 		ServiceKey: v.ServiceKey,
 		Kind:       *v.Kind,
 		Summary:    *v.Summary,
+		MessageID:  v.MessageID,
 	}
 
 	return res

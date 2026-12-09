@@ -3060,6 +3060,7 @@ paths:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                       summary: sgu
+                                channel_history_incomplete: true
                                 checkable_merges:
                                     - agreements:
                                         - change_id: "0"
@@ -3866,6 +3867,7 @@ paths:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                       summary: sgu
+                                channel_history_incomplete: true
                                 checkable_merges:
                                     - agreements:
                                         - change_id: "0"
@@ -13822,6 +13824,7 @@ paths:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                       summary: sgu
+                                channel_history_incomplete: false
                                 checkable_merges:
                                     - agreements:
                                         - change_id: "0"
@@ -45303,6 +45306,7 @@ paths:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                       summary: sgu
+                                channel_history_incomplete: true
                                 checkable_merges:
                                     - agreements:
                                         - change_id: "0"
@@ -97547,6 +97551,12 @@ components:
                         - auth
                         - permission
                         - question
+                        - error
+                        - message
+                message_id:
+                    type: string
+                    description: Identifier of the exact unanswered Project channel message for a message request.
+                    example: Sequi nemo explicabo qui.
                 role:
                     type: string
                     description: Registered project role that needs the user's attention.
@@ -97566,10 +97576,11 @@ components:
                     type: string
                     description: A short description of what the agent is waiting for.
                     example: Debitis eligendi ut dignissimos delectus.
-            description: An agent is waiting for sign-in, permission, or an answer from the project owner.
+            description: An agent needs a response or help recovering a failed session.
             example:
                 handle: Voluptatem placeat qui dignissimos quia ab impedit.
                 kind: question
+                message_id: Sequi nemo explicabo qui.
                 role: test_writer
                 service_key: Expedita dolores fugit vero.
                 summary: Debitis eligendi ut dignissimos delectus.
@@ -97980,6 +97991,10 @@ components:
                         - change_id: d
                           request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                           summary: sgu
+                channel_history_incomplete:
+                    type: boolean
+                    description: True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.
+                    example: true
                 checkable_merges:
                     type: array
                     items:
@@ -98435,6 +98450,7 @@ components:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
+                channel_history_incomplete: true
                 checkable_merges:
                     - agreements:
                         - change_id: "0"

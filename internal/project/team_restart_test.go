@@ -24,7 +24,7 @@ func guidePresentInChorus(server *Server, seen time.Time) {
 	guide := server.guide(record, roles)
 	server.team.observed.chorusRead(&genchorus.SwarmView{
 		Agents: []*genchorus.Agent{{Handle: guide.Handle, LastSeenUnix: seen.Unix()}},
-	}, true, guide.Handle)
+	}, true)
 }
 
 // observeCore copies herdr-core's terminals of this project into what the
@@ -166,7 +166,11 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
 		require.NoError(t, err)
 		guidePresentInChorus(server, server.now())
-		assert.Equal(t, "working", roleOf(t, server, "guide").State)
+		assert.Equal(t, "unknown", roleOf(t, server, "guide").State, "presence establishes reachability but no work")
+		team, err := server.EnsureTeam(teamContext(server.state))
+		require.NoError(t, err)
+		require.Len(t, team.Roles, 1)
+		assert.True(t, team.Roles[0].Running, "the management view still recognizes the attached session")
 	})
 }
 

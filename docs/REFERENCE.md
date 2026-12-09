@@ -1515,8 +1515,13 @@ slice counts when it has slices. The workspace shows setup progress and the
 checked-out target branch when available.
 
 Each request identifies a saved proposal, an unanswered question in that
-proposal, an agent waiting for input, or a passed verification of the open
-build's agreed revision. If a card or pending brief cannot be read, the
+proposal, an agent waiting for input or recovery, or a passed verification of
+the open build's agreed revision. A Project channel message beginning with
+`@You` creates a request tied to that message. An owner reply to the message,
+including **Got it**, clears that request. When Chorus no longer supplies the
+full history, `channel_history_incomplete` indicates that older requests may
+be unavailable.
+If a card or pending brief cannot be read, the
 response includes a warning in `unreadable` alongside readable changes and
 requests. The warning identifies the change when a readable matching brief
 proves it belongs to the project owner.

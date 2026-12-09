@@ -38,7 +38,11 @@ func (c *ControlPlane) beginOperationActivity(
 	var build *BuildIdentity
 	if principal.Kind == CallerGuide || principal.Kind == CallerSkeptic {
 		if changeID != "" {
-			if _, err := c.ownedCard(principal, changeID); err != nil {
+			if _, err := c.ownedCard(principal, changeID); err == nil {
+				if name == "get_brief" {
+					step = "Reviewing the request"
+				}
+			} else {
 				brief, found, briefErr := c.cards.loadBrief(changeID)
 				if briefErr != nil || !found || brief.Owner != principal.ID {
 					return nil

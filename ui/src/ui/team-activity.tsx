@@ -239,7 +239,7 @@ export function AgentMessageCallout({
               Reply
             </Button>
           )}
-          <Button variant="ghost" onClick={() => onDismiss(message.id)} aria-label="Dismiss message notice">
+          <Button variant="ghost" disabled={sendingReply || replyDraft.trim() !== ""} onClick={() => onDismiss(message.id)} aria-label="Acknowledge message">
             Got it
           </Button>
         </div>

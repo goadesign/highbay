@@ -1807,6 +1807,9 @@ type GetWorkspaceResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable,omitempty" json:"unreadable,omitempty" xml:"unreadable,omitempty"`
 	// The build that currently accepts work, including its newest target.
@@ -2506,6 +2509,9 @@ type DeferProposalResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable,omitempty" json:"unreadable,omitempty" xml:"unreadable,omitempty"`
 	// The build that currently accepts work, including its newest target.
@@ -2682,6 +2688,9 @@ type SetAsideChangeResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable,omitempty" json:"unreadable,omitempty" xml:"unreadable,omitempty"`
 	// The build that currently accepts work, including its newest target.
@@ -2738,6 +2747,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable,omitempty" json:"unreadable,omitempty" xml:"unreadable,omitempty"`
 	// The build that currently accepts work, including its newest target.
@@ -12474,6 +12486,9 @@ type WorkspaceAgentRequestResponseBody struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 	// A short description of what the agent is waiting for.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// Identifier of the exact unanswered Project channel message for a message
+	// request.
+	MessageID *string `form:"message_id,omitempty" json:"message_id,omitempty" xml:"message_id,omitempty"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -27501,10 +27516,11 @@ func NewRunBaselineCheckForbidden(body *RunBaselineCheckForbiddenResponseBody) *
 // "get_workspace" endpoint result from a HTTP "OK" response.
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:            *body.Version,
-		TargetBranch:       body.TargetBranch,
-		TargetBranchCommit: body.TargetBranchCommit,
-		InitializingPhase:  body.InitializingPhase,
+		Version:                  *body.Version,
+		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
+		TargetBranch:             body.TargetBranch,
+		TargetBranchCommit:       body.TargetBranchCommit,
+		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -30267,10 +30283,11 @@ func NewReportTestsFinishedForbidden(body *ReportTestsFinishedForbiddenResponseB
 // "defer_proposal" endpoint result from a HTTP "OK" response.
 func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:            *body.Version,
-		TargetBranch:       body.TargetBranch,
-		TargetBranchCommit: body.TargetBranchCommit,
-		InitializingPhase:  body.InitializingPhase,
+		Version:                  *body.Version,
+		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
+		TargetBranch:             body.TargetBranch,
+		TargetBranchCommit:       body.TargetBranchCommit,
+		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -31076,10 +31093,11 @@ func NewStartBuildWorkersForbidden(body *StartBuildWorkersForbiddenResponseBody)
 // "set_aside_change" endpoint result from a HTTP "OK" response.
 func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:            *body.Version,
-		TargetBranch:       body.TargetBranch,
-		TargetBranchCommit: body.TargetBranchCommit,
-		InitializingPhase:  body.InitializingPhase,
+		Version:                  *body.Version,
+		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
+		TargetBranch:             body.TargetBranch,
+		TargetBranchCommit:       body.TargetBranchCommit,
+		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -31264,10 +31282,11 @@ func NewSetAsideChangeForbidden(body *SetAsideChangeForbiddenResponseBody) *goa.
 // "restore_set_aside_change" endpoint result from a HTTP "OK" response.
 func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
-		Version:            *body.Version,
-		TargetBranch:       body.TargetBranch,
-		TargetBranchCommit: body.TargetBranchCommit,
-		InitializingPhase:  body.InitializingPhase,
+		Version:                  *body.Version,
+		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
+		TargetBranch:             body.TargetBranch,
+		TargetBranchCommit:       body.TargetBranchCommit,
+		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
@@ -54920,8 +54939,8 @@ func ValidateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question"}))
+		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "error" || *body.Kind == "message") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question", "error", "message"}))
 		}
 	}
 	return
@@ -54948,8 +54967,8 @@ func validateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question"}))
+		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "error" || *body.Kind == "message") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question", "error", "message"}))
 		}
 	}
 	return

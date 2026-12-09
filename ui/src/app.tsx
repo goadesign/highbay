@@ -226,7 +226,7 @@ export function bootstrapViewsPage() {
     }
     const latest = overview.result;
     if (!await companion.refreshLiveTrialIfOpen(controller.signal)) return false;
-    if (!await agents.refreshConversationIfNeeded(latest.team, controller.signal)) return false;
+    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return false;
     if (latestDesign?.ok) {
       mergedDesign = latestDesign.result;
       subjectError = null;
@@ -753,7 +753,7 @@ export function bootstrapViewsPage() {
     const activeBuildLabel = openBuild?.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
       ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}` : "Building";
     const disconnected = sessionStatus === "ended" || reconnecting;
-    const unansweredYouMessage = agents.unansweredForYou(team);
+    const unansweredYouMessage = agents.unansweredForYouWithContext(team, waiting)?.message;
     const hasBlockedRole = !disconnected && team.roles.some(roleNeedsUserInput);
     const showYouCallout = address.kind !== "needs-you" && unansweredYouMessage !== undefined &&
       (!agents.state.open || agents.state.tab !== "channel");
@@ -813,7 +813,7 @@ export function bootstrapViewsPage() {
         )}
         <StageBannerProvider value={
           <WorkspaceStageBanner
-            address={address} stage={stage} team={team} changeID={current ?? openBuild?.change_id}
+            address={address} stage={stage} team={team} waiting={waiting} changeID={current ?? openBuild?.change_id}
             openBuild={openBuild} showBuild={showBuild} disconnected={disconnected}
             agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           />

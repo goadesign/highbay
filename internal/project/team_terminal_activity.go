@@ -7,6 +7,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 )
 
@@ -17,11 +18,13 @@ const observedActivityLimit = 120
 // status or the name of an observed subprocess. The caller established that
 // this terminal's status is working.
 func terminalActivity(terminal hc.Terminal, launched *genhighbay.ManagedAgentLaunch, shell string) string {
-	if title := activityLine(terminal.Status.Title); title != "" {
-		return title
-	}
-	if message := activityLine(terminal.Status.Msg); message != "" {
-		return message
+	if status := terminal.Status; status != nil {
+		if title := activityLine(status.Title); title != "" {
+			return title
+		}
+		if message := activityLine(status.Msg); message != "" {
+			return message
+		}
 	}
 	foreground := terminal.Foreground
 	if launched == nil || foreground == nil || foreground.PID <= 0 || terminal.PID == 0 ||
@@ -34,6 +37,45 @@ func terminalActivity(terminal hc.Terminal, launched *genhighbay.ManagedAgentLau
 		return ""
 	}
 	return activityLine("Running " + name)
+}
+
+// foregroundChorusWatch distinguishes a blocked terminal from a background
+// watcher using the exact foreground command Herdr observed.
+func foregroundChorusWatch(foreground *hc.Foreground) bool {
+	return foreground != nil && len(foreground.Argv) >= 2 &&
+		filepath.Base(foreground.Argv[0]) == "chorus" && foreground.Argv[1] == "watch"
+}
+
+// applyUnreportedWork supplements missing terminal status using work accepted
+// by Highbay and the observed assignment. It cannot date a state transition.
+func applyUnreportedWork(
+	now time.Time, state *genhighbay.TeamRoleState, step *roleActivity, progress *roleProgress, watching bool,
+) {
+	if step != nil && step.pending {
+		state.State, state.Attention = "working", "none"
+		if step.step == controlplane.WaitingForBuilderAssignment {
+			state.State = "waiting"
+		}
+		return
+	}
+	if hasRecentRoleWork(now, step, progress) {
+		state.State, state.Attention = "working", "none"
+	} else if watching || state.Role != "guide" && state.Assignment == "no_work" {
+		state.State, state.Attention = "waiting", "none"
+	}
+}
+
+// hasRecentRoleWork uses only work observed by Highbay. A Chorus watcher or
+// presence refresh is not work evidence.
+func hasRecentRoleWork(now time.Time, step *roleActivity, progress *roleProgress) bool {
+	if step != nil && (step.pending || now.Sub(step.finishedAt) < teamSilentBound) {
+		return true
+	}
+	if progress != nil {
+		updatedAt, err := time.Parse(time.RFC3339, progress.progress.UpdatedAt)
+		return err == nil && now.Sub(updatedAt) < teamSilentBound
+	}
+	return false
 }
 
 // activityLine converts a terminal string into one bounded line for the user's

@@ -36,7 +36,7 @@ type projectChanges struct {
 	targetBranchCommit *string
 	waitingEnhancement *genhighbay.WorkspaceProposal
 	blockingDefect     *genhighbay.WorkspaceProposal
-	team               *genhighbay.TeamSnapshot
+	workspaceTeam      WorkspaceTeam
 	testRepair         *genhighbay.TestRepair
 	migration          *genhighbay.RepositoryMigration
 	storyRefreshState  string
@@ -351,11 +351,13 @@ func (c *ControlPlane) readProjectChanges(
 	// The team's bounded snapshot includes the observed Chorus version. A
 	// changed message ends a wait without reading the full conversation here.
 	var team *genhighbay.TeamSnapshot
+	var workspaceTeam WorkspaceTeam
 	if c.team.Owner == owner {
-		team, err = c.team.Service.ReadTeam(ctx)
+		workspaceTeam, err = c.team.Service.ReadWorkspaceTeam(ctx)
 		if err != nil {
 			return nil, err
 		}
+		team = workspaceTeam.Snapshot
 	}
 	baselineLayoutVer, err := c.baselineLayoutVersionDigest()
 	if err != nil {
@@ -483,7 +485,7 @@ func (c *ControlPlane) readProjectChanges(
 		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
-		team: team, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
+		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }

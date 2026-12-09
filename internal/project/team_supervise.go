@@ -203,18 +203,17 @@ func (s *Server) followChorus(ctx context.Context, changed chan<- struct{}) {
 		switch {
 		case err == nil:
 			etag, connected = view.Etag, true
-			record, roles := s.currentTeam()
-			s.team.observed.chorusRead(view, true, s.guide(record, roles).Handle)
+			s.team.observed.chorusRead(view, true)
 			signalChange(changed)
 			continue
 		case notModified(err):
 			connected = true
-			s.team.observed.chorusRead(nil, true, "")
+			s.team.observed.chorusRead(nil, true)
 			continue
 		case ctx.Err() != nil:
 			return
 		}
-		s.team.observed.chorusRead(nil, false, "")
+		s.team.observed.chorusRead(nil, false)
 		signalChange(changed)
 		if connected {
 			teamOutage(ctx, "highbay.team.chorus_unavailable", "chorus", err)

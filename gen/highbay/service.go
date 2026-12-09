@@ -6024,8 +6024,7 @@ type WorkspaceAdoption struct {
 	Next string
 }
 
-// An agent is waiting for sign-in, permission, or an answer from the project
-// owner.
+// An agent needs a response or help recovering a failed session.
 type WorkspaceAgentRequest struct {
 	// Registered project role that needs the user's attention.
 	Role string
@@ -6037,6 +6036,9 @@ type WorkspaceAgentRequest struct {
 	Kind string
 	// A short description of what the agent is waiting for.
 	Summary string
+	// Identifier of the exact unanswered Project channel message for a message
+	// request.
+	MessageID *string
 }
 
 // One request for the project owner's attention.
@@ -6125,6 +6127,9 @@ type WorkspaceOverview struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttention
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChange
 	// The build that currently accepts work, including its newest target.
@@ -20630,6 +20635,9 @@ type jsonWorkspaceAgentRequestTransport struct {
 	Kind *string `json:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary *string `json:"summary"`
+	// Identifier of the exact unanswered Project channel message for a message
+	// request.
+	MessageID *string `json:"message_id,omitempty"`
 }
 
 // validatejsonWorkspaceAgentRequestTransport checks decoded JSON before it becomes a service value.
@@ -20655,8 +20663,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 		}
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question"}))
+		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "error" || *value.Kind == "message") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "error", "message"}))
 		}
 	}
 	return err
@@ -20890,6 +20898,9 @@ type jsonWorkspaceOverviewTransport struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*jsonWorkspaceAttentionTransport `json:"waiting"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `json:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*jsonUnreadableWorkspaceChangeTransport `json:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -27119,8 +27130,8 @@ func validateWorkspaceAgentRequestOriginal(value *WorkspaceAgentRequest) (err er
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
-	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question"}))
+	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "error" || value.Kind == "message") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "error", "message"}))
 	}
 	return err
 }
@@ -67829,6 +67840,7 @@ func EncodeWorkspaceAgentRequest(in *WorkspaceAgentRequest) ([]byte, error) {
 			ServiceKey: in.ServiceKey,
 			Kind:       &in.Kind,
 			Summary:    &in.Summary,
+			MessageID:  in.MessageID,
 		}
 	}
 	if err := validatejsonWorkspaceAgentRequestTransport(body); err != nil {
@@ -67864,6 +67876,7 @@ func ValidateWorkspaceAgentRequestValue(in *WorkspaceAgentRequest) error {
 			ServiceKey: in.ServiceKey,
 			Kind:       &in.Kind,
 			Summary:    &in.Summary,
+			MessageID:  in.MessageID,
 		}
 	}
 	if err := validatejsonWorkspaceAgentRequestTransport(body); err != nil {
@@ -67903,6 +67916,7 @@ func DecodeWorkspaceAgentRequest(data []byte) (out *WorkspaceAgentRequest, err e
 			ServiceKey: body.ServiceKey,
 			Kind:       *body.Kind,
 			Summary:    *body.Summary,
+			MessageID:  body.MessageID,
 		}
 	}
 	return out, nil
@@ -68459,10 +68473,11 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 	var body *jsonWorkspaceOverviewTransport
 	{
 		body = &jsonWorkspaceOverviewTransport{
-			Version:            &in.Version,
-			TargetBranch:       in.TargetBranch,
-			TargetBranchCommit: in.TargetBranchCommit,
-			InitializingPhase:  in.InitializingPhase,
+			Version:                  &in.Version,
+			ChannelHistoryIncomplete: in.ChannelHistoryIncomplete,
+			TargetBranch:             in.TargetBranch,
+			TargetBranchCommit:       in.TargetBranchCommit,
+			InitializingPhase:        in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
 		body.Designing = make([]*jsonWorkspaceChangeTransport, len(in.Designing))
@@ -68594,10 +68609,11 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 	var body *jsonWorkspaceOverviewTransport
 	{
 		body = &jsonWorkspaceOverviewTransport{
-			Version:            &in.Version,
-			TargetBranch:       in.TargetBranch,
-			TargetBranchCommit: in.TargetBranchCommit,
-			InitializingPhase:  in.InitializingPhase,
+			Version:                  &in.Version,
+			ChannelHistoryIncomplete: in.ChannelHistoryIncomplete,
+			TargetBranch:             in.TargetBranch,
+			TargetBranchCommit:       in.TargetBranchCommit,
+			InitializingPhase:        in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
 		body.Designing = make([]*jsonWorkspaceChangeTransport, len(in.Designing))
@@ -68733,10 +68749,11 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 	}
 	{
 		out = &WorkspaceOverview{
-			Version:            *body.Version,
-			TargetBranch:       body.TargetBranch,
-			TargetBranchCommit: body.TargetBranchCommit,
-			InitializingPhase:  body.InitializingPhase,
+			Version:                  *body.Version,
+			ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
+			TargetBranch:             body.TargetBranch,
+			TargetBranchCommit:       body.TargetBranchCommit,
+			InitializingPhase:        body.InitializingPhase,
 		}
 		out.Team = decodeTeamSnapshotTransportToTeamSnapshot(body.Team)
 		out.Designing = make([]*WorkspaceChange, len(body.Designing))
@@ -73131,6 +73148,7 @@ func decodeWorkspaceAgentRequestTransportToWorkspaceAgentRequest(v *jsonWorkspac
 		ServiceKey: v.ServiceKey,
 		Kind:       *v.Kind,
 		Summary:    *v.Summary,
+		MessageID:  v.MessageID,
 	}
 
 	return res
@@ -78883,6 +78901,7 @@ func encodeWorkspaceAgentRequestToWorkspaceAgentRequestTransport(v *WorkspaceAge
 		ServiceKey: v.ServiceKey,
 		Kind:       &v.Kind,
 		Summary:    &v.Summary,
+		MessageID:  v.MessageID,
 	}
 
 	return res
@@ -103969,6 +103988,13 @@ func validateWorkspaceAgentRequestJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
+		case "message_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the exact unanswered Project channel message for a message request.",
+			); err != nil {
+				return err
+			}
 		case "role":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -103994,6 +104020,7 @@ func validateWorkspaceAgentRequestJSONValue(path string, value any, description 
 			return unknownJSONFieldError(path, key, []string{
 				"handle",
 				"kind",
+				"message_id",
 				"role",
 				"service_key",
 				"summary",
@@ -104539,6 +104566,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "channel_history_incomplete":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.",
+			); err != nil {
+				return err
+			}
 		case "checkable_merges":
 			if err := validateWorkspaceOverviewJSONValue5(
 				generatedJSONChildPath(path, key, false),
@@ -104669,6 +104703,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			return unknownJSONFieldError(path, key, []string{
 				"adoption",
 				"agreement_summaries",
+				"channel_history_incomplete",
 				"checkable_merges",
 				"designing",
 				"initializing_phase",
@@ -118632,6 +118667,11 @@ func checkWorkspaceAgentRequestWorkspaceAgentRequestValue(in *WorkspaceAgentRequ
 		}
 		if !utf8.ValidString(string(in.Summary)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+		}
+		if in.MessageID != nil {
+			if !utf8.ValidString(string(*in.MessageID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message_id", false))
+			}
 		}
 	}
 	return nil

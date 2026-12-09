@@ -228,7 +228,8 @@ func roleFirstMessage(role teamRole, team string) string {
 			"If you cannot join Chorus or read its messages, do not stop and do not inspect, start, stop or reconfigure Chorus " +
 			"or any other service or process on this computer: carry on through your highbay connection alone. "
 	}
-	return join + roleInstructions(role.Role)
+	return join + "When you need the person's decision or help, post one clear question beginning with @You in Project channel and wait for the reply with chorus watch. Ask the person there rather than using a terminal prompt. " +
+		roleInstructions(role.Role)
 }
 
 // roleInstructions owns the fixed product instructions of each role.

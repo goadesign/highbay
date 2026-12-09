@@ -30,8 +30,10 @@ import (
 // teamServiceFixture stands in for the project's team owner. It records each
 // call in order and reaches no terminal, Chorus server or other process.
 type teamServiceFixture struct {
-	mu       sync.Mutex
-	snapshot genhighbay.TeamSnapshot
+	mu                       sync.Mutex
+	snapshot                 genhighbay.TeamSnapshot
+	channelRequests          []*genhighbay.WorkspaceAgentRequest
+	channelHistoryIncomplete bool
 	// conversation is what ReadConversation returns; an empty team, channel or
 	// Chorus status is filled in like the snapshot's.
 	conversation genhighbay.TeamConversation
@@ -115,6 +117,15 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 		copy.DismissedNotices = []string{}
 	}
 	return &copy, nil
+}
+
+// ReadWorkspaceTeam reads the same team and the fixture's channel requests.
+func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTeam, error) {
+	snapshot, err := f.ReadTeam(ctx)
+	return WorkspaceTeam{
+		Snapshot: snapshot, ChannelRequests: f.channelRequests,
+		ChannelHistoryIncomplete: f.channelHistoryIncomplete,
+	}, err
 }
 
 // ReadConversation returns a copied conversation and records the read.

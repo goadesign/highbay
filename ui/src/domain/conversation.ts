@@ -127,6 +127,7 @@ export function messageAddressesYou(message: TeamMessage): boolean {
 export interface UnansweredMessageContext {
   readonly message: TeamMessage;
   readonly quotedParent?: TeamMessage;
+  readonly needsAcknowledgement?: boolean;
 }
 
 // latestUnansweredMessageForYouWithContext returns the most recent agent
