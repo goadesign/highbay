@@ -167,29 +167,31 @@ export function DecisionStepper({
     [snapshot, activeItem, selectedOption],
   );
 
-  // Left/Right arrow navigation across step pills when focus is outside text inputs.
-  useEffect(() => {
-    if (unanswered.length < 2) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (disabled || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target;
-      if (target instanceof HTMLElement &&
-        (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.getAttribute("role") === "radio" || target.isContentEditable)) {
-        return;
-      }
-      const idx = unanswered.findIndex((item) => item.key === activeKey);
-      if (idx < 0) return;
-      if (event.key === "ArrowRight" && idx + 1 < unanswered.length) {
-        event.preventDefault();
-        onSelectKey(unanswered[idx + 1].key, focusedKey !== undefined);
-      } else if (event.key === "ArrowLeft" && idx > 0) {
-        event.preventDefault();
-        onSelectKey(unanswered[idx - 1].key, focusedKey !== undefined);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [unanswered, activeKey, disabled, focusedKey, onSelectKey]);
+  // Scope Left/Right arrow navigation strictly to events inside the stepper
+  // while no modal/sheet dialog, text input, radio group, or dock/terminal owns focus.
+  const handleStepperKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (disabled || unanswered.length < 2 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (typeof document !== "undefined" && document.querySelector("dialog[open]") !== null) return;
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+      (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.getAttribute("role") === "radio" ||
+        target.isContentEditable ||
+        target.closest("dialog, .ui-dock, .xterm, .quick-message-popover, [role='dialog'], [role='listbox'], [role='menu'], [role='combobox']") !== null)) {
+      return;
+    }
+    const idx = unanswered.findIndex((item) => item.key === activeKey);
+    if (idx < 0) return;
+    if (event.key === "ArrowRight" && idx + 1 < unanswered.length) {
+      event.preventDefault();
+      onSelectKey(unanswered[idx + 1].key, focusedKey !== undefined);
+    } else if (event.key === "ArrowLeft" && idx > 0) {
+      event.preventDefault();
+      onSelectKey(unanswered[idx - 1].key, focusedKey !== undefined);
+    }
+  };
 
   if (activeItem === undefined) {
     return (
@@ -259,7 +261,7 @@ export function DecisionStepper({
   const cardProgress = showStepperBar ? undefined : progress;
 
   return (
-    <section className="decision-stepper" aria-label="Design questions">
+    <section className="decision-stepper" aria-label="Design questions" onKeyDown={handleStepperKeyDown}>
       {showStepperBar ? (
         <div className="decision-stepper-bar" role="group" aria-label="Questions">
           {pillList.map((item, idx) => {

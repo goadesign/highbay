@@ -43,7 +43,7 @@ interface ProposalViewProps {
   onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
   onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean, nextDecision?: string) => void;
-  onAnswerBatch?: (batch: StagedDecisionBatch) => void;
+  onAnswerBatch: (batch: StagedDecisionBatch) => void;
   onDefer?: () => void;
   replacingBuild: boolean;
   onDecline?: () => void;
@@ -191,24 +191,6 @@ export function ProposalView({
       />
     );
   }
-
-  const handleBatchSubmit = (batch: StagedDecisionBatch) => {
-    if (onAnswerBatch !== undefined) {
-      onAnswerBatch(batch);
-      return;
-    }
-    if (batch.kind === "flow") {
-      const firstFlow = batch.submissions[0];
-      if (firstFlow !== undefined) {
-        onAnswer(firstFlow.decision_key, firstFlow.answer, true, undefined);
-      }
-      return;
-    }
-    const firstAmbiguity = Object.entries(batch.answers)[0];
-    if (firstAmbiguity !== undefined) {
-      onAnswer(firstAmbiguity[0], { type: "custom_answer", value: firstAmbiguity[1] }, false, undefined);
-    }
-  };
 
   const closePreview = () => {
     setPreviewOpen(false);
@@ -385,7 +367,7 @@ export function ProposalView({
             }}
             onDraftForKey={(_key, nextDraft) => onDraft(nextDraft)}
             onSingleAnswer={onAnswer}
-            onBatchAnswer={handleBatchSubmit}
+            onBatchAnswer={onAnswerBatch}
             onSkip={skipQuestion}
             onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined}
             onTogglePreview={() => previewOpen ? closePreview() : setPreviewOpen(true)}
@@ -505,7 +487,7 @@ export function ProposalView({
               }}
               onDraftForKey={(key, nextDraft) => setInlineDrafts((prev) => ({ ...prev, [key]: nextDraft }))}
               onSingleAnswer={onAnswer}
-              onBatchAnswer={handleBatchSubmit}
+              onBatchAnswer={onAnswerBatch}
               onTogglePreview={() => previewOpen ? closePreview() : setPreviewOpen(true)}
               previewTriggerRef={previewTriggerRef}
             />
