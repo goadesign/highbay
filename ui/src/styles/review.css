@@ -239,30 +239,6 @@
   margin-inline-start: auto;
 }
 
-.ui-design-diagram {
-  display: grid;
-  gap: var(--s2);
-  margin: 0;
-  min-inline-size: 0;
-}
-
-.ui-design-diagram-stage {
-  --mdl-accent: var(--accent);
-  --mdl-success: var(--success);
-  --mdl-warning: var(--warning);
-  --mdl-neutral: var(--muted);
-  --mdl-danger: var(--danger);
-  --mdl-surface: var(--surface);
-  --mdl-text: var(--text);
-  min-inline-size: 0;
-  block-size: clamp(260px, 46dvh, 560px);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
 /* Unanswered @You Stage Callout */
 .agent-you-callout {
   grid-column: 1 / -1;

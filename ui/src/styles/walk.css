@@ -292,7 +292,7 @@
 }
 
 .walk-diagram-body .ui-design-diagram-stage {
-  block-size: clamp(320px, 66dvh, 720px);
+  block-size: max(420px, calc(100dvh - var(--topbar-h) - 180px));
 }
 
 .walk-pane-link {

@@ -25,9 +25,9 @@ opened a view expecting that result.
 - Remove directories that only wrap another directory in `src/`. Use
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
-  `tokens.css`, `primitives.css`, `controls.css`, `review.css`, `frame.css`,
-  `overview.css`, `walk.css`, `delivery.css`, `verdict.css`, `team.css`,
-  `models.css`), with each stylesheet kept under 750 lines and imported with an
+  `tokens.css`, `primitives.css`, `controls.css`, `review.css`, `diagram.css`,
+  `frame.css`, `overview.css`, `walk.css`, `delivery.css`, `verdict.css`,
+  `team.css`, `models.css`), with each stylesheet kept under 750 lines and imported with an
   explicit `layer(...)` in `index.css`. Port design board tokens and shared
   styles directly into these sheets rather than approximating styles per page.
   Define colors in `tokens.css`, and select a palette with the browser theme or

@@ -3032,3 +3032,232 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   assert.equal(ctrl.state.output.text, "other-check\n");
   assert.equal(ctrl.state.output.nextCursor, undefined);
 });
+
+test("Wave 1 diagram legend, compact mode, terminal top bar, and clickable auto-advancing answers", () => {
+  const entry = `
+    export { DesignDiagram } from "./src/ui/design-diagram.tsx";
+    export { TerminalPane } from "./src/ui/terminal.tsx";
+    export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
+    export { default as React } from "react";
+    export { renderToStaticMarkup } from "react-dom/server";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "wave1-test.tsx" },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react-dom", "react-dom/server", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const ReactMod = localRequire("react");
+  const testRequire = (id) => {
+    if (id === "@goadesign/model-viewer") {
+      return {
+        ModelViewer: ReactMod.forwardRef((props, _ref) =>
+          ReactMod.createElement("div", {
+            className: "mdl-viewer",
+            "data-stub-name-only": String(Boolean(props.nameOnly)),
+            "data-stub-view": props.viewKey,
+          })
+        ),
+      };
+    }
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return localRequire(id);
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: testRequire,
+    console,
+    URL,
+    URLSearchParams,
+    Intl,
+  });
+  const { DesignDiagram, TerminalPane, ProposalView, React, renderToStaticMarkup } = module.exports;
+
+  // 1. Diagram legend shows only visible roles/edges/marks; embedded sets data-model-compact; sequence omits legend.
+  const model = JSON.stringify({
+    name: "Dispatch",
+    model: {
+      people: [{
+        id: "p1", key: "operator", name: "Operator", tags: "Element,Person",
+        relationships: [{ id: "r1", key: "call_api", sourceId: "p1", destinationId: "c1", tags: "Relationship" }],
+      }],
+      softwareSystems: [
+        { id: "ext1", key: "billing", name: "Billing", tags: "Element,Software System,External" },
+        {
+          id: "sys1", key: "dispatch", name: "Dispatch", tags: "Element,Software System",
+          containers: [
+            {
+              id: "c1", key: "api", name: "API", tags: "Element,Container",
+              relationships: [
+                { id: "r2", key: "pub_ev", sourceId: "c1", destinationId: "c3", tags: "Relationship,Async" },
+              ],
+            },
+            { id: "c2", key: "db", name: "Jobs DB", tags: "Element,Container,State store" },
+            { id: "c3", key: "events", name: "Job Events", tags: "Element,Container,Event stream" },
+          ],
+        },
+      ],
+    },
+    views: {
+      containerViews: [{
+        key: "services",
+        title: "Services",
+        softwareSystemId: "sys1",
+        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "ext1" }],
+        relationships: [{ id: "r1" }, { id: "r2" }],
+      }],
+    },
+  });
+  const snapshotBase = {
+    model_json: model,
+    service_contracts: [],
+    subject_kind: "proposal",
+    change_id: "chg-1",
+    request_revision: "rev-1",
+  };
+  const addr = (design) => ({ kind: "project-design", design });
+  const fullHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Whole system",
+    viewKey: "services",
+    snapshot: snapshotBase,
+    diffMarks: { api: "added", db: "changed" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(fullHtml.includes('class="model-legend"'), "spatial diagram must render Diagram key legend");
+  assert.ok(fullHtml.includes('data-diagram-full="true"'), "full Architecture diagram must set data-diagram-full");
+  assert.ok(fullHtml.includes(">Person<"), "legend must include visible Person role");
+  assert.ok(fullHtml.includes(">Service<"), "legend must include visible Service role");
+  assert.ok(fullHtml.includes(">State store<"), "legend must include visible State store role");
+  assert.ok(fullHtml.includes(">Event stream<"), "legend must include visible Event stream role");
+  assert.ok(fullHtml.includes(">Outside system<"), "legend must include visible Outside system role");
+  assert.equal(fullHtml.includes(">This system<"), false, "legend must omit Software System when not drawn in view");
+  assert.ok(fullHtml.includes(">Calls<"), "legend must include sync Calls arrow");
+  assert.ok(fullHtml.includes(">Publishes or subscribes<"), "legend must include async arrow");
+  assert.ok(fullHtml.includes("+ Added"), "legend must include visible Added diff mark");
+  assert.ok(fullHtml.includes("~ Changed"), "legend must include visible Changed diff mark");
+  assert.equal(fullHtml.includes("Removed"), false, "legend must omit absent Removed diff mark");
+
+  const embeddedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Preview",
+    viewKey: "services",
+    embedded: true,
+    snapshot: snapshotBase,
+    diffMarks: { api: "added" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(embeddedHtml.includes('data-model-compact="true"'), "embedded diagram must set data-model-compact for non-bold titles");
+  assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
+  assert.equal(embeddedHtml.includes(">Calls<"), false, "embedded preview legend omits arrow entries");
+
+  const seqHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Sequence",
+    viewKey: "services",
+    presentation: "sequence",
+    snapshot: snapshotBase,
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.equal(seqHtml.includes('class="model-legend"'), false, "sequence diagram must omit spatial legend");
+
+  // 2. TerminalPane renders escape hint inside its single top label bar with no duplicate Close button.
+  const termHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
+    role: "guide",
+    roleState: {
+      role: "guide",
+      handle: "guide-1",
+      state: "working",
+      attention: "none",
+      assignment: "read",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+    changes: [],
+    autoFocus: false,
+    restartSeq: 0,
+    disabled: false,
+    restarting: false,
+    showPaneLabel: true,
+    labelledByTab: false,
+    showEscapeHint: true,
+    onConsumeAutoFocus: () => {},
+    onCreateTicket: async () => ({ ok: false, message: "unused" }),
+    onFocusEscape: () => {},
+  }));
+  assert.ok(termHtml.includes('class="highbay-terminal-pane-label"'));
+  assert.ok(termHtml.includes('class="terminal-escape-hint"'), "escape hint must live inside terminal pane label");
+  assert.equal(termHtml.includes("Close terminal"), false, "terminal pane must not duplicate dock close button");
+
+  // 3. ProposalView renders clickable Answer buttons (not static Badges) in Design questions.
+  const proposalSnapshot = {
+    ...snapshotBase,
+    compared_with: "none",
+    stale: false,
+    refresh_state: "succeeded",
+    layout_json: "{}",
+    baseline_layout_dirty: false,
+    system_context_views: [],
+    services_views: [],
+    proposal_flow_keys: [],
+    diagnostics: [],
+    based_on: [],
+    agreed_predecessors: [],
+    defects_to_recheck: [],
+    skeptic_status: "pending",
+    skeptic_findings: [],
+    agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
+    areas: [],
+    decisions: [
+      { key: "q1", prompt: "First question?", architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true }] },
+      { key: "q2", prompt: "Second question?", architect_view: "Why 2", options: [{ label: "No", no_structural_change: true }] },
+    ],
+    decision_answers: [],
+    changes: [],
+    flows: [],
+    trace_ticks: [],
+    design_docs: { files: [], markdown_files: {} },
+    goa_sources: [],
+    story_sources: [],
+  };
+  const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    changeID: "chg-1",
+    revision: { change_id: "chg-1", summary: "Proposal summary", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
+    snapshot: proposalSnapshot,
+    decisionKey: undefined,
+    questionsToAnswer: new Set(["q1", "q2"]),
+    original: React.createElement("p", null, "Request"),
+    disabled: false,
+    error: null,
+    draft: { choice: "Yes", custom: "" },
+    activeNote: null,
+    sendingNote: false,
+    onDraft: () => {},
+    agreement: {
+      state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
+      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+    },
+    walkFlows: [],
+    onWalk: () => {},
+    designAddress: addr,
+    onNavigate: () => {},
+    onDecision: () => {},
+    onAnswer: () => {},
+    replacingBuild: false,
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+  }));
+  const rowStart = proposalHtml.indexOf('class="proposal-question-row"');
+  assert.ok(rowStart >= 0, "expected proposal-question-row");
+  const rowSlice = proposalHtml.slice(rowStart, rowStart + 400);
+  assert.ok(rowSlice.includes('<button') && rowSlice.includes('>Answer</button>'), "Answer control must be a clickable button");
+  assert.equal(rowSlice.includes('class="ui-badge"'), false, "Answer control must not be a static unclickable Badge");
+});

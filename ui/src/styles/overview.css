@@ -38,22 +38,20 @@
 
 .proposal-question-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s3);
 }
 .proposal-question-row > .ui-link-button {
   font-weight: 550;
   line-height: 1.48;
+  text-align: start;
 }
-.proposal-question-row > .ui-badge {
+.proposal-question-row > .ui-button {
   flex: none;
-  margin-block-start: 2px;
-}
-@media (max-width: 420px) {
-  .proposal-question-row > .ui-badge {
-    display: none;
-  }
+  min-block-size: 30px;
+  padding-inline: 12px;
+  font-size: 13px;
 }
 
 /* Walk-ready Proposal Header & Split (ported from DDD overview.css + walk.css) */
@@ -98,10 +96,6 @@
 
 .proposal-preview:not(:has(> .overview-pane)) {
   grid-template-columns: minmax(0, 760px);
-}
-
-.proposal-preview .ui-design-diagram-stage {
-  block-size: clamp(260px, 42dvh, 420px);
 }
 
 .walk-ready-main {
@@ -240,6 +234,10 @@
 .inspect-page {
   margin-inline: auto;
   inline-size: min(100%, 1520px);
+}
+
+.inspect-page:has([data-diagram-full="true"]) {
+  inline-size: 100%;
 }
 
 .inspect-header {
@@ -598,9 +596,6 @@
   border-radius: var(--r-md);
   background: var(--surface-2);
 }
-
-.ui-diagram-selection { padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-.ui-diagram-selection h3 { margin: 0; }
 
 @media (max-width: 1080px) {
   .overview-proposal-head,

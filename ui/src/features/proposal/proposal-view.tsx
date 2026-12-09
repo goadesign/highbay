@@ -1,7 +1,7 @@
 // The proposal shows the evaluated design and keeps each action tied to the revision the person reads.
 import React, { useState } from "react";
 import {
-  Badge, Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, QuestionCard, RowRequest, StageLead, StageRail, WorkspaceLink, WorkspaceStage, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
@@ -37,7 +37,7 @@ interface ProposalViewProps {
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
-  onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean) => void;
+  onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean, nextDecision?: string) => void;
   onDefer?: () => void;
   replacingBuild: boolean;
   onDecline?: () => void;
@@ -104,6 +104,9 @@ export function ProposalView({
   const questionProgress = totalQuestionIndex >= 0 && questions.length > 1
     ? { position: totalQuestionIndex + 1, count: questions.length } : undefined;
   const skipQuestion = questionIndex < 0 ? undefined : () => onDecision(unanswered[questionIndex + 1]?.key);
+  const nextAfterAnswer = questionIndex < 0
+    ? undefined
+    : (unanswered[questionIndex + 1] ?? unanswered.find((item) => item.key !== decisionKey))?.key;
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
     step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),
   ));
@@ -300,13 +303,13 @@ export function ProposalView({
                 label, detail: summary ?? commitment, inDraft: no_structural_change,
               }))}
               progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
-              onAnswer={(answer) => onAnswer(decision.key, answer, true)}
+              onAnswer={(answer) => onAnswer(decision.key, answer, true, nextAfterAnswer)}
               onSkip={skipQuestion} onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined} />
           ) : ambiguity !== undefined ? (
             <QuestionCard key={ambiguity.id} question={ambiguity.question} explanation={ambiguity.explanation}
               options={ambiguity.options.map((label) => ({ label, inDraft: ambiguity.draft_option === label }))}
               progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
-              onAnswer={(answer) => onAnswer(ambiguity.id, answer, false)}
+              onAnswer={(answer) => onAnswer(ambiguity.id, answer, false, nextAfterAnswer)}
               onSkip={skipQuestion} onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined} />
           ) : (
             <>
@@ -423,7 +426,7 @@ export function ProposalView({
                 <LedgerRow key={item.key} index={index + 1}>
                   <div className="proposal-question-row">
                     <LinkButton variant="quiet" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
-                    <Badge variant="accent">Answer</Badge>
+                    <Button variant="secondary" disabled={disabled} onClick={() => onDecision(item.key)}>Answer</Button>
                   </div>
                 </LedgerRow>
               ))}

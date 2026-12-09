@@ -201,40 +201,42 @@ export function ProjectChannel({
     });
   }
 
+  const terminalRoles = team === null ? [] : roles.filter((role) => role.has_terminal);
   return (
     <div className="workspace-channel">
-      <div className="channel-intro">
-        <p className="channel-subtitle">Where your agents coordinate</p>
-        {team === null || roles.every((role) => !role.has_terminal) ? null : (
-          <ul className="workspace-channel-agents" aria-label="Agent terminals">
-            {roles.filter((role) => role.has_terminal).map((role) => {
-              const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-              return (
-                <li key={role.handle}>
-                  <Button variant="ghost" onClick={() => onTerminal(role)}
-                    title={`Open ${ROLE_TITLES[role.role]} terminal`}>
-                    <RoleAvatar role={role.role} />
-                    {title}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {!following ? (
-          <div className="channel-jump">
-            <Button variant="secondary" onClick={() => {
-              const pane = scroller.current;
-              if (pane !== null) pane.scrollTop = pane.scrollHeight;
-              setFollowing(true);
-              setSeenID(latest);
-              setFirstVisibleID(null);
-            }}>
-              Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      {terminalRoles.length === 0 && following ? null : (
+        <div className="channel-intro">
+          {terminalRoles.length === 0 ? null : (
+            <ul className="workspace-channel-agents" aria-label="Agent terminals">
+              {terminalRoles.map((role) => {
+                const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
+                return (
+                  <li key={role.handle}>
+                    <Button variant="ghost" onClick={() => onTerminal(role)}
+                      title={`Open ${ROLE_TITLES[role.role]} terminal`}>
+                      <RoleAvatar role={role.role} />
+                      {title}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!following ? (
+            <div className="channel-jump">
+              <Button variant="secondary" onClick={() => {
+                const pane = scroller.current;
+                if (pane !== null) pane.scrollTop = pane.scrollHeight;
+                setFollowing(true);
+                setSeenID(latest);
+                setFirstVisibleID(null);
+              }}>
+                Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
       {readError === null ? null : (
         <div className="channel-offline" role="status">
           {readError} <Button variant="ghost" onClick={onRefresh}>Retry</Button>

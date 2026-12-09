@@ -28,6 +28,61 @@ type (
 		edges    map[string]bool
 		systemID string
 	}
+
+	// defaultDiagramRole pairs a Model element tag with Highbay's default light
+	// palette and C4 shape when the author did not supply a custom ElementStyle.
+	defaultDiagramRole struct {
+		tag        string
+		shape      mdl.ShapeKind
+		background string
+		color      string
+		stroke     string
+	}
+
+	// defaultDiagramRelation pairs a Model relationship tag with Highbay's
+	// default light stroke color and line style.
+	defaultDiagramRelation struct {
+		tag    string
+		color  string
+		dashed bool
+	}
+)
+
+var (
+	// defaultDiagramRoles defines the C4 role colors and shapes applied to
+	// untagged or unstyled Studio diagrams and exported SVGs.
+	defaultDiagramRoles = []defaultDiagramRole{
+		{tag: "Software System", shape: mdl.ShapeRoundedBox, background: "#dfeaff", color: "#172554", stroke: "#2f64c8"},
+		{tag: "Container", shape: mdl.ShapeRoundedBox, background: "#eff5ff", color: "#0f172a", stroke: "#4f7bd9"},
+		{tag: "External", shape: mdl.ShapeBox, background: "#f1f5f9", color: "#334155", stroke: "#6e7f96"},
+		{tag: "Person", shape: mdl.ShapePerson, background: "#e6f4f1", color: "#0f2e2a", stroke: "#3d8b80"},
+		{tag: "State store", shape: mdl.ShapeCylinder, background: "#fbf2df", color: "#3b2106", stroke: "#b8791f"},
+		{tag: "Event stream", shape: mdl.ShapePipe, background: "#f2ebfc", color: "#27134a", stroke: "#7e5bef"},
+	}
+
+	// defaultDiagramRelations defines the synchronous and asynchronous arrow
+	// styles applied when a Model design declares no custom RelationshipStyle.
+	defaultDiagramRelations = []defaultDiagramRelation{
+		{tag: "Relationship", color: "#5b6b82", dashed: false},
+		{tag: "Async", color: "#6d52b8", dashed: true},
+	}
+
+	// eventStreamTokens identify non-service containers that represent streams,
+	// brokers, or queues when the author did not apply an explicit role tag.
+	eventStreamTokens = []string{
+		"stream", "streams", "queue", "queues", "topic", "topics", "broker",
+		"bus", "kafka", "nats", "pulse", "rabbitmq", "pubsub", "sqs", "kinesis",
+	}
+
+	// stateStoreTokens identify non-service containers that represent databases,
+	// caches, or durable stores when the author did not apply an explicit role tag.
+	stateStoreTokens = []string{
+		"store", "storage", "database", "databases", "postgres", "postgresql",
+		"mysql", "mariadb", "sqlite", "redis", "mongo", "mongodb", "dynamo",
+		"dynamodb", "cassandra", "cockroach", "clickhouse", "firestore",
+		"spanner", "bucket", "cache", "ledger", "vault", "history", "warehouse",
+		"blob", "db", "s3", "sql",
+	}
 )
 
 // PopulateStudioDiagramViews adds navigable views to the returned snapshot.
@@ -52,6 +107,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	if design.Views == nil || design.Model == nil {
 		return nil
 	}
+	styled := applyDefaultDiagramStyles(&design)
 	views := design.Views
 	authoredDynamicViews := len(views.DynamicViews)
 	for _, view := range views.ContextViews {
@@ -134,7 +190,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		}
 		snapshot.ProposalViewKey = &key
 	}
-	if snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews {
+	if !styled && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews {
 		return nil
 	}
 	encoded, err := json.Marshal(design)
@@ -143,6 +199,166 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	}
 	snapshot.ModelJSON = string(encoded)
 	return nil
+}
+
+// applyDefaultDiagramStyles attaches semantic role tags where the authored
+// Model left them implicit (External systems, State stores, Event streams, and
+// Async relationships) and appends Highbay's default C4 shapes and palette for
+// any tag the author did not explicitly style. Existing author tags and styles
+// are preserved unchanged.
+func applyDefaultDiagramStyles(design *mdl.Design) bool {
+	changed := false
+	enrichRelation := func(edge *mdl.Relationship) {
+		if edge == nil {
+			return
+		}
+		if ensureDiagramTag(&edge.Tags, "Relationship") {
+			changed = true
+		}
+		isAsync := edge.InteractionStyle == mdl.InteractionAsynchronous ||
+			len(edge.Publishes) > 0 || len(edge.Subscribes) > 0 ||
+			len(edge.Dispatches) > 0 || len(edge.Processes) > 0
+		if isAsync && ensureDiagramTag(&edge.Tags, "Async") {
+			changed = true
+		}
+	}
+	for _, person := range design.Model.People {
+		if ensureDiagramTag(&person.Tags, "Element") {
+			changed = true
+		}
+		if ensureDiagramTag(&person.Tags, "Person") {
+			changed = true
+		}
+		for _, edge := range person.Relationships {
+			enrichRelation(edge)
+		}
+	}
+	for _, system := range design.Model.Systems {
+		if ensureDiagramTag(&system.Tags, "Element") {
+			changed = true
+		}
+		if ensureDiagramTag(&system.Tags, "Software System") {
+			changed = true
+		}
+		if system.Location == mdl.LocationExternal && ensureDiagramTag(&system.Tags, "External") {
+			changed = true
+		}
+		for _, edge := range system.Relationships {
+			enrichRelation(edge)
+		}
+		for _, container := range system.Containers {
+			if ensureDiagramTag(&container.Tags, "Element") {
+				changed = true
+			}
+			if ensureDiagramTag(&container.Tags, "Container") {
+				changed = true
+			}
+			if container.ServiceName == "" &&
+				!hasAnyDiagramTag(container.Tags, "State store", "Event stream", "External") {
+				if matchesDiagramTokens(container.Technology, container.Name, eventStreamTokens) {
+					if ensureDiagramTag(&container.Tags, "Event stream") {
+						changed = true
+					}
+				} else if matchesDiagramTokens(container.Technology, container.Name, stateStoreTokens) {
+					if ensureDiagramTag(&container.Tags, "State store") {
+						changed = true
+					}
+				}
+			}
+			for _, edge := range container.Relationships {
+				enrichRelation(edge)
+			}
+			for _, component := range container.Components {
+				for _, edge := range component.Relationships {
+					enrichRelation(edge)
+				}
+			}
+		}
+	}
+	if design.Views.Styles == nil {
+		design.Views.Styles = &mdl.Styles{}
+	}
+	existingElements := make(map[string]bool, len(design.Views.Styles.Elements))
+	for _, style := range design.Views.Styles.Elements {
+		if style != nil && style.Tag != "" {
+			existingElements[style.Tag] = true
+		}
+	}
+	for _, role := range defaultDiagramRoles {
+		if existingElements[role.tag] {
+			continue
+		}
+		design.Views.Styles.Elements = append(design.Views.Styles.Elements, &mdl.ElementStyle{
+			Tag:        role.tag,
+			Shape:      role.shape,
+			Background: role.background,
+			Color:      role.color,
+			Stroke:     role.stroke,
+			Border:     mdl.BorderSolid,
+		})
+		changed = true
+	}
+	existingRelations := make(map[string]bool, len(design.Views.Styles.Relationships))
+	for _, style := range design.Views.Styles.Relationships {
+		if style != nil && style.Tag != "" {
+			existingRelations[style.Tag] = true
+		}
+	}
+	for _, rel := range defaultDiagramRelations {
+		if existingRelations[rel.tag] {
+			continue
+		}
+		thickness, width, dashed := 2, 100, rel.dashed
+		design.Views.Styles.Relationships = append(design.Views.Styles.Relationships, &mdl.RelationshipStyle{
+			Tag:       rel.tag,
+			Thickness: &thickness,
+			Width:     &width,
+			Dashed:    &dashed,
+			Routing:   mdl.RoutingOrthogonal,
+			Color:     rel.color,
+		})
+		changed = true
+	}
+	return changed
+}
+
+// ensureDiagramTag appends tag to a comma-separated Model tag list when absent.
+func ensureDiagramTag(tags *string, tag string) bool {
+	if hasAnyDiagramTag(*tags, tag) {
+		return false
+	}
+	if strings.TrimSpace(*tags) == "" {
+		*tags = tag
+		return true
+	}
+	*tags = *tags + "," + tag
+	return true
+}
+
+// hasAnyDiagramTag reports whether any candidate appears in a comma-separated tag list.
+func hasAnyDiagramTag(tags string, candidates ...string) bool {
+	for part := range strings.SplitSeq(tags, ",") {
+		trimmed := strings.TrimSpace(part)
+		if slices.Contains(candidates, trimmed) {
+			return true
+		}
+	}
+	return false
+}
+
+// matchesDiagramTokens checks whether any alphanumeric word in technology or
+// name matches one of the semantic tokens (case-insensitively).
+func matchesDiagramTokens(technology, name string, tokens []string) bool {
+	for _, text := range []string{technology, name} {
+		for word := range strings.FieldsFuncSeq(strings.ToLower(text), func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		}) {
+			if slices.Contains(tokens, word) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // exampleDiagramPath selects the trace named by an example's step values.
