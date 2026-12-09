@@ -573,7 +573,7 @@ func TestReadConversation(t *testing.T) {
 					{Seq: 1, Sender: user, Text: "@guide-1 Build refunds", SentAtMs: 10, Human: &isHuman, Model: &human},
 					{Seq: 2, Sender: "guide-1", Text: "Plan: refunds", ReplyTo: &replyTo, SentAtMs: 20, Model: &model},
 					{Seq: 3, Sender: teamName("highbay", record.ID), Text: "@builder-1 you have an unread assignment", SentAtMs: 40, Model: &service},
-					{Seq: 4, Sender: "helper", Text: "I can review", SentAtMs: 50, Model: &model},
+					{Seq: 4, Sender: "guest", Text: "I can review", SentAtMs: 50, Human: &isHuman, Model: &human},
 					{Seq: 5, Sender: "guide-1", Text: "Registration expired", SentAtMs: 60, Model: &model, Gone: new("expired")},
 					{Seq: 6, Sender: "builder-1", Text: "Left the channel", SentAtMs: 70, Model: &model, Gone: new("left")},
 					{Seq: 7, Sender: "guide-1", Text: "A service update", SentAtMs: 80, Human: &isService},
@@ -612,7 +612,7 @@ func TestReadConversation(t *testing.T) {
 			message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
 			message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, nil, 30),
 			message(channel, 3, teamName("highbay", record.ID), "service", &service, "@builder-1 you have an unread assignment", builderMention, nil, 40),
-			message(channel, 4, "helper", "peer", &model, "I can review", nil, nil, 50),
+			message(channel, 4, "guest", "peer", &human, "I can review", nil, nil, 50),
 			message(channel, 5, "guide-1", "service", &model, "Registration expired", nil, nil, 60),
 			message(channel, 6, "builder-1", "service", &model, "Left the channel", nil, nil, 70),
 			message(channel, 7, "guide-1", "peer", nil, "A service update", nil, nil, 80),
@@ -625,7 +625,7 @@ func TestReadConversation(t *testing.T) {
 	assert.Equal(t, []*genhighbay.TeamMessage{
 		message(channel, 1, user, "you", &human, "@guide-1 Build refunds", guideMention, nil, 10),
 		message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
-		message(channel, 4, "helper", "peer", &model, "I can review", nil, nil, 50),
+		message(channel, 4, "guest", "peer", &human, "I can review", nil, nil, 50),
 		message(channel, 7, "guide-1", "peer", nil, "A service update", nil, nil, 80),
 		message(channel, 8, "builder-1", "peer", &service, "Another service update", nil, nil, 90),
 	}, snapshot.RecentMessages, "Highbay and membership notices stay out of the channel preview")
