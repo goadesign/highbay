@@ -24,6 +24,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"goa.design/goa-ai/features/model/gateway"
 	"goa.design/goa-ai/runtime/agent/model"
 	"goa.design/goa-ai/runtime/agent/prompt"
@@ -120,6 +122,29 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	require.NoError(t, err)
 	opts.BuildCacheDir = testmodule.CompilerCache(t)
 	opts.Team = fixtureWorkflowTeam("operator@example.com")
+	// Startup cleanup removes the executor directory before the MCP call
+	// returns. Keep the control plane's redacted trace detail for failures.
+	spans := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	opts.TracerProvider = provider
+	t.Cleanup(func() {
+		assert.NoError(t, provider.Shutdown(context.Background()))
+		if !t.Failed() {
+			return
+		}
+		for _, span := range spans.Ended() {
+			if span.Name() != "controlplane.start_live_target" {
+				continue
+			}
+			for _, event := range span.Events() {
+				for _, attr := range event.Attributes {
+					if attr.Key == "executor_log_tail" {
+						t.Logf("Live target executor output\n%s", attr.Value.AsString())
+					}
+				}
+			}
+		}
+	})
 	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { closeRetaining(cp, opts.CardsDir, opts.RunsDir) })
