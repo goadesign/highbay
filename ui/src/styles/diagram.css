@@ -72,12 +72,90 @@
   block-size: max(460px, calc(100dvh - var(--topbar-h) - 275px));
 }
 
+.ui-diagram-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: var(--scrim);
+}
+
+.ui-design-diagram[data-maximized="true"] {
+  position: fixed;
+  inset: 16px;
+  inline-size: auto;
+  max-inline-size: none;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-lg);
+}
+
+.ui-design-diagram[data-maximized="true"] .ui-diagram-canvas {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-design-diagram[data-maximized="true"] .ui-design-diagram-stage,
+.ui-design-diagram[data-maximized="true"] .ui-design-diagram-stage[data-embedded="true"],
+.ui-design-diagram[data-maximized="true"] .ui-design-diagram-stage[data-diagram-full="true"],
+.ui-design-diagram[data-maximized="true"] .ui-design-diagram-stage[data-diagram-presentation="sequence"] {
+  flex: 1;
+  min-block-size: 0;
+  block-size: 100%;
+  max-block-size: none;
+  aspect-ratio: auto;
+}
+
+.ui-diagram-expand {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  z-index: 2;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.ui-diagram-expand .ui-button {
+  min-block-size: 32px;
+  min-inline-size: 32px;
+  padding: 0 6px;
+}
+
 /* Embedded previews follow the drawing's measured proportions without clipping tall diagrams. */
 .ui-design-diagram-stage[data-embedded="true"] {
   block-size: auto;
   aspect-ratio: clamp(1.25, calc(var(--diagram-aspect, 1.7) * 0.82), 2.4);
   min-block-size: 220px;
   max-block-size: min(56dvh, 480px);
+}
+
+/* Sequence diagrams grow vertically with their content rather than clamping to a landscape box. */
+.ui-design-diagram-stage[data-diagram-presentation="sequence"] {
+  aspect-ratio: auto;
+  block-size: clamp(320px, calc(var(--sequence-content-height) + 84px), 78dvh);
+  max-block-size: none;
+}
+
+.ui-design-diagram-stage[data-embedded="true"][data-diagram-presentation="sequence"] {
+  aspect-ratio: auto;
+  block-size: clamp(280px, calc(var(--sequence-content-height) + 84px), min(72dvh, 720px));
+  max-block-size: min(72dvh, 720px);
+}
+
+/* Center dot distinguishes "Show the whole diagram" from the Maximize button. */
+.ui-design-diagram-stage [class~="mdl-zoom-whole"]::after {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 :root[data-theme="dark"] .ui-design-diagram-stage {
@@ -170,7 +248,10 @@
 }
 
 .diagram-card-panel {
+  display: flex;
+  flex-direction: column;
   min-inline-size: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -185,10 +266,10 @@
 
 .diagram-card[data-diagram-card-presentation="architecture"] .diagram-card-panel {
   max-block-size: calc(100dvh - 170px);
-  overflow-y: auto;
 }
 
 .diagram-card-head {
+  flex: none;
   display: flex;
   align-items: start;
   justify-content: space-between;
@@ -229,7 +310,11 @@
 }
 
 .diagram-card-content {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
   display: grid;
+  align-content: start;
   gap: 11px;
   padding: 12px 14px;
   color: var(--text);
@@ -253,6 +338,56 @@
   display: grid;
   gap: 6px;
   padding-inline-start: 0;
+}
+
+.diagram-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.diagram-card-item-desc {
+  margin-block-start: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.diagram-card-inline-detail {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.diagram-card-more {
+  margin-block-start: 6px;
+  font-size: 13px;
+}
+
+.diagram-card-trace {
+  display: inline-flex;
+  align-items: center;
+  block-size: 18px;
+  padding-inline: 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font: 500 11px/1 var(--font);
+}
+
+.diagram-card-content .workspace-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.diagram-card-content .workspace-link:hover {
+  background: transparent;
+  color: var(--accent);
+}
+
+.diagram-card-content .workspace-link:has(.diagram-card-trace) {
+  text-decoration: none;
 }
 
 .diagram-card-content footer {
@@ -295,14 +430,8 @@
     inset: auto 0 0;
     z-index: 12;
     max-block-size: 46dvh;
-    overflow-y: auto;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: var(--shadow-lg);
-  }
-  .diagram-card-head {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
   }
 }
 
@@ -317,19 +446,28 @@
     pointer-events: none;
   }
   .diagram-card[data-diagram-card-floating="true"] .diagram-card-panel {
-    max-block-size: min(46dvh, 410px);
-    overflow-y: auto;
+    max-block-size: min(52dvh, 440px);
     box-shadow: var(--shadow-lg);
     pointer-events: auto;
+  }
+  .ui-design-diagram[data-maximized="true"] .diagram-card[data-diagram-card-floating="true"] .diagram-card-panel {
+    max-block-size: calc(100dvh - 210px);
   }
   .diagram-card[data-diagram-card-floating="true"][data-placement="below"] {
     position: static;
     inline-size: auto;
     margin-block-start: var(--s3);
   }
+  .diagram-card[data-diagram-card-floating="true"][data-placement="below"] .diagram-card-panel {
+    max-block-size: none;
+  }
 }
 
 @media (max-width: 600px) {
+  .ui-design-diagram[data-maximized="true"] {
+    inset: 8px;
+    padding: var(--s3);
+  }
   .ui-design-diagram-stage,
   .ui-design-diagram-stage[data-diagram-full="true"] {
     block-size: max(280px, 38dvh);
