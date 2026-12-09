@@ -212,6 +212,7 @@ function FittedDiagram({
           data-model-compact={compact ? "true" : undefined}
           data-embedded={embedded ? "true" : undefined}
           data-diagram-full={fullDiagram ? "true" : undefined}
+          data-diagram-presentation={props.presentation}
         >
           <ModelViewer {...props} modelJson={snapshot.model_json} key={mode} ref={viewer} icons={false} nameOnly={compact}
             selectedKey={selectedKey ?? null} onSelect={(key) => select(key ?? undefined)}

@@ -893,6 +893,55 @@ async function runDiagramExportScenario(dt, input, facts) {
     document.querySelector('.doc-paper').textContent.includes("Show that the item is unavailable.")`);
   if (flows.timed_out) throw new Error("The generated Flows document lost evaluated steps, examples or sequence pictures");
   await captureBriefScreens(tab, input.capture_directory, "design-document-flow-sequence");
+  await setViewport(tab, 390, 844, true);
+  const sections = "document.querySelector('.doc-outline-picker [role=combobox]')";
+  await evaluate(tab, `(${sections}).focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+  }, tab.sessionId);
+  const stockBranch = `Array.from(document.querySelectorAll('[role=option]'))
+    .find((option) => option.textContent.trim() === "Stock changed")`;
+  if ((await until(tab, stockBranch + " != null")).timed_out) throw new Error("The phone section picker did not list the branch");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  if ((await until(tab, `!document.querySelector('[role=listbox]') && document.activeElement === (${sections})`)).timed_out) {
+    throw new Error("Escape did not restore focus to the section picker");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+  }, tab.sessionId);
+  await until(tab, stockBranch + " != null");
+  await evaluate(tab, `(${stockBranch}).focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+  }, tab.sessionId);
+  const sectionOpened = await until(tab, `location.search.includes("section=stock-changed") && !document.querySelector('[role=listbox]')`);
+  if (sectionOpened.timed_out) throw new Error("The phone section picker did not open the addressed branch");
+  const sectionFocus = await evaluate(tab, `new Promise((resolve) => requestAnimationFrame(() =>
+    requestAnimationFrame(() => resolve(document.activeElement?.id))))`);
+  if (sectionFocus !== "design-section-stock-changed") throw new Error("The section picker restored focus after opening the heading");
+
+  await setViewport(tab, 320, 844, true);
+  await tab.dt.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: "dark" }],
+  }, tab.sessionId);
+  const contrast = await evaluate(tab, `(() => {
+    const stage = document.querySelector(".doc-diagram .ui-design-diagram-stage");
+    const label = stage.querySelector("g.edge > text[data-field=label]");
+    const luminance = (color) => {
+      const rgb = color.match(/[0-9]+/g).slice(0, 3).map(Number).map((byte) => {
+        const channel = byte / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    };
+    const fill = luminance(getComputedStyle(label).fill);
+    const background = luminance(getComputedStyle(stage).backgroundColor);
+    return { background, ratio: (Math.max(fill, background) + 0.05) / (Math.min(fill, background) + 0.05) };
+  })()`);
+  if (contrast.background > 0.1) throw new Error("The sequence contrast check did not use the dark theme");
+  if (contrast.ratio < 4.5) throw new Error("The dark sequence label contrast is " + contrast.ratio.toFixed(2) + ", below 4.5");
   await evaluate(tab, "document.querySelector('.doc-diagram a[href*=\"diagram=stock-recheck\"]').click(), true");
   if ((await until(tab, `new URL(location.href).searchParams.get("diagram") === "stock-recheck" &&
     document.querySelector('main[data-section="architecture"] .mdl-zoom') !== null`)).timed_out) {

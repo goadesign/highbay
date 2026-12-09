@@ -91,6 +91,10 @@
   color-scheme: inherit;
 }
 
+.ui-design-diagram-stage[data-diagram-presentation="sequence"] [class~="edge"] > text[data-field="label"] {
+  fill: var(--muted);
+}
+
 .ui-design-diagram-stage [class~="mdl-viewer"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

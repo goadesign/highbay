@@ -686,7 +686,7 @@ const applyFormat = async (word, label, expected) => {
   action.click();
   await until(() => editor.value.includes(expected), label + " did not format the selected text");
 };
-await applyFormat("Wrapped", "Bold", "**Wrapped**");
+await applyFormat("Wrapped ", "Bold", "**Wrapped** ");
 await applyFormat("overview", "Code", "\x60overview\x60");
 await applyFormat("cleanly", "Link", "[cleanly](https://)");
 page.close();

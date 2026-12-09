@@ -56,6 +56,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   const [outlineFilter, setOutlineFilter] = useState<{ file?: string; query: string }>({ query: "" });
   const lastMarkdownRef = useRef<{ file?: string; section?: string }>({});
   const article = useRef<HTMLElement | null>(null);
+  const openingSection = useRef(false);
   const docs = snapshot.design_docs;
   const goSource = position.format === "go";
   const sources = Object.keys(docs.source_files);
@@ -376,7 +377,15 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
                     { value: "", label: "Jump to a section", disabled: true },
                     ...matchingHeadings.map(({ id, label }) => ({ value: id, label })),
                   ]}
-                  onValueChange={(section) => onNavigate(view(file, section, position.format))} />
+                  onValueChange={(section) => {
+                    openingSection.current = true;
+                    onNavigate(view(file, section, position.format));
+                  }}
+                  onCloseAutoFocus={(event) => {
+                    if (!openingSection.current) return;
+                    openingSection.current = false;
+                    event.preventDefault();
+                  }} />
               </div>
             )}
             <div className="doc-outline-links">

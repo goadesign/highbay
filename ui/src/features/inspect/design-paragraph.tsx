@@ -24,6 +24,7 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
   const [selectionEnd, setSelectionEnd] = useState(words.length);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number>();
+  const selectedWords = words.slice(caret, selectionEnd);
   const reference = /(?:^|\s)@([^@\n]*)$/.exec(words.slice(0, caret));
   const mark = reference === null ? undefined : caret - reference[1].length - 1;
   const query = reference?.[1].toLowerCase().trim();
@@ -58,7 +59,12 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
   }
 
   function formatSelection(format: "bold" | "code" | "link") {
-    const chosen = words.slice(caret, selectionEnd);
+    // Markdown emphasis needs to touch the text it formats. Keep the exact
+    // spaces or line breaks selected around it on the outside.
+    const chosen = selectedWords.trim();
+    if (chosen === "") return;
+    const from = caret + selectedWords.indexOf(chosen);
+    const to = from + chosen.length;
     let formatted: string;
     let start: number;
     let end: number;
@@ -66,18 +72,18 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
       const label = chosen.replaceAll("\\", "\\\\").replaceAll("[", "\\[").replaceAll("]", "\\]");
       const target = "https://";
       formatted = `[${label}](${target})`;
-      start = caret + label.length + 3;
+      start = from + label.length + 3;
       end = start + target.length;
     } else {
       const fences = chosen.match(/`+/g) ?? [];
-      const ticks = "`".repeat(Math.max(0, ...fences.map((run) => run.length)) + 1);
+      const ticks = "`".repeat(fences.reduce((longest, run) => Math.max(longest, run.length), 0) + 1);
       const marker = format === "bold" ? "**" : ticks;
       const pad = format === "code" && (chosen.startsWith("`") || chosen.endsWith("`")) ? " " : "";
       formatted = marker + pad + chosen + pad + marker;
-      start = caret + marker.length + pad.length;
+      start = from + marker.length + pad.length;
       end = start + chosen.length;
     }
-    onChange(words.slice(0, caret) + formatted + words.slice(selectionEnd));
+    onChange(words.slice(0, from) + formatted + words.slice(to));
     setCaret(start);
     setSelectionEnd(end);
     window.requestAnimationFrame(() => {
@@ -124,7 +130,7 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
             setDismissed(mark);
           }
         }} />
-      {!disabled && selectionEnd > caret ? (
+      {!disabled && selectedWords.trim() !== "" ? (
         <div className="workspace-actions" role="group" aria-label="Format selected text" onMouseDown={(event) => event.preventDefault()}>
           <Button variant="ghost" onClick={() => formatSelection("bold")}>Bold</Button>
           <Button variant="ghost" onClick={() => formatSelection("code")}>Code</Button>
