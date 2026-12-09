@@ -48,10 +48,13 @@ export function WorkspaceBar({
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
-        <span className="workspace-mark" aria-hidden="true">H</span>
-        <WorkspaceLink address={{ kind: "project" }} title={project} onNavigate={onNavigate}>{project}</WorkspaceLink>
+        <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
+          current={address.kind === "project"} onNavigate={onNavigate}>
+          <span className="workspace-mark" aria-hidden="true">H</span>
+          <span className="workspace-project-name">{project}</span>
+        </WorkspaceLink>
         {address.kind === "needs-you" ? (
-          <><span className="workspace-separator" aria-hidden="true">/</span><strong className="workspace-location">Needs you</strong></>
+          <><span className="workspace-separator" data-location="true" aria-hidden="true">/</span><strong className="workspace-location">Needs you</strong></>
         ) : subject === undefined ? null : (
           <>
             <span className="workspace-separator" aria-hidden="true">/</span>
@@ -123,18 +126,21 @@ export function WorkspaceBar({
           </span>
         )}
         {pausedBuild === undefined ? null : <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>}
-        <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
-          current={address.kind === "needs-you"}
-          muted={reviewCount === 0 && !statusUnknown}
-          label={disconnected && reviewCount > 0 ? `Needs you, last known count ${reviewCount}`
-            : statusUnknown ? "Needs you, count unavailable" : undefined}>
-          Needs you
-          {reviewCount > 0 || statusUnknown ? (
-            <span className="workspace-count" data-dimmed={disconnected || statusUnknown}>
-              {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
-            </span>
-          ) : null}
-        </WorkspaceLink>
+        {reviewCount > 0 || statusUnknown || address.kind === "needs-you" ? (
+          <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
+            current={address.kind === "needs-you"}
+            attention={reviewCount > 0 && address.kind !== "needs-you"}
+            muted={reviewCount === 0 && !statusUnknown}
+            label={disconnected && reviewCount > 0 ? `Needs you, last known count ${reviewCount}`
+              : statusUnknown ? "Needs you, count unavailable" : undefined}>
+            Needs you
+            {reviewCount > 0 || statusUnknown ? (
+              <span className="workspace-count" data-dimmed={disconnected || statusUnknown}>
+                {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
+              </span>
+            ) : null}
+          </WorkspaceLink>
+        ) : null}
         {showAgents ? (
           <button
             className="workspace-crew"
@@ -169,10 +175,11 @@ export function WorkspaceBar({
   );
 }
 
-export function WorkspaceLink({ address, current, muted, label, title, variant, children, onNavigate }: {
+export function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate }: {
   address: WorkspaceAddress;
   current?: boolean | "step";
   muted?: boolean;
+  attention?: boolean;
   label?: string;
   title?: string;
   variant?: "primary" | "quiet" | "accent";
@@ -181,7 +188,7 @@ export function WorkspaceLink({ address, current, muted, label, title, variant, 
 }) {
   return (
     <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
-      data-muted={muted || undefined} title={title}
+      data-muted={muted || undefined} data-attention={attention || undefined} title={title}
       aria-current={current === true ? "page" : current || undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

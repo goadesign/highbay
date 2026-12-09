@@ -175,7 +175,10 @@ function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
 }
 
 // NeedsYou renders the same saved requests the workspace bar counts.
-export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onOpenAgent, onOpenChannel, onRetry }: {
+export function NeedsYou({
+  projectName, workspace, activeBuild, disconnected, onNavigate, onOpenAgent, onOpenChannel, onRetry,
+}: {
+  projectName: string;
   workspace: WorkspaceOverview;
   activeBuild?: { title: string; address: WorkspaceAddress; progress: string };
   disconnected: boolean;
@@ -197,6 +200,16 @@ export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onO
     : "these changes";
   return (
     <WorkspaceStage layout="project" view="needs-you">
+      <nav className="needs-you-nav" aria-label="Return to workspace">
+        <WorkspaceLink variant="quiet" address={{ kind: "project" }} onNavigate={onNavigate}>
+          ← Back to {projectName}
+        </WorkspaceLink>
+        {activeBuild === undefined ? null : (
+          <WorkspaceLink variant="accent" address={activeBuild.address} onNavigate={onNavigate}>
+            Open active build <Icon name="chevron" />
+          </WorkspaceLink>
+        )}
+      </nav>
       <h1>{heading}</h1>
       {count === 0 && unreadable.length > 0 ? (
         <p className="stage-subtitle">Nothing else needs you; {unreadableSubject} may have waiting items.</p>
