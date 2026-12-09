@@ -22,7 +22,6 @@ import (
 	"strings"
 	"time"
 
-	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -319,8 +318,10 @@ func newStudioAttemptID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
-// startStudioBuild saves and prepares the first target while the caller holds
-// the Builder turns and the test copy turn.
+// startStudioBuild validates fast pre-save invariants, records the first build
+// target as pending preparation, and launches server-owned async base synthesis,
+// working-copy creation, and worker startup so the browser transitions to Build
+// immediately while live setup steps stream.
 func (c *ControlPlane) startStudioBuild(
 	work, accepted context.Context,
 	span trace.Span,
@@ -334,10 +335,10 @@ func (c *ControlPlane) startStudioBuild(
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
 	source testSource,
-	changesFlows bool,
 	workspace, repo, prefix, base string,
 	number int,
 	releaseTurns func(),
+	takeFinish func() func(),
 ) (*genhighbay.BuildTargetProgress, error) {
 	lastAgreement := agreements[len(agreements)-1]
 	projectBranch, local, err := checkedOutBranch(work, repo)
@@ -347,68 +348,26 @@ func (c *ControlPlane) startStudioBuild(
 	if !local {
 		projectBranch = ""
 	}
-	g0Commit, affected, err := c.synthesizeBuildTargetBase(work, record.revisionInForce(), source, repo, prefix, base, number, 0, buildFile{})
+	unchanged, err := c.agreedDesignMatchesCommit(work, record.revisionInForce(), repo, prefix, base)
 	if err != nil {
-		return nil, recordBuildError(span, buildStartError(work, workspace, err), "synthesize build base")
+		return nil, recordBuildError(span, buildStartError(work, workspace, err), "compare agreed design with base commit")
 	}
-	roles, existingSuite, err := studioBuildRoles(work, source, affected, changesFlows, repo, prefix, g0Commit)
+	if unchanged {
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
+		))
+	}
+	observed, err := team.ReadTeam(work)
 	if err != nil {
-		return nil, recordBuildError(span, err, "select the build's tests")
+		return nil, recordBuildError(span, genhighbay.MakeUnavailable(err), "read team state")
 	}
-
-	slots, err := c.planStudioWorkerSlots(work, team, len(affected))
-	if err != nil {
-		return nil, recordBuildError(span, buildStartError(work, workspace, err), "plan Studio worker slots")
-	}
-
-	// Inspect target Builder slot copies and Tester copy before saving buildFile.
-	for i, sl := range slots {
-		role := testwriter.BuilderSlotRole(sl.Slot)
-		sliceBranch := testwriter.SliceBranch(number, affected[i])
-		_, _, inspectErr := testwriter.InspectCopy(work, workspace, role, sliceBranch)
-		if inspectErr != nil {
-			return nil, recordBuildError(span, buildStartError(work, workspace, inspectErr), "inspect slice builder copy")
-		}
-	}
-	if roles != buildRolesBuilderOnly {
-		_, _, err = testwriter.InspectCopy(
-			work, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(number),
-		)
-		if err != nil {
-			return nil, recordBuildError(span, buildStartError(work, workspace, err), "inspect test-writer copy")
-		}
+	if err := inspectInitialBuildCopies(work, workspace, source, number, len(record.systemEval.ServiceContracts), observed.MaxParallelBuilders); err != nil {
+		return nil, recordBuildError(span, buildStartError(work, workspace, err), "inspect build working copies")
 	}
 
 	attemptID, err := newStudioAttemptID()
 	if err != nil {
 		return nil, recordBuildError(span, err, "generate attempt ID")
-	}
-
-	testOnly := roles == buildRolesTestWriterOnly
-
-	sliceItems := make([]sliceAssignment, len(affected))
-	for i, svc := range affected {
-		if i < len(slots) {
-			sliceItems[i] = sliceAssignment{
-				ServiceKey:     svc,
-				State:          "active",
-				WorkerSlot:     slots[i].Slot,
-				WorkerHandle:   slots[i].Handle,
-				BaseGeneration: 0,
-			}
-		} else {
-			sliceItems[i] = sliceAssignment{
-				ServiceKey:     svc,
-				State:          "queued",
-				WorkerSlot:     -1,
-				BaseGeneration: 0,
-			}
-		}
-	}
-
-	assembled := ""
-	if testOnly {
-		assembled = g0Commit
 	}
 
 	var saveChoices func() error
@@ -470,18 +429,18 @@ func (c *ControlPlane) startStudioBuild(
 		RequestRevision: lastAgreement.RequestRevision,
 		StartedAt:       time.Now().UTC(),
 		Number:          number,
-		Targets: []publishedBuildTarget{{
+		Roles:           buildRolesBuilderAndTestWriter,
+		PendingTargets: []buildTargetTransition{{
 			buildTarget: buildTarget{
 				ID: attemptID, DesignCommit: rechecked.designCommit, ProjectCommit: base,
 				ProjectBranch: projectBranch, Cause: buildTargetAgreement,
 				Agreements: agreements,
 			},
-			BaseCommit: g0Commit, UsesExistingSuite: existingSuite,
+			PredecessorID: "",
 		}},
-		TargetSetup:        buildTargetSetup{State: "preparing"},
+		TargetSetup:        buildTargetSetup{State: "preparing", Step: "prepare_base"},
 		Base:               base,
 		MadeFrom:           *rechecked.madeFrom,
-		Roles:              roles,
 		Stories:            cloneStorySummaries(rechecked.stories),
 		DesignCommit:       rechecked.designCommit,
 		TestWriter:         testWriterAssignment{State: testsAssigned},
@@ -491,12 +450,8 @@ func (c *ControlPlane) startStudioBuild(
 		StudioBuild:        true,
 		AttemptID:          attemptID,
 		BaseGeneration:     0,
-		BaseCommits:        map[int]string{0: g0Commit},
+		BaseCommits:        map[int]string{},
 		DesignDeps:         maps.Clone(rechecked.designDeps),
-		WorkerSlots:        slots,
-		Slices:             sliceItems,
-		AssembledCommit:    assembled,
-		TestWriterOnly:     testOnly,
 	}
 	if saveChoices != nil {
 		if err := saveChoices(); err != nil {
@@ -513,13 +468,99 @@ func (c *ControlPlane) startStudioBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "save Studio build")
 	}
-	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
-	if prepareErr != nil {
-		span.RecordError(prepareErr)
-		span.SetStatus(codes.Error, "prepare saved build target")
-	}
 	releaseTurns()
-	return c.startPreparedBuildWorkers(accepted, team, attemptID, prepareErr)
+	go c.prepareAcceptedTargets(accepted, takeFinish(), team)
+	return saved.targetProgress(observed), nil
+}
+
+// agreedDesignMatchesCommit performs a fast Git-object comparison to refuse
+// byte-identical no-op agreements synchronously without compiling or generating.
+func (c *ControlPlane) agreedDesignMatchesCommit(
+	ctx context.Context, revision storedRevision, repo, prefix, commit string,
+) (bool, error) {
+	agreedFiles, err := c.cards.readDesignCommit(ctx, revision.designCommit)
+	if err != nil {
+		return false, fmt.Errorf("read the agreed design: %w", err)
+	}
+	authored, _ := splitAuthoredAndManifests(agreedFiles)
+	if len(authored) == 0 {
+		return false, nil
+	}
+	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(prefix, "\\", "/")), "/")
+	if cleanPrefix == "." {
+		cleanPrefix = ""
+	}
+	args := []string{"ls-tree", "-r", "-z", commit}
+	if cleanPrefix != "" {
+		args = append(args, "--", cleanPrefix)
+	}
+	out, err := runGitRead(ctx, repo, args...)
+	if err != nil {
+		return false, fmt.Errorf("list committed design files at %s: %w", commit, err)
+	}
+	committedPaths := make(map[string]string)
+	for _, entry := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		if entry == "" {
+			continue
+		}
+		meta, treePath, ok := strings.Cut(entry, "\t")
+		if !ok {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) < 2 || fields[1] != "blob" {
+			continue
+		}
+		rel := treePath
+		if cleanPrefix != "" {
+			trimmed, has := strings.CutPrefix(treePath, cleanPrefix+"/")
+			if !has {
+				continue
+			}
+			rel = trimmed
+		}
+		if validProvenancePath(rel) {
+			committedPaths[rel] = treePath
+		}
+	}
+	if len(committedPaths) != len(authored) {
+		return false, nil
+	}
+	for rel, content := range authored {
+		treePath, exists := committedPaths[rel]
+		if !exists {
+			return false, nil
+		}
+		blob, found, err := readGitBlob(ctx, repo, commit, treePath)
+		if err != nil {
+			return false, err
+		}
+		if !found || string(blob) != content {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// inspectInitialBuildCopies performs fast pre-save working-copy folder and
+// branch conflict checks without synthesizing a base commit. Whenever the
+// cardinality rule (studioWorkerCount) guarantees a single sequential Builder
+// (slot 0), it checks slot 0 up front; parallel slots 1..N depend on which
+// services changed and are inspected in prepareTransitionFolders instead.
+func inspectInitialBuildCopies(
+	ctx context.Context, workspace string, source testSource, number, serviceCount, maxBuilders int,
+) error {
+	if studioWorkerCount(serviceCount, max(maxBuilders, 1)) == 1 {
+		if _, _, err := testwriter.InspectCopy(ctx, workspace, testwriter.BuilderSlotRole(0), testwriter.BuilderRole.Branch(number)); err != nil {
+			return err
+		}
+	}
+	if source != testSourceStoredEvaluator {
+		if _, _, err := testwriter.InspectCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(number)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // studioBuildRoles assigns a Tester when the project owns its suite and the

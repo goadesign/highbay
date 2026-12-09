@@ -52,10 +52,49 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
   });
 }
 
+// BuildSetupStepRow describes one ordered server-owned preparation phase.
+export interface BuildSetupStepRow {
+  key: "prepare_base" | "carry_work" | "prepare_workers" | "start_workers";
+  label: string;
+  status: "done" | "active" | "pending";
+}
+
+const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
+  prepare_base: "Generating service contracts and code",
+  carry_work: "Carrying checked services forward",
+  prepare_workers: "Preparing working copies",
+  start_workers: "Starting build agents",
+};
+
+// buildPreparationSteps projects the server's active BuildSetupPreparing step
+// into an ordered checklist so the Build screen streams live progress from
+// the first millisecond after Agree and build.
+export function buildPreparationSteps(target: BuildTargetProgress): readonly BuildSetupStepRow[] {
+  if (target.setup.progress.state !== "preparing") return [];
+  const steps: { key: BuildSetupStepRow["key"]; label: string }[] = [
+    { key: "prepare_base", label: "Generate service contracts and code" },
+  ];
+  if (target.previous_target !== undefined) {
+    steps.push({ key: "carry_work", label: "Carry checked service slices forward" });
+  }
+  steps.push(
+    { key: "prepare_workers", label: "Create isolated working copies" },
+    { key: "start_workers", label: "Start build agents" },
+  );
+  const current = target.setup.progress.step;
+  const activeIndex = steps.findIndex((item) => item.key === current);
+  return steps.map((item, index) => ({
+    ...item,
+    status: index < activeIndex ? "done" : index === activeIndex ? "active" : "pending",
+  }));
+}
+
 // buildHeading describes saved preparation and pause before reporting checked services.
 export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgress): string {
   if (target.paused) return "Build paused";
-  if (target.setup.progress.state === "preparing") return "Preparing the build";
+  if (target.setup.progress.state === "preparing") {
+    return preparingHeadings[target.setup.progress.step];
+  }
   if (target.setup.progress.state === "stopped") return "Build setup stopped";
   if (target.latest_run?.state === "running") return "Running tests against the assembled build";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";

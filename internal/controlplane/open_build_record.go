@@ -307,6 +307,13 @@ func validateStudioOpenBuild(saved buildFile) error {
 	if saved.AttemptID == "" || saved.BaseGeneration < 0 {
 		return errors.New("studio build requires attempt_id and non-negative base_generation")
 	}
+	if len(saved.Targets) == 0 && len(saved.PendingTargets) > 0 && saved.TargetSetup.State != "ready" {
+		if len(saved.BaseCommits) != 0 || saved.AssembledCommit != "" || saved.PendingBaseGen != nil ||
+			len(saved.Slices) != 0 || len(saved.WorkerSlots) != 0 || saved.TestWriterOnly {
+			return errors.New("preparing initial studio build must not carry published commits or slices")
+		}
+		return nil
+	}
 	if !commitIDPattern.MatchString(saved.BaseCommits[0]) || !commitIDPattern.MatchString(saved.BaseCommits[saved.BaseGeneration]) {
 		return errors.New("studio build requires valid base_commits for g0 and active base_generation")
 	}

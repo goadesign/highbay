@@ -110,7 +110,7 @@ func (c *ControlPlane) saveFreshBuild(
 	target.ID, target.Cause = id, buildTargetRebuild
 	saved.Targets = []publishedBuildTarget{target}
 	saved.PendingTargets = nil
-	saved.TargetSetup = buildTargetSetup{State: "preparing"}
+	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	saved.AttemptID, saved.Number, saved.StartedAt = id, number, time.Now().UTC()
 	saved.Paused, saved.ReplaceCopies = false, true
 	saved.BaseGeneration, saved.BaseCommits, saved.PendingBaseGen = 0, map[int]string{0: target.BaseCommit}, nil

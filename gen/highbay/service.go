@@ -1301,8 +1301,11 @@ type BuildPassedTests struct {
 	Branch string
 }
 
-// Highbay is generating the target base, carrying work, or preparing roles.
+// Highbay is generating the target base, carrying work, preparing working
+// copies, or starting workers.
 type BuildSetupPreparing struct {
+	// Preparation stage currently running.
+	Step string
 }
 
 // The generated base and the roles' working copies are ready.
@@ -1933,11 +1936,9 @@ type CheckOutputPage struct {
 type CheckProjectResult struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID string
-	// True only when go test ./... exited 0 in every module.
-	Passed bool
-	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
-	Message string
+	// Either completed with the final pass/fail verdict, or running while the
+	// server-owned check continues in the background.
+	Outcome ProjectCheckOutcome
 }
 
 // ConfigureModelPayload is the payload type of the highbay service
@@ -3050,6 +3051,23 @@ type ProgressStep struct {
 	// Optional short note describing the current observation or what this step is
 	// waiting on.
 	Detail *string
+}
+
+// Finished verdict once every checked Go module compiled and ran its tests.
+type ProjectCheckCompleted struct {
+	// True when go test ./... exited 0 in every checked module.
+	Passed bool
+	// At most 16 KiB: the modules tested, the first failure and the end of its
+	// output, and how to read the rest.
+	Message string
+}
+
+// Progress notice returned when a server-owned check_project run outlasts one
+// bounded wait.
+type ProjectCheckRunning struct {
+	// Guidance explaining that the check is still running on the server and that
+	// calling check_project again waits on the same operation.
+	Message string
 }
 
 // ProjectTeam is the result type of the highbay service start_team_agents
@@ -7675,6 +7693,8 @@ func validatejsonBuildPassedTransport(value *jsonBuildPassedTransport) (err erro
 
 // jsonBuildSetupPreparingTransport stores JSON fields until they have been validated.
 type jsonBuildSetupPreparingTransport struct {
+	// Preparation stage currently running.
+	Step *string `json:"step"`
 }
 
 // validatejsonBuildSetupPreparingTransport checks decoded JSON before it becomes a service value.
@@ -7682,7 +7702,14 @@ func validatejsonBuildSetupPreparingTransport(value *jsonBuildSetupPreparingTran
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Step != nil {
+		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
 	return err
 }
 
@@ -7876,6 +7903,13 @@ func validatejsonBuildTargetSetupTransport(value *jsonBuildTargetSetupTransport)
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validatejsonBuildSetupPreparingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := value.Progress.AsStopped()
 				if actual != nil {
@@ -9298,11 +9332,9 @@ func validatejsonCheckOutputPageTransport(value *jsonCheckOutputPageTransport) (
 type jsonCheckProjectResultTransport struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `json:"op_id"`
-	// True only when go test ./... exited 0 in every module.
-	Passed *bool `json:"passed"`
-	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
-	Message *string `json:"message"`
+	// Either completed with the final pass/fail verdict, or running while the
+	// server-owned check continues in the background.
+	Outcome *jsonProjectCheckOutcomeTransport `json:"outcome"`
 }
 
 // validatejsonCheckProjectResultTransport checks decoded JSON before it becomes a service value.
@@ -9313,11 +9345,32 @@ func validatejsonCheckProjectResultTransport(value *jsonCheckProjectResultTransp
 	if value.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
-	if value.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
 	}
-	if value.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	if value.Outcome != nil {
+
+		if err2 := value.Outcome.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Outcome.Kind()) {
+			case "completed":
+				actual, _ := value.Outcome.AsCompleted()
+				if actual != nil {
+					if err2 := validatejsonProjectCheckCompletedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running":
+				actual, _ := value.Outcome.AsRunning()
+				if actual != nil {
+					if err2 := validatejsonProjectCheckRunningTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -12209,6 +12262,47 @@ func validatejsonProgressStepTransport(value *jsonProgressStepTransport) (err er
 		if utf8.RuneCountInString(*value.Detail) > 160 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
 		}
+	}
+	return err
+}
+
+// jsonProjectCheckCompletedTransport stores JSON fields until they have been validated.
+type jsonProjectCheckCompletedTransport struct {
+	// True when go test ./... exited 0 in every checked module.
+	Passed *bool `json:"passed"`
+	// At most 16 KiB: the modules tested, the first failure and the end of its
+	// output, and how to read the rest.
+	Message *string `json:"message"`
+}
+
+// validatejsonProjectCheckCompletedTransport checks decoded JSON before it becomes a service value.
+func validatejsonProjectCheckCompletedTransport(value *jsonProjectCheckCompletedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return err
+}
+
+// jsonProjectCheckRunningTransport stores JSON fields until they have been validated.
+type jsonProjectCheckRunningTransport struct {
+	// Guidance explaining that the check is still running on the server and that
+	// calling check_project again waits on the same operation.
+	Message *string `json:"message"`
+}
+
+// validatejsonProjectCheckRunningTransport checks decoded JSON before it becomes a service value.
+func validatejsonProjectCheckRunningTransport(value *jsonProjectCheckRunningTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	return err
 }
@@ -21491,6 +21585,14 @@ func validateBuildPassedTestsOriginal(value *BuildPassedTests) (err error) {
 	return err
 }
 
+// validateBuildSetupPreparingOriginal checks the original typed value before JSON conversion.
+func validateBuildSetupPreparingOriginal(value *BuildSetupPreparing) (err error) {
+	if !(value.Step == "prepare_base" || value.Step == "carry_work" || value.Step == "prepare_workers" || value.Step == "start_workers") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+	}
+	return err
+}
+
 // validateBuildTargetOriginal checks the original typed value before JSON conversion.
 func validateBuildTargetOriginal(value *BuildTarget) (err error) {
 	if value.Agreements == nil {
@@ -21596,6 +21698,13 @@ func validateBuildTargetSetupOriginal(value *BuildTargetSetup) (err error) {
 		err = goa.MergeErrors(err, err2)
 	} else {
 		switch string(value.Progress.Kind()) {
+		case "preparing":
+			actual, _ := value.Progress.AsPreparing()
+			if actual != nil {
+				if err2 := validateBuildSetupPreparingOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "stopped":
 			actual, _ := value.Progress.AsStopped()
 			if actual != nil {
@@ -23024,6 +23133,19 @@ func validateChangeRevisionRefOriginal(value *ChangeRevisionRef) (err error) {
 	if utf8.RuneCountInString(value.RequestRevision) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.request_revision", value.RequestRevision, utf8.RuneCountInString(value.RequestRevision), 1, true))
 	}
+	return err
+}
+
+// validateCheckProjectResultOriginal checks the original typed value before JSON conversion.
+func validateCheckProjectResultOriginal(value *CheckProjectResult) (err error) {
+	if value.Outcome.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "value"))
+	}
+
+	if err2 := value.Outcome.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	}
+
 	return err
 }
 
@@ -29619,6 +29741,171 @@ func (u *jsonModelEndpointTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonProjectCheckOutcomeTransport stores exactly one selected Goa OneOf branch.
+type jsonProjectCheckOutcomeTransport struct {
+	kind      jsonProjectCheckOutcomeTransportKind
+	Completed *jsonProjectCheckCompletedTransport
+	Running   *jsonProjectCheckRunningTransport
+}
+
+// jsonProjectCheckOutcomeTransportKind identifies the selected branch of jsonProjectCheckOutcomeTransport.
+type jsonProjectCheckOutcomeTransportKind string
+
+const (
+	jsonProjectCheckOutcomeTransportKindCompleted jsonProjectCheckOutcomeTransportKind = "completed"
+	jsonProjectCheckOutcomeTransportKindRunning   jsonProjectCheckOutcomeTransportKind = "running"
+)
+
+// Kind returns the selected branch.
+func (u jsonProjectCheckOutcomeTransport) Kind() jsonProjectCheckOutcomeTransportKind {
+	return u.kind
+}
+
+// newjsonProjectCheckOutcomeTransportCompleted creates jsonProjectCheckOutcomeTransport with its completed branch selected.
+func newjsonProjectCheckOutcomeTransportCompleted(value *jsonProjectCheckCompletedTransport) jsonProjectCheckOutcomeTransport {
+	return jsonProjectCheckOutcomeTransport{kind: jsonProjectCheckOutcomeTransportKindCompleted, Completed: value}
+}
+
+// AsCompleted returns the completed branch when it is selected.
+func (u jsonProjectCheckOutcomeTransport) AsCompleted() (_ *jsonProjectCheckCompletedTransport, ok bool) {
+	if u.kind != jsonProjectCheckOutcomeTransportKindCompleted {
+		return
+	}
+	return u.Completed, true
+}
+
+// SetCompleted selects the completed branch.
+func (u *jsonProjectCheckOutcomeTransport) SetCompleted(value *jsonProjectCheckCompletedTransport) {
+	u.kind = jsonProjectCheckOutcomeTransportKindCompleted
+	u.Completed = value
+}
+
+// newjsonProjectCheckOutcomeTransportRunning creates jsonProjectCheckOutcomeTransport with its running branch selected.
+func newjsonProjectCheckOutcomeTransportRunning(value *jsonProjectCheckRunningTransport) jsonProjectCheckOutcomeTransport {
+	return jsonProjectCheckOutcomeTransport{kind: jsonProjectCheckOutcomeTransportKindRunning, Running: value}
+}
+
+// AsRunning returns the running branch when it is selected.
+func (u jsonProjectCheckOutcomeTransport) AsRunning() (_ *jsonProjectCheckRunningTransport, ok bool) {
+	if u.kind != jsonProjectCheckOutcomeTransportKindRunning {
+		return
+	}
+	return u.Running, true
+}
+
+// SetRunning selects the running branch.
+func (u *jsonProjectCheckOutcomeTransport) SetRunning(value *jsonProjectCheckRunningTransport) {
+	u.kind = jsonProjectCheckOutcomeTransportKindRunning
+	u.Running = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonProjectCheckOutcomeTransport) Validate() error {
+	switch u.kind {
+	case jsonProjectCheckOutcomeTransportKindCompleted:
+		if u.Completed == nil {
+			return goa.MissingFieldError("value", "jsonProjectCheckOutcomeTransport")
+		}
+		return nil
+	case jsonProjectCheckOutcomeTransportKindRunning:
+		if u.Running == nil {
+			return goa.MissingFieldError("value", "jsonProjectCheckOutcomeTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "jsonProjectCheckOutcomeTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonProjectCheckOutcomeTransportKindCompleted), string(jsonProjectCheckOutcomeTransportKindRunning)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonProjectCheckOutcomeTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonProjectCheckOutcomeTransportKindCompleted:
+		value = u.Completed
+	case jsonProjectCheckOutcomeTransportKindRunning:
+		value = u.Running
+	default:
+		return nil, fmt.Errorf("unexpected jsonProjectCheckOutcomeTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("jsonProjectCheckOutcomeTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonProjectCheckOutcomeTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "jsonProjectCheckOutcomeTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonProjectCheckOutcomeTransportKindCompleted):
+		var value *jsonProjectCheckCompletedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonProjectCheckOutcomeTransportKindCompleted
+		u.Completed = value
+	case string(jsonProjectCheckOutcomeTransportKindRunning):
+		var value *jsonProjectCheckRunningTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonProjectCheckOutcomeTransportKindRunning
+		u.Running = value
+	default:
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonProjectCheckOutcomeTransportKindCompleted), string(jsonProjectCheckOutcomeTransportKindRunning)})
+	}
+	return u.Validate()
+}
+
 // jsonRepairApprovalTransport stores exactly one selected Goa OneOf branch.
 type jsonRepairApprovalTransport struct {
 	kind        jsonRepairApprovalTransportKind
@@ -35146,9 +35433,14 @@ func EncodeBuildSetupPreparing(in *BuildSetupPreparing) ([]byte, error) {
 	if err := checkBuildSetupPreparingValue(in); err != nil {
 		return nil, fmt.Errorf("encode BuildSetupPreparing JSON: %w", err)
 	}
+	if err := validateBuildSetupPreparingOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BuildSetupPreparing value: %w", err)
+	}
 	var body *jsonBuildSetupPreparingTransport
 	{
-		body = &jsonBuildSetupPreparingTransport{}
+		body = &jsonBuildSetupPreparingTransport{
+			Step: &in.Step,
+		}
 	}
 	if err := validatejsonBuildSetupPreparingTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BuildSetupPreparing JSON: %w", err)
@@ -35167,6 +35459,9 @@ func ValidateBuildSetupPreparingValue(in *BuildSetupPreparing) error {
 	if err := checkBuildSetupPreparingValue(in); err != nil {
 		return fmt.Errorf("validate BuildSetupPreparing value: %w", err)
 	}
+	if err := validateBuildSetupPreparingOriginal(in); err != nil {
+		return fmt.Errorf("validate BuildSetupPreparing value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "BuildSetupPreparing")
@@ -35174,7 +35469,9 @@ func ValidateBuildSetupPreparingValue(in *BuildSetupPreparing) error {
 
 	var body *jsonBuildSetupPreparingTransport
 	{
-		body = &jsonBuildSetupPreparingTransport{}
+		body = &jsonBuildSetupPreparingTransport{
+			Step: &in.Step,
+		}
 	}
 	if err := validatejsonBuildSetupPreparingTransport(body); err != nil {
 		return fmt.Errorf("validate BuildSetupPreparing value: %w", err)
@@ -35207,7 +35504,9 @@ func DecodeBuildSetupPreparing(data []byte) (out *BuildSetupPreparing, err error
 		return out, fmt.Errorf("validate BuildSetupPreparing JSON: %w", err)
 	}
 	{
-		out = &BuildSetupPreparing{}
+		out = &BuildSetupPreparing{
+			Step: *body.Step,
+		}
 	}
 	return out, nil
 }
@@ -38866,13 +39165,36 @@ func EncodeCheckProjectResult(in *CheckProjectResult) ([]byte, error) {
 	if err := checkCheckProjectResultValue(in); err != nil {
 		return nil, fmt.Errorf("encode CheckProjectResult JSON: %w", err)
 	}
+	if err := validateCheckProjectResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CheckProjectResult value: %w", err)
+	}
 	var body *jsonCheckProjectResultTransport
 	{
 		body = &jsonCheckProjectResultTransport{
-			OpID:    &in.OpID,
-			Passed:  &in.Passed,
-			Message: &in.Message,
+			OpID: &in.OpID,
 		}
+		var outcomeValue jsonProjectCheckOutcomeTransport
+		switch string(in.Outcome.Kind()) {
+		case "completed":
+			actual, _ := in.Outcome.AsCompleted()
+			var obj *jsonProjectCheckCompletedTransport
+			if actual != nil {
+				obj = encodeProjectCheckCompletedToProjectCheckCompletedTransport(actual)
+			}
+			u := outcomeValue
+			u.SetCompleted((*jsonProjectCheckCompletedTransport)(obj))
+			outcomeValue = u
+		case "running":
+			actual, _ := in.Outcome.AsRunning()
+			var obj *jsonProjectCheckRunningTransport
+			if actual != nil {
+				obj = encodeProjectCheckRunningToProjectCheckRunningTransport(actual)
+			}
+			u := outcomeValue
+			u.SetRunning((*jsonProjectCheckRunningTransport)(obj))
+			outcomeValue = u
+		}
+		body.Outcome = &outcomeValue
 	}
 	if err := validatejsonCheckProjectResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate CheckProjectResult JSON: %w", err)
@@ -38891,6 +39213,9 @@ func ValidateCheckProjectResultValue(in *CheckProjectResult) error {
 	if err := checkCheckProjectResultValue(in); err != nil {
 		return fmt.Errorf("validate CheckProjectResult value: %w", err)
 	}
+	if err := validateCheckProjectResultOriginal(in); err != nil {
+		return fmt.Errorf("validate CheckProjectResult value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "CheckProjectResult")
@@ -38899,10 +39224,30 @@ func ValidateCheckProjectResultValue(in *CheckProjectResult) error {
 	var body *jsonCheckProjectResultTransport
 	{
 		body = &jsonCheckProjectResultTransport{
-			OpID:    &in.OpID,
-			Passed:  &in.Passed,
-			Message: &in.Message,
+			OpID: &in.OpID,
 		}
+		var outcomeValue jsonProjectCheckOutcomeTransport
+		switch string(in.Outcome.Kind()) {
+		case "completed":
+			actual, _ := in.Outcome.AsCompleted()
+			var obj *jsonProjectCheckCompletedTransport
+			if actual != nil {
+				obj = encodeProjectCheckCompletedToProjectCheckCompletedTransport(actual)
+			}
+			u := outcomeValue
+			u.SetCompleted((*jsonProjectCheckCompletedTransport)(obj))
+			outcomeValue = u
+		case "running":
+			actual, _ := in.Outcome.AsRunning()
+			var obj *jsonProjectCheckRunningTransport
+			if actual != nil {
+				obj = encodeProjectCheckRunningToProjectCheckRunningTransport(actual)
+			}
+			u := outcomeValue
+			u.SetRunning((*jsonProjectCheckRunningTransport)(obj))
+			outcomeValue = u
+		}
+		body.Outcome = &outcomeValue
 	}
 	if err := validatejsonCheckProjectResultTransport(body); err != nil {
 		return fmt.Errorf("validate CheckProjectResult value: %w", err)
@@ -38936,9 +39281,27 @@ func DecodeCheckProjectResult(data []byte) (out *CheckProjectResult, err error) 
 	}
 	{
 		out = &CheckProjectResult{
-			OpID:    *body.OpID,
-			Passed:  *body.Passed,
-			Message: *body.Message,
+			OpID: *body.OpID,
+		}
+		switch string(body.Outcome.Kind()) {
+		case "completed":
+			actual, _ := body.Outcome.AsCompleted()
+			var obj *ProjectCheckCompleted
+			if actual != nil {
+				obj = decodeProjectCheckCompletedTransportToProjectCheckCompleted(actual)
+			}
+			u := out.Outcome
+			u.SetCompleted((*ProjectCheckCompleted)(obj))
+			out.Outcome = u
+		case "running":
+			actual, _ := body.Outcome.AsRunning()
+			var obj *ProjectCheckRunning
+			if actual != nil {
+				obj = decodeProjectCheckRunningTransportToProjectCheckRunning(actual)
+			}
+			u := out.Outcome
+			u.SetRunning((*ProjectCheckRunning)(obj))
+			out.Outcome = u
 		}
 	}
 	return out, nil
@@ -46372,6 +46735,163 @@ func DecodeProgressStep(data []byte) (out *ProgressStep, err error) {
 			Title:  *body.Title,
 			Status: *body.Status,
 			Detail: body.Detail,
+		}
+	}
+	return out, nil
+}
+
+// EncodeProjectCheckCompleted turns a service value into JSON using the field names in the Goa design.
+func EncodeProjectCheckCompleted(in *ProjectCheckCompleted) ([]byte, error) {
+	if err := checkProjectCheckCompletedValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProjectCheckCompleted JSON: %w", err)
+	}
+	var body *jsonProjectCheckCompletedTransport
+	{
+		body = &jsonProjectCheckCompletedTransport{
+			Passed:  &in.Passed,
+			Message: &in.Message,
+		}
+	}
+	if err := validatejsonProjectCheckCompletedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProjectCheckCompleted JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProjectCheckCompleted JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProjectCheckCompletedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProjectCheckCompletedValue(in *ProjectCheckCompleted) error {
+	if err := checkProjectCheckCompletedValue(in); err != nil {
+		return fmt.Errorf("validate ProjectCheckCompleted value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProjectCheckCompleted")
+	}
+
+	var body *jsonProjectCheckCompletedTransport
+	{
+		body = &jsonProjectCheckCompletedTransport{
+			Passed:  &in.Passed,
+			Message: &in.Message,
+		}
+	}
+	if err := validatejsonProjectCheckCompletedTransport(body); err != nil {
+		return fmt.Errorf("validate ProjectCheckCompleted value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProjectCheckCompleted checks JSON field names from the Goa design and returns a service value.
+func DecodeProjectCheckCompleted(data []byte) (out *ProjectCheckCompleted, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProjectCheckCompleted JSON: %w", err)
+	}
+	if err := validateCheckProjectResultJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProjectCheckCompleted JSON: %w", err)
+	}
+	var body *jsonProjectCheckCompletedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProjectCheckCompleted JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProjectCheckCompleted JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProjectCheckCompleted JSON after first value: %w", err)
+	}
+	if err := validatejsonProjectCheckCompletedTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProjectCheckCompleted JSON: %w", err)
+	}
+	{
+		out = &ProjectCheckCompleted{
+			Passed:  *body.Passed,
+			Message: *body.Message,
+		}
+	}
+	return out, nil
+}
+
+// EncodeProjectCheckRunning turns a service value into JSON using the field names in the Goa design.
+func EncodeProjectCheckRunning(in *ProjectCheckRunning) ([]byte, error) {
+	if err := checkProjectCheckRunningValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProjectCheckRunning JSON: %w", err)
+	}
+	var body *jsonProjectCheckRunningTransport
+	{
+		body = &jsonProjectCheckRunningTransport{
+			Message: &in.Message,
+		}
+	}
+	if err := validatejsonProjectCheckRunningTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProjectCheckRunning JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProjectCheckRunning JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProjectCheckRunningValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProjectCheckRunningValue(in *ProjectCheckRunning) error {
+	if err := checkProjectCheckRunningValue(in); err != nil {
+		return fmt.Errorf("validate ProjectCheckRunning value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProjectCheckRunning")
+	}
+
+	var body *jsonProjectCheckRunningTransport
+	{
+		body = &jsonProjectCheckRunningTransport{
+			Message: &in.Message,
+		}
+	}
+	if err := validatejsonProjectCheckRunningTransport(body); err != nil {
+		return fmt.Errorf("validate ProjectCheckRunning value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProjectCheckRunning checks JSON field names from the Goa design and returns a service value.
+func DecodeProjectCheckRunning(data []byte) (out *ProjectCheckRunning, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProjectCheckRunning JSON: %w", err)
+	}
+	if err := validateCheckProjectResultJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProjectCheckRunning JSON: %w", err)
+	}
+	var body *jsonProjectCheckRunningTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProjectCheckRunning JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProjectCheckRunning JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProjectCheckRunning JSON after first value: %w", err)
+	}
+	if err := validatejsonProjectCheckRunningTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProjectCheckRunning JSON: %w", err)
+	}
+	{
+		out = &ProjectCheckRunning{
+			Message: *body.Message,
 		}
 	}
 	return out, nil
@@ -67061,7 +67581,9 @@ func decodeBuildPassedTransportToBuildPassed(v *jsonBuildPassedTransport) *Build
 }
 
 func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *jsonBuildSetupPreparingTransport) *BuildSetupPreparing {
-	res := &BuildSetupPreparing{}
+	res := &BuildSetupPreparing{
+		Step: *v.Step,
+	}
 
 	return res
 }
@@ -68135,6 +68657,23 @@ func decodeProgressStepTransportToProgressStep(v *jsonProgressStepTransport) *Pr
 		Title:  *v.Title,
 		Status: *v.Status,
 		Detail: v.Detail,
+	}
+
+	return res
+}
+
+func decodeProjectCheckCompletedTransportToProjectCheckCompleted(v *jsonProjectCheckCompletedTransport) *ProjectCheckCompleted {
+	res := &ProjectCheckCompleted{
+		Passed:  *v.Passed,
+		Message: *v.Message,
+	}
+
+	return res
+}
+
+func decodeProjectCheckRunningTransportToProjectCheckRunning(v *jsonProjectCheckRunningTransport) *ProjectCheckRunning {
+	res := &ProjectCheckRunning{
+		Message: *v.Message,
 	}
 
 	return res
@@ -71137,7 +71676,9 @@ func encodeBuildPassedToBuildPassedTransport(v *BuildPassed) *jsonBuildPassedTra
 }
 
 func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *jsonBuildSetupPreparingTransport {
-	res := &jsonBuildSetupPreparingTransport{}
+	res := &jsonBuildSetupPreparingTransport{
+		Step: &v.Step,
+	}
 
 	return res
 }
@@ -72445,6 +72986,23 @@ func encodeProgressStepToProgressStepTransport(v *ProgressStep) *jsonProgressSte
 		Title:  &v.Title,
 		Status: &v.Status,
 		Detail: v.Detail,
+	}
+
+	return res
+}
+
+func encodeProjectCheckCompletedToProjectCheckCompletedTransport(v *ProjectCheckCompleted) *jsonProjectCheckCompletedTransport {
+	res := &jsonProjectCheckCompletedTransport{
+		Passed:  &v.Passed,
+		Message: &v.Message,
+	}
+
+	return res
+}
+
+func encodeProjectCheckRunningToProjectCheckRunningTransport(v *ProjectCheckRunning) *jsonProjectCheckRunningTransport {
+	res := &jsonProjectCheckRunningTransport{
+		Message: &v.Message,
 	}
 
 	return res
@@ -79295,8 +79853,17 @@ func validateBuildSetupPreparingJSONValue(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preparation stage currently running.",
+			); err != nil {
+				return err
+			}
 		default:
-			return unknownJSONFieldError(path, key, []string{})
+			return unknownJSONFieldError(path, key, []string{
+				"step",
+			})
 		}
 	}
 	return nil
@@ -86278,13 +86845,6 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "message":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
-			); err != nil {
-				return err
-			}
 		case "op_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -86292,18 +86852,130 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "outcome":
+			if err := validateCheckProjectResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Either completed with the final pass/fail verdict, or running while the server-owned check continues in the background.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"op_id",
+				"outcome",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCheckProjectResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckProjectResultJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["state"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "completed":
+		return validateCheckProjectResultJSONValue3(path, branch, "Finished check verdict once all checked modules ran.")
+	case "running":
+		return validateCheckProjectResultJSONValue4(path, branch, "In-progress notice when the check outlasts one bounded wait.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateCheckProjectResultJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckProjectResultJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+			); err != nil {
+				return err
+			}
 		case "passed":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when go test ./... exited 0 in every module.",
+				typed[key], "True when go test ./... exited 0 in every checked module.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
-				"op_id",
 				"passed",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCheckProjectResultJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckProjectResultJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
 			})
 		}
 	}
@@ -103341,6 +104013,9 @@ func checkBuildSetupPreparingBuildSetupPreparingValue(in *BuildSetupPreparing, f
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if !utf8.ValidString(string(in.Step)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step", false))
+		}
 	}
 	return nil
 }
@@ -106504,6 +107179,55 @@ func checkCheckProjectResultCheckProjectResultValue(in *CheckProjectResult, fiel
 		if !utf8.ValidString(string(in.OpID)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "op_id", false))
 		}
+		if branch1, ok := in.Outcome.AsCompleted(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkCheckProjectResultProjectCheckCompletedValue(branch1, generatedJSONChildPath(field, "outcome", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Outcome.AsRunning(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkCheckProjectResultProjectCheckRunningValue(branch1, generatedJSONChildPath(field, "outcome", false), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkCheckProjectResultProjectCheckCompletedValue checks one generated value on the active path.
+func checkCheckProjectResultProjectCheckCompletedValue(in *ProjectCheckCompleted, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Message)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
+		}
+	}
+	return nil
+}
+
+// checkCheckProjectResultProjectCheckRunningValue checks one generated value on the active path.
+func checkCheckProjectResultProjectCheckRunningValue(in *ProjectCheckRunning, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 		if !utf8.ValidString(string(in.Message)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
 		}
@@ -109083,6 +109807,30 @@ func checkProgressStepProgressStepValue(in *ProgressStep, field string, active m
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "detail", false))
 			}
 		}
+	}
+	return nil
+}
+
+// checkProjectCheckCompletedValue checks text and cycles before conversion.
+func checkProjectCheckCompletedValue(in *ProjectCheckCompleted) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkCheckProjectResultProjectCheckCompletedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkProjectCheckRunningValue checks text and cycles before conversion.
+func checkProjectCheckRunningValue(in *ProjectCheckRunning) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkCheckProjectResultProjectCheckRunningValue(in, "$", active); err != nil {
+		return err
 	}
 	return nil
 }

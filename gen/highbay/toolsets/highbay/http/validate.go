@@ -238,11 +238,32 @@ func ValidateCheckProjectResultTransport(body *CheckProjectResultTransport) (err
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
-	if body.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
 	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	if body.Outcome != nil {
+
+		if err2 := body.Outcome.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Outcome.Kind()) {
+			case "completed":
+				actual, _ := body.Outcome.AsCompleted()
+				if actual != nil {
+					if err2 := ValidateProjectCheckCompletedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running":
+				actual, _ := body.Outcome.AsRunning()
+				if actual != nil {
+					if err2 := ValidateProjectCheckRunningTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -3343,6 +3364,19 @@ func ValidateBuildPassedTransport(body *BuildPassedTransport) (err error) {
 	return
 }
 
+// ValidateBuildSetupPreparingTransport runs the validations defined on BuildSetupPreparingTransport.
+func ValidateBuildSetupPreparingTransport(body *BuildSetupPreparingTransport) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if body.Step != nil {
+		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
+	return
+}
+
 // ValidateBuildSetupStateStoppedTransport runs the validations defined on BuildSetupStateStoppedTransport.
 func ValidateBuildSetupStateStoppedTransport(body *BuildSetupStateStoppedTransport) (err error) {
 	if body.Step == nil {
@@ -3441,6 +3475,13 @@ func ValidateBuildTargetSetupTransport(body *BuildTargetSetupTransport) (err err
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateBuildSetupPreparingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := body.Progress.AsStopped()
 				if actual != nil {
@@ -4737,6 +4778,25 @@ func ValidateProgressStepTransport(body *ProgressStepTransport) (err error) {
 		if utf8.RuneCountInString(*body.Detail) > 160 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
 		}
+	}
+	return
+}
+
+// ValidateProjectCheckCompletedTransport runs the validations defined on ProjectCheckCompletedTransport.
+func ValidateProjectCheckCompletedTransport(body *ProjectCheckCompletedTransport) (err error) {
+	if body.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateProjectCheckRunningTransport runs the validations defined on ProjectCheckRunningTransport.
+func ValidateProjectCheckRunningTransport(body *ProjectCheckRunningTransport) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	return
 }

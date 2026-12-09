@@ -3260,6 +3260,7 @@ paths:
                                         setup:
                                             progress:
                                                 state: preparing
+                                                step: carry_work
                                         target:
                                             agreements:
                                                 - change_id: "0"
@@ -4035,6 +4036,7 @@ paths:
                                         setup:
                                             progress:
                                                 state: preparing
+                                                step: carry_work
                                         target:
                                             agreements:
                                                 - change_id: "0"
@@ -4580,6 +4582,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -4854,6 +4857,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -4987,6 +4991,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -5124,6 +5129,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -5242,6 +5248,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -5376,6 +5383,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -5513,6 +5521,7 @@ paths:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -10060,6 +10069,7 @@ paths:
                                         setup:
                                             progress:
                                                 state: preparing
+                                                step: carry_work
                                         target:
                                             agreements:
                                                 - change_id: "0"
@@ -13992,6 +14002,7 @@ paths:
                                         setup:
                                             progress:
                                                 state: preparing
+                                                step: carry_work
                                         target:
                                             agreements:
                                                 - change_id: "0"
@@ -44345,9 +44356,11 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/CheckProjectResult'
                             example:
-                                message: Corrupti sed enim.
                                 op_id: Necessitatibus vel ducimus aliquam ipsa.
-                                passed: true
+                                outcome:
+                                    message: Et nemo ipsa alias.
+                                    passed: false
+                                    state: completed
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -45187,6 +45200,7 @@ paths:
                                         setup:
                                             progress:
                                                 state: preparing
+                                                step: carry_work
                                         target:
                                             agreements:
                                                 - change_id: "0"
@@ -50297,6 +50311,7 @@ components:
                 setup:
                     progress:
                         state: preparing
+                        step: carry_work
                 target:
                     agreements:
                         - change_id: "0"
@@ -50329,6 +50344,7 @@ components:
                     description: The target's current setup outcome.
                     example:
                         state: preparing
+                        step: carry_work
                     anyOf:
                         - type: object
                           properties:
@@ -50336,8 +50352,19 @@ components:
                                 type: string
                                 enum:
                                     - preparing
-                          example: {}
+                            step:
+                                type: string
+                                description: Preparation stage currently running.
+                                example: carry_work
+                                enum:
+                                    - prepare_base
+                                    - carry_work
+                                    - prepare_workers
+                                    - start_workers
+                          example:
+                            step: carry_work
                           required:
+                            - step
                             - state
                         - type: object
                           properties:
@@ -50380,6 +50407,7 @@ components:
             example:
                 progress:
                     state: preparing
+                    step: carry_work
             required:
                 - progress
         BuildVerificationList:
@@ -52302,6 +52330,7 @@ components:
                                 setup:
                                     progress:
                                         state: preparing
+                                        step: carry_work
                                 target:
                                     agreements:
                                         - change_id: "0"
@@ -57633,27 +57662,66 @@ components:
         CheckProjectResult:
             type: object
             properties:
-                message:
-                    type: string
-                    description: 'At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.'
-                    example: Corrupti sed enim.
                 op_id:
                     type: string
                     description: Operation identifier; pass it to read_check_output to read the full output.
                     example: Necessitatibus vel ducimus aliquam ipsa.
-                passed:
-                    type: boolean
-                    description: True only when go test ./... exited 0 in every module.
-                    example: true
+                outcome:
+                    type: object
+                    description: Either completed with the final pass/fail verdict, or running while the server-owned check continues in the background.
+                    example:
+                        message: Et nemo ipsa alias.
+                        passed: false
+                        state: completed
+                    anyOf:
+                        - type: object
+                          properties:
+                            message:
+                                type: string
+                                description: 'At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.'
+                                example: Alias nihil et.
+                            passed:
+                                type: boolean
+                                description: True when go test ./... exited 0 in every checked module.
+                                example: true
+                            state:
+                                type: string
+                                enum:
+                                    - completed
+                          description: Finished check verdict once all checked modules ran.
+                          example:
+                            message: Alias nihil et.
+                            passed: true
+                          required:
+                            - passed
+                            - message
+                            - state
+                        - type: object
+                          properties:
+                            message:
+                                type: string
+                                description: Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.
+                                example: Ut ullam voluptatem.
+                            state:
+                                type: string
+                                enum:
+                                    - running
+                          description: In-progress notice when the check outlasts one bounded wait.
+                          example:
+                            message: Ut ullam voluptatem.
+                          required:
+                            - message
+                            - state
             description: Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.
             example:
-                message: Corrupti sed enim.
                 op_id: Necessitatibus vel ducimus aliquam ipsa.
-                passed: true
+                outcome:
+                    message: Et nemo ipsa alias.
+                    passed: false
+                    state: completed
             required:
                 - op_id
-                - passed
-                - message
+                - outcome
         ConfigureModelPayload:
             type: object
             properties:
@@ -60983,6 +61051,7 @@ components:
                         setup:
                             progress:
                                 state: preparing
+                                step: carry_work
                         target:
                             agreements:
                                 - change_id: "0"
@@ -67487,6 +67556,7 @@ components:
                     setup:
                         progress:
                             state: preparing
+                            step: carry_work
                     target:
                         agreements:
                             - change_id: "0"
@@ -97083,6 +97153,7 @@ components:
                     setup:
                         progress:
                             state: preparing
+                            step: carry_work
                     target:
                         agreements:
                             - change_id: "0"
@@ -97731,6 +97802,7 @@ components:
                         setup:
                             progress:
                                 state: preparing
+                                step: carry_work
                         target:
                             agreements:
                                 - change_id: "0"

@@ -148,7 +148,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 					Cause:      buildTargetAgreement,
 				}
 				saved.Targets = []publishedBuildTarget{{buildTarget: target, BaseCommit: base, UsesExistingSuite: true}}
-				saved.TargetSetup = buildTargetSetup{State: "preparing"}
+				saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 				target.ID, target.Cause = strings.Repeat("c", 32), buildTargetDependencies
 				saved.PendingBaseGen.Target = &target
 			}

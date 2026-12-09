@@ -197,11 +197,9 @@ type (
 	CheckProjectResultTransport struct {
 		// Operation identifier; pass it to read_check_output to read the full output.
 		OpID *string `json:"op_id"`
-		// True only when go test ./... exited 0 in every module.
-		Passed *bool `json:"passed"`
-		// At most 16 KiB: the modules tested, the first failure and the end of its
-		// output, and how to read the rest.
-		Message *string `json:"message"`
+		// Either completed with the final pass/fail verdict, or running while the
+		// server-owned check continues in the background.
+		Outcome *ProjectCheckOutcome `json:"outcome"`
 	}
 	// CheckTestRepairPayloadTransport is the internal JSON transport type for CheckTestRepairPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2284,6 +2282,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BuildSetupPreparingTransport struct {
+		// Preparation stage currently running.
+		Step *string `json:"step"`
 	}
 	// BuildSetupReadyTransport is the internal JSON transport type for BuildSetupReadyTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3133,6 +3133,26 @@ type (
 		// Optional short note describing the current observation or what this step is
 		// waiting on.
 		Detail *string `json:"detail,omitempty"`
+	}
+	// ProjectCheckCompletedTransport is the internal JSON transport type for ProjectCheckCompletedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProjectCheckCompletedTransport struct {
+		// True when go test ./... exited 0 in every checked module.
+		Passed *bool `json:"passed"`
+		// At most 16 KiB: the modules tested, the first failure and the end of its
+		// output, and how to read the rest.
+		Message *string `json:"message"`
+	}
+	// ProjectCheckRunningTransport is the internal JSON transport type for ProjectCheckRunningTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProjectCheckRunningTransport struct {
+		// Guidance explaining that the check is still running on the server and that
+		// calling check_project again waits on the same operation.
+		Message *string `json:"message"`
 	}
 	// PromotionApprovalTransport is the internal JSON transport type for PromotionApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON

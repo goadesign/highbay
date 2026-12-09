@@ -108,8 +108,10 @@ func TestStartBuildPreSaveInspectRefusals(t *testing.T) {
 }
 
 // TestStartBuildCanceledDuringBaseGeneration blocks the compiler after the
-// agreed design has been staged, then cancels the server-owned start phase.
-// An interrupted start must leave no build or published Git references.
+// agreed design has been accepted, then cancels the background target
+// preparation phase. AddToBuild returns immediately in preparing(prepare_base),
+// and canceling preparation leaves no published Git references or workers and
+// transitions setup to stopped(prepare_base) so the owner can retry.
 func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 	repo, team, cp := newStudioBuildHarness(t)
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
@@ -119,30 +121,51 @@ func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o700))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	phase := make(chan context.CancelFunc, 1)
+	phase := make(chan context.CancelFunc, 4)
 	cp.buildStartWithTimeout = func(ctx context.Context, _ time.Duration) (context.Context, context.CancelFunc) {
 		work, cancel := context.WithCancel(ctx)
 		phase <- cancel
 		return work, cancel
 	}
-	finished := make(chan error, 1)
-	go func() {
-		_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
+	started, err := cp.AddToBuild(asCaller(studioOwner, CallerUser), &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-		})
-		finished <- err
-	}()
-	cancel := receive(t, phase)
-	defer cancel()
+		}},
+		Base: genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.BuildSetupStateKindPreparing, started.Setup.Progress.Kind(),
+		"AddToBuild must return immediately while base generation runs asynchronously")
+	prep, ok := started.Setup.Progress.AsPreparing()
+	require.True(t, ok)
+	assert.Equal(t, "prepare_base", prep.Step)
+
+	// First deadline belongs to startStudioBuild admission; second belongs to prepareTargetTransitions.
+	admissionCancel := receive(t, phase)
+	defer admissionCancel()
+	prepCancel := receive(t, phase)
+	defer prepCancel()
 	require.Eventually(t, func() bool {
 		_, err := os.Stat(reached)
 		return err == nil
 	}, 5*time.Second, 10*time.Millisecond, "the compiler was reached during initial base generation")
-	cancel()
-	err := receive(t, finished)
-	assertRefused(t, err, "unavailable")
-	assert.ErrorContains(t, err, "Call again on a running server")
-	assertNoBuildSaved(t, cp, card.ChangeID)
+	prepCancel()
+
+	require.Eventually(t, func() bool {
+		view, readErr := cp.GetBuild(asCaller(studioOwner, CallerUser), &genhighbay.GetBuildPayload{
+			ChangeID: card.ChangeID,
+		})
+		if readErr != nil {
+			return false
+		}
+		build, startedOK := view.Build.AsStarted()
+		if !startedOK || build.TargetProgress == nil ||
+			build.TargetProgress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
+			return false
+		}
+		stopped, stoppedOK := build.TargetProgress.Setup.Progress.AsStopped()
+		return stoppedOK && stopped.Step == "prepare_base"
+	}, 10*time.Second, 20*time.Millisecond, "canceled initial preparation must transition setup to stopped at prepare_base")
 	assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
 	assert.Nil(t, team.lastRegisteredFolders())
 }

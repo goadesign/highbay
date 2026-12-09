@@ -109,7 +109,7 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 
 	out := <-done
 	require.NoError(t, out.err)
-	assert.Contains(t, out.res.Message, "changed while check_project ran")
+	assert.Contains(t, requireCheckCompleted(t, out.res).Message, "changed while check_project ran")
 
 	midBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -212,7 +212,7 @@ exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
 	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit wip")
 	chkAfterCommit, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, chkAfterCommit.Passed)
+	assert.True(t, requireCheckCompleted(t, chkAfterCommit).Passed)
 
 	sealedBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -426,7 +426,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	commitSliceWork(t, assigns[1].WorkingFolder, "s1", "important_work")
 	chk1, err := cp.CheckProject(bCtx(1))
 	require.NoError(t, err)
-	require.True(t, chk1.Passed)
+	require.True(t, requireCheckCompleted(t, chk1).Passed)
 
 	// Verify verificationInputsCurrent requires exact AssembledCommit on Studio builds.
 	cp.mu.RLock()
@@ -471,8 +471,9 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	commitSliceWork(t, assignS5.WorkingFolder, "s5", "v1")
 	chkS5, err := cp.CheckProject(bCtx(1))
 	require.NoError(t, err)
-	require.True(t, chkS5.Passed)
-	assert.Contains(t, chkS5.Message, `Assigned next queued slice "s1"`)
+	chkS5Done := requireCheckCompleted(t, chkS5)
+	require.True(t, chkS5Done.Passed)
+	assert.Contains(t, chkS5Done.Message, `Assigned next queued slice "s1"`)
 
 	reopenedS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -705,8 +706,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, os.WriteFile(mockPath, []byte(staleCompilingMock), 0o600))
 	wtStaleChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, wtStaleChk.Passed, "working-tree check_project must reject stale compiling mock")
-	assert.Contains(t, wtStaleChk.Message, "external client mock is outdated")
+	wtStaleDone := requireCheckCompleted(t, wtStaleChk)
+	assert.False(t, wtStaleDone.Passed, "working-tree check_project must reject stale compiling mock")
+	assert.Contains(t, wtStaleDone.Message, "external client mock is outdated")
 	preservedStale, err := os.ReadFile(mockPath)
 	require.NoError(t, err)
 	assert.Equal(t, staleCompilingMock, string(preservedStale), "failed check_project must preserve stale mock bytes")
@@ -720,8 +722,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit stale ledger mock")
 	cleanStaleChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, cleanStaleChk.Passed, "clean-commit check_project must reject stale compiling mock")
-	assert.Contains(t, cleanStaleChk.Message, "external client mock is outdated")
+	cleanStaleDone := requireCheckCompleted(t, cleanStaleChk)
+	assert.False(t, cleanStaleDone.Passed, "clean-commit check_project must reject stale compiling mock")
+	assert.Contains(t, cleanStaleDone.Message, "external client mock is outdated")
 	stillAlpha, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, stillAlpha.ServiceKey)
@@ -733,8 +736,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, os.WriteFile(leakPath, []byte("package alpha\n\nimport _ \"example.com/studiobuild/services/beta\"\n"), 0o600))
 	leakChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, leakChk.Passed, "working-tree check_project must reject forbidden cross-service import")
-	assert.Contains(t, leakChk.Message, "from another service")
+	leakDone := requireCheckCompleted(t, leakChk)
+	assert.False(t, leakDone.Passed, "working-tree check_project must reject forbidden cross-service import")
+	assert.Contains(t, leakDone.Message, "from another service")
 
 	// Also commit the cross-service import on a clean tree and confirm clean-commit
 	// mode rejects it without sealing alpha.
@@ -742,8 +746,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit cross-service import leak")
 	cleanLeakChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, cleanLeakChk.Passed, "clean-commit check_project must reject forbidden cross-service import")
-	assert.Contains(t, cleanLeakChk.Message, "from another service")
+	cleanLeakDone := requireCheckCompleted(t, cleanLeakChk)
+	assert.False(t, cleanLeakDone.Passed, "clean-commit check_project must reject forbidden cross-service import")
+	assert.Contains(t, cleanLeakDone.Message, "from another service")
 	stillAlphaLeak, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, stillAlphaLeak.ServiceKey)
@@ -764,14 +769,14 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, os.WriteFile(sliceGoModPath, append(sliceGoModBefore, []byte("\nreplace example.com/probe => /etc\n")...), 0o600))
 	tamperedModChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, tamperedModChk.Passed)
+	assert.False(t, requireCheckCompleted(t, tamperedModChk).Passed)
 	assert.Equal(t, beforePreflight, containerCount(), "tampered working-tree go.mod must fail preflight before running any container")
 	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
 
 	require.NoError(t, os.Remove(sliceGoModPath))
 	deletedModChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, deletedModChk.Passed)
+	assert.False(t, requireCheckCompleted(t, deletedModChk).Passed)
 	assert.Equal(t, beforePreflight, containerCount(), "deleted working-tree go.mod must fail preflight without running eval/ containers")
 	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
 
@@ -782,9 +787,10 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, os.Symlink(outsideSecret, filepath.Join(docsLeakDir, "secret.go")))
 	symlinkChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, symlinkChk.Passed)
+	symlinkDone := requireCheckCompleted(t, symlinkChk)
+	assert.False(t, symlinkDone.Passed)
 	assert.Equal(t, beforePreflight, containerCount(), "symlink outside services/ must fail preflight before any container or host loader")
-	assert.NotContains(t, symlinkChk.Message, "UNIQUE_HOST_SECRET_DO_NOT_LEAK")
+	assert.NotContains(t, symlinkDone.Message, "UNIQUE_HOST_SECRET_DO_NOT_LEAK")
 	require.NoError(t, os.RemoveAll(docsLeakDir))
 
 	// Nested go.mod under services/alpha/sub/ and uncommitted go.work must both
@@ -795,8 +801,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, os.WriteFile(filepath.Join(nestedDir, "go.mod"), []byte("module example.com/rogue\n\ngo 1.24\n"), 0o600))
 	nestedModChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, nestedModChk.Passed)
-	assert.Contains(t, nestedModChk.Message, "services/alpha/sub/go.mod")
+	nestedModDone := requireCheckCompleted(t, nestedModChk)
+	assert.False(t, nestedModDone.Passed)
+	assert.Contains(t, nestedModDone.Message, "services/alpha/sub/go.mod")
 	nestedOut, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(nestedModChk.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, nestedOut.Text, "nested Go modules are not allowed")
@@ -813,8 +820,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	goWorkChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, goWorkChk.Passed)
-	assert.Contains(t, goWorkChk.Message, "go.work")
+	goWorkDone := requireCheckCompleted(t, goWorkChk)
+	assert.False(t, goWorkDone.Passed)
+	assert.Contains(t, goWorkDone.Message, "go.work")
 	goWorkOut, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(goWorkChk.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, goWorkOut.Text, "Go workspace files are not allowed")
@@ -828,7 +836,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	beforeEvalTamper := containerCount()
 	tamperedEvalChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, tamperedEvalChk.Passed)
+	assert.False(t, requireCheckCompleted(t, tamperedEvalChk).Passed)
 	daemon.mu.Lock()
 	for _, c := range daemon.containers[beforeEvalTamper:] {
 		assert.NotContains(t, c.WorkDir, "/eval", "Studio slice check must never execute containers inside eval/")
@@ -876,8 +884,9 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 
 	wtRegenChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, wtRegenChk.Passed, "working-tree check_project must pass after mock regeneration: %s", wtRegenChk.Message)
-	assert.Contains(t, wtRegenChk.Message, "uncommitted files were present when check_project started")
+	wtRegenDone := requireCheckCompleted(t, wtRegenChk)
+	assert.True(t, wtRegenDone.Passed, "working-tree check_project must pass after mock regeneration: %s", wtRegenDone.Message)
+	assert.Contains(t, wtRegenDone.Message, "uncommitted files were present when check_project started")
 
 	productionBuildGit(t, assign.WorkingFolder, "add",
 		"services/alpha/clients/ledger/mocks/mock_gen.go",
@@ -885,7 +894,8 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Regenerate ledger external mock")
 	chkRes, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, chkRes.Passed, "clean-commit check_project must pass and seal after external mock regeneration: %s", chkRes.Message)
+	chkResDone := requireCheckCompleted(t, chkRes)
+	assert.True(t, chkResDone.Passed, "clean-commit check_project must pass and seal after external mock regeneration: %s", chkResDone.Message)
 
 	betaAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)

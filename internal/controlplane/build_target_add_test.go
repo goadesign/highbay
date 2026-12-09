@@ -29,6 +29,21 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
 	})
 	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		build, getErr := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: first.ChangeID})
+		if getErr != nil {
+			return false
+		}
+		started, ok := build.Build.AsStarted()
+		if !ok || started.TargetProgress == nil {
+			return false
+		}
+		if started.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady {
+			opened = started.TargetProgress
+			return true
+		}
+		return false
+	}, time.Minute, 25*time.Millisecond)
 	require.Equal(t, genhighbay.BuildSetupStateKindReady, opened.Setup.Progress.Kind())
 	working := filepath.Join(repo, testwriter.BuilderSlotRole(0).Folder, "services", "alpha", "unfinished.go")
 	require.NoError(t, os.WriteFile(working, []byte("package alpha\n"), 0o600))

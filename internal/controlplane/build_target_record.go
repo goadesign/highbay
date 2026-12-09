@@ -2,8 +2,11 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
+
+	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -110,6 +113,30 @@ func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSe
 	return c.cards.saveOpenBuild(saved)
 }
 
+// saveBuildTargetPreparingStep records the active preparation sub-step only
+// while the target is still the newest accepted target in preparing state.
+// Storage load or save failures are recorded on the active preparation span.
+func (c *ControlPlane) saveBuildTargetPreparingStep(ctx context.Context, targetID, step string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		trace.SpanFromContext(ctx).RecordError(err)
+		return
+	}
+	if !found {
+		return
+	}
+	current := saved.newestAcceptedTarget()
+	if current == nil || current.ID != targetID || saved.TargetSetup.State != "preparing" || saved.TargetSetup.Step == step {
+		return
+	}
+	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: step}
+	if err := c.cards.saveOpenBuild(saved); err != nil {
+		trace.SpanFromContext(ctx).RecordError(err)
+	}
+}
+
 // buildTargetResult exposes target membership without its private design ref.
 func buildTargetResult(target *buildTarget) *genhighbay.BuildTarget {
 	out := &genhighbay.BuildTarget{
@@ -125,6 +152,18 @@ func buildTargetResult(target *buildTarget) *genhighbay.BuildTarget {
 		})
 	}
 	return out
+}
+
+// targetSetupAcceptsWork is the single readiness predicate for worker
+// assignments, checks, and build execution. Once refs, working copies, and
+// role registrations are published (start_workers or ready), workers may begin
+// work even while remaining worker terminals are still launching.
+func (build buildFile) targetSetupAcceptsWork() bool {
+	if build.newestAcceptedTarget() == nil {
+		return true
+	}
+	return build.TargetSetup.State == "ready" ||
+		(build.TargetSetup.State == "preparing" && build.TargetSetup.Step == "start_workers")
 }
 
 // targetProgress combines the saved target with the team's last observation.
@@ -143,12 +182,16 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 	}
 	if count := len(build.Targets); count > 0 && build.Targets[count-1].ID != accepted.ID {
 		progress.PreviousTarget = buildTargetResult(&build.Targets[count-1].buildTarget)
+	} else if count >= 2 && build.TargetSetup.State == "preparing" && build.Targets[count-1].ID == accepted.ID {
+		// Retain previous_target until setup reaches ready so successor target
+		// progress keeps its carry_work step steady through start_workers.
+		progress.PreviousTarget = buildTargetResult(&build.Targets[count-2].buildTarget)
 	} else if build.AssembledCommit != "" && build.TargetSetup.State == "ready" {
 		progress.AssembledCommit = &build.AssembledCommit
 	}
 	switch build.TargetSetup.State {
 	case "preparing":
-		progress.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{})
+		progress.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: build.TargetSetup.Step})
 	case "stopped":
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateStopped(&genhighbay.BuildSetupStateBranchStopped{
 			Step: build.TargetSetup.Step, Reason: build.TargetSetup.Reason,
@@ -179,7 +222,16 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 func validateBuildTargets(build buildFile) error {
 	if build.newestAcceptedTarget() != nil {
 		switch build.TargetSetup.State {
-		case "preparing", "ready":
+		case "preparing":
+			if build.TargetSetup.Reason != "" {
+				return errors.New("build setup still holds a failure after restarting")
+			}
+			switch build.TargetSetup.Step {
+			case "prepare_base", "carry_work", "prepare_workers", "start_workers":
+			default:
+				return errors.New("preparing build setup has an unknown step")
+			}
+		case "ready":
 			if build.TargetSetup.Step != "" || build.TargetSetup.Reason != "" {
 				return errors.New("build setup still holds a failure after restarting")
 			}

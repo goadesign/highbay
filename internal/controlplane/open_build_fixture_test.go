@@ -300,7 +300,8 @@ type singleAgreementStart struct {
 }
 
 // addSingleAgreement starts the first target through the same request the
-// browser sends, then reads the saved build for assignment assertions.
+// browser sends, waits for server-owned target preparation to settle, then
+// reads the saved build for assignment assertions.
 func addSingleAgreement(
 	cp *ControlPlane, ctx context.Context, agreement *genhighbay.BuildAgreement,
 ) (*singleAgreementStart, error) {
@@ -311,11 +312,34 @@ func addSingleAgreement(
 	if err != nil {
 		return nil, err
 	}
+	deadline := time.Now().Add(2 * time.Minute)
+	for result.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing && time.Now().Before(deadline) {
+		view, viewErr := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: agreement.ChangeID})
+		if viewErr != nil {
+			return nil, viewErr
+		}
+		started, ok := view.Build.AsStarted()
+		if !ok || started.TargetProgress == nil {
+			break
+		}
+		result = started.TargetProgress
+		if result.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindPreparing {
+			return &singleAgreementStart{Progress: result, Build: started}, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
 	view, err := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: agreement.ChangeID})
 	if err != nil {
 		return nil, err
 	}
 	build, _ := view.Build.AsStarted()
+	if build != nil && build.TargetProgress != nil {
+		result = build.TargetProgress
+	}
 	return &singleAgreementStart{Progress: result, Build: build}, nil
 }
 

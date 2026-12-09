@@ -185,6 +185,11 @@ type (
 		// Cleanup never removes it. Empty keeps the operation-local cache default;
 		// Checker alone requires neither this directory nor BuildCacheDir.
 		CheckModuleCacheDir string
+		// CheckBuildCacheDir is an optional retained Linux Go build cache (GOCACHE)
+		// for Docker checks. Supply an existing, private 0700 directory owned by
+		// this account, outside source, operation storage, and CheckModuleCacheDir.
+		// Cleanup never removes it. Empty keeps the per-container scratch cache.
+		CheckBuildCacheDir string
 		// WrittenTestRuns lets verify_change run, in RunsDir, the tests
 		// accepted for each change's build, in a project without a stored
 		// evaluator. start_live_target uses the same accepted tests, both
@@ -462,6 +467,8 @@ type (
 		buildCacheDir string
 		// checkModuleCacheDir is retained dependency input, never operation scratch.
 		checkModuleCacheDir string
+		// checkBuildCacheDir retains Linux GOCACHE artifacts across Docker checks.
+		checkBuildCacheDir string
 		// evaluator evaluates designs for preview_architecture and diff. It
 		// creates its build workspace on the first evaluation, and Close
 		// removes it.
@@ -503,6 +510,12 @@ type (
 		checkWorkDir string
 		// checkTimeout is Options.CheckTimeout.
 		checkTimeout time.Duration
+		// checkWait overrides defaultCheckWait in tests when positive.
+		checkWait time.Duration
+		// activeChecksMu guards activeChecks.
+		activeChecksMu sync.Mutex
+		// activeChecks tracks per-slot server-owned check_project operations.
+		activeChecks map[int]*activeProjectCheck
 		// goProxyEnv is Options.GoProxyEnv.
 		goProxyEnv []string
 		// work tracks finite operations before they start so Close and idle shutdown can observe them.
@@ -521,6 +534,8 @@ type (
 		storyRefreshes map[storyRefreshKey]*storyRefreshOp
 		// storyRefreshWithTimeout injects the refresh deadline in deterministic tests.
 		storyRefreshWithTimeout func(context.Context, time.Duration) (context.Context, context.CancelFunc)
+		// storyRefreshWait overrides defaultStoryRefreshWait in tests; negative skips waiting.
+		storyRefreshWait time.Duration
 		// changesWait and changesPoll override defaultChangesWait and
 		// defaultChangesPoll in tests when positive.
 		changesWait, changesPoll time.Duration
@@ -721,31 +736,18 @@ func newWithWorkspaceGitTimeout(
 			return nil, errors.Join(fmt.Errorf("resolve build cache directory: %w", err), cleanupFailedNew())
 		}
 	}
-	if opts.CheckModuleCacheDir != "" {
-		info, err := os.Lstat(opts.CheckModuleCacheDir)
-		if err != nil {
-			return nil, errors.Join(fmt.Errorf("inspect check module cache directory: %w", err), cleanupFailedNew())
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return nil, errors.Join(errors.New("check module cache directory must not be a symlink"), cleanupFailedNew())
-		}
-		opts.CheckModuleCacheDir, err = abspath.Eval(opts.CheckModuleCacheDir)
-		if err != nil {
-			return nil, errors.Join(fmt.Errorf("resolve check module cache directory: %w", err), cleanupFailedNew())
-		}
+	if opts.CheckModuleCacheDir, err = resolveStartupCheckCache("check module cache directory", opts.CheckModuleCacheDir); err != nil {
+		return nil, errors.Join(err, cleanupFailedNew())
+	}
+	if opts.CheckBuildCacheDir, err = resolveStartupCheckCache("check build cache directory", opts.CheckBuildCacheDir); err != nil {
+		return nil, errors.Join(err, cleanupFailedNew())
 	}
 	runsDir, initStageDir, verif, protectedDirs, err := normalizeAndValidateStartupPaths(opts, wsRoot, withTimeout)
 	if err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
-	if opts.CheckModuleCacheDir != "" {
-		excluded := append([]string{opts.CardsDir, runsDir, initStageDir, opts.BuildCacheDir}, protectedDirs...)
-		if cfg := verifierRuns(verif); cfg != nil {
-			excluded = append(excluded, cfg.RunsDir, cfg.Plan.ReportDir)
-		}
-		if err := validateCheckModuleCacheDir(opts.CheckModuleCacheDir, excluded...); err != nil {
-			return nil, errors.Join(err, cleanupFailedNew())
-		}
+	if err := validateStartupCheckCaches(opts, runsDir, initStageDir, verif, protectedDirs); err != nil {
+		return nil, errors.Join(err, cleanupFailedNew())
 	}
 	cards, err := openCardStore(opts.CardsDir)
 	if err != nil {
@@ -781,6 +783,7 @@ func newWithWorkspaceGitTimeout(
 		runsDir:                  runsDir,
 		buildCacheDir:            opts.BuildCacheDir,
 		checkModuleCacheDir:      opts.CheckModuleCacheDir,
+		checkBuildCacheDir:       opts.CheckBuildCacheDir,
 		evaluator:                eval,
 		initialWorkspaceRoot:     wsRoot,
 		protectedDirs:            protectedDirs,

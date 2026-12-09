@@ -157,6 +157,7 @@ func TestSlowStoryRefreshDoesNotBlockGetChangeVerifyChangeOrProposeChange(t *tes
 	installFakeGo(t, "#!/bin/sh\n: > "+startedFile+"\nexec sleep 600\n")
 
 	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+	cp.storyRefreshWait = 50 * time.Millisecond
 	existing := saveProposedCardFixture(t, cp, "alice@example.com", "existing", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
 
 	first, err := cp.RefreshStory(alice)
@@ -231,6 +232,7 @@ func TestStoryRefreshSurvivesClientDisconnect(t *testing.T) {
 	installFakeGo(t, "#!/bin/sh\n: > "+startedFile+"\nwhile [ ! -f "+releaseFile+" ]; do sleep 0.02; done\necho 'reached after client disconnect' >&2\nexit 1\n")
 
 	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+	cp.storyRefreshWait = 50 * time.Millisecond
 	reqCtx, reqCancel := context.WithCancel(WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
 
 	started, err := cp.RefreshStory(reqCtx)
@@ -275,6 +277,7 @@ func TestStoryRefreshCloseCancelsWaitsAndWritesNothingAfterwards(t *testing.T) {
 
 	cp, err := newControlPlaneFixture(Options{Team: testTeamBinding(), CardsDir: cardsDir, WorkspaceDir: wsDir})
 	require.NoError(t, err)
+	cp.storyRefreshWait = 50 * time.Millisecond
 
 	res, err := cp.RefreshStory(alice)
 	require.NoError(t, err)
@@ -340,6 +343,7 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 		installFakeGo(t, "#!/bin/sh\nif [ ! -f "+started1+" ]; then\n  : > "+started1+"\n  exec sleep 600\nfi\n: > "+started2+"\nwhile [ ! -f "+release2+" ]; do sleep 0.02; done\nexit 1\n")
 
 		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		cp.storyRefreshWait = 50 * time.Millisecond
 		op1, err := cp.RefreshStory(alice)
 		require.NoError(t, err)
 		require.NotNil(t, op1.OpID)
@@ -438,6 +442,7 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 			expireFirst   context.CancelCauseFunc
 		)
 		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		cp.storyRefreshWait = 50 * time.Millisecond
 		cp.storyRefreshWithTimeout = func(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
 			assert.Equal(t, defaultStoryRefreshTimeout, limit)
 			deadlineCalls++
@@ -490,6 +495,7 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 		installFakeGo(t, "#!/bin/sh\nexec sleep 600\n")
 
 		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		cp.storyRefreshWait = 50 * time.Millisecond
 		cp.storyRefreshWithTimeout = func(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
 			assert.Equal(t, defaultStoryRefreshTimeout, limit)
 			return context.WithTimeout(ctx, 20*time.Millisecond)
@@ -570,6 +576,7 @@ func TestStoryRefreshOwnerIsolation(t *testing.T) {
 	installFakeGo(t, "#!/bin/sh\n: > "+startedFile+"\nexec sleep 600\n")
 
 	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+	cp.storyRefreshWait = 50 * time.Millisecond
 	aliceOp, err := cp.RefreshStory(alice)
 	require.NoError(t, err)
 	require.NotNil(t, aliceOp.OpID)
@@ -783,6 +790,60 @@ func writeWorkspaceFiles(t *testing.T, dir string, files map[string]string) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
 		require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
 	}
+}
+
+// TestStoryRefreshBoundedWaitReturnsSettledResultInOneCall verifies that fast
+// Story refreshes settle within storyRefreshWait in a single RefreshStory call
+// without polling, while slow evaluations return state="running" without
+// canceling and settle on a follow-up RefreshStory once finished.
+func TestStoryRefreshBoundedWaitReturnsSettledResultInOneCall(t *testing.T) {
+	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+
+	t.Run("fast evaluation settles in one RefreshStory call", func(t *testing.T) {
+		wsDir := t.TempDir()
+		writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design\n"))
+		installFakeGo(t, "#!/bin/sh\necho 'fast failure' >&2\nexit 1\n")
+
+		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		cp.storyRefreshWait = 5 * time.Second
+		res, err := cp.RefreshStory(alice)
+		require.NoError(t, err)
+		assert.Equal(t, storyRefreshStateFailed, res.State,
+			"fast evaluations must return their settled state directly in one RefreshStory call")
+		require.NotNil(t, res.Diagnostic)
+	})
+
+	t.Run("slow evaluation returns running and follow-up RefreshStory waits to completion", func(t *testing.T) {
+		wsDir := t.TempDir()
+		writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design\n"))
+		gateDir := t.TempDir()
+		startedFile := filepath.Join(gateDir, "started")
+		releaseFile := filepath.Join(gateDir, "release")
+		installFakeGo(t, "#!/bin/sh\n: > "+startedFile+"\nwhile [ ! -f "+releaseFile+" ]; do sleep 0.02; done\nexit 1\n")
+
+		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		cp.storyRefreshWait = 50 * time.Millisecond
+		running, err := cp.RefreshStory(alice)
+		require.NoError(t, err)
+		assert.Equal(t, storyRefreshStateRunning, running.State)
+		require.NotNil(t, running.OpID)
+
+		require.Eventually(t, func() bool {
+			_, statErr := os.Stat(startedFile)
+			return statErr == nil
+		}, 5*time.Second, 10*time.Millisecond)
+
+		cp.storyRefreshWait = 5 * time.Second
+		go func() {
+			time.Sleep(40 * time.Millisecond)
+			assert.NoError(t, os.WriteFile(releaseFile, []byte("go\n"), 0o600))
+		}()
+		settled, err := cp.RefreshStory(alice)
+		require.NoError(t, err)
+		require.NotNil(t, settled.OpID)
+		assert.Equal(t, *running.OpID, *settled.OpID)
+		assert.Equal(t, storyRefreshStateFailed, settled.State)
+	})
 }
 
 // installFakeGo places a shell script named "go" first on PATH for the test.

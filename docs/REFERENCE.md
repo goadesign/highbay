@@ -341,7 +341,8 @@ outside the folder, in
 the user's configuration folder (on macOS, `~/Library/Application Support`).
 It holds the owner's account identity, one saved `127.0.0.1` port, the Change
 Cards and builds (`cards/`), verification runs (`runs/`), reports
-(`reports/`), Docker dependency inputs (`check-modcache/`), agent credentials
+(`reports/`), Docker dependency inputs (`check-modcache/`), Linux Go build
+cache (`check-gocache/`), agent credentials
 (`agents/`), stored settings, and the running server's record. Files and
 screenshots attached in the browser conversation are saved in a sibling
 `<UserConfigDir>/highbay/operator/attachments-<project_id>/` folder (`0700`
@@ -2030,11 +2031,13 @@ When a draft path starts with `services/`, `diagram/`, `docs/` or
 `design/stories/`, is `design/events.go`, or a `design/*.go` file uses
 `story/pulse`, `Area(`, `Trigger(` or `Decision(`, the evaluation is the
 system's [design evaluation](#design-evaluation) of all four parts; otherwise
-it evaluates the Stories of a single design module. It answers at once with
-`state` `running` or `succeeded`. There is one current evaluation per project,
-kept in memory only: refreshing unchanged files returns it, and refreshing
-changed files, or after a failure, replaces it. An evaluation has 5 minutes
-and survives the caller disconnecting. A design that does not use the Story
+it evaluates the Stories of a single design module. It waits briefly (up to 20
+seconds) for the evaluation to settle and returns `state: succeeded` or
+`failed` directly when it finishes in time, or `state: running` when it is still
+running (call `get_story_refresh` only while `state` is `running`). There is one
+current evaluation per project, kept in memory only: refreshing unchanged files
+returns or waits on it, and refreshing changed files, or after a failure,
+replaces it. An evaluation has 5 minutes and survives the caller disconnecting. A design that does not use the Story
 language succeeds with `stories: []`. A system's evaluation that succeeds with
 diagnostics reports `state: succeeded` with `eval_outcome:
 succeeded_with_diagnostics` and the structured `diagnostics` (described under
@@ -2343,7 +2346,8 @@ error means nothing was written; a warning means the mocks were written.
 #### `check_project`
 
 `POST /workspace/check`. **Input:** none. **Output:** `CheckProjectResult`
-(`op_id`, `passed`, `message`).
+(`op_id` plus a `state`-discriminated outcome: `state: "completed"` carries
+`passed` and `message`; `state: "running"` carries `message`).
 
 Builds and tests the Builder's slice in Linux containers, without changing
 its files, as described [below](#check_project-on-a-slice). The server copies
@@ -2352,12 +2356,20 @@ private folder, then runs the module in two Linux containers from
 `golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
 `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
 credentials, then testing with no network. Dependency preparation omits package
-names so they cannot displace Go's errors from the failure message. A helper process, `highbay
-check-run`, owns the containers and finishes removing them even when the call
-is canceled or the server stops. `passed` is true only when the tests
-pass. `message` (at most 16 KiB) names the first failure; read the full
-output with [`read_check_output`](#read_check_output). When the message says
-`go.sum` needs entries or `go.mod` needs an update, call
+names so they cannot displace Go's errors from the failure message. A helper
+process, `highbay check-run`, owns the containers on the server's lifetime and
+finishes removing them even when the caller disconnects or the server stops.
+`check_project` waits up to 40 seconds for the check to finish; if the check is
+still running (or if an MCP client cancels sooner), the helper continues on the
+server and `check_project` returns `state: "running"` with `op_id`. Calling
+`check_project` again reattaches to that exact in-flight or completed check and
+delivers its verdict once (`state: "completed"`), discarding the detached result
+if the Builder edited, committed, or switched its working copy meanwhile.
+`passed` is present only when `state` is `completed` and is true when the tests
+pass. `message`
+(at most 16 KiB) names the first failure; read the full output with
+[`read_check_output`](#read_check_output). When the message says `go.sum` needs
+entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
 
 <a id="check_project-on-a-slice"></a>
@@ -2407,15 +2419,17 @@ output with [`read_check_output`](#read_check_output). When the message says
    message names it and asks the Builder to call `get_builder_assignment`.
 
 The project retains downloaded modules and toolchains in its private
-`check-modcache/` directory across checks, dependency updates and server
-restarts. Only dependency preparation and tidy may write this cache. Test
-containers mount it read-only, with `GOPROXY=off` and no network; their compiler
-cache, home and temporary files stay private to each command. Every call still
-loads the current module manifests and runs the tests. Cached downloads
-do not supply missing or replace incorrect `go.sum` entries.
-Go checks recorded download identity; reuse does not rehash extracted cached
-files or authenticate changes made by other same-user host programs. Operation
-cleanup never removes the retained directory. Projects keep separate caches.
+`check-modcache/` directory and compiled Linux build artifacts in its private
+`check-gocache/` directory across checks, dependency updates and server
+restarts. Only dependency preparation and tidy may write `check-modcache/`. Test
+containers mount `check-modcache/` read-only with `GOPROXY=off` and no network,
+and mount `check-gocache/` read-write at `/gocache` (`GOCACHE=/gocache`); their
+home and temporary files stay private to each command. Every call still loads
+the current module manifests and runs the tests. Cached downloads do not supply
+missing or replace incorrect `go.sum` entries. Go checks recorded download
+identity; reuse does not rehash extracted cached files or authenticate changes
+made by other same-user host programs. Operation cleanup never removes either
+retained cache directory. Projects keep separate caches.
 
 | Refusal | When |
 | --- | --- |

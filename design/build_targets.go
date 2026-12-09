@@ -48,7 +48,11 @@ var AgreedChangeSummary = Type("AgreedChangeSummary", func() {
 
 // BuildSetupPreparing describes an accepted target still being prepared.
 var BuildSetupPreparing = Type("BuildSetupPreparing", func() {
-	Description("Highbay is generating the target base, carrying work, or preparing roles.")
+	Description("Highbay is generating the target base, carrying work, preparing working copies, or starting workers.")
+	Attribute("step", String, "Preparation stage currently running.", func() {
+		Enum("prepare_base", "carry_work", "prepare_workers", "start_workers")
+	})
+	Required("step")
 })
 
 // BuildSetupReady describes an accepted target whose work can start.

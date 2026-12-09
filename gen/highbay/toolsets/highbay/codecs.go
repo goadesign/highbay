@@ -4477,14 +4477,72 @@ var checkProjectResultFields = []tools.FieldMetadata{
 		Description: "Operation identifier; pass it to read_check_output to read the full output.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("passed")},
-		JSONType:    "boolean",
-		Description: "True only when go test ./... exited 0 in every module.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome")},
+		JSONType:    "object",
+		Description: "Either completed with the final pass/fail verdict, or running while the server-owned check continues in the background.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
+		Path:     []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"completed",
+			"running",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome")},
+		JSONType:    "object",
+		Description: "Finished check verdict once all checked modules ran.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("passed")},
+		JSONType:    "boolean",
+		Description: "True when go test ./... exited 0 in every checked module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome")},
+		JSONType:    "object",
+		Description: "In-progress notice when the check outlasts one bounded wait.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
 	},
 }
 var checkTestRepairPayloadFields = []tools.FieldMetadata{
@@ -9233,7 +9291,22 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "Highbay is generating the target base, carrying work, or preparing roles.",
+		Description: "Highbay is generating the target base, carrying work, preparing working copies, or starting workers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("step")},
+		JSONType:    "string",
+		Description: "Preparation stage currently running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -34837,10 +34910,30 @@ func MarshalCheckProjectResult(v *CheckProjectResult) ([]byte, error) {
 	_ = in
 	var out *toolhttp.CheckProjectResultTransport
 	out = &toolhttp.CheckProjectResultTransport{
-		OpID:    &in.OpID,
-		Passed:  &in.Passed,
-		Message: &in.Message,
+		OpID: &in.OpID,
 	}
+	var outcomeValue toolhttp.ProjectCheckOutcome
+	switch string(in.Outcome.Kind()) {
+	case "completed":
+		actual, _ := in.Outcome.AsCompleted()
+		var obj *toolhttp.ProjectCheckCompletedTransport
+		if actual != nil {
+			obj = encodeProjectCheckCompletedToProjectCheckCompletedTransport(actual)
+		}
+		u := outcomeValue
+		u.SetCompleted((*toolhttp.ProjectCheckCompletedTransport)(obj))
+		outcomeValue = u
+	case "running":
+		actual, _ := in.Outcome.AsRunning()
+		var obj *toolhttp.ProjectCheckRunningTransport
+		if actual != nil {
+			obj = encodeProjectCheckRunningToProjectCheckRunningTransport(actual)
+		}
+		u := outcomeValue
+		u.SetRunning((*toolhttp.ProjectCheckRunningTransport)(obj))
+		outcomeValue = u
+	}
+	out.Outcome = &outcomeValue
 	return json.Marshal(out)
 }
 
@@ -34865,9 +34958,27 @@ func UnmarshalCheckProjectResult(data []byte) (*CheckProjectResult, error) {
 	_ = in
 	var out *CheckProjectResult
 	out = &CheckProjectResult{
-		OpID:    *in.OpID,
-		Passed:  *in.Passed,
-		Message: *in.Message,
+		OpID: *in.OpID,
+	}
+	switch string(in.Outcome.Kind()) {
+	case "completed":
+		actual, _ := in.Outcome.AsCompleted()
+		var obj *ProjectCheckCompleted
+		if actual != nil {
+			obj = decodeProjectCheckCompletedTransportToProjectCheckCompleted(actual)
+		}
+		u := out.Outcome
+		u.SetCompleted((*ProjectCheckCompleted)(obj))
+		out.Outcome = u
+	case "running":
+		actual, _ := in.Outcome.AsRunning()
+		var obj *ProjectCheckRunning
+		if actual != nil {
+			obj = decodeProjectCheckRunningTransportToProjectCheckRunning(actual)
+		}
+		u := out.Outcome
+		u.SetRunning((*ProjectCheckRunning)(obj))
+		out.Outcome = u
 	}
 	return out, nil
 }
@@ -48323,13 +48434,6 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "message":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
-			); err != nil {
-				return err
-			}
 		case "op_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48337,18 +48441,131 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "outcome":
+			if err := validateCheckProjectResultRootOutcomeJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Either completed with the final pass/fail verdict, or running while the server-owned check continues in the background.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"op_id",
+				"outcome",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCheckProjectResultRootOutcomeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckProjectResultRootOutcomeJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"completed", "running"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "completed":
+		return validateCheckProjectResultProjectCheckCompletedTransportJSONValue(path, branch, "Finished check verdict once all checked modules ran.")
+	case "running":
+		return validateCheckProjectResultProjectCheckRunningTransportJSONValue(path, branch, "In-progress notice when the check outlasts one bounded wait.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"completed", "running"})
+	}
+}
+
+// validateCheckProjectResultProjectCheckCompletedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckProjectResultProjectCheckCompletedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+			); err != nil {
+				return err
+			}
 		case "passed":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when go test ./... exited 0 in every module.",
+				typed[key], "True when go test ./... exited 0 in every checked module.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
-				"op_id",
 				"passed",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCheckProjectResultProjectCheckRunningTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckProjectResultProjectCheckRunningTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
 			})
 		}
 	}
@@ -52519,7 +52736,7 @@ func validateGetBuildResultBuildTargetSetupTransportProgressJSONValue(path strin
 	}
 	switch discriminator {
 	case "preparing":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+		return validateGetBuildResultBuildSetupPreparingTransportJSONValue(path, branch, "")
 	case "ready":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "stopped":
@@ -52527,6 +52744,42 @@ func validateGetBuildResultBuildTargetSetupTransportProgressJSONValue(path strin
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"preparing", "ready", "stopped"})
 	}
+}
+
+// validateGetBuildResultBuildSetupPreparingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildSetupPreparingTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preparation stage currently running.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"step",
+			})
+		}
+	}
+	return nil
 }
 
 // validateGetBuildResultBuildSetupStateStoppedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -60564,6 +60817,36 @@ func encodeTestPackageFailureToTestPackageFailureTransport(v *TestPackageFailure
 
 	return res
 }
+func decodeProjectCheckCompletedTransportToProjectCheckCompleted(v *toolhttp.ProjectCheckCompletedTransport) *ProjectCheckCompleted {
+	res := &ProjectCheckCompleted{
+		Passed:  *v.Passed,
+		Message: *v.Message,
+	}
+
+	return res
+}
+func decodeProjectCheckRunningTransportToProjectCheckRunning(v *toolhttp.ProjectCheckRunningTransport) *ProjectCheckRunning {
+	res := &ProjectCheckRunning{
+		Message: *v.Message,
+	}
+
+	return res
+}
+func encodeProjectCheckCompletedToProjectCheckCompletedTransport(v *ProjectCheckCompleted) *toolhttp.ProjectCheckCompletedTransport {
+	res := &toolhttp.ProjectCheckCompletedTransport{
+		Passed:  &v.Passed,
+		Message: &v.Message,
+	}
+
+	return res
+}
+func encodeProjectCheckRunningToProjectCheckRunningTransport(v *ProjectCheckRunning) *toolhttp.ProjectCheckRunningTransport {
+	res := &toolhttp.ProjectCheckRunningTransport{
+		Message: &v.Message,
+	}
+
+	return res
+}
 func decodeRepairCheckStatusTransportToRepairCheckStatus(v *toolhttp.RepairCheckStatusTransport) *RepairCheckStatus {
 	res := &RepairCheckStatus{
 		OpID:    *v.OpID,
@@ -60986,7 +61269,9 @@ func decodeBuildTargetSetupTransportToBuildTargetSetup(v *toolhttp.BuildTargetSe
 	return res
 }
 func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *toolhttp.BuildSetupPreparingTransport) *BuildSetupPreparing {
-	res := &BuildSetupPreparing{}
+	res := &BuildSetupPreparing{
+		Step: *v.Step,
+	}
 
 	return res
 }
@@ -61472,7 +61757,9 @@ func encodeBuildTargetSetupToBuildTargetSetupTransport(v *BuildTargetSetup) *too
 	return res
 }
 func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *toolhttp.BuildSetupPreparingTransport {
-	res := &toolhttp.BuildSetupPreparingTransport{}
+	res := &toolhttp.BuildSetupPreparingTransport{
+		Step: &v.Step,
+	}
 
 	return res
 }

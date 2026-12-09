@@ -61,16 +61,22 @@ func (c *ControlPlane) FinishBuildSetup(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.restartBuildSetup(work, string(p.TargetID))
+	saved, priorStep, err := c.restartBuildSetup(work, string(p.TargetID))
 	if err != nil {
 		release()
 		return nil, err
 	}
 	var prepareErr error
-	if saved.PendingBaseGen != nil || len(saved.PendingTargets) > 0 {
+	switch {
+	case saved.PendingBaseGen != nil || len(saved.PendingTargets) > 0:
 		release()
 		prepareErr = c.prepareTargetTransitions(accepted, team)
-	} else {
+	case priorStep == "start_workers":
+		release()
+	case priorStep == "prepare_workers":
+		prepareErr = c.resumePublishedTargetWorkers(work, team, saved)
+		release()
+	default:
 		prepareErr = c.resumeInitialBuildTarget(work, team, saved)
 		release()
 	}
@@ -89,7 +95,26 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
 		return nil, genhighbay.MakeUnavailable(prepareErr)
 	}
-	if progress.Paused || progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindReady {
+	if progress.Paused {
+		if progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
+			if prep, ok := progress.Setup.Progress.AsPreparing(); ok && prep.Step == "start_workers" {
+				if err := c.saveBuildTargetSetup(targetID, buildTargetSetup{State: "ready"}); err != nil {
+					return nil, err
+				}
+				return c.readBuildTarget(ctx, team, targetID)
+			}
+		}
+		return progress, nil
+	}
+	readyToStart := progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
+	startingWorkers := false
+	if !readyToStart && progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
+		if prep, ok := progress.Setup.Progress.AsPreparing(); ok && prep.Step == "start_workers" {
+			readyToStart = true
+			startingWorkers = true
+		}
+	}
+	if !readyToStart {
 		return progress, nil
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_prepared_build_workers")
@@ -97,6 +122,11 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 	if err := team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(targetID)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start prepared build workers")
+	}
+	if startingWorkers && c.serverCtx.Err() == nil {
+		if err := c.saveBuildTargetSetup(targetID, buildTargetSetup{State: "ready"}); err != nil {
+			return nil, err
+		}
 	}
 	return c.readBuildTarget(ctx, team, targetID)
 }
@@ -132,25 +162,33 @@ func (c *ControlPlane) readBuildTarget(
 	return saved.targetProgress(observed), nil
 }
 
-// restartBuildSetup records the owner's retry before resuming preparation.
-// Acquiring both copy turns before calling this also permits interrupted work
-// whose last on-disk state is still preparing to resume after restart.
-func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (buildFile, error) {
+// restartBuildSetup records the owner's retry before resuming preparation and
+// returns the prior step so published targets resume worker preparation or
+// launch instead of replaying g0 base publication.
+func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (buildFile, string, error) {
 	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
-		return buildFile{}, err
+		return buildFile{}, "", err
 	}
 	if saved.TargetSetup.State == "ready" {
-		return buildFile{}, genhighbay.MakeConflict(errors.New("Setup is already complete for this target."))
+		return buildFile{}, "", genhighbay.MakeConflict(errors.New("Setup is already complete for this target."))
 	}
-	saved.TargetSetup = buildTargetSetup{State: "preparing"}
+	priorStep := saved.TargetSetup.Step
+	nextStep := "prepare_base"
+	if saved.PendingBaseGen == nil && len(saved.PendingTargets) == 0 {
+		switch priorStep {
+		case "start_workers", "prepare_workers":
+			nextStep = priorStep
+		}
+	}
+	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: nextStep}
 	if err := c.cards.saveOpenBuild(saved); err != nil {
-		return buildFile{}, genhighbay.MakeUnavailable(fmt.Errorf("save setup retry: %w", err))
+		return buildFile{}, "", genhighbay.MakeUnavailable(fmt.Errorf("save setup retry: %w", err))
 	}
-	return saved, nil
+	return saved, priorStep, nil
 }
 
 // resumeSavedBuildSetup continues accepted preparation after a process
@@ -170,12 +208,87 @@ func (c *ControlPlane) resumeSavedBuildSetup() error {
 	if err != nil {
 		return err
 	}
-	if len(saved.PendingTargets) > 0 {
+	switch {
+	case len(saved.PendingTargets) > 0 || saved.PendingBaseGen != nil:
 		go c.prepareAcceptedTargets(accepted, finish, c.team.Service)
-	} else {
+	case saved.TargetSetup.Step == "start_workers":
+		go c.resumeSavedWorkerStart(accepted, finish, saved)
+	case saved.TargetSetup.Step == "prepare_workers":
+		go c.resumeSavedPublishedWorkers(accepted, finish, saved)
+	default:
 		go c.resumeSavedInitialTarget(accepted, finish, saved)
 	}
 	return nil
+}
+
+// resumeSavedWorkerStart finishes launching workers for an already-published
+// target interrupted during start_workers.
+func (c *ControlPlane) resumeSavedWorkerStart(ctx context.Context, finish func(), saved buildFile) {
+	defer finish()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.resume_worker_start")
+	defer span.End()
+	target := saved.newestAcceptedTarget()
+	if target == nil {
+		return
+	}
+	if _, err := c.startPreparedBuildWorkers(ctx, c.team.Service, target.ID, nil); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "resume worker start")
+	}
+}
+
+// resumeSavedPublishedWorkers finishes worker copy preparation, role
+// registration, and worker launch for a published target interrupted during
+// prepare_workers (at either g0 or a successor generation).
+func (c *ControlPlane) resumeSavedPublishedWorkers(ctx context.Context, finish func(), saved buildFile) {
+	defer finish()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.resume_published_workers")
+	defer span.End()
+	work, cancel := c.buildStartDeadline(ctx)
+	defer cancel()
+	release, err := c.holdTargetCopies(work)
+	if err == nil {
+		prepareErr := c.resumePublishedTargetWorkers(work, c.team.Service, saved)
+		release()
+		_, err = c.startPreparedBuildWorkers(ctx, c.team.Service, saved.newestAcceptedTarget().ID, prepareErr)
+	}
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "resume published workers")
+	}
+}
+
+// resumePublishedTargetWorkers finishes copy creation, role registration, and
+// worker handle sync for an already-published target (initial or successor)
+// using its current base commit instead of replaying g0 publication.
+func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Team, saved buildFile) (resultErr error) {
+	target := saved.newestAcceptedTarget()
+	if target == nil {
+		return nil
+	}
+	workspace := c.currentWorkspaceDir()
+	defer func() {
+		if resultErr != nil && c.serverCtx.Err() == nil {
+			setup := buildTargetSetup{
+				State: "stopped", Step: "prepare_workers",
+				Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error())),
+			}
+			resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
+		}
+	}()
+	folders, err := c.preparePublishedTargetFolders(ctx, saved, nil, workspace, "", saved.CurrentBaseCommit())
+	if err != nil {
+		return err
+	}
+	if err := team.RegisterBuildRoles(ctx, folders); err != nil {
+		return fmt.Errorf("register the build roles: %w", err)
+	}
+	if saved.BaseGeneration == 0 {
+		if err := c.syncStudioWorkerHandles(ctx, team, saved.AttemptID); err != nil {
+			return err
+		}
+	}
+	return c.advancePublishedTargetSetup(target.ID)
 }
 
 // resumeSavedInitialTarget replays the first saved target before admitting

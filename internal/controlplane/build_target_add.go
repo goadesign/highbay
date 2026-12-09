@@ -135,7 +135,7 @@ func (c *ControlPlane) acceptAddedAgreements(
 		PredecessorID: base.ID,
 	}
 	saved.PendingTargets = append(saved.PendingTargets, target)
-	saved.TargetSetup = buildTargetSetup{State: "preparing"}
+	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}

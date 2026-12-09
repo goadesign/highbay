@@ -57,6 +57,7 @@ func (c *ControlPlane) GenerateCode(
 		return nil, recordBuildError(span, turnErr, "acquire builder slot turn")
 	}
 	defer releaseTurn()
+	c.clearUnconsumedCheck(slot)
 	_, project, err := openModuleRootWithIdentity(
 		c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno,
 	)

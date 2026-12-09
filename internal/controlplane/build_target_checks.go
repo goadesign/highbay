@@ -163,7 +163,7 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 	}
 	saved := buildFile{
 		ChangeID: last.ChangeID, RequestRevision: last.RequestRevision, Number: number, StartedAt: time.Now().UTC(),
-		Targets: []publishedBuildTarget{{buildTarget: target, BaseCommit: commit}}, TargetSetup: buildTargetSetup{State: "preparing"},
+		Targets: []publishedBuildTarget{{buildTarget: target, BaseCommit: commit}}, TargetSetup: buildTargetSetup{State: "preparing", Step: "prepare_base"},
 		Base: commit, DesignCommit: revision.designCommit, MadeFrom: *revision.madeFrom, DesignDeps: maps.Clone(revision.designDeps),
 		Stories: cloneStorySummaries(revision.stories), Answers: confirmedAnswers(revision.card),
 		Examples: append([]*genhighbay.AcceptanceExample{}, revision.card.Examples...), PreservedBehaviors: append([]string{}, revision.card.PreservedBehaviors...),

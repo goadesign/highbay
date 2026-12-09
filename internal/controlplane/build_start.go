@@ -34,7 +34,16 @@ func (c *ControlPlane) startNumberedBuild(
 	if err != nil {
 		return nil, err
 	}
-	defer finish()
+	finishOwned := true
+	defer func() {
+		if finishOwned {
+			finish()
+		}
+	}()
+	takeFinish := func() func() {
+		finishOwned = false
+		return finish
+	}
 	accepted, span := c.tracer("highbay/controlplane").Start(accepted, "highbay.controlplane.add_to_build", trace.WithAttributes(
 		attribute.String("highbay.change_id", lastAgreement.ChangeID),
 		attribute.String("highbay.request_revision", lastAgreement.RequestRevision),
@@ -124,12 +133,8 @@ func (c *ControlPlane) startNumberedBuild(
 	}
 	// Read the finished-flow changes from the same agreements that passed
 	// admission. The save still rechecks those agreements after generation.
-	var changesFlows bool
 	c.mu.RLock()
 	err = c.checkReadyAgreements(work, principal, agreements, openProgress)
-	if err == nil && source == testSourceStarterLayout {
-		changesFlows, err = c.agreementsChangeFinishedFlows(agreements)
-	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -176,7 +181,7 @@ func (c *ControlPlane) startNumberedBuild(
 	}
 	return c.startStudioBuild(
 		work, accepted, span, team, principal, agreements, choices, record, checkedHistory,
-		open, openFound, openProgress, source, changesFlows, workspace, repo, prefix, base, number, finishPreparation,
+		open, openFound, openProgress, source, workspace, repo, prefix, base, number, finishPreparation, takeFinish,
 	)
 }
 

@@ -111,7 +111,7 @@ func (c *ControlPlane) setAsideAgreement(
 					ProjectCommit: target.ProjectCommit, ProjectBranch: target.ProjectBranch, Cause: buildTargetSetAside,
 				},
 			})
-			state.Current.TargetSetup = buildTargetSetup{State: "preparing"}
+			state.Current.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 			transition = true
 		}
 	} else {

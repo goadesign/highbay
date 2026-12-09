@@ -17120,6 +17120,29 @@ func marshalDesignSnapshotRequestBodyToHighbayDesignSnapshot(v *DesignSnapshotRe
 	return res
 }
 
+// unmarshalProjectCheckCompletedResponseBodyToHighbayProjectCheckCompleted
+// builds a value of type *highbay.ProjectCheckCompleted from a value of type
+// *ProjectCheckCompletedResponseBody.
+func unmarshalProjectCheckCompletedResponseBodyToHighbayProjectCheckCompleted(v *ProjectCheckCompletedResponseBody) *highbay.ProjectCheckCompleted {
+	res := &highbay.ProjectCheckCompleted{
+		Passed:  *v.Passed,
+		Message: *v.Message,
+	}
+
+	return res
+}
+
+// unmarshalProjectCheckRunningResponseBodyToHighbayProjectCheckRunning builds
+// a value of type *highbay.ProjectCheckRunning from a value of type
+// *ProjectCheckRunningResponseBody.
+func unmarshalProjectCheckRunningResponseBodyToHighbayProjectCheckRunning(v *ProjectCheckRunningResponseBody) *highbay.ProjectCheckRunning {
+	res := &highbay.ProjectCheckRunning{
+		Message: *v.Message,
+	}
+
+	return res
+}
+
 // unmarshalTraceSpanResponseBodyToHighbayTraceSpan builds a value of type
 // *highbay.TraceSpan from a value of type *TraceSpanResponseBody.
 func unmarshalTraceSpanResponseBodyToHighbayTraceSpan(v *TraceSpanResponseBody) *highbay.TraceSpan {
@@ -18105,7 +18128,9 @@ func unmarshalBuildTargetSetupResponseBodyToHighbayBuildTargetSetup(v *BuildTarg
 // a value of type *highbay.BuildSetupPreparing from a value of type
 // *BuildSetupPreparingResponseBody.
 func unmarshalBuildSetupPreparingResponseBodyToHighbayBuildSetupPreparing(v *BuildSetupPreparingResponseBody) *highbay.BuildSetupPreparing {
-	res := &highbay.BuildSetupPreparing{}
+	res := &highbay.BuildSetupPreparing{
+		Step: *v.Step,
+	}
 
 	return res
 }

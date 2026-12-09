@@ -95,6 +95,67 @@ func TestCheckModuleCacheAdmission(t *testing.T) {
 	assert.NoError(t, spec.validate(), "embedded checkers may retain the operation-local default")
 }
 
+// TestCheckBuildCacheAdmission verifies Linux GOCACHE directory admission at
+// startup and check-helper ingress, including mutual separation from
+// CheckModuleCacheDir, source, and operation storage.
+func TestCheckBuildCacheAdmission(t *testing.T) {
+	t.Parallel()
+	root := newCheckModuleCache(t)
+	workspace := filepath.Join(root, "workspace")
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+	modCache := newCheckModuleCache(t)
+	buildCache := newCheckModuleCache(t)
+
+	// Valid distinct private directories succeed and persist after Close.
+	cards := filepath.Join(realTempDir(t), "cards")
+	cp, err := newControlPlaneFixture(Options{
+		Team: testTeamBinding(), CardsDir: cards, WorkspaceDir: workspace,
+		CheckModuleCacheDir: modCache, CheckBuildCacheDir: buildCache,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, buildCache, cp.checkBuildCacheDir)
+	require.NoError(t, cp.Close())
+	assert.DirExists(t, buildCache)
+
+	// Sharing the same directory for module cache and build cache is refused.
+	_, err = newControlPlaneFixture(Options{
+		Team: testTeamBinding(), CardsDir: filepath.Join(realTempDir(t), "cards-overlap"), WorkspaceDir: workspace,
+		CheckModuleCacheDir: modCache, CheckBuildCacheDir: modCache,
+	})
+	assert.ErrorContains(t, err, "separate from source")
+
+	// Symlink and loose-mode build caches are refused before card allocation.
+	link := filepath.Join(realTempDir(t), "link")
+	require.NoError(t, os.Symlink(buildCache, link))
+	_, err = newControlPlaneFixture(Options{
+		Team: testTeamBinding(), CardsDir: filepath.Join(realTempDir(t), "cards-link"), WorkspaceDir: workspace,
+		CheckBuildCacheDir: link,
+	})
+	assert.ErrorContains(t, err, "symlink")
+
+	loose := realTempDir(t)
+	require.NoError(t, os.Chmod(loose, 0o755))
+	_, err = newControlPlaneFixture(Options{
+		Team: testTeamBinding(), CardsDir: filepath.Join(realTempDir(t), "cards-mode"), WorkspaceDir: workspace,
+		CheckBuildCacheDir: loose,
+	})
+	assert.ErrorContains(t, err, "mode 0700")
+
+	// Helper spec validation rejects overlap with ModuleCacheDir, grant, or operations.
+	grant, operations := newCheckModuleCache(t), newCheckModuleCache(t)
+	spec := checkHelperSpec{
+		Tool: checkToolProject, OpID: strings.Repeat("cd", 16),
+		GrantRoot: grant, WorkspaceRel: ".", CheckTimeout: time.Minute,
+		Dir: filepath.Join(operations, strings.Repeat("cd", 16)), ModuleCacheDir: modCache,
+	}
+	for _, bad := range []string{grant, operations, modCache, "relative"} {
+		spec.BuildCacheDir = bad
+		assert.Error(t, spec.validate(), bad)
+	}
+	spec.BuildCacheDir = buildCache
+	assert.NoError(t, spec.validate())
+}
+
 // newCheckModuleCache allocates a private fixture input rather than relying on
 // testing.TempDir's platform-dependent directory permissions.
 func newCheckModuleCache(t *testing.T) string {

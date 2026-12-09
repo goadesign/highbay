@@ -163,6 +163,21 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
 			})
 			require.NoError(t, err)
+			require.Eventually(t, func() bool {
+				read, getErr := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+				if getErr != nil {
+					return false
+				}
+				s, ok := read.Build.AsStarted()
+				if !ok || s.TargetProgress == nil {
+					return false
+				}
+				if s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady {
+					target = s.TargetProgress
+					return true
+				}
+				return false
+			}, time.Minute, 25*time.Millisecond)
 			require.Equal(t, genhighbay.BuildSetupStateKindReady, target.Setup.Progress.Kind())
 			view, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)

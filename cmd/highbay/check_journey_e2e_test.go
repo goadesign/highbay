@@ -110,6 +110,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{
 		ConfirmIntentEndpoint: userTransport.ConfirmIntent(), AddToBuildEndpoint: userTransport.AddToBuild(),
+		GetBuildEndpoint: userTransport.GetBuild(),
 	}
 
 	assignment := journeyBuild(t, client, user)
@@ -224,6 +225,14 @@ func journeyBuild(
 	started, err := user.AddToBuild(buildCtx, firstBuildAgreement(confirmed.ChangeID, confirmed.RequestRevision))
 	require.NoError(t, err)
 	require.Equal(t, confirmed.RequestRevision, started.Target.Agreements[0].RequestRevision)
+	require.Eventually(t, func() bool {
+		read, getErr := user.GetBuild(buildCtx, &genhighbay.GetBuildPayload{ChangeID: confirmed.ChangeID})
+		if getErr != nil {
+			return false
+		}
+		s, ok := read.Build.AsStarted()
+		return ok && s.TargetProgress != nil && s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
+	}, journeyCallTimeout, 50*time.Millisecond)
 	args, err = json.Marshal(map[string]string{"change_id": confirmed.ChangeID})
 	require.NoError(t, err)
 	assignment, err := genhighbay.DecodeBuilderAssignment(
@@ -249,14 +258,33 @@ func journeyCall(
 	return complete.StructuredContent
 }
 
-// journeyCheck calls check_project.
-func journeyCheck(t *testing.T, client *genmcphighbay.Client) *genhighbay.CheckProjectResult {
+// journeyCheckOutcome holds the completed verdict and op_id from check_project.
+type journeyCheckOutcome struct {
+	OpID    string
+	Passed  bool
+	Message string
+}
+
+// journeyCheck calls check_project, reattaching while the server-owned check
+// reports state="running".
+func journeyCheck(t *testing.T, client *genmcphighbay.Client) journeyCheckOutcome {
 	t.Helper()
 	started := time.Now()
-	res, err := genhighbay.DecodeCheckProjectResult(journeyCall(t, client, "check_project", []byte("{}"), journeyCheckTimeout))
-	require.NoError(t, err)
-	t.Logf("check_project op_id=%s passed=%t elapsed=%s", res.OpID, res.Passed, time.Since(started))
-	return res
+	var opID string
+	for {
+		next, err := genhighbay.DecodeCheckProjectResult(journeyCall(t, client, "check_project", []byte("{}"), journeyCheckTimeout))
+		require.NoError(t, err)
+		if opID != "" {
+			require.Equal(t, opID, next.OpID, "reattaching check_project must preserve op_id")
+		}
+		opID = next.OpID
+		if completed, ok := next.Outcome.AsCompleted(); ok {
+			t.Logf("check_project op_id=%s state=completed passed=%t elapsed=%s", next.OpID, completed.Passed, time.Since(started))
+			return journeyCheckOutcome{OpID: next.OpID, Passed: completed.Passed, Message: completed.Message}
+		}
+		_, running := next.Outcome.AsRunning()
+		require.True(t, running, "check_project returned unexpected outcome kind %q", next.Outcome.Kind())
+	}
 }
 
 // journeyUpdate calls update_dependencies.

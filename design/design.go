@@ -126,41 +126,6 @@ var GenerateCodeResult = Type("GenerateCodeResult", func() {
 	Required("files_written", "warnings")
 })
 
-// CheckProjectResult reports one check_project operation.
-var CheckProjectResult = Type("CheckProjectResult", func() {
-	Description("Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.")
-	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("passed", Boolean, "True only when go test ./... exited 0 in every module.")
-	Attribute("message", String, "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.")
-	Required("op_id", "passed", "message")
-})
-
-// ReadCheckOutputPayload selects one page of a check operation's output.
-var ReadCheckOutputPayload = Type("ReadCheckOutputPayload", func() {
-	Description("Selects a page of captured check output. Pass exactly one of op_id or cursor.")
-	Attribute("op_id", String, "Operation identifier from the check result, for the first page.")
-	Attribute("cursor", String, "The previous page's next_cursor, for any later page.")
-})
-
-// CheckOutputPage is one bounded page of captured output.
-var CheckOutputPage = Type("CheckOutputPage", func() {
-	Description("One page of at most 16 KiB of a check operation's captured output.")
-	Attribute("text", String, "The page text.")
-	Attribute("next_cursor", String, "Cursor for the following page; absent when this page reaches the end.")
-	Attribute("captured_bytes", Int64, "Total bytes captured for the operation.")
-	Attribute("dropped_bytes", Int64, "Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.")
-	Required("text", "captured_bytes", "dropped_bytes")
-})
-
-// UpdateDependenciesResult reports the manifests written by update_dependencies.
-var UpdateDependenciesResult = Type("UpdateDependenciesResult", func() {
-	Description("Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.")
-	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.")
-	Attribute("message", String, "At most 16 KiB: what was updated, and Go's message for any module that could not be.")
-	Required("op_id", "files_written", "message")
-})
-
 // ConfigureModelPayload is the input to the configure_model tool.
 var ConfigureModelPayload = Type("ConfigureModelPayload", func() {
 	Description("Selects either a direct model provider and model name (whose request settings the highbay command handed to the project server) or a running goa-ai model gateway address.")
@@ -1167,7 +1132,7 @@ var _ = Service("highbay", func() {
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("check_project", "Run Go tests in a Linux container. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
+		Tool("check_project", "Run Go tests in a Linux container. Highbay owns the check and keeps running it even if a short wait returns state running; when state is running, call check_project again to wait for the same check's result. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
 		HTTP(func() {
 			POST("/workspace/check")
 			Response(StatusOK)

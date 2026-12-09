@@ -96,7 +96,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 			DesignCommit: target.DesignCommit, Agreements: slices.Clone(target.Agreements), Cause: buildTargetProjectMoved,
 		}
 		saved.PendingTargets = append(saved.PendingTargets, buildTargetTransition{buildTarget: target, PredecessorID: targetID})
-		saved.TargetSetup = buildTargetSetup{State: "preparing"}
+		saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	}
 	saved.Paused = false
 	if err := c.cards.saveOpenBuild(saved); err != nil {

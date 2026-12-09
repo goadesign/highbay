@@ -118,9 +118,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 - When `update_draft` reports files needing correction, correct them in the
   draft (or, when one is in the project folder, tell the user what to fix
   there and wait), and call it again until the list is empty.
-- Call `refresh_story` and poll `get_story_refresh` until it succeeds or
-  fails. Pass the succeeded refresh's `op_id` as `story_refresh_op_id` to
-  `propose_change` or `revise_change`.
+- Call `refresh_story`; it waits briefly and often returns a settled result in
+  one call. Poll `get_story_refresh` only while `state` is `running`. Pass the
+  succeeded refresh's `op_id` as `story_refresh_op_id` to `propose_change` or
+  `revise_change`.
 - Keep `prompt` grounded in what the user asked for and the answers they chose,
   without adding unconfirmed capabilities or environment assumptions; on a
   revision, `prompt` restates that complete request as it now stands, and
