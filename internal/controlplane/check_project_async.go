@@ -81,10 +81,11 @@ func (c *ControlPlane) CheckProject(ctx context.Context) (res *genhighbay.CheckP
 		}
 		endCheckRequestSpan(callSpan, retErr)
 	}()
+	deadline := time.Now().Add(cmp.Or(c.checkWait, defaultCheckWait))
 	if existing, result, err, handled := c.reattachOrConsumeCheck(ctx, callSpan, id, principal); handled {
 		return result, err
 	} else if existing != nil {
-		res, err, stale := c.waitForActiveCheck(ctx, callSpan, existing, id, true)
+		res, err, stale := c.waitForActiveCheck(ctx, callSpan, existing, id, true, deadline)
 		if !stale {
 			return res, err
 		}
@@ -93,28 +94,43 @@ func (c *ControlPlane) CheckProject(ctx context.Context) (res *genhighbay.CheckP
 			return nil, err
 		}
 	}
-	return c.startServerOwnedCheck(ctx, callCtx, callSpan, principal, id)
+	return c.startServerOwnedCheck(ctx, callCtx, callSpan, principal, id, deadline)
 }
 
 // reattachOrConsumeCheck inspects any in-flight or detached completed check
-// owned by the same Builder slot, build generation, and slice.
+// owned by the same Builder slot, build generation, and slice. Working-copy
+// fingerprinting runs outside activeChecksMu and active.mu so one Builder's
+// retry never stalls sibling slots.
 func (c *ControlPlane) reattachOrConsumeCheck(
 	ctx context.Context, callSpan trace.Span, id builderCheckIdentity, principal Principal,
 ) (*activeProjectCheck, *genhighbay.CheckProjectResult, error, bool) {
 	c.activeChecksMu.Lock()
 	active := c.activeChecks[id.slot]
-	if active == nil {
-		c.activeChecksMu.Unlock()
-		return nil, nil, nil, false
-	}
-	if active.owner != principal.ID || active.callerID != principal.CallerID {
+	if active == nil || active.owner != principal.ID || active.callerID != principal.CallerID {
 		c.activeChecksMu.Unlock()
 		return nil, nil, nil, false
 	}
 	select {
 	case <-active.done:
 		active.mu.Lock()
-		canDeliver := active.detached && !active.consumed && active.deliverableForLocked(ctx, id, true)
+		eligible := active.detached && !active.consumed && active.matchesIdentityLocked(id)
+		copyDir := active.copyDir
+		copyDigest := active.copyDigest
+		active.mu.Unlock()
+		if !eligible || copyDir == "" || copyDigest == "" {
+			delete(c.activeChecks, id.slot)
+			c.activeChecksMu.Unlock()
+			return nil, nil, nil, false
+		}
+		// Release both locks before running git/filesystem fingerprinting.
+		c.activeChecksMu.Unlock()
+		currentDigest := fingerprintCheckCopy(ctx, copyDir)
+
+		c.activeChecksMu.Lock()
+		active.mu.Lock()
+		canDeliver := c.activeChecks[id.slot] == active &&
+			active.detached && !active.consumed &&
+			active.matchesIdentityAndDigestLocked(id, currentDigest)
 		var res *genhighbay.CheckProjectResult
 		var err error
 		var summary string
@@ -123,7 +139,9 @@ func (c *ControlPlane) reattachOrConsumeCheck(
 			res, err, summary = active.result, active.err, active.failureSummary
 		}
 		active.mu.Unlock()
-		delete(c.activeChecks, id.slot)
+		if c.activeChecks[id.slot] == active {
+			delete(c.activeChecks, id.slot)
+		}
 		c.activeChecksMu.Unlock()
 		if canDeliver {
 			recordCheckCallSummary(ctx, callSpan, summary)
@@ -138,10 +156,11 @@ func (c *ControlPlane) reattachOrConsumeCheck(
 }
 
 // startServerOwnedCheck starts one check operation on the server lifetime
-// (under the caller's already-admitted checkOps lease) and waits boundedly for
-// its result.
+// (under the caller's already-admitted checkOps lease) and waits until deadline
+// for its result.
 func (c *ControlPlane) startServerOwnedCheck(
-	ctx, callCtx context.Context, callSpan trace.Span, principal Principal, id builderCheckIdentity,
+	ctx, callCtx context.Context, callSpan trace.Span, principal Principal,
+	id builderCheckIdentity, deadline time.Time,
 ) (*genhighbay.CheckProjectResult, error) {
 	for {
 		opID := newOperationID()
@@ -167,7 +186,7 @@ func (c *ControlPlane) startServerOwnedCheck(
 				if prev.owner == principal.ID && prev.callerID == principal.CallerID {
 					prev.markDetached()
 					c.activeChecksMu.Unlock()
-					res, err, stale := c.waitForActiveCheck(ctx, callSpan, prev, id, true)
+					res, err, stale := c.waitForActiveCheck(ctx, callSpan, prev, id, true, deadline)
 					if !stale {
 						return res, err
 					}
@@ -210,22 +229,22 @@ func (c *ControlPlane) startServerOwnedCheck(
 			active.finish(out, err, summary)
 		}()
 
-		res, err, _ := c.waitForActiveCheck(ctx, callSpan, active, id, false)
+		res, err, _ := c.waitForActiveCheck(ctx, callSpan, active, id, false, deadline)
 		return res, err
 	}
 }
 
-// waitForActiveCheck waits up to checkWait for active to complete. If the check
-// is still running at checkWait it returns state="running" without canceling
+// waitForActiveCheck waits until deadline for active to complete. If the check
+// is still running at deadline it returns state="running" without canceling
 // the server-owned check. If the caller disconnects, active remains detached
 // and finishes in the background while both caller spans record why the caller
 // wait ended. When reattached is true, a completion whose build or working copy
 // no longer matches the caller returns stale=true so the caller runs fresh.
 func (c *ControlPlane) waitForActiveCheck(
 	ctx context.Context, callSpan trace.Span, active *activeProjectCheck,
-	id builderCheckIdentity, reattached bool,
+	id builderCheckIdentity, reattached bool, deadline time.Time,
 ) (*genhighbay.CheckProjectResult, error, bool) {
-	wait := cmp.Or(c.checkWait, defaultCheckWait)
+	wait := max(time.Until(deadline), 0)
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
@@ -257,14 +276,25 @@ func (c *ControlPlane) waitForActiveCheck(
 }
 
 // consumeFinishedCheck validates that a completed check still matches the
-// caller's build and working copy on reattached calls, clears its slot entry,
-// and delivers the result once.
+// caller's build and working copy on reattached calls (fingerprinting outside
+// all locks), clears its slot entry, and delivers the result once.
 func (c *ControlPlane) consumeFinishedCheck(
 	ctx context.Context, callSpan trace.Span, active *activeProjectCheck,
 	id builderCheckIdentity, reattached bool,
 ) (*genhighbay.CheckProjectResult, error, bool) {
+	var currentDigest string
+	if reattached {
+		active.mu.Lock()
+		eligible := active.matchesIdentityLocked(id)
+		copyDir := active.copyDir
+		copyDigest := active.copyDigest
+		active.mu.Unlock()
+		if eligible && copyDir != "" && copyDigest != "" {
+			currentDigest = fingerprintCheckCopy(ctx, copyDir)
+		}
+	}
 	active.mu.Lock()
-	deliverable := !reattached || active.deliverableForLocked(ctx, id, true)
+	deliverable := !active.consumed && (!reattached || active.matchesIdentityAndDigestLocked(id, currentDigest))
 	var res *genhighbay.CheckProjectResult
 	var err error
 	var summary string
@@ -413,17 +443,23 @@ func (a *activeProjectCheck) markDetached() {
 	a.mu.Unlock()
 }
 
-// deliverableForLocked reports whether this completed check still belongs to
-// id's build, generation, slice, and current working copy fingerprint. Callers
-// must hold a.mu.
-func (a *activeProjectCheck) deliverableForLocked(ctx context.Context, id builderCheckIdentity, requireSnapshot bool) bool {
-	if !a.buildStart.Equal(id.buildStart) || a.baseGen != id.baseGen || a.serviceKey != id.serviceKey {
+// matchesIdentityLocked reports whether this check still belongs to id's
+// build, base generation, and service slice. Callers must hold a.mu.
+func (a *activeProjectCheck) matchesIdentityLocked(id builderCheckIdentity) bool {
+	return a.buildStart.Equal(id.buildStart) && a.baseGen == id.baseGen && a.serviceKey == id.serviceKey
+}
+
+// matchesIdentityAndDigestLocked reports whether this completed check still
+// belongs to id's build, generation, slice, and working-copy digest computed
+// outside activeChecksMu and a.mu. Callers must hold a.mu.
+func (a *activeProjectCheck) matchesIdentityAndDigestLocked(id builderCheckIdentity, currentDigest string) bool {
+	if !a.matchesIdentityLocked(id) {
 		return false
 	}
-	if a.copyDir == "" || a.copyDigest == "" {
-		return !requireSnapshot
+	if a.copyDir == "" || a.copyDigest == "" || currentDigest == "" {
+		return false
 	}
-	return fingerprintCheckCopy(ctx, a.copyDir) == a.copyDigest
+	return currentDigest == a.copyDigest
 }
 
 // finish stores the completed outcome before closing done.

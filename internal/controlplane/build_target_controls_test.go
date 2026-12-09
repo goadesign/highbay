@@ -52,7 +52,7 @@ func TestRebuildFromScratch(t *testing.T) {
 		}},
 		{name: "incomplete setup", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
 			preparing := saved
-			preparing.TargetSetup.State = "preparing"
+			preparing.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 			saveProjectTargetFixture(t, cp, projectBuilds{Current: &preparing})
 			t.Cleanup(func() { saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved}) })
 		}, message: "Finish setup for this target"},

@@ -143,7 +143,7 @@ func TestApproveAndMerge(t *testing.T) {
 				ProjectCommit: f.build.Base, DesignCommit: firstRevision.designCommit, ProjectBranch: f.branch,
 			},
 		}}
-		f.build.TargetSetup = buildTargetSetup{State: "preparing"}
+		f.build.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 		saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &f.build, SetAside: []buildAgreement{last}})
 		require.NoError(t, os.Rename(completesLater, resultFile))
 

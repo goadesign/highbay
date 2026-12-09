@@ -447,6 +447,83 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 	releaseOnce()
 }
 
+// TestCheckProjectReattachStaleSharesSingleWaitDeadline verifies that when a
+// reattached check finishes stale after consuming part of checkWait, the fresh
+// check shares the remaining entry deadline rather than waiting another full
+// checkWait window.
+func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	workspace := newShopModule(t, nil)
+	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp.checkWait = 80 * time.Millisecond
+	defer func() { assert.NoError(t, cp.Close()) }()
+	readCheckBuilderFixture(t, cp)
+
+	firstBlocked, releaseFirst := make(chan struct{}), make(chan struct{})
+	releaseFirstOnce := sync.OnceFunc(func() { close(releaseFirst) })
+	defer releaseFirstOnce()
+	secondBlocked, releaseSecond := make(chan struct{}), make(chan struct{})
+	releaseSecondOnce := sync.OnceFunc(func() { close(releaseSecond) })
+	defer releaseSecondOnce()
+	var creates atomic.Int32
+	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+		if verb != "create" {
+			return
+		}
+		switch creates.Add(1) {
+		case 1:
+			close(firstBlocked)
+			select {
+			case <-releaseFirst:
+			case <-reqCtx.Done():
+			}
+		case 3:
+			close(secondBlocked)
+			select {
+			case <-releaseSecond:
+			case <-reqCtx.Done():
+			}
+		}
+	})
+
+	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	running, err := cp.CheckProject(alice)
+	require.NoError(t, err)
+	requireCheckRunning(t, running)
+	<-firstBlocked
+
+	// Mutate the working copy so the first check becomes stale on completion.
+	builderCopy := filepath.Join(workspace, testwriter.BuilderRole.Folder)
+	require.NoError(t, os.WriteFile(filepath.Join(builderCopy, "stale.go"), []byte("package shop\n"), 0o600))
+
+	// Give the retry a 2.5s single deadline and release the stale first check
+	// after 400ms; once the first check finishes (~600ms), CheckProject discards
+	// it and starts a fresh second check that blocks on secondBlocked. The call
+	// must return running at the shared 2.5s deadline rather than waiting another
+	// full 2.5s (5s total).
+	cp.checkWait = 2500 * time.Millisecond
+	go func() {
+		time.Sleep(400 * time.Millisecond)
+		releaseFirstOnce()
+	}()
+
+	start := time.Now()
+	res, err := cp.CheckProject(alice)
+	elapsed := time.Since(start)
+	require.NoError(t, err)
+	requireCheckRunning(t, res)
+	require.NotEqual(t, running.OpID, res.OpID, "stale reattach must start a fresh check")
+	assert.Less(t, elapsed, 3800*time.Millisecond, "stale reattach plus fresh check must share one checkWait deadline")
+	select {
+	case <-secondBlocked:
+	case <-time.After(10 * time.Second):
+		require.FailNow(t, "fresh second check never reached docker create")
+	}
+	releaseSecondOnce()
+}
+
 // requireCheckCompleted asserts res is a completed CheckProjectResult and
 // returns its completed verdict.
 func requireCheckCompleted(t *testing.T, res *genhighbay.CheckProjectResult) *genhighbay.ProjectCheckCompleted {

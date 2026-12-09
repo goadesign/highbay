@@ -663,7 +663,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 			Target:     &target,
 			GoMod:      readDesignFixture(t, cp, saved.DesignCommit)["go.mod"] + "// recovered g2\n",
 		}
-		saved.TargetSetup = buildTargetSetup{State: "preparing"}
+		saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 		saveOpenErr = cp.cards.saveOpenBuild(saved)
 	}
 	cp.mu.Unlock()
