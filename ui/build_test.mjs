@@ -2683,9 +2683,34 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
 });
 
+function bundleChannelModule(entry) {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const built = buildSync({
+    entryPoints: [path.join(dirname, entry)],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    URLSearchParams,
+    document: { activeElement: null },
+    HTMLElement: class {},
+    require: (id) => {
+      if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+      return uiRequire(id);
+    },
+  });
+  return module.exports;
+}
+
 test("an acknowledgement replies to the exact Project channel request", async () => {
-  const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
-  const { WorkspaceStageBanner } = bundleModule("src/workspace-overlays.tsx");
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
+  const { WorkspaceStageBanner } = bundleChannelModule("src/workspace-overlays.tsx");
   const target = "#team";
   const role = {
     role: "builder", handle: "builder-1", state: "waiting", attention: "none",
@@ -2746,39 +2771,12 @@ test("an acknowledgement replies to the exact Project channel request", async ()
 test("server-attributed message senders avoid Teammate, preserve reassigned Builder history, and guard unreplyable inbox DMs", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const bundleModule = (entry) => {
-    const built = buildSync({
-      entryPoints: [path.join(dirname, entry)],
-      bundle: true,
-      format: "cjs",
-      platform: "node",
-      write: false,
-      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
-    });
-    const module = { exports: {} };
-    vm.runInNewContext(built.outputFiles[0].text, {
-      module,
-      exports: module.exports,
-      URLSearchParams,
-      document: { activeElement: null },
-      HTMLElement: class {},
-      require: (id) => {
-        if (id === "react") return React;
-        if (id === "react/jsx-runtime") return jsxRuntime;
-        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
-        return uiRequire(id);
-      },
-    });
-    return module.exports;
-  };
-
-  const { formatMessageSender, messageSenderInitial, SENDER_TITLES } = bundleModule("src/domain/roles.ts");
-  const { replyRecipientForMessage } = bundleModule("src/domain/conversation.ts");
-  const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
-  const { AgentMessageCallout, LiveTeamCard } = bundleModule("src/ui/team-activity.tsx");
-  const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+  const { formatMessageSender, messageSenderInitial, SENDER_TITLES } = bundleChannelModule("src/domain/roles.ts");
+  const { replyRecipientForMessage } = bundleChannelModule("src/domain/conversation.ts");
+  const { ProjectChannel } = bundleChannelModule("src/features/agents/project-channel.tsx");
+  const { AgentMessageCallout, LiveTeamCard } = bundleChannelModule("src/ui/team-activity.tsx");
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
 
   assert.equal("peer" in SENDER_TITLES, false, "SENDER_TITLES must not define a Teammate fallback for peer");
   assert.equal(formatMessageSender({ sender: "helper-ops", sender_role: "peer" }), "@helper-ops");
