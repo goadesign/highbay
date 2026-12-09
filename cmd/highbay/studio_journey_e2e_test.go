@@ -55,10 +55,31 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 	j.verifyAndMergeStudioJourney(t, testsCommit, build.RequiredTests[0].Scenario)
 }
 
-// agreeStudioJourney uses the Guide's draft and the user's revision-specific
-// decision, with the Skeptic reviewing the design before each confirmation.
+// agreeStudioJourney submits the owner's repository request for a new service,
+// has the Guide open that brief and draft the three-service design, and
+// applies the user's revision-specific decision after Skeptic review.
 func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string) string {
 	t.Helper()
+	const words = "Route support tickets to a queue and return a receipt."
+	strategy := genhighbay.RepositoryStrategy("adopt_with_request")
+	submitted, err := j.user.StartRepositoryBrief(stepContext(t, journeyQuickWait), &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "11111111-1111-4111-8111-111111111111",
+		Brief:         words,
+		Attachments:   []*genhighbay.TeamMessageAttachment{},
+		Commit:        genhighbay.RepositoryCommit(j.projectCommit),
+		Service:       genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
+		Strategy:      &strategy,
+	})
+	require.NoError(t, err)
+	j.changeID = submitted.ChangeID
+	briefArgs, err := genhighbaytools.MarshalGetBriefPayload(&genhighbaytools.GetBriefPayload{ChangeID: j.changeID})
+	require.NoError(t, err)
+	brief, err := genhighbay.DecodeArchitectBrief(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "get_brief", briefArgs))
+	require.NoError(t, err)
+	require.NotNil(t, brief.RepositoryScope)
+	assert.Equal(t, genhighbay.RepositoryCommit(j.projectCommit), brief.RepositoryScope.Commit)
+	assert.Equal(t, genhighbay.AdoptionServiceKindNewService, brief.RepositoryScope.Service.Kind())
 	ctx := stepContext(t, journeyStepWait)
 	draft, err := genhighbay.DecodeDraftUpdateResult(
 		trustedSuiteCall(t, ctx, j.guide, "update_draft", []byte("{}")))
@@ -67,8 +88,6 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
 	}
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
-	const words = "Route support tickets to a queue and return a receipt."
-	j.changeID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         j.changeID,
 		StoryRefreshOpID: refresh.OpID,
