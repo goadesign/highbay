@@ -1,0 +1,70 @@
+// Unified non-morphing header and tab bar shared across a change's Design
+// Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views.
+import React from "react";
+import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
+import type { StudioSnapshot } from "../types";
+import { WorkspaceLink } from "./workspace-bar";
+
+export type DesignStudioTab = "overview" | "architecture" | "contracts" | "source" | "document" | "changes";
+
+export interface DesignStudioHeaderProps {
+  title: string;
+  activeTab: DesignStudioTab;
+  comparedWith: StudioSnapshot["compared_with"];
+  overviewAddress: WorkspaceAddress;
+  designAddress: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+  eyebrow?: React.ReactNode;
+  actions?: React.ReactNode;
+  notices?: React.ReactNode;
+}
+
+// DesignStudioHeader keeps one stable title, primary action slot, and tab bar
+// across every Design view so switching tabs never morphs the page chrome.
+export function DesignStudioHeader({
+  title,
+  activeTab,
+  comparedWith,
+  overviewAddress,
+  designAddress,
+  onNavigate,
+  eyebrow,
+  actions,
+  notices,
+}: DesignStudioHeaderProps) {
+  const tabs: { id: DesignStudioTab; label: string; address: WorkspaceAddress }[] = [
+    { id: "overview", label: "Overview", address: overviewAddress },
+    { id: "architecture", label: "Architecture", address: designAddress({ kind: "architecture" }) },
+    { id: "contracts", label: "Contracts", address: designAddress({ kind: "contracts" }) },
+    { id: "source", label: "Goa source", address: designAddress({ kind: "source" }) },
+    { id: "document", label: "Design doc", address: designAddress({ kind: "document" }) },
+  ];
+  if (comparedWith !== "none") {
+    tabs.push({ id: "changes", label: "Before and after", address: designAddress({ kind: "changes" }) });
+  }
+
+  return (
+    <header className="design-studio-head">
+      {eyebrow === undefined ? null : <div className="design-studio-eyebrow">{eyebrow}</div>}
+      <div className="design-studio-title-row">
+        <div className="design-studio-lead">
+          <h1>{title}</h1>
+          {notices}
+        </div>
+        {actions === undefined ? null : <div className="design-studio-actions">{actions}</div>}
+      </div>
+      <nav className="overview-tabs" aria-label="Design studio">
+        {tabs.map((tab) => (
+          <WorkspaceLink
+            key={tab.id}
+            address={tab.address}
+            onNavigate={onNavigate}
+            current={tab.id === activeTab}
+          >
+            {tab.label}
+          </WorkspaceLink>
+        ))}
+      </nav>
+    </header>
+  );
+}

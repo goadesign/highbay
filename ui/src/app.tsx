@@ -22,9 +22,11 @@ import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
-  addressForBuildTarget, agreementRowFor, browserLink, browserPause, confirmationFor, followProposal,
-  hasMissingAgreementTitle, inspectAddressFor, proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
-  resetWorkspaceScroll, saveStoredValue, showsOpenBuild, stageScrollKey, verdictAt, workspaceStageFor,
+  addressForBuildTarget, agreementRowFor, browserLink, browserPause, clearProposalRevisionDrafts,
+  confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft,
+  inspectAddressFor, proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
+  resetWorkspaceScroll, saveStoredValue, showsOpenBuild, stageScrollKey,
+  submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -147,11 +149,8 @@ export function bootstrapViewsPage() {
   const exportAgreed: AgreedDiagramExport = (input) => request("export_agreed_design_view", input);
 
   function unsaved(): boolean {
-    const key = proposalAnswerKey(address);
-    const answer = answerDraft?.key === key ? answerDraft.value : readProposalAnswer(key);
-    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() ||
-      (companion.state.designNote?.words.length ?? 0) > 0 ||
-      answer.choice !== "" || answer.words !== "" || documentDrafts.unsent().length > 0;
+    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
+      hasUnsentProposalDraft(address, answerDraft) || documentDrafts.unsent().length > 0;
   }
 
   function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, skipRefresh = false) {
@@ -202,12 +201,10 @@ export function bootstrapViewsPage() {
 
   function editingProposal(current: WorkspaceAddress): boolean {
     if (current.kind !== "change" || current.proposal === undefined) return false;
-    const key = proposalAnswerKey(current);
-    const answer = answerDraft?.key === key ? answerDraft.value : readProposalAnswer(key);
     return proposalPending || (selected?.brief.change_id === current.id && selected.newerProposal !== undefined) ||
-      answer.choice !== "" || answer.words !== "" ||
+      hasUnsentProposalDraft(current, answerDraft) ||
       (companion.state.designNote?.changeID === current.id) ||
-      (current.proposal.decision !== undefined && Boolean(document.activeElement?.closest(".ui-question-card"))) ||
+      Boolean(document.activeElement?.closest(".ui-question-card")) ||
       (current.proposal.design?.kind === "document" &&
         (document.activeElement?.matches("textarea[data-document-offset]") ||
           documentDrafts.hasUnsent(current.id, current.proposal.design.file)));
@@ -521,7 +518,7 @@ export function bootstrapViewsPage() {
     }
   }
 
-  async function updateProposal<K extends "answer_decision" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  async function updateProposal<K extends "answer_decision" | "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K, payload: Operations[K]["request"], next: WorkspaceAddress,
   ) {
     if (proposalPending || !canAct()) return;
@@ -535,6 +532,12 @@ export function bootstrapViewsPage() {
     if (result.ok && (operation === "answer_decision" || operation === "send_team_message") && answer !== null) {
       saveStoredValue(answer, null);
       if (answerDraft?.key === answer) answerDraft = null;
+    }
+    if (result.ok && operation === "answer_decisions") {
+      for (const key of submittedBatchDecisionKeys(payload)) {
+        saveStoredValue(key, null);
+        if (answerDraft?.key === key) answerDraft = null;
+      }
     }
     if (address !== before) {
       render();
@@ -589,8 +592,7 @@ export function bootstrapViewsPage() {
     const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
     const answerKey = proposalAnswerKey(address);
     const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
-    const unsentAnswer = questionDraft.choice.startsWith("option:")
-      ? questionDraft.choice.slice("option:".length) : questionDraft.words;
+    const unsentAnswer = unsentProposalDraftText(address, answerDraft);
     const channelFiles = agents.state.channelFiles;
     notices.render(
       <WorkspaceNotices
@@ -609,6 +611,7 @@ export function bootstrapViewsPage() {
             agents.discardDrafts();
             companion.discardDesignNote();
             if (answerKey !== null) saveStoredValue(answerKey, null);
+            if (address.kind === "change" && address.proposal !== undefined) clearProposalRevisionDrafts(address.id, address.proposal.revision);
             answerDraft = null;
             documentDrafts.discard();
           }).then(() => documentDrafts.resume());

@@ -1,5 +1,6 @@
 /* Architecture C4 diagrams: full-height unclipped viewport, DDD role palette
-   variables, compact non-bold titles, floating selection card, and dynamic SVG legend. */
+   variables, compact non-bold titles, 4-corner collision-avoiding selection card
+   with mobile bottom sheet, and dynamic SVG legend. */
 
 .ui-design-diagram {
   display: grid;
@@ -159,55 +160,179 @@
   color: var(--danger);
 }
 
-.ui-diagram-selection {
-  display: grid;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4);
+/* DDD .diagram-card floating 4-corner panel + mobile shelf/sheet */
+.diagram-card {
+  min-inline-size: 0;
+}
+
+.diagram-card[data-diagram-card-presentation="inline"] {
+  margin-block: var(--s3);
+}
+
+.diagram-card-panel {
+  min-inline-size: 0;
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--surface);
+  color: var(--text);
   box-shadow: var(--shadow-card);
-  font-size: 13.5px;
-  line-height: 1.48;
+}
+
+.diagram-card-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.diagram-card[data-diagram-card-presentation="architecture"] .diagram-card-panel {
+  max-block-size: calc(100dvh - 170px);
+  overflow-y: auto;
+}
+
+.diagram-card-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.diagram-card-heading {
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.ui-diagram-selection h3 {
-  margin: 0;
-  font: 650 14.5px/1.35 var(--font);
+.diagram-card-heading h3 {
+  margin: 3px 0;
   color: var(--text);
+  font: 650 16px/1.3 var(--font);
 }
 
-.ui-diagram-selection p {
+.diagram-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.diagram-card-meta {
   margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.diagram-card-close {
+  flex: none;
+}
+
+.diagram-card-content {
+  display: grid;
+  gap: 11px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diagram-card-content :is(h4, p, ul) {
+  margin: 0;
+}
+
+.diagram-card-content h4 {
+  margin-block-end: 5px;
+  font: 650 12.5px/1.3 var(--font);
   color: var(--muted);
 }
 
-.ui-diagram-selection[data-floating="true"] {
-  position: absolute;
-  inset-block-start: var(--s3);
-  inset-inline-end: var(--s3);
-  z-index: 4;
-  inline-size: min(320px, calc(100% - 2 * var(--s3)));
-  max-block-size: calc(100% - 2 * var(--s3));
-  overflow: auto;
-  box-shadow: var(--shadow);
+.diagram-card-content ul {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 0;
 }
 
-@media (max-width: 740px) {
-  .ui-diagram-selection[data-floating="true"] {
+.diagram-card-content footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.diagram-card-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-block-size: 44px;
+  margin-block-start: var(--s2);
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.diagram-card-selection {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .ui-design-diagram[data-mobile-sheet-open="true"] {
+    padding-block-end: 50dvh;
+  }
+  .diagram-card[data-diagram-card-presentation] .diagram-card-panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 12;
+    max-block-size: 46dvh;
+    overflow-y: auto;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: var(--shadow-lg);
+  }
+  .diagram-card-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+}
+
+@media (min-width: 901px) {
+  .diagram-card[data-diagram-card-floating="true"] {
+    position: absolute;
+    z-index: 4;
+    inset-block-start: var(--diagram-card-y, 48px);
+    inset-inline-start: var(--diagram-card-x, auto);
+    inset-inline-end: 12px;
+    inline-size: min(300px, calc(100% - 24px));
+    pointer-events: none;
+  }
+  .diagram-card[data-diagram-card-floating="true"] .diagram-card-panel {
+    max-block-size: min(46dvh, 410px);
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    pointer-events: auto;
+  }
+  .diagram-card[data-diagram-card-floating="true"][data-placement="below"] {
     position: static;
     inline-size: auto;
-    max-block-size: none;
-    margin-block-start: var(--s2);
-    box-shadow: var(--shadow-card);
+    margin-block-start: var(--s3);
   }
 }
 
 @media (max-width: 600px) {
   .ui-design-diagram-stage,
   .ui-design-diagram-stage[data-diagram-full="true"] {
-    block-size: max(300px, 52dvh);
+    block-size: max(280px, 38dvh);
   }
   .model-legend {
     column-gap: 10px;

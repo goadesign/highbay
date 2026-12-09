@@ -13744,6 +13744,160 @@ func DecodeAnswerDecisionResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildAnswerDecisionsRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "answer_decisions" endpoint
+func (c *Client) BuildAnswerDecisionsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.AnswerDecisionsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "answer_decisions", "*highbay.AnswerDecisionsPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/decisions/answers", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AnswerDecisionsHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "answer_decisions", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeAnswerDecisionsRequest returns an encoder for requests sent to the
+// highbay answer_decisions server.
+func EncodeAnswerDecisionsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.AnswerDecisionsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "answer_decisions", "*highbay.AnswerDecisionsPayload", v)
+		}
+		body := NewAnswerDecisionsRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "answer_decisions", err)
+		}
+		return nil
+	}
+}
+
+// DecodeAnswerDecisionsResponse returns a decoder for responses returned by
+// the highbay answer_decisions endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeAnswerDecisionsResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeAnswerDecisionsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "answer_decisions", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body AnswerDecisionsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			err = ValidateAnswerDecisionsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+			}
+			res := NewAnswerDecisionsStudioSnapshotOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body AnswerDecisionsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			err = ValidateAnswerDecisionsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+			}
+			return nil, NewAnswerDecisionsNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body AnswerDecisionsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			err = ValidateAnswerDecisionsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+			}
+			return nil, NewAnswerDecisionsConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body AnswerDecisionsUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			err = ValidateAnswerDecisionsUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+			}
+			return nil, NewAnswerDecisionsUnprocessable(&body)
+		case http.StatusForbidden:
+			var (
+				body AnswerDecisionsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			err = ValidateAnswerDecisionsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+			}
+			return nil, NewAnswerDecisionsForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "answer_decisions", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildExportAgreedDesignViewRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service
 // "export_agreed_design_view" endpoint
@@ -20987,6 +21141,64 @@ func unmarshalStudioSourceRevisionResponseBodyToHighbayStudioSourceRevision(v *S
 	res := &highbay.StudioSourceRevision{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// marshalHighbayDecisionSubmissionToDecisionSubmissionRequestBody builds a
+// value of type *DecisionSubmissionRequestBody from a value of type
+// *highbay.DecisionSubmission.
+func marshalHighbayDecisionSubmissionToDecisionSubmissionRequestBody(v *highbay.DecisionSubmission) *DecisionSubmissionRequestBody {
+	res := &DecisionSubmissionRequestBody{
+		DecisionKey: v.DecisionKey,
+	}
+	if v.Answer.Kind() != "" {
+		switch string(v.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := v.Answer.AsSelectedOption()
+			obj := string(actual)
+
+			u := res.Answer
+			u.SetSelectedOption((string)(obj))
+			res.Answer = u
+		case "custom_answer":
+			actual, _ := v.Answer.AsCustomAnswer()
+			obj := string(actual)
+
+			u := res.Answer
+			u.SetCustomAnswer((string)(obj))
+			res.Answer = u
+		}
+	}
+
+	return res
+}
+
+// marshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission builds a
+// value of type *highbay.DecisionSubmission from a value of type
+// *DecisionSubmissionRequestBody.
+func marshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(v *DecisionSubmissionRequestBody) *highbay.DecisionSubmission {
+	res := &highbay.DecisionSubmission{
+		DecisionKey: v.DecisionKey,
+	}
+	if v.Answer.Kind() != "" {
+		switch string(v.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := v.Answer.AsSelectedOption()
+			obj := highbay.DecisionChoiceBranchSelectedOption(actual)
+
+			u := res.Answer
+			u.SetSelectedOption((highbay.DecisionChoiceBranchSelectedOption)(obj))
+			res.Answer = u
+		case "custom_answer":
+			actual, _ := v.Answer.AsCustomAnswer()
+			obj := highbay.DecisionChoiceBranchCustomAnswer(actual)
+
+			u := res.Answer
+			u.SetCustomAnswer((highbay.DecisionChoiceBranchCustomAnswer)(obj))
+			res.Answer = u
+		}
 	}
 
 	return res

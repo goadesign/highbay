@@ -18,6 +18,7 @@ export interface SelectOption {
 
 interface SelectProps {
   id?: string;
+  triggerRef?: React.Ref<HTMLButtonElement>;
   value: string;
   options: readonly SelectOption[];
   onValueChange: (value: string) => void;
@@ -39,7 +40,7 @@ function decodeValue(value: string): string {
 
 // Select renders a themed combobox trigger and portaled top-layer option list.
 export function Select({
-  id, value, options, onValueChange, onCloseAutoFocus, disabled, size = "default", ...aria
+  id, triggerRef, value, options, onValueChange, onCloseAutoFocus, disabled, size = "default", ...aria
 }: SelectProps) {
   const portalContainer = useDialogPortalContainer();
   const active = React.useContext(DockTabActive);
@@ -57,6 +58,7 @@ export function Select({
       onValueChange={(next) => onValueChange(decodeValue(next))}
     >
       <Primitive.Trigger
+        ref={triggerRef}
         id={id}
         className="ui-select"
         data-size={size}

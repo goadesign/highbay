@@ -85,6 +85,7 @@ const PAGE_OPERATIONS = [
   "highbay#undo_design_update",
   "highbay#restore_design_revision",
   "highbay#answer_decision",
+  "highbay#answer_decisions",
   "highbay#decline_revision",
   "highbay#defer_proposal",
   "highbay#get_team_conversation",

@@ -83,15 +83,19 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 // It numbers the ambiguities <changeID>-ambiguity-NN and the examples check_NN
 // in list order and returns the preserved behaviors as a new non-nil slice, so
 // a card without any hashes them as an empty list. Non-Studio proposals
-// (allowEmptyExamples == false) require at least one card-level example; Studio
-// proposals carry concrete examples on evaluated Story Flows and may send [].
+// (studioDesign == false) require at least one card-level example; Studio
+// proposals carry concrete examples and open Decisions on evaluated Story Flows
+// and must send an empty ambiguities list (and may send [] for examples).
 func proposedCardContent(
 	changeID string,
 	in *genhighbay.CP1Analysis,
-	allowEmptyExamples bool,
+	studioDesign bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.AcceptanceExample, []string, error) {
-	if !allowEmptyExamples && len(in.Examples) == 0 {
+	if !studioDesign && len(in.Examples) == 0 {
 		return nil, nil, nil, errors.New("examples: at least one example is required")
+	}
+	if studioDesign && len(in.Ambiguities) > 0 {
+		return nil, nil, nil, errors.New("ambiguities: in a system design, define open choices as Story Decisions and send an empty list")
 	}
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, nil)
 	if err != nil {
@@ -116,9 +120,10 @@ func proposedCardContent(
 // removed_example_ids, and every ID named there to be a prior example. Kept
 // or edited examples keep their prior IDs; each new example gets the lowest
 // check_NN ID absent from both the prior and the resulting tables. Non-Studio
-// revisions (allowEmptyExamples == false) require at least one card-level
-// example; Studio revisions may send [] while accounting for any retired prior
-// card examples in removed_example_ids.
+// revisions (studioDesign == false) require at least one card-level example;
+// Studio revisions carry open Decisions on evaluated Story Flows, must send an
+// empty ambiguities list, and may send [] for examples while accounting for any
+// retired prior card examples in removed_example_ids.
 // Ambiguities are checked as for a proposal; a question whose text is
 // unchanged keeps its prior ID (questionIDs). The preserved behaviors are
 // returned as a new non-nil slice. The error names the first broken rule.
@@ -126,10 +131,13 @@ func revisedCardContent(
 	changeID string,
 	prior *genhighbay.ChangeCard,
 	in *genhighbay.CP1RevisionAnalysis,
-	allowEmptyExamples bool,
+	studioDesign bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.AcceptanceExample, []string, error) {
-	if !allowEmptyExamples && len(in.Examples) == 0 {
+	if !studioDesign && len(in.Examples) == 0 {
 		return nil, nil, nil, errors.New("examples: at least one example is required")
+	}
+	if studioDesign && len(in.Ambiguities) > 0 {
+		return nil, nil, nil, errors.New("ambiguities: in a system design, define open choices as Story Decisions and send an empty list")
 	}
 	priorExamples := prior.Examples
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, prior.Ambiguities)

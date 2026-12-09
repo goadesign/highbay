@@ -152,10 +152,124 @@ export function pendingDocumentEdit(items: readonly DesignUpdate[], file: string
   );
 }
 
+// proposalDecisionStorageKey ties unfinished answers to one exact change,
+// revision, and decision key across focused and inline stepper views.
+export function proposalDecisionStorageKey(
+  changeID: string,
+  revision: string | undefined,
+  decisionKey: string,
+): string {
+  return "highbay.proposal-answer:" + JSON.stringify([changeID, revision, decisionKey]);
+}
+
 // proposalAnswerKey ties unfinished answers to the exact question the person saw.
 export function proposalAnswerKey(address: WorkspaceAddress): string | null {
   if (address.kind !== "change" || address.proposal?.decision === undefined) return null;
-  return "highbay.proposal-answer:" + JSON.stringify([address.id, address.proposal.revision, address.proposal.decision]);
+  return proposalDecisionStorageKey(address.id, address.proposal.revision, address.proposal.decision);
+}
+
+// readProposalRevisionDrafts scans stored unfinished answers for (changeID, revision)
+// so inline DecisionStepper drafts survive background revisions and reload recovery.
+export function readProposalRevisionDrafts(
+  changeID: string,
+  revision: string | undefined,
+): { choice: string; words: string }[] {
+  if (revision === undefined) return [];
+  const prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
+  const found: { choice: string; words: string }[] = [];
+  try {
+    const storage = window.localStorage;
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key === null || !key.startsWith(prefix)) continue;
+      const draft = readProposalAnswer(key);
+      if (draft.choice !== "" || draft.words !== "") found.push(draft);
+    }
+  } catch {
+    // Storage access is optional.
+  }
+  return found;
+}
+
+// clearProposalRevisionDrafts removes all stored staged answers for one revision.
+export function clearProposalRevisionDrafts(changeID: string, revision: string | undefined) {
+  if (revision === undefined) return;
+  const prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
+  try {
+    const storage = window.localStorage;
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key !== null && key.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // Storage access is optional.
+  }
+}
+
+// hasUnsentProposalDraft reports whether the focused question or any inline
+// stepper question on the viewed proposal revision holds an unsaved draft.
+export function hasUnsentProposalDraft(
+  address: WorkspaceAddress,
+  inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
+): boolean {
+  const key = proposalAnswerKey(address);
+  if (key !== null) {
+    const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
+    if (draft.choice !== "" || draft.words !== "") return true;
+  }
+  return address.kind === "change" && address.proposal !== undefined &&
+    readProposalRevisionDrafts(address.id, address.proposal.revision).length > 0;
+}
+
+// unsentProposalDraftText returns the focused question's draft text or any
+// staged inline stepper answers for the current change revision.
+export function unsentProposalDraftText(
+  address: WorkspaceAddress,
+  inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
+): string {
+  const key = proposalAnswerKey(address);
+  if (key !== null) {
+    const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
+    return draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words;
+  }
+  if (address.kind !== "change" || address.proposal === undefined) return "";
+  return readProposalRevisionDrafts(address.id, address.proposal.revision)
+    .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
+    .filter(Boolean)
+    .join("\n");
+}
+
+// reviseAnswersMessage builds the send_team_message payload for legacy ambiguity answers.
+export function reviseAnswersMessage(
+  changeID: string,
+  requestRevision: string,
+  answers: Record<string, string>,
+): Operations["send_team_message"]["request"] {
+  return {
+    to: "guide",
+    text: Object.values(answers).join("\n"),
+    context: {
+      type: "revise_answers",
+      value: { change_id: changeID, request_revision: requestRevision, answers },
+    },
+  };
+}
+
+// submittedBatchDecisionKeys returns the storage keys cleared after answer_decisions succeeds.
+export function submittedBatchDecisionKeys(payload: unknown): string[] {
+  if (typeof payload !== "object" || payload === null) return [];
+  if (!("change_id" in payload) || typeof payload.change_id !== "string") return [];
+  if (!("request_revision" in payload) || typeof payload.request_revision !== "string") return [];
+  if (!("answers" in payload) || !Array.isArray(payload.answers)) return [];
+  const keys: string[] = [];
+  for (const item of payload.answers) {
+    if (typeof item === "object" && item !== null && "decision_key" in item && typeof item.decision_key === "string") {
+      keys.push(proposalDecisionStorageKey(payload.change_id, payload.request_revision, item.decision_key));
+    }
+  }
+  return keys;
 }
 
 // confirmationFor sends the stored examples and answers of the proposal the owner selected.

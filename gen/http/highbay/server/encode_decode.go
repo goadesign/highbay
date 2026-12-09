@@ -10036,6 +10036,129 @@ func EncodeAnswerDecisionError(encoder func(context.Context, http.ResponseWriter
 	}
 }
 
+// EncodeAnswerDecisionsResponse returns an encoder for responses returned by
+// the highbay answer_decisions endpoint.
+func EncodeAnswerDecisionsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.StudioSnapshot)
+		enc := encoder(ctx, w)
+		body := NewAnswerDecisionsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeAnswerDecisionsRequest returns a decoder for requests sent to the
+// highbay answer_decisions endpoint.
+func DecodeAnswerDecisionsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.AnswerDecisionsPayload, error) {
+	return func(r *http.Request) (*highbay.AnswerDecisionsPayload, error) {
+		var payload *highbay.AnswerDecisionsPayload
+		var (
+			body AnswerDecisionsRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateAnswerDecisionsRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewAnswerDecisionsPayload(&body, changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeAnswerDecisionsError returns an encoder for errors returned by the
+// answer_decisions highbay endpoint.
+func EncodeAnswerDecisionsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionsNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionsConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionsUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionsForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeExportAgreedDesignViewResponse returns an encoder for responses
 // returned by the highbay export_agreed_design_view endpoint.
 func EncodeExportAgreedDesignViewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -16883,6 +17006,33 @@ func marshalHighbayStudioSourceRevisionToStudioSourceRevisionResponseBody(v *hig
 	res := &StudioSourceRevisionResponseBody{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission builds a
+// value of type *highbay.DecisionSubmission from a value of type
+// *DecisionSubmissionRequestBody.
+func unmarshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(v *DecisionSubmissionRequestBody) *highbay.DecisionSubmission {
+	res := &highbay.DecisionSubmission{
+		DecisionKey: *v.DecisionKey,
+	}
+	switch string(v.Answer.Kind()) {
+	case "selected_option":
+		actual, _ := v.Answer.AsSelectedOption()
+		obj := highbay.DecisionChoiceBranchSelectedOption(actual)
+
+		u := res.Answer
+		u.SetSelectedOption((highbay.DecisionChoiceBranchSelectedOption)(obj))
+		res.Answer = u
+	case "custom_answer":
+		actual, _ := v.Answer.AsCustomAnswer()
+		obj := highbay.DecisionChoiceBranchCustomAnswer(actual)
+
+		u := res.Answer
+		u.SetCustomAnswer((highbay.DecisionChoiceBranchCustomAnswer)(obj))
+		res.Answer = u
 	}
 
 	return res

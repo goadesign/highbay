@@ -168,7 +168,8 @@ await until(() => page.text(".ui-question-card h2") === "Who tells the customer?
 expect(page.text(".ui-question-card").includes("Question 2 of 2"), "the second question did not show its progress");
 expect(page.sent("POST", "/team/messages").length === 0, "skipping sent an answer");
 page.$$(".ui-question-card button").find((item) => item.textContent === "Skip for now").click();
-const firstQuestion = await until(() => page.$$("main button").find((item) => item.textContent === "How are large refunds handled?"),
+const firstQuestion = await until(() => page.$$("main button").find((item) =>
+  (item.getAttribute("aria-label") || "").includes("How are large refunds handled?")),
   "the skipped question was removed from the proposal");
 firstQuestion.click();
 await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the skipped question did not reopen");
@@ -844,10 +845,7 @@ expect(page.text(".brief-activity").includes("Architect is drafting the proposal
   "the brief view hid who acts next after outcomes arrived");
 
 await control(origin, "act", { key: "propose" });
-const question = await until(() => page.$$("main button").find((btn) => btn.textContent === "Where should receipts be delivered?"),
-  "the Studio decision did not appear on the proposal");
-question.click();
-await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?", "the Studio decision did not open");
+await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?", "the Studio decision did not open inline on the proposal");
 const options = page.$$(".ui-question-option");
 expect(options[0].textContent.includes("Dashboard inbox") && options[0].textContent.includes("In this draft"),
   "the implemented NoStructuralChange option was missing In this draft");

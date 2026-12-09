@@ -1,9 +1,10 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
+import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
-  Badge, Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
+  Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
@@ -62,30 +63,53 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
     { label: "Design doc", view: { kind: "document" } },
   ];
   if (snapshot.compared_with !== "none") navigation.push({ label: "Before and after", view: { kind: "changes" } });
+  const overviewAddress: WorkspaceAddress = subject === undefined
+    ? { kind: "project-design", design: { kind: "overview" } }
+    : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } };
   const selectedFlow = position.kind === "overview" ? snapshot.flows.find((flow) => flow.key === position.flowKey) : undefined;
   const path = selectedFlow === undefined ? undefined : designPath(selectedFlow, snapshot.trace_ticks);
   const overviewViewKey = selectedFlow === undefined ? snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key : snapshot.services_views[0]?.view_key;
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
-      <header className="inspect-header">
-        <WorkspaceLink variant="quiet" address={back} title={subject?.title} onNavigate={onNavigate}>
-          {subject === undefined ? "‹ Project" : historical ? "Earlier version · Go to latest"
-            : `${saved ? "‹ Go to latest" : "‹ Design"} · ${subject.title}`}
-        </WorkspaceLink>
-        <div className="inspect-heading">
-          <h1>{subject === undefined ? "The system as merged" : "Inspect the design"}</h1>
-          {position.kind === "document" && documentHistory !== undefined ? (
-            <div className="doc-updates-slot">{documentHistory}</div>
-          ) : null}
-        </div>
-        <nav className="overview-tabs" aria-label="Evaluated design">
-          {navigation.map(({ label, view }) => (
-            <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === position.kind}>
-              {label}
+      {subject === undefined ? (
+        <header className="inspect-header">
+          <WorkspaceLink variant="quiet" address={back} onNavigate={onNavigate}>‹ Project</WorkspaceLink>
+          <div className="inspect-heading">
+            <h1>The system as merged</h1>
+            {position.kind === "document" && documentHistory !== undefined ? (
+              <div className="doc-updates-slot">{documentHistory}</div>
+            ) : null}
+          </div>
+          <nav className="overview-tabs" aria-label="Evaluated design">
+            {navigation.map(({ label, view }) => (
+              <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === position.kind}>
+                {label}
+              </WorkspaceLink>
+            ))}
+          </nav>
+        </header>
+      ) : (
+        <DesignStudioHeader
+          title={subject.title}
+          activeTab={position.kind}
+          comparedWith={snapshot.compared_with}
+          overviewAddress={overviewAddress}
+          designAddress={address}
+          onNavigate={onNavigate}
+          eyebrow={historical ? (
+            <WorkspaceLink variant="quiet" address={back} title={subject.title} onNavigate={onNavigate}>
+              Earlier version · Go to latest
             </WorkspaceLink>
-          ))}
-        </nav>
-      </header>
+          ) : saved ? (
+            <WorkspaceLink variant="quiet" address={back} title={subject.title} onNavigate={onNavigate}>
+              Agreed version · Go to latest
+            </WorkspaceLink>
+          ) : undefined}
+          actions={position.kind === "document" && documentHistory !== undefined ? (
+            <div className="doc-updates-slot">{documentHistory}</div>
+          ) : undefined}
+        />
+      )}
       {notice}
       {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
       {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
@@ -179,7 +203,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
       ) : null}
       {position.kind === "architecture" ? (
         <div className="inspect-record">
-          <InspectArchitecture key={position.viewKey ?? "default"} snapshot={snapshot} position={position} address={address}
+          <InspectArchitecture snapshot={snapshot} position={position} address={address}
             layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
         </div>
       ) : null}
@@ -199,6 +223,14 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   embedded?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [focusSelectionToken, setFocusSelectionToken] = useState(0);
+  const findServiceRef = useRef<HTMLButtonElement | null>(null);
+  const suppressFindCloseFocusRef = useRef(false);
+  const returnFocusToFindRef = useRef(false);
+
+  useEffect(() => {
+    setEditing(false);
+  }, [position.viewKey]);
   const primaryViews = [
     ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }]),
     ...snapshot.services_views.map((view, index) => ({
@@ -238,7 +270,11 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                 value={view?.view_key ?? ""}
                 options={views.map((entry) => ({ value: entry.view_key, label: entry.title }))}
                 onValueChange={(nextKey) => {
-                  if (nextKey !== "") onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+                  if (nextKey !== "") {
+                    returnFocusToFindRef.current = false;
+                    setFocusSelectionToken(0);
+                    onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+                  }
                 }}
               />
             </label>
@@ -247,6 +283,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
             <label className="arch-control">
               <span>Find a service</span>
               <Select
+                triggerRef={findServiceRef}
                 size="sm"
                 aria-label="Find a service"
                 value={selectableServices.some((item) => item.container_key === key) ? key ?? "" : ""}
@@ -254,8 +291,25 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   { value: "", label: "Jump to service…" },
                   ...selectableServices.map((item) => ({ value: item.container_key ?? item.service_key, label: item.title })),
                 ]}
-                onValueChange={(nextSelection) =>
-                  onNavigate(address({ kind: "architecture", viewKey: view.view_key, selection: nextSelection || undefined }))}
+                onCloseAutoFocus={(event) => {
+                  if (suppressFindCloseFocusRef.current) {
+                    suppressFindCloseFocusRef.current = false;
+                    event.preventDefault();
+                  }
+                }}
+                onValueChange={(nextSelection) => {
+                  if (nextSelection !== "") {
+                    suppressFindCloseFocusRef.current = true;
+                    returnFocusToFindRef.current = true;
+                    setFocusSelectionToken((count) => count + 1);
+                  } else {
+                    returnFocusToFindRef.current = false;
+                  }
+                  const targetView = nextSelection === ""
+                    ? view.view_key
+                    : findContainingViewKey(snapshot.model_json, view.view_key, views.map((entry) => entry.view_key), nextSelection);
+                  onNavigate(address({ kind: "architecture", viewKey: targetView, selection: nextSelection || undefined }));
+                }}
               />
             </label>
           )}
@@ -306,7 +360,22 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           diffMarks={diagramChanges(snapshot)}
           highlightedKeys={highlighted}
           dimUnhighlighted={highlighted !== undefined}
-          selection={{ key, onChange: (selection) => onNavigate(address({ kind: "architecture", viewKey: view.view_key, selection })) }}
+          selection={{
+            key,
+            onChange: (selection) => {
+              if (selection !== undefined) returnFocusToFindRef.current = false;
+              onNavigate(address({ kind: "architecture", viewKey: view.view_key, selection }));
+            },
+          }}
+          focusSelection={{
+            token: focusSelectionToken,
+            onReturnFocus: () => {
+              if (!returnFocusToFindRef.current) return false;
+              returnFocusToFindRef.current = false;
+              window.requestAnimationFrame(() => findServiceRef.current?.focus({ preventScroll: true }));
+              return true;
+            },
+          }}
         />
       )}
     </>

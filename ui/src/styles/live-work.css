@@ -13,8 +13,9 @@ main:where([data-layout="split"], [data-layout="project"]) > .stage-live-region 
   margin-block-end: 0;
 }
 
-main:where([data-layout="walk"], [data-layout="inspect"]) > .stage-live-region {
+main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect"]) > .stage-live-region {
   width: calc(100% - 2 * clamp(16px, 3vw, 40px));
+  max-inline-size: calc(1520px - 2 * clamp(16px, 3vw, 40px));
   margin: var(--s4) auto 0;
 }
 

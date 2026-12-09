@@ -41,7 +41,7 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, saveStoredValue, stageKeyFor, storedValue,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, saveStoredValue, stageKeyFor, storedValue,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -115,7 +115,7 @@ export interface WorkspaceStageBodyProps {
     approved: readonly BuildAgreement[],
     pending: readonly ChangeRevision[],
   ) => void;
-  onUpdateProposal: <K extends "answer_decision" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  onUpdateProposal: <K extends "answer_decision" | "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K,
     payload: Operations[K]["request"],
     next: WorkspaceAddress,
@@ -915,14 +915,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
               change_id: changeID, request_revision: requestRevision, decision_key: key, answer,
             }, afterAnswer);
           } else {
-            onUpdateProposal("send_team_message", {
-              to: "guide",
-              text: answer.value,
-              context: {
-                type: "revise_answers",
-                value: { change_id: changeID, request_revision: requestRevision, answers: { [key]: answer.value } },
-              },
-            }, afterAnswer);
+            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [key]: answer.value }), afterAnswer);
+          }
+        }}
+        onAnswerBatch={(batch) => {
+          if (batch.kind === "flow" && batch.submissions.length > 0) {
+            onUpdateProposal("answer_decisions", { change_id: changeID, request_revision: requestRevision, answers: batch.submissions }, next);
+          } else if (batch.kind === "ambiguity" && Object.keys(batch.answers).length > 0) {
+            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, batch.answers), next);
           }
         }}
         replacingBuild={replacingBuild}

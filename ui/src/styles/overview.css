@@ -29,56 +29,6 @@
   gap: 10px;
 }
 
-.proposal-turn {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s4);
-}
-
-.proposal-question-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-.proposal-question-row > .ui-link-button {
-  font-weight: 550;
-  line-height: 1.48;
-  text-align: start;
-}
-.proposal-question-row > .ui-button {
-  flex: none;
-  min-block-size: 30px;
-  padding-inline: 12px;
-  font-size: 13px;
-}
-
-/* Walk-ready Proposal Header & Split (ported from DDD overview.css + walk.css) */
-.overview-proposal-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 540px);
-  gap: 16px 32px;
-  align-items: start;
-  margin-block-end: 20px;
-}
-
-.overview-proposal-lead {
-  display: grid;
-  gap: var(--s3);
-  min-inline-size: 0;
-}
-
-.overview-proposal-lead h1 {
-  max-inline-size: 28em;
-}
-
-.overview-agree {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-
 .overview-status {
   margin: 0;
   color: var(--muted);
@@ -90,8 +40,7 @@
   grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
   gap: clamp(20px, 2.6vw, 38px);
   align-items: start;
-  padding-block-start: 20px;
-  border-block-start: 1px solid var(--border);
+  padding: 20px clamp(16px, 3vw, 40px) 72px;
 }
 
 .proposal-preview:not(:has(> .overview-pane)) {
@@ -598,7 +547,6 @@
 }
 
 @media (max-width: 1080px) {
-  .overview-proposal-head,
   .proposal-preview,
   .inspect-reading[data-flows="true"] {
     grid-template-columns: minmax(0, 1fr);

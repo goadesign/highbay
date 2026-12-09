@@ -637,20 +637,27 @@ var SubmitDesignReviewResult = Type("SubmitDesignReviewResult", func() {
 	Required("change_id", "request_revision", "skeptic_status", "findings")
 })
 
-// AnswerDecisionPayload binds the person's selection or words to the proposal they saw.
-var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
-	Description("Record the person's answer to a Decision on the proposal they are reading.")
-	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
-		Pattern("^[0-9a-f]{64}$")
-	})
+// DecisionSubmission pairs one Decision key with the person's selected option or custom answer.
+var DecisionSubmission = Type("DecisionSubmission", func() {
+	Description("One Decision key paired with the person's selected option or custom answer.")
 	Attribute("decision_key", String, "Answered Decision key.", func() { MinLength(1) })
 	OneOf("answer", "Select an option by its label or give the Architect an answer in the person's own words.", func() {
 		TypeName("DecisionChoice")
 		Attribute("selected_option", String, "Exact label of the option on this proposal.", func() { Pattern(nonBlank) })
 		Attribute("custom_answer", String, "The person's answer in their own words.", func() { Pattern(nonBlank) })
 	})
-	Required("change_id", "request_revision", "decision_key", "answer")
+	Required("decision_key", "answer")
+})
+
+// AnswerDecisionPayload binds the person's selection or words to the proposal they saw.
+var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
+	Description("Record the person's answer to a Decision on the proposal they are reading.")
+	Extend(DecisionSubmission)
+	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
+	Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	Required("change_id", "request_revision")
 })
 
 // SaveDiagramLayoutPayload saves the C4 view layout object for a Change Card or repository HEAD baseline.
@@ -728,6 +735,31 @@ func studioMethods() {
 		Error("unprocessable", ErrorResult, "The selected option is not on the decision or has no commitment to authorize.")
 		HTTP(func() {
 			POST("/changes/{change_id}/decisions/answer")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+
+	Method("answer_decisions", func() {
+		Description("Save a batch of answers to Decisions on the revision the person read in one atomic write and Architect wake. Rejects duplicate decision keys, unknown decisions, invalid options, or a stale request_revision before persisting any answer.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
+				Pattern("^[0-9a-f]{64}$")
+			})
+			Attribute("answers", ArrayOf(DecisionSubmission), "Distinct Decision answers to record atomically on request_revision.", func() {
+				MinLength(1)
+			})
+			Required("change_id", "request_revision", "answers")
+		})
+		Result(StudioSnapshot)
+		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
+		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
+		Error("unprocessable", ErrorResult, "A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.")
+		HTTP(func() {
+			POST("/changes/{change_id}/decisions/answers")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

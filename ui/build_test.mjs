@@ -3287,7 +3287,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     changes: [],
     flows: [],
     trace_ticks: [],
-    design_docs: { files: [], markdown_files: {} },
+    design_docs: { files: [], markdown_files: {}, service_docs: {} },
     goa_sources: [],
     story_sources: [],
   };
@@ -3321,11 +3321,14 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onSendNote: () => {},
   };
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
-  const rowStart = proposalHtml.indexOf('class="proposal-question-row"');
-  assert.ok(rowStart >= 0, "expected proposal-question-row");
-  const rowSlice = proposalHtml.slice(rowStart, rowStart + 400);
-  assert.ok(rowSlice.includes('<button') && rowSlice.includes('>Answer</button>'), "Answer control must be a clickable button");
-  assert.equal(rowSlice.includes('class="ui-badge"'), false, "Answer control must not be a static unclickable Badge");
+  assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
+  assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
+  assert.ok(proposalHtml.includes("First question?") && proposalHtml.includes("Second question?"),
+    "DecisionStepper renders clickable step pills for all open questions");
+  assert.equal(proposalHtml.includes('class="proposal-question-row"'), false,
+    "retired flat proposal-question-row table must not render");
+  assert.equal(proposalHtml.includes('class="ui-badge">Answer<'), false,
+    "Answer control must not be a static unclickable Badge");
 
   // 3b. Answering a flow decision or ambiguity inside ProposalView passes nextAfterAnswer through to onAnswer.
   const recordedAnswers = [];
@@ -4132,4 +4135,392 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const terminalsTab = dockEl.props.tabs.find((tab) => tab.id === "terminals");
   const terminalsHtml = renderToStaticMarkup(terminalsTab.content);
   assert.ok(terminalsHtml.includes("Builder · Beta"), "B4(3): Terminals roster must include eligible not_started Builder");
+});
+
+test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
+  const entry = `
+    export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";
+    export { DesignStudioHeader } from "./src/ui/design-studio-header.tsx";
+    export { DesignDiagram } from "./src/ui/design-diagram.tsx";
+    export { DecisionImpactRail, DecisionStepper } from "./src/features/proposal/decision-stepper.tsx";
+    export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
+    export { proposalDecisionStorageKey } from "./src/workspace-route.ts";
+    export { default as React } from "react";
+    export { renderToStaticMarkup } from "react-dom/server";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "wave3b-studio-test.tsx" },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "react-dom/server", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const ReactMod = localRequire("react");
+  const testRequire = (id) => {
+    if (id === "@goadesign/model-viewer") {
+      return {
+        ModelViewer: ReactMod.forwardRef((props, _ref) =>
+          ReactMod.createElement("div", { className: "mdl-viewer", "data-stub-view": props.viewKey })
+        ),
+      };
+    }
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return localRequire(id);
+  };
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.has(k) ? store.get(k) : null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  let narrowViewport = false;
+  const fakeMatchMedia = () => ({
+    matches: narrowViewport,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: testRequire,
+    console,
+    URL,
+    URLSearchParams,
+    Intl,
+    window: { localStorage: fakeStorage, matchMedia: fakeMatchMedia },
+    localStorage: fakeStorage,
+  });
+  const {
+    buildDecisionDiagramPreview, findContainingViewKey, DesignStudioHeader, DesignDiagram,
+    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup,
+  } = module.exports;
+  const deltasMod = { buildDecisionDiagramPreview, findContainingViewKey };
+  const uiMod = { DesignStudioHeader, DesignDiagram };
+  const stepperMod = { DecisionImpactRail, DecisionStepper };
+  const routeMod = { proposalDecisionStorageKey };
+  const proposalMod = { ProposalView };
+
+  const modelJSON = JSON.stringify({
+    model: {
+      softwareSystems: [{
+        id: "sys-1",
+        name: "Orders",
+        containers: [
+          { id: "svc-orders", name: "Orders API", description: "Creates orders" },
+          { id: "svc-billing", name: "Billing", description: "Captures payment" },
+        ],
+        relationships: [
+          { id: "rel-1", sourceId: "svc-orders", destinationId: "svc-billing", description: "Charge", technology: "gRPC" },
+        ],
+      }],
+    },
+    views: {
+      containerViews: [
+        { key: "view-core", softwareSystemId: "sys-1", elements: [{ id: "svc-orders" }] },
+        { key: "view-billing", softwareSystemId: "sys-1", elements: [{ id: "svc-orders" }, { id: "svc-billing" }] },
+      ],
+    },
+  });
+
+  const decision = {
+    key: "dec-queue",
+    flow_key: "flow-checkout",
+    step_key: "step-charge",
+    prompt: "How should failed payments retry?",
+    architect_view: "A dedicated worker isolates retry traffic from checkout.",
+    options: [
+      { label: "Inline retry", no_structural_change: true, deltas: [] },
+      {
+        label: "Async retry worker",
+        no_structural_change: false,
+        deltas: [
+          { op: "adds_container", target: "svc-retry-worker", container_kind: "worker", summary: "Adds background retry worker" },
+          { op: "adds_call", target: "svc-orders", detail: "svc-retry-worker", transport: "grpc", operation: "EnqueueRetry" },
+          { op: "adds_stream", target: "stream-payment-failed", detail: "payments.failed" },
+          { op: "adds_confirmation", target: "step-charge" },
+          { op: "moves_area", target: "area-retry", detail: "svc-billing" },
+        ],
+      },
+    ],
+  };
+
+  const snap = {
+    subject_kind: "proposal",
+    model_json: modelJSON,
+    proposal_view_key: "view-core",
+    services_views: [
+      { view_key: "view-core", title: "Core", system_key: "sys-1" },
+      { view_key: "view-billing", title: "Billing", system_key: "sys-1" },
+    ],
+    system_context_views: [],
+    service_contracts: [
+      { service_key: "orders", container_key: "svc-orders", title: "Orders API", description: "Creates orders", methods: [], types: [] },
+      { service_key: "billing", container_key: "svc-billing", title: "Billing", description: "Captures payment", methods: [], types: [] },
+    ],
+    areas: [
+      { key: "area-charge", title: "Charging", container_key: "svc-orders", summary: "" },
+      { key: "area-retry", title: "Retries", container_key: "svc-orders", summary: "" },
+    ],
+    flows: [{
+      key: "flow-checkout",
+      title: "Checkout",
+      summary: "Place an order",
+      steps: [{ key: "step-charge", summary: "Charge customer card", area_key: "area-charge", after: [], assumptions: [] }],
+      examples: [],
+    }],
+    compared_with: "confirmed_revision",
+    skeptic_status: "reviewed",
+    defects_to_recheck: [],
+    skeptic_findings: [{
+      id: "find-1",
+      title: "Retry idempotency key missing",
+      skeptic_view: "Retries could double-charge without a key.",
+      rechecks: [],
+    }],
+    agreement: {
+      state: "blocked",
+      blockers: [
+        { kind: "decision", target_key: "dec-queue", message: "Answer retry strategy" },
+        { kind: "defect", target_key: "find-1", message: "Fix retry idempotency" },
+      ],
+    },
+    decisions: [
+      decision,
+      {
+        key: "dec-window",
+        prompt: "How long should retries keep trying?",
+        architect_view: "24 hours covers transient processor outages.",
+        options: [{ label: "24 hours", no_structural_change: true, deltas: [] }],
+      },
+    ],
+    decision_answers: [],
+    changes: [],
+    trace_ticks: [],
+    design_docs: { files: [], markdown_files: {}, service_docs: {} },
+    goa_sources: [],
+    story_sources: [],
+  };
+
+  // 1. buildDecisionDiagramPreview projects every structural delta onto proposed overlays, diffMarks, and impact lines.
+  const noChangePreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[0]);
+  assert.equal(noChangePreview.hasStructuralImpact, false, "no_structural_change option has no structural delta overlay");
+  assert.equal(noChangePreview.viewKey, "view-core");
+
+  const deltaPreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[1]);
+  assert.equal(deltaPreview.hasStructuralImpact, true, "option with deltas reports structural impact");
+  assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "svc-retry-worker"), "adds_container creates proposed element");
+  assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "stream-payment-failed"), "adds_stream creates proposed stream element");
+  assert.ok(deltaPreview.proposed.relationships.some((rel) => rel.sourceKey === "svc-orders" && rel.destinationKey === "svc-retry-worker"),
+    "adds_call creates proposed relationship");
+  assert.equal(deltaPreview.diffMarks["svc-retry-worker"], "added");
+  assert.equal(deltaPreview.diffMarks["stream-payment-failed"], "added");
+  assert.equal(deltaPreview.diffMarks["svc-orders"], "changed", "adds_confirmation marks owning container as changed");
+  assert.ok(deltaPreview.impactLines.some((line) => line.includes("Adds background retry worker")));
+  assert.ok(deltaPreview.impactLines.some((line) => line.includes("Charge customer card")));
+
+  // 2. findContainingViewKey jumps across Architecture scopes when the element lives in another view.
+  assert.equal(
+    deltasMod.findContainingViewKey(modelJSON, "view-core", ["view-core", "view-billing"], "svc-orders"),
+    "view-core",
+    "stays on current view when element is already visible",
+  );
+  assert.equal(
+    deltasMod.findContainingViewKey(modelJSON, "view-core", ["view-core", "view-billing"], "svc-billing"),
+    "view-billing",
+    "switches to the Architecture view containing the searched service",
+  );
+  assert.equal(
+    deltasMod.findContainingViewKey(modelJSON, "view-core", ["view-core", "view-billing"], "svc-missing"),
+    "view-core",
+    "falls back to current view when element is absent from all views",
+  );
+
+  // 3. DesignStudioHeader renders unified non-morphing tabs and omits Before and after when comparedWith is none.
+  const headerWithDiff = renderToStaticMarkup(React.createElement(uiMod.DesignStudioHeader, {
+    title: "Add retry worker",
+    activeTab: "architecture",
+    comparedWith: "confirmed_revision",
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
+    designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+  }));
+  assert.ok(headerWithDiff.includes(">Overview<") && headerWithDiff.includes(">Architecture<") &&
+    headerWithDiff.includes(">Contracts<") && headerWithDiff.includes(">Goa source<") &&
+    headerWithDiff.includes("view=source") && !headerWithDiff.includes("format=go") &&
+    headerWithDiff.includes(">Design doc<") && headerWithDiff.includes(">Before and after<"));
+  const headerFirstProposal = renderToStaticMarkup(React.createElement(uiMod.DesignStudioHeader, {
+    title: "Add retry worker",
+    activeTab: "overview",
+    comparedWith: "none",
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
+    designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+  }));
+  assert.equal(headerFirstProposal.includes("Before and after"), false,
+    "first proposal with comparedWith=none omits Before and after tab");
+
+  // 4. DecisionStepper restores staged localStorage choices across multiple questions and renders batch commit + impact card.
+  store.set(
+    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "dec-queue"),
+    JSON.stringify({ choice: "option:Async retry worker", words: "" }),
+  );
+  store.set(
+    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "dec-window"),
+    JSON.stringify({ choice: "option:24 hours", words: "" }),
+  );
+  const items = snap.decisions.map((item) => ({
+    key: item.key, text: item.prompt, fromFlow: true, decision: item,
+  }));
+  const stepperHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
+    changeID: "chg-1",
+    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
+    snapshot: snap,
+    questions: items,
+    unanswered: items,
+    focusedKey: undefined,
+    activeKey: "dec-queue",
+    draft: { choice: "", words: "" },
+    disabled: false,
+    previewOpen: false,
+    onSelectKey: () => {},
+    onDraftForKey: () => {},
+    onSingleAnswer: () => {},
+    onBatchAnswer: () => {},
+    onTogglePreview: () => {},
+    previewTriggerRef: { current: null },
+  }));
+  assert.ok(stepperHtml.includes("<strong>2 of 2</strong> staged") && !stepperHtml.includes("</strong> answered"),
+    "DecisionStepper restores staged answers from storage and labels unsent picks as staged");
+  assert.ok(stepperHtml.includes(">Question 1<") && stepperHtml.includes(">Question 2<") && !stepperHtml.includes("Question 1 of 2"),
+    "DecisionStepper renders one compact Question N pill bar without duplicating the h2 prompt or QuestionCard counter");
+  assert.ok(stepperHtml.includes("Send 2 answers"),
+    "DecisionStepper switches primary button to atomic batch commit when all questions are staged");
+  assert.ok(stepperHtml.includes("What this choice changes") && stepperHtml.includes("Preview on architecture"),
+    "DecisionStepper surfaces live architecture impact summary and preview toggle for options with deltas");
+
+  // 4a. Mixed legacy snapshot (1 flow decision + 1 ambiguity) never claims a combined "Send 2 answers" batch CTA.
+  store.set(
+    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "amb-1"),
+    JSON.stringify({ choice: "option:Notify ops", words: "" }),
+  );
+  const mixedItems = [
+    items[0],
+    {
+      key: "amb-1",
+      text: "Who gets notified on failure?",
+      fromFlow: false,
+      ambiguity: { id: "amb-1", question: "Who gets notified on failure?", options: ["Notify ops", "Log only"] },
+    },
+  ];
+  const mixedStepperHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
+    changeID: "chg-1",
+    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [mixedItems[1].ambiguity] },
+    snapshot: snap,
+    questions: mixedItems,
+    unanswered: mixedItems,
+    focusedKey: undefined,
+    activeKey: "dec-queue",
+    draft: { choice: "", words: "" },
+    disabled: false,
+    previewOpen: false,
+    onSelectKey: () => {},
+    onDraftForKey: () => {},
+    onSingleAnswer: () => {},
+    onBatchAnswer: () => {},
+    onTogglePreview: () => {},
+    previewTriggerRef: { current: null },
+  }));
+  assert.ok(!mixedStepperHtml.includes("Send 2 answers") && mixedStepperHtml.includes(">Answer<"),
+    "DecisionStepper never lumps flow decisions and legacy ambiguities into one misleading batch CTA");
+
+  // 4b. On narrow viewports (<=900px), DecisionImpactRail renders the active preview in a native top-layer sheet.
+  narrowViewport = true;
+  const mobilePreviewHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+    snapshot: snap,
+    decision: snap.decisions[0],
+    option: snap.decisions[0].options[1],
+    questionFlow: snap.flows[0],
+    previewOpen: true,
+    onClosePreview: () => {},
+    designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+    fallback: null,
+  }));
+  assert.ok(
+    mobilePreviewHtml.includes('id="workspace-decision-preview"') &&
+    mobilePreviewHtml.includes('data-variant="sheet"') &&
+    mobilePreviewHtml.includes("Back to flow"),
+    "DecisionImpactRail opens Architecture impact in a top-layer sheet on phone viewports",
+  );
+  narrowViewport = false;
+
+  // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
+  const reviewHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
+    changeID: "chg-1",
+    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
+    snapshot: snap,
+    decisionKey: undefined,
+    questionsToAnswer: new Set(["dec-queue", "dec-window"]),
+    original: React.createElement("p", null, "Add retry worker"),
+    disabled: false,
+    error: null,
+    draft: { choice: "", words: "" },
+    activeNote: null,
+    sendingNote: false,
+    onDraft: () => {},
+    agreement: {
+      state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
+      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+    },
+    walkFlows: [],
+    onWalk: () => {},
+    designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+    onDecision: () => {},
+    onAnswer: () => {},
+    replacingBuild: false,
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+  }));
+  assert.ok(reviewHtml.includes('data-layout="overview"') && reviewHtml.includes('class="proposal-split-body"'),
+    "ProposalView lifts DesignStudioHeader into the shared overview frame above the split columns");
+  assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("1 item being addressed") &&
+    reviewHtml.includes(">Open review record<") && !reviewHtml.includes(">Show details<"),
+    "ProposalView renders calm Independent review summary with labeled Open review record action (no in-place expander, Rule 13)");
+
+  // 6. DesignDiagram exposes Reset layout while arranging and renders DDD .diagram-card on desktop + mobile shelf <900px.
+  narrowViewport = false;
+  const diagramHtml = renderToStaticMarkup(React.createElement(uiMod.DesignDiagram, {
+    scope: "Core services",
+    snapshot: snap,
+    viewKey: "view-core",
+    showSource: true,
+    selection: { key: "svc-orders", onChange: () => {} },
+    arrangement: { saved: "{}", editing: true, onChange: () => {} },
+    address: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+  }));
+  assert.ok(diagramHtml.includes(">Reset layout<"), "DesignDiagram renders Reset layout action in arrangement edit mode");
+  assert.ok(diagramHtml.includes('class="diagram-card"') && diagramHtml.includes("Orders API") &&
+    diagramHtml.includes(">Source<") && diagramHtml.includes("service=orders"),
+    "DesignDiagram renders DDD floating .diagram-card with Source declaration link for the selected service on desktop");
+
+  narrowViewport = true;
+  const mobileDiagramHtml = renderToStaticMarkup(React.createElement(uiMod.DesignDiagram, {
+    scope: "Core services",
+    snapshot: snap,
+    viewKey: "view-core",
+    selection: { key: "svc-orders", onChange: () => {} },
+    address: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+  }));
+  assert.ok(mobileDiagramHtml.includes('class="diagram-card-shelf"') && mobileDiagramHtml.includes("Selected Orders API") &&
+    mobileDiagramHtml.includes(">Show details<"),
+    "DesignDiagram renders <900px mobile selection shelf for the selected service");
 });
