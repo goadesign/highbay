@@ -58,20 +58,24 @@ func applyUnreportedWork(
 		}
 		return
 	}
-	if watching || state.Role != "guide" && state.Assignment == "no_work" {
-		state.State, state.Attention = "waiting", "none"
-		return
-	}
-	if step != nil && now.Sub(step.finishedAt) < teamSilentBound {
+	if hasRecentRoleWork(now, step, progress) {
 		state.State, state.Attention = "working", "none"
-		return
+	} else if watching || state.Role != "guide" && state.Assignment == "no_work" {
+		state.State, state.Attention = "waiting", "none"
+	}
+}
+
+// hasRecentRoleWork uses only work observed by Highbay. A Chorus watcher or
+// presence refresh is not work evidence.
+func hasRecentRoleWork(now time.Time, step *roleActivity, progress *roleProgress) bool {
+	if step != nil && (step.pending || now.Sub(step.finishedAt) < teamSilentBound) {
+		return true
 	}
 	if progress != nil {
 		updatedAt, err := time.Parse(time.RFC3339, progress.progress.UpdatedAt)
-		if err == nil && now.Sub(updatedAt) < teamSilentBound {
-			state.State, state.Attention = "working", "none"
-		}
+		return err == nil && now.Sub(updatedAt) < teamSilentBound
 	}
+	return false
 }
 
 // activityLine converts a terminal string into one bounded line for the user's

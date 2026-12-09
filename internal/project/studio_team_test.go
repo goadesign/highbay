@@ -202,7 +202,7 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 			{Handle: h1, Channels: []string{channel}},
 			{Handle: h2, Channels: []string{channel}},
 		},
-	}, true, "")
+	}, true)
 
 	// 1. Holdout-only failure wakes every registered Builder identically with fixed text.
 	server.notifyAssignments(t.Context(), controlplane.TeamAssignments{

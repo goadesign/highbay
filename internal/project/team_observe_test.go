@@ -295,13 +295,13 @@ func TestRoleStateWhileWatching(t *testing.T) {
 				return observed.roleState(now, test.role, "/bin/zsh")
 			}
 			observed.assignmentsRead(test.unassigned, true)
-			observed.chorusRead(nil, true, "")
+			observed.chorusRead(nil, true)
 			assert.Equal(t, "working", state().State, "a connection without a view cannot establish a watch")
 			observed.assignmentsRead(controlplane.TeamAssignments{}, false)
 			watch := &genchorus.SwarmView{Agents: []*genchorus.Agent{
 				{Handle: test.role.Handle, WatchingOnThisServer: true},
 			}}
-			observed.chorusRead(watch, true, test.role.Handle)
+			observed.chorusRead(watch, true)
 			assert.Equal(t, "working", state().State, "assignments have not been read")
 			observed.recordRoleActivity(time.Now, test.role.Role, test.role.Handle, "chg-a", "Last step", nil)(true, "", "")
 
@@ -326,15 +326,15 @@ func TestRoleStateWhileWatching(t *testing.T) {
 			assert.Equal(t, "working", state().State, "a failed read cannot establish idle")
 
 			observed.assignmentsRead(test.unassigned, true)
-			observed.chorusRead(nil, false, "")
+			observed.chorusRead(nil, false)
 			assert.Equal(t, "working", state().State, "a disconnected view cannot establish a watch")
 			observed.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 				{Handle: test.role.Handle, LastSeenUnix: now.Unix()},
 				{Handle: "another-agent", WatchingOnThisServer: true},
-			}}, true, "")
+			}}, true)
 			assert.Equal(t, "working", state().State, "recent activity and someone else's watch are insufficient")
 
-			observed.chorusRead(watch, true, "")
+			observed.chorusRead(watch, true)
 			observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
 				Reported: true, Status: &hc.Status{State: "blocked", Kind: "permission"},
 			}}, "")
@@ -353,13 +353,19 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 		name      string
 		agent     *genchorus.Agent
 		connected bool
+		working   bool
 		want      string
 	}{
 		{name: "holding a watch", agent: &genchorus.Agent{Handle: "guide-1", WatchingOnThisServer: true}, connected: true, want: "waiting"},
 		{
 			name:      "seen just inside the window",
 			agent:     &genchorus.Agent{Handle: "guide-1", LastSeenUnix: now.Add(-chorusOnlineWindow + time.Second).Unix()},
-			connected: true, want: "working",
+			connected: true, want: "unknown",
+		},
+		{
+			name:      "working with a background watch",
+			agent:     &genchorus.Agent{Handle: guide.Handle, WatchingOnThisServer: true},
+			connected: true, working: true, want: "working",
 		},
 		{
 			name:      "last seen at the window's edge",
@@ -377,7 +383,11 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 			if test.agent != nil {
 				view.Agents = []*genchorus.Agent{test.agent}
 			}
-			observed.chorusRead(view, test.connected, guide.Handle)
+			if test.working {
+				observed.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "",
+					"Checking the design", nil)(true, "", "")
+			}
+			observed.chorusRead(view, test.connected)
 			got := observed.roleState(now, guide, "/bin/zsh")
 			assert.Equal(t, test.want, got.State)
 			assert.False(t, got.HasTerminal)

@@ -150,7 +150,7 @@ func TestReadTeamProjectsChorusChannelReadSeq(t *testing.T) {
 				{Handle: "builder-123", ReadSeq: 9, Behind: 3, Mentioned: true},
 			},
 		}},
-	}, true, "guide-123")
+	}, true)
 
 	snap, err := server.ReadTeam(t.Context())
 	require.NoError(t, err)

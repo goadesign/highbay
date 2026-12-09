@@ -54,7 +54,7 @@ func TestArchitectForegroundWatch(t *testing.T) {
 			observation.replaceTerminals([]hc.Terminal{live})
 			observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 				{Handle: guide.Handle, WatchingOnThisServer: true},
-			}}, true, guide.Handle)
+			}}, true)
 			finish := observation.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "", "Reviewing the request", nil)
 			if !test.pending {
 				finish(true, "", "")
@@ -86,7 +86,7 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	observation.assignmentsRead(controlplane.TeamAssignments{BuilderHasWork: true}, true)
 	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 		{Handle: builder.Handle, LastSeenUnix: now.Unix()},
-	}}, true, "")
+	}}, true)
 	assert.Equal(t, "silent", observation.roleState(now, builder, "").Attention, "presence alone is not work")
 
 	clock := func() time.Time { return now }
@@ -95,11 +95,15 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	working := observation.roleState(now, builder, "")
 	assert.Equal(t, "working", working.State, "an in-flight operation may take longer than the quiet bound")
 	assert.Nil(t, working.StateSince, "a recent observation does not date an unreported transition")
+	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
+		{Handle: builder.Handle, WatchingOnThisServer: true},
+	}}, true)
 	finish(true, "", "")
-	assert.Equal(t, "working", observation.roleState(now, builder, "").State, "the operation just completed")
+	assert.Equal(t, "working", observation.roleState(now, builder, "").State,
+		"an operation that just completed is work evidence even with a background watch")
 
 	now = now.Add(teamSilentBound)
-	assert.Equal(t, "silent", observation.roleState(now, builder, "").Attention)
+	assert.Equal(t, "waiting", observation.roleState(now, builder, "").State)
 	observation.recordRoleProgress(builder.Role, builder.Handle, &genhighbay.TeamRoleProgress{
 		Headline: "Checking the request", UpdatedAt: now.Format(time.RFC3339),
 	}, nil)

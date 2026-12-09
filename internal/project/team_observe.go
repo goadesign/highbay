@@ -190,23 +190,13 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
-// chorusRead records the outcome of a Chorus read. An external guide's own
-// watcher ends its visible work step. A nil view leaves prior facts intact.
-func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool, guide string) {
+// chorusRead records the outcome of a Chorus read. A nil view leaves prior
+// facts intact.
+func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if view != nil {
 		o.view = view
-		if guide != "" && o.watching(guide) {
-			liveGuide := false
-			for _, terminal := range o.terminals {
-				liveGuide = liveGuide || terminal.State == hc.StateLive && terminal.Labels[labelRole] == "guide"
-			}
-			if !liveGuide {
-				delete(o.activity, "guide")
-				delete(o.progress, "guide")
-			}
-		}
 	}
 	o.chorusConnected = connected
 }
@@ -321,6 +311,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
+		reportedWorking := state.State == "working"
 		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
 			applyUnreportedWork(now, state, step, progress, watching)
 		}
@@ -328,7 +319,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		// reports an open turn. A background watch leaves its work visible.
 		parkedGuide := role.Role == "guide" && foregroundChorusWatch(terminal.Foreground) &&
 			(step == nil || !step.pending)
-		parkedWorker := (role.Role == "skeptic" || workerRole(role.Role)) && state.Assignment == "no_work"
+		parkedWorker := reportedWorking && (role.Role == "skeptic" || workerRole(role.Role)) && state.Assignment == "no_work"
 		if state.State == "working" && watching && (parkedGuide || parkedWorker) {
 			state.State = "waiting"
 			since = time.Time{}
@@ -343,9 +334,11 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 			}
 		}
 	case (role.Role == "guide" || role.Role == "skeptic") && o.present(now, role.Handle):
-		// A design role session outside herdr-core is known only through Chorus.
-		state.State = "working"
-		if o.watching(role.Handle) {
+		// Chorus presence says the external role is reachable. Work evidence
+		// can coexist with a background watcher.
+		if hasRecentRoleWork(now, step, progress) {
+			state.State = "working"
+		} else if watching {
 			state.State = "waiting"
 		}
 	case !o.terminalsKnown:
