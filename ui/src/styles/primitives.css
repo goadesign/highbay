@@ -436,7 +436,7 @@ summary:focus-visible {
 }
 
 @media (max-width: 360px) {
-  .ui-dock-tab-list { gap: 0; }
+  .ui-dock-tab-list { gap: 0; justify-content: space-evenly; }
   .ui-dock-tab { padding-inline: calc(var(--s1) / 2); }
 }
 
