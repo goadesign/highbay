@@ -596,6 +596,119 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond, "StopWhileIdle must succeed once the detached check finishes")
 }
 
+// TestCheckProjectConcurrentWaitersBothReceiveVerdict proves that when two
+// check_project calls from the same Builder wait concurrently on the same
+// unchanged working copy, both receive the completed verdict (never (nil, nil)
+// and never triggering an unnecessary duplicate run), while any subsequent call
+// after delivery starts fresh.
+func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	workspace := newShopModule(t, nil)
+	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp.checkWait = 10 * time.Second
+	defer func() { assert.NoError(t, cp.Close()) }()
+	readCheckBuilderFixture(t, cp)
+
+	blocked, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	var first atomic.Bool
+	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+		if verb != "create" || !first.CompareAndSwap(false, true) {
+			return
+		}
+		close(blocked)
+		select {
+		case <-release:
+		case <-reqCtx.Done():
+		}
+	})
+
+	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	type reply struct {
+		res *genhighbay.CheckProjectResult
+		err error
+	}
+	firstCh := make(chan reply, 1)
+	go func() {
+		res, err := cp.CheckProject(alice)
+		firstCh <- reply{res: res, err: err}
+	}()
+	<-blocked
+
+	// Start a concurrent second check_project on the same slot while check #1 is
+	// still blocked and wait until it attaches (marking active.detached = true).
+	secondCh := make(chan reply, 1)
+	go func() {
+		res, err := cp.CheckProject(alice)
+		secondCh <- reply{res: res, err: err}
+	}()
+	require.Eventually(t, func() bool {
+		cp.activeChecksMu.Lock()
+		active := cp.activeChecks[0]
+		cp.activeChecksMu.Unlock()
+		if active == nil {
+			return false
+		}
+		active.mu.Lock()
+		detached := active.detached
+		active.mu.Unlock()
+		return detached
+	}, 5*time.Second, 10*time.Millisecond)
+
+	releaseOnce()
+	r1 := <-firstCh
+	r2 := <-secondCh
+	require.NoError(t, r1.err)
+	require.NoError(t, r2.err)
+	assert.True(t, requireCheckCompleted(t, r1.res).Passed)
+	assert.True(t, requireCheckCompleted(t, r2.res).Passed)
+	assert.Equal(t, r1.res.OpID, r2.res.OpID, "both concurrent waiters must receive the same operation verdict")
+	assert.Len(t, daemon.createdContainers(), 2, "concurrent waiters on an unchanged folder must not start a duplicate run")
+
+	// Deterministically verify reverse completion order: if the reattached waiter
+	// consumes first, the original waiter still receives its completed verdict
+	// rather than (nil, nil).
+	id, err := cp.resolveBuilderCallerSlot(Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	require.NoError(t, err)
+	builderCopy := filepath.Join(workspace, testwriter.BuilderRole.Folder)
+	expected := &genhighbay.CheckProjectResult{
+		OpID:    "op-reverse",
+		Outcome: genhighbay.NewProjectCheckOutcomeCompleted(&genhighbay.ProjectCheckCompleted{Passed: true}),
+	}
+	active := &activeProjectCheck{
+		opID:       "op-reverse",
+		slot:       id.slot,
+		owner:      "alice@example.com",
+		callerID:   "alice@example.com",
+		buildStart: id.buildStart,
+		baseGen:    id.baseGen,
+		serviceKey: id.serviceKey,
+		done:       make(chan struct{}),
+		detached:   true,
+	}
+	active.recordCopyDir(t.Context(), builderCopy)
+	active.finish(expected, nil, "")
+	close(active.done)
+	cp.activeChecksMu.Lock()
+	cp.activeChecks[id.slot] = active
+	cp.activeChecksMu.Unlock()
+
+	_, span := cp.tracer("highbay/controlplane").Start(t.Context(), "test")
+	defer span.End()
+	reattachRes, reattachErr, reattachStale := cp.consumeFinishedCheck(t.Context(), span, active, id, true)
+	require.NoError(t, reattachErr)
+	assert.False(t, reattachStale)
+	assert.Equal(t, expected, reattachRes)
+
+	origRes, origErr, origStale := cp.consumeFinishedCheck(t.Context(), span, active, id, false)
+	require.NoError(t, origErr)
+	assert.False(t, origStale)
+	assert.Equal(t, expected, origRes, "original waiter must still receive its verdict even when a reattached waiter consumed first")
+}
+
 // requireCheckCompleted asserts res is a completed CheckProjectResult and
 // returns its completed verdict.
 func requireCheckCompleted(t *testing.T, res *genhighbay.CheckProjectResult) *genhighbay.ProjectCheckCompleted {

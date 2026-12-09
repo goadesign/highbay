@@ -275,7 +275,8 @@ func (c *ControlPlane) waitForActiveCheck(
 
 // consumeFinishedCheck validates that a completed check still matches the
 // caller's build and working copy on reattached calls (fingerprinting outside
-// all locks), clears its slot entry, and delivers the result once.
+// all locks), clears its slot entry, and delivers the result to every active
+// waiter on the matching run while preventing later post-completion reattaches.
 func (c *ControlPlane) consumeFinishedCheck(
 	ctx context.Context, callSpan trace.Span, active *activeProjectCheck,
 	id builderCheckIdentity, reattached bool,
@@ -292,7 +293,7 @@ func (c *ControlPlane) consumeFinishedCheck(
 		}
 	}
 	active.mu.Lock()
-	deliverable := !active.consumed && (!reattached || active.matchesIdentityAndDigestLocked(id, currentDigest))
+	deliverable := !reattached || active.matchesIdentityAndDigestLocked(id, currentDigest)
 	var res *genhighbay.CheckProjectResult
 	var err error
 	var summary string
