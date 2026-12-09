@@ -36,7 +36,9 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
       data-tab={value} data-expanded={expanded} style={expanded ? undefined : { height }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
-        if (event.target instanceof Element && event.target.closest("[data-terminal-input]") !== null) return;
+        // Menus rendered outside the dock handle their own Escape.
+        if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
+        if (event.target.closest("[data-terminal-input]") !== null) return;
         onClose();
       }}>
       {!expanded ? (

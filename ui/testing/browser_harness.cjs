@@ -932,13 +932,42 @@ async function runFirstBriefScenario(dt, input, facts) {
   const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Architect is reading your request'");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (!read.timed_out) {
+    if (await evaluate(tab, `document.querySelector(".agent-you-callout") !== null`)) {
+      throw new Error("The Skeptic's routine review note appeared as a request for the user");
+    }
     const channelBtnExpr = "Array.from(document.querySelectorAll('.workspace-channel-note button')).find((item) => item.textContent === 'Project channel')";
     await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
     const channel = await until(tab,
       `document.querySelector('#highbay-agents [aria-selected="true"][role="tab"]')?.textContent === "Project channel" &&
-        document.querySelector('.channel-intro p')?.textContent === "Where your agents coordinate" &&
+        document.querySelector('.workspace-transcript[aria-label="Channel messages"]') !== null &&
         document.querySelector('.workspace-channel h2') === null`);
     if (channel.timed_out) throw new Error("The brief activity link did not open the project channel");
+    if ((await until(tab, `document.querySelector(".channel-message-head .channel-from")?.textContent === "Skeptic" &&
+      document.querySelector(".channel-body")?.textContent.includes("without a scan")`)).timed_out) {
+      throw new Error("The channel did not show the Skeptic's message with its sender");
+    }
+    await setViewport(tab, 320, 844, true);
+    const dockHeaderFits = `(() => {
+      const header = document.querySelector(".ui-dock-header");
+      const bounds = header.getBoundingClientRect();
+      const buttons = Array.from(header.querySelectorAll("button"), (button) => button.getBoundingClientRect());
+      return buttons.length === 5 && buttons.every((button, index) =>
+        button.left >= bounds.left && button.right <= bounds.right &&
+        (index === 0 || buttons[index - 1].right <= button.left + 0.5));
+    })()`;
+    if (!await evaluate(tab, dockHeaderFits)) {
+      const controls = await evaluate(tab, `Array.from(document.querySelectorAll(".ui-dock-header button"), (button) => {
+        const { left, top, right } = button.getBoundingClientRect();
+        return { label: button.textContent || button.getAttribute("aria-label"), left, top, right };
+      })`);
+      throw new Error("The Agents dock header overlapped at 320px: " + JSON.stringify(controls));
+    }
+    const composeFits = await evaluate(tab, `(() => {
+      const bar = document.querySelector(".channel-compose-tools");
+      const send = bar.querySelector('button[type="submit"]');
+      return bar.scrollWidth === bar.clientWidth && send.getBoundingClientRect().right <= window.innerWidth;
+    })()`);
+    if (!composeFits) throw new Error("The channel composer overflowed at 320px");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
     await evaluate(tab, `(${channelBtnExpr}).click(), true`);
     if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
@@ -946,7 +975,42 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await evaluate(tab, `(${channelBtnExpr}).click(), true`);
     await until(tab, "document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.textContent === 'Project channel'");
-    await evaluate(tab, `document.querySelector('[title="Open Architect terminal"]').click(), true`);
+    const terminalItem = (name) => `Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) =>
+      item.textContent.trim() === ${JSON.stringify(name)})`;
+    async function openTerminalChoices() {
+      const trigger = await until(tab, `(() => {
+        const menu = document.querySelector('button[aria-label="Agent terminals"]');
+        if (!menu) return null;
+        const { left, top, width, height } = menu.getBoundingClientRect();
+        const x = left + width / 2, y = top + height / 2;
+        return menu.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      })()`);
+      if (trigger.timed_out) throw new Error("The channel did not show its Agent terminals button");
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await tab.dt.send("Input.dispatchMouseEvent", {
+          ...trigger.value, type, button: "left", clickCount: 1,
+        }, tab.sessionId);
+      }
+      if ((await until(tab, `!!(${terminalItem("Architect")}) && !!(${terminalItem("Skeptic")})`)).timed_out) {
+        const state = await evaluate(tab, `({
+          items: Array.from(document.querySelectorAll('[role="menuitem"]'), (item) => item.textContent.trim()),
+          expanded: document.querySelector('button[aria-label="Agent terminals"]')?.getAttribute("aria-expanded"),
+          hit: document.elementFromPoint(${trigger.value.x}, ${trigger.value.y})?.outerHTML.slice(0, 150),
+          width: window.innerWidth,
+        })`);
+        throw new Error("The terminal menu did not list both agents: " + JSON.stringify(state));
+      }
+    }
+    await openTerminalChoices();
+    await captureBriefScreens(tab, input.capture_directory, "project-channel-terminals");
+    await evaluate(tab, `(${terminalItem("Skeptic")}).click(), true`);
+    if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Skeptic terminal"]') !== null`)).timed_out) {
+      throw new Error("The Skeptic menu item did not open the Skeptic's terminal");
+    }
+    await evaluate(tab, `Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) =>
+      item.textContent === "Project channel").focus(), true`);
+    await openTerminalChoices();
+    await evaluate(tab, `(${terminalItem("Architect")}).click(), true`);
     const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`);
     if (terminal.timed_out) throw new Error("Selecting the Architect did not open its terminal");
     await evaluate(tab, "Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) => item.textContent === 'Models').focus(), true");
@@ -955,6 +1019,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (await evaluate(tab, "document.querySelector('.models-controls input[type=checkbox]') !== null")) {
       throw new Error("The Models tab showed a launch-only permission control");
     }
+    await setViewport(tab, 320, 844, true);
+    if (!await evaluate(tab, dockHeaderFits)) throw new Error("The Agents dock header overlapped on Models at 320px");
     await captureBriefScreens(tab, input.capture_directory, "agents-models");
     await evaluate(tab, `document.querySelector('[aria-label="Maximize Agents"]').click(), true`);
     const expanded = await until(tab, "document.querySelector('#highbay-agents').dataset.expanded === 'true' && getComputedStyle(document.querySelector('main')).display === 'none'");

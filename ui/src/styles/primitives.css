@@ -425,8 +425,10 @@ summary:focus-visible {
 }
 
 @media (max-width: 520px) {
-  .ui-dock-header, .ui-dock-content { padding-inline: var(--s3); }
-  .ui-dock-tab, .ui-dock-window { padding-inline: var(--s2); }
+  .ui-dock-header { gap: 0; padding-inline: var(--s1); }
+  .ui-dock-content { padding-inline: var(--s3); }
+  .ui-dock-tab-list { flex-wrap: wrap; }
+  .ui-dock-tab { padding-inline: var(--s1); }
 }
 
 .ui-alert {

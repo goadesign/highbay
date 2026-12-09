@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/verify/candidate"
@@ -495,10 +496,29 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	vp := startViewsProject(t, controlplane.Options{})
 	link, err := vp.link()
 	require.NoError(t, err)
+	guide := vp.agent(t, "guide")
+	server := vp.server.Load()
+	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	record, roles := server.currentTeam()
+	skeptic := server.skeptic(record, roles)
+	teamChorus, err := server.team.dependencies.ConnectChorus(t.Context())
+	require.NoError(t, err)
+	chorus, ok := teamChorus.(*fakeChorus)
+	require.True(t, ok, "the browser fixture must use a fake Chorus server")
+	chorus.set(func(view *genchorus.SwarmView) {
+		view.Channels = []*genchorus.Channel{{
+			Name: "#" + record.Team,
+			Messages: []*genchorus.Message{{
+				Seq: 1, Sender: skeptic.Handle, SentAtMs: time.Now().UnixMilli(),
+				Text: "I checked what happens when a package arrives without a scan. The warehouse team needs a way to flag it.",
+			}},
+		}}
+	})
+	observeChorus(t, server, &teamFakes{chorus: chorus})
 	browser := startBrowser(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
-		BriefGuide: vp.agent(t, "guide"), CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		BriefGuide: guide, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.Brief)
 	assert.True(t, facts.Brief.Empty, "the workspace did not show the empty brief")
