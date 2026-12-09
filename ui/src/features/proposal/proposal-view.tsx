@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import {
   Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, QuestionCard, RowRequest, StageLead, StageRail, WorkspaceLink, WorkspaceStage, type QuestionDraft,
+  PillSwitch, QuestionCard, RowRequest, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -286,6 +286,7 @@ export function ProposalView({
       <WorkspaceStage layout="split" view="proposal" question>
         <StageLead>
           <h1 className="highbay-visually-hidden">{revision.summary}</h1>
+          {updateNotice}
           {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
           {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
           {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
@@ -517,6 +518,61 @@ export function ProposalView({
         {submittedRequest}
       </StageRail>
       {modals}
+    </WorkspaceStage>
+  );
+}
+
+// ProposalVersionNotice gives a person editing an older proposal a way to open the new one.
+export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
+  return (
+    <div className="workspace-actions">
+      <p className="overview-status" role="status">New proposal available</p>
+      <Button variant="secondary" onClick={onReview}>Review updated proposal</Button>
+    </div>
+  );
+}
+
+// ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
+export function ProposalReadFallback({
+  error, answer, notice, earlierDesign, decisionKey, onRetry, onOpenCurrent, onAsk,
+}: {
+  error: string | null;
+  answer: string;
+  notice?: React.ReactNode;
+  earlierDesign?: StudioSnapshot;
+  decisionKey?: string;
+  onRetry?: () => void;
+  onOpenCurrent?: () => void;
+  onAsk?: () => void;
+}) {
+  const question = earlierDesign?.decisions.find((item) => item.key === decisionKey);
+  const flow = question === undefined ? undefined : earlierDesign?.flows.find((item) => item.key === question.flow_key);
+  return (
+    <WorkspaceStage layout={flow === undefined ? "solo" : "split"}>
+      <StageLead>
+        {notice !== undefined ? (
+          <h1>{question?.prompt ?? (answer === "" ? "Review the new proposal" : "Your unsent answer")}</h1>
+        ) : error === null ? <p>Opening change…</p> : (
+          <>
+            <h1>This change’s design could not be read.</h1>
+            <p role="alert">{error}</p>
+          </>
+        )}
+        {answer === "" ? null : <Textarea aria-label="Unsent answer" value={answer} readOnly rows={3} />}
+        {notice}
+        {onRetry === undefined ? null : (
+          <div className="workspace-actions">
+            <Button variant="primary" onClick={onRetry}>Retry</Button>
+            {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>}
+            {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask Architect to repair</Button>}
+          </div>
+        )}
+      </StageLead>
+      {flow === undefined ? null : (
+        <StageRail title="This is about">
+          <FlowTimeline flow={flow} activeStepKey={question?.step_key} />
+        </StageRail>
+      )}
     </WorkspaceStage>
   );
 }

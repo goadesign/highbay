@@ -171,11 +171,12 @@ const waiting = await openPage(origin, { search: base + input.newer, storage: pa
 const previous = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "Read agreed design"),
   "the waiting proposal did not offer its agreement");
 previous.click();
-await until(() => waiting.win.location.search === base + input.agreed, "the waiting proposal opened a different agreement");
+await until(() => waiting.win.location.search === base + input.agreed + "&version=saved", "the waiting proposal opened a different agreement");
 waiting.close();
-const agreedContracts = await openPage(origin, { search: base + input.agreed + "&view=contracts&service=intake", storage: page.win.localStorage });
+const agreedContracts = await openPage(origin, { search: base + input.agreed + "&version=saved&view=contracts&service=intake", storage: page.win.localStorage });
 await until(() => agreedContracts.$('main[data-section="contracts"]') || agreedContracts.$('main [role="alert"]'), "the page did not resolve the agreement");
 expect(agreedContracts.$('main[data-section="contracts"]'), "the agreement did not open: " + agreedContracts.text("main"));
+expect(agreedContracts.text("main").includes("Earlier version · Go to latest"), "the saved agreement did not show its history context");
 const grpc = await until(() => agreedContracts.$$("main a").find((entry) => {
   const label = entry.querySelector(".ct-row-name");
   return (label ? label.textContent : entry.textContent).trim() === "Ingest · gRPC";
@@ -188,7 +189,8 @@ expect(!agreedContracts.text("main").includes("POST /incidents") && !agreedContr
   "gRPC displayed the HTTP wire mapping or the newer revision");
 const search = agreedContracts.win.location.search;
 const query = new agreedContracts.win.URLSearchParams(search);
-expect(query.get("revision") === input.agreed && query.get("exposure") === "grpc/Ingest", "the contract link lost its agreement or transport");
+expect(query.get("revision") === input.agreed && query.get("version") === "saved" &&
+  query.get("exposure") === "grpc/Ingest", "the contract link lost its agreement or transport");
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });
 await until(() => reopened.text("main").includes("IncidentIntake/Ingest"), "the exact contract did not reopen");
 const doc = reopened.$$("main a").find((entry) => entry.textContent.trim() === "Read in Design doc");
@@ -320,8 +322,8 @@ const discard = await until(() => reopened.$("#highbay-open-pending-link"), "ope
 words.blur();
 expect(reopened.sent("POST", route).length === 0, "leaving the editor to choose what to do sent the unsent words");
 discard.click();
-await until(() => reopened.sent("POST", "/project/browser-session").some(({ body }) => body.link === newLink), "the new link did not open");
-expect(reopened.win.sessionStorage.getItem("highbay.document-drafts") === null, "the link change retained discarded document text");
+await until(() => reopened.sent("POST", "/project/browser-session").some(({ body, status }) => body.link === newLink && status === 201) &&
+  reopened.win.sessionStorage.getItem("highbay.document-drafts") === null, "the accepted link kept the explicitly discarded draft");
 expect(reopened.sent("POST", route).length === 0, "discard sent an extra design update");
 reopened.close();
 page.close();

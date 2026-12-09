@@ -12,14 +12,14 @@ import {
 import { NeedsYou, ProjectHome } from "./features/project/project-view";
 import { VerdictView } from "./features/verdict/verdict-view";
 import { VerificationEvidenceView } from "./features/verdict/verification-evidence";
-import { ProposalView } from "./features/proposal/proposal-view";
+import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, LaunchChoicesBox, Textarea, WorkspaceLink, WorkspaceStage,
+  Button, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
@@ -310,8 +310,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           <AgreedBuildDesign
             flows={[]}
             onNavigate={onNavigate}
-            walk={{ ...agreedPosition, proposal: { revision, walk: { kind: "scope" } } }}
-            document={{ ...agreedPosition, proposal: { revision, design: { kind: "document" } } }}
+            walk={{ ...agreedPosition, proposal: { revision, saved: true, walk: { kind: "scope" } } }}
+            document={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "document" } } }}
           />
         }
       />
@@ -369,7 +369,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const designAddress = (design: DesignPosition): WorkspaceAddress => ({
       kind: "change",
       id: openBuild.change_id,
-      proposal: { revision: openBuild.request_revision, design },
+      proposal: { revision: openBuild.request_revision, saved: true, design },
     });
     const services = buildServices(targetProgress, buildDetails).map((row) => {
       const service = evaluatedServices.get(row.id);
@@ -389,7 +389,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       address: {
         kind: "change",
         id: openBuild.change_id,
-        proposal: { revision: openBuild.request_revision, walk: { kind: "flow", flowKey: flow.key } },
+        proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "flow", flowKey: flow.key } },
       } satisfies WorkspaceAddress,
     })) ?? [];
     const proposals = workspace.ready_proposals.map((proposal) => ({
@@ -421,7 +421,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           <AgreedBuildDesign
             flows={agreedFlows}
             onNavigate={onNavigate}
-            walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, walk: { kind: "scope" } } }}
+            walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "scope" } } }}
             document={designAddress({ kind: "document" })}
           />
         ) : undefined}
@@ -609,9 +609,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const card = selected?.card;
   const successor = card?.proposed_revision;
   const changeUpdates = card?.design_updates;
+  const newerProposal = selected?.newerProposal;
+  const revisionNotice = newerProposal === undefined || address.kind !== "change" ? undefined :
+    <ProposalVersionNotice onReview={() => onNavigate({
+      kind: "change", id: address.id, proposal: { revision: newerProposal },
+    })} />;
 
-  if (address.kind === "change" && address.proposal?.design !== undefined && selected?.earlierDesign !== undefined) {
-    const position = address.proposal.design;
+  if (revisionNotice === undefined && address.kind === "change" &&
+    address.proposal !== undefined && selected?.earlierDesign !== undefined) {
+    const position = address.proposal.design ?? { kind: "overview" };
+    if (address.proposal.walk !== undefined) {
+      return <WalkView changeID={address.id} revision={address.proposal.revision} saved earlier
+        position={address.proposal.walk} flows={selected.earlierDesign.flows} snapshot={selected.earlierDesign}
+        agreement={() => null} disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)} />;
+    }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
     return (
       <InspectView
@@ -619,21 +630,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         position={position}
         historical
         exportAgreed={exportAgreed}
-        subject={{ title: "Earlier design", changeID: address.id, revision: address.proposal.revision }}
+        subject={{ title: "Earlier design", changeID: address.id, revision: address.proposal.revision, latestRevision: newerRevision }}
         onNavigate={(next) => onNavigate(next, selected)}
-        documentHistory={
-          <>
-            {position.kind !== "document" || newerRevision === undefined ? null : (
-              <WorkspaceLink
-                address={{ kind: "change", id: address.id, proposal: { revision: newerRevision, design: position } }}
-                onNavigate={(next) => onNavigate(next, selected)}
-              >
-                Open current design
-              </WorkspaceLink>
-            )}
-            {historyButton}
-          </>
-        }
+        documentHistory={historyButton}
       />
     );
   }
@@ -670,13 +669,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       ? companionState.sentWalkNote : null;
     const walkFlowKeys = new Set(design.snapshot.proposal_flow_keys);
     const walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key));
-    const proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null;
+    const proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null ||
+      selected.newerProposal !== undefined || address.proposal?.saved === true;
     const currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision);
     const readyProposal = workspace.ready_proposals.some((proposal) =>
       proposal.change_id === changeID && proposal.request_revision === requestRevision);
     const replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === true;
     const updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates");
-    const documentEditing: DocumentEditing | undefined = !currentDesign || changeUpdates === undefined ||
+    const documentEditing: DocumentEditing | undefined = !currentDesign || address.proposal?.saved || changeUpdates === undefined ||
       workspace.merged.some((item) => item.change_id === changeID) ? undefined : {
       disabled: proposalDisabled,
       read: (file, evaluated) => {
@@ -813,31 +813,40 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
           documentEditing={documentEditing}
           documentHistory={historyButton}
+          notice={revisionNotice}
+          historical={address.proposal.saved === true && !currentDesign}
           exportAgreed={exportAgreed}
           onDocumentQuestion={(file, passage) => companion.openDesignNote(changeID, passage, {
             kind: "document",
-            location: workspaceURL({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: { kind: "document", file } } }),
+            location: workspaceURL({ kind: "change", id: changeID, proposal: {
+              revision: requestRevision, saved: address.proposal?.saved, design: { kind: "document", file },
+            } }),
           })}
-          subject={{ title: design.revision.summary, changeID, revision: requestRevision }}
+          subject={{
+            title: design.revision.summary, changeID, revision: requestRevision, saved: address.proposal.saved,
+            latestRevision: successor?.request_revision ?? card?.request_revision,
+          }}
         />
       );
     }
     if (walk !== undefined) {
       return (
         <WalkView
-          key={requestRevision}
+          key={changeID}
           changeID={changeID}
           revision={requestRevision}
+          saved={address.proposal?.saved}
+          earlier={address.proposal?.saved === true && !currentDesign}
           position={walk}
           exportAgreed={exportAgreed}
           flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
           snapshot={design.snapshot}
           agreement={(closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           disabled={proposalDisabled}
-          note={inlineNote === null ? sentNote === null ? undefined : (
+          note={inlineNote === null ? sentNote === null ? revisionNotice : (
             <SentWalkCorrection words={sentNote.words} onOpenChannel={agents.openChannel} />
           ) : (
-            <WalkCorrection
+            <>{revisionNotice}<WalkCorrection
               subject={inlineNote.subject}
               words={inlineNote.words}
               error={inlineNote.error}
@@ -846,10 +855,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
               onWords={companion.draftDesignNote}
               onCancel={companion.closeDesignNote}
               onSend={() => void companion.sendDesignNote()}
-            />
+            /></>
           )}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          onCorrect={(subject) => companion.openDesignNote(
+          onCorrect={address.proposal?.saved ? undefined : (subject) => companion.openDesignNote(
             changeID,
             subject,
             walkLocation === undefined || walk.kind !== "flow" ? undefined : { kind: "walk", location: walkLocation, flowKey: walk.flowKey },
@@ -859,16 +868,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }
     return (
       <ProposalView
-        key={requestRevision}
+        key={changeID}
         changeID={changeID}
         revision={design.revision}
         snapshot={design.snapshot}
-        updateNotice={updateBlocker === undefined ? undefined : (
+        updateNotice={revisionNotice ?? (updateBlocker === undefined ? undefined : (
           <div className="workspace-actions" role="status">
             <strong>{updateBlocker.message}</strong>
             {historyButton}
           </div>
-        )}
+        ))}
         decisionKey={address.proposal?.decision}
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
@@ -886,10 +895,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
         onDraft={onDraftAnswer}
-        onOpenCurrent={!disabled && (subjectError !== null || (savedCard?.proposed_revision !== undefined &&
+        onOpenCurrent={revisionNotice === undefined && !disabled && (subjectError !== null || (savedCard?.proposed_revision !== undefined &&
           requestRevision !== savedCard.proposed_revision.request_revision)) ? () => onNavigate({ kind: "change", id: changeID }) : undefined}
         onOpenAgreed={savedCard?.status === "confirmed" && requestRevision !== savedCard.request_revision ? () => onNavigate({
-          kind: "change", id: changeID, proposal: { revision: savedCard.request_revision },
+          kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
         onAnswer={(key, answer, fromFlow, nextDecision) => {
@@ -928,7 +937,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     );
   }
 
-  if (selected?.brief && (subjectError === null || disconnected)) {
+  if (selected?.brief && revisionNotice === undefined && (subjectError === null || disconnected)) {
     const changeID = selected.brief.change_id;
     return (
       <WorkspaceBriefStage
@@ -969,27 +978,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   return (
-    <WorkspaceStage>
-      {subjectError === null ? <p>Opening change…</p> : (
-        <>
-          <h1>This change’s design could not be read.</h1>
-          <p role="alert">{subjectError}</p>
-          {unsentAnswer === "" ? null : (
-            <label>Unsent answer<Textarea value={unsentAnswer} readOnly rows={3} /></label>
-          )}
-          <div className="workspace-actions">
-            <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
-            {currentChangeID !== null && address.kind === "change" && address.proposal !== undefined ? (
-              <Button variant="secondary" onClick={() => onNavigate({ kind: "change", id: currentChangeID })}>
-                Open current proposal
-              </Button>
-            ) : null}
-            <Button variant="ghost" onClick={() => agents.askArchitect({ changeID: currentChangeID, error: subjectError })}>
-              Ask Architect to repair
-            </Button>
-          </div>
-        </>
-      )}
-    </WorkspaceStage>
+    <ProposalReadFallback error={subjectError} answer={unsentAnswer} notice={revisionNotice}
+      earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
+      onRetry={subjectError === null || disabled ? undefined : onRefresh}
+      onOpenCurrent={address.kind === "change" && address.proposal !== undefined ? () => onNavigate({ kind: "change", id: address.id }) : undefined}
+      onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />
   );
 }

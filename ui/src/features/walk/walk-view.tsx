@@ -11,6 +11,8 @@ import type { StudioFlow, StudioSnapshot } from "../../types";
 interface WalkViewProps {
   changeID: string;
   revision: string;
+  saved?: true;
+  earlier?: boolean;
   position: WalkPosition;
   flows: StudioFlow[];
   snapshot: StudioSnapshot;
@@ -19,16 +21,19 @@ interface WalkViewProps {
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
   onNavigate: (address: WorkspaceAddress) => void;
-  onCorrect: (subject: string) => void;
+  onCorrect?: (subject: string) => void;
 }
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, position, flows, snapshot, agreement, note, disabled, exportAgreed, onNavigate, onCorrect }: WalkViewProps) {
-  const proposal: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision } };
+export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, note, disabled, exportAgreed, onNavigate, onCorrect }: WalkViewProps) {
+  const proposal: WorkspaceAddress = {
+    kind: "change", id: changeID,
+    proposal: earlier ? undefined : saved ? { revision, saved, design: { kind: "overview" } } : { revision },
+  };
   const designAddress = (design: DesignPosition): WorkspaceAddress =>
-    ({ kind: "change", id: changeID, proposal: { revision, design } });
+    ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
-  const walkAddress = (walk: WalkPosition): WorkspaceAddress => ({ kind: "change", id: changeID, proposal: { revision, walk } });
+  const walkAddress = (walk: WalkPosition): WorkspaceAddress => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } });
   const flowIndex = position.kind === "flow" ? flows.findIndex((flow) => flow.key === position.flowKey) : -1;
   const flow = flows[flowIndex];
   const previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1;
@@ -41,7 +46,9 @@ export function WalkView({ changeID, revision, position, flows, snapshot, agreem
   return (
     <WorkspaceStage layout="walk" view="walk">
       <nav className="walk-bar" aria-label="Walk the design">
-        <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>‹ Design</WorkspaceLink>
+        <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>
+          {earlier ? "Earlier version · Go to latest" : "‹ Design"}
+        </WorkspaceLink>
         {flowIndex >= 0 ? <p className="walk-where">Flow {flowIndex + 1} of {flows.length}</p> : null}
         <div className="walk-step-pills">
           {flows.length > 1 ? flows.map((item, ordinal) => (
@@ -110,7 +117,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
-  onCorrect: (subject: string) => void;
+  onCorrect?: (subject: string) => void;
 }) {
   const path = designPath(flow, snapshot.trace_ticks, position.path);
   const architecture = snapshot.services_views[0];
@@ -189,7 +196,8 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
             ))}
           </ol>
         )}
-        {note ?? (path === undefined ? null : <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject)}>Change what happens</Button>)}
+        {note ?? (path === undefined || onCorrect === undefined ? null :
+          <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject)}>Change what happens</Button>)}
         {navigation}
       </section>
       <section className="walk-architecture" aria-label="Architecture" id="walk-diagram" tabIndex={-1}>

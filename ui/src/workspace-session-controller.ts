@@ -25,6 +25,8 @@ export function createSessionController(host: SessionControllerHost) {
     status: "starting" as SessionStatus,
     signedOut: { reason: "no-link" as SignedOutReason, message: "" },
     pendingLink: null as string | null,
+    openingPendingLink: false,
+    replacementLinkRejected: false,
     updateStatus: null as UpdateStatusResult | null,
     updateProgress: null as UpdateProgress | null,
     buildChanged: false,
@@ -70,8 +72,14 @@ export function createSessionController(host: SessionControllerHost) {
     host.render();
   }
 
-  async function signIn(link: string | null) {
+  // signIn keeps the current session and drafts until a replacement link is accepted.
+  async function signIn(link: string | null, discardAfterExchange?: () => void) {
+    const confirmed = discardAfterExchange !== undefined;
+    if (confirmed && (state.openingPendingLink || state.pendingLink !== link)) return;
     const read = ++linkRead;
+    state.openingPendingLink = confirmed;
+    state.replacementLinkRejected = false;
+    if (confirmed) host.render();
     const stored = storedValue(sessionKey);
     if (link === null && stored === null) {
       state.status = "signed-out";
@@ -82,7 +90,20 @@ export function createSessionController(host: SessionControllerHost) {
       ? await send(stored, "get_browser_session", {})
       : await send(null, "exchange_browser_link", { link });
     if (read !== linkRead) return;
+    state.openingPendingLink = false;
+    if (confirmed) {
+      if (state.pendingLink !== link) {
+        host.render();
+        return;
+      }
+      state.pendingLink = null;
+    }
     if (!result.ok) {
+      if (link !== null && state.session !== null) {
+        state.replacementLinkRejected = true;
+        host.render();
+        return;
+      }
       if (result.kind === "session" && stored === storedValue(sessionKey)) saveStoredValue(sessionKey, null);
       state.status = "signed-out";
       state.signedOut = {
@@ -92,6 +113,7 @@ export function createSessionController(host: SessionControllerHost) {
       host.render();
       return;
     }
+    discardAfterExchange?.();
     if (state.session?.session !== result.result.session) {
       host.onSessionChanged();
     }

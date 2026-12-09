@@ -12,6 +12,7 @@ import { LiveTrialDialog } from "./features/verdict/live-trial-dialog";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
+import { ProposalVersionNotice } from "./features/proposal/proposal-view";
 import { Button, Dock, Icon, ModalDialog, RoleAvatar, TerminalPane, Textarea, TextInput } from "./ui";
 import { ROLE_TITLES, formatSenderName, isConfigurableAgentRole } from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
@@ -26,7 +27,9 @@ export interface WorkspaceNoticesProps {
   unsavedLines: string[];
   fileNames: string[];
   showReconnecting: boolean;
-  pendingLink: string | null;
+  hasPendingLink: boolean;
+  openingPendingLink: boolean;
+  replacementLinkRejected: boolean;
   onOpenPendingLink: () => void;
   onStayOnPage: () => void;
   updateStatus: UpdateStatusResult | null;
@@ -41,10 +44,12 @@ export interface WorkspaceNoticesProps {
 
 // WorkspaceNotices renders session, reconnect, pending-link, and update banners above the view.
 export function WorkspaceNotices({
-  sessionStatus, unsavedLines, fileNames, showReconnecting, pendingLink, onOpenPendingLink, onStayOnPage,
+  sessionStatus, unsavedLines, fileNames, showReconnecting, hasPendingLink, openingPendingLink,
+  replacementLinkRejected, onOpenPendingLink, onStayOnPage,
   updateStatus, updateProgress, uiBuildChanged, selectedFileNames, disabled,
   onInstallUpdate, onCheckUpdateRestart, onReloadPage,
 }: WorkspaceNoticesProps) {
+  const unsent = fileNames.length === 0 ? "Unsent text" : unsavedLines.length === 0 ? "Unsent files" : "Unsent text and files";
   return (
     <>
       {sessionStatus === "ended" ? (
@@ -56,16 +61,22 @@ export function WorkspaceNotices({
           <p>Actions are paused until the page catches up.</p>
         </div>
       ) : null}
-      {pendingLink !== null ? (
+      {hasPendingLink ? (
         <section id="highbay-pending-link" className="recovery-notice recovery-stack">
-          <p>You opened a new Highbay link while unsent text is on this page.</p>
+          <p>{unsent} will be discarded once the new session opens.</p>
           <div className="workspace-actions">
-            <Button id="highbay-open-pending-link" variant="secondary" onClick={onOpenPendingLink}>
-              Open link and discard unsent text
+            <Button id="highbay-open-pending-link" variant="secondary" onClick={onOpenPendingLink} disabled={openingPendingLink}>
+              {openingPendingLink ? "Opening link…" : "Open link and discard draft"}
             </Button>
-            <Button variant="ghost" onClick={onStayOnPage}>Stay on this page</Button>
+            <Button variant="ghost" onClick={onStayOnPage} disabled={openingPendingLink}>Stay on this page</Button>
           </div>
         </section>
+      ) : null}
+      {replacementLinkRejected ? (
+        <div className="recovery-notice workspace-actions">
+          <p role="status">The new link couldn’t open. Run <code>highbay</code> in the project folder for a fresh link.</p>
+          <Button variant="ghost" onClick={onStayOnPage}>Dismiss</Button>
+        </div>
       ) : null}
       <UpdateBanner
         available={updateStatus}
@@ -129,7 +140,9 @@ export function WorkspaceOverlays({
   const referenceSnapshot = address.kind === "project-design"
     ? mergedDesign ?? undefined
     : selected?.earlierDesign ?? selected?.design?.snapshot;
-  const canSendDocumentQuestion = !disabled && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
+  const newerProposal = selected?.newerProposal;
+  const canSendDocumentQuestion = !disabled && newerProposal === undefined &&
+    !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
 
   return (
     <>
@@ -222,7 +235,10 @@ export function WorkspaceOverlays({
               onNavigate({
                 kind: "change",
                 id: card.change_id,
-                proposal: { revision: addressedDocument.revision, design: { ...addressedDocument.design, update: undefined } },
+                proposal: {
+                  revision: addressedDocument.revision, saved: addressedDocument.saved,
+                  design: { ...addressedDocument.design, update: undefined },
+                },
               }, selected);
             } else onRender();
           }}
@@ -257,7 +273,12 @@ export function WorkspaceOverlays({
         {designNote === null ? null : (
           <>
             <blockquote>{designNote.subject}</blockquote>
-            <p className="overview-status">Sends your question to the Architect; any revised proposal comes back for review.</p>
+            {newerProposal === undefined ? null : (
+              <ProposalVersionNotice onReview={() => {
+                companion.closeDesignNote();
+                onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
+              }} />
+            )}
             <form
               id="workspace-design-note-form"
               onSubmit={(event) => {
