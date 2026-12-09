@@ -40,6 +40,11 @@ export function WorkspaceBar({
   showAgents, agentsAttention, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
+  const reachableStages = stage === undefined ? [] : stages.flatMap((step) => {
+    const target = stageAddresses?.[step];
+    return target === undefined ? [] : [{ step, target, current: step === stage }];
+  });
+  const hasStagePicker = reachableStages.length > 1;
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
@@ -56,36 +61,55 @@ export function WorkspaceBar({
         )}
       </nav>
       {stage !== undefined ? (
-        <ol className="workspace-journey" aria-label="Change stages">
-          {stages.map((step, index) => {
-            const current = step === stage;
-            const target = stageAddresses?.[step];
-            return (
-              <li
-                key={step}
-                data-done={index < stageIndex || undefined}
-                data-current={current || undefined}
-                aria-current={target === undefined && current ? "step" : undefined}
+        <>
+          <ol className="workspace-journey" data-picker={hasStagePicker || undefined} aria-label="Change stages">
+            {stages.map((step, index) => {
+              const current = step === stage;
+              const target = stageAddresses?.[step];
+              return (
+                <li
+                  key={step}
+                  data-done={index < stageIndex || undefined}
+                  data-current={current || undefined}
+                  aria-current={target === undefined && current ? "step" : undefined}
+                >
+                  {target !== undefined ? (
+                    <WorkspaceLink
+                      address={target}
+                      current={current ? "step" : undefined}
+                      onNavigate={onNavigate}
+                    >
+                      {index < stageIndex ? <Icon name="check" /> : null}
+                      {step}
+                    </WorkspaceLink>
+                  ) : (
+                    <>
+                      {index < stageIndex ? <Icon name="check" /> : null}
+                      {step}
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {hasStagePicker ? (
+            <div className="workspace-stage-picker">
+              <DropdownMenu
+                label={`Change stage: ${stage}`}
+                trigger={<><span>{stage}</span><Icon name="caret" /></>}
               >
-                {target !== undefined ? (
-                  <WorkspaceLink
-                    address={target}
-                    current={current ? "step" : undefined}
-                    onNavigate={onNavigate}
-                  >
-                    {index < stageIndex ? <Icon name="check" /> : null}
-                    {step}
-                  </WorkspaceLink>
-                ) : (
-                  <>
-                    {index < stageIndex ? <Icon name="check" /> : null}
-                    {step}
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                {reachableStages.map(({ step, target, current }) => (
+                  <DropdownItem key={step} onSelect={() => onNavigate(target)}>
+                    <span className="workspace-stage-option" data-current={current || undefined}>
+                      {current ? <Icon name="check" /> : null}
+                      {step}
+                    </span>
+                  </DropdownItem>
+                ))}
+              </DropdownMenu>
+            </div>
+          ) : null}
+        </>
       ) : null}
       <nav className="workspace-nav" aria-label="Workspace">
         {buildStatus === undefined ? null : (

@@ -5177,6 +5177,37 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
   assert.deepEqual(plain(buildLinks.Build), { kind: "change", id: "chg-orders" });
   assert.deepEqual(plain(buildLinks.Validate), { kind: "verdict", id: "chg-orders", runID: "run-9" });
 
+  // Multi-agreement build entered via non-primary member keeps Discover & Design on that member while Build/Validate stay on the aggregate.
+  const multiBuild = {
+    change_id: "chg-receipts",
+    request_revision: "rev-2",
+    target_progress: {
+      target: {
+        id: "tgt-2",
+        agreements: [
+          { change_id: "chg-orders", request_revision: "rev-1" },
+          { change_id: "chg-receipts", request_revision: "rev-2" },
+        ],
+      },
+      latest_run: { run_id: "run-12", state: "passed" },
+    },
+  };
+  const multiMemberLinks = workspaceStageAddressesFor({ kind: "change", id: "chg-orders" }, {
+    showBuild: true,
+    openBuild: multiBuild,
+    waiting: [],
+    selectedDesignRevision: undefined,
+    verdict: null,
+    buildAddress: { kind: "build" },
+    buildVerdict: { kind: "verdict", id: "chg-receipts", runID: "run-12" },
+  });
+  assert.deepEqual(plain(multiMemberLinks.Discover), { kind: "change", id: "chg-orders", discover: true });
+  assert.deepEqual(plain(multiMemberLinks.Design), {
+    kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved: true, design: { kind: "overview" } },
+  }, "Design link in a multi-agreement build must follow the explicitly selected member rather than the latest agreement");
+  assert.deepEqual(plain(multiMemberLinks.Build), { kind: "build" });
+  assert.deepEqual(plain(multiMemberLinks.Validate), { kind: "verdict", id: "chg-receipts", runID: "run-12" });
+
   // Before a build or verdict exists, only Discover and Design are clickable.
   const designOnlyLinks = workspaceStageAddressesFor({ kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, {
     showBuild: false,
@@ -5216,6 +5247,30 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
   assert.ok(barHtml.includes('href="/views?change=chg-orders"'), "Build stage is clickable");
   assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;verdict=run-9"'), "Validate stage is clickable");
   assert.ok(barHtml.includes('data-current="true"') && barHtml.includes('aria-current="step"'), "current stage keeps semantic current markers");
+  assert.ok(barHtml.includes('class="workspace-stage-picker"') && barHtml.includes('aria-label="Change stage: Build"'),
+    "narrow viewports expose a stage picker when multiple stages are reachable");
+  assert.ok(barHtml.includes('data-picker="true"'), "stage list switches to compact picker on narrow viewports");
+
+  // Single-stage Discover omits the compact stage picker.
+  const singleStageBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
+    project: "Commerce",
+    subject: "Add checkout",
+    reviewCount: 0,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "change", id: "chg-orders", discover: true },
+    stage: "Discover",
+    stageAddresses: { Discover: { kind: "change", id: "chg-orders", discover: true } },
+    showAgents: false,
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  }));
+  assert.equal(singleStageBarHtml.includes('class="workspace-stage-picker"'), false,
+    "single reachable stage omits redundant narrow stage picker");
 
   // Unreachable stages render as inert text rather than links.
   const designBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {

@@ -79,26 +79,27 @@ export function followProposal(
 ): WorkspaceAddress {
   const current = address.proposal;
   const next = { revision: revision.request_revision };
+  const base = { kind: "change" as const, id: address.id };
   if (current?.decision !== undefined && !snapshot.decisions.some((item) => item.key === current.decision) &&
-    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...address, proposal: next };
+    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...base, proposal: next };
   if (current?.walk?.kind === "flow") {
     const walk = current.walk;
     const flow = snapshot.flows.find((item) => item.key === walk.flowKey);
-    if (flow === undefined) return { ...address, proposal: next };
+    if (flow === undefined) return { ...base, proposal: next };
     const path = walk.path;
     if (path !== undefined && (path.kind === "example"
       ? !flow.examples.some((example) => example.key === path.key)
       : !flow.branches.some((branch) => branch.label === path.key))) {
-      return { ...address, proposal: { ...next, walk: { ...walk, path: undefined, tick: undefined } } };
+      return { ...base, proposal: { ...next, walk: { ...walk, path: undefined, tick: undefined } } };
     }
   }
   if (current?.design?.kind === "document") {
     const file = current.design.file;
     if (file !== undefined && !snapshot.design_docs.files.includes(file)) {
-      return { ...address, proposal: { ...next, design: { kind: "document" } } };
+      return { ...base, proposal: { ...next, design: { kind: "document" } } };
     }
   }
-  return { ...address, proposal: { ...current, ...next } };
+  return { ...base, proposal: { ...current, ...next } };
 }
 
 // WorkspaceRequest sends one typed operation using the active browser session.
@@ -448,18 +449,30 @@ export function workspaceStageAddressesFor(
     links.Discover = { kind: "change", id: changeID, discover: true };
   }
 
-  // Design target: opens the proposal studio (or agreed Design studio while building/validating).
-  if (options.showBuild && openBuild !== undefined) {
+  const targetAgreements = openBuild?.target_progress?.target.agreements;
+  const memberAgreement = address.kind === "change"
+    ? targetAgreements?.find((item) => item.change_id === address.id)
+    : undefined;
+
+  // Design target: prefer the explicitly addressed change member (including its
+  // saved agreement revision inside a multi-agreement build), falling back to
+  // the open build's primary agreement only when no member is addressed.
+  if (address.kind === "verdict" && verdict !== null) {
+    const verdictAgreement = verdict.result.agreements.find((item) => item.change_id === address.id);
     links.Design = {
       kind: "change",
-      id: openBuild.change_id,
-      proposal: { revision: openBuild.request_revision, saved: true, design: { kind: "overview" } },
+      id: verdictAgreement?.change_id ?? verdict.result.change_id,
+      proposal: {
+        revision: verdictAgreement?.request_revision ?? verdict.result.request_revision,
+        saved: true,
+        design: { kind: "overview" },
+      },
     };
-  } else if (address.kind === "verdict" && verdict !== null) {
+  } else if (options.showBuild && memberAgreement !== undefined) {
     links.Design = {
       kind: "change",
-      id: verdict.result.change_id,
-      proposal: { revision: verdict.result.request_revision, saved: true, design: { kind: "overview" } },
+      id: memberAgreement.change_id,
+      proposal: { revision: memberAgreement.request_revision, saved: true, design: { kind: "overview" } },
     };
   } else if (address.kind === "change" && selectedDesignRevision !== undefined) {
     links.Design = {
@@ -467,10 +480,15 @@ export function workspaceStageAddressesFor(
       id: address.id,
       proposal: { revision: selectedDesignRevision, saved: address.proposal?.saved },
     };
+  } else if (options.showBuild && openBuild !== undefined) {
+    links.Design = {
+      kind: "change",
+      id: openBuild.change_id,
+      proposal: { revision: openBuild.request_revision, saved: true, design: { kind: "overview" } },
+    };
   }
 
   // Build target: reachable whenever the active change belongs to the open build.
-  const targetAgreements = openBuild?.target_progress?.target.agreements;
   const inOpenBuild = openBuild !== undefined && (
     address.kind === "build" ||
     (changeID !== undefined && (
