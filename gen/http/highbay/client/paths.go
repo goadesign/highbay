@@ -489,6 +489,11 @@ func GetStudioSnapshotHighbayPath() string {
 	return "/studio/snapshot"
 }
 
+// GetStudioSourceIndexHighbayPath returns the URL path to the highbay service get_studio_source_index HTTP endpoint.
+func GetStudioSourceIndexHighbayPath() string {
+	return "/studio/source-index"
+}
+
 // AnswerDecisionHighbayPath returns the URL path to the highbay service answer_decision HTTP endpoint.
 func AnswerDecisionHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/decisions/answer", changeID)

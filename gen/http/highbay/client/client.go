@@ -400,6 +400,10 @@ type Client struct {
 	// get_studio_snapshot endpoint.
 	GetStudioSnapshotDoer goahttp.Doer
 
+	// GetStudioSourceIndex Doer is the HTTP client used to make requests to the
+	// get_studio_source_index endpoint.
+	GetStudioSourceIndexDoer goahttp.Doer
+
 	// AnswerDecision Doer is the HTTP client used to make requests to the
 	// answer_decision endpoint.
 	AnswerDecisionDoer goahttp.Doer
@@ -579,6 +583,7 @@ func NewClient(
 		RunChecksAgainDoer:              doer,
 		ReviewVerificationDoer:          doer,
 		GetStudioSnapshotDoer:           doer,
+		GetStudioSourceIndexDoer:        doer,
 		AnswerDecisionDoer:              doer,
 		ExportAgreedDesignViewDoer:      doer,
 		SubmitDesignReviewDoer:          doer,
@@ -2684,6 +2689,30 @@ func (c *Client) GetStudioSnapshot() goa.Endpoint {
 		resp, err := c.GetStudioSnapshotDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_studio_snapshot", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetStudioSourceIndex returns an endpoint that makes HTTP requests to the
+// highbay service get_studio_source_index server.
+func (c *Client) GetStudioSourceIndex() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetStudioSourceIndexRequest(c.encoder)
+		decodeResponse = DecodeGetStudioSourceIndexResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetStudioSourceIndexRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetStudioSourceIndexDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_studio_source_index", err)
 		}
 		return decodeResponse(resp)
 	}

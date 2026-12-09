@@ -12,7 +12,8 @@ export type DesignPosition =
   | { kind: "overview"; flowKey?: string }
   | { kind: "architecture"; viewKey?: string; selection?: string }
   | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string }
-  | { kind: "document"; file?: string; section?: string; format?: "markdown" | "go"; update?: string }
+  | { kind: "source"; file?: string; line?: number; column?: number; declaration?: { service: string; method?: string } }
+  | { kind: "document"; file?: string; section?: string; format?: "markdown"; update?: string }
   | { kind: "changes" };
 
 type ProposalAddress = { revision: string; saved?: true } & (
@@ -119,6 +120,16 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
       if (design.exposure !== undefined) query.set("exposure", design.exposure);
       if (design.typeKey !== undefined) query.set("type", design.typeKey);
       break;
+    case "source":
+      if (design.declaration !== undefined) {
+        query.set("service", design.declaration.service);
+        if (design.declaration.method !== undefined) query.set("method", design.declaration.method);
+      } else {
+        if (design.file !== undefined) query.set("file", design.file);
+        if (design.line !== undefined) query.set("line", String(design.line));
+        if (design.column !== undefined) query.set("column", String(design.column));
+      }
+      break;
     case "document":
       if (design.file !== undefined) query.set("file", design.file);
       if (design.section !== undefined) query.set("section", design.section);
@@ -135,10 +146,19 @@ function designFromURL(query: URLSearchParams): DesignPosition | undefined {
     case "architecture": return { kind: "architecture", viewKey: query.get("diagram") || undefined, selection: query.get("element") || undefined };
     case "contracts": return { kind: "contracts", serviceKey: query.get("service") || undefined,
       exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined };
+    case "source": {
+      const service = query.get("service");
+      if (service) return { kind: "source", declaration: { service, method: query.get("method") || undefined } };
+      const coordinate = (key: string) => {
+        const value = Number(query.get(key));
+        return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+      };
+      return { kind: "source", file: query.get("file") || undefined, line: coordinate("line"), column: coordinate("column") };
+    }
     case "document": {
       const format = query.get("format");
       return { kind: "document", file: query.get("file") || undefined, section: query.get("section") || undefined, update: query.get("update") || undefined,
-        format: format === "markdown" || format === "go" ? format : undefined };
+        format: format === "markdown" ? format : undefined };
     }
     case "changes": return { kind: "changes" };
   }

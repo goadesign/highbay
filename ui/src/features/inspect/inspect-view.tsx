@@ -6,12 +6,17 @@ import {
   Badge, Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport,
 } from "../../ui";
+import type { Transport } from "../../transport";
 import type { StudioChange, StudioSnapshot } from "../../types";
 import { ContractsView } from "./contracts-view";
 import { DesignDocument, type DocumentEditing } from "./design-document";
 
+import { SourceView } from "./source-view";
+
 interface InspectViewProps {
   snapshot: StudioSnapshot;
+  request: Transport;
+  onRefresh: () => void;
   position: DesignPosition;
   subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string } | undefined;
   layout?: LayoutEditor;
@@ -39,7 +44,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 };
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
-export function InspectView({ snapshot, position, subject, layout, onNavigate, onQuestion,
+export function InspectView({ snapshot, request, onRefresh, position, subject, layout, onNavigate, onQuestion,
   documentEditing, documentHistory, notice, historical, exportAgreed }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
@@ -53,6 +58,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
     { label: subject === undefined ? "All flows" : "Overview", view: { kind: "overview" } },
     { label: "Architecture", view: { kind: "architecture" } },
     { label: "Contracts", view: { kind: "contracts" } },
+    { label: "Goa source", view: { kind: "source" } },
     { label: "Design doc", view: { kind: "document" } },
   ];
   if (snapshot.compared_with !== "none") navigation.push({ label: "Before and after", view: { kind: "changes" } });
@@ -92,6 +98,8 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
       )}
       {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate}
         onAsk={onQuestion} /> : null}
+      {position.kind === "source" ? <SourceView snapshot={snapshot} position={position} address={address}
+        request={request} onRefresh={onRefresh} onNavigate={onNavigate} /> : null}
       {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
         flowAddress={subject === undefined || saved ? undefined :
           (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
@@ -286,6 +294,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           viewKey={view.view_key}
           presentation={branchView?.view_key === view.view_key ? "sequence" : undefined}
           embedded={embedded}
+          showSource={!embedded && Object.keys(snapshot.design_docs.source_files).some((file) => file.endsWith(".go"))}
           address={address}
           onNavigate={onNavigate}
           exportAgreed={exportAgreed}

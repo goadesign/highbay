@@ -10,6 +10,7 @@
 @import "./overview.css" layer(layouts);
 @import "./design-doc.css" layer(layouts);
 @import "./contracts.css" layer(layouts);
+@import "./goa-source.css" layer(layouts);
 @import "./walk.css" layer(layouts);
 @import "./delivery.css" layer(layouts);
 @import "./verdict.css" layer(layouts);

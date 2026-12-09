@@ -214,6 +214,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
 		"report_tests_finished":          {CallerTestWriter},
 		"get_studio_snapshot":            designReads,
+		"get_studio_source_index":        {CallerUser},
 		"submit_design_update":           {CallerUser},
 		"open_design_document":           {CallerUser},
 		"cancel_design_update":           {CallerUser},

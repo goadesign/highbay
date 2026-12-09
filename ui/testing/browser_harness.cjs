@@ -832,7 +832,8 @@ async function main() {
         user_agent: version.userAgent || "",
       },
     };
-    if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
+    else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
@@ -842,6 +843,101 @@ async function main() {
   } finally {
     dt.close();
   }
+}
+
+// runGoaSourceScenario follows a real Markdown link into the committed Go files.
+async function runGoaSourceScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views?view=document#link=" + input.link);
+  const authoredLink = "document.querySelector('.doc-paper a[href*=\"view=source\"]')";
+  if ((await until(tab, authoredLink + " !== null")).timed_out) {
+    throw new Error("Design doc did not link to its Go file: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  if (tab.requests.some((entry) => entry.url.endsWith("/studio/source-index"))) {
+    throw new Error("Design doc fetched the source index before it was opened");
+  }
+  await evaluate(tab, `(${authoredLink}).click(), true`);
+  const definition = "document.querySelector('.goa-source-line a[href*=\"quantity.go\"]')";
+  if ((await until(tab, definition + " !== null")).timed_out) {
+    throw new Error("The use of defaultQuantity did not link to its definition: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "goa-source");
+  await evaluate(tab, `(${definition}).click(), true`);
+  const target = `document.activeElement?.dataset.line === "3" &&
+    document.querySelector(".goa-source-code").getAttribute("aria-label") === "design/quantity.go" &&
+    document.activeElement.textContent === "const defaultQuantity = 1"`;
+  if ((await until(tab, target)).timed_out) throw new Error("The cross-file jump did not focus its exact declaration");
+  await navigate(tab, await evaluate(tab, "location.href"));
+  if ((await until(tab, target)).timed_out) throw new Error("The definition link did not reopen after reload");
+
+  const openSearch = () => tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "k", code: "KeyK", modifiers: 2, windowsVirtualKeyCode: 75,
+  }, tab.sessionId);
+  await openSearch();
+  const field = `document.querySelector('#goa-source-search input[type="search"]')`;
+  if ((await until(tab, `document.activeElement === (${field})`)).timed_out) throw new Error("Control+K did not focus search");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  if ((await until(tab, `!document.querySelector("dialog[open]") && (${target})`)).timed_out) {
+    throw new Error("Escape did not return focus to the source line that opened search");
+  }
+  await openSearch();
+  if ((await until(tab, `document.activeElement === (${field})`)).timed_out) throw new Error("Search did not reopen");
+  await tab.dt.send("Input.insertText", { text: 'Method("Lookup"' }, tab.sessionId);
+  if ((await until(tab, `document.querySelector(".goa-source-results a")?.textContent.includes("design/orders.go:6")`)).timed_out) {
+    throw new Error("Source search did not find the matching method line");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "goa-source-search");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+  }, tab.sessionId);
+  if ((await until(tab, `!document.querySelector("dialog[open]") && document.activeElement?.dataset.line === "6" &&
+    document.querySelector(".goa-source-code").getAttribute("aria-label") === "design/orders.go"`)).timed_out) {
+    throw new Error("Enter did not close search and focus the matching source line");
+  }
+
+  await navigate(tab, input.origin + "/views?view=source&service=Orders&method=Lookup");
+  if ((await until(tab, `document.activeElement?.dataset.line === "6" && !document.querySelector(".goa-source textarea")`)).timed_out) {
+    throw new Error("A Goa method address did not open the matching read-only line");
+  }
+  for (const [width, height] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    if (await evaluate(tab, "document.documentElement.scrollWidth > window.innerWidth")) {
+      throw new Error("Goa source overflowed the workspace at " + width + "px");
+    }
+  }
+  await setViewport(tab, 390, 844, true);
+  const filePicker = `document.querySelector('[aria-label="Goa source file"]')`;
+  await evaluate(tab, `(${filePicker}).focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+  }, tab.sessionId);
+  const quantityFile = `Array.from(document.querySelectorAll('[role=option]'))
+    .find(option => option.textContent.trim() === "design/quantity.go")`;
+  if ((await until(tab, quantityFile + " != null")).timed_out) throw new Error("The file picker did not list the other saved file");
+  if (input.capture_directory) await captureScreenshot(tab, input.capture_directory + "/goa-source-file-picker-phone.png");
+  await evaluate(tab, `(${quantityFile}).click(), true`);
+  if ((await until(tab, `document.querySelector(".goa-source-code")?.getAttribute("aria-label") === "design/quantity.go"`)).timed_out) {
+    throw new Error("The file picker did not open the requested file");
+  }
+  await navigate(tab, input.origin + "/views?view=source&file=design%2Forders.go");
+  if ((await until(tab, `document.querySelector(".goa-source-outline-action button") !== null`)).timed_out) {
+    throw new Error("The phone outline is unavailable");
+  }
+  await evaluate(tab, "document.querySelector('.goa-source-outline-action button').click(), true");
+  if ((await until(tab, `Boolean(document.querySelector("#goa-source-outline[open] a[href*='line=5']"))`)).timed_out) {
+    throw new Error("Phone outline did not show the service and its declaration");
+  }
+  if (input.capture_directory) await captureScreenshot(tab, input.capture_directory + "/goa-source-outline-phone.png");
+  await evaluate(tab, `document.querySelector("#goa-source-outline a[href*='line=5']").click(), true`);
+  if ((await until(tab, `!document.querySelector("dialog[open]") && document.activeElement?.dataset.line === "5"`)).timed_out) {
+    throw new Error("Selecting the phone outline did not focus the service");
+  }
+  facts.goa_source = true;
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
 // runDiagramExportScenario fits the actual SVG, refuses one export, then retries it.
@@ -949,7 +1045,7 @@ async function runDiagramExportScenario(dt, input, facts) {
   }
   await navigate(tab, input.origin + "/views?view=document&file=docs%2Fdesign%2Fflows.md&section=stock-changed&format=markdown");
   if ((await until(tab, `document.activeElement?.id === "design-section-stock-changed" &&
-    document.querySelector('.doc-go-source').textContent.includes("![Stock changed](diagrams/stock-recheck.svg)") &&
+    document.querySelector('.doc-markdown-source').textContent.includes("![Stock changed](diagrams/stock-recheck.svg)") &&
     !document.querySelector('textarea[aria-label="Authored Markdown"]')`)).timed_out) {
     throw new Error("The generated branch did not reopen at its read-only Markdown section");
   }

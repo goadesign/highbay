@@ -77,6 +77,12 @@
   --shadow-lg: 0 18px 54px light-dark(rgba(15, 23, 42, 0.18), rgba(0, 0, 0, 0.6));
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --source-background: light-dark(#f8faff, #111a2a);
+  --source-gutter: light-dark(#526380, #a0aec5);
+  --source-selection: light-dark(#e0eaff, #212f4a);
+  --source-keyword: light-dark(#6036a2, #d0b3ff);
+  --source-string: light-dark(#225f42, #9fddb1);
+  --source-number: light-dark(#8e4715, #ffbc88);
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --s1: 4px;
   --s2: 8px;

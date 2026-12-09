@@ -10,7 +10,7 @@ import {
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
-interface BuildAgreementRow {
+export interface BuildAgreementRow {
   id: string;
   title: string;
   address: WorkspaceAddress;
