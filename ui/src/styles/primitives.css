@@ -435,6 +435,11 @@ summary:focus-visible {
   .ui-dock-tab { padding-inline: var(--s1); }
 }
 
+@media (max-width: 360px) {
+  .ui-dock-tab-list { gap: 0; }
+  .ui-dock-tab { padding-inline: calc(var(--s1) / 2); }
+}
+
 .ui-alert {
   border: 1px solid var(--border);
   border-radius: var(--r-md);
