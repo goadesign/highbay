@@ -18,17 +18,23 @@ import (
 	goahttp "goa.design/goa/v3/http"
 )
 
-// TestWorkspaceDeliversRepairPermissionRequests reads the same wire response
-// that gives the workspace the exact repair agent to open.
-func TestWorkspaceDeliversRepairPermissionRequests(t *testing.T) {
+// TestWorkspaceDeliversAgentRequests reads the production wire response for
+// a permissions prompt, a failed session, and an exact channel message.
+func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 	t.Parallel()
 	const handle = "repair-0123456789abcdef01234567"
-	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
-		Roles: []*genhighbay.TeamRoleState{{
-			Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission",
-			Assignment: "no_work", HasTerminal: true,
+	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+			{Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
+			{Role: "guide", Handle: "architect", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "builder", Handle: "builder-1", State: "needs_you", Attention: "silent", Assignment: "nothing_owed", HasTerminal: true},
 		}},
-	}}}
+		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
+			Role: "builder", Handle: "builder-1", Kind: "message",
+			Summary: "Which amount is allowed?", MessageID: new(fixtureTeamChannel + ":7"),
+		}},
+		channelHistoryIncomplete: true,
+	}}
 	cp := newControlPlane(t, Options{Team: team})
 	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
 		return Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser}, nil
@@ -39,12 +45,21 @@ func TestWorkspaceDeliversRepairPermissionRequests(t *testing.T) {
 	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
 	workspace, err := client.GetWorkspace(t.Context())
 	require.NoError(t, err)
-	require.Len(t, workspace.Waiting, 1)
+	require.Len(t, workspace.Waiting, 3, "quiet alone cannot contribute a request")
 	request, ok := workspace.Waiting[0].Request.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, "test_repair", request.Role)
 	assert.Equal(t, handle, request.Handle)
 	assert.Equal(t, "permission", request.Kind)
+	failed, ok := workspace.Waiting[1].Request.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, "error", failed.Kind)
+	assert.Equal(t, "architect", failed.Handle)
+	message, ok := workspace.Waiting[2].Request.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, "message", message.Kind)
+	assert.Equal(t, new(fixtureTeamChannel+":7"), message.MessageID)
+	assert.Equal(t, new(true), workspace.ChannelHistoryIncomplete)
 }
 
 // TestWorkspaceKeepsReadableChanges proves that a damaged card cannot hide
@@ -136,7 +151,7 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 	proposal := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "update", Summary: "Review larger refunds", Status: StatusNeedsConfirmation}
 	cp := newControlPlane(t, Options{})
 	result := cp.workspaceOverview(t.Context(), &projectChanges{
-		list: &genhighbay.ChangeList{}, team: &genhighbay.TeamSnapshot{},
+		list: &genhighbay.ChangeList{}, workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
 		records: []storedChangeCard{{card: agreed, proposed: &storedRevision{card: proposal}}},
 		held: &genhighbay.StartedBuild{
 			RequestRevision: agreed.RequestRevision,

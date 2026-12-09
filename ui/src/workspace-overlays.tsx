@@ -522,6 +522,7 @@ export interface WorkspaceStageBannerProps {
   address: WorkspaceAddress;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   team: TeamSnapshot;
+  waiting: WorkspaceOverview["waiting"];
   changeID?: string;
   disconnected: boolean;
   agents: AgentsController;
@@ -532,10 +533,10 @@ export interface WorkspaceStageBannerProps {
 // WorkspaceStageBanner composes the per-stage needs_you attention banner,
 // unanswered agent callout, and live report_progress checklist cards.
 export function WorkspaceStageBanner({
-  address, stage, team, changeID, disconnected, agents, serviceTitles, singleServiceKey,
+  address, stage, team, waiting, changeID, disconnected, agents, serviceTitles, singleServiceKey,
 }: WorkspaceStageBannerProps) {
   if (address.kind === "needs-you") return null;
-  const unansweredMatch = agents.unansweredForYouWithContext(team);
+  const unansweredMatch = agents.unansweredForYouWithContext(team, waiting);
   const showYouCallout = unansweredMatch !== undefined && (!agents.state.open || agents.state.tab !== "channel");
   const answeringDecision = address.kind === "change" && address.proposal?.decision !== undefined;
   return (
@@ -555,7 +556,13 @@ export function WorkspaceStageBanner({
       onClearReplyError={agents.clearCalloutReplyError}
       onReply={(message) => agents.replyToMessage(message, team.roles)}
       onOpenChannel={() => agents.openChannel()}
-      onDismissMessage={agents.dismissYouMessage}
+      onDismissMessage={(messageID) => {
+        if (unansweredMatch?.message.id === messageID && unansweredMatch.needsAcknowledgement) {
+          void agents.sendQuickReply(unansweredMatch.message, "Got it", team.roles);
+        } else {
+          agents.dismissYouMessage(messageID);
+        }
+      }}
       onFocusAgent={(role, messageID) => agents.focusAgentInChannel(role, messageID, team.recent_messages)}
       onOpenTerminal={agents.openTerminal}
     />

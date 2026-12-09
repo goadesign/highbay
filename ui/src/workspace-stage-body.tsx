@@ -232,7 +232,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         disconnected={disconnected}
         onNavigate={onNavigate}
         onOpenAgent={agents.openTerminal}
-        onOpenChannel={agents.openChannel}
+        onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
         onRetry={onRefresh}
       />
     );

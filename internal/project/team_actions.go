@@ -7,6 +7,7 @@ import (
 	"errors"
 	"path/filepath"
 
+	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -24,10 +25,39 @@ const workersStep = "Start build workers from the Highbay page."
 // that could not be observed is reported as unknown, and a role that was
 // never started is a value, not_started.
 func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error) {
+	record, roles := s.currentTeam()
+	return s.readTeam(ctx, record, roles, s.team.observed.chorusView())
+}
+
+// ReadWorkspaceTeam pairs the role read with requests from the exact same
+// retained channel snapshot. No channel reads run on the workspace request.
+func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceTeam, error) {
+	record, roles := s.currentTeam()
+	view := s.team.observed.chorusView()
+	snapshot, err := s.readTeam(ctx, record, roles, view)
+	if err != nil {
+		return controlplane.WorkspaceTeam{}, err
+	}
+	result := controlplane.WorkspaceTeam{Snapshot: snapshot}
+	if view != nil {
+		for _, channel := range view.Channels {
+			if channel.Name == snapshot.Channel {
+				result.ChannelRequests, result.ChannelHistoryIncomplete = channelRequests(channel, record, snapshot.Roles)
+				break
+			}
+		}
+	}
+	return result, nil
+}
+
+// readTeam builds the role snapshot with the observed history version requested
+// by its caller.
+func (s *Server) readTeam(
+	ctx context.Context, record Record, roles []teamRole, view *genchorus.SwarmView,
+) (*genhighbay.TeamSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	record, roles := s.currentTeam()
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	result := &genhighbay.TeamSnapshot{
 		Team:             record.Team,
@@ -39,7 +69,7 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		ChorusStatus:     s.team.observed.chorusStatus(),
 	}
 	var readSeqByHandle map[string]int
-	if view := s.team.observed.chorusView(); view != nil {
+	if view != nil {
 		if view.Etag != "" {
 			result.ConversationVersion = &view.Etag
 		}

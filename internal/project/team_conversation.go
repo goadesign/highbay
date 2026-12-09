@@ -128,7 +128,8 @@ func (s *Server) SendMessage(
 	skeptic := s.skeptic(record, roles)
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
-	repliedAgent := s.team.observed.replyAgent(channel, p.ReplyTo)
+	user := userHandle(record)
+	repliedAgent := s.team.observed.replyAgent(channel, user, p.ReplyTo)
 	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, answers, planned)
 	if err != nil {
 		return nil, err
@@ -159,7 +160,7 @@ func (s *Server) SendMessage(
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
-	user, title := userHandle(record), "You"
+	title := "You"
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 		Swarm: record.Team, Sender: user, Kind: "human", Role: &title, To: channel, Text: text, ReplyTo: p.ReplyTo,
 	})
@@ -825,10 +826,10 @@ func (o *teamObservation) chorusView() *genchorus.SwarmView {
 	return o.view
 }
 
-// replyAgent returns the author of a reply's parent when the latest Chorus
-// view shows that the author is an agent subscribed to this channel. Chorus
-// already wakes that subscriber from reply_to, including a retained pin.
-func (o *teamObservation) replyAgent(channel string, replyTo *int) string {
+// replyAgent returns the subscribed agent whom Chorus wakes from reply_to,
+// or an agent who directly requested the owner's response before departing.
+// A reply to that request stays addressed to its author.
+func (o *teamObservation) replyAgent(channel, owner string, replyTo *int) string {
 	if replyTo == nil {
 		return ""
 	}
@@ -837,19 +838,19 @@ func (o *teamObservation) replyAgent(channel string, replyTo *int) string {
 	if !o.chorusConnected || o.view == nil {
 		return ""
 	}
-	var author string
+	var author, text string
 	var model *string
 	for _, conversation := range o.view.Channels {
 		if conversation.Name != channel {
 			continue
 		}
 		if pin := conversation.Pin; pin != nil && pin.Seq == *replyTo && pin.Human == nil {
-			author, model = pin.Sender, pin.Model
+			author, text, model = pin.Sender, pin.Text, pin.Model
 			break
 		}
 		for _, message := range conversation.Messages {
 			if message.Seq == *replyTo && message.Gone == nil && message.Human == nil {
-				author, model = message.Sender, message.Model
+				author, text, model = message.Sender, message.Text, message.Model
 				break
 			}
 		}
@@ -863,6 +864,9 @@ func (o *teamObservation) replyAgent(channel string, replyTo *int) string {
 			(agent.Model == nil || *agent.Model != "human" && *agent.Model != "service") {
 			return agent.Handle
 		}
+	}
+	if addressesProjectOwner(text, owner) {
+		return author
 	}
 	return ""
 }

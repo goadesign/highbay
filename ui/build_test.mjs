@@ -2683,6 +2683,66 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
 });
 
+test("an acknowledgement replies to the exact Project channel request", async () => {
+  const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+  const { WorkspaceStageBanner } = bundleModule("src/workspace-overlays.tsx");
+  const target = "#team";
+  const role = {
+    role: "builder", handle: "builder-1", state: "waiting", attention: "none",
+    assignment: "no_work", has_terminal: true, terminal_managed: true,
+  };
+  const first = {
+    id: target + ":1", seq: 1, target, sender: role.handle, sender_role: role.role,
+    text: "@You Which amount is allowed?", mentions: [], sent_at_ms: 1000,
+  };
+  const second = { ...first, id: target + ":2", seq: 2, text: "@You May I reuse the endpoint?" };
+  const update = {
+    id: target + ":3", seq: 3, target, sender: "you", sender_role: "you",
+    text: "@all The demo moved.", mentions: [], sent_at_ms: 2000,
+  };
+  const team = { team: "team", channel: target, roles: [role], recent_messages: [first, second, update] };
+  const waiting = [second, first].map((message) => ({
+    request: { type: "agent", value: { kind: "message", message_id: message.id } },
+  }));
+  const posted = [];
+  const agents = createAgentsController({
+    request: async (method, payload) => {
+      posted.push({ method, payload });
+      return { ok: true, result: {
+        ...update, id: target + ":4", seq: 4, text: payload.text, reply_to: payload.reply_to,
+      } };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+  });
+  const banner = WorkspaceStageBanner({
+    address: { kind: "project" }, stage: "Build", team, waiting, agents,
+    disconnected: false, serviceTitles: new Map(),
+  });
+  assert.equal(banner.props.attentionMessage?.id, second.id,
+    "a newer unrelated owner message cannot hide an unanswered request");
+  banner.props.onDismissMessage(second.id);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].method, "send_team_message");
+  assert.equal(posted[0].payload.text, "Got it");
+  assert.equal(posted[0].payload.reply_to, second.seq);
+  assert.equal(agents.unansweredForYouWithContext(team, waiting)?.message.id, first.id,
+    "the other question from the same Builder remains open while the workspace refreshes");
+
+  const reloaded = createAgentsController({
+    request: async (method) => {
+      assert.equal(method, "get_team_conversation");
+      return { ok: true, result: { team: team.team, channel: target, messages: [first, second, update] } };
+    },
+  });
+  const afterReload = { ...team, conversation_version: "replayed", recent_messages: [update] };
+  await reloaded.refreshConversationIfNeeded(afterReload, waiting.slice(1), new AbortController().signal);
+  assert.equal(reloaded.unansweredForYouWithContext(afterReload, waiting.slice(1))?.message.id, first.id,
+    "a request missing from the short recent list stays visible after reloading");
+});
+
 test("server-attributed message senders avoid Teammate, preserve reassigned Builder history, and guard unreplyable inbox DMs", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -3802,6 +3862,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       saved_choices: {}, dismissed_notices: [], recent_messages: [],
       roles: [baseRole],
     },
+    waiting: [],
     changeID: "chg-1",
     disconnected: false,
     agents: {
@@ -4053,7 +4114,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
     ],
   };
-  const replyCtx = freshCtrl.unansweredForYouWithContext(plainReplyTeam);
+  const replyCtx = freshCtrl.unansweredForYouWithContext(plainReplyTeam, []);
   assert.equal(replyCtx?.message.id, "#team:33",
     "plain reply_to user message pushed out of recent_messages must still announce without reopening Channel");
   assert.equal(replyCtx?.quotedParent?.seq, 27,
@@ -4073,7 +4134,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   await neverOpenedCtrl.sendChannelMessage();
   assert.equal(neverOpenedCtrl.deliveryTracker(burstTeam)?.sent.seq, 27,
     "accepted send stays tracked through a 5-message burst even if Channel was never opened");
-  assert.equal(neverOpenedCtrl.unansweredForYouWithContext(plainReplyTeam)?.quotedParent?.seq, 27,
+  assert.equal(neverOpenedCtrl.unansweredForYouWithContext(plainReplyTeam, [])?.quotedParent?.seq, 27,
     "plain reply to accepted send resolves its quoted parent even if Channel was never opened");
 
   // 8. B2 regression: LiveTrialDialog onAsk sends service_key ONLY inside context.value (never top-level duplicate)

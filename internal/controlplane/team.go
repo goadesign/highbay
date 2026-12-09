@@ -38,6 +38,7 @@ type (
 	Team interface {
 		BindAssignments(AssignmentReader)
 		ReadTeam(context.Context) (*genhighbay.TeamSnapshot, error)
+		ReadWorkspaceTeam(context.Context) (WorkspaceTeam, error)
 		// RecordRoleActivity publishes one authenticated work step. callerID
 		// identifies the specific registered handle so parallel Builder slots track
 		// independent activity. build identifies the worker's current build and is
@@ -110,6 +111,16 @@ type (
 		Close() error
 		RegisterBuildRoles(context.Context, BuildFolders) error
 		Supervise(context.Context, AssignmentReader) error
+	}
+	// WorkspaceTeam pairs the roles and unanswered requests from the same
+	// observed Project channel so the owner sees one current attention list.
+	WorkspaceTeam struct {
+		// Snapshot contains the roles and history version for the project read.
+		Snapshot *genhighbay.TeamSnapshot
+		// ChannelRequests holds each retained unanswered request once.
+		ChannelRequests []*genhighbay.WorkspaceAgentRequest
+		// ChannelHistoryIncomplete indicates that older posts are unavailable.
+		ChannelHistoryIncomplete bool
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.
 	// Its cases carry only working folders and initial service-slice bindings:

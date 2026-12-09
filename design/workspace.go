@@ -62,16 +62,17 @@ var WorkspaceQuestion = Type("WorkspaceQuestion", func() {
 	Required("decision_key", "prompt")
 })
 
-// WorkspaceAgentRequest identifies the agent waiting for a human response.
+// WorkspaceAgentRequest identifies a role that needs the project owner's attention.
 var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
-	Description("An agent is waiting for sign-in, permission, or an answer from the project owner.")
+	Description("An agent needs a response or help recovering a failed session.")
 	Attribute("role", String, "Registered project role that needs the user's attention.", projectAgentRole)
 	Attribute("handle", String, "Chorus handle that identifies the agent.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
 	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {
-		Enum("auth", "permission", "question")
+		Enum("auth", "permission", "question", "error", "message")
 	})
 	Attribute("summary", String, "A short description of what the agent is waiting for.")
+	Attribute("message_id", String, "Identifier of the exact unanswered Project channel message for a message request.")
 	Required("role", "handle", "kind", "summary")
 })
 
@@ -125,6 +126,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state.")
+	Attribute("channel_history_incomplete", Boolean, "True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")

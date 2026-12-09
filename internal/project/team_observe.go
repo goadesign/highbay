@@ -66,7 +66,9 @@ type (
 		step     string
 		// since is when Highbay started the operation described by step.
 		since time.Time
-		build *controlplane.BuildIdentity
+		// finishedAt is the last actual work observation after the call accepts.
+		finishedAt time.Time
+		build      *controlplane.BuildIdentity
 		// pending is true until the operation accepts this step.
 		pending bool
 		// previous is the last accepted step in the same build or guide turn.
@@ -304,6 +306,9 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 			live = append(live, terminal)
 		}
 	}
+	step := o.currentRoleActivity(state)
+	progress := o.currentRoleProgress(state)
+	watching := o.chorusConnected && o.view != nil && o.watching(role.Handle)
 	switch {
 	case len(live) > 1:
 		// Two live terminals claim the role: neither can be called its state.
@@ -314,11 +319,17 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		if state.TerminalManaged {
 			state.Launched = readManagedLaunch(live[0].Labels)
 		}
-		state.State, state.Attention, since = terminalState(now, live[0], shell)
-		// Waiting on Chorus can keep the terminal's current turn open after
-		// the role has finished its assigned work.
-		if state.State == "working" && (role.Role == "skeptic" || workerRole(role.Role)) &&
-			state.Assignment == "no_work" && o.chorusConnected && o.view != nil && o.watching(role.Handle) {
+		terminal := live[0]
+		state.State, state.Attention, since = terminalState(now, terminal, shell)
+		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
+			applyUnreportedWork(now, state, step, progress, watching)
+		}
+		// A foreground watch parks the Architect even while the client still
+		// reports an open turn. A background watch leaves its work visible.
+		parkedGuide := role.Role == "guide" && foregroundChorusWatch(terminal.Foreground) &&
+			(step == nil || !step.pending)
+		parkedWorker := (role.Role == "skeptic" || workerRole(role.Role)) && state.Assignment == "no_work"
+		if state.State == "working" && watching && (parkedGuide || parkedWorker) {
 			state.State = "waiting"
 			since = time.Time{}
 		}
@@ -327,7 +338,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		// agent as recently active for minutes after it is gone.
 		state.State = "ended"
 		for _, terminal := range terminals {
-			if terminal.ExitCode != nil && *terminal.ExitCode != 0 || terminal.Signal != nil {
+			if terminalProgramFailed(terminal.Terminal) {
 				state.State = "error"
 			}
 		}
@@ -342,14 +353,19 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		state.State = "not_started"
 	}
 	observedState := state.State
-	if activeTeamState(state.State) && state.State != "waiting" {
-		o.applyRoleActivity(state)
+	if activeTeamState(state.State) && state.State != "waiting" && state.Attention != "silent" && step != nil {
+		applyRoleActivity(state, step)
 	}
 	if state.State == observedState && !since.IsZero() {
 		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
 	}
 	if state.State == "working" {
-		o.applyRoleProgress(state)
+		if progress != nil {
+			state.Progress = cloneTeamRoleProgress(progress.progress)
+			if state.Progress.ChangeID == nil && progress.build != nil && progress.build.ChangeID != "" {
+				state.Progress.ChangeID = new(progress.build.ChangeID)
+			}
+		}
 		if len(live) == 1 && live[0].Reason == "" {
 			if activity := terminalActivity(live[0].Terminal, state.Launched, shell); activity != "" {
 				state.ObservedActivity = &activity
@@ -411,9 +427,10 @@ func (o *teamObservation) recordRoleActivity(
 		if accepted {
 			next := *step
 			next.pending, next.previous = false, nil
+			next.finishedAt = now()
 			if completedActivity != "" {
 				next.step = completedActivity
-				next.since = now()
+				next.since = next.finishedAt
 			}
 			if savedChangeID != "" {
 				next.changeID = savedChangeID
@@ -427,28 +444,21 @@ func (o *teamObservation) recordRoleActivity(
 	}
 }
 
-// applyRoleActivity hides steps ended by newer or terminal assignment state.
-// An older supervisor read cannot hide a step on a newly published build.
-// The caller holds the observation's read lock.
-func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
-	var step *roleActivity
-	if state.Role == "builder" && state.Handle != "" {
-		step = o.activity[state.Handle]
-	}
+// currentRoleActivity selects the role's own step in the relevant build. The
+// caller holds the observation's read lock.
+func (o *teamObservation) currentRoleActivity(state *genhighbay.TeamRoleState) *roleActivity {
+	step := o.activity[activityKey(state.Role, state.Handle)]
 	if step == nil {
 		step = o.activity[state.Role]
 	}
-	if step == nil {
-		return
+	if step != nil && !o.workBelongsToRole(state, step.build) {
+		return nil
 	}
-	if build := o.assignments.BuildIdentity; step.build != nil && o.assignmentsKnown && build != nil {
-		if !sameBuild(*step.build, *build) && !build.StartedAt.Before(step.build.StartedAt) {
-			return
-		}
-		if sameBuild(*step.build, *build) && (o.assignments.Merged || o.assignments.Dropped || !o.assignments.HasWorkForWorker(state.Role, state.Handle)) {
-			return
-		}
-	}
+	return step
+}
+
+// applyRoleActivity exposes an active operation or the Builder's assignment wait.
+func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 	if step.pending && step.step == controlplane.WaitingForBuilderAssignment && state.State == "working" {
 		state.State = "waiting"
 		return
@@ -486,33 +496,31 @@ func (o *teamObservation) recordRoleProgress(
 	}
 }
 
-// applyRoleProgress attaches an agent-reported checklist unless a newer or
-// ended build assignment supersedes it. The caller holds the observation read lock.
-func (o *teamObservation) applyRoleProgress(state *genhighbay.TeamRoleState) {
-	var entry *roleProgress
-	if state.Role == "builder" && state.Handle != "" {
-		entry = o.progress[state.Handle]
-	}
+// currentRoleProgress selects the role's own checklist in the relevant build.
+// The caller holds the observation's read lock.
+func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *roleProgress {
+	entry := o.progress[activityKey(state.Role, state.Handle)]
 	if entry == nil {
 		entry = o.progress[state.Role]
 	}
-	if entry == nil || entry.progress == nil {
-		return
+	if entry == nil || entry.progress == nil || !o.workBelongsToRole(state, entry.build) {
+		return nil
 	}
-	if build := o.assignments.BuildIdentity; entry.build != nil && o.assignmentsKnown && build != nil {
-		if !sameBuild(*entry.build, *build) && !build.StartedAt.Before(entry.build.StartedAt) {
-			return
-		}
-		if sameBuild(*entry.build, *build) && (o.assignments.Merged || o.assignments.Dropped || !o.assignments.HasWorkForWorker(state.Role, state.Handle)) {
-			return
-		}
+	return entry
+}
+
+// workBelongsToRole rejects a step or checklist superseded by a newer or
+// ended build. An older supervisor read cannot hide work on a newly published
+// build. The caller holds the observation's read lock.
+func (o *teamObservation) workBelongsToRole(state *genhighbay.TeamRoleState, work *controlplane.BuildIdentity) bool {
+	build := o.assignments.BuildIdentity
+	if work == nil || !o.assignmentsKnown || build == nil {
+		return true
 	}
-	progress := cloneTeamRoleProgress(entry.progress)
-	if progress.ChangeID == nil && entry.build != nil && entry.build.ChangeID != "" {
-		id := entry.build.ChangeID
-		progress.ChangeID = &id
+	if !sameBuild(*work, *build) {
+		return build.StartedAt.Before(work.StartedAt)
 	}
-	state.Progress = progress
+	return !o.assignments.Merged && !o.assignments.Dropped && o.assignments.HasWorkForWorker(state.Role, state.Handle)
 }
 
 // cloneTeamRoleProgress copies a progress checklist so reads never share mutable slices.
@@ -684,6 +692,12 @@ func terminalState(
 	switch {
 	case terminal.Reason == "spawn_pending":
 		return "starting", "none", time.Time{}
+	case terminal.PID == 0 && terminal.Reason != "":
+		// A kept terminal can outlive its program and its last status.
+		if terminalProgramFailed(terminal.Terminal) {
+			return "error", "none", time.Time{}
+		}
+		return "ended", "none", time.Time{}
 	case !hc.RoleRunning(terminal.Terminal, shell):
 		// The agent exited and left its terminal at a shell prompt.
 		return "ended", "none", time.Time{}
@@ -712,4 +726,11 @@ func terminalState(
 		return "needs_you", "unknown", since
 	}
 	return "unknown", "none", time.Time{}
+}
+
+// terminalProgramFailed recognizes an abnormal exit even when Herdr knows
+// only why the program was lost and cannot supply its exit code.
+func terminalProgramFailed(terminal hc.Terminal) bool {
+	return terminal.ExitCode != nil && *terminal.ExitCode != 0 || terminal.Signal != nil ||
+		terminal.Reason == "signaled" || terminal.Reason == "holder_lost"
 }

@@ -59,7 +59,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChanges) *genhighbay.WorkspaceOverview {
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
-		Version: list.Version, Team: state.team, Unreadable: state.unknown,
+		Version: list.Version, Team: state.workspaceTeam.Snapshot, Unreadable: state.unknown,
 		TestRepair:     state.testRepair,
 		Migration:      state.migration,
 		Designing:      []*genhighbay.WorkspaceChange{},
@@ -111,7 +111,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		}
 	}
 	for _, role := range overview.Team.Roles {
-		var summary string
+		kind, summary := role.Attention, ""
 		switch role.Attention {
 		case "auth":
 			summary = "Sign-in requested"
@@ -120,13 +120,24 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		case "question":
 			summary = "Question for you"
 		default:
-			continue
+			if role.State != "error" {
+				continue
+			}
+			kind, summary = "error", "Agent session failed"
 		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
-				Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey, Kind: role.Attention, Summary: summary,
+				Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey, Kind: kind, Summary: summary,
 			}),
 		})
+	}
+	for _, request := range state.workspaceTeam.ChannelRequests {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestAgent(request),
+		})
+	}
+	if state.workspaceTeam.ChannelHistoryIncomplete {
+		overview.ChannelHistoryIncomplete = new(true)
 	}
 	return overview
 }

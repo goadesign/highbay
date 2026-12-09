@@ -1519,7 +1519,8 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentRequest {
   handle: string;
-  kind: "auth" | "permission" | "question";
+  kind: "auth" | "permission" | "question" | "error" | "message";
+  message_id?: string;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   summary: string;
@@ -1556,6 +1557,7 @@ export interface WorkspaceOpenBuild {
 export interface WorkspaceOverview {
   adoption?: WorkspaceAdoption;
   agreement_summaries: AgreedChangeSummary[];
+  channel_history_incomplete?: boolean;
   checkable_merges: BuildTarget[];
   designing: WorkspaceChange[];
   initializing_phase?: string;
@@ -10990,8 +10992,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "auth",
           "permission",
-          "question"
+          "question",
+          "error",
+          "message"
         ]
+      },
+      "message_id": {
+        "type": "string"
       },
       "role": {
         "type": "string",
@@ -11240,6 +11247,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/AgreedChangeSummary"
         }
+      },
+      "channel_history_incomplete": {
+        "type": "boolean"
       },
       "checkable_merges": {
         "type": "array",

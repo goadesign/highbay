@@ -2,7 +2,7 @@
 // role terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
 import {
-  decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, latestUnansweredMessageForYouWithContext,
+  decodeRecipient, encodeRecipient, latestUnansweredMessageForYouWithContext,
   messageDeliveryStatus, replyRecipientForMessage,
   type ChannelRecipientTarget, type MessageDeliveryTracker, type UnansweredMessageContext,
 } from "./domain/conversation";
@@ -10,7 +10,7 @@ import type { AgentChoices } from "./domain/launch-choices";
 import { formatSenderName, isConfigurableAgentRole, type ConfigurableAgentRole } from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
-  TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot,
+  TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot, WorkspaceAttention,
 } from "./types";
 import {
   channelDraftKey, channelRecipientKey, channelReplyKey, dismissedYouMessageKey, saveStoredValue, storedValue,
@@ -136,13 +136,20 @@ export function createAgentsController(host: AgentsControllerHost) {
     });
   }
 
-  function unansweredForYou(team: TeamSnapshot | undefined): TeamMessage | undefined {
-    return unansweredForYouWithContext(team)?.message;
-  }
-
-  function unansweredForYouWithContext(team: TeamSnapshot | undefined): UnansweredMessageContext | undefined {
-    if (team === undefined) return undefined;
-    return latestUnansweredMessageForYouWithContext(mergedMessages(team), state.dismissedYouID);
+  function unansweredForYouWithContext(
+    team: TeamSnapshot, waiting: readonly WorkspaceAttention[],
+  ): UnansweredMessageContext | undefined {
+    const messages = mergedMessages(team);
+    for (const { request } of waiting) {
+      if (request.type !== "agent" || request.value.kind !== "message") continue;
+      const message = messages.find((item) => item.id === request.value.message_id);
+      if (message === undefined || state.acceptedMessages.some((item) =>
+        item.target === message.target && item.sender_role === "you" && item.reply_to === message.seq)) continue;
+      const quotedParent = messages.find((item) => item.target === message.target &&
+        item.seq === message.reply_to && item.sender_role === "you");
+      return { message, quotedParent, needsAcknowledgement: true };
+    }
+    return latestUnansweredMessageForYouWithContext(messages, state.dismissedYouID);
   }
 
   function deliveryTracker(team: TeamSnapshot | undefined): MessageDeliveryTracker | undefined {
@@ -212,7 +219,11 @@ export function createAgentsController(host: AgentsControllerHost) {
         }
       }
     }
-    state.focusMessageID = targetID;
+    focusChannelMessage(targetID);
+  }
+
+  function focusChannelMessage(messageID: string | null) {
+    state.focusMessageID = messageID;
     state.focusMessageSeq++;
     state.quickMessageOpen = false;
     reveal("channel");
@@ -350,9 +361,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     openChannel();
   }
 
-  async function refreshConversationIfNeeded(team: TeamSnapshot, signal: AbortSignal): Promise<boolean> {
+  async function refreshConversationIfNeeded(
+    team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal,
+  ): Promise<boolean> {
     const observed = team.conversation_version;
-    if (!state.open || state.tab !== "channel") return true;
+    const newestRequest = waiting.find(({ request }) => request.type === "agent" && request.value.kind === "message");
+    const pendingID = newestRequest?.request.type === "agent" ? newestRequest.request.value.message_id : undefined;
+    const needsMessage = pendingID !== undefined && !team.recent_messages.some((item) => item.id === pendingID) &&
+      !state.conversation?.messages.some((item) => item.id === pendingID);
+    if ((!state.open || state.tab !== "channel") && !needsMessage) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
       observed !== undefined && observed === state.readConversationVersion) {
       return true;
@@ -551,7 +568,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     rememberChannelReading,
     discardDrafts,
     hasUnsavedDraft,
-    unansweredForYou,
     unansweredForYouWithContext,
     deliveryTracker,
     dismissYouMessage,
@@ -560,6 +576,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     closeQuickMessage,
     toggleQuickMessage,
     focusAgentInChannel,
+    focusChannelMessage,
     mentionAgentInChannel,
     sendQuickReply,
     openChannel,

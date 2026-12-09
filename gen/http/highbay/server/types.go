@@ -1807,6 +1807,9 @@ type GetWorkspaceResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2506,6 +2509,9 @@ type DeferProposalResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2682,6 +2688,9 @@ type SetAsideChangeResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2738,6 +2747,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
+	// True when Chorus no longer supplies all older Project channel posts, so
+	// unanswered messages may be missing.
+	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -12474,6 +12486,9 @@ type WorkspaceAgentRequestResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// Identifier of the exact unanswered Project channel message for a message
+	// request.
+	MessageID *string `form:"message_id,omitempty" json:"message_id,omitempty" xml:"message_id,omitempty"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -23916,10 +23931,11 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 // the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
 	body := &GetWorkspaceResponseBody{
-		Version:            res.Version,
-		TargetBranch:       res.TargetBranch,
-		TargetBranchCommit: res.TargetBranchCommit,
-		InitializingPhase:  res.InitializingPhase,
+		Version:                  res.Version,
+		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
+		TargetBranch:             res.TargetBranch,
+		TargetBranchCommit:       res.TargetBranchCommit,
+		InitializingPhase:        res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -25020,10 +25036,11 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary
 // of the "defer_proposal" endpoint of the "highbay" service.
 func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposalResponseBody {
 	body := &DeferProposalResponseBody{
-		Version:            res.Version,
-		TargetBranch:       res.TargetBranch,
-		TargetBranchCommit: res.TargetBranchCommit,
-		InitializingPhase:  res.InitializingPhase,
+		Version:                  res.Version,
+		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
+		TargetBranch:             res.TargetBranch,
+		TargetBranchCommit:       res.TargetBranchCommit,
+		InitializingPhase:        res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -25409,10 +25426,11 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 // of the "set_aside_change" endpoint of the "highbay" service.
 func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChangeResponseBody {
 	body := &SetAsideChangeResponseBody{
-		Version:            res.Version,
-		TargetBranch:       res.TargetBranch,
-		TargetBranchCommit: res.TargetBranchCommit,
-		InitializingPhase:  res.InitializingPhase,
+		Version:                  res.Version,
+		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
+		TargetBranch:             res.TargetBranch,
+		TargetBranchCommit:       res.TargetBranchCommit,
+		InitializingPhase:        res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -25568,10 +25586,11 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 // result of the "restore_set_aside_change" endpoint of the "highbay" service.
 func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *RestoreSetAsideChangeResponseBody {
 	body := &RestoreSetAsideChangeResponseBody{
-		Version:            res.Version,
-		TargetBranch:       res.TargetBranch,
-		TargetBranchCommit: res.TargetBranchCommit,
-		InitializingPhase:  res.InitializingPhase,
+		Version:                  res.Version,
+		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
+		TargetBranch:             res.TargetBranch,
+		TargetBranchCommit:       res.TargetBranchCommit,
+		InitializingPhase:        res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
