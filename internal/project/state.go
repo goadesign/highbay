@@ -56,6 +56,9 @@ type (
 		DismissedNotices []string `json:"dismissed_notices,omitempty"`
 		// Agents maps each stable actor ID to its trusted role and working folder; secrets are separate files.
 		Agents map[string]agentRecord `json:"agents"`
+		// RetiredAgentRoles preserves author roles after credentials are revoked.
+		// Writers replace the map so readers can use it after releasing State.mu.
+		RetiredAgentRoles map[string]string `json:"retired_agent_roles,omitempty"`
 	}
 	// agentRecord is the sole persisted role and working-folder contract for one stable handle.
 	agentRecord struct {
@@ -658,6 +661,12 @@ func validateRecord(r Record, directory string) error {
 	if err := validateTeamPreferences(r); err != nil {
 		return err
 	}
+	for actor, role := range r.RetiredAgentRoles {
+		_, active := r.Agents[actor]
+		if active || !validTeamName(actor) || !validAgentRole(role) {
+			return errors.New("invalid retired agent role")
+		}
+	}
 	seenRoles := map[string]int{}
 	builderFolders := map[string]bool{}
 	builderMissingService := false
@@ -806,9 +815,7 @@ func validateAgent(actor string, agent agentRecord) error {
 	if !validTeamName(actor) {
 		return errors.New("agent handle must be a Chorus identifier of at most 32 characters")
 	}
-	if agent.Role != "guide" && agent.Role != "skeptic" && agent.Role != "builder" &&
-		agent.Role != "test_writer" && agent.Role != string(controlplane.CallerTestRepair) &&
-		agent.Role != string(controlplane.CallerLegacyCleanup) {
+	if !validAgentRole(agent.Role) {
 		return errors.New("agent role must be guide, skeptic, builder, test_writer, test_repair or legacy_cleanup")
 	}
 	if !filepath.IsAbs(agent.Folder) || filepath.Clean(agent.Folder) != agent.Folder || strings.ContainsRune(agent.Folder, 0) {
@@ -818,6 +825,17 @@ func validateAgent(actor string, agent agentRecord) error {
 		return errors.New("agent service_key is valid only for builder workers")
 	}
 	return nil
+}
+
+// validAgentRole recognizes the coding roles that Highbay registers.
+func validAgentRole(role string) bool {
+	switch role {
+	case "guide", "skeptic", "builder", "test_writer",
+		string(controlplane.CallerTestRepair), string(controlplane.CallerLegacyCleanup):
+		return true
+	default:
+		return false
+	}
 }
 
 // tryStartLock acquires the current project start lock without waiting or creating

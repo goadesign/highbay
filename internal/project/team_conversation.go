@@ -464,20 +464,28 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 	return text.String()
 }
 
-// teamMessage presents one Chorus message for the page. A departure notice is
-// a service message even when Chorus names the member who left; other messages
-// and @handle mentions are resolved by the server from the project's roles and
-// deterministic handle naming so the browser never guesses handle formats.
+// teamMessage presents a Chorus post using the project's recorded author role.
+// A Chorus departure is a system notice, independent of the named member.
 func teamMessage(target string, message *genchorus.Message, record Record, roles []teamRole) *genhighbay.TeamMessage {
 	role := "peer"
+	var kind string
+	if message.Model != nil {
+		kind = *message.Model
+	}
 	switch {
-	case message.Gone != nil,
-		message.Human != nil && !*message.Human,
-		message.Model != nil && *message.Model == "service":
+	case message.Gone != nil:
 		role = "service"
+	case message.Human != nil && !*message.Human || kind == "service":
+		if message.Sender == highbayHandle(record) {
+			role = "service"
+		}
+	case message.Human != nil || kind == "human":
+		if message.Sender == userHandle(record) {
+			role = "you"
+		}
 	default:
-		if inferred, ok := projectHandleRole(message.Sender, record.ID); ok {
-			role = inferred
+		if retired := record.RetiredAgentRoles[message.Sender]; retired != "" {
+			role = retired
 		}
 		for _, registered := range roles {
 			if registered.Handle == message.Sender {
@@ -500,9 +508,8 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 	}
 }
 
-// resolveMessageMentions extracts unique @handle mentions belonging to this
-// project's roles (including active slice bindings and rotated project handles)
-// in order of first appearance.
+// resolveMessageMentions extracts project-owned mentions in order. Chorus
+// addresses live handles without regard to case. Historic bindings are exact.
 func resolveMessageMentions(text string, record Record, roles []teamRole) []*genhighbay.TeamMessageMention {
 	mentions := []*genhighbay.TeamMessageMention{}
 	if !strings.Contains(text, "@") {
@@ -527,8 +534,15 @@ func resolveMessageMentions(text string, record Record, roles []teamRole) []*gen
 			}
 		}
 		if resolved == nil {
-			if inferred, ok := projectHandleRole(strings.ToLower(handle), record.ID); ok {
-				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: inferred}
+			switch {
+			case strings.EqualFold(handle, userHandle(record)):
+				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: "you"}
+			case strings.EqualFold(handle, highbayHandle(record)):
+				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: "service"}
+			default:
+				if role := record.RetiredAgentRoles[handle]; role != "" {
+					resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: role}
+				}
 			}
 		}
 		if resolved != nil {

@@ -338,7 +338,14 @@ The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the
 message to the project's Chorus channel. A role recipient becomes a mention
 in that channel. The browser reads project messages and the channel pin
-from the project server. An external coding session registers through
+from the project server. The server matches a coding agent's exact Chorus
+handle to its recorded role. The project record keeps that role after the
+server revokes the agent's credential, so a retired worker's messages keep
+their author label. Other participants appear under their Chorus handles.
+A Builder's current service appears in the live team roster and can change
+when the same worker takes another assignment.
+
+An external coding session registers through
 `attach_guide` in `highbay stdio`. When terminal identity matches the session,
 the server labels it for observation, browser attachment, and guarded
 Chorus wakes.

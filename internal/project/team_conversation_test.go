@@ -5,6 +5,7 @@ package project
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -572,7 +573,7 @@ func TestReadConversation(t *testing.T) {
 					{Seq: 1, Sender: user, Text: "@guide-1 Build refunds", SentAtMs: 10, Human: &isHuman, Model: &human},
 					{Seq: 2, Sender: "guide-1", Text: "Plan: refunds", ReplyTo: &replyTo, SentAtMs: 20, Model: &model},
 					{Seq: 3, Sender: teamName("highbay", record.ID), Text: "@builder-1 you have an unread assignment", SentAtMs: 40, Model: &service},
-					{Seq: 4, Sender: "helper", Text: "I can review", SentAtMs: 50, Model: &model},
+					{Seq: 4, Sender: "guest", Text: "I can review", SentAtMs: 50, Human: &isHuman, Model: &human},
 					{Seq: 5, Sender: "guide-1", Text: "Registration expired", SentAtMs: 60, Model: &model, Gone: new("expired")},
 					{Seq: 6, Sender: "builder-1", Text: "Left the channel", SentAtMs: 70, Model: &model, Gone: new("left")},
 					{Seq: 7, Sender: "guide-1", Text: "A service update", SentAtMs: 80, Human: &isService},
@@ -611,11 +612,11 @@ func TestReadConversation(t *testing.T) {
 			message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
 			message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, nil, 30),
 			message(channel, 3, teamName("highbay", record.ID), "service", &service, "@builder-1 you have an unread assignment", builderMention, nil, 40),
-			message(channel, 4, "helper", "peer", &model, "I can review", nil, nil, 50),
+			message(channel, 4, "guest", "peer", &human, "I can review", nil, nil, 50),
 			message(channel, 5, "guide-1", "service", &model, "Registration expired", nil, nil, 60),
 			message(channel, 6, "builder-1", "service", &model, "Left the channel", nil, nil, 70),
-			message(channel, 7, "guide-1", "service", nil, "A service update", nil, nil, 80),
-			message(channel, 8, "builder-1", "service", &service, "Another service update", nil, nil, 90),
+			message(channel, 7, "guide-1", "peer", nil, "A service update", nil, nil, 80),
+			message(channel, 8, "builder-1", "peer", &service, "Another service update", nil, nil, 90),
 		},
 	}, conversation)
 
@@ -624,8 +625,10 @@ func TestReadConversation(t *testing.T) {
 	assert.Equal(t, []*genhighbay.TeamMessage{
 		message(channel, 1, user, "you", &human, "@guide-1 Build refunds", guideMention, nil, 10),
 		message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
-		message(channel, 4, "helper", "peer", &model, "I can review", nil, nil, 50),
-	}, snapshot.RecentMessages, "service and membership notices stay out of the bounded channel preview")
+		message(channel, 4, "guest", "peer", &human, "I can review", nil, nil, 50),
+		message(channel, 7, "guide-1", "peer", nil, "A service update", nil, nil, 80),
+		message(channel, 8, "builder-1", "peer", &service, "Another service update", nil, nil, 90),
+	}, snapshot.RecentMessages, "Highbay and membership notices stay out of the channel preview")
 }
 
 // TestSendMessageAttachments verifies that uploaded files are written as 0600
@@ -729,33 +732,80 @@ func TestSendMessageAttachments(t *testing.T) {
 	assert.Len(t, entriesAfterFail, 4, "failed send deletes uncommitted attachment files")
 }
 
-// TestTeamMessageResolvesMentions verifies that teamMessage resolves active
-// service-scoped Builders (including lowercase and digit service keys),
-// rotated project role handles, and user handles on the server while ignoring
-// email local-parts and unrelated swarm handles.
-func TestTeamMessageResolvesMentions(t *testing.T) {
-	record := Record{ID: "8f3a1c902b4e7711", Team: "orders-8f3a1c902b4e"}
+// TestTeamMessageResolvesRecordedRoles reloads the project after a Builder
+// retires and checks that history uses only the project's exact role bindings.
+func TestTeamMessageResolvesRecordedRoles(t *testing.T) {
+	server, _ := teamServer(t)
+	record, _ := server.currentTeam()
+	channel := "#" + record.Team
 	guideHandle := teamName("guide", record.ID)
-	rotatedSkeptic := teamName("skeptic", record.ID)
-	rotatedBuilder := builderSlotHandle(2, record.ID)
+	retiredBuilder := builderSlotHandle(2, record.ID)
 	activeBuilder := builderSlotHandle(1, record.ID)
 	user := userHandle(record)
-	roles := []teamRole{
-		{Role: "guide", Handle: guideHandle},
-		{Role: "builder", Handle: activeBuilder, ServiceKey: "billing-v2"},
-	}
+	_, err := registerTestAgent(server, guideHandle, "guide", record.Directory)
+	require.NoError(t, err)
 	serviceKey := "billing-v2"
-	msg := teamMessage("#"+record.Team, &genchorus.Message{
-		Seq:      7,
-		Sender:   rotatedBuilder,
-		Text:     "Ping @" + activeBuilder + ", @" + rotatedSkeptic + ", and @" + user + " (not ops@" + guideHandle + " or @external-peer); cc @" + activeBuilder + ".",
-		SentAtMs: 100,
-	}, record, roles)
+	_, err = server.registerSlotAgent(activeBuilder, false, agentRecord{
+		Role: "builder", ServiceKey: serviceKey, Folder: t.TempDir(),
+	})
+	require.NoError(t, err)
+	_, err = server.registerSlotAgent(retiredBuilder, false, agentRecord{
+		Role: "builder", ServiceKey: "orders", Folder: t.TempDir(),
+	})
+	require.NoError(t, err)
+	require.NoError(t, server.removeBuildersExcept(map[string]bool{activeBuilder: true}))
+	stateDir, err := filepath.EvalSymlinks(server.state.Dir)
+	require.NoError(t, err)
+	state, err := Open(stateDir)
+	require.NoError(t, err)
+	assert.NotContains(t, state.Record.Agents, retiredBuilder)
+	roles := registeredTeamRoles(state.Record.Agents)
 
-	assert.Equal(t, "builder", msg.SenderRole, "rotated numbered builder handle still resolves to builder")
+	msg := teamMessage(channel, &genchorus.Message{
+		Seq:      7,
+		Sender:   retiredBuilder,
+		Text:     "Ping @" + activeBuilder + ", @" + retiredBuilder + ", and @" + user + " (not ops@" + guideHandle + " or @external-peer); cc @" + activeBuilder + ".",
+		SentAtMs: 100,
+	}, state.Record, roles)
+
+	assert.Equal(t, "builder", msg.SenderRole)
 	assert.Equal(t, []*genhighbay.TeamMessageMention{
 		{Handle: activeBuilder, Role: "builder", ServiceKey: &serviceKey},
-		{Handle: rotatedSkeptic, Role: "skeptic"},
+		{Handle: retiredBuilder, Role: "builder"},
 		{Handle: user, Role: "you"},
 	}, msg.Mentions)
+
+	for _, tc := range []struct {
+		name, handle string
+	}{
+		{"unissued slot", builderSlotHandle(3, record.ID)},
+		{"differently cased registered handle", strings.ToUpper(activeBuilder)},
+		{"agent using the owner name", user},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := teamMessage(channel, &genchorus.Message{
+				Seq: 8, Sender: tc.handle, Text: "Another participant", SentAtMs: 110,
+			}, state.Record, roles)
+			assert.Equal(t, "peer", msg.SenderRole)
+		})
+	}
+
+	snapshot, _ := server.currentTeam()
+	_, err = server.registerSlotAgent(retiredBuilder, false, agentRecord{
+		Role: "skeptic", Folder: t.TempDir(),
+	})
+	require.ErrorContains(t, err, "belongs to another recorded role")
+	_, err = server.registerSlotAgent(retiredBuilder, false, agentRecord{
+		Role: "builder", ServiceKey: "shipping", Folder: t.TempDir(),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "builder", snapshot.RetiredAgentRoles[retiredBuilder])
+	reopened, err := Open(stateDir)
+	require.NoError(t, err)
+	assert.NotContains(t, reopened.Record.RetiredAgentRoles, retiredBuilder)
+	assert.Equal(t, "builder", reopened.Record.Agents[retiredBuilder].Role)
+
+	invalid := reopened.Record
+	invalid.RetiredAgentRoles = map[string]string{retiredBuilder: "skeptic"}
+	require.ErrorContains(t, validateRecord(invalid, record.Directory), "invalid retired agent role")
 }

@@ -6,7 +6,9 @@ import { attachmentError } from "../../domain/attachments";
 import {
   channelMessageContent, decodeRecipient, encodeRecipient, rewriteTeamMentions, type ChannelRecipientTarget,
 } from "../../domain/conversation";
-import { ROLE_TITLES, SENDER_TITLES, formatRelativeTime, formatSenderName } from "../../domain/roles";
+import {
+  ROLE_TITLES, formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
+} from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 
@@ -250,25 +252,25 @@ export function ProjectChannel({
         {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}
         <ol className="workspace-messages">
           {allMessages.slice(start).map((entry) => {
-            const agent = roleBySender.get(entry.sender);
-            const sender = formatSenderName(entry.sender_role, agent?.service_key, serviceTitles, singleServiceKey);
+            const agent = entry.sender_role === "peer" ? undefined : roleBySender.get(entry.sender);
+            const sender = formatMessageSender(entry);
             const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
             const content = channelMessageContent(entry.text);
             const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
             return (
               <li key={entry.id} id={"channel-message-" + entry.id} className="channel-line"
                 data-you={entry.sender_role === "you" || undefined}>
-                <RoleAvatar role={entry.sender_role} />
-                <div className="channel-from">
+                <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
+                <div className="channel-from" data-peer={entry.sender_role === "peer" || undefined}>
                   {agent?.has_terminal ? <LinkButton variant="quiet" title={`Open ${sender} terminal`}
-                    onClick={() => onTerminal(agent)}>{sender}</LinkButton> : <strong>{sender}</strong>}
+                    onClick={() => onTerminal(agent)}>{sender}</LinkButton> : <strong title={sender}>{sender}</strong>}
                 </div>
                 <div className="channel-body">
                   {entry.reply_to === undefined ? null : parent === undefined ? (
                     <p className="channel-quote">Reply to an earlier message</p>
                   ) : (
                     <div className="channel-quote"><LinkButton variant="text" onClick={() => showReplyTarget(parent)}>
-                      {SENDER_TITLES[parent.sender_role]} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, parent.mentions, serviceTitles, singleServiceKey) || "Attachment"}
+                      {formatMessageSender(parent)} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, parent.mentions, serviceTitles, singleServiceKey) || "Attachment"}
                     </LinkButton></div>
                   )}
                   {prose === "" ? null : renderMessageMarkdown(prose)}
@@ -301,7 +303,7 @@ export function ProjectChannel({
       <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}>
         {replyTo === undefined ? null : (
           <div className="channel-reply-draft">
-            <span>Replying to {reply === undefined ? "an earlier message" : SENDER_TITLES[reply.sender_role]}</span>
+            <span>Replying to {reply === undefined ? "an earlier message" : formatMessageSender(reply)}</span>
             <Button variant="ghost" onClick={() => onReply(undefined)} disabled={busy}>Cancel reply</Button>
           </div>
         )}

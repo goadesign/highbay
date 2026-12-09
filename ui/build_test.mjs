@@ -1148,6 +1148,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       module,
       exports: module.exports,
       URLSearchParams,
+      document: { activeElement: null },
+      HTMLElement: class {},
       require: (id) => {
         if (id === "react") return React;
         if (id === "react/jsx-runtime") return jsxRuntime;
@@ -1722,6 +1724,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       module,
       exports: module.exports,
       URLSearchParams,
+      document: { activeElement: null },
+      HTMLElement: class {},
       require: (id) => {
         if (id === "react") return React;
         if (id === "react/jsx-runtime") return jsxRuntime;
@@ -2675,4 +2679,273 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(cleanupTicketCalls[0].payload.role, "legacy_cleanup");
   assert.equal(cleanupTicketCalls[0].payload.agent_handle, "cleanup-111111111111111111111111");
   assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
+});
+
+test("server-attributed message senders avoid Teammate, preserve reassigned Builder history, and guard unreplyable inbox DMs", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      URLSearchParams,
+      document: { activeElement: null },
+      HTMLElement: class {},
+      require: (id) => {
+        if (id === "react") return React;
+        if (id === "react/jsx-runtime") return jsxRuntime;
+        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+        return uiRequire(id);
+      },
+    });
+    return module.exports;
+  };
+
+  const { formatMessageSender, messageSenderInitial, SENDER_TITLES } = bundleModule("src/domain/roles.ts");
+  const { replyRecipientForMessage } = bundleModule("src/domain/conversation.ts");
+  const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
+  const { AgentMessageCallout, LiveTeamCard } = bundleModule("src/ui/team-activity.tsx");
+  const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+
+  assert.equal("peer" in SENDER_TITLES, false, "SENDER_TITLES must not define a Teammate fallback for peer");
+  assert.equal(formatMessageSender({ sender: "helper-ops", sender_role: "peer" }), "@helper-ops");
+  assert.equal(messageSenderInitial({ sender: "helper-ops", sender_role: "peer" }), "H");
+  assert.equal(formatMessageSender({ sender: "cleanup-1", sender_role: "legacy_cleanup" }), "Legacy cleanup");
+  assert.equal(formatMessageSender({ sender: "repair-1", sender_role: "test_repair" }), "Test repair");
+
+  // Reassigned Builder slot currently works on billing, while an older channel message came from orders.
+  const activeRoles = [
+    {
+      role: "builder",
+      handle: "builder-1-0123456789ab",
+      service_key: "billing",
+      state: "working",
+      attention: "none",
+      assignment: "read",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+    {
+      role: "guide",
+      handle: "guide-0123456789ab",
+      state: "waiting",
+      attention: "none",
+      assignment: "read",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+  ];
+  const serviceTitles = new Map([["orders", "Orders"], ["billing", "Billing"]]);
+  const channelMessages = [
+    {
+      id: "#proj:1",
+      target: "#proj",
+      seq: 1,
+      sender: "builder-1-0123456789ab",
+      sender_role: "builder",
+      text: "Finished the Orders endpoint tests.",
+      mentions: [],
+      sent_at_ms: 1700000001000,
+    },
+    {
+      id: "#proj:2",
+      target: "#proj",
+      seq: 2,
+      sender: "helper-ops",
+      sender_role: "peer",
+      text: "Checking the queue status.",
+      mentions: [],
+      reply_to: 1,
+      sent_at_ms: 1700000002000,
+    },
+    {
+      id: "#proj:3",
+      target: "#proj",
+      seq: 3,
+      sender: "cleanup-retired",
+      sender_role: "legacy_cleanup",
+      text: "Removed legacy files after migration.",
+      mentions: [],
+      reply_to: 2,
+      sent_at_ms: 1700000003000,
+    },
+  ];
+
+  const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
+    active: true,
+    conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: channelMessages },
+    team: {
+      team: "proj",
+      channel: "#proj",
+      chorus_status: "connected",
+      roles: activeRoles,
+      recent_messages: channelMessages,
+      saved_choices: {},
+      dismissed_notices: [],
+      max_parallel_builders: 2,
+    },
+    serviceTitles,
+    words: "",
+    files: [],
+    recipient: { to: "team" },
+    focusSeq: 0,
+    readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true },
+    onRememberReading: () => {},
+    busy: false,
+    disabled: false,
+    message: null,
+    readError: null,
+    replyTo: 2,
+    onReply: () => {},
+    onRecipient: () => {},
+    onRefresh: () => {},
+    onTerminal: () => {},
+    onWords: () => {},
+    onFiles: () => {},
+    onSend: () => {},
+  }));
+
+  assert.equal(channelHtml.includes("Teammate"), false, "ProjectChannel must never render Teammate");
+  assert.ok(channelHtml.includes("Builder · Billing"), "Live agent terminal bar still shows the Builder's current slice");
+  assert.ok(channelHtml.includes('title="Open Builder terminal"'), "Active Builder message keeps terminal access");
+  assert.equal(channelHtml.includes('aria-label="Reply to Builder · Billing"'), false,
+    "Historical Builder message must not be relabeled with the slot's later Billing slice");
+  assert.ok(channelHtml.includes('aria-label="Reply to Builder"'));
+  assert.ok(channelHtml.includes('aria-label="Reply to @helper-ops"'));
+  assert.ok(channelHtml.includes('data-initial="H"'));
+  assert.ok(channelHtml.includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
+  assert.ok(channelHtml.includes("Replying to @helper-ops"), "Reply banner shows @handle for peer");
+  assert.ok(channelHtml.includes("Legacy cleanup"), "Retired legacy_cleanup worker keeps its server-attributed role");
+
+  // LiveTeamCard matches the same sender attribution without live-slice mislabeling.
+  const activityHtml = renderToStaticMarkup(React.createElement(LiveTeamCard, {
+    label: "Agent activity",
+    messages: channelMessages,
+    roles: activeRoles,
+    serviceTitles,
+    onOpenChannel: () => {},
+    onReplyMessage: () => {},
+  }));
+  assert.equal(activityHtml.includes("Teammate"), false);
+  assert.equal(activityHtml.includes("Builder · Billing"), false,
+    "Stage activity must not overlay live Builder service_key onto historical posts");
+  assert.ok(activityHtml.includes("@helper-ops"));
+  assert.ok(activityHtml.includes("Legacy cleanup"));
+
+  // Inbox DMs from peers or retired workers cannot be replied to directly and must never preselect Architect.
+  const peerDM = {
+    id: "@you-1:9",
+    target: "@you-1",
+    seq: 9,
+    sender: "helper-ops",
+    sender_role: "peer",
+    text: "Can you check staging?",
+    mentions: [],
+    sent_at_ms: 1700000009000,
+  };
+  const cleanupDM = {
+    id: "@you-1:10",
+    target: "@you-1",
+    seq: 10,
+    sender: "cleanup-retired",
+    sender_role: "legacy_cleanup",
+    text: "Cleanup finished.",
+    mentions: [],
+    sent_at_ms: 1700000010000,
+  };
+  assert.deepEqual({ ...replyRecipientForMessage(channelMessages[1], activeRoles) }, { to: "team" });
+  assert.equal(replyRecipientForMessage(peerDM, activeRoles), undefined);
+  assert.equal(replyRecipientForMessage(cleanupDM, activeRoles), undefined);
+  assert.equal(
+    replyRecipientForMessage({ ...peerDM, sender: "builder-2-retired", sender_role: "builder" }, activeRoles),
+    undefined,
+    "Retired Builder DM must not route to a different single active Builder",
+  );
+  assert.deepEqual(
+    { ...replyRecipientForMessage({ ...peerDM, sender: "builder-1-0123456789ab", sender_role: "builder" }, activeRoles) },
+    { to: "builder", serviceKey: "billing" },
+    "Active Builder DM whose exact handle is on the roster routes to that Builder",
+  );
+  assert.deepEqual(
+    { ...replyRecipientForMessage({ ...peerDM, sender: "guide-0123456789ab", sender_role: "guide" }, activeRoles) },
+    { to: "guide" },
+  );
+
+  // With two live Builders, a DM from an idle Builder slot (no service_key) cannot route
+  // to an unscoped builder target (which would address whichever slot is current).
+  const twoBuilders = [
+    ...activeRoles,
+    {
+      role: "builder",
+      handle: "builder-2-0123456789ab",
+      state: "waiting",
+      attention: "none",
+      assignment: "read",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+  ];
+  const idleBuilderDM = {
+    id: "@you-1:11",
+    target: "@you-1",
+    seq: 11,
+    sender: "builder-2-0123456789ab",
+    sender_role: "builder",
+    text: "Waiting for the next slice.",
+    mentions: [],
+    sent_at_ms: 1700000011000,
+  };
+  assert.equal(
+    replyRecipientForMessage(idleBuilderDM, twoBuilders),
+    undefined,
+    "Idle Builder DM with two live Builders must not route to an unscoped builder target",
+  );
+  const idleBuilderCalloutHtml = renderToStaticMarkup(React.createElement(AgentMessageCallout, {
+    message: idleBuilderDM,
+    roles: twoBuilders,
+    serviceTitles,
+    onReply: () => {},
+    onOpenChannel: () => {},
+    onDismiss: () => {},
+  }));
+  assert.ok(idleBuilderCalloutHtml.includes("Open Project channel"));
+  assert.equal(idleBuilderCalloutHtml.includes(">Reply<"), false,
+    "Idle Builder DM with two live Builders must offer Open Project channel instead of Reply");
+
+  const peerCalloutHtml = renderToStaticMarkup(React.createElement(AgentMessageCallout, {
+    message: peerDM,
+    roles: activeRoles,
+    serviceTitles,
+    onReply: () => {},
+    onOpenChannel: () => {},
+    onDismiss: () => {},
+  }));
+  assert.equal(peerCalloutHtml.includes("Teammate"), false);
+  assert.ok(peerCalloutHtml.includes("Message from @helper-ops"));
+  assert.ok(peerCalloutHtml.includes("Open Project channel"));
+  assert.equal(peerCalloutHtml.includes(">Reply<"), false,
+    "Unreplyable inbox DM callout must offer Open Project channel instead of Reply");
+
+  const agentsCtrl = createAgentsController({
+    request: async () => ({ ok: true, result: {} }),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  agentsCtrl.replyToMessage(peerDM, activeRoles);
+  assert.equal(agentsCtrl.state.channelDraft.recipient.to, "team",
+    "Opening an unreplyable peer DM must not preselect Architect");
+  assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
 });

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
@@ -78,6 +79,10 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	loaded, err = Open(stateDir)
 	require.NoError(t, err)
 	assert.NotContains(t, loaded.Record.Agents, handle)
+	message := teamMessage("#"+loaded.Record.Team, &genchorus.Message{
+		Seq: 1, Sender: handle, Text: "The repaired baseline passes.",
+	}, loaded.Record, registeredTeamRoles(loaded.Record.Agents))
+	assert.Equal(t, role, message.SenderRole, "revoking the worker's credential preserves its message role")
 
 	// A click from an older Project channel view and a socket holding A's
 	// ticket must both fail after a replacement repair has registered.

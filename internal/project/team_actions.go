@@ -5,7 +5,6 @@ package project
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -438,21 +437,15 @@ func (s *Server) countSavedRole(roleName string) int {
 func (s *Server) removeBuildersExcept(keep map[string]bool) error {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	changed := false
 	for handle, agent := range s.state.Record.Agents {
 		if agent.Role != "builder" || keep[handle] {
 			continue
 		}
-		if err := os.Remove(s.state.AgentFile(handle)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := s.retireAgentLocked(handle); err != nil {
 			return err
 		}
-		delete(s.state.Record.Agents, handle)
-		changed = true
 	}
-	if !changed {
-		return nil
-	}
-	return s.state.save()
+	return nil
 }
 
 // chorusStatus says whether the latest Chorus read succeeded.
@@ -474,11 +467,7 @@ func (s *Server) removeTestWriter() error {
 		if agent.Role != "test_writer" {
 			continue
 		}
-		if err := os.Remove(s.state.AgentFile(handle)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		delete(s.state.Record.Agents, handle)
-		return s.state.save()
+		return s.retireAgentLocked(handle)
 	}
 	return nil
 }

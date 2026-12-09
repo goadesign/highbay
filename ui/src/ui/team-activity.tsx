@@ -5,10 +5,13 @@ import React, { useState } from "react";
 import {
   channelMessageContent,
   messageAddressesYou,
+  replyRecipientForMessage,
   rewriteTeamMentions,
   splitProseMentions,
 } from "../domain/conversation";
-import { ROLE_TITLES, SENDER_INITIALS, formatRelativeTime, formatSenderName } from "../domain/roles";
+import {
+  ROLE_TITLES, SENDER_INITIALS, formatMessageSender, formatRelativeTime, messageSenderInitial,
+} from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
 import { renderMessageMarkdown } from "./message-markdown";
@@ -19,9 +22,10 @@ export function RoleAvatar({ role, initial }: {
   role: TeamMessage["sender_role"];
   initial?: string;
 }) {
+  const badge = initial ?? (role === "peer" ? "@" : SENDER_INITIALS[role]);
   return (
     <span className="role-avatar" data-role={role}
-      data-initial={initial ?? SENDER_INITIALS[role]} aria-hidden="true" />
+      data-initial={badge} aria-hidden="true" />
   );
 }
 
@@ -77,6 +81,7 @@ export interface AgentMessageCalloutProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onReply: (message: TeamMessage) => void;
+  onOpenChannel?: () => void;
   onDismiss: (messageID: string) => void;
   onOpenTerminal?: (role: TeamRoleState) => void;
 }
@@ -89,11 +94,15 @@ export function AgentMessageCallout({
   serviceTitles,
   singleServiceKey,
   onReply,
+  onOpenChannel,
   onDismiss,
   onOpenTerminal,
 }: AgentMessageCalloutProps) {
-  const sender = roles.find((role) => role.handle === message.sender);
-  const name = formatSenderName(message.sender_role, sender?.service_key, serviceTitles, singleServiceKey);
+  const sender = message.sender_role === "peer"
+    ? undefined
+    : roles.find((role) => role.handle === message.sender);
+  const name = formatMessageSender(message);
+  const canReply = replyRecipientForMessage(message, roles) !== undefined;
   const content = channelMessageContent(message.text);
   const prose = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
   const when = formatRelativeTime(message.sent_at_ms);
@@ -102,7 +111,7 @@ export function AgentMessageCallout({
   return (
     <aside className="agent-you-callout" role="region" aria-label={`Message from ${name}`}>
       <div className="agent-you-head">
-        <RoleAvatar role={message.sender_role} />
+        <RoleAvatar role={message.sender_role} initial={messageSenderInitial(message)} />
         <div className="agent-you-title">
           {sender?.has_terminal && onOpenTerminal !== undefined ? (
             <LinkButton variant="quiet" onClick={() => onOpenTerminal(sender)}>
@@ -115,9 +124,15 @@ export function AgentMessageCallout({
           {when === "" ? null : <time className="agent-you-when">{when}</time>}
         </div>
         <div className="agent-you-actions">
-          <Button variant="primary" onClick={() => onReply(message)}>
-            Reply
-          </Button>
+          {canReply ? (
+            <Button variant="primary" onClick={() => onReply(message)}>
+              Reply
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => onOpenChannel !== undefined ? onOpenChannel() : onReply(message)}>
+              Open Project channel
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => onDismiss(message.id)} aria-label="Dismiss message notice">
             Dismiss
           </Button>
@@ -184,8 +199,8 @@ export function LiveTeamCard({
       {visible.length === 0 ? null : (
         <ul className="live-team-list">
           {visible.map((message, index) => {
-            const sender = agents.get(message.sender);
-            const name = formatSenderName(message.sender_role, sender?.service_key, serviceTitles, singleServiceKey);
+            const sender = message.sender_role === "peer" ? undefined : agents.get(message.sender);
+            const name = formatMessageSender(message);
             const content = channelMessageContent(message.text);
             const fullProse = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
             const when = formatRelativeTime(message.sent_at_ms);
@@ -202,7 +217,7 @@ export function LiveTeamCard({
                 data-mentions-you={mentionsYou || undefined}
                 data-expanded={isExpanded || undefined}
               >
-                <RoleAvatar role={message.sender_role} />
+                <RoleAvatar role={message.sender_role} initial={messageSenderInitial(message)} />
                 <div className="live-team-main">
                   {isExpanded ? (
                     <div className="live-team-expanded">
@@ -211,9 +226,13 @@ export function LiveTeamCard({
                           <LinkButton variant="quiet" aria-label={`Open ${name} terminal`}
                             onClick={() => onOpenTerminal(sender)}>{name}</LinkButton>
                         ) : <strong>{name}</strong>}
-                        {onReplyMessage === undefined ? null : (
+                        {onReplyMessage === undefined ? null : replyRecipientForMessage(message, roles) !== undefined ? (
                           <Button variant="ghost" onClick={() => onReplyMessage(message)}>
                             Reply
+                          </Button>
+                        ) : onOpenChannel === undefined ? null : (
+                          <Button variant="ghost" onClick={onOpenChannel}>
+                            Open Project channel
                           </Button>
                         )}
                       </div>

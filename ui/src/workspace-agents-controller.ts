@@ -2,7 +2,8 @@
 // role terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
 import {
-  decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, type ChannelRecipientTarget,
+  decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, replyRecipientForMessage,
+  type ChannelRecipientTarget,
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
 import { isConfigurableAgentRole, type ConfigurableAgentRole } from "./domain/roles";
@@ -106,25 +107,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  function recipientForMessage(message: TeamMessage, roles: readonly TeamRoleState[]): ChannelRecipientTarget {
-    const sender = roles.find((item) => item.handle === message.sender);
-    switch (message.sender_role) {
-      case "skeptic":
-        return { to: "skeptic" };
-      case "builder": {
-        const multipleBuilders = roles.filter((item) => item.role === "builder").length > 1;
-        if (multipleBuilders && (sender?.service_key === undefined || sender.service_key === "")) {
-          return { to: "team" };
-        }
-        return { to: "builder", serviceKey: sender?.service_key };
-      }
-      case "test_writer":
-        return { to: "test_writer" };
-      default:
-        return { to: "guide" };
-    }
-  }
-
   function reveal(tab: AgentsTab) {
     if (!state.open) {
       state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -140,11 +122,12 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function replyToMessage(message: TeamMessage, roles: readonly TeamRoleState[]) {
+    const recipient = replyRecipientForMessage(message, roles);
     const channelMessage = !message.target.startsWith("@");
     updateChannelDraft({
       ...state.channelDraft,
-      recipient: channelMessage ? emptyChannelDraft.recipient : recipientForMessage(message, roles),
-      replyTo: channelMessage ? message.seq : undefined,
+      recipient: recipient ?? emptyChannelDraft.recipient,
+      replyTo: recipient !== undefined && channelMessage ? message.seq : undefined,
     });
     state.focusComposerSeq++;
     reveal("channel");
