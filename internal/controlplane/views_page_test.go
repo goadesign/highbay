@@ -1058,3 +1058,85 @@ expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
 page.close();
 `)
 }
+
+// TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog verifies that
+// ArrowLeft/ArrowRight inside an open narrow-viewport Architecture impact
+// preview sheet never close the dialog or switch the obscured DecisionStepper
+// behind it, while ArrowLeft/ArrowRight on a focused stepper pill still steps
+// cleanly between unanswered questions.
+func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
+	t.Parallel()
+
+	cp := pageControlPlane(t, Options{})
+	guide := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "guide-1", Kind: CallerGuide})
+	eval := baseStudioSystemEval()
+	eval.ModelJSON = `{
+		"name":"Incident Platform",
+		"model":{"softwareSystems":[{"id":"sys-1","key":"incidents","name":"Incident Platform","containers":[
+			{"id":"c-intake","key":"intake","name":"Intake"},
+			{"id":"c-commander","key":"commander","name":"Commander"}
+		]}]},
+		"views":{"containerViews":[{"key":"services","softwareSystemId":"sys-1","elements":[{"id":"c-intake"},{"id":"c-commander"}],"relationships":[]}]}
+	}`
+	opID := seedStudioRefreshOp(t, cp, pageOwner, "41111111111111111111111111111111", "stepper-arrows-v1", eval)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Verify stepper arrow shortcut scoping", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-stepper-arrows",
+		StoryRefreshOpID: &opID,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID}, `
+const page = await openPage(origin, { link: input.link, search: "?change=" + input.change, narrow: true });
+await until(() => page.text(".ui-question-card h2") === "How should live incident timeline updates reach responders?",
+  "question 1 did not open inline on the proposal");
+
+const q2Pill = await until(() => page.$$(".decision-step-pill button").find((btn) =>
+  (btn.getAttribute("aria-label") || "").includes("Where should confirmed rollback audit records be stored?")),
+  "question 2 pill was not rendered");
+q2Pill.click();
+await until(() => page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
+  "question 2 did not open");
+
+const radios = page.$$('.ui-question-card [role="radio"]');
+expect(radios.length >= 1, "question 2 had no options");
+radios[0].click();
+const previewBtn = await until(() => page.$$(".decision-impact-card button").find((btn) =>
+  btn.textContent.trim() === "Preview on architecture"),
+  "option delta did not expose Preview on architecture");
+previewBtn.click();
+
+const dialog = await until(() => page.$("#workspace-decision-preview[open]"),
+  "Preview on architecture did not open the narrow-viewport dialog");
+const backBtn = await until(() => Array.from(dialog.querySelectorAll("button")).find((btn) =>
+  btn.textContent.trim() === "Back to flow"),
+  "preview dialog did not render Back to flow");
+backBtn.focus();
+backBtn.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+await sleep(50);
+expect(page.$("#workspace-decision-preview[open]") !== null,
+  "ArrowLeft inside open preview dialog closed the dialog");
+expect(page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
+  "ArrowLeft inside open preview dialog switched the obscured stepper to question 1");
+
+backBtn.click();
+await until(() => page.$("#workspace-decision-preview[open]") === null,
+  "clicking Back to flow did not close the preview dialog");
+
+const activeQ2Pill = await until(() => page.$('.decision-step-pill [aria-current="step"]'),
+  "active question 2 pill was missing");
+activeQ2Pill.focus();
+activeQ2Pill.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+await until(() => page.text(".ui-question-card h2") === "How should live incident timeline updates reach responders?",
+  "ArrowLeft on a focused stepper pill did not step back to question 1");
+
+const activeQ1Pill = await until(() => page.$('.decision-step-pill [aria-current="step"]'),
+  "active question 1 pill was missing");
+activeQ1Pill.focus();
+activeQ1Pill.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+await until(() => page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
+  "ArrowRight on a focused stepper pill did not advance to question 2");
+page.close();
+`)
+}

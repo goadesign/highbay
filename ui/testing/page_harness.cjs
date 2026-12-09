@@ -153,7 +153,7 @@ function browserFetch(win, origin, requests, tab, input, init) {
 // the page. hidden starts the tab hidden; storage copies origin-scoped
 // localStorage entries into the new window before bootstrap (modeling reload
 // or a sibling tab on the same origin).
-async function openPage(origin, { link, hidden, storage, historyState, historyEntries, search = "" } = {}) {
+async function openPage(origin, { link, hidden, storage, historyState, historyEntries, search = "", narrow = false } = {}) {
   const shell = await fetch(origin + "/views", {
     headers: { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
   });
@@ -183,9 +183,9 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
       } else if (historyState !== undefined) {
         win.history.replaceState(historyState, "", "/views");
       }
-      // jsdom has no layout. These interaction checks use a desktop media
-      // observation; real-browser tests own viewport and reflow evidence.
-      win.matchMedia = (query) => ({ matches: false, media: query, onchange: null,
+      // jsdom has no layout. Default checks use a desktop media observation;
+      // callers exercising narrow-sheet focus behavior pass narrow: true.
+      win.matchMedia = (query) => ({ matches: Boolean(narrow) && query.includes("max-width: 900px"), media: query, onchange: null,
         addEventListener() {}, removeEventListener() {} });
       // jsdom has no scroll layout; the native browser owner proves visibility.
       win.HTMLElement.prototype.scrollIntoView = () => {};
