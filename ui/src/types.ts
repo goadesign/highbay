@@ -514,7 +514,7 @@ export interface ProposedRevision {
 
 export interface ReadCheckOutputPayload {
   cursor?: string;
-  op_id: string;
+  op_id?: string;
 }
 
 export type RepairApprovalAvailable = Record<string, never>;
@@ -5614,9 +5614,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "ReadCheckOutputPayload": {
     "type": "object",
-    "required": [
-      "op_id"
-    ],
     "properties": {
       "cursor": {
         "type": "string"
