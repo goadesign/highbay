@@ -299,7 +299,6 @@ interface LiveTeamCardProps {
   heartbeat?: React.ReactNode;
   heartbeatActive?: boolean;
   actionLabel?: string;
-  terminalAction?: { label: string; role: TeamRoleState };
   visibleTerminalHandle?: string;
   channelOpen?: boolean;
   onOpenChannel?: React.MouseEventHandler<HTMLButtonElement>;
@@ -319,7 +318,6 @@ export function LiveTeamCard({
   heartbeat,
   heartbeatActive = false,
   actionLabel,
-  terminalAction,
   visibleTerminalHandle,
   channelOpen,
   onOpenChannel,
@@ -333,7 +331,8 @@ export function LiveTeamCard({
     .filter((item) => item.sender_role !== "service")
     .reverse()
     .filter((item, index) => index < 5 || expandedIDs.has(item.id));
-  if (visible.length === 0 && heartbeat === undefined) return null;
+  const hasToggleAction = channelOpen !== undefined && onOpenChannel !== undefined && actionLabel !== undefined;
+  if (visible.length === 0 && heartbeat === undefined && !hasToggleAction) return null;
   const agents = new Map(roles.map((role) => [role.handle, role]));
 
   function toggleExpanded(id: string) {
@@ -454,24 +453,15 @@ export function LiveTeamCard({
           })}
         </ul>
       )}
-      {heartbeat === undefined && onOpenChannel === undefined && terminalAction === undefined ? null : (
+      {heartbeat === undefined && (onOpenChannel === undefined || actionLabel === undefined) ? null : (
         <div className="live-team-foot" data-foot-only={visible.length === 0 || undefined}>
           {heartbeatActive ? <span className="live-team-pip" aria-hidden="true" /> : null}
           {heartbeat === undefined ? null : <div className="live-team-status">{heartbeat}</div>}
-          {terminalAction === undefined && (onOpenChannel === undefined || actionLabel === undefined) ? null : (
+          {onOpenChannel === undefined || actionLabel === undefined ? null : (
             <div className="workspace-channel-note">
-              {terminalAction === undefined || onToggleTerminal === undefined ? null : (
-                <LinkButton variant="text" aria-expanded={visibleTerminalHandle === terminalAction.role.handle}
-                  aria-controls="highbay-agents"
-                  onClick={(event) => onToggleTerminal(terminalAction.role, event.currentTarget)}>
-                  {terminalAction.label}
-                </LinkButton>
-              )}
-              {onOpenChannel === undefined || actionLabel === undefined ? null : (
-                <LinkButton variant="text" aria-expanded={channelOpen}
-                  aria-controls={channelOpen === undefined ? undefined : "highbay-agents"}
-                  onClick={onOpenChannel}>{actionLabel}</LinkButton>
-              )}
+              <LinkButton variant="text" aria-expanded={channelOpen}
+                aria-controls={channelOpen === undefined ? undefined : "highbay-agents"}
+                onClick={onOpenChannel}>{actionLabel}</LinkButton>
             </div>
           )}
         </div>

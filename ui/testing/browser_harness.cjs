@@ -1201,25 +1201,19 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (!sourceActionStyled) throw new Error("Opening source notes should look like a workspace text action");
     await captureBriefScreens(tab, input.capture_directory, "brief-outcomes");
-    const architectTerminalButton = `Array.from(document.querySelectorAll('.brief-activity button')).find((button) =>
-      button.textContent === "Architect terminal")`;
+    const hasHealthyTerminalShortcut = await evaluate(tab, `Array.from(document.querySelectorAll('.brief-activity button')).some((button) =>
+      button.textContent === "Architect terminal")`);
+    if (hasHealthyTerminalShortcut) {
+      throw new Error("The healthy Discover footer should stay channel-first instead of showing an Architect terminal shortcut");
+    }
     await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
     await until(tab, "document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.textContent === 'Project channel'");
-    await evaluate(tab, `(${architectTerminalButton}).focus(), (${architectTerminalButton}).click(), true`);
-    if ((await until(tab, `(${architectTerminalButton}).getAttribute("aria-expanded") === "true" &&
-      document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`)).timed_out) {
-      throw new Error("The outcome's terminal button did not switch from the channel to the Architect");
+    await openTerminalChoices();
+    await evaluate(tab, `(${terminalItem("Architect")}).click(), true`);
+    if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`)).timed_out) {
+      throw new Error("Selecting Architect from the Agents terminal menu did not switch from Project channel to the Architect terminal");
     }
     await captureBriefScreens(tab, input.capture_directory, "brief-architect-terminal");
-    await evaluate(tab, `(${architectTerminalButton}).click(), true`);
-    if ((await until(tab, `(${architectTerminalButton}).getAttribute("aria-expanded") === "false" &&
-      !document.querySelector('#highbay-agents') && document.activeElement === (${architectTerminalButton})`)).timed_out) {
-      throw new Error("The outcome's terminal button did not close the dock and retain focus on its second click");
-    }
-    await evaluate(tab, `(${architectTerminalButton}).click(), true`);
-    if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`)).timed_out) {
-      throw new Error("The outcome's terminal button could not reopen the terminal");
-    }
     await evaluate(tab, `document.querySelector('[aria-label="Close Agents"]').click(), true`);
     await until(tab, "!document.querySelector('#highbay-agents')");
     await evaluate(tab, `(${sourceAction}).click(), true`);

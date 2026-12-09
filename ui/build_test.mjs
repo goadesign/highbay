@@ -3805,6 +3805,77 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(activityHtml.includes("Architect is working"), false,
     "BuildChannelActivity must not duplicate working status already owned by AgentWorkCard");
 
+  // 7ad. #4673: Discover first-brief working state uses durable heading while Architect narrates progress,
+  // stays channel-first (no healthy "Architect terminal" footer shortcut), and keeps the Project channel
+  // toggle mounted when the dock opens while AgentWorkCard owns live work status.
+  const briefViewMod = bundleModule("src/features/brief/brief-view.tsx");
+  const briefTeam = {
+    team: "demo", channel: "#team", chorus_status: "connected", max_parallel_builders: 1,
+    saved_choices: {}, dismissed_notices: [], recent_messages: [],
+    roles: [baseRole],
+  };
+  const baseBrief = {
+    change_id: "chg-1",
+    brief: "Add refund approvals with a 3-retry cap.",
+    attachments: [],
+    architect_read_at: new Date().toISOString(),
+    action: "none",
+    delivery: { state: "sent", commit: "a".repeat(40) },
+  };
+  const briefClosedHtml = renderToStaticMarkup(React.createElement(briefViewMod.BriefView, {
+    brief: baseBrief,
+    team: briefTeam,
+    messages: [],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    agentsChannelOpen: false,
+    onSend: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onToggleChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(briefClosedHtml.includes("<h1>Designing your request</h1>"),
+    "#4673: Discover H1 must switch to durable heading while Architect narrates live progress");
+  assert.equal(briefClosedHtml.includes("Architect is reading your request"), false,
+    "#4673: Discover H1 must not contradict a completed Read request step");
+  assert.equal(briefClosedHtml.includes("Architect terminal"), false,
+    "#4673 / U12: healthy Discover footer must stay channel-first without an Architect terminal shortcut");
+  assert.ok(briefClosedHtml.includes(">Project channel<"),
+    "#4673: Project channel toggle stays available even when AgentWorkCard owns the heartbeat");
+  const briefOpenHtml = renderToStaticMarkup(React.createElement(briefViewMod.BriefView, {
+    brief: baseBrief,
+    team: briefTeam,
+    messages: [{
+      id: "#team:45", seq: 45, target: "#team", sender: "guide-1", sender_role: "guide",
+      text: "Inspecting existing packages.", mentions: [], sent_at_ms: Date.now(),
+    }],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    agentsChannelOpen: true,
+    onSend: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onToggleChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(briefOpenHtml.includes('aria-expanded="true"') && briefOpenHtml.includes(">Project channel<"),
+    "#4680: Project channel toggle must stay mounted with aria-expanded=true while dock is open and AgentWorkCard owns heartbeat");
+
   // 7b. Closed-channel bursts never drop pending receipts or reply-to-user parents when recent_messages scrolls past 5 items.
   const ctrlMod = bundleModule("src/workspace-agents-controller.ts");
   const freshCtrl = ctrlMod.createAgentsController({

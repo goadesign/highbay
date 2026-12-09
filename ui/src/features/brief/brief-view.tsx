@@ -120,6 +120,9 @@ export function BriefView({
   const designMessages = messages.filter((item) =>
     item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you");
 
+  const architectShownInStage = architect !== undefined &&
+    stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
+  const architectNarrating = architectShownInStage && architect?.progress !== undefined;
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
     : canStartSaved
@@ -130,8 +133,10 @@ export function BriefView({
           : "Ready to start design"
       : direction !== undefined
         ? "What the proposal will cover"
-        : read
-          ? "Architect is reading your request"
+        : architectNarrating
+          ? "Designing your request"
+          : read
+            ? "Architect is reading your request"
           : delivery?.state === "sending"
             ? "Sending your request to the Architect…"
             : delivery?.state === "sent" && !staleDelivery
@@ -186,9 +191,7 @@ export function BriefView({
   function renderCorrectionBox(subject: string): React.ReactNode | undefined {
     const current = rowNoteFor(subject);
     if (current === null) return undefined;
-    const architectShownInStage = architect !== undefined &&
-    stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
-  return (
+    return (
       <RowRequest
         words={current.words}
         saving={sendingNote}
@@ -201,8 +204,6 @@ export function BriefView({
     );
   }
 
-  const architectShownInStage = architect !== undefined &&
-    stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
   return (
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
@@ -287,11 +288,6 @@ export function BriefView({
               roles={team?.roles ?? []}
               heartbeatActive={architectShownInStage ? false : running}
               heartbeat={architectShownInStage ? undefined : <span>{statusText}</span>}
-              terminalAction={
-                architect?.has_terminal
-                  ? { label: "Architect terminal", role: architect }
-                  : undefined
-              }
               actionLabel="Project channel"
               channelOpen={agentsChannelOpen}
               visibleTerminalHandle={visibleTerminalHandle}
