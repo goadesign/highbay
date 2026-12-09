@@ -232,7 +232,7 @@ func TestStartAgentsRefusals(t *testing.T) {
 		{
 			name: "the command line cannot be built",
 			arrange: func(_ *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
-				server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, string) ([]string, error) {
+				server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
 					return nil, errors.New("unknown client")
 				}
 				return nil
@@ -578,10 +578,10 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {
 		server, fakes := teamServer(t)
-		server.team.dependencies.InstalledAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return []*genhighbay.InstalledAgentOption{
-				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
-			}, nil
+		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+			return []InstalledAgent{{
+				Option: &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+			}}, nil
 		}
 		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 			return controlplane.TeamAssignments{
@@ -626,4 +626,56 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, "skeptic", fakes.core.runs[0].Labels[labelRole])
 		assert.Contains(t, msg.Text, "@"+teamName("skeptic", server.state.Record.ID)+" Double-check rollback confirmation timeout.")
 	})
+}
+
+// TestInstalledLaunchArgsFlowIntoManagedTerminals verifies that launch switches
+// observed during the single installed-agent probe flow into managed terminal
+// argv for each matching role, and that a failed probe refuses RestartRole
+// before terminating the running agent.
+func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
+	server, fakes := teamServer(t)
+	buildTeam(t, server)
+	probes := 0
+	var probeErr error
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		probes++
+		if probeErr != nil {
+			return nil, probeErr
+		}
+		return []InstalledAgent{
+			{
+				Option:     &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+				LaunchArgs: []string{"--no-daemon"},
+			},
+			{
+				Option: &genhighbay.InstalledAgentOption{Client: "claude", Program: "/bin/claude", ModelSupported: true},
+			},
+		}, nil
+	}
+
+	_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/bin/codex"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, probes, "one installed-agent probe serves every role started together")
+	require.Len(t, fakes.core.runs, 3)
+
+	byRole := map[string]hc.RunRequest{}
+	for _, run := range fakes.core.runs {
+		byRole[run.Labels[labelRole]] = run
+	}
+	assert.Equal(t, []string{"/bin/codex", "--no-daemon", "--"}, byRole["guide"].Argv[:3])
+	assert.Equal(t, []string{"/bin/codex", "--no-daemon", "--"}, byRole["builder"].Argv[:3])
+	assert.Equal(t, []string{"/bin/claude", "--"}, byRole["test_writer"].Argv[:2])
+
+	// A failed installed-agent probe during RestartRole must refuse before
+	// killing the running managed terminal.
+	probeErr = errors.New("codex help failed")
+	err = server.RestartRole(userContext(server.state), "guide", nil)
+	require.Error(t, err)
+	assert.Equal(t, "team_unavailable", errorName(err))
+	terminals, listErr := fakes.core.List(t.Context(), hc.ListRequest{All: true, Labels: map[string]string{labelRole: "guide"}})
+	require.NoError(t, listErr)
+	require.Len(t, terminals, 1)
+	assert.Equal(t, hc.StateLive, terminals[0].State)
 }

@@ -6,6 +6,7 @@
 @import "./controls.css" layer(primitives);
 @import "./frame.css" layer(frame);
 @import "./review.css" layer(review);
+@import "./diagram.css" layer(review);
 @import "./overview.css" layer(layouts);
 @import "./design-doc.css" layer(layouts);
 @import "./contracts.css" layer(layouts);

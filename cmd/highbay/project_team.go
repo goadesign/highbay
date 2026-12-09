@@ -125,7 +125,7 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 		InstalledAgents:    commands.installedAgents,
 		DiscoverAgents:     commands.discoverAgents,
 		PrepareWorkerTrust: bindPrepareWorkerTrust(loginEnv),
-		AgentCommand:       agentCommand,
+		AgentCommand:       buildAgentCommand,
 		AgentEnv:           agentEnvironment(loginEnv),
 		Shell:              os.Getenv("SHELL"),
 	}, nil
@@ -148,13 +148,22 @@ func dialTerminals(env []string) func(context.Context) (project.TeamTerminals, e
 	}
 }
 
-// agentCommand builds the command line that starts choice's coding agent
-// interactively with prompt as its first message. Each client spells its
-// model, reasoning effort, unattended-permission and first-prompt switches
-// differently; the clients that take the prompt as a plain argument get "--"
-// before it, so a prompt can never be read as a switch.
-func agentCommand(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
+// buildAgentCommand builds the command line that starts choice's coding agent
+// interactively with prompt as its first message. launchArgs carries internal
+// CLI switches discovered from the executable's own help output (such as
+// --no-daemon for Codex builds that support daemon isolation so each managed
+// terminal keeps its own HC_TERMINAL_ID and Chorus binding). Each client spells
+// its model, reasoning effort, unattended-permission and first-prompt switches
+// differently; clients that take the prompt as a plain argument get "--" before
+// it, so a prompt can never be read as a switch.
+func buildAgentCommand(
+	choice *genhighbay.RoleAgentChoice, launchArgs []string, prompt string,
+) ([]string, error) {
+	if choice == nil {
+		return nil, errors.New("coding agent choice is required")
+	}
 	argv := []string{choice.Program}
+	argv = append(argv, launchArgs...)
 	if choice.Model != nil {
 		argv = append(argv, "--model", *choice.Model)
 	}

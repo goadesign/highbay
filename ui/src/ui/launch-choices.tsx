@@ -456,8 +456,8 @@ interface LaunchChoicesBoxProps {
   refreshError: string | null;
 }
 
-// LaunchChoicesBox discloses what a start will launch and the effect of its
-// permission setting. It only changes the draft; the page submits the choices.
+// LaunchChoicesBox shows the permission setting before launch and opens the
+// client and model choices for each role. The page submits the draft choices.
 export function LaunchChoicesBox({
   roles, runningArchitect, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
