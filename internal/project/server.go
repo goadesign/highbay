@@ -520,6 +520,11 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 	if _, exists := s.state.Record.Agents[handle]; exists {
 		return "", errors.New("agent handle already owns another role")
 	}
+	retired := s.state.Record.RetiredAgentRoles
+	retiredRole, wasRetired := retired[handle]
+	if wasRetired && retiredRole != agent.Role {
+		return "", errors.New("agent handle already belongs to another recorded role")
+	}
 	token, err := randomCredential()
 	if err != nil {
 		return "", err
@@ -534,10 +539,42 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 	if err := writePrivate(s.state.AgentFile(handle), []byte(token)); err != nil {
 		return "", &teamStateFailure{path: s.state.AgentFile(handle), write: true, err: err}
 	}
+	if wasRetired {
+		history := maps.Clone(retired)
+		delete(history, handle)
+		s.state.Record.RetiredAgentRoles = history
+	}
 	s.state.Record.Agents[handle] = agent
 	if err := s.state.save(); err != nil {
 		delete(s.state.Record.Agents, handle)
+		s.state.Record.RetiredAgentRoles = retired
 		return "", errors.Join(s.recordWriteFailure(err), os.Remove(s.state.AgentFile(handle)))
 	}
 	return handle, nil
+}
+
+// retireAgentLocked revokes one agent's credential while preserving the role
+// used to display its past messages. The caller holds state.mu. If the record
+// write fails, a retry can finish retirement after the credential was removed.
+func (s *Server) retireAgentLocked(handle string) error {
+	agent, found := s.state.Record.Agents[handle]
+	if !found {
+		return nil
+	}
+	path := s.state.AgentFile(handle)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return &teamStateFailure{path: path, write: true, err: err}
+	}
+	before := s.state.Record.RetiredAgentRoles
+	after := make(map[string]string, len(before)+1)
+	maps.Copy(after, before)
+	after[handle] = agent.Role
+	s.state.Record.RetiredAgentRoles = after
+	delete(s.state.Record.Agents, handle)
+	if err := s.state.save(); err != nil {
+		s.state.Record.Agents[handle] = agent
+		s.state.Record.RetiredAgentRoles = before
+		return s.recordWriteFailure(err)
+	}
+	return nil
 }

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -290,35 +289,6 @@ func teamName(prefix, id string) string {
 	}
 	suffix := id[:12]
 	return base[:min(len(base), 19)] + "-" + suffix
-}
-
-// projectHandleRole resolves a handle constructed by teamName or builderSlotHandle
-// for project id back to its TeamMessage role, so historical messages from roles
-// that later rotated or left still resolve on the server.
-func projectHandleRole(handle, id string) (string, bool) {
-	if len(id) < 12 {
-		return "", false
-	}
-	switch handle {
-	case teamName("you", id):
-		return "you", true
-	case teamName("highbay", id):
-		return "service", true
-	case teamName("guide", id):
-		return "guide", true
-	case teamName("skeptic", id):
-		return "skeptic", true
-	case teamName("test_writer", id):
-		return "test_writer", true
-	case teamName("builder", id):
-		return "builder", true
-	}
-	if prefix, ok := strings.CutSuffix(handle, "-"+id[:12]); ok && strings.HasPrefix(prefix, "builder-") {
-		if slot, err := strconv.Atoi(strings.TrimPrefix(prefix, "builder-")); err == nil && slot > 0 {
-			return "builder", true
-		}
-	}
-	return "", false
 }
 
 // validTeamName enforces Chorus's name rules for the saved team name at the storage boundary.

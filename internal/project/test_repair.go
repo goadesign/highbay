@@ -4,8 +4,6 @@ package project
 import (
 	"context"
 	"errors"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -114,12 +112,7 @@ func (s *Server) stopRepositoryWorker(ctx context.Context, kind controlplane.Cal
 	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	if err := os.Remove(s.state.AgentFile(handle)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return userTeamError(stateUnavailable(ctx, "revoke_repository_worker", err))
-	}
-	delete(s.state.Record.Agents, handle)
-	if err := s.state.save(); err != nil {
-		s.state.Record.Agents[handle] = agent
+	if err := s.retireAgentLocked(handle); err != nil {
 		return userTeamError(stateUnavailable(ctx, "revoke_repository_worker", err))
 	}
 	return nil
