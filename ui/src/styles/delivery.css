@@ -2,11 +2,7 @@
 
 /* Cold-start & Request Composer */
 .workspace-first {
-  padding-block-start: clamp(32px, 8vh, 88px);
-}
-
-.workspace-first:has(.adoption-card) {
-  padding-block-start: clamp(16px, 4vh, 36px);
+  padding-block-start: clamp(var(--s4), 4vh, var(--s7));
 }
 
 [data-brief-form] > :is(h1, h2) {
@@ -17,7 +13,6 @@
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
   overflow: hidden;
   transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
 }
@@ -30,9 +25,9 @@
 .brief-field textarea:focus-visible {
   display: block;
   width: 100%;
-  min-height: 176px;
+  min-height: 128px;
   max-height: 45dvh;
-  padding: 16px 18px 10px;
+  padding: var(--s4);
   border: 0;
   box-shadow: none;
   resize: vertical;
@@ -46,32 +41,19 @@
   color: var(--muted);
 }
 
-@media (max-width: 420px) {
-  .brief-field textarea { min-height: 204px; padding: 14px 14px 8px; }
-}
-
-.brief-field-actions {
+.brief-submit {
   display: flex;
-  justify-content: start;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
   margin-block-start: var(--s2);
 }
 
-.brief-submit,
-.brief-delivery {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.brief-submit {
-  margin-block-start: 16px;
+.brief-submit-note {
+  margin: var(--s2) 0 0;
   color: var(--muted);
   font-size: 13px;
-}
-
-.brief-submit > span {
-  order: 1;
 }
 
 .brief-files {
@@ -110,8 +92,10 @@
 }
 
 .brief-delivery {
+  display: flex;
   align-items: start;
   flex-direction: column;
+  gap: var(--s3);
   padding: var(--s4);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);

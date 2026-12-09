@@ -875,7 +875,34 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (contrast < 4.5) throw new Error("The disabled brief action had low contrast in " + theme + " mode: " + contrast);
   }
+  for (const [width, height] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    const fits = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      const style = getComputedStyle(field);
+      const hint = getComputedStyle(field, "::placeholder");
+      const context = document.createElement("canvas").getContext("2d");
+      context.font = hint.fontStyle + " " + hint.fontWeight + " " + hint.fontSize + " " + hint.fontFamily;
+      context.letterSpacing = hint.letterSpacing;
+      const available = field.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+      return !field.placeholder.includes("\\n") && context.measureText(field.placeholder).width <= available;
+    })()`);
+    if (!fits) throw new Error("The brief placeholder cannot fit on one line at " + width + "px");
+  }
   await captureBriefScreens(tab, input.capture_directory, "cold-start");
+  const designAgentsButton = `Array.from(document.querySelectorAll('[data-brief-form] button')).find((button) =>
+    button.textContent.trim() === "Design agents")`;
+  if ((await until(tab, designAgentsButton + " != null")).timed_out) throw new Error("Design agent settings were not available");
+  await evaluate(tab, `(${designAgentsButton}).focus(), (${designAgentsButton}).click(), true`);
+  if ((await until(tab, `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]') !== null`)).timed_out) {
+    throw new Error("Design agent settings did not show the permission choice");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "brief-design-agents");
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
+  if ((await until(tab, `!document.querySelector('[role=dialog][aria-label="Design agents"]') &&
+    document.activeElement === (${designAgentsButton})`)).timed_out) {
+    throw new Error("Design agent settings did not close and retain focus on their button");
+  }
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
@@ -913,6 +940,12 @@ async function runFirstBriefScenario(dt, input, facts) {
         document.querySelector('.workspace-channel h2') === null`);
     if (channel.timed_out) throw new Error("The brief activity link did not open the project channel");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
+    await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+    if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
+      throw new Error("The Project channel button did not close the dock and retain focus on its second click");
+    }
+    await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+    await until(tab, "document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.textContent === 'Project channel'");
     await evaluate(tab, `document.querySelector('[title="Open Architect terminal"]').click(), true`);
     const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`);
     if (terminal.timed_out) throw new Error("Selecting the Architect did not open its terminal");
@@ -956,6 +989,27 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (!sourceActionStyled) throw new Error("Opening source notes should look like a workspace text action");
     await captureBriefScreens(tab, input.capture_directory, "brief-outcomes");
+    const architectTerminalButton = `Array.from(document.querySelectorAll('.brief-activity button')).find((button) =>
+      button.textContent === "Architect terminal")`;
+    await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
+    await until(tab, "document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.textContent === 'Project channel'");
+    await evaluate(tab, `(${architectTerminalButton}).focus(), (${architectTerminalButton}).click(), true`);
+    if ((await until(tab, `(${architectTerminalButton}).getAttribute("aria-expanded") === "true" &&
+      document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`)).timed_out) {
+      throw new Error("The outcome's terminal button did not switch from the channel to the Architect");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-architect-terminal");
+    await evaluate(tab, `(${architectTerminalButton}).click(), true`);
+    if ((await until(tab, `(${architectTerminalButton}).getAttribute("aria-expanded") === "false" &&
+      !document.querySelector('#highbay-agents') && document.activeElement === (${architectTerminalButton})`)).timed_out) {
+      throw new Error("The outcome's terminal button did not close the dock and retain focus on its second click");
+    }
+    await evaluate(tab, `(${architectTerminalButton}).click(), true`);
+    if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`)).timed_out) {
+      throw new Error("The outcome's terminal button could not reopen the terminal");
+    }
+    await evaluate(tab, `document.querySelector('[aria-label="Close Agents"]').click(), true`);
+    await until(tab, "!document.querySelector('#highbay-agents')");
     await evaluate(tab, `(${sourceAction}).click(), true`);
     const evidence = await until(tab, `document.querySelector('#workspace-private-source-reads[open]')?.textContent.includes('/evidence/parcel-api.yaml')`);
     if (evidence.timed_out) throw new Error("The source evidence could not be reopened on the project page");
@@ -1395,11 +1449,20 @@ async function runMigrationScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+const BRIEF_VIEWPORTS = [
+  [1920, 1080, "wide"],
+  [1440, 900, "desktop"],
+  [1280, 820, "laptop"],
+  [960, 800, "tablet"],
+  [320, 844, "small-phone"],
+  [390, 844, "phone"],
+];
+
 async function captureBriefScreens(tab, directory, name) {
   if (!directory) return;
   fs.mkdirSync(directory, { recursive: true });
-  for (const [width, height, viewport] of [[1440, 900, "desktop"], [960, 800, "tablet"], [390, 844, "phone"]]) {
-    await setViewport(tab, width, height, width === 390);
+  for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
     for (const theme of ["light", "dark"]) {
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
       await captureScreenshot(tab, directory + "/" + name + "-" + viewport + "-" + theme + ".png");

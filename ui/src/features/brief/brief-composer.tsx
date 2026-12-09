@@ -59,9 +59,7 @@ export function BriefComposer({
           name="brief"
           value={draft.words}
           readOnly={disallowEditing}
-          placeholder={first
-            ? "Describe what it should do, who uses it, and the rules it must follow. For existing systems, point the Architect to folders, docs, diagrams, or a command to run. You can drop files here.\n\nFor example, an overdue-invoice digest for our finance team. Every Monday, email unpaid invoices over 30 days past due. Never email customers directly. Invoice records live in ~/src/billing."
-            : "Describe the addition or change, and any rules it must follow. You can drop files here."}
+          placeholder={first ? "Describe the goal and who it’s for" : "Describe what should change"}
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -92,7 +90,11 @@ export function BriefComposer({
           </ul>
         ) : null}
       </div>
-      <div className="brief-field-actions">
+      {strategySelector}
+      {serviceSelector}
+      {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
+      {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
+      <div className="brief-submit">
         <FileInput ref={input} hidden multiple onChange={(event) => {
           addFiles(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = "";
@@ -100,19 +102,15 @@ export function BriefComposer({
         <Button variant="ghost" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
           Attach files
         </Button>
-      </div>
-      {strategySelector}
-      {serviceSelector}
-      {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
-      {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
-      <div className="brief-submit">
-        {submitHint !== undefined || architect !== undefined ? (
-          <span>{[submitHint, architect].filter((part): part is string => part !== undefined).join(" · ")}</span>
-        ) : null}
         <Button type="submit" variant="primary" disabled={!canSubmit}>
           {saving ? "Starting…" : pending ? "Check saved request" : submitLabel}
         </Button>
       </div>
+      {submitHint !== undefined || architect !== undefined ? (
+        <p className="brief-submit-note">
+          {[submitHint, architect].filter((part): part is string => part !== undefined).join(" · ")}
+        </p>
+      ) : null}
       {pending ? null : launchOptions}
     </form>
   );

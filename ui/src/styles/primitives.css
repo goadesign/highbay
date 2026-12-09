@@ -170,7 +170,6 @@
 }
 .ui-button:focus-visible,
 .ui-link-button[data-variant="text"]:focus-visible,
-.ui-popover-trigger:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -292,22 +291,6 @@ summary:focus-visible {
   cursor: pointer;
 }
 .ui-link-button[data-variant="text"]:hover:not(:disabled) {
-  text-decoration-color: var(--accent);
-}
-
-.ui-popover-trigger {
-  border: 0;
-  padding: 2px 4px;
-  background: transparent;
-  color: var(--accent);
-  cursor: pointer;
-  font: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
-}
-.ui-popover-trigger:hover {
   text-decoration-color: var(--accent);
 }
 
