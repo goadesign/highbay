@@ -74,15 +74,24 @@ func (c *ControlPlane) CheckProject(ctx context.Context) (res *genhighbay.CheckP
 	}
 	callCtx, callSpan := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_project")
 	defer func() {
-		if retErr == nil && res != nil && res.State == "completed" {
-			callSpan.SetAttributes(attribute.Bool("highbay.check.passed", res.Passed))
+		if retErr == nil && res != nil {
+			if completed, ok := res.Outcome.AsCompleted(); ok {
+				callSpan.SetAttributes(attribute.Bool("highbay.check.passed", completed.Passed))
+			}
 		}
 		endCheckRequestSpan(callSpan, retErr)
 	}()
 	if existing, result, err, handled := c.reattachOrConsumeCheck(ctx, callSpan, id, principal); handled {
 		return result, err
 	} else if existing != nil {
-		return c.waitForActiveCheck(ctx, callSpan, existing)
+		res, err, stale := c.waitForActiveCheck(ctx, callSpan, existing, id, true)
+		if !stale {
+			return res, err
+		}
+		id, err = c.resolveBuilderCallerSlot(principal)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return c.startServerOwnedCheck(ctx, callCtx, callSpan, principal, id)
 }
@@ -105,19 +114,13 @@ func (c *ControlPlane) reattachOrConsumeCheck(
 	select {
 	case <-active.done:
 		active.mu.Lock()
-		sameBuild := active.buildStart.Equal(id.buildStart) &&
-			active.baseGen == id.baseGen &&
-			active.serviceKey == id.serviceKey
-		canDeliver := sameBuild && active.detached && !active.consumed
-		copyDir, copyDigest := active.copyDir, active.copyDigest
+		canDeliver := active.detached && !active.consumed && active.deliverableForLocked(ctx, id, true)
 		var res *genhighbay.CheckProjectResult
 		var err error
 		var summary string
-		if canDeliver && copyDir != "" && copyDigest != "" && fingerprintCheckCopy(ctx, copyDir) == copyDigest {
+		if canDeliver {
 			active.consumed = true
 			res, err, summary = active.result, active.err, active.failureSummary
-		} else {
-			canDeliver = false
 		}
 		active.mu.Unlock()
 		delete(c.activeChecks, id.slot)
@@ -140,117 +143,146 @@ func (c *ControlPlane) reattachOrConsumeCheck(
 func (c *ControlPlane) startServerOwnedCheck(
 	ctx, callCtx context.Context, callSpan trace.Span, principal Principal, id builderCheckIdentity,
 ) (*genhighbay.CheckProjectResult, error) {
-	opID := newOperationID()
-	active := &activeProjectCheck{
-		opID:       opID,
-		slot:       id.slot,
-		owner:      principal.ID,
-		callerID:   principal.CallerID,
-		buildStart: id.buildStart,
-		baseGen:    id.baseGen,
-		serviceKey: id.serviceKey,
-		done:       make(chan struct{}),
-	}
-	c.activeChecksMu.Lock()
-	if c.activeChecks == nil {
-		c.activeChecks = make(map[int]*activeProjectCheck)
-	}
-	if prev := c.activeChecks[id.slot]; prev != nil {
-		select {
-		case <-prev.done:
-			delete(c.activeChecks, id.slot)
-		default:
-			if prev.owner == principal.ID && prev.callerID == principal.CallerID {
-				prev.markDetached()
+	for {
+		opID := newOperationID()
+		active := &activeProjectCheck{
+			opID:       opID,
+			slot:       id.slot,
+			owner:      principal.ID,
+			callerID:   principal.CallerID,
+			buildStart: id.buildStart,
+			baseGen:    id.baseGen,
+			serviceKey: id.serviceKey,
+			done:       make(chan struct{}),
+		}
+		c.activeChecksMu.Lock()
+		if c.activeChecks == nil {
+			c.activeChecks = make(map[int]*activeProjectCheck)
+		}
+		if prev := c.activeChecks[id.slot]; prev != nil {
+			select {
+			case <-prev.done:
+				delete(c.activeChecks, id.slot)
+			default:
+				if prev.owner == principal.ID && prev.callerID == principal.CallerID {
+					prev.markDetached()
+					c.activeChecksMu.Unlock()
+					res, err, stale := c.waitForActiveCheck(ctx, callSpan, prev, id, true)
+					if !stale {
+						return res, err
+					}
+					id, err = c.resolveBuilderCallerSlot(principal)
+					if err != nil {
+						return nil, err
+					}
+					continue
+				}
 				c.activeChecksMu.Unlock()
-				return c.waitForActiveCheck(ctx, callSpan, prev)
+				busyErr := genhighbay.MakeWorkingCopyBusy(errors.New(
+					"The builder's working copy is in use; call check_project again when the current operation finishes.",
+				))
+				recordCheckCallSummary(ctx, callSpan, checkFailureSummary(ctx, busyErr, c.checkTimeout))
+				return nil, busyErr
 			}
-			c.activeChecksMu.Unlock()
-			busyErr := genhighbay.MakeWorkingCopyBusy(errors.New(
-				"The builder's working copy is in use; call check_project again when the current operation finishes.",
-			))
-			recordCheckCallSummary(ctx, callSpan, checkFailureSummary(ctx, busyErr, c.checkTimeout))
-			return nil, busyErr
 		}
+		c.activeChecks[id.slot] = active
+		c.activeChecksMu.Unlock()
+
+		runCtx, cancel := c.checkDeadline(context.WithoutCancel(callCtx))
+		// Caller holds checkOps >= 1 throughout startServerOwnedCheck, so adding the
+		// background helper lease cannot race Close's checkOps.Wait().
+		c.checkOps.Add(1)
+		go func() {
+			defer c.checkOps.Done()
+			defer cancel()
+			defer close(active.done)
+			result, err := c.runCheckHelperWithOpID(runCtx, checkToolProject, opID, func(dir string) {
+				active.recordCopyDir(runCtx, dir)
+			})
+			var out *genhighbay.CheckProjectResult
+			if err == nil && result.Check != nil {
+				out = &genhighbay.CheckProjectResult{
+					OpID:    opID,
+					Outcome: genhighbay.NewProjectCheckOutcomeCompleted(result.Check),
+				}
+			}
+			summary := checkFailureSummary(runCtx, err, c.checkTimeout)
+			active.finish(out, err, summary)
+		}()
+
+		res, err, _ := c.waitForActiveCheck(ctx, callSpan, active, id, false)
+		return res, err
 	}
-	c.activeChecks[id.slot] = active
-	c.activeChecksMu.Unlock()
-
-	runCtx, cancel := c.checkDeadline(context.WithoutCancel(callCtx))
-	// Caller holds checkOps >= 1 throughout startServerOwnedCheck, so adding the
-	// background helper lease cannot race Close's checkOps.Wait().
-	c.checkOps.Add(1)
-	go func() {
-		defer c.checkOps.Done()
-		defer cancel()
-		defer close(active.done)
-		result, err := c.runCheckHelperWithOpID(runCtx, checkToolProject, opID, func(dir string) {
-			active.recordCopyDir(runCtx, dir)
-		})
-		var out *genhighbay.CheckProjectResult
-		if err == nil && result.Check != nil {
-			out = result.Check
-		}
-		summary := checkFailureSummary(runCtx, err, c.checkTimeout)
-		active.finish(out, err, summary)
-	}()
-
-	return c.waitForActiveCheck(ctx, callSpan, active)
 }
 
 // waitForActiveCheck waits up to checkWait for active to complete. If the check
 // is still running at checkWait it returns state="running" without canceling
 // the server-owned check. If the caller disconnects, active remains detached
 // and finishes in the background while both caller spans record why the caller
-// wait ended.
+// wait ended. When reattached is true, a completion whose build or working copy
+// no longer matches the caller returns stale=true so the caller runs fresh.
 func (c *ControlPlane) waitForActiveCheck(
 	ctx context.Context, callSpan trace.Span, active *activeProjectCheck,
-) (*genhighbay.CheckProjectResult, error) {
+	id builderCheckIdentity, reattached bool,
+) (*genhighbay.CheckProjectResult, error, bool) {
 	wait := cmp.Or(c.checkWait, defaultCheckWait)
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
 	case <-active.done:
-		return c.consumeFinishedCheck(ctx, callSpan, active)
+		return c.consumeFinishedCheck(ctx, callSpan, active, id, reattached)
 	case <-timer.C:
 		active.markDetached()
 		select {
 		case <-active.done:
-			return c.consumeFinishedCheck(ctx, callSpan, active)
+			return c.consumeFinishedCheck(ctx, callSpan, active, id, reattached)
 		default:
 		}
 		callSpan.SetAttributes(attribute.String("highbay.check.state", "running"))
 		return &genhighbay.CheckProjectResult{
-			OpID:  active.opID,
-			State: "running",
-			Message: fmt.Sprintf(
-				"check_project is still running on the server (op_id: %s). Highbay will finish it and record its verdict even while you wait. Call check_project again to wait for its result.",
-				active.opID,
-			),
-		}, nil
+			OpID: active.opID,
+			Outcome: genhighbay.NewProjectCheckOutcomeRunning(&genhighbay.ProjectCheckRunning{
+				Message: fmt.Sprintf(
+					"check_project is still running on the server (op_id: %s). Highbay will finish it and record its verdict even while you wait. Call check_project again to wait for its result.",
+					active.opID,
+				),
+			}),
+		}, nil, false
 	case <-ctx.Done():
 		active.markDetached()
 		err := ctx.Err()
 		recordCheckCallSummary(ctx, callSpan, checkFailureSummary(ctx, err, c.checkTimeout))
-		return nil, err
+		return nil, err, false
 	}
 }
 
-// consumeFinishedCheck marks a completed check delivered and clears its slot entry.
+// consumeFinishedCheck validates that a completed check still matches the
+// caller's build and working copy on reattached calls, clears its slot entry,
+// and delivers the result once.
 func (c *ControlPlane) consumeFinishedCheck(
 	ctx context.Context, callSpan trace.Span, active *activeProjectCheck,
-) (*genhighbay.CheckProjectResult, error) {
+	id builderCheckIdentity, reattached bool,
+) (*genhighbay.CheckProjectResult, error, bool) {
 	active.mu.Lock()
-	active.consumed = true
-	res, err, summary := active.result, active.err, active.failureSummary
+	deliverable := !reattached || active.deliverableForLocked(ctx, id, true)
+	var res *genhighbay.CheckProjectResult
+	var err error
+	var summary string
+	if deliverable {
+		active.consumed = true
+		res, err, summary = active.result, active.err, active.failureSummary
+	}
 	active.mu.Unlock()
 	c.activeChecksMu.Lock()
 	if c.activeChecks[active.slot] == active {
 		delete(c.activeChecks, active.slot)
 	}
 	c.activeChecksMu.Unlock()
+	if !deliverable {
+		return nil, nil, true
+	}
 	recordCheckCallSummary(ctx, callSpan, summary)
-	return res, err
+	return res, err, false
 }
 
 // clearUnconsumedCheck drops any completed detached check for slot before a
@@ -379,6 +411,19 @@ func (a *activeProjectCheck) markDetached() {
 	a.mu.Lock()
 	a.detached = true
 	a.mu.Unlock()
+}
+
+// deliverableForLocked reports whether this completed check still belongs to
+// id's build, generation, slice, and current working copy fingerprint. Callers
+// must hold a.mu.
+func (a *activeProjectCheck) deliverableForLocked(ctx context.Context, id builderCheckIdentity, requireSnapshot bool) bool {
+	if !a.buildStart.Equal(id.buildStart) || a.baseGen != id.baseGen || a.serviceKey != id.serviceKey {
+		return false
+	}
+	if a.copyDir == "" || a.copyDigest == "" {
+		return !requireSnapshot
+	}
+	return fingerprintCheckCopy(ctx, a.copyDir) == a.copyDigest
 }
 
 // finish stores the completed outcome before closing done.

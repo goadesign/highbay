@@ -2346,7 +2346,8 @@ error means nothing was written; a warning means the mocks were written.
 #### `check_project`
 
 `POST /workspace/check`. **Input:** none. **Output:** `CheckProjectResult`
-(`op_id`, `state`, `passed`, `message`).
+(`op_id` plus a `state`-discriminated outcome: `state: "completed"` carries
+`passed` and `message`; `state: "running"` carries `message`).
 
 Builds and tests the Builder's slice in Linux containers, without changing
 its files, as described [below](#check_project-on-a-slice). The server copies
@@ -2364,7 +2365,8 @@ server and `check_project` returns `state: "running"` with `op_id`. Calling
 `check_project` again reattaches to that exact in-flight or completed check and
 delivers its verdict once (`state: "completed"`), discarding the detached result
 if the Builder edited, committed, or switched its working copy meanwhile.
-`passed` is true only when `state` is `completed` and the tests pass. `message`
+`passed` is present only when `state` is `completed` and is true when the tests
+pass. `message`
 (at most 16 KiB) names the first failure; read the full output with
 [`read_check_output`](#read_check_output). When the message says `go.sum` needs
 entries or `go.mod` needs an update, call

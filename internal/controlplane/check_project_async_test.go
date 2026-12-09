@@ -40,8 +40,7 @@ func TestCheckProjectMountsPersistentBuildCache(t *testing.T) {
 
 		res, err := cp.CheckProject(alice)
 		require.NoError(t, err)
-		assert.Equal(t, "completed", res.State)
-		assert.True(t, res.Passed)
+		assert.True(t, requireCheckCompleted(t, res).Passed)
 
 		created := daemon.createdContainers()
 		require.NotEmpty(t, created)
@@ -61,8 +60,7 @@ func TestCheckProjectMountsPersistentBuildCache(t *testing.T) {
 
 		res, err := cp.CheckProject(alice)
 		require.NoError(t, err)
-		assert.Equal(t, "completed", res.State)
-		assert.True(t, res.Passed)
+		assert.True(t, requireCheckCompleted(t, res).Passed)
 
 		created := daemon.createdContainers()
 		require.NotEmpty(t, created)
@@ -105,9 +103,9 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	running, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "running", running.State)
+	runningOutcome := requireCheckRunning(t, running)
 	require.NotEmpty(t, running.OpID)
-	assert.Contains(t, running.Message, running.OpID)
+	assert.Contains(t, runningOutcome.Message, running.OpID)
 
 	// Reattaching while still running and releasing Docker delivers the exact completed check.
 	cp.checkWait = 10 * time.Second
@@ -117,8 +115,11 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 		res, callErr := cp.CheckProject(alice)
 		completedErr = callErr
 		if res != nil {
-			assert.Equal(t, "completed", res.State)
-			assert.True(t, res.Passed)
+			completed, ok := res.Outcome.AsCompleted()
+			assert.True(t, ok, "expected completed outcome, got %q", res.Outcome.Kind())
+			if ok {
+				assert.True(t, completed.Passed)
+			}
 			completedCh <- res.OpID
 		} else {
 			completedCh <- ""
@@ -137,8 +138,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 	// A subsequent check_project starts a fresh operation with a new op_id.
 	fresh, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "completed", fresh.State)
-	assert.True(t, fresh.Passed)
+	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID)
 }
 
@@ -195,8 +195,7 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	res, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "completed", res.State)
-	assert.True(t, res.Passed)
+	assert.True(t, requireCheckCompleted(t, res).Passed)
 	created := daemon.createdContainers()
 	require.Len(t, created, 2, "one check_project run creates two containers (deps list + offline go test), never a second run")
 	for _, c := range created {
@@ -235,7 +234,7 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	running, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "running", running.State)
+	requireCheckRunning(t, running)
 
 	<-blocked
 	releaseOnce()
@@ -261,9 +260,78 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	cp.checkWait = 10 * time.Second
 	fresh, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "completed", fresh.State)
+	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "editing the builder copy must invalidate an unconsumed detached result")
 	assert.Len(t, daemon.createdContainers(), 4, "second fresh check_project run must execute after working-copy edit")
+}
+
+// TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit proves that when a
+// Builder receives state="running", edits files while that check is STILL
+// running, and calls check_project again before the first check finishes, the
+// reattached call discards the stale pre-edit verdict and runs a fresh check.
+func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	workspace := newShopModule(t, nil)
+	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp.checkWait = 80 * time.Millisecond
+	defer func() { assert.NoError(t, cp.Close()) }()
+	readCheckBuilderFixture(t, cp)
+
+	blocked, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	var first atomic.Bool
+	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+		if verb != "create" || !first.CompareAndSwap(false, true) {
+			return
+		}
+		close(blocked)
+		select {
+		case <-release:
+		case <-reqCtx.Done():
+		}
+	})
+
+	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	running, err := cp.CheckProject(alice)
+	require.NoError(t, err)
+	requireCheckRunning(t, running)
+
+	// Wait until the first check is actively paused in Docker create, then edit
+	// the working copy WHILE the first check is still running.
+	<-blocked
+	builderCopy := filepath.Join(workspace, testwriter.BuilderRole.Folder)
+	require.NoError(t, os.WriteFile(filepath.Join(builderCopy, "edited_in_flight.go"), []byte("package shop\n"), 0o600))
+
+	// Join while check #1 is still running, then release Docker: the second call
+	// must discard check #1's stale verdict and run a fresh check #2.
+	cp.checkWait = 10 * time.Second
+	type checkReply struct {
+		res *genhighbay.CheckProjectResult
+		err error
+	}
+	replyCh := make(chan checkReply, 1)
+	go func() {
+		res, callErr := cp.CheckProject(alice)
+		replyCh <- checkReply{res: res, err: callErr}
+	}()
+	// Give the second call a moment to attach while check #1 is still blocked,
+	// then release check #1.
+	time.Sleep(50 * time.Millisecond)
+	releaseOnce()
+
+	var reply checkReply
+	select {
+	case reply = <-replyCh:
+	case <-time.After(15 * time.Second):
+		require.FailNow(t, "reattached check_project after in-flight edit did not finish")
+	}
+	require.NoError(t, reply.err)
+	assert.True(t, requireCheckCompleted(t, reply.res).Passed)
+	assert.NotEqual(t, running.OpID, reply.res.OpID, "editing while a check runs must discard the stale in-flight verdict and start a fresh check")
+	assert.Len(t, daemon.createdContainers(), 4, "discarding the stale in-flight check must execute a fresh second run")
 }
 
 // TestCheckProjectDiscardsDetachedResultAfterGitCommit verifies that committing
@@ -300,7 +368,7 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	running, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "running", running.State)
+	requireCheckRunning(t, running)
 
 	<-blocked
 	releaseOnce()
@@ -326,7 +394,7 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	cp.checkWait = 10 * time.Second
 	fresh, err := cp.CheckProject(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "completed", fresh.State)
+	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "committing inside the builder copy must invalidate an unconsumed detached result")
 	assert.Len(t, daemon.createdContainers(), 4, "committing must trigger a fresh check_project run")
 }
@@ -377,6 +445,26 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 	_, err = cp.CheckProject(builder)
 	assertServiceError(t, err, "no_build")
 	releaseOnce()
+}
+
+// requireCheckCompleted asserts res is a completed CheckProjectResult and
+// returns its completed verdict.
+func requireCheckCompleted(t *testing.T, res *genhighbay.CheckProjectResult) *genhighbay.ProjectCheckCompleted {
+	t.Helper()
+	require.NotNil(t, res)
+	completed, ok := res.Outcome.AsCompleted()
+	require.True(t, ok, "expected completed check_project outcome, got %q", res.Outcome.Kind())
+	return completed
+}
+
+// requireCheckRunning asserts res is a running CheckProjectResult and returns
+// its running notice.
+func requireCheckRunning(t *testing.T, res *genhighbay.CheckProjectResult) *genhighbay.ProjectCheckRunning {
+	t.Helper()
+	require.NotNil(t, res)
+	running, ok := res.Outcome.AsRunning()
+	require.True(t, ok, "expected running check_project outcome, got %q", res.Outcome.Kind())
+	return running
 }
 
 // openCheckCPWithCaches opens a check-helper control plane with explicit

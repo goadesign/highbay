@@ -220,8 +220,9 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	missingHostSum.Store(true)
 	hostCheck, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, hostCheck.Passed)
-	assert.Contains(t, hostCheck.Message, "missing go.sum entry for verification host dependency")
+	hostCheckDone := requireCheckCompleted(t, hostCheck)
+	assert.False(t, hostCheckDone.Passed)
+	assert.Contains(t, hostCheckDone.Message, "missing go.sum entry for verification host dependency")
 	_, err = cp.UpdateDependencies(builderCtx)
 	require.NoError(t, err)
 	require.False(t, missingHostSum.Load(), "update_dependencies must resolve the verifier's target")
@@ -229,7 +230,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, os.WriteFile(draft, []byte("package alpha\n"), 0o600))
 	repaired, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, repaired.Passed)
+	assert.True(t, requireCheckCompleted(t, repaired).Passed)
 	require.NoError(t, os.Remove(draft))
 
 	// 1. Disallowed working-tree edit (cmd/alpha/main.go) fails CheckProject!
@@ -240,9 +241,10 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, os.WriteFile(mainPath, append(origMain, []byte("package main\n// mutated\n")...), 0o600))
 	badCheck, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, badCheck.Passed)
-	assert.Contains(t, badCheck.Message, "Slice ownership check failed")
-	assert.Contains(t, badCheck.Message, "services/alpha/cmd/alpha/main.go")
+	badCheckDone := requireCheckCompleted(t, badCheck)
+	assert.False(t, badCheckDone.Passed)
+	assert.Contains(t, badCheckDone.Message, "Slice ownership check failed")
+	assert.Contains(t, badCheckDone.Message, "services/alpha/cmd/alpha/main.go")
 	if hadMain {
 		require.NoError(t, os.WriteFile(mainPath, origMain, 0o600))
 	} else {
@@ -268,8 +270,9 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, os.WriteFile(alphaHandler, []byte("package alpha\n\nconst Ready = true\n"), 0o600))
 	wtCheck, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, wtCheck.Passed)
-	assert.Contains(t, wtCheck.Message, "uncommitted files were present when check_project started")
+	wtCheckDone := requireCheckCompleted(t, wtCheck)
+	assert.True(t, wtCheckDone.Passed)
+	assert.Contains(t, wtCheckDone.Message, "uncommitted files were present when check_project started")
 
 	afterWTBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -293,8 +296,9 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	productionBuildGit(t, assign1.WorkingFolder, "commit", "-m", "Implement alpha")
 	sealedAlpha, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, sealedAlpha.Passed)
-	assert.Contains(t, sealedAlpha.Message, `Assigned next queued slice "beta"`)
+	sealedAlphaDone := requireCheckCompleted(t, sealedAlpha)
+	assert.True(t, sealedAlphaDone.Passed)
+	assert.Contains(t, sealedAlphaDone.Message, `Assigned next queued slice "beta"`)
 
 	// 4. GetBuilderAssignment switches .highbay-build to highbay/build-1-beta.
 	assign2, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
@@ -329,8 +333,9 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 
 	sealedBeta, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, sealedBeta.Passed)
-	assert.Contains(t, sealedBeta.Message, "assembled candidate commit")
+	sealedBetaDone := requireCheckCompleted(t, sealedBeta)
+	assert.True(t, sealedBetaDone.Passed)
+	assert.Contains(t, sealedBetaDone.Message, "assembled candidate commit")
 
 	finalAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -382,7 +387,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	productionBuildGit(t, assign2Alpha.WorkingFolder, "commit", "-m", "Implement alpha in build 2")
 	sealed2Alpha, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	require.True(t, sealed2Alpha.Passed)
+	require.True(t, requireCheckCompleted(t, sealed2Alpha).Passed)
 
 	assign2Beta, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card2.ChangeID})
 	require.NoError(t, err)
@@ -428,8 +433,8 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 
 	require.NoError(t, cp.saveFailedSliceCheck(preDrop2.AttemptID, 0, "beta", 2, "late failure after drop"))
 	require.NoError(t, cp.recordUnsealedPassingSliceCheck(preDrop2.AttemptID, 0, "beta"))
-	lateRes := &genhighbay.CheckProjectResult{OpID: "op-late-drop", State: "completed", Passed: true, Message: "ok"}
-	require.NoError(t, cp.recordStudioSliceCheck(t.Context(), ready2Beta, snap2Beta, lateRes))
+	lateRes := &genhighbay.ProjectCheckCompleted{Passed: true, Message: "ok"}
+	require.NoError(t, cp.recordStudioSliceCheck(t.Context(), ready2Beta, snap2Beta, "op-late-drop", lateRes))
 	require.NoError(t, cp.commitStudioCandidateAssembly(
 		t.Context(), ready2Beta, stagedForRace, "beta", preDrop2.Slices[1].WorkerHandle,
 		snap2Beta.baseGen, snap2Beta.commit, unpubCandidateOID,
@@ -547,8 +552,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	commitSliceWork(t, assigns[1].WorkingFolder, "s1", "v1")
 	chk1, err := cp.CheckProject(bCtx(1))
 	require.NoError(t, err)
-	assert.True(t, chk1.Passed)
-	assert.Contains(t, chk1.Message, `Assigned next queued slice "s5"`)
+	chk1Done := requireCheckCompleted(t, chk1)
+	assert.True(t, chk1Done.Passed)
+	assert.Contains(t, chk1Done.Message, `Assigned next queued slice "s5"`)
 
 	assignS5, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -610,13 +616,13 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	productionBuildGit(t, assigns[2].WorkingFolder, "commit", "-m", "Implement s2")
 	chk2, err := cp.CheckProject(bCtx(2))
 	require.NoError(t, err)
-	assert.True(t, chk2.Passed)
+	assert.True(t, requireCheckCompleted(t, chk2).Passed)
 
 	// Finish s3, s4, and s5 across slots 3, 4, and 1 -> candidate assembled on g1!
 	commitSliceWork(t, assigns[3].WorkingFolder, "s3", "v1")
 	chk3, err := cp.CheckProject(bCtx(3))
 	require.NoError(t, err)
-	assert.True(t, chk3.Passed)
+	assert.True(t, requireCheckCompleted(t, chk3).Passed)
 
 	// Non-verifier finished slots (slot 2 and slot 3) report zero remaining assignments while s4/s5 run.
 	list2, err := cp.ListBuilderAssignments(bCtx(2))
@@ -626,13 +632,14 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	commitSliceWork(t, assigns[4].WorkingFolder, "s4", "v1")
 	chk4, err := cp.CheckProject(bCtx(4))
 	require.NoError(t, err)
-	assert.True(t, chk4.Passed)
+	assert.True(t, requireCheckCompleted(t, chk4).Passed)
 
 	commitSliceWork(t, assignS5.WorkingFolder, "s5", "v1")
 	chk5, err := cp.CheckProject(bCtx(1))
 	require.NoError(t, err)
-	assert.True(t, chk5.Passed)
-	assert.Contains(t, chk5.Message, "assembled candidate commit")
+	chk5Done := requireCheckCompleted(t, chk5)
+	assert.True(t, chk5Done.Passed)
+	assert.Contains(t, chk5Done.Message, "assembled candidate commit")
 
 	finalS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)

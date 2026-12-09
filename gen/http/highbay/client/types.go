@@ -1416,14 +1416,9 @@ type GenerateCodeResponseBody struct {
 type CheckProjectResponseBody struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// Whether the server-owned check completed or is still running in the
-	// background.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// True only when state is completed and go test ./... exited 0 in every module.
-	Passed *bool `form:"passed,omitempty" json:"passed,omitempty" xml:"passed,omitempty"`
-	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest (or how to wait when state is running).
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Either completed with the final pass/fail verdict, or running while the
+	// server-owned check continues in the background.
+	Outcome *ProjectCheckOutcomeResponseBody `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
 }
 
 // UpdateDependenciesResponseBody is the type of the "highbay" service
@@ -11805,6 +11800,24 @@ type VerificationRunResponseBody struct {
 	TestSource *VerificationTestSourceResponseBody `form:"test_source,omitempty" json:"test_source,omitempty" xml:"test_source,omitempty"`
 }
 
+// ProjectCheckCompletedResponseBody is used to define fields on response body
+// types.
+type ProjectCheckCompletedResponseBody struct {
+	// True when go test ./... exited 0 in every checked module.
+	Passed *bool `form:"passed,omitempty" json:"passed,omitempty" xml:"passed,omitempty"`
+	// At most 16 KiB: the modules tested, the first failure and the end of its
+	// output, and how to read the rest.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ProjectCheckRunningResponseBody is used to define fields on response body
+// types.
+type ProjectCheckRunningResponseBody struct {
+	// Guidance explaining that the check is still running on the server and that
+	// calling check_project again waits on the same operation.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // TraceSpanResponseBody is used to define fields on response body types.
 type TraceSpanResponseBody struct {
 	// OpenTelemetry trace identifier.
@@ -18427,6 +18440,188 @@ func (u *ModelEndpointResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ProjectCheckOutcomeResponseBody holds exactly one of its branch values.
+type ProjectCheckOutcomeResponseBody struct {
+	kind      ProjectCheckOutcomeResponseBodyKind
+	completed *ProjectCheckCompletedResponseBody
+	running   *ProjectCheckRunningResponseBody
+}
+
+// ProjectCheckOutcomeResponseBodyKind records which ProjectCheckOutcomeResponseBody branch is selected.
+type ProjectCheckOutcomeResponseBodyKind string
+
+const (
+	// ProjectCheckOutcomeResponseBodyKindCompleted identifies the completed branch.
+	ProjectCheckOutcomeResponseBodyKindCompleted ProjectCheckOutcomeResponseBodyKind = "completed"
+	// ProjectCheckOutcomeResponseBodyKindRunning identifies the running branch.
+	ProjectCheckOutcomeResponseBodyKindRunning ProjectCheckOutcomeResponseBodyKind = "running"
+)
+
+// Kind returns the selected branch.
+func (u ProjectCheckOutcomeResponseBody) Kind() ProjectCheckOutcomeResponseBodyKind {
+	return u.kind
+}
+
+// NewProjectCheckOutcomeResponseBodyCompleted constructs ProjectCheckOutcomeResponseBody with the completed branch set.
+func NewProjectCheckOutcomeResponseBodyCompleted(v *ProjectCheckCompletedResponseBody) ProjectCheckOutcomeResponseBody {
+	return ProjectCheckOutcomeResponseBody{
+		kind:      ProjectCheckOutcomeResponseBodyKindCompleted,
+		completed: v,
+	}
+}
+
+// AsCompleted returns the value when the completed branch is selected.
+func (u ProjectCheckOutcomeResponseBody) AsCompleted() (_ *ProjectCheckCompletedResponseBody, ok bool) {
+	if u.kind != ProjectCheckOutcomeResponseBodyKindCompleted {
+		return
+	}
+	return u.completed, true
+}
+
+// SetCompleted selects the completed branch and stores v.
+func (u *ProjectCheckOutcomeResponseBody) SetCompleted(v *ProjectCheckCompletedResponseBody) {
+	*u = ProjectCheckOutcomeResponseBody{
+		kind:      ProjectCheckOutcomeResponseBodyKindCompleted,
+		completed: v,
+	}
+}
+
+// NewProjectCheckOutcomeResponseBodyRunning constructs ProjectCheckOutcomeResponseBody with the running branch set.
+func NewProjectCheckOutcomeResponseBodyRunning(v *ProjectCheckRunningResponseBody) ProjectCheckOutcomeResponseBody {
+	return ProjectCheckOutcomeResponseBody{
+		kind:    ProjectCheckOutcomeResponseBodyKindRunning,
+		running: v,
+	}
+}
+
+// AsRunning returns the value when the running branch is selected.
+func (u ProjectCheckOutcomeResponseBody) AsRunning() (_ *ProjectCheckRunningResponseBody, ok bool) {
+	if u.kind != ProjectCheckOutcomeResponseBodyKindRunning {
+		return
+	}
+	return u.running, true
+}
+
+// SetRunning selects the running branch and stores v.
+func (u *ProjectCheckOutcomeResponseBody) SetRunning(v *ProjectCheckRunningResponseBody) {
+	*u = ProjectCheckOutcomeResponseBody{
+		kind:    ProjectCheckOutcomeResponseBodyKindRunning,
+		running: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProjectCheckOutcomeResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProjectCheckOutcomeResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(ProjectCheckOutcomeResponseBodyKindCompleted),
+			string(ProjectCheckOutcomeResponseBodyKindRunning),
+		})
+	case ProjectCheckOutcomeResponseBodyKindCompleted:
+		if u.completed == nil {
+			return nil, goa.MissingFieldError("value", "ProjectCheckOutcomeResponseBody")
+		}
+		return u.completed, nil
+	case ProjectCheckOutcomeResponseBodyKindRunning:
+		if u.running == nil {
+			return nil, goa.MissingFieldError("value", "ProjectCheckOutcomeResponseBody")
+		}
+		return u.running, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(ProjectCheckOutcomeResponseBodyKindCompleted),
+			string(ProjectCheckOutcomeResponseBodyKindRunning),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ProjectCheckOutcomeResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ProjectCheckOutcomeResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ProjectCheckOutcomeResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "ProjectCheckOutcomeResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ProjectCheckOutcomeResponseBodyKindCompleted):
+		var v *ProjectCheckCompletedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompleted(v)
+	case string(ProjectCheckOutcomeResponseBodyKindRunning):
+		var v *ProjectCheckRunningResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunning(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "ProjectCheckOutcomeResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(ProjectCheckOutcomeResponseBodyKindCompleted),
+			string(ProjectCheckOutcomeResponseBodyKindRunning),
+		})
+	}
+	return nil
+}
+
 // RepairApprovalResponseBody holds exactly one of its branch values.
 type RepairApprovalResponseBody struct {
 	kind        RepairApprovalResponseBodyKind
@@ -24701,10 +24896,27 @@ func NewGenerateCodeForbidden(body *GenerateCodeForbiddenResponseBody) *goa.Serv
 // result from a HTTP "OK" response.
 func NewCheckProjectResultOK(body *CheckProjectResponseBody) *highbay.CheckProjectResult {
 	v := &highbay.CheckProjectResult{
-		OpID:    *body.OpID,
-		State:   *body.State,
-		Passed:  *body.Passed,
-		Message: *body.Message,
+		OpID: *body.OpID,
+	}
+	switch string(body.Outcome.Kind()) {
+	case "completed":
+		actual, _ := body.Outcome.AsCompleted()
+		var obj *highbay.ProjectCheckCompleted
+		if actual != nil {
+			obj = unmarshalProjectCheckCompletedResponseBodyToHighbayProjectCheckCompleted(actual)
+		}
+		u := v.Outcome
+		u.SetCompleted((*highbay.ProjectCheckCompleted)(obj))
+		v.Outcome = u
+	case "running":
+		actual, _ := body.Outcome.AsRunning()
+		var obj *highbay.ProjectCheckRunning
+		if actual != nil {
+			obj = unmarshalProjectCheckRunningResponseBodyToHighbayProjectCheckRunning(actual)
+		}
+		u := v.Outcome
+		u.SetRunning((*highbay.ProjectCheckRunning)(obj))
+		v.Outcome = u
 	}
 
 	return v
@@ -34000,19 +34212,32 @@ func ValidateCheckProjectResponseBody(body *CheckProjectResponseBody) (err error
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
 	}
-	if body.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.State != nil {
-		if !(*body.State == "completed" || *body.State == "running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"completed", "running"}))
+	if body.Outcome != nil {
+
+		if err2 := body.Outcome.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Outcome.Kind()) {
+			case "completed":
+				actual, _ := body.Outcome.AsCompleted()
+				if actual != nil {
+					if err2 := validateProjectCheckCompletedResponseBody(actual, "body.outcome.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running":
+				actual, _ := body.Outcome.AsRunning()
+				if actual != nil {
+					if err2 := validateProjectCheckRunningResponseBody(actual, "body.outcome.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
+
 	}
 	return
 }
@@ -51497,6 +51722,48 @@ func validateVerificationRunResponseBody(body *VerificationRunResponseBody, path
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateProjectCheckCompletedResponseBody runs the validations defined on
+// ProjectCheckCompleted
+func ValidateProjectCheckCompletedResponseBody(body *ProjectCheckCompletedResponseBody) (err error) {
+	if body.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// validateProjectCheckCompletedResponseBody checks ProjectCheckCompleted and
+// reports errors using the path supplied by its caller
+func validateProjectCheckCompletedResponseBody(body *ProjectCheckCompletedResponseBody, path string) (err error) {
+	if body.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	return
+}
+
+// ValidateProjectCheckRunningResponseBody runs the validations defined on
+// ProjectCheckRunning
+func ValidateProjectCheckRunningResponseBody(body *ProjectCheckRunningResponseBody) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// validateProjectCheckRunningResponseBody checks ProjectCheckRunning and
+// reports errors using the path supplied by its caller
+func validateProjectCheckRunningResponseBody(body *ProjectCheckRunningResponseBody, path string) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	return
 }

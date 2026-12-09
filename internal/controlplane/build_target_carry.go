@@ -135,7 +135,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		generation = 0
 		prevBuild = buildFile{}
 	}
-	c.saveBuildTargetPreparingStep(next.ID, "prepare_base")
+	c.saveBuildTargetPreparingStep(ctx, next.ID, "prepare_base")
 	if next.BaseCommit == "" {
 		if err := checkDesignBase(ctx, workspace, next.ProjectCommit, revision.madeFrom); err != nil {
 			return err
@@ -175,7 +175,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			}
 		}
 		if hasChecked {
-			c.saveBuildTargetPreparingStep(next.ID, "carry_work")
+			c.saveBuildTargetPreparingStep(ctx, next.ID, "carry_work")
 		}
 	}
 	for _, slice := range saved.Slices {
@@ -240,7 +240,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	}
 
 	step = "prepare_workers"
-	c.saveBuildTargetPreparingStep(next.ID, "prepare_workers")
+	c.saveBuildTargetPreparingStep(ctx, next.ID, "prepare_workers")
 	updated := transitionBuild(saved, next, revision, generation, carry)
 	updated.Roles = roles
 	if isInitial {
@@ -281,7 +281,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		}
 	}
 	updated.AssembledCommit = next.CandidateCommit
-	folders, err := c.prepareTransitionFolders(ctx, saved, updated, next, workspace, prefix)
+	folders, err := c.preparePublishedTargetFolders(ctx, updated, &saved, workspace, prefix, next.BaseCommit)
 	if err != nil {
 		return err
 	}
@@ -458,13 +458,14 @@ func transitionBuild(
 	return updated
 }
 
-// prepareTransitionFolders ensures only newly required copies are created and
-// returns the BuildFolders to register once publishTargetRecord saves updated.
-// Existing assigned copies join the new target when their worker reads it.
-func (c *ControlPlane) prepareTransitionFolders(
-	ctx context.Context, previous, updated buildFile, target buildTargetTransition, workspace, prefix string,
+// preparePublishedTargetFolders is the single owner that ensures working copies
+// exist and returns the BuildFolders for a published or transitioning target.
+// When previous is non-nil, already-assigned but unavailable Builder slots keep
+// their recorded path so restart stays an explicit owner recovery action.
+func (c *ControlPlane) preparePublishedTargetFolders(
+	ctx context.Context, updated buildFile, previous *buildFile, workspace, prefix, commit string,
 ) (BuildFolders, error) {
-	var builders []BuilderWorkerSlot
+	builders := make([]BuilderWorkerSlot, 0, len(updated.WorkerSlots))
 	for _, slot := range updated.WorkerSlots {
 		idx := activeSliceIndexForSlot(updated, slot.Slot)
 		if idx < 0 {
@@ -481,21 +482,21 @@ func (c *ControlPlane) prepareTransitionFolders(
 		branch := testwriter.SliceBranch(updated.Number, slice.ServiceKey)
 		copy, exists, err := testwriter.InspectCopy(ctx, workspace, role, branch)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("inspect the working copy for %s: %w", slice.ServiceKey, err)
 		}
 		folder := copy.Project()
 		if !exists {
 			// An assigned but unavailable Builder keeps its previous work.
 			// Restarting the role is the project owner's explicit recovery.
-			assigned := slices.ContainsFunc(previous.Slices, func(earlier sliceAssignment) bool {
+			assigned := previous != nil && slices.ContainsFunc(previous.Slices, func(earlier sliceAssignment) bool {
 				return earlier.WorkerSlot == slot.Slot
 			})
 			if assigned {
 				folder = filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
 			} else {
-				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, target.BaseCommit)
+				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, commit)
 				if err != nil {
-					return nil, err
+					return nil, fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
 				}
 				folder = copy.Project()
 			}
@@ -504,9 +505,9 @@ func (c *ControlPlane) prepareTransitionFolders(
 	}
 	var tester string
 	if updated.Roles != buildRolesBuilderOnly {
-		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(updated.Number), target.BaseCommit)
+		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(updated.Number), commit)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("prepare the Tester's working copy: %w", err)
 		}
 		tester = copy.Project()
 	}

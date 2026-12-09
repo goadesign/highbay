@@ -2,10 +2,11 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
-	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -114,11 +115,16 @@ func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSe
 
 // saveBuildTargetPreparingStep records the active preparation sub-step only
 // while the target is still the newest accepted target in preparing state.
-func (c *ControlPlane) saveBuildTargetPreparingStep(targetID, step string) {
+// Storage load or save failures are recorded on the active preparation span.
+func (c *ControlPlane) saveBuildTargetPreparingStep(ctx context.Context, targetID, step string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil || !found {
+	if err != nil {
+		trace.SpanFromContext(ctx).RecordError(err)
+		return
+	}
+	if !found {
 		return
 	}
 	current := saved.newestAcceptedTarget()
@@ -127,7 +133,7 @@ func (c *ControlPlane) saveBuildTargetPreparingStep(targetID, step string) {
 	}
 	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: step}
 	if err := c.cards.saveOpenBuild(saved); err != nil {
-		otel.Handle(err)
+		trace.SpanFromContext(ctx).RecordError(err)
 	}
 }
 
@@ -185,11 +191,7 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 	}
 	switch build.TargetSetup.State {
 	case "preparing":
-		step := build.TargetSetup.Step
-		if step == "" {
-			step = "prepare_base"
-		}
-		progress.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: step})
+		progress.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: build.TargetSetup.Step})
 	case "stopped":
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateStopped(&genhighbay.BuildSetupStateBranchStopped{
 			Step: build.TargetSetup.Step, Reason: build.TargetSetup.Reason,
@@ -225,7 +227,7 @@ func validateBuildTargets(build buildFile) error {
 				return errors.New("build setup still holds a failure after restarting")
 			}
 			switch build.TargetSetup.Step {
-			case "", "prepare_base", "carry_work", "prepare_workers", "start_workers":
+			case "prepare_base", "carry_work", "prepare_workers", "start_workers":
 			default:
 				return errors.New("preparing build setup has an unknown step")
 			}

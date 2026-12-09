@@ -276,50 +276,9 @@ func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Te
 			resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
 		}
 	}()
-	commit := saved.CurrentBaseCommit()
-	builders := make([]BuilderWorkerSlot, 0, len(saved.WorkerSlots))
-	for _, slot := range saved.WorkerSlots {
-		idx := activeSliceIndexForSlot(saved, slot.Slot)
-		if idx < 0 {
-			idx = lastCheckedSliceIndexForSlot(saved, slot.Slot)
-			if idx >= 0 && saved.Slices[idx].WorkerSlot != slot.Slot {
-				continue
-			}
-		}
-		if idx < 0 {
-			continue
-		}
-		slice := saved.Slices[idx]
-		role := testwriter.BuilderSlotRole(slot.Slot)
-		branch := testwriter.SliceBranch(saved.Number, slice.ServiceKey)
-		copy, exists, err := testwriter.InspectCopy(ctx, workspace, role, branch)
-		if err != nil {
-			return fmt.Errorf("inspect the working copy for %s: %w", slice.ServiceKey, err)
-		}
-		if !exists {
-			copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, commit)
-			if err != nil {
-				return fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
-			}
-		}
-		builders = append(builders, BuilderWorkerSlot{Slot: slot.Slot, Folder: copy.Project(), ServiceKey: slice.ServiceKey})
-	}
-	var tester string
-	if saved.Roles != buildRolesBuilderOnly {
-		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(saved.Number), commit)
-		if err != nil {
-			return fmt.Errorf("prepare the Tester's working copy: %w", err)
-		}
-		tester = copy.Project()
-	}
-	var folders BuildFolders
-	switch {
-	case saved.TestWriterOnly:
-		folders = TestWriterOnly{TestWriterFolder: tester}
-	case len(builders) > 0:
-		folders = SliceBuilders{Builders: builders, TestWriterFolder: tester}
-	default:
-		return errors.New("The prepared service slices have no Builder slot to take the build.")
+	folders, err := c.preparePublishedTargetFolders(ctx, saved, nil, workspace, "", saved.CurrentBaseCommit())
+	if err != nil {
+		return err
 	}
 	if err := team.RegisterBuildRoles(ctx, folders); err != nil {
 		return fmt.Errorf("register the build roles: %w", err)

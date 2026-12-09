@@ -107,7 +107,8 @@ func TestInheritedFixtureLink(t *testing.T) {
 	// 1. Working-tree check_project passes with pre-existing relative links.
 	wtChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, wtChk.Passed, "working-tree check_project must allow inherited in-root links: %s", wtChk.Message)
+	wtChkDone := requireCheckCompleted(t, wtChk)
+	assert.True(t, wtChkDone.Passed, "working-tree check_project must allow inherited in-root links: %s", wtChkDone.Message)
 	assert.Equal(t, "inherited-fixture-payload\n", observedFixture)
 
 	// 2. Security checks still fail preflight before launching any container:
@@ -127,16 +128,17 @@ func TestInheritedFixtureLink(t *testing.T) {
 	before := containerCount()
 	escapeChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, escapeChk.Passed)
+	escapeChkDone := requireCheckCompleted(t, escapeChk)
+	assert.False(t, escapeChkDone.Passed)
 	assert.Equal(t, before, containerCount(), "out-of-root non-Go symlink must fail preflight with zero containers")
-	assert.NotContains(t, escapeChk.Message, "HOST_SECRET_STAY_OUT")
+	assert.NotContains(t, escapeChkDone.Message, "HOST_SECRET_STAY_OUT")
 	require.NoError(t, os.Remove(escapeLink))
 
 	inRootGoLink := filepath.Join(assign.WorkingFolder, "services", "alpha", "aliased.go")
 	require.NoError(t, os.Symlink("fixture_test.go", inRootGoLink))
 	inRootGoChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, inRootGoChk.Passed)
+	assert.False(t, requireCheckCompleted(t, inRootGoChk).Passed)
 	assert.Equal(t, before, containerCount(), "in-root .go symlink must fail preflight with zero containers")
 	require.NoError(t, os.Remove(inRootGoLink))
 
@@ -144,7 +146,7 @@ func TestInheritedFixtureLink(t *testing.T) {
 	require.NoError(t, os.Symlink("../beta", betaAlias))
 	betaAliasChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, betaAliasChk.Passed)
+	assert.False(t, requireCheckCompleted(t, betaAliasChk).Passed)
 	assert.Equal(t, before, containerCount(), "in-root directory symlink exposing Go packages must fail preflight with zero containers")
 	require.NoError(t, os.Remove(betaAlias))
 
@@ -153,8 +155,9 @@ func TestInheritedFixtureLink(t *testing.T) {
 	require.NoError(t, os.Symlink("fixture_target.txt", builderLink))
 	builderLinkChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.False(t, builderLinkChk.Passed)
-	assert.Contains(t, builderLinkChk.Message, "Slice ownership check failed")
+	builderLinkDone := requireCheckCompleted(t, builderLinkChk)
+	assert.False(t, builderLinkDone.Passed)
+	assert.Contains(t, builderLinkDone.Message, "Slice ownership check failed")
 	require.NoError(t, os.Remove(builderLink))
 
 	// 4. Clean commit with inherited links passes check_project and seals alpha.
@@ -163,7 +166,8 @@ func TestInheritedFixtureLink(t *testing.T) {
 	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Add test reading inherited fixture link")
 	cleanChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	assert.True(t, cleanChk.Passed, "clean-commit check_project must seal slice with inherited links: %s", cleanChk.Message)
+	cleanChkDone := requireCheckCompleted(t, cleanChk)
+	assert.True(t, cleanChkDone.Passed, "clean-commit check_project must seal slice with inherited links: %s", cleanChkDone.Message)
 	assert.Equal(t, "inherited-fixture-payload\n", observedFixture)
 
 	nextAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})

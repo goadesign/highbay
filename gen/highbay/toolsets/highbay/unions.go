@@ -3013,6 +3013,188 @@ func (u *ModelEndpoint) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ProjectCheckOutcome holds exactly one of its branch values.
+type ProjectCheckOutcome struct {
+	kind      ProjectCheckOutcomeKind
+	completed *ProjectCheckCompleted
+	running   *ProjectCheckRunning
+}
+
+// ProjectCheckOutcomeKind records which ProjectCheckOutcome branch is selected.
+type ProjectCheckOutcomeKind string
+
+const (
+	// ProjectCheckOutcomeKindCompleted identifies the completed branch.
+	ProjectCheckOutcomeKindCompleted ProjectCheckOutcomeKind = "completed"
+	// ProjectCheckOutcomeKindRunning identifies the running branch.
+	ProjectCheckOutcomeKindRunning ProjectCheckOutcomeKind = "running"
+)
+
+// Kind returns the selected branch.
+func (u ProjectCheckOutcome) Kind() ProjectCheckOutcomeKind {
+	return u.kind
+}
+
+// NewProjectCheckOutcomeCompleted constructs ProjectCheckOutcome with the completed branch set.
+func NewProjectCheckOutcomeCompleted(v *ProjectCheckCompleted) ProjectCheckOutcome {
+	return ProjectCheckOutcome{
+		kind:      ProjectCheckOutcomeKindCompleted,
+		completed: v,
+	}
+}
+
+// AsCompleted returns the value when the completed branch is selected.
+func (u ProjectCheckOutcome) AsCompleted() (_ *ProjectCheckCompleted, ok bool) {
+	if u.kind != ProjectCheckOutcomeKindCompleted {
+		return
+	}
+	return u.completed, true
+}
+
+// SetCompleted selects the completed branch and stores v.
+func (u *ProjectCheckOutcome) SetCompleted(v *ProjectCheckCompleted) {
+	*u = ProjectCheckOutcome{
+		kind:      ProjectCheckOutcomeKindCompleted,
+		completed: v,
+	}
+}
+
+// NewProjectCheckOutcomeRunning constructs ProjectCheckOutcome with the running branch set.
+func NewProjectCheckOutcomeRunning(v *ProjectCheckRunning) ProjectCheckOutcome {
+	return ProjectCheckOutcome{
+		kind:    ProjectCheckOutcomeKindRunning,
+		running: v,
+	}
+}
+
+// AsRunning returns the value when the running branch is selected.
+func (u ProjectCheckOutcome) AsRunning() (_ *ProjectCheckRunning, ok bool) {
+	if u.kind != ProjectCheckOutcomeKindRunning {
+		return
+	}
+	return u.running, true
+}
+
+// SetRunning selects the running branch and stores v.
+func (u *ProjectCheckOutcome) SetRunning(v *ProjectCheckRunning) {
+	*u = ProjectCheckOutcome{
+		kind:    ProjectCheckOutcomeKindRunning,
+		running: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProjectCheckOutcome) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProjectCheckOutcome) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(ProjectCheckOutcomeKindCompleted),
+			string(ProjectCheckOutcomeKindRunning),
+		})
+	case ProjectCheckOutcomeKindCompleted:
+		if u.completed == nil {
+			return nil, goa.MissingFieldError("value", "ProjectCheckOutcome")
+		}
+		return u.completed, nil
+	case ProjectCheckOutcomeKindRunning:
+		if u.running == nil {
+			return nil, goa.MissingFieldError("value", "ProjectCheckOutcome")
+		}
+		return u.running, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(ProjectCheckOutcomeKindCompleted),
+			string(ProjectCheckOutcomeKindRunning),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ProjectCheckOutcome) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ProjectCheckOutcome branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ProjectCheckOutcome) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "ProjectCheckOutcome")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ProjectCheckOutcomeKindCompleted):
+		var v *ProjectCheckCompleted
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompleted(v)
+	case string(ProjectCheckOutcomeKindRunning):
+		var v *ProjectCheckRunning
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunning(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "ProjectCheckOutcome")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(ProjectCheckOutcomeKindCompleted),
+			string(ProjectCheckOutcomeKindRunning),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind

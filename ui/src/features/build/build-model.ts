@@ -82,7 +82,7 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
     { key: "start_workers", label: "Start build agents" },
   );
   const current = target.setup.progress.step;
-  const activeIndex = Math.max(0, steps.findIndex((item) => item.key === current));
+  const activeIndex = steps.findIndex((item) => item.key === current);
   return steps.map((item, index) => ({
     ...item,
     status: index < activeIndex ? "done" : index === activeIndex ? "active" : "pending",

@@ -106,8 +106,8 @@ type (
 	// checkHelperResult carries the tool's result or caller-facing error.
 	// Studio dependency updates may also propose manifests for serve to commit.
 	checkHelperResult struct {
-		// Check is check_project's result.
-		Check *genhighbay.CheckProjectResult `json:"check,omitempty"`
+		// Check is check_project's finished verdict.
+		Check *genhighbay.ProjectCheckCompleted `json:"check,omitempty"`
 		// Baseline is the terminal result of the owner's module check.
 		Baseline *baselineOutcome `json:"baseline,omitempty"`
 		// Repair is a complete result or a setup failure for one repair check.
@@ -368,7 +368,7 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	case r.Error != nil && r.Check == nil && r.Update == nil && r.StudioManifests == nil && r.Error.Message != "":
 		return r, nil
 	case r.Check != nil && r.Update == nil && r.Error == nil && r.StudioManifests == nil && tool == checkToolProject:
-		return r, genhighbay.ValidateCheckProjectResultValue(r.Check)
+		return r, genhighbay.ValidateProjectCheckCompletedValue(r.Check)
 	case r.Update != nil && r.Check == nil && r.Error == nil && tool == checkToolDependencies:
 		for name := range r.StudioManifests {
 			if name != "go.mod" && name != "go.sum" {
@@ -551,7 +551,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	if err == nil && result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
-		if recErr := c.recordStudioSliceCheck(ctx, ready, sliceSnap, result.Check); recErr != nil {
+		if recErr := c.recordStudioSliceCheck(ctx, ready, sliceSnap, op.id, result.Check); recErr != nil {
 			return checkHelperResult{}, recErr
 		}
 	}

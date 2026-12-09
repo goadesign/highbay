@@ -374,7 +374,8 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	ctx context.Context,
 	ready builderReadyCopy,
 	snap *studioSliceCheckSnapshot,
-	check *genhighbay.CheckProjectResult,
+	opID string,
+	check *genhighbay.ProjectCheckCompleted,
 ) error {
 	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" || check == nil {
 		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, check != nil && check.Passed)
@@ -482,7 +483,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		return nil
 	}
 
-	proof := computeSliceProofDigest(ready.build.file.AttemptID, baseGen, svc, checkedCommit, treeDigest, check.OpID)
+	proof := computeSliceProofDigest(ready.build.file.AttemptID, baseGen, svc, checkedCommit, treeDigest, opID)
 	now := time.Now().UTC()
 	passedTrue := true
 	applyCheckedSlice := func(sl *sliceAssignment) {
@@ -599,7 +600,7 @@ func (c *ControlPlane) commitStudioCandidateAssembly(
 	checkedCommit, assembled string,
 	applyCheckedSlice func(*sliceAssignment),
 	ensureQueuedSliceBranchLocked func(string, string, int) error,
-	check *genhighbay.CheckProjectResult,
+	check *genhighbay.ProjectCheckCompleted,
 ) error {
 	now := time.Now().UTC()
 	passedTrue := true
@@ -693,7 +694,7 @@ func (c *ControlPlane) advanceSlicePendingBaseGenLocked(
 	target *buildFile,
 	slot int,
 	svc string,
-	check *genhighbay.CheckProjectResult,
+	check *genhighbay.ProjectCheckCompleted,
 ) error {
 	nextGen := target.BaseGeneration
 	if target.PendingBaseGen != nil {

@@ -126,44 +126,6 @@ var GenerateCodeResult = Type("GenerateCodeResult", func() {
 	Required("files_written", "warnings")
 })
 
-// CheckProjectResult reports one check_project operation.
-var CheckProjectResult = Type("CheckProjectResult", func() {
-	Description("Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.")
-	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("state", String, "Whether the server-owned check completed or is still running in the background.", func() {
-		Enum("completed", "running")
-	})
-	Attribute("passed", Boolean, "True only when state is completed and go test ./... exited 0 in every module.")
-	Attribute("message", String, "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest (or how to wait when state is running).")
-	Required("op_id", "state", "passed", "message")
-})
-
-// ReadCheckOutputPayload selects one page of a check operation's output.
-var ReadCheckOutputPayload = Type("ReadCheckOutputPayload", func() {
-	Description("Selects a page of captured check output. Pass exactly one of op_id or cursor.")
-	Attribute("op_id", String, "Operation identifier from the check result, for the first page.")
-	Attribute("cursor", String, "The previous page's next_cursor, for any later page.")
-})
-
-// CheckOutputPage is one bounded page of captured output.
-var CheckOutputPage = Type("CheckOutputPage", func() {
-	Description("One page of at most 16 KiB of a check operation's captured output.")
-	Attribute("text", String, "The page text.")
-	Attribute("next_cursor", String, "Cursor for the following page; absent when this page reaches the end.")
-	Attribute("captured_bytes", Int64, "Total bytes captured for the operation.")
-	Attribute("dropped_bytes", Int64, "Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.")
-	Required("text", "captured_bytes", "dropped_bytes")
-})
-
-// UpdateDependenciesResult reports the manifests written by update_dependencies.
-var UpdateDependenciesResult = Type("UpdateDependenciesResult", func() {
-	Description("Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.")
-	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.")
-	Attribute("message", String, "At most 16 KiB: what was updated, and Go's message for any module that could not be.")
-	Required("op_id", "files_written", "message")
-})
-
 // ConfigureModelPayload is the input to the configure_model tool.
 var ConfigureModelPayload = Type("ConfigureModelPayload", func() {
 	Description("Selects either a direct model provider and model name (whose request settings the highbay command handed to the project server) or a running goa-ai model gateway address.")

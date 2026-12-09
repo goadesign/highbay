@@ -360,7 +360,7 @@ func readCheckOperationOwner(dir, id string) (checkOwner, bool, error) {
 // every remaining module with GOWORK=off, and finishes the
 // operation directory. Errors are the caller-facing errors, already joined
 // with the output ID by finish.
-func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckProjectResult, error) {
+func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.ProjectCheckCompleted, error) {
 	if err := op.start(ctx); err != nil {
 		return nil, err
 	}
@@ -428,9 +428,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckPr
 		return nil, err
 	}
 	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("highbay.check.passed", len(failures) == 0))
-	return &genhighbay.CheckProjectResult{
-		OpID:    op.id,
-		State:   "completed",
+	return &genhighbay.ProjectCheckCompleted{
 		Passed:  len(failures) == 0,
 		Message: op.message(failures, leftOutTestModule),
 	}, nil

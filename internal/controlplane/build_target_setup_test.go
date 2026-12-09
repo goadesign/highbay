@@ -171,4 +171,14 @@ func TestBuildTargetStartWorkersAcceptsWorkAndResumesCleanly(t *testing.T) {
 		s, ok := build.Build.AsStarted()
 		return ok && s.TargetProgress != nil && s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
 	}, time.Minute, 25*time.Millisecond)
+
+	// validateBuildTargets rejects an empty preparing step instead of silently
+	// falling back to prepare_base.
+	cp.mu.RLock()
+	saved, found, err = cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: ""}
+	require.ErrorContains(t, validateBuildTargets(saved), "unknown step")
 }

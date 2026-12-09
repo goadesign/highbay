@@ -258,25 +258,33 @@ func journeyCall(
 	return complete.StructuredContent
 }
 
+// journeyCheckOutcome holds the completed verdict and op_id from check_project.
+type journeyCheckOutcome struct {
+	OpID    string
+	Passed  bool
+	Message string
+}
+
 // journeyCheck calls check_project, reattaching while the server-owned check
 // reports state="running".
-func journeyCheck(t *testing.T, client *genmcphighbay.Client) *genhighbay.CheckProjectResult {
+func journeyCheck(t *testing.T, client *genmcphighbay.Client) journeyCheckOutcome {
 	t.Helper()
 	started := time.Now()
-	var res *genhighbay.CheckProjectResult
+	var opID string
 	for {
 		next, err := genhighbay.DecodeCheckProjectResult(journeyCall(t, client, "check_project", []byte("{}"), journeyCheckTimeout))
 		require.NoError(t, err)
-		if res != nil {
-			require.Equal(t, res.OpID, next.OpID, "reattaching check_project must preserve op_id")
+		if opID != "" {
+			require.Equal(t, opID, next.OpID, "reattaching check_project must preserve op_id")
 		}
-		res = next
-		if res.State != "running" {
-			break
+		opID = next.OpID
+		if completed, ok := next.Outcome.AsCompleted(); ok {
+			t.Logf("check_project op_id=%s state=completed passed=%t elapsed=%s", next.OpID, completed.Passed, time.Since(started))
+			return journeyCheckOutcome{OpID: next.OpID, Passed: completed.Passed, Message: completed.Message}
 		}
+		_, running := next.Outcome.AsRunning()
+		require.True(t, running, "check_project returned unexpected outcome kind %q", next.Outcome.Kind())
 	}
-	t.Logf("check_project op_id=%s state=%s passed=%t elapsed=%s", res.OpID, res.State, res.Passed, time.Since(started))
-	return res
 }
 
 // journeyUpdate calls update_dependencies.

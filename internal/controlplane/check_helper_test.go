@@ -520,7 +520,7 @@ func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 	readCheckBuilderFixture(t, cp)
 	res, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
 	require.NoError(t, err)
-	require.True(t, res.Passed)
+	require.True(t, requireCheckCompleted(t, res).Passed)
 
 	var serve trace.SpanContext
 	for _, s := range exporter.GetSpans() {

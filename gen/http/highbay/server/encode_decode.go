@@ -12822,6 +12822,29 @@ func unmarshalDesignSnapshotRequestBodyToHighbayDesignSnapshot(v *DesignSnapshot
 	return res
 }
 
+// marshalHighbayProjectCheckCompletedToProjectCheckCompletedResponseBody
+// builds a value of type *ProjectCheckCompletedResponseBody from a value of
+// type *highbay.ProjectCheckCompleted.
+func marshalHighbayProjectCheckCompletedToProjectCheckCompletedResponseBody(v *highbay.ProjectCheckCompleted) *ProjectCheckCompletedResponseBody {
+	res := &ProjectCheckCompletedResponseBody{
+		Passed:  v.Passed,
+		Message: v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayProjectCheckRunningToProjectCheckRunningResponseBody builds a
+// value of type *ProjectCheckRunningResponseBody from a value of type
+// *highbay.ProjectCheckRunning.
+func marshalHighbayProjectCheckRunningToProjectCheckRunningResponseBody(v *highbay.ProjectCheckRunning) *ProjectCheckRunningResponseBody {
+	res := &ProjectCheckRunningResponseBody{
+		Message: v.Message,
+	}
+
+	return res
+}
+
 // marshalHighbayTraceSpanToTraceSpanResponseBody builds a value of type
 // *TraceSpanResponseBody from a value of type *highbay.TraceSpan.
 func marshalHighbayTraceSpanToTraceSpanResponseBody(v *highbay.TraceSpan) *TraceSpanResponseBody {

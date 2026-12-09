@@ -238,19 +238,32 @@ func ValidateCheckProjectResultTransport(body *CheckProjectResultTransport) (err
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
 	}
-	if body.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.State != nil {
-		if !(*body.State == "completed" || *body.State == "running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"completed", "running"}))
+	if body.Outcome != nil {
+
+		if err2 := body.Outcome.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Outcome.Kind()) {
+			case "completed":
+				actual, _ := body.Outcome.AsCompleted()
+				if actual != nil {
+					if err2 := ValidateProjectCheckCompletedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running":
+				actual, _ := body.Outcome.AsRunning()
+				if actual != nil {
+					if err2 := ValidateProjectCheckRunningTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
+
 	}
 	return
 }
@@ -4627,6 +4640,25 @@ func ValidateOpenBuildSummaryTransport(body *OpenBuildSummaryTransport) (err err
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateProjectCheckCompletedTransport runs the validations defined on ProjectCheckCompletedTransport.
+func ValidateProjectCheckCompletedTransport(body *ProjectCheckCompletedTransport) (err error) {
+	if body.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateProjectCheckRunningTransport runs the validations defined on ProjectCheckRunningTransport.
+func ValidateProjectCheckRunningTransport(body *ProjectCheckRunningTransport) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	return
 }
